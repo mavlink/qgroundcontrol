@@ -65,4 +65,14 @@ add_subdirectory(../Core/Protocols/Hardware Hardware)
 add_subdirectory(../NTRIP/HTTP/Fuzz NTRIPHttpFuzz)
 if(QGC_GPS_LIBFUZZER)
     add_subdirectory(../Core/Protocols/Fuzz ProtocolFuzz)
+    add_executable(QGCRTCMMsmFuzz ../Core/RTCM/RTCMMsmFuzz.cc)
+    target_link_libraries(QGCRTCMMsmFuzz PRIVATE QGCGPSProtocolTestSupport)
+    target_link_options(QGCRTCMMsmFuzz PRIVATE -fsanitize=fuzzer)
+    add_test(NAME RTCMMsmFuzzSmoke COMMAND QGCRTCMMsmFuzz -runs=10000 -seed=12345 -max_len=1023 -len_control=0)
+    set_tests_properties(
+        RTCMMsmFuzzSmoke
+        PROPERTIES
+            LABELS "GPS;Fuzz"
+            TIMEOUT 60
+    )
 endif()

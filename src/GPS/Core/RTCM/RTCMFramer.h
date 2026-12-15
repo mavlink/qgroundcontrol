@@ -61,6 +61,16 @@ public:
         return frameMessageId(std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(bytes.data()), static_cast<size_t>(bytes.size())));
     }
 
+    /// DF003 in messages that carry a 12-bit reference station ID immediately after the message number.
+    [[nodiscard]] static uint16_t frameStationId(QByteArrayView frame)
+    {
+        if (frame.size() < HEADER_SIZE + 3) {
+            return 0;
+        }
+        const auto* payload = reinterpret_cast<const uint8_t*>(frame.data()) + HEADER_SIZE;
+        return ((payload[1] & 0x0f) << 8) | payload[2];
+    }
+
     bool valid() const { return _valid; }
 
     [[nodiscard]] static bool isValidFrame(std::span<const uint8_t> bytes)

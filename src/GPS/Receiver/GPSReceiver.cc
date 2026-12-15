@@ -370,6 +370,9 @@ void GPSReceiver::_endSession(GPSConnectionError error, const QString& detail, b
         }
         _setError(GPSReceiverMessages::sessionEnded(outcome, error, detail, portRemoved));
     }
+    if (_session) {
+        _session->markCorrectionsInterrupted();
+    }
     // Releasing registrations and resetting Facts can each trigger a new connection request.
     _retireSession();
 }

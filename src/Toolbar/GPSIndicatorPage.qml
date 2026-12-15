@@ -167,6 +167,7 @@ ToolIndicatorPage {
                 objectName: "gpsIndicatorCorrections"
                 Layout.minimumWidth: 0
                 activeVehicle: root.activeVehicle
+                activeVehicleStatusShown: root._vehicleGps
                 showWhenInactive: false
                 showCoordinates: false
             }

@@ -7,9 +7,10 @@
 #include <QtNetwork/QHostAddress>
 #include <QtNetwork/QNetworkInterface>
 
+#include "AppMessages.h"
+#include "AudioOutput.h"
 #include "QGCLoggingCategory.h"
 #include "RTCMFramer.h"
-#include "RTCMStationPosition.h"
 #include "RuntimeScheduler.h"
 
 QGC_LOGGING_CATEGORY(GPSCorrectionManagerLog, "GPS.Corrections.GPSCorrectionManager")
@@ -29,6 +30,13 @@ bool reachesThisHost(const QHostAddress& target)
     });
 }
 
+void speakCorrectionAlert(const QString& text)
+{
+    if (auto* audio = AudioOutput::instance()) {
+        audio->say(text);
+    }
+}
+
 }  // namespace
 
 GPSCorrectionSourceHandle::GPSCorrectionSourceHandle(GPSCorrectionManager* manager, GPSCorrectionSettings::CorrectionSource source, const QString& instance)
@@ -42,7 +50,7 @@ GPSCorrectionSourceHandle::GPSCorrectionSourceHandle(GPSCorrectionManager* manag
 GPSCorrectionSourceHandle::~GPSCorrectionSourceHandle()
 {
     if (_manager) {
-        _manager->_endSource(_source);
+        _manager->_endSource(_source, _interrupted);
     }
 }
 
@@ -53,13 +61,14 @@ void GPSCorrectionSourceHandle::submit(const QByteArray& data, qint64 receivedAt
     }
 }
 
-GPSCorrectionManager::GPSCorrectionManager(QObject* parent, RuntimeScheduler* scheduler)
+GPSCorrectionManager::GPSCorrectionManager(QObject* parent, RuntimeScheduler* scheduler, const Alerts& alerts)
     : QObject(parent)
     , _scheduler(RuntimeScheduler::orDefault(scheduler, this))
     , _refreshTask(_scheduler, this)
     , _tickTask(_scheduler, this)
     , _selectedRate([scheduler = _scheduler]() { return scheduler->nowUs(); })
     , _udpInput(this, _scheduler)
+    , _alerts{.showAlert = alerts.showAlert ? alerts.showAlert : QGC::showCriticalVehicleMessage, .speak = alerts.speak ? alerts.speak : speakCorrectionAlert}
 {
     qCDebug(GPSCorrectionManagerLog) << this;
     connect(&_udpInput, &RTCMUdpInput::frameReceived, this, [this](const QString& sender, const QByteArray& data, qint64 receivedAtMs) {
@@ -70,7 +79,7 @@ GPSCorrectionManager::GPSCorrectionManager(QObject* parent, RuntimeScheduler* sc
     _tickTask.scheduleRepeating(std::chrono::seconds(1), [this]() {
         _retryUdpInput();
         _selectedRate.refresh();
-        _refresh();
+        _refresh(true);
     });
     _refresh();
 }
@@ -94,6 +103,7 @@ void GPSCorrectionManager::setConfiguration(const Configuration& configuration)
     }
     const std::optional<Configuration> previous = std::exchange(_configuration, configuration);
     _selector.configure(configuration.source, _scheduler->nowMs());
+    _rtcmMavlink.setVehicles(configuration.vehicles);
     const bool inputChanged = !previous || previous->udpInput != configuration.udpInput;
     const bool enabledChanged = (previous && previous->udpInput.enabled) != configuration.udpInput.enabled;
     const bool inputNotified = inputChanged && (_applyUdpInput() || enabledChanged);
@@ -178,9 +188,12 @@ void GPSCorrectionManager::_beginSource(GPSCorrectionSettings::CorrectionSource 
     _scheduleRefresh();
 }
 
-void GPSCorrectionManager::_endSource(GPSCorrectionSettings::CorrectionSource source)
+void GPSCorrectionManager::_endSource(GPSCorrectionSettings::CorrectionSource source, bool interrupted)
 {
     _selector.endSource(source, _scheduler->nowMs());
+    if (!interrupted && source == _alertSource) {
+        _lossAlert = {};
+    }
     _scheduleRefresh();
 }
 
@@ -194,15 +207,17 @@ void GPSCorrectionManager::_submit(GPSCorrectionSettings::CorrectionSource sourc
     if (_selector.submit(source, instance, receivedAtMs, now)) {
         _trackStream({.source = static_cast<int>(source), .instanceId = instance});
         _messageHistory[RTCMFramer::frameMessageId(data)].record(receivedAtMs);
-        if (receivedAtMs >= _basePositionReceiptMs) {
-            if (const auto station = RTCMStationPosition::fromFrame(data)) {
-                const auto& position = station->position;
-                _trackedBasePosition = QGeoCoordinate(position.latitudeDegrees, position.longitudeDegrees, position.altitudeMeters);
-                _basePositionReceiptMs = receivedAtMs;
-            }
-        }
+        _streamContent.record(data, receivedAtMs);
         _selectedRate.recordBytes(data.size());
-        if (_rtcmMavlink.submitToOutputs(data) > 0) {
+        const auto submitted = _rtcmMavlink.submitToOutputs(data);
+        _alertSource = source;
+        _lossAlert.record(submitted.vehicles);
+        if (submitted.complete || submitted.incomplete) {
+            _completeFrames += submitted.complete;
+            _incompleteFrames += submitted.incomplete;
+            emit vehicleFramesChanged();
+        }
+        if (submitted.bytes) {
             emit vehicleBytesSubmittedChanged();
         }
         _forwardToUdpOutput(data);
@@ -218,8 +233,7 @@ void GPSCorrectionManager::_trackStream(const GPSCorrectionStream& stream)
     _trackedStream = stream;
     _selectedRate.resetRate();
     _messageHistory.clear();
-    _trackedBasePosition = {};
-    _basePositionReceiptMs = 0;
+    _streamContent.clear();
 }
 
 void GPSCorrectionManager::MessageHistory::record(qint64 receivedAtMs)
@@ -295,7 +309,7 @@ QString GPSCorrectionManager::sourceName(int source)
     return tr("Unclassified");
 }
 
-void GPSCorrectionManager::_refresh()
+void GPSCorrectionManager::_refresh(bool tick)
 {
     const qint64 now = _scheduler->nowMs();
     const auto selected = _selector.selectedStream(now);
@@ -318,7 +332,18 @@ void GPSCorrectionManager::_refresh()
     }
     const quint64 rate = static_cast<quint64>(qRound64(_selectedRate.bytesPerSec()));
     const bool rateChanged = std::exchange(_selectedBytesPerSecond, rate) != rate;
-    const bool positionChanged = std::exchange(_basePosition, _trackedBasePosition) != _trackedBasePosition;
+    const bool monitor = tick && _lossAlert.armed();
+    const auto outputs = state == State::Fresh || monitor ? _rtcmMavlink.outputs() : QList<RTCMMAVLink::Output>{};
+    const bool noOutput = state == State::Fresh && outputs.isEmpty();
+    const bool outputChanged = std::exchange(_noVehicleOutput, noOutput) != noOutput;
+    const bool shared = !_shutdown && _rtcmMavlink.activeLinkShared();
+    const bool sharedChanged = std::exchange(_activeLinkShared, shared) != shared;
+    QGeoCoordinate base;
+    if (const auto& station = _streamContent.station()) {
+        const auto& position = station->position;
+        base = QGeoCoordinate(position.latitudeDegrees, position.longitudeDegrees, position.altitudeMeters);
+    }
+    const bool positionChanged = std::exchange(_basePosition, base) != base;
     const bool streamChanged = std::exchange(_selected, stream) != stream;
     if (std::exchange(_state, state) != state || streamChanged) {
         emit stateChanged();
@@ -329,8 +354,102 @@ void GPSCorrectionManager::_refresh()
     if (countsChanged) {
         emit messageCountsChanged();
     }
+    if (outputChanged) {
+        emit noVehicleOutputChanged();
+    }
+    if (sharedChanged) {
+        emit activeLinkSharedChanged();
+    }
     if (positionChanged) {
         emit basePositionChanged();
+    }
+    _refreshStreamContent(now);
+    if (monitor && !_shutdown) {
+        _alertOnLoss(outputs, now);
+    }
+}
+
+void GPSCorrectionManager::_refreshStreamContent(qint64 now)
+{
+    QStringList constellations;
+    for (const RTCMStreamContent::Observed& observed : _streamContent.observed(now)) {
+        const QString name = _constellationName(observed.constellation);
+        //: %1 is a satellite constellation, such as Galileo, and %2 the number of its satellites the corrections have
+        //: observations of. The space between them is a no-break space.
+        constellations.append(observed.satellites ? tr("%1\u00A0%2").arg(name).arg(*observed.satellites) : name);
+    }
+    const QString content = constellations.join(QStringLiteral(", "));
+    QString warning;
+    switch (_streamContent.problem(now)) {
+    case RTCMStreamContent::Problem::NoObservations:
+        warning = tr("The selected stream has carried no satellite observations in the last 30 seconds.");
+        break;
+    case RTCMStreamContent::Problem::NoStationPosition:
+        warning = tr("No valid base position (RTCM 1005 or 1006) matches the station sending observations.");
+        break;
+    case RTCMStreamContent::Problem::None:
+        if (_streamContent.glonassWithoutBiases(now)) {
+            warning = tr("GLONASS observations arrived without matching code-phase biases (RTCM 1230). Some receivers may not use them for an RTK fix.");
+        }
+        break;
+    }
+    const bool contentChanged = std::exchange(_streamContentText, content) != content;
+    if (std::exchange(_streamWarning, warning) != warning || contentChanged) {
+        emit streamContentChanged();
+    }
+}
+
+QString GPSCorrectionManager::_constellationName(GPSConstellation constellation)
+{
+    switch (constellation) {
+    case GPSConstellation::GPS:
+        return tr("GPS");
+    case GPSConstellation::GLONASS:
+        return tr("GLONASS");
+    case GPSConstellation::Galileo:
+        return tr("Galileo");
+    case GPSConstellation::BeiDou:
+        return tr("BeiDou");
+    case GPSConstellation::QZSS:
+        return tr("QZSS");
+    case GPSConstellation::SBAS:
+        return tr("SBAS");
+    case GPSConstellation::NavIC:
+        return tr("NavIC");
+    case GPSConstellation::Unknown:
+        break;
+    }
+    return {};
+}
+
+void GPSCorrectionManager::_alertOnLoss(const QList<RTCMMAVLink::Output>& outputs, qint64 now)
+{
+    QSet<int> selected;
+    for (const auto& output : outputs) {
+        for (const auto& vehicle : output.vehicles) {
+            selected.insert(vehicle.id);
+        }
+    }
+    using Stream = GPSCorrectionLossAlert::Stream;
+    const auto stream = _state == State::Fresh ? Stream::Fresh : Stream::Stale;
+    switch (_lossAlert.update(stream, selected, now)) {
+    case GPSCorrectionLossAlert::Event::Lost: {
+        QStringList ids;
+        for (const int id : _lossAlert.newlyLostVehicles()) {
+            ids.append(QString::number(id));
+        }
+        //: %1 is a vehicle ID or a comma-separated list of IDs.
+        const QString text =
+            (ids.size() == 1 ? tr("RTK correction stream stopped for vehicle %1.") : tr("RTK correction stream stopped for vehicles %1.")).arg(ids.join(QStringLiteral(", ")));
+        _alerts.showAlert(text);
+        _alerts.speak(text);
+        break;
+    }
+    case GPSCorrectionLossAlert::Event::Resumed:
+        _alerts.speak(tr("RTK correction stream resumed."));
+        break;
+    case GPSCorrectionLossAlert::Event::None:
+        break;
     }
 }
 

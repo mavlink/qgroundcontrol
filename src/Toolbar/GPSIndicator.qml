@@ -30,7 +30,23 @@ Item {
     readonly property int _receiverSatellites: _receiverFacts.numSatellitesUsed.rawValue
     readonly property string _receiverDetail: _shownReceiver.summaryLabel
     property int    _correctionState: QGroundControl.gpsManager.corrections.state
-    readonly property bool _showRtk: _correctionState !== GPSCorrectionManager.Inactive
+    readonly property bool _correctionsActive: _correctionState !== GPSCorrectionManager.Inactive
+    // MAVLink GPS_FIX_TYPE from the primary GPS.
+    readonly property int _vehicleFixType: _vehicleGps ? _gps.lock.rawValue : 0
+    readonly property bool _vehicleRtkFloat: _vehicleFixType === 5
+    readonly property bool _vehicleRtkFixed: _vehicleFixType === 6
+    readonly property string _fixLabel: {
+        if (_baseWarning) {
+            return qsTr("RTK!")
+        }
+        if (_vehicleRtkFixed || (!_vehicleGps && _correctionsActive)) {
+            return qsTr("RTK")
+        }
+        //: Short vertical label for an RTK float fix.
+        return _vehicleRtkFloat ? qsTr("Float") : qsTr("GNSS")
+    }
+    readonly property bool _fixLabelWarning: _receiverWarning || _correctionsBlocked || _correctionState === GPSCorrectionManager.Waiting
+                                             || (_vehicleGps && _correctionsActive && !_vehicleRtkFloat && !_vehicleRtkFixed)
     readonly property bool _correctionsBlocked: control._correctionState === GPSCorrectionManager.Fresh
                                                 && (control._activeVehicle?.vehicleLinkManager?.primaryLinkConfiguration?.highLatency ?? false)
     // The icons show the worse of the two receivers.
@@ -72,12 +88,11 @@ Item {
                 id:                     gpsLabel
                 objectName:             "gpsCorrectionsLabel"
                 rotation:               90
-                text:                   control._baseWarning ? qsTr("RTK!") : control._showRtk ? qsTr("RTK") : qsTr("GNSS")
+                text:                   control._fixLabel
                 Accessible.name:        control._baseWarning ? control._receiver.statusText : text
-                color:                  control._receiverWarning || control._correctionsBlocked || control._correctionState === GPSCorrectionManager.Waiting
-                                        ? qgcPal.colorOrange : qgcPal.textPrimary
+                color:                  control._fixLabelWarning ? qgcPal.colorOrange : qgcPal.textPrimary
                 anchors.verticalCenter: parent.verticalCenter
-                visible:                control._receiverConnected || control._showRtk
+                visible:                control._receiverConnected || control._correctionsActive || control._vehicleRtkFloat || control._vehicleRtkFixed
             }
 
             QGCColoredImage {

@@ -21,6 +21,7 @@ private slots:
     void _scriptedWorkerLifetime_data();
     void _scriptedWorkerLifetime();
     void _notificationsFollowCompletedConnection();
+    void _receiverCorrectionLoss();
     void _receiverFramesAreValidated_data();
     void _receiverFramesAreValidated();
     void _logsFixTransitionsWithoutCoordinates();

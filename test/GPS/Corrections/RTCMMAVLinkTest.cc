@@ -1,5 +1,6 @@
 #include "RTCMMAVLinkTest.h"
 
+#include "Corrections/Support/ScriptedCorrectionLink.h"
 #include "RTCMMAVLink.h"
 
 namespace {
@@ -9,37 +10,26 @@ uint8_t sequenceId(uint8_t flags)
     return (flags >> 3) & 0x1FU;
 }
 
-QByteArray makePayload(qsizetype size, char fill = 'R')
-{
-    return QByteArray(size, fill);
-}
-
 }  // namespace
 
 void RTCMMAVLinkTest::_testOutputFanout()
 {
     RTCMMAVLink sender;
-    const auto bytes = makePayload(360);
+    const auto bytes = QByteArray(360, 'R');
     sender.submitToOutputs(bytes);
     QCOMPARE(sender.totalBytesSubmitted(), 0ULL);
-    int firstCalls = 0;
-    int secondCalls = 0;
-    sender.setOutputProvider([&]() {
-        return QList<RTCMMAVLink::Output>{
-            [&](const GPSRTCMPacket&) {
-                ++firstCalls;
-                return true;
-            },
-            [&](const GPSRTCMPacket&) {
-                ++secondCalls;
-                return true;
-            },
-        };
-    });
-    sender.submitToOutputs(bytes);
+    GPSTest::ScriptedCorrectionLink first{.vehicles = {{1, true}, {2, false}}};
+    GPSTest::ScriptedCorrectionLink second{.vehicles = {{3, true}}};
+    sender.setOutputProvider([&] { return QList<RTCMMAVLink::Output>{first.output(), second.output()}; });
+    const auto submitted = sender.submitToOutputs(bytes);
+    QCOMPARE(submitted.complete, 2ULL);
+    QCOMPARE(submitted.incomplete, 0ULL);
     // Two fragments and the zero-length terminator to each output.
-    QCOMPARE(firstCalls, 3);
-    QCOMPARE(secondCalls, 3);
+    QCOMPARE(first.attempts.size(), 3);
+    QCOMPARE(second.attempts.size(), 3);
+    QVERIFY(first.attempts.last().data.isEmpty());
+    QVERIFY(second.attempts.last().data.isEmpty());
+    QCOMPARE(submitted.vehicles, first.vehicles + second.vehicles);
     QCOMPARE(sender.totalBytesSubmitted(), 720ULL);
 }
 
@@ -57,11 +47,15 @@ void RTCMMAVLinkTest::_testPartialOutput()
     QFETCH(int, rejectAt);
     QFETCH(quint64, queuedBytes);
     RTCMMAVLink sender;
-    int calls = 0;
-    sender.setOutputProvider([&]() { return QList<RTCMMAVLink::Output>{[&](const GPSRTCMPacket&) { return ++calls < rejectAt; }}; });
-    sender.submitToOutputs(makePayload(360));
+    GPSTest::ScriptedCorrectionLink link{.vehicles = {{1, true}}, .rejectAt = rejectAt};
+    sender.setOutputProvider([&] { return QList<RTCMMAVLink::Output>{link.output()}; });
+    const auto submitted = sender.submitToOutputs(QByteArray(360, 'R'));
+    QCOMPARE(submitted.complete, 0ULL);
+    QCOMPARE(submitted.incomplete, 1ULL);
+    QCOMPARE(submitted.bytes, queuedBytes);
     // The output gets no further packet of the frame once it refuses one.
-    QCOMPARE(calls, rejectAt);
+    QCOMPARE(link.attempts.size(), rejectAt);
+    QVERIFY(submitted.vehicles.isEmpty());
     QCOMPARE(sender.totalBytesSubmitted(), queuedBytes);
 }
 
@@ -81,25 +75,22 @@ void RTCMMAVLinkTest::_testEmpty()
 void RTCMMAVLinkTest::_testSequenceAdvances()
 {
     RTCMMAVLink sender;
-    QList<uint8_t> firstSequences;
-    QList<uint8_t> secondSequences;
-    const auto recordSequence = [](QList<uint8_t>& sequences) {
-        return [&sequences](const GPSRTCMPacket& packet) {
-            if (((packet.flags >> 1) & 3) == 0) {
-                sequences.append(sequenceId(packet.flags));
-            }
-            return true;
-        };
-    };
-    sender.setOutputProvider([&]() { return QList<RTCMMAVLink::Output>{recordSequence(firstSequences), recordSequence(secondSequences)}; });
-    const auto bytes = makePayload(360);
+    GPSTest::ScriptedCorrectionLink first;
+    GPSTest::ScriptedCorrectionLink second;
+    sender.setOutputProvider([&] { return QList<RTCMMAVLink::Output>{first.output(), second.output()}; });
+    const auto bytes = QByteArray(360, 'R');
     for (int index = 0; index < 33; ++index) {
         sender.submitToOutputs(bytes);
         QCOMPARE(sender.totalBytesSubmitted(), quint64((index + 1) * 2 * bytes.size()));
-        QCOMPARE(firstSequences.size(), index + 1);
-        QCOMPARE(firstSequences.last(), uint8_t(index & 31));
+        QCOMPARE(first.attempts.size(), 3);
+        QCOMPARE(second.attempts.size(), 3);
+        for (int packet = 0; packet < 3; ++packet) {
+            QCOMPARE(sequenceId(first.attempts[packet].flags), uint8_t(index & 31));
+            QCOMPARE(first.attempts[packet].flags, second.attempts[packet].flags);
+        }
+        first.attempts.clear();
+        second.attempts.clear();
     }
-    QCOMPARE(firstSequences, secondSequences);
 }
 
 UT_REGISTER_TEST_LIGHTWEIGHT(RTCMMAVLinkTest, TestLabel::Unit)

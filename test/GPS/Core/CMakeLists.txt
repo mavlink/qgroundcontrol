@@ -23,6 +23,7 @@ set(_qgc_gps_core_suites
     Common/GPSProtocolMathTest
     Common/GPSReceiverConfigTest
     NMEA/NMEASentenceTest
+    RTCM/RTCMStreamContentTest
     RTCM/RTCMConformanceTest
     Transport/GPSCancellationTest
     Transport/GPSRecordingTransportTest

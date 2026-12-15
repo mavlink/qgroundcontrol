@@ -14,6 +14,7 @@
 #include <QtNetwork/QUdpSocket>
 #include <QtTest/QSignalSpy>
 
+#include "Corrections/Support/CorrectionFixture.h"
 #include "Fixtures/RAIIFixtures.h"
 #include "GPSCancellation.h"
 #include "GPSCorrectionManager.h"
@@ -683,7 +684,7 @@ void GPSReceiverTest::_retiredWorkerCannotUpdateReplacement()
         return new GPSReceiverWorker((workers++ == 0 ? firstGate : secondGate).factory(), type, config, parent);
     });
     QList<QByteArray> routed;
-    captureVehicleFrames(corrections, routed);
+    captureVehiclePackets(corrections, routed);
     const QString instance = QStringLiteral("tcp:rtk.test:2101");
     QVERIFY(connectOverTcp(receiver));
     QTRY_VERIFY_WITH_TIMEOUT(firstGate.entered(), TestTimeout::mediumMs());
@@ -873,6 +874,36 @@ void GPSReceiverTest::_scriptedWorkerLifetime()
     QVERIFY(active.isNull());
 }
 
+void GPSReceiverTest::_receiverCorrectionLoss()
+{
+    CorrectionFixture fixture(std::nullopt);
+    fixture.links.first().vehicles = {{1, true}};
+    ScriptedGPSReceiver harness(&fixture.scheduler, {.corrections = &fixture.corrections});
+    const auto connectAndSend = [&] {
+        QVERIFY(connectOverTcp(harness.receiver));
+        auto* worker = harness.workers.current();
+        QVERIFY(worker);
+        worker->rtcm(rtcmMsmFrame(1077, 9), fixture.scheduler.nowMs());
+        QVERIFY(advanceTick(fixture.scheduler));
+        QCOMPARE(fixture.corrections.state(), GPSCorrectionManager::State::Fresh);
+    };
+    connectAndSend();
+    QVERIFY(harness.workers.current());
+    expectLogMessage("GPS.Receiver.GPSReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("GPS device error, connection lost")));
+    harness.workers.current()->fail(GPSConnectionError::DeviceError);
+    verifyExpectedLogMessage();
+    QVERIFY(fixture.scheduler.advanceBy(CorrectionFixture::OUTAGE));
+    QCOMPARE(fixture.shown, QStringList{QStringLiteral("RTK correction stream stopped for vehicle 1.")});
+
+    connectAndSend();
+    QCOMPARE(fixture.spoken.size(), 2);
+    QCOMPARE(fixture.spoken.last(), QStringLiteral("RTK correction stream resumed."));
+    harness.receiver.disconnectReceiver();
+    QVERIFY(fixture.scheduler.advanceBy(CorrectionFixture::OUTAGE));
+    QCOMPARE(fixture.shown.size(), 1);
+    QCOMPARE(fixture.spoken.size(), 2);
+}
+
 void GPSReceiverTest::_receiverFramesAreValidated_data()
 {
     // The receiver's stream demultiplexer drops frames that fail their CRC; RTCMConformanceTest covers that.
@@ -893,7 +924,7 @@ void GPSReceiverTest::_receiverFramesAreValidated()
     QVERIFY(worker);
     const auto receivedAtMs = GPSTest::nowMs() - (expired ? GPSCorrectionSelector::FRESHNESS_TIMEOUT.count() : 0);
     QList<QByteArray> routed;
-    captureVehicleFrames(corrections, routed);
+    captureVehiclePackets(corrections, routed);
     worker->rtcm(frame, receivedAtMs);
     QCOMPARE(routed.size(), expired ? 0 : 1);
     if (!routed.isEmpty()) {
@@ -905,7 +936,7 @@ void GPSReceiverTest::_udpPositionOnlyReceiver()
 {
     GPSCorrectionManager corrections;
     QList<QByteArray> routed;
-    captureVehicleFrames(corrections, routed);
+    captureVehiclePackets(corrections, routed);
     GPSReceiver receiver(nullptr, nullptr, {.corrections = &corrections});
     auto configuration = receiverConfiguration(kPassiveManufacturer);
     configuration.receiverRole = RTKSettings::Passive;
@@ -966,7 +997,7 @@ void GPSReceiverTest::_passiveForwardingRegistersCorrections()
     QFETCH(bool, forward);
     GPSCorrectionManager corrections;
     QList<QByteArray> routed;
-    captureVehicleFrames(corrections, routed);
+    captureVehiclePackets(corrections, routed);
     ScriptedGPSReceiver harness(nullptr, {.corrections = &corrections});
     GPSReceiver& receiver = harness.receiver;
     auto configuration = receiverConfiguration(kPassiveManufacturer);

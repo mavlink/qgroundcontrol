@@ -6,6 +6,7 @@
 #include <QtNetwork/QUdpSocket>
 #include <QtTest/QSignalSpy>
 
+#include "Corrections/Support/CorrectionFixture.h"
 #include "Fixtures/RAIIFixtures.h"
 #include "GPSCorrectionManager.h"
 #include "GPSCorrectionSettings.h"
@@ -16,6 +17,7 @@
 #include "NTRIPManager.h"
 #include "NTRIPSettings.h"
 #include "Protocols/Support/ProtocolTestPackets.h"
+#include "RTCM/Support/RTCMTestFrames.h"
 #include "RTCMUdpInput.h"
 #include "SettingsManager.h"
 #include "Support/GPSTestHelpers.h"
@@ -60,16 +62,6 @@ quint16 udpInputPort(const GPSCorrectionManager& corrections)
     return 0;
 }
 
-bool advanceDiagnostics(ManualScheduler& scheduler)
-{
-    return scheduler.advanceBy(std::chrono::milliseconds(100));
-}
-
-bool advanceTick(ManualScheduler& scheduler)
-{
-    return scheduler.advanceBy(std::chrono::seconds(1));
-}
-
 /// Offers @a data, received now, from @a source.
 void submitNow(const std::unique_ptr<GPSCorrectionSourceHandle>& source, const QByteArray& data)
 {
@@ -92,6 +84,224 @@ quint16 GPSCorrectionManagerTest::_listenOnUnusedPort(GPSCorrectionSettings* set
         ignoreLogMessage("GPS.Corrections.GPSCorrectionManager", QtWarningMsg, QRegularExpression(QStringLiteral("^UDP correction input unavailable")));
     }
     return port;
+}
+
+void GPSCorrectionManagerTest::_partialDeliveryAndRecovery()
+{
+    CorrectionFixture fixture;
+    fixture.links = {{.vehicles = {{7, true}}}, {.vehicles = {{2, true}}}};
+    const auto frame = rtcmMsmFrame(1077, 9);
+    fixture.submit(frame);
+    fixture.links[1].rejectAt = 1;
+    fixture.submit(frame);
+    QVERIFY(fixture.scheduler.advanceBy(CorrectionFixture::OUTAGE));
+    QCOMPARE(fixture.shown, QStringList{QStringLiteral("RTK correction stream stopped for vehicles 2, 7.")});
+    QCOMPARE(fixture.spoken, fixture.shown);
+
+    // The stream is back on one link. Wait for the other affected link before announcing recovery.
+    fixture.submit(frame);
+    QVERIFY(advanceTick(fixture.scheduler));
+    QCOMPARE(fixture.spoken, fixture.shown);
+    fixture.links[0].rejectAt = 1;
+    fixture.links[1].rejectAt = 0;
+    fixture.submit(frame);
+    QVERIFY(advanceTick(fixture.scheduler));
+    QCOMPARE(fixture.spoken.size(), 2);
+    QCOMPARE(fixture.spoken.last(), QStringLiteral("RTK correction stream resumed."));
+}
+
+void GPSCorrectionManagerTest::_secondLossAfterPartialRecovery()
+{
+    CorrectionFixture fixture;
+    fixture.links = {{.vehicles = {{1, true}}}, {.vehicles = {{2, true}}}};
+    const auto frame = rtcmMsmFrame(1077, 9);
+    fixture.submit(frame);
+    QVERIFY(fixture.scheduler.advanceBy(CorrectionFixture::OUTAGE));
+    QCOMPARE(fixture.shown.size(), 1);
+
+    // Only vehicle 1 recovers before the next interruption.
+    fixture.links[1].rejectAt = 1;
+    fixture.submit(frame);
+    QVERIFY(fixture.scheduler.advanceBy(CorrectionFixture::OUTAGE));
+    QCOMPARE(fixture.shown, QStringList({QStringLiteral("RTK correction stream stopped for vehicles 1, 2."), QStringLiteral("RTK correction stream stopped for vehicle 1.")}));
+    QCOMPARE(fixture.spoken, fixture.shown);
+
+    // The first interruption is still outstanding on vehicle 2.
+    fixture.submit(frame);
+    QVERIFY(advanceTick(fixture.scheduler));
+    QCOMPARE(fixture.spoken, fixture.shown);
+    fixture.links[1].rejectAt = 0;
+    fixture.submit(frame);
+    QVERIFY(advanceTick(fixture.scheduler));
+    QCOMPARE(fixture.spoken.size(), 3);
+    QCOMPARE(fixture.spoken.last(), QStringLiteral("RTK correction stream resumed."));
+}
+
+void GPSCorrectionManagerTest::_disconnectDuringPartialRecovery()
+{
+    CorrectionFixture fixture;
+    fixture.links = {{.vehicles = {{1, true}}}, {.vehicles = {{2, true}}}};
+    const auto frame = rtcmMsmFrame(1077, 9);
+    fixture.submit(frame);
+    QVERIFY(fixture.scheduler.advanceBy(CorrectionFixture::OUTAGE));
+    fixture.links[1].rejectAt = 1;
+    fixture.submit(frame);
+    QVERIFY(advanceTick(fixture.scheduler));
+    QCOMPARE(fixture.spoken, fixture.shown);
+
+    fixture.links.removeLast();
+    fixture.submit(frame);
+    QVERIFY(advanceTick(fixture.scheduler));
+    QCOMPARE(fixture.spoken.size(), 2);
+    QCOMPARE(fixture.spoken.last(), QStringLiteral("RTK correction stream resumed."));
+    fixture.submit(frame);
+    QVERIFY(advanceTick(fixture.scheduler));
+    QCOMPARE(fixture.spoken.size(), 2);
+}
+
+void GPSCorrectionManagerTest::_freshInputRestartsHoldOff()
+{
+    using namespace std::chrono_literals;
+    CorrectionFixture fixture;
+    fixture.links.first().vehicles = {{1, true}};
+    const auto frame = rtcmMsmFrame(1077, 9);
+    fixture.submit(frame);
+    QVERIFY(fixture.scheduler.advanceBy(CorrectionFixture::OUTAGE - 1s));
+    fixture.links.first().rejectAt = 1;
+    fixture.submit(frame);
+    QVERIFY(fixture.scheduler.advanceBy(CorrectionFixture::OUTAGE - 1s));
+    QVERIFY(fixture.shown.isEmpty());
+    QVERIFY(advanceTick(fixture.scheduler));
+    QCOMPARE(fixture.shown.size(), 1);
+}
+
+void GPSCorrectionManagerTest::_closingSourceDisarmsAlerts()
+{
+    CorrectionFixture fixture;
+    fixture.links.first().vehicles = {{1, true}};
+    fixture.submit(rtcmMsmFrame(1077, 9));
+    QVERIFY(advanceTick(fixture.scheduler));
+    fixture.source.reset();
+    QVERIFY(fixture.scheduler.advanceBy(CorrectionFixture::OUTAGE));
+    QCOMPARE(fixture.corrections.state(), GPSCorrectionManager::State::Inactive);
+    QVERIFY(fixture.shown.isEmpty());
+    QVERIFY(fixture.spoken.isEmpty());
+}
+
+void GPSCorrectionManagerTest::_lossFollowsQueuedFrames()
+{
+    CorrectionFixture fixture;
+    const auto frame = rtcmMessage(1077, 352);
+    QCOMPARE(frame.size(), 360);
+    // The newly active vehicle reported RTK independently and never received this frame.
+    fixture.links.first().vehicles = {{1, true}};
+    fixture.submit(frame);
+    fixture.links.first().vehicles = {{2, true}};
+    QVERIFY(fixture.scheduler.advanceBy(CorrectionFixture::OUTAGE));
+    QVERIFY(fixture.shown.isEmpty() && fixture.spoken.isEmpty());
+
+    // Both links accept the payload. Only vehicle 2's link accepts the required empty terminator.
+    fixture.links.append({.vehicles = {{3, true}}, .rejectAt = 3});
+    fixture.submit(frame);
+    QVERIFY(fixture.scheduler.advanceBy(CorrectionFixture::OUTAGE));
+    QCOMPARE(fixture.corrections.completeFrames(), 2ULL);
+    QCOMPARE(fixture.corrections.incompleteFrames(), 1ULL);
+    QCOMPARE(fixture.corrections.vehicleBytesSubmitted(), 1080ULL);
+    QCOMPARE(fixture.shown, QStringList{QStringLiteral("RTK correction stream stopped for vehicle 2.")});
+    QCOMPARE(fixture.spoken, fixture.shown);
+
+    fixture.links.first().rejectAt = 1;
+    fixture.submit(frame);
+    QVERIFY(advanceTick(fixture.scheduler));
+    QCOMPARE(fixture.corrections.incompleteFrames(), 3ULL);
+    QCOMPARE(fixture.spoken, fixture.shown);
+    fixture.links.first().rejectAt = 0;
+    fixture.submit(frame);
+    QVERIFY(advanceTick(fixture.scheduler));
+    QCOMPARE(fixture.spoken.size(), 2);
+    QCOMPARE(fixture.spoken.last(), QStringLiteral("RTK correction stream resumed."));
+}
+
+void GPSCorrectionManagerTest::_noVehicleOutputFollowsSelection()
+{
+    CorrectionFixture fixture(GPSCorrectionSettings::Udp);
+    auto& corrections = fixture.corrections;
+    auto& scheduler = fixture.scheduler;
+    QSignalSpy changed(&corrections, &GPSCorrectionManager::noVehicleOutputChanged);
+    fixture.links.clear();
+    QVERIFY(advanceTick(scheduler));
+    QVERIFY(!corrections.noVehicleOutput());
+    fixture.submit(rtcmMsmFrame(1077, 9));
+    QVERIFY(advanceDiagnostics(scheduler));
+    QVERIFY(corrections.noVehicleOutput());
+    QCOMPARE(corrections.incompleteFrames(), 0ULL);
+    QVERIFY(advanceTick(scheduler));
+    QCOMPARE(changed.size(), 1);
+    fixture.links.append(ScriptedCorrectionLink{});
+    QVERIFY(advanceTick(scheduler));
+    QVERIFY(!corrections.noVehicleOutput());
+    fixture.links.clear();
+    QVERIFY(advanceTick(scheduler));
+    QVERIFY(corrections.noVehicleOutput());
+    QVERIFY(scheduler.advanceBy(GPSCorrectionSelector::FRESHNESS_TIMEOUT));
+    QVERIFY(!corrections.noVehicleOutput());
+    QCOMPARE(changed.size(), 4);
+}
+
+void GPSCorrectionManagerTest::_tellsUserWhenVehiclesLoseCorrections()
+{
+    using namespace std::chrono_literals;
+    CorrectionFixture fixture;
+    auto& vehicles = fixture.links.first().vehicles;
+    vehicles = {{.id = 3, .rtkFix = true}, {.id = 4, .rtkFix = false}};
+    const auto streamFor = [&](std::chrono::seconds duration) { return fixture.streamFor(duration, {{1077, 9}}); };
+
+    QVERIFY(streamFor(3s));
+    QCOMPARE(fixture.corrections.state(), GPSCorrectionManager::State::Fresh);
+
+    // Diagnostics and loss monitoring use the same destination snapshot on each tick.
+    const int beforeTick = fixture.selections;
+    QVERIFY(advanceTick(fixture.scheduler));
+    QCOMPARE(fixture.selections, beforeTick + 1);
+
+    // A fix can degrade before QGC declares the stream stale.
+    vehicles[0].rtkFix = false;
+    QVERIFY(fixture.scheduler.advanceBy(CorrectionFixture::OUTAGE - 3s));
+    QCOMPARE(fixture.corrections.state(), GPSCorrectionManager::State::Waiting);
+    QCOMPARE(fixture.shown, QStringList());
+    QCOMPARE(fixture.spoken, QStringList());
+    QVERIFY(advanceTick(fixture.scheduler));
+    const QString lost = QStringLiteral("RTK correction stream stopped for vehicle 3.");
+    QCOMPARE(fixture.shown, QStringList{lost});
+    QCOMPARE(fixture.spoken, QStringList{lost});
+    QVERIFY(fixture.scheduler.advanceBy(60s));
+    QCOMPARE(fixture.shown.size(), 1);
+    QCOMPARE(fixture.spoken.size(), 1);
+
+    QVERIFY(streamFor(2s));
+    QCOMPARE(fixture.spoken, QStringList({lost, QStringLiteral("RTK correction stream resumed.")}));
+    QCOMPARE(fixture.shown.size(), 1);
+
+    vehicles = {{.id = 4, .rtkFix = true}, {.id = 3, .rtkFix = true}};
+    QVERIFY(streamFor(2s));
+    QVERIFY(fixture.scheduler.advanceBy(CorrectionFixture::OUTAGE - 2s));
+    QCOMPARE(fixture.corrections.state(), GPSCorrectionManager::State::Waiting);
+    QVERIFY(streamFor(2s));
+    QCOMPARE(fixture.shown.size(), 1);
+    QCOMPARE(fixture.spoken.size(), 2);
+
+    QVERIFY(fixture.scheduler.advanceBy(CorrectionFixture::OUTAGE));
+    const QString bothLost = QStringLiteral("RTK correction stream stopped for vehicles 3, 4.");
+    QCOMPARE(fixture.shown, QStringList({lost, bothLost}));
+    QCOMPARE(fixture.spoken.size(), 3);
+    QCOMPARE(fixture.spoken.constLast(), bothLost);
+
+    fixture.corrections.shutdown();
+    const int selections = fixture.selections;
+    fixture.submit(rtcmMsmFrame(1077, 9));
+    QVERIFY(fixture.scheduler.advanceBy(60s));
+    QCOMPARE(fixture.selections, selections);
+    QCOMPARE(fixture.spoken.size(), 3);
 }
 
 void GPSCorrectionManagerTest::_sourcesShareForwarder()
@@ -117,12 +327,12 @@ void GPSCorrectionManagerTest::_sourcesShareForwarder()
     QSignalSpy submitted(&corrections, &GPSCorrectionManager::vehicleBytesSubmittedChanged);
     QList<uint8_t> sequences;
     corrections.rtcmMavlink()->setOutputProvider([&]() {
-        return QList<RTCMMAVLink::Output>{[&](const GPSRTCMPacket& packet) {
+        return QList<RTCMMAVLink::Output>{{.send = [&](const GPSRTCMPacket& packet) {
             if (((packet.flags >> 1) & 0x03U) == 0) {
                 sequences.append(packet.flags >> 3);
             }
             return true;
-        }};
+        }}};
     });
     const QByteArray frame = GPSTest::rtcmMessage(1077, 500);
     quint64 expected = 0;
@@ -167,7 +377,7 @@ void GPSCorrectionManagerTest::_udpSettingsAndShutdown()
     auto* settings = SettingsManager::instance()->gpsCorrectionSettings();
     configureUdp(saved, settings, 0);
     GPSCorrectionManager corrections;
-    corrections.rtcmMavlink()->setOutputProvider([]() { return QList<RTCMMAVLink::Output>{[](const GPSRTCMPacket&) { return true; }}; });
+    corrections.rtcmMavlink()->setOutputProvider([]() { return QList<RTCMMAVLink::Output>{{.send = [](const GPSRTCMPacket&) { return true; }}}; });
     GPSSettingsBindings::bindCorrections(settings, &corrections);
     const quint16 port = udpInputPort(corrections);
     QVERIFY(port);
@@ -234,7 +444,7 @@ void GPSCorrectionManagerTest::_udpInputRetriesUnavailablePort()
     QCOMPARE(changes.size(), 2);
 
     QList<QByteArray> sent;
-    captureVehicleFrames(corrections, sent);
+    captureVehiclePackets(corrections, sent);
     const QByteArray frame = GPSTest::rtcmMessage(1005, 20);
     QUdpSocket sender;
     QCOMPARE(sender.writeDatagram(frame, QHostAddress::LocalHost, port), frame.size());
@@ -267,7 +477,7 @@ void GPSCorrectionManagerTest::_settingsOwnRouting()
     saved.setFactValue(settings->correctionSource(), configuredSource);
     GPSCorrectionManager corrections;
     QList<QByteArray> sent;
-    captureVehicleFrames(corrections, sent);
+    captureVehiclePackets(corrections, sent);
     GPSSettingsBindings::bindCorrections(settings, &corrections);
     for (const auto source : {GPSCorrectionSettings::LocalReceiver, GPSCorrectionSettings::Ntrip, GPSCorrectionSettings::Udp}) {
         const auto handle = corrections.openSource(source, {});
@@ -636,6 +846,56 @@ void GPSCorrectionManagerTest::_messageRateForLargeBatches()
     batch(12);
     QVERIFY(advanceDiagnostics(scheduler));
     QCOMPARE(corrections.messageCounts(), (QList<RTCMMessageCount>{{1077, 28, 0.2}}));
+}
+
+void GPSCorrectionManagerTest::_describesWhatTheStreamCarries()
+{
+    using namespace std::chrono_literals;
+    CorrectionFixture fixture;
+    auto& corrections = fixture.corrections;
+    QSignalSpy changes(&corrections, &GPSCorrectionManager::streamContentChanged);
+    const QList<CorrectionFixture::Observation> observations{{1077, 11}, {1087, 6}};
+    const QByteArray station = rtcmStation1005();
+    const QByteArray biases = rtcmMessage(1230, 8);
+    const auto window = std::chrono::duration_cast<std::chrono::seconds>(RTCMStreamContent::WINDOW);
+    QCOMPARE(corrections.streamContent(), QString());
+    QCOMPARE(corrections.streamWarning(), QString());
+
+    // The constellations of the stream and the satellites of their latest epoch, without a warning while the stream
+    // is young.
+    QVERIFY(fixture.streamFor(1s, {{1077, 9}, {1087, 6}}));
+    QCOMPARE(corrections.streamContent(), QStringLiteral(u"GPS\u00a09, GLONASS\u00a06"));
+    QCOMPARE(changes.size(), 1);
+    QVERIFY(fixture.streamFor(1s, observations));
+    QCOMPARE(corrections.streamContent(), QStringLiteral(u"GPS\u00a011, GLONASS\u00a06"));
+    QCOMPARE(corrections.streamWarning(), QString());
+    QCOMPARE(changes.size(), 2);
+
+    // Observations without a base station position give no fix.
+    QVERIFY(fixture.streamFor(window, observations));
+    QVERIFY2(corrections.streamWarning().contains(QStringLiteral("1005 or 1006")), qPrintable(corrections.streamWarning()));
+    QCOMPARE(changes.size(), 3);
+
+    // With the position, what is left to say is that the GLONASS observations lack their biases.
+    QVERIFY(fixture.streamFor(1s, observations, {station}));
+    QVERIFY2(corrections.streamWarning().contains(QStringLiteral("1230")), qPrintable(corrections.streamWarning()));
+    QVERIFY(fixture.streamFor(1s, observations, {station, biases}));
+    QCOMPARE(corrections.streamWarning(), QString());
+    QCOMPARE(changes.size(), 5);
+
+    // A stream that goes on with its station messages alone is still fresh, and carries nothing to fix with.
+    QVERIFY(fixture.streamFor(window, {}, {station}));
+    QCOMPARE(corrections.state(), GPSCorrectionManager::State::Fresh);
+    QCOMPARE(corrections.streamContent(), QString());
+    QVERIFY2(corrections.streamWarning().contains(QStringLiteral("no satellite observations")), qPrintable(corrections.streamWarning()));
+
+    // What a stream carried is forgotten once it is no longer selected.
+    QVERIFY(fixture.scheduler.advanceBy(GPSCorrectionSelector::FRESHNESS_TIMEOUT + 1s));
+    QCOMPARE(corrections.state(), GPSCorrectionManager::State::Waiting);
+    QCOMPARE(corrections.streamWarning(), QString());
+    QVERIFY(fixture.streamFor(1s, {{1077, 9}}));
+    QCOMPARE(corrections.streamContent(), QStringLiteral(u"GPS\u00a09"));
+    QCOMPARE(corrections.streamWarning(), QString());
 }
 
 UT_REGISTER_TEST(GPSCorrectionManagerTest, TestLabel::Unit)

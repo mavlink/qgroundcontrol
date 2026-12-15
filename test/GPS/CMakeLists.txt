@@ -26,6 +26,8 @@ target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_sources(
     QGCUnitTests
     PRIVATE
+        Corrections/Support/CorrectionFixture.h
+        Corrections/Support/ScriptedCorrectionLink.h
         NTRIP/Support/CasterSession.h
         NTRIP/Support/MockNTRIPTransport.h
         NTRIP/Support/NTRIPTestHelpers.h
@@ -43,6 +45,7 @@ target_sources(
 set(_qgc_gps_suites
     GPSManagerTest
     GPSReceiverSettingsBindingTest
+    Corrections/GPSCorrectionLossAlertTest
     Corrections/GPSCorrectionManagerTest
     Corrections/GPSCorrectionSelectorTest
     Corrections/RTCMMAVLinkPacketTest

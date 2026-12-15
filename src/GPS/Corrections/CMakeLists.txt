@@ -2,6 +2,8 @@
 target_sources(
     ${CMAKE_PROJECT_NAME}
     PRIVATE
+        GPSCorrectionLossAlert.cc
+        GPSCorrectionLossAlert.h
         GPSCorrectionManager.cc
         GPSCorrectionManager.h
         GPSCorrectionSelector.cc

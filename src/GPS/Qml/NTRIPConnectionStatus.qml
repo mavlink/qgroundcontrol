@@ -14,8 +14,6 @@ QGCGroupBox {
 
     property NTRIPManager ntripManager: QGroundControl.gpsManager.ntrip
     property Fact enabledFact: root._ntripSettings.ntripServerConnectEnabled
-    /// Supplies the bytes queued to vehicle links.
-    property GPSCorrectionManager corrections: QGroundControl.gpsManager.corrections
 
     readonly property NTRIPSettings _ntripSettings: QGroundControl.settingsManager.ntripSettings
     readonly property bool   _isActive:  root.enabledFact.rawValue
@@ -144,12 +142,6 @@ QGCGroupBox {
         text:           qsTr("Warning: Data usage: %1 — consider connection costs").arg(QGroundControl.bigSizeToString(root._stats.bytesReceived))
         warning:        true
         visible:        root._connected && root._stats.dataUsageHigh
-    }
-
-    LabelledLabel {
-        label:     qsTr("Queued to vehicle links (any source)")
-        labelText: QGroundControl.bigSizeToString(root.corrections.vehicleBytesSubmitted)
-        visible:   root._connected && root.corrections.vehicleBytesSubmitted > 0
     }
 
     LabelledLabel {

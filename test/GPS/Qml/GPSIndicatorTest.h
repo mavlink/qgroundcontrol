@@ -29,5 +29,7 @@ private slots:
     void _showsPositionReceiverWithoutGnssReceiver();
     void _overdueSurvey();
     void _fixedBaseMismatch();
+    void _labelFollowsVehicleFix_data();
+    void _labelFollowsVehicleFix();
     void _receiverAntennaWarning();
 };

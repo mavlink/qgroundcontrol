@@ -14,6 +14,8 @@ QGCGroupBox {
 
     property GPSCorrectionManager corrections: QGroundControl.gpsManager.corrections
     property Vehicle activeVehicle: QGroundControl.multiVehicleManager.activeVehicle
+    property QmlObjectListModel vehicles: QGroundControl.multiVehicleManager.vehicles
+    property bool activeVehicleStatusShown: false
     /// Keep the group visible while no correction source is configured.
     property bool showWhenInactive: true
     property bool showCoordinates: true
@@ -41,9 +43,24 @@ QGCGroupBox {
     }
 
     GPSNoteLabel {
+        id: highLatencyWarning
         objectName: "correctionsHighLatencyWarning"
         visible: root._fresh && (root.activeVehicle?.vehicleLinkManager?.primaryLinkConfiguration?.highLatency ?? false)
         text: qsTr("The active vehicle's primary link is marked High Latency. QGroundControl does not send corrections over this link.")
+        warning: true
+    }
+
+    GPSNoteLabel {
+        objectName: "correctionsNoVehicleOutput"
+        visible: root._fresh && root.corrections.noVehicleOutput && !highLatencyWarning.visible
+        text: qsTr("No vehicle link is eligible for corrections. Check the vehicle connection and correction destination.")
+        warning: true
+    }
+
+    GPSNoteLabel {
+        objectName: "correctionsSharedLinkWarning"
+        visible: root.corrections.activeLinkShared
+        text: qsTr("Other vehicles share the active vehicle's link and may also receive its corrections.")
         warning: true
     }
 
@@ -86,6 +103,21 @@ QGCGroupBox {
         }
     }
 
+    GPSWrappingRow {
+        objectName: "correctionsStreamContent"
+        visible: root._fresh && root.corrections.streamContent !== ""
+        label: qsTr("Constellations")
+        labelText: root.corrections.streamContent
+        labelWrapMode: Text.Wrap
+    }
+
+    GPSNoteLabel {
+        objectName: "correctionsStreamWarning"
+        visible: root._fresh && root.corrections.streamWarning !== ""
+        text: root.corrections.streamWarning
+        warning: true
+    }
+
     LabelledLabel {
         objectName: "correctionsBaseLatitude"
         visible: root.showCoordinates && root._baseKnown
@@ -115,6 +147,12 @@ QGCGroupBox {
             return qsTr("%1 %2").arg(conversion.metersToAppSettingsHorizontalDistanceUnits(meters).toFixed(0))
                                 .arg(conversion.appSettingsHorizontalDistanceUnitsString)
         }
+    }
+
+    CorrectionsVehicles {
+        corrections: root.corrections
+        vehicles: root.vehicles
+        rtkShownElsewhere: root.activeVehicleStatusShown ? root.activeVehicle : null
     }
 
     // Why the UDP RTCM input cannot listen, such as a port another program uses; the input keeps retrying.

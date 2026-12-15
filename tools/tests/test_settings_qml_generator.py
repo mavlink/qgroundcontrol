@@ -1436,6 +1436,7 @@ class TestRealPageDefinitions:
         }
         for name in (
             "correctionSource",
+            "correctionVehicles",
             "rtcmUdpInputEnabled",
             "rtcmUdpInputPort",
             "rtcmUdpOutputEnabled",

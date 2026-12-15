@@ -9,6 +9,7 @@
 #include <QtTest/QSignalSpy>
 #include <QtTest/QTest>
 
+#include "Corrections/Support/CorrectionFixture.h"
 #include "GPSCorrectionManager.h"
 #include "ManualScheduler.h"
 #include "NMEASentence.h"
@@ -370,6 +371,34 @@ void NTRIPManagerTest::_reconnectBackoffResetsOnCorrections()
     dropAfterHandshake(1);
 }
 
+void NTRIPManagerTest::_correctionLossDuringRetry()
+{
+    CorrectionFixture fixture(std::nullopt);
+    fixture.links.first().vehicles = {{1, true}};
+    NTRIPManager manager(nullptr, &fixture.scheduler, {.corrections = &fixture.corrections});
+    auto* transport = injectMockTransport(manager, true);
+    initialize(manager);
+    const auto frame = rtcmMsmFrame(1077, 9);
+    transport->simulateRtcmData(frame, fixture.scheduler.nowMs());
+    deliverQueuedCalls();
+    QCOMPARE(fixture.corrections.completeFrames(), 1ULL);
+    _fail(transport, QStringLiteral("caster closed"), NTRIPError::ServerDisconnected);
+    auto* retry = injectMockTransport(manager, true);
+    QVERIFY(fixture.scheduler.advanceBy(CorrectionFixture::OUTAGE));
+    QCOMPARE(retry->startCount, 1);
+    QCOMPARE(fixture.shown.size(), 1);
+
+    retry->simulateRtcmData(frame, fixture.scheduler.nowMs());
+    deliverQueuedCalls();
+    QVERIFY(advanceTick(fixture.scheduler));
+    QCOMPARE(fixture.spoken.size(), 2);
+    QCOMPARE(fixture.spoken.last(), QStringLiteral("RTK correction stream resumed."));
+    manager._stop();
+    QVERIFY(fixture.scheduler.advanceBy(CorrectionFixture::OUTAGE));
+    QCOMPARE(fixture.shown.size(), 1);
+    QCOMPARE(fixture.spoken.size(), 2);
+}
+
 void NTRIPManagerTest::_reconnectWaitsForNetworkAtFailure()
 {
     ManualScheduler scheduler;
@@ -698,7 +727,7 @@ void NTRIPManagerTest::_correctionIngressKeepsSessionAndIdentity()
 {
     GPSCorrectionManager corrections;
     QList<QByteArray> routed;
-    captureVehicleFrames(corrections, routed);
+    captureVehiclePackets(corrections, routed);
     NTRIPManager mgr(nullptr, nullptr, {.corrections = &corrections});
     auto configuration = mockCasterConfiguration(false);
     configuration.connection.username = QStringLiteral("private-user");
@@ -771,7 +800,7 @@ void NTRIPManagerTest::_waitingForFirstCorrections()
     ManualScheduler scheduler;
     GPSCorrectionManager corrections(nullptr, &scheduler);
     QList<QByteArray> routed;
-    captureVehicleFrames(corrections, routed);
+    captureVehiclePackets(corrections, routed);
     bool available = false;
     NTRIPManager manager(nullptr, &scheduler, {.corrections = &corrections});
     manager.setGgaPositionProvider(NTRIPGgaReporter::PositionSource::VehicleGPS, [&]() { return available ? ggaObservation(QGeoCoordinate(47, 8)) : std::nullopt; });
@@ -851,7 +880,7 @@ void NTRIPManagerTest::_mountpointChangeReplacesStream()
     QCOMPARE(first->startCount, 1);
     QCOMPARE(mgr.connectionStatus(), NTRIPManager::ConnectionStatus::Connected);
     QList<QByteArray> routed;
-    captureVehicleFrames(corrections, routed);
+    captureVehiclePackets(corrections, routed);
     first->simulateRtcmData(GPSTest::rtcmMessage(1005), scheduler.nowMs());
     deliverQueuedCalls();
     QCOMPARE(routed.size(), 1);
@@ -906,7 +935,7 @@ void NTRIPManagerTest::_messageFilter()
     config.filter.whitelist = filter;
     auto* transport = injectMockTransport(manager, true);
     QList<QByteArray> routed;
-    captureVehicleFrames(corrections, routed);
+    captureVehiclePackets(corrections, routed);
     initialize(manager, config);
     for (const int id : {1, 1005, 1077, 4095}) {
         transport->simulateRtcmData(rtcmMessage(id), scheduler.nowMs());
@@ -958,7 +987,7 @@ void NTRIPManagerTest::_filterChangesWhileStreaming()
     NTRIPManager manager(nullptr, &scheduler, {.corrections = &corrections});
     auto* transport = injectMockTransport(manager, true);
     QList<QByteArray> routed;
-    captureVehicleFrames(corrections, routed);
+    captureVehiclePackets(corrections, routed);
     auto config = mockCasterConfiguration();
     config.filter.whitelist = QStringLiteral("1005");
     initialize(manager, config);
@@ -1021,7 +1050,7 @@ void NTRIPManagerTest::_transportDiagnosticsReachManager()
     configuration.filter.whitelist = QStringLiteral("1005");
     mgr.setConfiguration(configuration);
     QList<QByteArray> routed;
-    captureVehicleFrames(corrections, routed);
+    captureVehiclePackets(corrections, routed);
     mgr._start();
     auto* connection = caster.waitForConnection(TestTimeout::shortMs());
     QVERIFY(connection && connection->peer);

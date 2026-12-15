@@ -204,14 +204,14 @@ inline mavlink_message_t gpsRawMessage(const GPSRawFields& fields, GPSReceiverIn
     return message;
 }
 
-/// Collects the frames @a corrections sends to vehicles; test frames fit one GPS_RTCM_DATA packet.
-inline void captureVehicleFrames(GPSCorrectionManager& corrections, QList<QByteArray>& frames)
+/// Capture individual GPS_RTCM_DATA payloads, including empty terminators.
+inline void captureVehiclePackets(GPSCorrectionManager& corrections, QList<QByteArray>& packets)
 {
-    corrections.rtcmMavlink()->setOutputProvider([&frames]() {
-        return QList<RTCMMAVLink::Output>{[&frames](const GPSRTCMPacket& packet) {
-            frames.append(packet.data);
+    corrections.rtcmMavlink()->setOutputProvider([&packets]() {
+        return QList<RTCMMAVLink::Output>{{.send = [&packets](const GPSRTCMPacket& packet) {
+            packets.append(packet.data);
             return true;
-        }};
+        }}};
     });
 }
 

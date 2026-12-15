@@ -14,6 +14,15 @@ class GPSCorrectionManagerTest : public UnitTest
     quint16 _listenOnUnusedPort(GPSCorrectionSettings* settings, const GPSCorrectionManager& corrections);
 
 private slots:
+    void _describesWhatTheStreamCarries();
+    void _partialDeliveryAndRecovery();
+    void _secondLossAfterPartialRecovery();
+    void _disconnectDuringPartialRecovery();
+    void _freshInputRestartsHoldOff();
+    void _closingSourceDisarmsAlerts();
+    void _lossFollowsQueuedFrames();
+    void _noVehicleOutputFollowsSelection();
+    void _tellsUserWhenVehiclesLoseCorrections();
     void _sourcesShareForwarder();
     void _udpOutputForwardsSelectedStream();
     void _udpOutputReportsSendFailure();

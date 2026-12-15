@@ -70,6 +70,7 @@ public:
     GPSReceiverSession(quint64 id, Connection connection, QObject* parent);
     ~GPSReceiverSession() override;
 
+    void markCorrectionsInterrupted();
     /// Forwards the receiver's RTCM as the local correction source when the connection asks for it.
     void registerCorrections(GPSCorrectionManager* manager);
     /// Creates the worker, with a real worker for an empty @a factory, and starts it. False when none is created.
