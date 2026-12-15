@@ -49,11 +49,7 @@ Event eventOf(const GPSProtocolEvent& decoded)
             } else if constexpr (std::is_same_v<Report, GPSIntegrityReport>) {
                 return report;
             } else if constexpr (std::is_same_v<Report, GPSDecodedSatellites>) {
-                Satellites satellites{.fullSnapshot = report.fullSnapshot};
-                for (const auto& system : report.constellations) {
-                    satellites.systems.push_back({system.constellation, system.inView, system.inUse, system.inViewTimestampUs, system.inUseTimestampUs});
-                }
-                return satellites;
+                return Satellites{report.fullSnapshot, report.constellations};
             } else if constexpr (std::is_same_v<Report, GPSDecodedSatelliteUsage>) {
                 return SatelliteUsage{report.timestampUs, report.usedCount};
             } else if constexpr (std::is_same_v<Report, GPSSurveyReport>) {

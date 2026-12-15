@@ -571,6 +571,39 @@ void NMEASentenceTest::_repeatedGsa()
     QCOMPARE(system->inView, inView);
 }
 
+void NMEASentenceTest::_largeMultipartGsv()
+{
+    NMEA::SatelliteAssembler assembler;
+    constexpr int COUNT = 130;
+    constexpr int PAGES = (COUNT + 3) / 4;
+    int id = 1;
+    for (int page = 1; page <= PAGES; ++page) {
+        QByteArray body = "$GAGSV," + QByteArray::number(PAGES) + ',' + QByteArray::number(page) + ',' + QByteArray::number(COUNT);
+        for (int slot = 0; slot < 4 && id <= COUNT; ++slot, ++id) {
+            body += ',' + QByteArray::number(id) + ",10,020,33";
+        }
+        const auto sentence = ownedSentence(NMEAUtils::repairChecksum(body));
+        QVERIFY(sentence);
+        const auto update = assembler.ingest(sentence->sentence(), page * 1000);
+        QVERIFY(update.accepted);
+        QVERIFY(update.completed.isEmpty());
+    }
+    const auto epoch = assembler.flush();
+    QCOMPARE(epoch.size(), 1);
+    const auto& system = epoch.first();
+    QCOMPARE(system.constellation, GPSConstellation::Galileo);
+    QCOMPARE(system.inView, COUNT);
+    QCOMPARE(system.satellites.size(), COUNT);
+    for (int index = 0; index < COUNT; ++index) {
+        const auto& satellite = system.satellites[index];
+        QCOMPARE(satellite.id, index + 1);
+        QCOMPARE(satellite.signalDbHz, 33);
+        QVERIFY(satellite.directionKnown);
+        QCOMPARE(satellite.azimuthDegrees, 20);
+        QCOMPARE(satellite.elevationDegrees, 10);
+    }
+}
+
 void NMEASentenceTest::_coordinateNumbers_data()
 {
     QTest::addColumn<double>("degreesMinutes");

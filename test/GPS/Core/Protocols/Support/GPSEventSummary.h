@@ -54,16 +54,39 @@ inline QString summary(const GPSIntegrityReport& report)
         .arg(report.outputOverflowUs);
 }
 
+/// Constellation-local ID, C/N0, azimuth/elevation and use. NMEA reports GSA membership separately.
+inline QString satelliteDetails(const GPSSatelliteSystem& system)
+{
+    QString result;
+    if (!system.satellites.isEmpty()) {
+        QStringList observations;
+        for (const auto& satellite : system.satellites) {
+            const QString direction = satellite.directionKnown ? QStringLiteral("%1/%2").arg(satellite.azimuthDegrees).arg(satellite.elevationDegrees) : QStringLiteral("-");
+            const QString usage = !satellite.useKnown() ? QStringLiteral("?") : satellite.used() ? QStringLiteral("used") : QStringLiteral("unused");
+            observations << QStringLiteral("%1:%2@%3:%4").arg(satellite.id).arg(satellite.signalDbHz).arg(direction, usage);
+        }
+        result += QStringLiteral(",sv=[%1]").arg(observations.join(u','));
+    }
+    if (!system.usedIds.isEmpty()) {
+        QStringList ids;
+        for (const int id : system.usedIds) {
+            ids << QString::number(id);
+        }
+        result += QStringLiteral(",usedIds=[%1]").arg(ids.join(u','));
+    }
+    return result;
+}
+
 inline QString summary(const GPSDecodedSatellites& report)
 {
     QString result = QStringLiteral("satellites full=%1 count=%2").arg(int(report.fullSnapshot)).arg(report.constellations.size());
     for (const auto& system : report.constellations) {
-        result += QStringLiteral(" [%1 %2/%3 %4/%5]")
+        result += QStringLiteral(" [%1 %2/%3 %4/%5%6]")
                       .arg(static_cast<int>(system.constellation))
                       .arg(system.inViewTimestampUs)
                       .arg(system.inView)
                       .arg(system.inUseTimestampUs)
-                      .arg(summaryOptional(system.inUse));
+                      .arg(summaryOptional(system.inUse), satelliteDetails(system));
     }
     return result;
 }

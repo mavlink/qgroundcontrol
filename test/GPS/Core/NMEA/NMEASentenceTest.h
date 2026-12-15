@@ -35,6 +35,7 @@ private slots:
     void _satelliteIds();
     void _repeatedGsa_data();
     void _repeatedGsa();
+    void _largeMultipartGsv();
     void _coordinateNumbers_data();
     void _coordinateNumbers();
     void _numberFields_data();

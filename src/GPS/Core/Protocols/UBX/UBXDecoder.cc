@@ -140,15 +140,14 @@ std::pair<GPSConstellation, uint16_t> legacySatellite(uint8_t svid)
 }
 
 /// Fixed-size satellite blocks follow the header, as many as the validated payload holds.
-template <typename Header, typename Block, typename Count, typename Assign>
-void decodeSatelliteBlocks(std::span<const uint8_t> payload, GPSDecodedSatellites& report, Count count, Assign assign)
+template <typename Header, typename Block, typename Assign>
+void decodeSatelliteBlocks(std::span<const uint8_t> payload, GPSDecodedSatellites& report, Assign assign)
 {
-    const size_t satelliteCount = count(Wire::decode<Header>(payload));
-    if (satelliteCount == 0) {
+    if (payload.size() == UBX::WIRE_SIZE<Header>) {
         (void) report.ensureConstellation(GPSConstellation::Unknown);
     }
-    for (size_t index = 0; index < satelliteCount; ++index) {
-        assign(report, Wire::decode<Block>(payload, UBX::WIRE_SIZE<Header> + index * UBX::WIRE_SIZE<Block>));
+    for (size_t offset = UBX::WIRE_SIZE<Header>; offset < payload.size(); offset += UBX::WIRE_SIZE<Block>) {
+        assign(report, Wire::decode<Block>(payload, offset));
     }
 }
 
@@ -548,20 +547,16 @@ void Protocol::_decodeSatellites(uint16_t message, std::span<const uint8_t> payl
     if (message == Msg::NAV_SAT.value()) {
         constexpr GPSConstellation SYSTEMS[] = {GPSConstellation::GPS,     GPSConstellation::SBAS, GPSConstellation::Galileo, GPSConstellation::BeiDou,
                                                 GPSConstellation::Unknown, GPSConstellation::QZSS, GPSConstellation::GLONASS, GPSConstellation::NavIC};
-        decodeSatelliteBlocks<UBX::NavSat, UBX::NavSatSatellite>(
-            payload, _satellites, [](const auto& header) { return header.numSvs; },
-            [&SYSTEMS](auto& report, const auto& satellite) {
-                report.addSatellite(satelliteInView(satellite.gnssId < std::size(SYSTEMS) ? SYSTEMS[satellite.gnssId] : GPSConstellation::Unknown, satellite.svId, satellite.cno,
-                                                    satellite.elev, satellite.azim, (satellite.flags & NAV_SAT_USED) != 0));
-            });
+        decodeSatelliteBlocks<UBX::NavSat, UBX::NavSatSatellite>(payload, _satellites, [&SYSTEMS](auto& report, const auto& satellite) {
+            report.addSatellite(satelliteInView(satellite.gnssId < std::size(SYSTEMS) ? SYSTEMS[satellite.gnssId] : GPSConstellation::Unknown, satellite.svId, satellite.cno,
+                                                satellite.elev, satellite.azim, (satellite.flags & NAV_SAT_USED) != 0));
+        });
         return;
     }
-    decodeSatelliteBlocks<UBX::NavSvinfo, UBX::NavSvinfoChannel>(
-        payload, _satellites, [](const auto& header) { return header.numCh; },
-        [](auto& report, const auto& channel) {
-            const auto [constellation, id] = legacySatellite(channel.svid);
-            report.addSatellite(satelliteInView(constellation, id, channel.cno, channel.elev, channel.azim, (channel.flags & NAV_SVINFO_USED) != 0));
-        });
+    decodeSatelliteBlocks<UBX::NavSvinfo, UBX::NavSvinfoChannel>(payload, _satellites, [](auto& report, const auto& channel) {
+        const auto [constellation, id] = legacySatellite(channel.svid);
+        report.addSatellite(satelliteInView(constellation, id, channel.cno, channel.elev, channel.azim, (channel.flags & NAV_SVINFO_USED) != 0));
+    });
 }
 
 }  // namespace UBX
