@@ -12,6 +12,7 @@
 #include "GPSDriver.h"
 #include "GPSReceiverConfig.h"
 #include "GPSReceiverFamilies.h"
+#include "NMEASatellites.h"
 #include "Protocols/Scenarios/GoldenScenarios.h"
 #include "Protocols/Support/AshtechReceiverModel.h"
 #include "Protocols/Support/FemtoReceiverModel.h"
@@ -998,7 +999,10 @@ void GPSDriverTest::_satelliteUsageSources()
     // The first complete view replaces the count-only GGA fallback.
     QCOMPARE(used, (std::vector<std::optional<int>>{12, 3, 3, 3}));
 
-    // A combined no-fix sentence has no constellation ID. The old sky is still visible but no satellite is used.
+    // Lose and regain the fix within one GSA burst, with no constellation ID on the loss.
+    send(link, nmeaBytes("GPGSA,A,3,01,02,03,,,,,,,,,,1.0,0.8,0.6"));
+    QCOMPARE(driver.receiveOutcome(20ms).error, GPSProtocolError::None);
+    clock.advanceBy(10ms);
     send(link, nmeaBytes("GNGSA,A,1,,,,,,,,,,,,,1.0,0.8,0.6"));
     QCOMPARE(driver.receiveOutcome(20ms).error, GPSProtocolError::None);
     QCOMPARE(latest.used, std::optional<int>{0});
@@ -1006,6 +1010,16 @@ void GPSDriverTest::_satelliteUsageSources()
     QCOMPARE(latest.satellites.size(), 4);
     for (const auto& satellite : latest.satellites) {
         QVERIFY(!satellite.used());
+    }
+    clock.advanceBy(10ms);
+    send(link, nmeaBytes("GPGSA,A,3,04,,,,,,,,,,,,1.0,0.8,0.6"));
+    QCOMPARE(driver.receiveOutcome(20ms).error, GPSProtocolError::None);
+    clock.advanceBy(NMEA::SatelliteAssembler::IDLE_TIMEOUT);
+    QCOMPARE(driver.receiveOutcome(0ms).error, GPSProtocolError::None);
+    QCOMPARE(latest.used, std::optional<int>{1});
+    QCOMPARE(latest.satellites.size(), 4);
+    for (const auto& satellite : latest.satellites) {
+        QCOMPARE(satellite.used(), satellite.id == 4);
     }
 }
 

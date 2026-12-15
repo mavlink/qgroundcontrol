@@ -270,6 +270,12 @@ SatelliteAssembler::Update SatelliteAssembler::ingest(const Sentence& input, uin
                 report.ids.insert(satelliteId(constellation, *id));
             }
         }
+        // An unscoped GNGSA loss ends every pending group, including those split across signals.
+        if (input.talker() == "GN" && !system && *fix == FixDimension::NO_FIX) {
+            for (const auto& [constellation, used] : _used) {
+                reports[constellation].timestamp = receivedAtUs;
+            }
+        }
         if (reports.empty()) {
             return update;
         }

@@ -536,6 +536,9 @@ void NMEASentenceTest::_repeatedGsa_data()
     const QByteArray noFix("GPGSA,A,1,,,,,,,,,,,,,1.0,0.8,0.6");
     QTest::newRow("fix-lost") << QByteArrayList{"GPGSA,A,3,01,02,03,,,,,,,,,,1.0,0.8,0.6", noFix} << gps << 0 << 0 << 0;
     QTest::newRow("fix-recovered") << QByteArrayList{"GPGSA,A,3,01,02,03,,,,,,,,,,1.0,0.8,0.6", noFix, "GPGSA,A,3,04,,,,,,,,,,,,1.0,0.8,0.6"} << gps << 0 << 1 << 0;
+    const QByteArray combinedLoss("GNGSA,A,1,,,,,,,,,,,,,1.0,0.8,0.6");
+    QTest::newRow("combined-loss") << QByteArrayList{beidouFirst, combinedLoss} << beidou << 0 << 0 << 0;
+    QTest::newRow("combined-recovery") << QByteArrayList{beidouFirst, combinedLoss, beidouRest} << beidou << 0 << 2 << 0;
     // After another sentence, a GSA for a system already reported belongs to the next cycle.
     QTest::newRow("next-cycle") << QByteArrayList{"GPGSA,A,3,01,02,03,,,,,,,,,,1.0,0.8,0.6", "GPGSV,1,1,01,01,40,083,41", "GPGSA,A,3,04,05,,,,,,,,,,,1.0,0.8,0.6"} << gps << 1 << 2
                                 << 0;
