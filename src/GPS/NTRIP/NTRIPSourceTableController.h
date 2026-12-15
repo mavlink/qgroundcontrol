@@ -27,9 +27,11 @@ class NTRIPSourceTableController : public QObject
     // clang-format off
     Q_PROPERTY(QAbstractItemModel* mountpointModel READ mountpointModel CONSTANT FINAL)
 
-    Q_PROPERTY(FetchStatus fetchStatus     READ fetchStatus     NOTIFY fetchStatusChanged     FINAL)
-    Q_PROPERTY(QString     fetchError      READ fetchError      NOTIFY fetchErrorChanged      FINAL)
-    Q_PROPERTY(QString     securityWarning READ securityWarning NOTIFY securityWarningChanged FINAL)
+    Q_PROPERTY(FetchStatus fetchStatus      READ fetchStatus                                     NOTIFY fetchStatusChanged      FINAL)
+    Q_PROPERTY(QString     fetchError       READ fetchError                                      NOTIFY fetchErrorChanged       FINAL)
+    Q_PROPERTY(QString     securityWarning  READ securityWarning                                 NOTIFY securityWarningChanged  FINAL)
+    Q_PROPERTY(int         mountpointCount  READ mountpointCount                                NOTIFY mountpointCountChanged  FINAL)
+    Q_PROPERTY(QString     mountpointFilter READ mountpointFilter WRITE setMountpointFilter     NOTIFY mountpointFilterChanged FINAL)
     // clang-format on
 
 public:
@@ -58,10 +60,16 @@ public:
 
     QAbstractItemModel* mountpointModel() const;
 
+    int mountpointCount() const;
+    QString mountpointFilter() const;
+    void setMountpointFilter(const QString& filter);
+
     void fetch(const NTRIPConnectionConfig& config, const QGeoCoordinate& sortCoord = {});
     void cancel();
 
 signals:
+    void mountpointCountChanged();
+    void mountpointFilterChanged();
     void fetchStatusChanged();
     void fetchErrorChanged();
     void securityWarningChanged();

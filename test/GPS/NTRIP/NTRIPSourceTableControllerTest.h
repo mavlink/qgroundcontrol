@@ -15,6 +15,7 @@ private slots:
     void _fetchReportsHttpError_data();
     void _fetchReportsHttpError();
     void _fetchTimeoutRestartsOnData();
+    void _mountpointFilterNarrowsTheModel();
     void _cacheTtlPreventsFetch();
     void _invalidFetchRetiresPendingFetch();
     void _sourceTableSuccessAndCache();

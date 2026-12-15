@@ -51,7 +51,12 @@ Shows the NTRIP connection state with message and byte counters, the age of the 
 ## NTRIP Mountpoint
 
 - **Mount Point** — the NTRIP mountpoint to connect to
-- **Browse** — fetch available mountpoints from the server and display them in a list with format, navigation system, country, bitrate, and distance information
+- **Browse** — fetch the caster’s mountpoints. Enter part of a name or description to filter the list.
+
+QGC sorts mountpoints by distance from the active vehicle, or from the ground station when the vehicle position is unavailable.
+Without either position, QGC keeps the caster’s order.
+Each entry shows the details the caster provides, including carrier frequencies, navigation systems, bitrate, login and position requirements, and message IDs with intervals in seconds.
+QGC warns about incompatible formats and unsupported Digest authentication. You can still select a mountpoint if the caster’s listing is out of date.
 
 QGroundControl stops retrying if the caster redirects the request or cannot find the mountpoint.
 If the mountpoint previously delivered corrections, QGroundControl retries it in case it is temporarily offline.

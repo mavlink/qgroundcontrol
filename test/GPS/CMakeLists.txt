@@ -63,6 +63,7 @@ set(_qgc_gps_suites
     NTRIP/NTRIPTlsTest
     Positioning/GPSSourceHealthTest
     Positioning/PositionManagerTest
+    Qml/NTRIPMountpointBrowserTest
     Qml/GPSCorrectionsPanelTest
     Qml/GPSIndicatorTest
     Qml/GPSPositionReceiverTest

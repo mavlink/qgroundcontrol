@@ -30,7 +30,9 @@ NTRIPSourceTableController::NTRIPSourceTableController(QObject* parent, RuntimeS
     , _model(new NTRIPSourceTableModel(this))
     , _sortedModel(new NTRIPSourceTableSortModel(_model, this))
     , _scheduler(RuntimeScheduler::orDefault(scheduler, this))
-{}
+{
+    connect(_model, &NTRIPSourceTableModel::countChanged, this, &NTRIPSourceTableController::mountpointCountChanged);
+}
 
 NTRIPSourceTableController::~NTRIPSourceTableController()
 {
@@ -43,12 +45,30 @@ QAbstractItemModel* NTRIPSourceTableController::mountpointModel() const
     return _sortedModel;
 }
 
+int NTRIPSourceTableController::mountpointCount() const
+{
+    return _model->count();
+}
+
+QString NTRIPSourceTableController::mountpointFilter() const
+{
+    return _sortedModel->nameFilter();
+}
+
+void NTRIPSourceTableController::setMountpointFilter(const QString& filter)
+{
+    if (filter != _sortedModel->nameFilter()) {
+        _sortedModel->setNameFilter(filter);
+        emit mountpointFilterChanged();
+    }
+}
+
 void NTRIPSourceTableController::fetch(const NTRIPConnectionConfig& config, const QGeoCoordinate& sortCoord)
 {
     auto casterConfig = config;
     casterConfig.mountpoint.clear();
     const bool sameCaster = casterConfig == _lastFetchConfig;
-    const QString error = config.validationError();
+    const QString error = casterConfig.validationError();
 
     if (error.isEmpty() && _attempt && sameCaster) {
         _sortCoord = sortCoord;
