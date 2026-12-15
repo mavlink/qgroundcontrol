@@ -1,5 +1,7 @@
 #include "BluetoothConfiguration.h"
 
+#include <utility>
+
 #include <QtBluetooth/QBluetoothHostInfo>
 #include <QtBluetooth/QBluetoothUuid>
 #include <QtConcurrent/QtConcurrentRun>
@@ -196,6 +198,10 @@ void BluetoothConfiguration::_deviceUpdated(const QBluetoothDeviceInfo& info, QB
         return;
     }
 
+    if (!_acceptDiscovery(info)) {
+        return;
+    }
+
     bool found = false;
     for (QBluetoothDeviceInfo& dev : _deviceList) {
         if (dev.address() == info.address()) {
@@ -226,7 +232,7 @@ void BluetoothConfiguration::_deviceUpdated(const QBluetoothDeviceInfo& info, QB
         }
     }
 
-    if (!found && _isDeviceCompatibleWithMode(info)) {
+    if (!found) {
         _deviceList.append(info);
         _updateDeviceList();
         if (_device.address() == info.address()) {
@@ -235,20 +241,18 @@ void BluetoothConfiguration::_deviceUpdated(const QBluetoothDeviceInfo& info, QB
     }
 }
 
-bool BluetoothConfiguration::_isDeviceCompatibleWithMode(const QBluetoothDeviceInfo& info) const
+bool BluetoothConfiguration::_acceptDiscovery(const QBluetoothDeviceInfo& info)
 {
-    // Some stacks temporarily report unknown core configuration while discovery is active.
-    // Treat unknown as compatible so devices appear during live scans.
-    if (info.coreConfigurations() == QBluetoothDeviceInfo::UnknownCoreConfiguration) {
+    const auto required = _mode == BluetoothMode::ModeLowEnergy ? QBluetoothDeviceInfo::LowEnergyCoreConfiguration : QBluetoothDeviceInfo::BaseRateCoreConfiguration;
+    if (info.coreConfigurations() == QBluetoothDeviceInfo::UnknownCoreConfiguration || info.coreConfigurations().testFlag(required)) {
         return true;
     }
 
-    if (_mode == BluetoothMode::ModeLowEnergy) {
-        return (info.coreConfigurations() & QBluetoothDeviceInfo::LowEnergyCoreConfiguration);
-    } else {
-        return (info.coreConfigurations() & QBluetoothDeviceInfo::BaseRateCoreConfiguration) ||
-            (info.coreConfigurations() & QBluetoothDeviceInfo::BaseRateAndLowEnergyCoreConfiguration);
+    // A later report can resolve a device initially listed with unknown capabilities.
+    if (!info.address().isNull() && _deviceList.removeIf([&info](const QBluetoothDeviceInfo& device) { return device.address() == info.address(); })) {
+        _updateDeviceList();
     }
+    return false;
 }
 
 void BluetoothConfiguration::setMode(BluetoothMode mode)
@@ -417,53 +421,60 @@ void BluetoothConfiguration::setWriteUuid(const QString& uuid)
     }
 }
 
+void BluetoothConfiguration::requestPermission(QObject* context, std::function<void(bool)> answer)
+{
+    QBluetoothPermission permission;
+    permission.setCommunicationModes(QBluetoothPermission::Access);
+    switch (QCoreApplication::instance()->checkPermission(permission)) {
+    case Qt::PermissionStatus::Undetermined:
+        QCoreApplication::instance()->requestPermission(
+            permission, context, [answer = std::move(answer)](const QPermission& asked) { answer(asked.status() == Qt::PermissionStatus::Granted); });
+        break;
+    case Qt::PermissionStatus::Granted:
+        answer(true);
+        break;
+    case Qt::PermissionStatus::Denied:
+        answer(false);
+        break;
+    }
+}
+
 void BluetoothConfiguration::startScan()
+{
+    _startScan(requestPermission);
+}
+
+void BluetoothConfiguration::_startScan(const std::function<void(QObject*, std::function<void(bool)>)>& request)
 {
     if (scanning()) {
         return;
     }
-
-    {
-        QBluetoothPermission permission;
-        permission.setCommunicationModes(QBluetoothPermission::Access);
-        const Qt::PermissionStatus status = QCoreApplication::instance()->checkPermission(permission);
-        if (status == Qt::PermissionStatus::Undetermined) {
-            _scanPermissionPending = true;
-            emit scanningChanged();
-            QCoreApplication::instance()->requestPermission(permission, this, [this](const QPermission& perm) {
-                if (!_scanPermissionPending) {
-                    return;  // The picker closed while the system prompt was open.
-                }
-                _scanPermissionPending = false;
-                if (perm.status() == Qt::PermissionStatus::Granted) {
-                    startScan();
-                } else {
-                    emit scanningChanged();
-                    emit errorOccurred(tr("Bluetooth Permission Denied"));
-                }
-            });
+    _scanPermissionPending = true;
+    const quint64 id = ++_scanRequest;
+    request(this, [this, id](bool granted) {
+        // Another picker may have started a new scan while the first permission prompt was open.
+        if (!_scanPermissionPending || id != _scanRequest) {
             return;
-        } else if (status != Qt::PermissionStatus::Granted) {
+        }
+        _scanPermissionPending = false;
+        if (!granted) {
+            emit scanningChanged();
             emit errorOccurred(tr("Bluetooth Permission Denied"));
             return;
         }
+
+        _initDeviceDiscoveryAgent();
+        if (_localDevice && _localDevice->isValid() && (_localDevice->hostMode() == QBluetoothLocalDevice::HostPoweredOff)) {
+            _localDevice->powerOn();
+        }
+        _deviceList.clear();
+        _updateDeviceList();
+        _deviceDiscoveryAgent->start(_mode == BluetoothMode::ModeLowEnergy ? QBluetoothDeviceDiscoveryAgent::LowEnergyMethod : QBluetoothDeviceDiscoveryAgent::ClassicMethod);
+        emit scanningChanged();
+    });
+    if (_scanPermissionPending) {
+        emit scanningChanged();
     }
-
-    _initDeviceDiscoveryAgent();
-    if (_localDevice && _localDevice->isValid() && (_localDevice->hostMode() == QBluetoothLocalDevice::HostPoweredOff)) {
-        _localDevice->powerOn();
-    }
-
-    _deviceList.clear();
-    _updateDeviceList();
-
-    if (_mode == BluetoothMode::ModeLowEnergy) {
-        _deviceDiscoveryAgent->start(QBluetoothDeviceDiscoveryAgent::LowEnergyMethod);
-    } else {
-        _deviceDiscoveryAgent->start(QBluetoothDeviceDiscoveryAgent::ClassicMethod);
-    }
-
-    emit scanningChanged();
 }
 
 void BluetoothConfiguration::stopScan()
@@ -584,7 +595,7 @@ void BluetoothConfiguration::_deviceDiscovered(const QBluetoothDeviceInfo& info)
         return;
     }
 
-    if (!_isDeviceCompatibleWithMode(info)) {
+    if (!_acceptDiscovery(info)) {
         qCDebug(BluetoothConfigurationVerboseLog) << "Ignoring discovered device: incompatible with mode" << ((_mode == BluetoothMode::ModeLowEnergy) ? "BLE" : "Classic")
                                                   << info.name() << info.address().toString() << "CoreCfg:" << info.coreConfigurations();
         return;

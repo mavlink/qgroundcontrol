@@ -23,5 +23,8 @@ private slots:
     void _testBleDiscoveryWithUnknownCoreConfigIsListed();
     void _testAdapterDiscoverablePropertyMeta();
     void _testDestroyDuringAsyncRefresh();
+    void _testDiscoveryModes_data();
+    void _testDiscoveryModes();
+    void _testCancelledScanPermission();
     void _testSetDeviceInfoSelectsUnscannedDevice();
 };

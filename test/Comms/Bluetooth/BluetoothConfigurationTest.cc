@@ -1,6 +1,8 @@
 #include "BluetoothConfigurationTest.h"
 
+#include <functional>
 #include <memory>
+#include <utility>
 
 #include <QtBluetooth/QBluetoothAddress>
 #include <QtBluetooth/QBluetoothDeviceInfo>
@@ -308,6 +310,72 @@ void BluetoothConfigurationTest::_testDestroyDuringAsyncRefresh()
         // config destroyed here with potential in-flight QtConcurrent task
     }
     QVERIFY2(true, "destruction during async refresh must not crash");
+}
+
+void BluetoothConfigurationTest::_testDiscoveryModes_data()
+{
+    QTest::addColumn<bool>("lowEnergy");
+    QTest::addColumn<int>("capabilities");
+    QTest::addColumn<bool>("accepted");
+    for (const bool ble : {false, true}) {
+        const char* mode = ble ? "BLE-" : "classic-";
+        QTest::addRow("%sunknown", mode) << ble << int(QBluetoothDeviceInfo::UnknownCoreConfiguration) << true;
+        QTest::addRow("%sclassic", mode) << ble << int(QBluetoothDeviceInfo::BaseRateCoreConfiguration) << !ble;
+        QTest::addRow("%sBLE", mode) << ble << int(QBluetoothDeviceInfo::LowEnergyCoreConfiguration) << ble;
+        QTest::addRow("%sdual", mode) << ble << int(QBluetoothDeviceInfo::BaseRateAndLowEnergyCoreConfiguration) << true;
+    }
+}
+
+void BluetoothConfigurationTest::_testDiscoveryModes()
+{
+    QFETCH(bool, lowEnergy);
+    QFETCH(int, capabilities);
+    QFETCH(bool, accepted);
+    const QBluetoothDeviceInfo unknown(QBluetoothAddress(QStringLiteral("00:11:22:AA:BB:CC")), QStringLiteral("Receiver"), 0);
+    QBluetoothDeviceInfo known = unknown;
+    known.setCoreConfigurations(QBluetoothDeviceInfo::CoreConfigurations::fromInt(capabilities));
+    for (const bool update : {false, true}) {
+        BluetoothConfiguration config(QStringLiteral("Discovery"));
+        if (lowEnergy) {
+            config.setMode(BluetoothConfiguration::BluetoothMode::ModeLowEnergy);
+        }
+        const auto report = [&](const QBluetoothDeviceInfo& info) {
+            if (update) {
+                config._deviceUpdated(info, QBluetoothDeviceInfo::Field::RSSI);
+            } else {
+                config._deviceDiscovered(info);
+            }
+        };
+        report(known);
+        QCOMPARE(config.devicesModel().size(), accepted ? 1 : 0);
+        config._deviceDiscovered(unknown);
+        QCOMPARE(config.devicesModel().size(), 1);
+        report(known);
+        QCOMPARE(config.devicesModel().size(), accepted ? 1 : 0);
+    }
+}
+
+void BluetoothConfigurationTest::_testCancelledScanPermission()
+{
+    BluetoothConfiguration config(QStringLiteral("Discovery"));
+    QSignalSpy errors(&config, &BluetoothConfiguration::errorOccurred);
+    QList<std::function<void(bool)>> answers;
+    const auto request = [&](QObject*, std::function<void(bool)> answer) { answers.append(std::move(answer)); };
+    config._startScan(request);
+    config._startScan(request);
+    QCOMPARE(answers.size(), 1);
+    QVERIFY(config.scanning());
+    config.stopScan();
+    QVERIFY(!config.scanning());
+    config._startScan(request);
+    QCOMPARE(answers.size(), 2);
+    answers[0](true);
+    QVERIFY(config.scanning());
+    QVERIFY(!config._deviceDiscoveryAgent);
+    answers[1](false);
+    QVERIFY(!config.scanning());
+    QCOMPARE(errors.size(), 1);
+    QVERIFY(!config._deviceDiscoveryAgent);
 }
 
 void BluetoothConfigurationTest::_testSetDeviceInfoSelectsUnscannedDevice()

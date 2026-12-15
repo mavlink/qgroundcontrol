@@ -1,5 +1,7 @@
 #pragma once
 
+#include <functional>
+
 #include <QtBluetooth/QBluetoothAddress>
 #include <QtBluetooth/QBluetoothDeviceDiscoveryAgent>
 #include <QtBluetooth/QBluetoothDeviceInfo>
@@ -53,6 +55,7 @@ public:
     };
     Q_ENUM(BluetoothMode)
 
+    static void requestPermission(QObject* context, std::function<void(bool)> answer);
     Q_INVOKABLE void startScan();
     Q_INVOKABLE void stopScan();
     Q_INVOKABLE void setDevice(const QString& name);
@@ -147,6 +150,8 @@ private slots:
     void _onLocalDeviceErrorOccurred(QBluetoothLocalDevice::Error error);
 
 private:
+    friend class BluetoothConfigurationTest;
+    void _startScan(const std::function<void(QObject*, std::function<void(bool)>)>& request);
     void _initDeviceDiscoveryAgent();
     void _refreshAvailableAdaptersAsync();
     void _updateAvailableAdapters(const QList<QBluetoothHostInfo>& hosts);
@@ -155,13 +160,14 @@ private:
     void _updateDeviceList();
     bool _createLocalDevice(const QBluetoothAddress& address);
     void _connectLocalDeviceSignals();
-    bool _isDeviceCompatibleWithMode(const QBluetoothDeviceInfo& info) const;
+    bool _acceptDiscovery(const QBluetoothDeviceInfo& info);
 
     BluetoothMode _mode = BluetoothMode::ModeClassic;
     QBluetoothDeviceInfo _device;
     QList<QBluetoothDeviceInfo> _deviceList;
     QVariantList _devicesModelCache;
     QPointer<QBluetoothDeviceDiscoveryAgent> _deviceDiscoveryAgent;
+    quint64 _scanRequest = 0;
     bool _scanPermissionPending = false;
     QPointer<QBluetoothLocalDevice> _localDevice;
     QVariantList _availableAdapters;
