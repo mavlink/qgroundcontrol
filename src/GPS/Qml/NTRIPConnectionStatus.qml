@@ -23,7 +23,7 @@ QGCGroupBox {
     readonly property bool   _connected: root._status === NTRIPManager.Connected
     readonly property string _ggaSource: root.ntripManager.ggaSource
     readonly property string _securityWarning: root.ntripManager.securityWarning
-    readonly property string _mountpoint: root._ntripSettings.ntripMountpoint.valueString
+    readonly property string _mountpoint: root.ntripManager.streamMountpoint
 
     heading: qsTr("NTRIP Connection")
     visible: root._ntripSettings.userVisible
@@ -91,6 +91,7 @@ QGCGroupBox {
     }
 
     LabelledLabel {
+        objectName:      "ntripMountpoint"
         label:           qsTr("Mountpoint")
         labelText:       root._mountpoint
         labelTextFormat: Text.PlainText

@@ -65,6 +65,23 @@ QGC warns about incompatible formats and unsupported Digest authentication. You 
 QGroundControl stops retrying if the caster redirects the request or cannot find the mountpoint.
 If the mountpoint previously delivered corrections, QGroundControl retries it in case it is temporarily offline.
 
+## Saved Casters
+
+Enter a server and mountpoint, give the profile a name, and select **Save Caster**.
+QGC stores up to 20 profiles in the order you first saved them. Reusing a name updates the profile in place.
+Profiles include the login, password, TLS options and any certificate trusted for that server and port. Protect your local settings and backups accordingly.
+
+Disconnect before selecting **Use Caster** to copy a profile into the server and mountpoint fields.
+**Delete Caster** removes the profile and leaves the current fields unchanged.
+
+Enable **Fall back to saved casters** to try the next profile after three consecutive temporary failures without a valid correction.
+QGC tries saved profiles in order, then returns to the primary caster. It stays on a working backup and displays its name and mountpoint.
+The primary fields stay unchanged. Disconnect and reconnect to try the primary caster again.
+
+QGC skips incomplete profiles and profiles that allow a self-signed certificate without a saved pin.
+To use such a caster as a backup, connect to it first and save the profile again after trusting its certificate.
+If the primary caster rejects your login, QGC stops so you can correct it. A backup that rejects your login is skipped for the rest of the session.
+
 ## GGA Position Reporting
 
 Network RTK (VRS) casters need the rover position. Select the position QGC reports and how often.

@@ -22,5 +22,6 @@ private slots:
     void _ntripConnectionActionIsIdempotent();
     void _ntripMountpointLockedWhileActive();
     void _ntripLongStatusWrapsWithinPanel();
+    void _ntripMountpointIsTheStreamsOwn();
     void _ntripMountpointButtonsAligned();
 };

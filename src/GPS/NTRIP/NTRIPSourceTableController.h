@@ -66,6 +66,7 @@ public:
     void setMountpointFilter(const QString& filter);
 
     void fetch(const NTRIPConnectionConfig& config, const QGeoCoordinate& sortCoord = {});
+    void clearIfCasterChanged(NTRIPConnectionConfig caster);
     void cancel();
 
 signals:

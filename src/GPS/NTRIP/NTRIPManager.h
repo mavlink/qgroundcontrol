@@ -5,10 +5,12 @@
 #include <memory>
 #include <optional>
 
+#include <QtCore/QList>
 #include <QtCore/QObject>
 #include <QtCore/QPointer>
 #include <QtCore/QSet>
 #include <QtCore/QString>
+#include <QtCore/QStringList>
 #include <QtPositioning/QGeoCoordinate>
 #include <QtQmlIntegration/QtQmlIntegration>
 
@@ -65,6 +67,7 @@ class NTRIPManager : public QObject
     Q_PROPERTY(QString          statusMessage        READ statusMessage        NOTIFY statusMessageChanged      FINAL)
     /// Short connection state for compact views.
     Q_PROPERTY(QString          connectionStatusText READ connectionStatusText NOTIFY connectionStatusChanged   FINAL)
+    Q_PROPERTY(QString          streamMountpoint     READ streamMountpoint     NOTIFY streamMountpointChanged   FINAL)
     Q_PROPERTY(QString          securityWarning      READ securityWarning      NOTIFY securityWarningChanged    FINAL)
     Q_PROPERTY(QString          ggaSource            READ ggaSource            NOTIFY ggaSourceChanged          FINAL)
     Q_PROPERTY(QString          messageFilterError   READ messageFilterError   NOTIFY messageFilterErrorChanged FINAL)
@@ -100,6 +103,13 @@ public:
     };
     Q_ENUM(Event)
 
+    struct SavedCaster
+    {
+        QString name;
+        NTRIPConnectionConfig connection;
+        bool operator==(const SavedCaster&) const = default;
+    };
+
     /// The NTRIP settings as values; the application's settings binding supplies them.
     struct Configuration
     {
@@ -107,7 +117,9 @@ public:
         NTRIPConnectionConfig connection;
         NTRIPRTCMFilterConfig filter;
         NTRIPGgaReporter::Configuration gga;
-        QString version1Casters;
+        QString version1Casters = {};
+        bool failover = false;
+        QList<SavedCaster> savedCasters = {};
         bool operator==(const Configuration&) const = default;
     };
 
@@ -127,7 +139,8 @@ public:
 
     QString connectionStatusText() const;
 
-    QString statusMessage() const { return _statusMessage; }
+    QString statusMessage() const;
+    QString streamMountpoint() const { return _runningConnection.mountpoint; }
 
     /// Set while a connected stream sends its credentials without TLS.
     QString securityWarning() const;
@@ -159,6 +172,7 @@ public:
 
 signals:
     void connectionStatusChanged();
+    void streamMountpointChanged();
     void statusMessageChanged();
     void securityWarningChanged();
     void ggaSourceChanged();
@@ -175,6 +189,7 @@ private:
     {
         ConnectionStatus status = ConnectionStatus::Disconnected;
         QString message;
+        QString streamMountpoint;
         QString securityWarning;
     };
 
@@ -212,6 +227,13 @@ private:
     void _scheduleReconnect(std::chrono::milliseconds retryAfter = {});
 
     void _cancelReconnect();
+
+    // Consecutive retryable failures without a correction before trying another caster.
+    static constexpr int FAILOVER_ATTEMPTS = 3;
+    const NTRIPConnectionConfig& _casterConnection() const;
+    bool _usableForFailover(const SavedCaster& caster) const;
+    bool _goToNextCaster();
+    void _useEnteredCaster();
 
     bool _shouldWaitForNetwork() const;
     bool _casterIsLoopback() const;
@@ -259,6 +281,9 @@ private:
     static constexpr std::chrono::milliseconds SETTINGS_DEBOUNCE{250};
     ExponentialBackoff _reconnectBackoff{std::chrono::seconds(1), 2, std::chrono::seconds(30), NTRIPFailure::MAX_RETRY_AFTER};
     QString _lastFailureDetail;  ///< The latest transport failure, for the give-up message.
+    std::optional<SavedCaster> _savedCaster;
+    QStringList _castersLeftOut;
+    int _casterFailures = 0;
     bool _streamServed = false;
     bool _waitingForNetwork = false;
     bool _initialized = false;

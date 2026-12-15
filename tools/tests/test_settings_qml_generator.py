@@ -1432,6 +1432,7 @@ class TestRealPageDefinitions:
         assert components == {
             "CorrectionsStatus",
             "NTRIPConnectionStatus",
+            "NTRIPSavedCasters",
             "NTRIPMountpointBrowser",
         }
         for name in (

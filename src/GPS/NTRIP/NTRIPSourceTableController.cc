@@ -118,7 +118,10 @@ void NTRIPSourceTableController::_startFetch()
     auto* session = new NTRIPHttpSession(this, _scheduler, NTRIPHttpPurpose::SourceTable);
     _attempt->session = session;
     // _abortFetch() retires the session, which disconnects it, so these run only for the live attempt.
-    connect(session, &NTRIPHttpSession::certificatePinned, this, &NTRIPSourceTableController::certificatePinned);
+    connect(session, &NTRIPHttpSession::certificatePinned, this, [this](const QString& pin) {
+        _lastFetchConfig.pinnedCertificate = pin;
+        emit certificatePinned(pin);
+    });
     connect(session, &NTRIPHttpSession::responseStarted, this, &NTRIPSourceTableController::_armFetchTimeout);
     connect(session, &NTRIPHttpSession::bodyReceived, this, &NTRIPSourceTableController::_readReply);
     connect(session, &NTRIPHttpSession::failed, this, [this](const NTRIPFailure& failure) { _finishFetch(failure.detail); });
@@ -205,6 +208,24 @@ void NTRIPSourceTableController::_abortFetch()
         _attempt->session->retire();
     }
     _attempt.reset();
+}
+
+void NTRIPSourceTableController::clearIfCasterChanged(NTRIPConnectionConfig caster)
+{
+    caster.mountpoint.clear();
+    if (_fetchStatus == FetchStatus::Idle || caster == _lastFetchConfig) {
+        return;
+    }
+    _abortFetch();
+    _cacheStoredAtUs.reset();
+    const bool hadWarning = !securityWarning().isEmpty();
+    _lastFetchConfig = {};
+    _model->clear();
+    setMountpointFilter({});
+    _setFetchState(FetchStatus::Idle, {});
+    if (hadWarning) {
+        emit securityWarningChanged();
+    }
 }
 
 void NTRIPSourceTableController::cancel()

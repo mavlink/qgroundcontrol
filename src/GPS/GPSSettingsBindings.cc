@@ -74,6 +74,21 @@ NTRIPConfig ntripFromSettings(NTRIPSettings* settings, FactReader& read)
     configuration.gga.source = static_cast<NTRIPGgaReporter::PositionSource>(read(settings->ntripGgaPositionSource()).toInt());
     configuration.gga.interval = std::chrono::seconds(read(settings->ntripGgaIntervalSec()).toUInt());
     configuration.version1Casters = read(settings->ntripVersion1Casters()).toString();
+    configuration.failover = read(settings->ntripFailoverEnabled()).toBool();
+    // Read to be watched: the settings have parsed the stored list by the time a change reaches this binding.
+    (void) read(settings->ntripSavedCasters());
+    for (const NTRIPSavedCaster& saved : settings->savedCasters()) {
+        NTRIPConnectionConfig caster;
+        caster.host = saved.host;
+        caster.port = saved.port;
+        caster.username = saved.username;
+        caster.password = saved.password;
+        caster.mountpoint = saved.mountpoint;
+        caster.useTls = saved.useTls;
+        caster.allowSelfSignedCerts = saved.allowSelfSignedCerts;
+        caster.pinnedCertificate = saved.pinnedCertificate;
+        configuration.savedCasters.append({saved.name, caster});
+    }
     return configuration;
 }
 
@@ -166,9 +181,8 @@ PositionConfig positionFromSettings(PositionSettings settings, FactReader& read)
 bool redacted(const Fact* fact)
 {
     static const QSet<QString> names{
-        QString::fromLatin1(NTRIPSettings::ntripPasswordName),
-        QString::fromLatin1(RTKSettings::fixedBasePositionLatitudeName),
-        QString::fromLatin1(RTKSettings::fixedBasePositionLongitudeName),
+        QString::fromLatin1(NTRIPSettings::ntripSavedCastersName),       QString::fromLatin1(NTRIPSettings::ntripPasswordName),
+        QString::fromLatin1(RTKSettings::fixedBasePositionLatitudeName), QString::fromLatin1(RTKSettings::fixedBasePositionLongitudeName),
         QString::fromLatin1(RTKSettings::fixedBasePositionAltitudeName),
     };
     return names.contains(fact->name());
@@ -253,7 +267,13 @@ void GPSSettingsBindings::bindNtrip(NTRIPSettings* settings, NTRIPManager* ntrip
     // Fact applies a new configuration to it, which must wait until that returns.
     QObject::connect(ntrip, &NTRIPManager::enableRequested, ntrip, [settings]() { settings->ntripServerConnectEnabled()->setRawValue(true); }, Qt::QueuedConnection);
     QObject::connect(
-        ntrip, &NTRIPManager::certificatePinChanged, ntrip, [settings](const QString& pin) { settings->ntripPinnedCertificate()->setRawValue(pin); }, Qt::QueuedConnection);
+        ntrip, &NTRIPManager::certificatePinChanged, ntrip,
+        [settings, ntrip](const QString& pin) {
+            if (pin == ntrip->configuration().connection.pinnedCertificate) {
+                settings->ntripPinnedCertificate()->setRawValue(pin);
+            }
+        },
+        Qt::QueuedConnection);
     QObject::connect(ntrip, &NTRIPManager::version1CastersChanged, ntrip, [settings](const QString& casters) { settings->ntripVersion1Casters()->setRawValue(casters); });
     bind(settings, ntripFromSettings, ntrip, &NTRIPManager::setConfiguration);
 }

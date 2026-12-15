@@ -105,6 +105,21 @@
             "type": "string",
             "default": "",
             "label": "NTRIP version 1 casters"
+        },
+        {
+            "name": "ntripSavedCasters",
+            "shortDesc": "Saved NTRIP casters",
+            "type": "string",
+            "default": "",
+            "label": "Saved casters"
+        },
+        {
+            "name": "ntripFailoverEnabled",
+            "shortDesc": "Try saved casters in order after three failed connection attempts.",
+            "longDesc": "Try the next saved caster after three consecutive temporary failures. Check the primary login and mountpoint if the caster rejects the request.",
+            "type": "bool",
+            "default": false,
+            "label": "Fall back to saved casters"
         }
     ]
 }

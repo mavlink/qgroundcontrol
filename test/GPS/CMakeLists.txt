@@ -58,16 +58,18 @@ set(_qgc_gps_suites
     NTRIP/NTRIPGgaReporterTest
     NTRIP/NTRIPHttpTransportTest
     NTRIP/NTRIPManagerTest
+    NTRIP/NTRIPSettingsTest
     NTRIP/NTRIPSourceTableControllerTest
     NTRIP/NTRIPSourceTableTest
     NTRIP/NTRIPTlsTest
     Positioning/GPSSourceHealthTest
     Positioning/PositionManagerTest
-    Qml/NTRIPMountpointBrowserTest
     Qml/GPSCorrectionsPanelTest
     Qml/GPSIndicatorTest
     Qml/GPSPositionReceiverTest
     Qml/GPSReceiverSettingsTest
+    Qml/NTRIPMountpointBrowserTest
+    Qml/NTRIPSavedCastersTest
     Receiver/GPSBaseStationSettingsTest
     Receiver/GPSReceiverConnectionPolicyTest
     Receiver/GPSReceiverFactGroupTest
