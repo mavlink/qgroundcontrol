@@ -838,6 +838,20 @@ bool Joystick::_axisFunctionAvailable(AxisFunction_t function) const
     return (_getJoystickAxisForAxisFunction(function) != kJoystickAxisNotAssigned) || !_axisMixInputsForFunction(function).isEmpty();
 }
 
+bool Joystick::_axisFunctionOneSidedAxis(AxisFunction_t function) const
+{
+    if (!_axisMixInputsForFunction(function).isEmpty()) {
+        return false;
+    }
+
+    const int axis = _getJoystickAxisForAxisFunction(function);
+    if (!_validAxis(axis)) {
+        return false;
+    }
+    const AxisCalibration_t& calibration = _rgCalibration[axis];
+    return (calibration.center == calibration.min) || (calibration.center == calibration.max);
+}
+
 Joystick::AxisMixInputs_t Joystick::_axisMixInputsForFunction(AxisFunction_t function) const
 {
     QMutexLocker locker(&_axisMixMutex);
@@ -1236,9 +1250,14 @@ void Joystick::_handleAxis()
         float roll = _axisFunctionAvailable(rollFunction) ? _axisFunctionValue(rollFunction, useDeadband) : 0.0f;
         float pitch = _axisFunctionAvailable(pitchFunction) ? _axisFunctionValue(pitchFunction, useDeadband) : 0.0f;
         float yaw = _axisFunctionAvailable(yawFunction) ? _axisFunctionValue(yawFunction, useDeadband) : 0.0f;
-        float throttle = throttleModeCenterZero ? 0.0f : -1.0f;
-        if (_axisFunctionAvailable(throttleFunction)) {
+        const bool throttleAvailable = _axisFunctionAvailable(throttleFunction);
+        float throttle = 0.0f;
+        if (throttleAvailable) {
             throttle = _axisFunctionValue(throttleFunction, throttleModeCenterZero ? useDeadband : false);
+            if (!throttleModeCenterZero && _axisFunctionOneSidedAxis(throttleFunction)) {
+                // A one-sided axis (a pedal) gives 0:1, while a non-centered throttle is -1 at rest
+                throttle = std::clamp((throttle * 2.0f) - 1.0f, -1.0f, 1.0f);
+            }
         }
 
         float pitchExtension = qQNaN();
@@ -1307,8 +1326,10 @@ void Joystick::_handleAxis()
             }
         }
 
-        if (throttleSmoothing) {
-            static float throttleSmoothingValue = 0.f;
+        static float throttleSmoothingValue = 0.f;
+        if (!throttleAvailable) {
+            throttleSmoothingValue = 0.f;
+        } else if (throttleSmoothing) {
             throttleSmoothingValue += (throttle * (40 / 1000.f));  // for throttle to change from min to max it will take 1000ms (40ms is a loop time)
             throttleSmoothingValue = std::max(static_cast<float>(-1.f), std::min(throttleSmoothingValue, static_cast<float>(1.f)));
             throttle = throttleSmoothingValue;
@@ -1341,6 +1362,9 @@ void Joystick::_handleAxis()
             }
         } else {
             throttle = (throttle + 1.0f) / 2.0f;
+        }
+        if (!throttleAvailable) {
+            throttle = 0.0f;
         }
 
         if (additionalAxesFunctionIsManualControl) {
@@ -2045,6 +2069,14 @@ void Joystick::_invalidateModeDependentSettings()
 {
     _joystickSettings.calibrated()->setRawValue(false);
     _clearButtonSettings();
+
+    // Mix inputs are axis indices, which refer to other controls in the other mode
+    {
+        QMutexLocker locker(&_axisMixMutex);
+        _axisMixes.clear();
+    }
+    _saveAxisMixSettings();
+    emit axisMixesChanged();
 }
 
 void Joystick::startConfiguration()

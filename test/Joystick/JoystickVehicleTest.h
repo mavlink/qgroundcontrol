@@ -23,6 +23,8 @@ private slots:
 
     void _wheelAndPedalsMixTest();
     void _assignedAxesTest();
+    void _oneSidedThrottleTest();
+    void _unassignedThrottleSmoothingTest();
     void _auxAxesManualControlTest();
     void _auxAxesRcOverrideTest();
     void _stickWizardKeepsTrimTest();

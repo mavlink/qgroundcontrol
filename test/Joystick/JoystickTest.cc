@@ -1459,6 +1459,8 @@ void JoystickTest::_rawJoystickUserOverrideTest()
     QVERIFY(gamepadJs->isGamepad());
     QVERIFY(!gamepadJs->rawJoystickMode());
     QVERIFY(!gamepadJs->requiresCalibration());
+    gamepadJs->setAxisMixInputs(Joystick::throttleFunction, {WheelJoystick::mixInput(1, 1.0)});
+    QCOMPARE(gamepadJs->axisMixInputs(Joystick::throttleFunction).count(), 1);
 
     _seedRawJoystickSetting(name, true);
 
@@ -1471,6 +1473,8 @@ void JoystickTest::_rawJoystickUserOverrideTest()
     QVERIFY(!rawJs->isGamepad());
     QVERIFY(rawJs->requiresCalibration());
     QCOMPARE(rawJs->axisCount(), 6);
+    // Mix inputs are axis indices of the gamepad layout, so the raw joystick starts without them
+    QVERIFY(rawJs->axisMixInputs(Joystick::throttleFunction).isEmpty());
 
     _seedRawJoystickSetting(name, false);
 
