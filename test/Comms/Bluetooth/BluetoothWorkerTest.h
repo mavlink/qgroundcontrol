@@ -28,6 +28,8 @@ private slots:
     void _testPermissionDeniedTerminatesConnection();
     void _testCanceledPermissionDoesNotConnect_data();
     void _testCanceledPermissionDoesNotConnect();
+    void _testCancelStartedConnection_data();
+    void _testCancelStartedConnection();
     void _testDestroyUninitializedLink_data();
     void _testDestroyUninitializedLink();
     void _testDestroyConnectedLinkReleasesWorker_data();

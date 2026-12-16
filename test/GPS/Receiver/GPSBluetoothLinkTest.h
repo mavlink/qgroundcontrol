@@ -13,6 +13,8 @@ private slots:
     void _linkCarriesBytesAndStopsItsWorker();
     void _linkRefusesToOpen_data();
     void _linkRefusesToOpen();
+    void _delayedPermission_data();
+    void _delayedPermission();
     void _permissionAfterCancellation();
     void _discoveryIsTheLinkConfiguration();
 };

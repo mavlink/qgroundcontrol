@@ -40,6 +40,9 @@ class BluetoothLinkTestWorker final : public BluetoothWorker
 public:
     using BluetoothWorker::BluetoothWorker;
     std::atomic<int> connectCount = 0;
+    std::atomic<int> disconnectCount = 0;
+    /// Leaves the connection pending, as a device that does not answer does.
+    bool answers = true;
     std::atomic<QThread*> connectThread = nullptr;
 
 protected:
@@ -47,10 +50,16 @@ protected:
     {
         connectThread = QThread::currentThread();
         ++connectCount;
-        emit connected();
+        if (answers) {
+            emit connected();
+        }
     }
 
-    void onDisconnectLink() override { emit disconnected(); }
+    void onDisconnectLink() override
+    {
+        ++disconnectCount;
+        emit disconnected();
+    }
 
     void onWriteData(const QByteArray&) override {}
 
@@ -444,6 +453,32 @@ void BluetoothWorkerTest::_testCanceledPermissionDoesNotConnect()
     QCOMPARE(worker->connectCount.load(), 0);
 }
 
+void BluetoothWorkerTest::_testCancelStartedConnection_data()
+{
+    _addWorkerThreadingRows();
+}
+
+void BluetoothWorkerTest::_testCancelStartedConnection()
+{
+    QFETCH(bool, threaded);
+    SharedLinkConfigurationPtr config = _unansweredPermissionConfig("TestBT_cancelStarted");
+    BluetoothLink link(config, nullptr);
+    BluetoothLinkTestWorker* worker = _installTestWorker(link, threaded);
+    worker->answers = false;
+    QSignalSpy disconnectedSpy(&link, &LinkInterface::disconnected);
+    QVERIFY(link._connect());
+    link._handlePermission(true);
+    QTRY_COMPARE_WITH_TIMEOUT(worker->connectCount.load(), 1, TestTimeout::shortMs());
+
+    link.disconnect();
+    // The link ends at once, without waiting for a socket that may never report back.
+    QCOMPARE(disconnectedSpy.count(), 1);
+    QTRY_COMPARE_WITH_TIMEOUT(worker->disconnectCount.load(), 1, TestTimeout::shortMs());
+    link.disconnect();
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::MetaCall);
+    QCOMPARE(disconnectedSpy.count(), 1);
+}
+
 void BluetoothWorkerTest::_testClassicSocketErrorHasDescription()
 {
     qRegisterMetaType<QBluetoothSocket::SocketError>("QBluetoothSocket::SocketError");
@@ -513,10 +548,14 @@ void BluetoothWorkerTest::_testStoppedClassicWorkerIgnoresLateEvents()
 {
     BluetoothConfiguration config(QStringLiteral("Cancelled discovery"));
     BluetoothClassicWorker worker(&config);
+    QSignalSpy connected(&worker, &BluetoothWorker::connected);
     QSignalSpy errors(&worker, &BluetoothWorker::errorOccurred);
     QSignalSpy disconnected(&worker, &BluetoothWorker::disconnected);
     worker.disconnectLink();
 
+    QVERIFY(QMetaObject::invokeMethod(&worker, "_onSocketConnected", Qt::DirectConnection));
+    QVERIFY(connected.isEmpty());
+    QVERIFY(!worker.isConnected());
     QVERIFY(QMetaObject::invokeMethod(
         &worker, "_onSocketErrorOccurred", Qt::DirectConnection, Q_ARG(QBluetoothSocket::SocketError, QBluetoothSocket::SocketError::ServiceNotFoundError)));
     QVERIFY(QMetaObject::invokeMethod(&worker, "_onClassicServiceDiscoveryFinished", Qt::DirectConnection));

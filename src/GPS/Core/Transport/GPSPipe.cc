@@ -59,6 +59,21 @@ bool GPSPipe::sessionClosed() const
     return _sessionClosed;
 }
 
+void GPSPipe::setPermissionPending(bool pending)
+{
+    {
+        const std::lock_guard lock(_mutex);
+        if (pending && !_openRequested && _link == Link::Connecting) {
+            _link = Link::AwaitingPermission;
+        } else if (!pending && _link == Link::AwaitingPermission) {
+            _link = Link::Connecting;
+        } else {
+            return;
+        }
+    }
+    _changed.notify_all();
+}
+
 void GPSPipe::opened()
 {
     {
@@ -189,6 +204,8 @@ GPSOpenResult GPSPipe::_open(const Session& session, std::chrono::milliseconds t
     _notifyLink();
 
     std::unique_lock lock(_mutex);
+    // The user can take as long as needed. Cancellation and permission denial still wake this wait.
+    (void) _waitUntil(lock, session, UINT64_MAX, [this] { return _link != Link::AwaitingPermission; });
     const bool answered = _waitUntil(lock, session, pipeDeadlineAfter(session.clock.nowUs(), timeout), [this] { return _link != Link::Connecting; });
     if (session.cancelToken.isCancelled()) {
         return {GPSOpenStatus::Cancelled};

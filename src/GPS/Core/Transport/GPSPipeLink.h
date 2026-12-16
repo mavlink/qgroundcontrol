@@ -36,6 +36,7 @@ protected:
     virtual void closeLink() = 0;
 
     bool sessionClosed() const;
+    void setPermissionPending(bool pending);
     void linkOpened();
     /// The link was lost, or could not be brought up, for the reason @a detail gives the user.
     void linkClosed(const QString& detail = {}, GPSOpenStatus openFailure = GPSOpenStatus::Error);
