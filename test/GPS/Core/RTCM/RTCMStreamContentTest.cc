@@ -217,6 +217,35 @@ void RTCMStreamContentTest::_stationMovement()
     QVERIFY(!content.positionChangeMeters(START + 3 * WINDOW + 6));
 }
 
+void RTCMStreamContentTest::_horizontalStationMovement()
+{
+    RTCMStreamContent content;
+    content.record(GPSTest::rtcmEquatorStation(0), START);
+    // At the equator and prime meridian, +3 m in ECEF Y is east and +4 m in Z is north.
+    content.record(GPSTest::rtcmBytes(QByteArray::fromHex("3ed000000ed9aa789000000075300000009c40")), START + 1);
+    QVERIFY(qAbs(content.positionChangeMeters(START + 1).value_or(-1) - 5.0) < 1e-8);
+}
+
+void RTCMStreamContentTest::_pendingStationMovement()
+{
+    using namespace GPSTest;
+    RTCMStreamContent content;
+    content.record(rtcmMsmFrame(1077, 5), START);
+    content.record(rtcmEquatorStation(0, false, 15000), START);
+    const auto reference = content.referenceRevision();
+    content.record(rtcmEquatorStation(0, false, 0, 4095), START + 1);
+    content.record(rtcmEquatorStation(20000, false, 25000, 4095), START + 2);
+    QCOMPARE(content.referenceRevision(), reference);
+    QVERIFY(!content.positionChangeMeters(START + 2));
+    QCOMPARE(content.antennaHeightMeters(START + 2).value_or(-1), 1.5);
+
+    content.record(rtcmMsmFrame(1077, {.satelliteMask = 1, .stationId = 4095}), START + 3);
+    QVERIFY(content.referenceRevision() != reference);
+    QCOMPARE(content.previousStationId(), 0);
+    QCOMPARE(content.antennaHeightMeters(START + 3).value_or(-1), 2.5);
+    QVERIFY(qAbs(content.positionChangeMeters(START + 3).value_or(-1) - 2.0) < 1e-8);
+}
+
 void RTCMStreamContentTest::_interleavedStations()
 {
     using namespace GPSTest;
@@ -342,15 +371,29 @@ void RTCMStreamContentTest::_glonassWithoutBiases()
 void RTCMStreamContentTest::_clearStartsAgain()
 {
     RTCMStreamContent content;
+    content.record(GPSTest::rtcmStation1006(), START);
     recordEachSecond(content, {GPSTest::rtcmMsmFrame(1087, 6)}, 31);
     QCOMPARE(content.problem(START + WINDOW), Problem::NoStationPosition);
     QVERIFY(content.glonassWithoutBiases(START + WINDOW));
 
+    const auto now = START + WINDOW;
+    content.record(GPSTest::rtcmEquatorStation(0), now);
+    content.record(GPSTest::rtcmEquatorStation(20000, false, 10000), now);
+    content.record(GPSTest::rtcmStation1006(), now);
+    QCOMPARE(content.previousStationId(), 4095);
+    QVERIFY(content.positionChangeMeters(now) && content.antennaHeightMeters(now));
+    const auto revision = content.referenceRevision();
     content.clear();
-    QVERIFY(content.observed(START + WINDOW).isEmpty());
-    QVERIFY(!content.glonassWithoutBiases(START + WINDOW));
+    QVERIFY(content.referenceRevision() != revision);
+    QCOMPARE(content.stationId(), -1);
+    QCOMPARE(content.previousStationId(), -1);
+    QVERIFY(!content.station() && !content.positionChangeMeters(now) && !content.antennaHeightMeters(now));
+    QVERIFY(content.observed(now).isEmpty());
+    QVERIFY(!content.glonassWithoutBiases(now));
+    content.record(GPSTest::rtcmMsmFrame(1077, {.satelliteMask = 1, .stationId = 4095}), now);
+    QVERIFY(!content.station());
     // The window of the next stream starts with its first frame.
-    content.record(STATION_FRAME, START + WINDOW);
+    content.record(STATION_FRAME, now);
     QCOMPARE(content.problem(START + 2 * WINDOW - 1), Problem::None);
     QCOMPARE(content.problem(START + 2 * WINDOW), Problem::NoObservations);
 }

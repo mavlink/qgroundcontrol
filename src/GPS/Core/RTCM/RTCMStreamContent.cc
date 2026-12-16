@@ -150,8 +150,8 @@ void RTCMStreamContent::record(QByteArrayView frame, qint64 receivedAtMs)
         return;
     }
 
-    const auto observation = header ? Observed{header->constellation, std::popcount(header->observedMask)} : legacyObservation(messageId, payload);
-    if (!observation.satellites) {
+    const auto legacy = header ? Observed{} : legacyObservation(messageId, payload);
+    if (header ? !header->observedMask : !legacy.satellites) {
         return;
     }
     // A position can select a new base before its first observation arrives.
@@ -160,7 +160,8 @@ void RTCMStreamContent::record(QByteArrayView frame, qint64 receivedAtMs)
     }
     _selectStation(stationId);
     _lastObservationMs = std::max(_lastObservationMs.value_or(receivedAtMs), receivedAtMs);
-    auto& constellation = _constellations[static_cast<size_t>(observation.constellation)];
+    const auto system = header ? header->constellation : legacy.constellation;
+    auto& constellation = _constellations[static_cast<size_t>(system)];
     if (constellation.observedAtMs && receivedAtMs < *constellation.observedAtMs) {
         return;
     }
@@ -168,7 +169,7 @@ void RTCMStreamContent::record(QByteArrayView frame, qint64 receivedAtMs)
     if (!header) {
         // Prefer the combined MSM epoch when both formats arrive together.
         if (constellation.msmAtMs != receivedAtMs) {
-            constellation.satellites = observation.satellites;
+            constellation.satellites = legacy.satellites;
         }
         return;
     }
