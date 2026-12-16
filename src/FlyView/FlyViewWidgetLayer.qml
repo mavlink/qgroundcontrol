@@ -167,8 +167,9 @@ Item {
         QGCButton {
             objectName:             "fitRtkBaseButton"
             anchors.verticalCenter: parent.verticalCenter
-            visible:                geoMapControls.visible && geoMapControls.geoMap?.rtkBaselineCoordinates?.length === 2
-            text:                   qsTr("Fit RTK")
+            readonly property int pointCount: geoMapControls.geoMap?.rtkFitCoordinates?.length ?? 0
+            visible:                geoMapControls.visible && pointCount > 0
+            text:                   pointCount === 1 ? qsTr("Center Base") : qsTr("Fit RTK")
             onClicked:              _root.mapControl.fitRtkBase()
         }
 

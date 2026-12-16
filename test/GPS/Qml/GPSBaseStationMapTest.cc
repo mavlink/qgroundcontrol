@@ -31,12 +31,16 @@ void GPSBaseStationMapTest::_stationVisibility()
     map.showBase->setRawValue(true);
     QVERIFY(map.pin->isVisible() && map.pin->projected());
     QCOMPARE(map.pin->coordinate(), map.stream.corrections.basePosition());
+    QCOMPARE(map.pin->property("label").toString(), QStringLiteral("B"));
     QVERIFY(map.path->coordinates().isEmpty() && !map.label->isVisible());
     auto* vehicle = createMockLinkAndWaitForVehicle();
     QVERIFY(vehicle);
     QTRY_VERIFY_WITH_TIMEOUT(map.path->projected(), TestTimeout::mediumMs());
     QCOMPARE(map.path->coordinates().size(), 2);
-    QCOMPARE(map.path->coordinates().first().value<QGeoCoordinate>(), map.pin->coordinate());
+    const auto ground = map.path->coordinates().first().value<QGeoCoordinate>();
+    QCOMPARE(ground.latitude(), map.pin->coordinate().latitude());
+    QCOMPARE(ground.longitude(), map.pin->coordinate().longitude());
+    QCOMPARE(ground.altitude(), map.surface.terrainHeightAt(map.pin->coordinate()));
     QCOMPARE(map.path->coordinates().last().value<QGeoCoordinate>(), vehicle->coordinate());
     QVERIFY(!map.label->isVisible());
 
@@ -52,6 +56,7 @@ void GPSBaseStationMapTest::_stationVisibility()
     QVERIFY(!map.pin->isVisible() && map.path->coordinates().isEmpty());
     QVERIFY(map.publish(GPSTest::rtcmStation1006()));
     QVERIFY(map.pin->isVisible());
+    QCOMPARE(map.pin->property("label").toString(), QStringLiteral("V"));
     QCOMPARE(map.pin->coordinate(), map.stream.corrections.basePosition());
     QVERIFY(map.stream.scheduler.advanceBy(GPSCorrectionSelector::FRESHNESS_TIMEOUT + 1s));
     QVERIFY(!map.pin->isVisible() && map.path->coordinates().isEmpty());

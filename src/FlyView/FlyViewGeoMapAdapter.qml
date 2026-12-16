@@ -184,11 +184,30 @@ Item {
     }
 
     function fitRtkBase() {
-        const coordinates = geoMapControl.rtkBaselineCoordinates
-        if (coordinates.length === 2) {
-            geoMapControl.positionTracker.pauseFollowing()
-            mapFitFunctions.fitMapViewportToAllCoordinates(coordinates)
+        const coordinates = geoMapControl.rtkFitCoordinates
+        if (coordinates.length === 0) {
+            return
         }
+        const camera = geoMapControl.camera
+        if (coordinates.length === 1) {
+            geoMapControl.completeCameraAnimations()
+            camera.center = coordinates[0]
+            return
+        }
+        geoMapControl.positionTracker.pauseFollowing()
+        mapFitFunctions.fitMapViewportToAllCoordinates(coordinates)
+
+        // The region fit uses the pivot plane. Leave room for both markers at their rendered heights.
+        const margin = ScreenTools.defaultFontPixelHeight * 3.5
+        const area = root.centerViewport
+        const bounds = Qt.rect(area.x + margin, area.y + margin, area.width - 2 * margin, area.height - 2 * margin)
+        const scale = geoMapControl.scene.verticalScale * geoMapControl.scene.terrainScale
+        let distance = camera.distance
+        for (const point of coordinates) {
+            const z = Number.isFinite(point.altitude) ? point.altitude * scale : 0
+            distance = Math.max(distance, camera.distanceToFitPoint(point, z, bounds))
+        }
+        camera.distance = distance
     }
 
     // Zoom to a mission downloaded from the vehicle

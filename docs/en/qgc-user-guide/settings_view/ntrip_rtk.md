@@ -46,8 +46,10 @@ The base position, antenna height and distance clear when the stream changes or 
 If observations continue for 60 seconds without another position report, QGC marks the position stale and hides those values until the next report. This does not interrupt forwarding.
 
 To see the base on the map, enable **Show RTK base station on map** in [Fly View Settings](fly_view.md#general).
-The full-size 2D and 3D maps mark a recent base position with **B**.
-A dashed line connects the base to the active vehicle when its position is available on a live link. Select **Fit RTK** beside the map controls to bring both into view.
+The full-size 2D and 3D maps show **B** for a physical base and **V** for a computed reference station, such as a virtual base.
+When the base and launch markers overlap, one label moves below its pin tip so both locations remain accurate.
+Before connecting a vehicle, select **Center Base** beside the map controls to center the map on the station at the current zoom.
+A dashed line connects the base to the active vehicle when its position is available on a live link. Select **Fit RTK** to bring both into view, including the vehicle at its displayed altitude in 3D.
 If you keep the map centered on the vehicle, automatic centering resumes after 10 seconds.
 The label shows the baseline length reported by that vehicle when there is room between the markers. Zoom in to reveal the label if the markers are close together.
 After a change of source, station or active vehicle, the label waits for a new baseline report. A line alone does not confirm correction reception.

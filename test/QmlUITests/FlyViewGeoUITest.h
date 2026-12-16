@@ -35,6 +35,8 @@ private slots:
     void _testPipExitAppliesSharedZoom();
     void _testFitRtkBase_data();
     void _testFitRtkBase();
+    void _testCenterRtkBaseWithoutVehicle();
+    void _testFitAirborneRtkVehicle();
     void _testZoomToMissionFromVehicle_data();
     void _testZoomToMissionFromVehicle();
     void _testOverlappingMarkersPicker_data();
