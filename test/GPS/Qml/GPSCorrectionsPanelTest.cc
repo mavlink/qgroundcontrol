@@ -104,13 +104,7 @@ void GPSCorrectionsPanelTest::_correctionsStatusShowsVehicles()
     // The baseline and the correction rate are shown while the vehicle reports them in GPS_RTK.
     QVERIFY(rows("correctionsVehicleBaseline").isEmpty());
     QVERIFY(rows("correctionsVehicleCorrectionRate").isEmpty());
-    mavlink_gps_rtk_t rtk{};
-    rtk.baseline_a_mm = 3000;
-    rtk.baseline_b_mm = 4000;
-    rtk.rtk_rate = 1;
-    mavlink_message_t rtkMessage{};
-    mavlink_msg_gps_rtk_encode(1, 1, &rtkMessage, &rtk);
-    gps->handleMessage(&first, rtkMessage);
+    gps->handleMessage(&first, GPSTest::gpsRtkMessage());
     QCOMPARE(rowTexts("correctionsVehicleBaseline"), QStringList{QStringLiteral("RTK Baseline: 5.00 m")});
     QCOMPARE(rowTexts("correctionsVehicleCorrectionRate"), QStringList{QStringLiteral("RTK Correction Rate: 1 Hz")});
 
