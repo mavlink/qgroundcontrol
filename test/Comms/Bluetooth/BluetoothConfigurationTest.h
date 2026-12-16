@@ -22,5 +22,7 @@ private slots:
     void _testDiscoveryModes();
     void _testPartialDeviceUpdates();
     void _testCancelledScanPermission();
+    void _testScanPowerUp_data();
+    void _testScanPowerUp();
     void _testSetDeviceInfoSelectsUnscannedDevice();
 };

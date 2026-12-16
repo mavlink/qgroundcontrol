@@ -254,6 +254,7 @@ void GPSBluetoothLinkTest::_discoveryIsTheLinkConfiguration()
     const QMetaObject* const meta = discovery->metaObject();
     QVERIFY(meta->indexOfProperty("devicesModel") >= 0);
     QVERIFY(meta->indexOfProperty("scanning") >= 0);
+    QVERIFY(meta->indexOfProperty("scanCompleted") >= 0);
     QVERIFY(meta->indexOfMethod("startScan()") >= 0);
     QVERIFY(meta->indexOfMethod("stopScan()") >= 0);
     QVERIFY(meta->indexOfSignal("errorOccurred(QString)") >= 0);

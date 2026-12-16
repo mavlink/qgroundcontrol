@@ -340,6 +340,67 @@ void BluetoothConfigurationTest::_testCancelledScanPermission()
     QVERIFY(!config._deviceDiscoveryAgent);
 }
 
+void BluetoothConfigurationTest::_testScanPowerUp_data()
+{
+    QTest::addColumn<QString>("outcome");
+    for (const auto* outcome : {"ready", "delayed", "cancelled", "powered-off", "error", "timeout"}) {
+        QTest::newRow(outcome) << QString::fromLatin1(outcome);
+    }
+}
+
+void BluetoothConfigurationTest::_testScanPowerUp()
+{
+    QFETCH(QString, outcome);
+    struct Scan : BluetoothConfiguration
+    {
+        Scan()
+            : BluetoothConfiguration(QStringLiteral("Discovery"), nullptr, [](QObject*, auto answer) { answer(true); })
+        {}
+
+        bool _requestScanPower() override { return needsPower; }
+        void _startDeviceDiscovery() override { ++starts; }
+        bool needsPower = true;
+        int starts = 0;
+    } scan;
+    QSignalSpy errors(&scan, &BluetoothConfiguration::errorOccurred);
+    scan.needsPower = outcome != QStringLiteral("ready");
+    scan.startScan();
+    scan.startScan();
+    QVERIFY(scan.scanning());
+    QVERIFY(!scan.scanCompleted());
+    QCOMPARE(scan.starts, scan.needsPower ? 0 : 1);
+    const auto id = scan._scanRequest;
+    if (outcome == QStringLiteral("cancelled")) {
+        scan.stopScan();
+    } else if (outcome == QStringLiteral("powered-off")) {
+        scan._onHostModeStateChanged(QBluetoothLocalDevice::HostPoweredOff);
+    } else if (outcome == QStringLiteral("error")) {
+        expectLogMessage("Comms.Bluetooth.BluetoothConfiguration", QtWarningMsg, QRegularExpression(QStringLiteral("Local Bluetooth device error")));
+        scan._onLocalDeviceErrorOccurred(QBluetoothLocalDevice::UnknownError);
+        verifyExpectedLogMessage();
+    } else if (outcome == QStringLiteral("timeout")) {
+        scan._scanPowerTimeout(id);
+    }
+
+    // A later mode change cannot restart a cancelled or failed scan, or start a second discovery.
+    scan._onHostModeStateChanged(QBluetoothLocalDevice::HostConnectable);
+    scan._onHostModeStateChanged(QBluetoothLocalDevice::HostDiscoverable);
+    const bool success = outcome == QStringLiteral("ready") || outcome == QStringLiteral("delayed");
+    QCOMPARE(scan.starts, success ? 1 : 0);
+    QCOMPARE(scan.scanning(), success);
+    QCOMPARE(errors.size(), success || outcome == QStringLiteral("cancelled") ? 0 : 1);
+    scan._onDiscoveryFinished();
+    QCOMPARE(scan.scanCompleted(), success);
+    QVERIFY(!scan.scanning());
+
+    scan.needsPower = true;
+    scan.startScan();
+    scan._scanPowerTimeout(id);
+    QVERIFY(scan.scanning());
+    QVERIFY(!scan.scanCompleted());
+    scan.stopScan();
+}
+
 void BluetoothConfigurationTest::_testSetDeviceInfoSelectsUnscannedDevice()
 {
     BluetoothConfiguration config("TestBT_setDeviceInfo");

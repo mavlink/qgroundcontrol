@@ -28,7 +28,7 @@ ColumnLayout {
         const listed = root.discovery ? root.discovery.devicesModel : []
         for (let i = 0; i < listed.length; ++i) {
             const address = String(listed[i].address || "").trim()
-            if (root.receiver.validBluetoothAddress(address) && address.toUpperCase() !== root._address.toUpperCase())
+            if (root.receiver.validBluetoothAddress(address))
                 found.push({ address: address, name: String(listed[i].name || "") })
         }
         found.sort((a, b) => a.name.localeCompare(b.name) || a.address.localeCompare(b.address))
@@ -36,7 +36,9 @@ ColumnLayout {
     }
     /// The saved device comes first, whether or not a scan lists it: it may be off or out of range now. Without one,
     /// an entry that selects nothing takes its place.
-    readonly property var _devices: [{ address: root._address, name: root._name }, ...root._found]
+    readonly property var _choices: [{ address: root._address, name: root._name },
+                                     ...root._found.filter(device => device.address.toUpperCase() !== root._address.toUpperCase())]
+    property var _devices: []
     property string _scanError
     /// This picker started the scan that runs, or asked for one that has not started yet.
     property bool _ownsScan: false
@@ -68,23 +70,28 @@ ColumnLayout {
         label: qsTr("Bluetooth device")
 
         QGCComboBox {
+            id: picker
             objectName: root.namePrefix + "BluetoothDevice"
             labelElide: Text.ElideMiddle
             popupElide: Text.ElideMiddle
             Layout.fillWidth: true
             Layout.minimumWidth: 0
-            enabled: root.editable && root._found.length > 0
+            enabled: root.editable && root._devices.length > 1
             model: root._devices.map(device => root._label(device))
             currentIndex: 0
             onActivated: index => {
-                if (index < 0 || index >= root._devices.length || root._devices[index].address === "")
+                if (index <= 0 || index >= root._devices.length)
                     return
-                const device = root._devices[index]
+                const address = root._devices[index].address.toUpperCase()
+                // A later report may have ruled out Classic support for this address.
+                const device = root._found.find(entry => entry.address.toUpperCase() === address)
+                currentIndex = 0
+                if (!device)
+                    return
                 root._stopScan()
                 // The name first: the address is what selects another connection.
                 root.nameFact.rawValue = device.name
                 root.addressFact.rawValue = device.address
-                currentIndex = 0
             }
         }
 
@@ -121,6 +128,12 @@ ColumnLayout {
         }
 
         GPSNoteLabel {
+            objectName: root.namePrefix + "BluetoothScanResult"
+            visible: !!root.discovery && root.discovery.scanCompleted && root._choices.length === 1 && root._scanError === ""
+            text: root._found.length === 0 ? qsTr("No Bluetooth Classic devices found.") : qsTr("Only the saved Bluetooth device was found.")
+        }
+
+        GPSNoteLabel {
             objectName: root.namePrefix + "BluetoothNote"
             text: root._scanning
                   ? qsTr("Scanning for Bluetooth devices...")
@@ -130,6 +143,15 @@ ColumnLayout {
                       ? qsTr("A Bluetooth Serial Port Profile adapter must already run the receiver link at 115200 baud.")
                       : qsTr("Set the Bluetooth Serial Port Profile adapter to the receiver's baud rate.")
         }
+    }
+
+    // New discoveries can sort ahead of the highlighted device. Keep the displayed list until the popup closes.
+    Binding {
+        target: root
+        property: "_devices"
+        value: root._choices
+        when: !picker.popup.visible
+        restoreMode: Binding.RestoreNone
     }
 
     Connections {

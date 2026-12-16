@@ -30,6 +30,7 @@ class BluetoothConfiguration : public LinkConfiguration
     Q_PROPERTY(QString       address             READ address                                 NOTIFY deviceChanged)
     Q_PROPERTY(QVariantList  devicesModel        READ devicesModel                            NOTIFY devicesModelChanged)
     Q_PROPERTY(bool          scanning            READ scanning                                NOTIFY scanningChanged)
+    Q_PROPERTY(bool          scanCompleted       READ scanCompleted                           NOTIFY scanningChanged)
     Q_PROPERTY(QString       serviceUuid         READ serviceUuid        WRITE setServiceUuid NOTIFY serviceUuidChanged)
     Q_PROPERTY(QString       readUuid            READ readUuid           WRITE setReadUuid    NOTIFY readUuidChanged)
     Q_PROPERTY(QString       writeUuid           READ writeUuid          WRITE setWriteUuid   NOTIFY writeUuidChanged)
@@ -100,6 +101,7 @@ public:
     QString address() const { return _device.address().toString(); }
     QVariantList devicesModel() const;
     bool scanning() const;
+    bool scanCompleted() const { return _scanState == ScanState::Completed; }
     qint16 connectedRssi() const { return _connectedRssi; }
     void setConnectedRssi(qint16 rssi);
     qint16 selectedRssi() const;
@@ -153,7 +155,19 @@ private slots:
 
 private:
     friend class BluetoothConfigurationTest;
-    void _initDeviceDiscoveryAgent();
+    enum class ScanState
+    {
+        Idle,
+        AwaitingPermission,
+        AwaitingPower,
+        Discovering,
+        Completed,
+    };
+    /// Returns true when the adapter needs time to power on.
+    virtual bool _requestScanPower();
+    virtual void _startDeviceDiscovery();
+    void _scanPowerTimeout(quint64 id);
+    void _beginDiscovery();
     void _refreshAvailableAdaptersAsync();
     void _updateAvailableAdapters(const QList<QBluetoothHostInfo>& hosts);
     bool _ensureLocalDevice();
@@ -170,7 +184,7 @@ private:
     QVariantList _devicesModelCache;
     QPointer<QBluetoothDeviceDiscoveryAgent> _deviceDiscoveryAgent;
     quint64 _scanRequest = 0;
-    bool _scanPermissionPending = false;
+    ScanState _scanState = ScanState::Idle;
     QPointer<QBluetoothLocalDevice> _localDevice;
     QVariantList _availableAdapters;
     QPointer<QFutureWatcher<QList<QBluetoothHostInfo>>> _adapterWatcher;
