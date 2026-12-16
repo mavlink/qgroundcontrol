@@ -1085,21 +1085,43 @@ void FlyViewGeoUITest::_testPipExitAppliesSharedZoom()
     stopUI();
 }
 
+void FlyViewGeoUITest::_testFitRtkBase_data()
+{
+    QTest::addColumn<GeoMapCamera::Mode>("mode");
+    QTest::addRow("2D") << GeoMapCamera::Mode::Mode2D;
+    QTest::addRow("3D") << GeoMapCamera::Mode::Mode3D;
+}
+
 void FlyViewGeoUITest::_testFitRtkBase()
 {
+    QFETCH(GeoMapCamera::Mode, mode);
     TestFixtures::SettingsFixture saved;
     auto* settings = SettingsManager::instance()->flyViewSettings();
     saved.setFactValue(settings->showRtkBaseStation(), true);
     saved.setFactValue(settings->keepMapCenteredOnVehicle(), true);
+    saved.setFactValue(settings->geoMapCameraMode(), static_cast<int>(mode));
+    saved.setFactValue(SettingsManager::instance()->videoSettings()->videoSource(), QString::fromLatin1(VideoSettings::videoSourceUDPH264));
     runWithMockLink([] { return MockLink::startPX4MockLink(); },
-                    [this, settings](QPointer<MockLink>, Vehicle* vehicle) {
+                    [this, settings, mode](QPointer<MockLink>, Vehicle* vehicle) {
                         auto* adapter = findVisibleItem(_rootItem, QStringLiteral("flyViewGeoMapAdapter"), kItemAppearTimeoutMs);
                         QVERIFY(adapter);
-                        auto* camera = adapter->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
-                        auto* tracker = adapter->findChild<MapPositionTracker*>();
+                        auto* geoMap = adapter->property("geoMap").value<QQuickItem*>();
+                        QVERIFY(geoMap);
+                        auto* camera = geoMap->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
+                        auto* tracker = geoMap->findChild<MapPositionTracker*>();
                         QVERIFY(camera && tracker);
                         QTRY_VERIFY_WITH_TIMEOUT(tracker->firstVehiclePositionReceived(), kItemAppearTimeoutMs);
-                        camera->lookAt(vehicle->coordinate(), 0, 0, camera->distanceForZoomLevel(16));
+                        QVERIFY(QMetaObject::invokeMethod(geoMap, "completeCameraAnimations"));
+                        QCOMPARE(camera->mode(), mode);
+                        camera->lookAt(vehicle->coordinate(), 0, mode == GeoMapCamera::Mode::Mode3D ? 35 : 0, camera->distanceForZoomLevel(16));
+
+                        const auto coordinates = [geoMap] { return geoMap->property("rtkBaselineCoordinates").toList(); };
+                        QVERIFY(coordinates().isEmpty());
+                        const auto distance = camera->distance();
+                        const auto center = camera->center();
+                        QVERIFY(QMetaObject::invokeMethod(adapter, "fitRtkBase"));
+                        QCOMPARE(camera->distance(), distance);
+                        QCOMPARE(camera->center(), center);
 
                         auto* corrections = GPSManager::instance()->corrections();
                         auto source = corrections->openSource(GPSCorrectionSettings::Ntrip, QStringLiteral("test"));
@@ -1108,6 +1130,7 @@ void FlyViewGeoUITest::_testFitRtkBase()
                         const auto name = QStringLiteral("fitRtkBaseButton");
                         auto* button = findVisibleItem(_rootItem, name, kSettleTimeoutMs);
                         QVERIFY(button);
+                        QCOMPARE(coordinates().size(), 2);
                         const auto onScreen = [camera](const QGeoCoordinate& point) {
                             const auto pixel = camera->worldToScreen(TileMath::geoToWorld(point), 0);
                             return pixel && QRectF(QPointF(), camera->viewportSize()).contains(*pixel);
@@ -1115,14 +1138,27 @@ void FlyViewGeoUITest::_testFitRtkBase()
                         QVERIFY(!onScreen(corrections->basePosition()));
                         QVERIFY(_clickItemAt(button, 0.5, 0.5, name));
                         QTRY_VERIFY_WITH_TIMEOUT(onScreen(corrections->basePosition()) && onScreen(vehicle->coordinate()), kSettleTimeoutMs);
+                        QCOMPARE(camera->mode(), mode);
                         QVERIFY(tracker->keepVehicleCentered());
                         QSignalSpy recenter(tracker, &MapPositionTracker::centerMap);
                         tracker->setVehicleCoordinate(vehicle->coordinate().atDistanceAndAzimuth(1, 90));
                         QVERIFY(recenter.isEmpty());
                         settings->showRtkBaseStation()->setRawValue(false);
                         QVERIFY(!button->isVisible());
+                        settings->showRtkBaseStation()->setRawValue(true);
+                        QVERIFY(button->isVisible());
+
+                        const auto pipName = QStringLiteral("flyViewPipView");
+                        auto* pipView = findVisibleItem(_rootItem, pipName, kItemAppearTimeoutMs);
+                        QVERIFY(pipView);
+                        QVERIFY(_clickItemAt(pipView, 0.5, 0.5, pipName));
+                        QTRY_VERIFY_WITH_TIMEOUT(adapter->property("pipMode").toBool(), kSettleTimeoutMs);
+                        QVERIFY(!button->isVisible() && coordinates().isEmpty());
+                        QVERIFY(_clickItemAt(pipView, 0.5, 0.5, pipName));
+                        QTRY_VERIFY_WITH_TIMEOUT(!adapter->property("pipMode").toBool() && button->isVisible(), kSettleTimeoutMs);
                         source.reset();
                         QTRY_COMPARE_WITH_TIMEOUT(corrections->state(), GPSCorrectionManager::State::Inactive, kSettleTimeoutMs);
+                        QVERIFY(!button->isVisible() && coordinates().isEmpty());
                     });
 }
 
