@@ -33,12 +33,19 @@ Check **Vehicle fix** to confirm that a vehicle has regained an RTK fix.
 
 **Station ID** identifies the reference station for the current observations. If the stream switches stations, the previous ID appears in parentheses.
 **Base position age** measures time since the last valid position report from that station.
-**Antenna height** shows the height of the antenna reference point above the survey marker when a station sends RTCM 1006. The reported coordinates already refer to the antenna.
+**Antenna height** shows the vertical distance from the survey marker to the antenna reference point when a station sends RTCM 1006. The reported coordinates already refer to the antenna.
 
 **Base latitude** and **Base longitude** appear when the selected stream delivers a valid RTCM 1005 or 1006 message.
 **Base distance from GCS** uses the current ground station position and your configured distance units.
 The base position, antenna height and distance clear when the stream changes or goes stale.
 If observations continue for 60 seconds without another position report, QGC marks the position stale and hides those values until the next report. This does not interrupt forwarding.
+
+To see the base on the map, enable **Show RTK base station on map** in [Fly View Settings](fly_view.md#general).
+The full-size 2D and 3D maps mark a recent base position with **B**.
+A dashed line connects the base to the active vehicle when its position is available on an eligible link.
+The label shows the baseline length reported by that vehicle. A line alone does not confirm correction reception.
+Turn the setting off before sharing the map if you want to hide the base location.
+
 The toolbar GNSS indicator also offers **Connect** once an NTRIP server is configured.
 
 ## NTRIP connection

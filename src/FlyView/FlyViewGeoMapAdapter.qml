@@ -116,6 +116,7 @@ Item {
     FlyViewGeoMap {
         id: geoMapControl
         anchors.fill: parent
+        pipMode: root.pipMode
         followViewportRect: root.viewportRect
         followOccluders: root.occluders
 

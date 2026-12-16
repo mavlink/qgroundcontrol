@@ -21,6 +21,8 @@ import QGroundControl.GeoMap
 GeoMapView {
     id: root
 
+    property bool pipMode: false
+
     allowGCSLocationCenter: true
     allowVehicleLocationCenter: true
     keepVehicleCentered: QGroundControl.settingsManager.flyViewSettings.keepMapCenteredOnVehicle.rawValue
@@ -126,6 +128,13 @@ GeoMapView {
         function onCoordinateChanged() {
             root._updateFuzzyVehicleDisplayAltitude()
         }
+    }
+
+    FlyViewGeoBaseStation {
+        scene: root.scene
+        surfaceModel: root.surfaceModel
+        isSatelliteMap: root.isSatelliteMap
+        pipMode: root.pipMode
     }
 
     // Vehicle home (launch) location
