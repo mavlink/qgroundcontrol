@@ -94,6 +94,7 @@ class GPSCorrectionManager : public QObject
     Q_PROPERTY(QString                 streamWarning          READ streamWarning          NOTIFY streamContentChanged          FINAL)
     Q_PROPERTY(RTCMStationStatus       stationStatus          READ stationStatus          NOTIFY stationStatusChanged          FINAL)
     Q_PROPERTY(QGeoCoordinate          basePosition           READ basePosition           NOTIFY basePositionChanged           FINAL)
+    Q_PROPERTY(quint64                 referenceRevision      READ referenceRevision      NOTIFY referenceChanged              FINAL)
     Q_PROPERTY(bool                    activeLinkShared       READ activeLinkShared       NOTIFY activeLinkSharedChanged       FINAL)
     Q_PROPERTY(bool                    noVehicleOutput        READ noVehicleOutput        NOTIFY noVehicleOutputChanged        FINAL)
     Q_PROPERTY(quint64                 completeFrames         READ completeFrames         NOTIFY vehicleFramesChanged          FINAL)
@@ -188,6 +189,12 @@ public:
     /// Invalid without a recent antenna reference point. Altitude is WGS84 ellipsoid height.
     QGeoCoordinate basePosition() const { return _basePosition; }
 
+    /// Revision published with the displayed base position.
+    quint64 referenceRevision() const { return _referenceRevision; }
+
+    /// Stamp incoming telemetry with the selected reference, which may have changed since the last UI refresh.
+    Q_INVOKABLE quint64 currentReferenceRevision() const { return _streamContent.referenceRevision(); }
+
     bool activeLinkShared() const { return _activeLinkShared; }
 
     bool noVehicleOutput() const { return _noVehicleOutput; }
@@ -210,7 +217,6 @@ signals:
     void selectedBytesPerSecondChanged();
     void messageCountsChanged();
     void streamContentChanged();
-    /// A baseline received before this change can no longer be attributed to this base.
     void referenceChanged();
     void stationStatusChanged();
     void basePositionChanged();

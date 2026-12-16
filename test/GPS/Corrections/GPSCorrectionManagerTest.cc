@@ -883,10 +883,16 @@ void GPSCorrectionManagerTest::_referenceChanges()
     QCOMPARE(corrections.stationStatus().previousId, 4095);
 
     // Reopen the same endpoint between refreshes with identical coordinates.
+    const auto published = corrections.referenceRevision();
     fixture.source.reset();
     fixture.source = corrections.openSource(GPSCorrectionSettings::Ntrip, {});
     fixture.submit(rtcmEquatorStation(10000));
+    const auto incoming = corrections.currentReferenceRevision();
+    QVERIFY(incoming != published);
+    QCOMPARE(corrections.referenceRevision(), published);
+    QCOMPARE(changes.count(), 3);
     QVERIFY(advanceDiagnostics(fixture.scheduler));
+    QCOMPARE(corrections.referenceRevision(), incoming);
     QCOMPARE(changes.count(), 4);
     QCOMPARE(corrections.stationStatus().previousId, -1);
 }

@@ -27,24 +27,15 @@ Item {
     readonly property geoCoordinate _vehicleCoordinate: root._base.isValid && root.vehicle && root._link && !root._communicationLost
                                                        && !root._link.highLatency && root._link.linkType !== LinkConfiguration.TypeLogReplay
                                                        ? root.vehicle.coordinate : QtPositioning.coordinate()
-    property bool _baselineCurrent: false
-    readonly property Fact _baseline: root._baselineCurrent ? root.vehicle?.gps?.rtkBaseline ?? null : null
+    property double _baselineRevision: -1
+    readonly property Fact _baseline: root._baselineRevision === root.corrections.referenceRevision ? root.vehicle?.gps?.rtkBaseline ?? null : null
     readonly property bool _projected: linePath.projected && linePath.screenPoints.length === 2
 
     visible: !root.pipMode && QGroundControl.settingsManager.flyViewSettings.showRtkBaseStation.rawValue
 
-    onVehicleChanged: _baselineCurrent = false
-    on_CommunicationLostChanged: _baselineCurrent = false
-
-    Connections {
-        target: root.corrections
-        function onReferenceChanged() { root._baselineCurrent = false }
-    }
-
-    Connections {
-        target: root.vehicle?.gps ?? null
-        function onRtkReported() { root._baselineCurrent = !root._communicationLost }
-    }
+    onVehicleChanged: _baselineRevision = -1
+    onCorrectionsChanged: _baselineRevision = -1
+    on_CommunicationLostChanged: _baselineRevision = -1
 
     GeoMapProjectedPath {
         id: linePath
@@ -56,7 +47,8 @@ Item {
     }
 
     Shape {
-        visible: root._projected
+        objectName: "rtkBaseLineShape"
+        visible: linePath.screenLines.length > 0
 
         ShapePath {
             strokeColor: QGroundControl.globalPalette.mapIndicator
@@ -64,7 +56,7 @@ Item {
             strokeStyle: ShapePath.DashLine
             fillColor: "transparent"
 
-            PathPolyline { path: linePath.screenPoints }
+            PathMultiline { paths: linePath.screenLines }
         }
     }
 
@@ -91,5 +83,12 @@ Item {
         y: root._projected ? (linePath.screenPoints[0].y + linePath.screenPoints[1].y - height) / 2 : 0
         text: root._baseline && Number.isFinite(root._baseline.value) ? root._baseline.valueString + " " + root._baseline.units : ""
         textFormat: Text.PlainText
+    }
+
+    Connections {
+        target: root.vehicle?.gps ?? null
+        function onRtkReported() {
+            root._baselineRevision = root._communicationLost ? -1 : root.corrections.currentReferenceRevision()
+        }
     }
 }

@@ -2,161 +2,189 @@
 
 #include <chrono>
 
-#include "Corrections/Support/CorrectionFixture.h"
-#include "Fixtures/RAIIFixtures.h"
-#include "FlyViewSettings.h"
-#include "GeoMapCamera.h"
-#include "GeoMapItem.h"
-#include "GeoMapProjectedPath.h"
-#include "GeoScene.h"
 #include "LinkConfiguration.h"
 #include "MockLink.h"
 #include "MultiVehicleManager.h"
-#include "Protocols/Support/ProtocolTestPackets.h"
-#include "SettingsManager.h"
-#include "Support/GPSQmlTestHelpers.h"
-#include "SurfacePatchModel.h"
-#include "UnitsSettings.h"
+#include "Qml/Support/GPSBaseStationMapFixture.h"
+#include "Support/GPSTestHelpers.h"
 #include "Vehicle.h"
 #include "VehicleGPSFactGroup.h"
 #include "VehicleLinkManager.h"
 
-void GPSBaseStationMapTest::_selectedStationAndActiveVehicle()
+using namespace std::chrono_literals;
+
+namespace {
+
+void reportBaseline(Vehicle& vehicle)
 {
-    using namespace std::chrono_literals;
-    TestFixtures::SettingsFixture saved;
-    auto* const showBase = SettingsManager::instance()->flyViewSettings()->showRtkBaseStation();
-    saved.setFactValue(showBase, false);
-    saved.setFactValue(SettingsManager::instance()->unitsSettings()->horizontalDistanceUnits(), UnitsSettings::HorizontalDistanceUnitsMeters);
-    GPSTest::CorrectionFixture fixture;
-    GeoMapCamera camera;
-    camera.setViewportSize(QSizeF(1000, 700));
-    camera.lookAt(QGeoCoordinate(32, 35), 0, 0, 8000000);
-    GeoScene scene;
-    scene.setCamera(&camera);
-    SurfacePatchModel surface;
-    surface.setScene(&scene);
-    GPSTest::QmlWindowFixture window(1000, 700);
-    GPSTest::QmlEngine engine;
-    auto overlay = engine.create(
-        QUrl(QStringLiteral("qrc:/qml/QGroundControl/FlyView/FlyViewGeoBaseStation.qml")),
-        {{QStringLiteral("parent"), QVariant::fromValue(window.contentItem())},
-         {QStringLiteral("scene"), QVariant::fromValue(&scene)},
-         {QStringLiteral("surfaceModel"), QVariant::fromValue(&surface)},
-         {QStringLiteral("isSatelliteMap"), false},
-         {QStringLiteral("corrections"), QVariant::fromValue(&fixture.corrections)}});
-    QVERIFY2(overlay, qPrintable(engine.lastError()));
-    QVERIFY(window.show());
-    auto* pin = overlay->findChild<GeoMapItem*>(QStringLiteral("rtkBaseMarker"));
-    auto* path = overlay->findChild<GeoMapProjectedPath*>(QStringLiteral("rtkBaseLine"));
-    auto* label = overlay->findChild<QQuickItem*>(QStringLiteral("rtkBaselineLabel"));
-    QVERIFY(pin && path && label);
-    fixture.submit(GPSTest::rtcmStation1005());
-    QVERIFY(GPSTest::advanceDiagnostics(fixture.scheduler));
-    QVERIFY(!pin->isVisible() && !pin->coordinate().isValid());
+    vehicle.gpsFactGroup()->handleMessage(&vehicle, GPSTest::gpsRtkMessage());
+}
 
-    showBase->setRawValue(true);
-    QVERIFY(pin->isVisible());
-    QVERIFY(pin->projected());
-    QCOMPARE(pin->coordinate(), fixture.corrections.basePosition());
-    QVERIFY(path->coordinates().isEmpty());
-    QVERIFY(!label->isVisible());
+}  // namespace
 
-    auto* first = createMockLinkAndWaitForVehicle();
-    QVERIFY(first);
-    QTRY_VERIFY_WITH_TIMEOUT(first->coordinate().isValid(), TestTimeout::mediumMs());
-    QTRY_VERIFY_WITH_TIMEOUT(path->projected(), TestTimeout::mediumMs());
-    QCOMPARE(path->coordinates().size(), 2);
-    QCOMPARE(path->coordinates().first().value<QGeoCoordinate>(), pin->coordinate());
-    QCOMPARE(path->coordinates().last().value<QGeoCoordinate>(), first->coordinate());
-    QVERIFY(!label->isVisible());
+void GPSBaseStationMapTest::_stationVisibility()
+{
+    GPSTest::BaseStationMapFixture map;
+    QVERIFY2(map.open(false), qPrintable(map.engine.lastError()));
+    QVERIFY(!map.pin->isVisible() && !map.pin->coordinate().isValid());
 
-    // The label comes from the receiver even when the map distance is very different.
-    first->gpsFactGroup()->setLiveUpdates(true);
-    mavlink_gps_rtk_t rtk{};
-    rtk.baseline_a_mm = 5000;
-    mavlink_message_t message{};
-    mavlink_msg_gps_rtk_encode(1, 1, &message, &rtk);
-    first->gpsFactGroup()->handleMessage(first, message);
-    QVERIFY(label->isVisible());
-    QCOMPARE(label->property("text").toString(), QStringLiteral("5.00 m"));
-    const auto labelCentered = [path, label]() {
-        const auto midpoint = (path->screenPoints().first().toPointF() + path->screenPoints().last().toPointF()) / 2;
-        const auto center = label->position() + QPointF(label->width(), label->height()) / 2;
+    map.showBase->setRawValue(true);
+    QVERIFY(map.pin->isVisible() && map.pin->projected());
+    QCOMPARE(map.pin->coordinate(), map.stream.corrections.basePosition());
+    QVERIFY(map.path->coordinates().isEmpty() && !map.label->isVisible());
+    auto* vehicle = createMockLinkAndWaitForVehicle();
+    QVERIFY(vehicle);
+    QTRY_VERIFY_WITH_TIMEOUT(map.path->projected(), TestTimeout::mediumMs());
+    QCOMPARE(map.path->coordinates().size(), 2);
+    QCOMPARE(map.path->coordinates().first().value<QGeoCoordinate>(), map.pin->coordinate());
+    QCOMPARE(map.path->coordinates().last().value<QGeoCoordinate>(), vehicle->coordinate());
+    QVERIFY(!map.label->isVisible());
+
+    QVERIFY(map.overlay->setProperty("pipMode", true));
+    QVERIFY(!map.pin->isVisible() && map.path->coordinates().isEmpty());
+    QVERIFY(map.overlay->setProperty("pipMode", false));
+    QVERIFY(map.pin->isVisible() && map.path->projected());
+    QVERIFY(map.stream.streamFor(61s, {{1077, 8}}));
+    QVERIFY(!map.pin->isVisible() && map.path->coordinates().isEmpty());
+    QVERIFY(map.publish(GPSTest::rtcmStation1005()));
+    QVERIFY(map.pin->isVisible());
+    QVERIFY(map.publish(GPSTest::rtcmMsmFrame(1077, {.satelliteMask = 1, .stationId = 4095})));
+    QVERIFY(!map.pin->isVisible() && map.path->coordinates().isEmpty());
+    QVERIFY(map.publish(GPSTest::rtcmStation1006()));
+    QVERIFY(map.pin->isVisible());
+    QCOMPARE(map.pin->coordinate(), map.stream.corrections.basePosition());
+    QVERIFY(map.stream.scheduler.advanceBy(GPSCorrectionSelector::FRESHNESS_TIMEOUT + 1s));
+    QVERIFY(!map.pin->isVisible() && map.path->coordinates().isEmpty());
+}
+
+void GPSBaseStationMapTest::_baselineProjection()
+{
+    GPSTest::BaseStationMapFixture map;
+    QVERIFY2(map.open(), qPrintable(map.engine.lastError()));
+    auto* vehicle = createMockLinkAndWaitForVehicle();
+    QVERIFY(vehicle);
+    QTRY_VERIFY_WITH_TIMEOUT(map.path->projected(), TestTimeout::mediumMs());
+    reportBaseline(*vehicle);
+    QVERIFY(map.label->isVisible());
+    QCOMPARE(map.label->property("text").toString(), QStringLiteral("5.00 m"));
+    const auto labelCentered = [&map]() {
+        const auto midpoint = (map.path->screenPoints().first().toPointF() + map.path->screenPoints().last().toPointF()) / 2;
+        const auto center = map.label->position() + QPointF(map.label->width(), map.label->height()) / 2;
         return QLineF(midpoint, center).length() < 0.01;
     };
     QVERIFY(labelCentered());
-    camera.setViewportSize(QSizeF(50, 35));
-    QVERIFY(path->projected() && pin->isVisible() && !label->isVisible());
-    camera.setViewportSize(QSizeF(1000, 700));
-    QVERIFY(label->isVisible() && labelCentered());
-    camera.setMode(GeoMapCamera::Mode::Mode3D);
-    camera.lookAt(pin->coordinate(), 0, 35, 8000000);
-    QVERIFY(path->projected() && label->isVisible());
+    map.camera.setViewportSize(QSizeF(50, 35));
+    QVERIFY(map.line->isVisible() && map.pin->isVisible() && !map.label->isVisible());
+    map.camera.setViewportSize(QSizeF(1000, 700));
+    QVERIFY(map.label->isVisible() && labelCentered());
+    map.camera.setMode(GeoMapCamera::Mode::Mode3D);
+    map.camera.lookAt(map.pin->coordinate(), 0, 35, 8000000);
+    QVERIFY(map.path->projected() && map.label->isVisible());
     QVERIFY(labelCentered());
 
-    auto* link = first->vehicleLinkManager()->primaryLinkConfiguration();
-    QVERIFY(link);
-    link->setHighLatency(true);
-    QVERIFY(path->coordinates().isEmpty() && !label->isVisible());
-    link->setHighLatency(false);
-    QVERIFY(label->isVisible());
+    // The base is behind the camera. Only the part of the line in front of it can be drawn.
+    map.camera.lookAt(vehicle->coordinate(), 0, 60, 300);
+    QVERIFY(!map.pin->projected());
+    QCOMPARE(map.path->screenPoints().size(), 1);
+    QVERIFY(map.line->isVisible() && !map.label->isVisible());
+}
+
+void GPSBaseStationMapTest::_referenceChanges()
+{
+    GPSTest::BaseStationMapFixture map;
+    QVERIFY2(map.open(), qPrintable(map.engine.lastError()));
+    auto* vehicle = createMockLinkAndWaitForVehicle();
+    QVERIFY(vehicle);
+    QTRY_VERIFY_WITH_TIMEOUT(map.path->projected(), TestTimeout::mediumMs());
+    reportBaseline(*vehicle);
+    QVERIFY(map.label->isVisible());
 
     // A different source can report exactly the same station and coordinates.
-    fixture.source.reset();
-    fixture.source = fixture.corrections.openSource(GPSCorrectionSettings::LocalReceiver, {});
-    fixture.submit(GPSTest::rtcmStation1005());
-    QVERIFY(GPSTest::advanceDiagnostics(fixture.scheduler));
-    QVERIFY(path->projected() && !label->isVisible());
-    first->gpsFactGroup()->handleMessage(first, message);
-    QVERIFY(label->isVisible());
+    map.stream.source.reset();
+    map.stream.source = map.stream.corrections.openSource(GPSCorrectionSettings::LocalReceiver, {});
+    QVERIFY(map.publish(GPSTest::rtcmStation1005()));
+    QVERIFY(map.line->isVisible() && !map.label->isVisible());
+    reportBaseline(*vehicle);
+    QVERIFY(map.label->isVisible());
 
     // A handover and return between refreshes also invalidates the old report.
-    fixture.submit(GPSTest::rtcmStation1006());
-    fixture.submit(GPSTest::rtcmStation1005());
-    QVERIFY(GPSTest::advanceDiagnostics(fixture.scheduler));
-    QVERIFY(path->projected() && !label->isVisible());
-    first->gpsFactGroup()->handleMessage(first, message);
-    QVERIFY(label->isVisible());
+    map.stream.submit(GPSTest::rtcmStation1006());
+    QVERIFY(map.publish(GPSTest::rtcmStation1005()));
+    QVERIFY(map.line->isVisible() && !map.label->isVisible());
+    reportBaseline(*vehicle);
+    QVERIFY(map.label->isVisible());
 
-    auto* manager = first->vehicleLinkManager();
+    // A fresh report arriving inside the refresh window belongs to the new source.
+    map.stream.source.reset();
+    map.stream.source = map.stream.corrections.openSource(GPSCorrectionSettings::Ntrip, {});
+    map.stream.submit(GPSTest::rtcmStation1005());
+    QVERIFY(map.stream.scheduler.advanceBy(50ms));
+    reportBaseline(*vehicle);
+    QVERIFY(!map.label->isVisible());
+    QVERIFY(map.stream.scheduler.advanceBy(50ms));
+    QVERIFY(map.label->isVisible());
+    QCOMPARE(map.label->property("text").toString(), QStringLiteral("5.00 m"));
+}
+
+void GPSBaseStationMapTest::_linkAvailability()
+{
+    GPSTest::BaseStationMapFixture map;
+    QVERIFY2(map.open(), qPrintable(map.engine.lastError()));
+    auto* vehicle = createMockLinkAndWaitForVehicle();
+    QVERIFY(vehicle);
+    QTRY_VERIFY_WITH_TIMEOUT(map.path->projected(), TestTimeout::mediumMs());
+    reportBaseline(*vehicle);
+    auto* manager = vehicle->vehicleLinkManager();
+    auto* config = manager->primaryLinkConfiguration();
+    QVERIFY(config);
+    config->setHighLatency(true);
+    QVERIFY(map.path->coordinates().isEmpty() && !map.label->isVisible());
+    config->setHighLatency(false);
+    QVERIFY(map.label->isVisible());
+
     auto* primary = qobject_cast<MockLink*>(manager->primaryLink().lock().get());
     QVERIFY(primary);
-    QTRY_VERIFY_WITH_TIMEOUT(first->isInitialConnectComplete(), TestTimeout::mediumMs());
+    QTRY_VERIFY_WITH_TIMEOUT(vehicle->isInitialConnectComplete(), TestTimeout::mediumMs());
     primary->setCommLost(true);
     QTRY_VERIFY_WITH_TIMEOUT(manager->communicationLost(), VehicleLinkManager::kTestCommLostDetectionTimeoutMs);
-    QVERIFY(pin->isVisible() && path->coordinates().isEmpty() && !label->isVisible());
+    QVERIFY(map.pin->isVisible() && map.path->coordinates().isEmpty() && !map.label->isVisible());
     primary->setCommLost(false);
     QTRY_VERIFY_WITH_TIMEOUT(!manager->communicationLost(), VehicleLinkManager::kTestCommLostDetectionTimeoutMs);
-    QVERIFY(path->projected() && !label->isVisible());
-    first->gpsFactGroup()->handleMessage(first, message);
-    QVERIFY(label->isVisible());
+    QVERIFY(map.line->isVisible() && !map.label->isVisible());
+    reportBaseline(*vehicle);
+    QVERIFY(map.label->isVisible());
+}
 
+void GPSBaseStationMapTest::_activeVehicleAndExpiry()
+{
+    GPSTest::BaseStationMapFixture map;
+    QVERIFY2(map.open(), qPrintable(map.engine.lastError()));
+    auto* first = createMockLinkAndWaitForVehicle();
+    QVERIFY(first);
+    QTRY_VERIFY_WITH_TIMEOUT(map.path->projected(), TestTimeout::mediumMs());
+    reportBaseline(*first);
+    QVERIFY(map.label->isVisible());
     const auto [second, mock] = createAdditionalMockVehicle(QStringLiteral("Second"));
     QVERIFY(second && mock);
-    MultiVehicleManager::instance()->setActiveVehicle(second);
-    QTRY_VERIFY_WITH_TIMEOUT(second->coordinate().isValid() && path->projected() && !label->isVisible(), TestTimeout::mediumMs());
-    QCOMPARE(path->coordinates().last().value<QGeoCoordinate>(), second->coordinate());
+    auto* vehicles = MultiVehicleManager::instance();
+    vehicles->setActiveVehicle(second);
+    QTRY_COMPARE_WITH_TIMEOUT(vehicles->activeVehicle(), second, TestTimeout::mediumMs());
+    QTRY_VERIFY_WITH_TIMEOUT(second->coordinate().isValid() && map.path->projected(), TestTimeout::mediumMs());
+    QCOMPARE(map.path->coordinates().last().value<QGeoCoordinate>(), second->coordinate());
+    reportBaseline(*first);
+    QVERIFY(!map.label->isVisible());
+    reportBaseline(*second);
+    QVERIFY(map.label->isVisible());
+    vehicles->setActiveVehicle(first);
+    QTRY_COMPARE_WITH_TIMEOUT(vehicles->activeVehicle(), first, TestTimeout::mediumMs());
+    QVERIFY(!map.label->isVisible());
+    reportBaseline(*first);
+    QVERIFY(map.label->isVisible());
 
-    QVERIFY(overlay->setProperty("pipMode", true));
-    QVERIFY(!pin->isVisible() && path->coordinates().isEmpty());
-    QVERIFY(overlay->setProperty("pipMode", false));
-    QVERIFY(pin->isVisible() && path->projected());
-    // The first diagnostic tick past the 60-second expiry can fall between observation epochs.
-    QVERIFY(fixture.streamFor(61s, {{1077, 8}}));
-    QVERIFY(!pin->isVisible() && path->coordinates().isEmpty());
-    fixture.submit(GPSTest::rtcmStation1005());
-    QVERIFY(GPSTest::advanceDiagnostics(fixture.scheduler));
-    QVERIFY(pin->isVisible());
-    fixture.submit(GPSTest::rtcmMsmFrame(1077, {.satelliteMask = 1, .stationId = 4095}));
-    QVERIFY(GPSTest::advanceDiagnostics(fixture.scheduler));
-    QVERIFY(!pin->isVisible() && path->coordinates().isEmpty());
-    fixture.submit(GPSTest::rtcmStation1006());
-    QVERIFY(GPSTest::advanceDiagnostics(fixture.scheduler));
-    QVERIFY(pin->isVisible());
-    QCOMPARE(pin->coordinate(), fixture.corrections.basePosition());
-    QVERIFY(fixture.scheduler.advanceBy(GPSCorrectionSelector::FRESHNESS_TIMEOUT + 1s));
-    QVERIFY(!pin->isVisible() && path->coordinates().isEmpty());
+    // Only the vehicle's telemetry clock advances. The correction source stays fresh.
+    QTRY_VERIFY_WITH_TIMEOUT(!map.label->isVisible(), TestTimeout::longMs());
+    QVERIFY(qIsNaN(first->gpsFactGroup()->rtkBaseline()->rawValue().toDouble()));
+    QVERIFY(map.pin->isVisible() && map.line->isVisible());
 }
 
 UT_REGISTER_TEST(GPSBaseStationMapTest, TestLabel::Integration, TestLabel::Vehicle)
