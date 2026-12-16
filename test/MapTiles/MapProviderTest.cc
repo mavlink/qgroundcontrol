@@ -256,4 +256,22 @@ void MapProviderTest::_testTianDiTuMaximumZoom()
     QVERIFY(other.getTileCount(19, 119.3, 29.2, 119.5, 29.0).tileCount > 0);
 }
 
+// --- TianDiTu User-Agent ---
+
+void MapProviderTest::_testTianDiTuUserAgent()
+{
+    // The server answers 403 to a browser User-Agent, which is what every other provider gets,
+    // so TianDiTu has to identify as the application
+    TianDiTuSatelliteProvider satellite;
+    QVERIFY(satellite.userAgent() != nullptr);
+    QVERIFY(!QByteArray(satellite.userAgent()).contains("Mozilla"));
+
+    TianDiTuRoadProvider road;
+    QVERIFY(road.userAgent() != nullptr);
+
+    // Other providers keep the shared default
+    TestableMapProvider other;
+    QVERIFY(other.userAgent() == nullptr);
+}
+
 UT_REGISTER_TEST(MapProviderTest, TestLabel::Unit)

@@ -32,4 +32,5 @@ private slots:
     void _testGetServerNumWrap();
     void _testGettersReturnConstructorValues();
     void _testTianDiTuMaximumZoom();
+    void _testTianDiTuUserAgent();
 };

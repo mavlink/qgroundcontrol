@@ -68,6 +68,10 @@ public:
     /// records which data version its tiles of this provider belong to.
     virtual bool hasDataVersion() const { return false; }
 
+    /// User-Agent to send with tile requests, or nullptr for the default browser-like one.
+    /// A provider whose server rejects that default overrides this.
+    virtual const char* userAgent() const { return nullptr; }
+
     virtual QGCTileSet getTileCount(int zoom, double topleftLon, double topleftLat, double bottomRightLon, double bottomRightLat) const;
 
 protected:

@@ -52,7 +52,8 @@ QNetworkRequest UrlFactory::getNetworkRequest(int mapId, int x, int y, int zoom)
     request.setTransferTimeout(10000);
 
     request.setRawHeader(QByteArrayLiteral("Accept"), QByteArrayLiteral("*/*"));
-    request.setHeader(QNetworkRequest::UserAgentHeader, kTileUserAgent);
+    const char* const providerUserAgent = mapProvider->userAgent();
+    request.setHeader(QNetworkRequest::UserAgentHeader, QByteArray(providerUserAgent ? providerUserAgent : kTileUserAgent));
     const QByteArray referrer = mapProvider->getReferrer().toUtf8();
     if (!referrer.isEmpty()) {
         request.setRawHeader(QByteArrayLiteral("Referer"), referrer);

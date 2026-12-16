@@ -20,6 +20,10 @@ public:
     /// same placeholder image, which would drape as a blank tile
     int maximumZoom() const final { return 18; }
 
+    /// The server answers 403 to requests carrying a browser User-Agent, which is what
+    /// QGC sends to every other provider, so identify as the application here.
+    const char* userAgent() const final { return "QGroundControl"; }
+
 private:
     QString _getURL(int x, int y, int zoom) const final;
 
