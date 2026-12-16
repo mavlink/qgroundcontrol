@@ -35,6 +35,12 @@ QGCGroupBox {
 
     QGCPalette { id: qgcPal }
 
+    function _heightText(meters: real): string {
+        const units = QGroundControl.unitsConversion
+        return qsTr("%1 %2").arg(units.metersToAppSettingsVerticalDistanceUnits(meters).toFixed(4))
+                            .arg(units.appSettingsVerticalDistanceUnitsString)
+    }
+
     LabelledLabel {
         objectName: "correctionsSelectedSource"
         label: qsTr("Source")
@@ -122,10 +128,24 @@ QGCGroupBox {
     GPSWrappingRow {
         objectName: "correctionsStationId"
         visible: root._fresh && root._station.id >= 0
-        label: qsTr("Station ID")
+        label: root._station.nonPhysical ? qsTr("Station ID (computed base)") : qsTr("Station ID")
         //: %1 is the current RTCM station ID and %2 is the previous ID on this stream.
         labelText: root._station.previousId >= 0 ? qsTr("%1 (was %2)").arg(root._station.id).arg(root._station.previousId)
                                                  : String(root._station.id)
+    }
+
+    GPSNoteLabel {
+        objectName: "correctionsBasePositionWarning"
+        visible: root._baseKnown && root._station.positionChangeMeters >= 0
+        warning: true
+        text: {
+            const units = QGroundControl.unitsConversion
+            //: %1 is the station ID, %2 the 3D change in position, %3 the distance unit.
+            return visible ? qsTr("Station %1 reported a position change of %2 %3. Check the base coordinates.")
+                             .arg(root._station.id)
+                             .arg(units.metersToAppSettingsHorizontalDistanceUnits(root._station.positionChangeMeters).toFixed(1))
+                             .arg(units.appSettingsHorizontalDistanceUnitsString) : ""
+        }
     }
 
     GPSWrappingRow {
@@ -140,11 +160,7 @@ QGCGroupBox {
         objectName: "correctionsAntennaHeight"
         visible: root._baseKnown && root._station.antennaHeightMeters >= 0
         label: qsTr("Antenna height")
-        labelText: {
-            const units = QGroundControl.unitsConversion
-            return visible ? qsTr("%1 %2").arg(units.metersToAppSettingsVerticalDistanceUnits(root._station.antennaHeightMeters).toFixed(4))
-                                          .arg(units.appSettingsVerticalDistanceUnitsString) : ""
-        }
+        labelText: visible ? root._heightText(root._station.antennaHeightMeters) : ""
     }
 
     LabelledLabel {
@@ -159,6 +175,13 @@ QGCGroupBox {
         visible: root.showCoordinates && root._baseKnown
         label: qsTr("Base longitude")
         labelText: visible ? root._basePosition.longitude.toFixed(7) : ""
+    }
+
+    GPSWrappingRow {
+        objectName: "correctionsBaseEllipsoidHeight"
+        visible: root.showCoordinates && root._baseKnown && Number.isFinite(root._basePosition.altitude)
+        label: qsTr("Ellipsoid height (WGS84)")
+        labelText: visible ? root._heightText(root._basePosition.altitude) : ""
     }
 
     GPSWrappingRow {

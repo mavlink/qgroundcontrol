@@ -6,6 +6,7 @@
 
 #include <QtCore/QtEndian>
 
+#include "GPSProtocolMath.h"
 #include "RTCMFramer.h"
 #include "RTCMMsmHeader.h"
 #include "RTCMStationPosition.h"
@@ -68,11 +69,53 @@ void RTCMStreamContent::_selectStation(uint16_t stationId)
         return;
     }
     auto pending = std::ranges::find(_pendingStations, stationId, &Station::id);
+    ++_referenceRevision;
     _previousStationId = _station.id;
     _station = pending != _pendingStations.end() ? std::exchange(*pending, {}) : Station{};
     _station.id = stationId;
     _constellations = {};
     _lastObservationMs.reset();
+}
+
+void RTCMStreamContent::_recordPosition(Station& station, const RTCMStationPosition& position, qint64 receivedAtMs)
+{
+    const auto& previous = station.position;
+    const bool continuous = previous && previous->nonPhysical == position.nonPhysical && receivedAtMs - station.positionAtMs < POSITION_TIMEOUT.count();
+    const bool samePoint = continuous && previous->position == position.position;
+    if (!continuous) {
+        station.movedAtMs.reset();
+    } else if (!samePoint && !position.nonPhysical) {
+        const double distance = GPSProtocolMath::distance(GPSProtocolMath::toEcef(previous->position), GPSProtocolMath::toEcef(position.position));
+        // Allow for nanometre-scale error in the ECEF round trip at the one-metre threshold.
+        if (distance >= 1.0 - 1e-8) {
+            station.movementMeters = distance;
+            station.movedAtMs = receivedAtMs;
+        }
+    }
+    if (&station == &_station && previous && !samePoint) {
+        ++_referenceRevision;
+    }
+    // A 1005 refreshes the position only. Keep a matching 1006 height on its own expiry clock.
+    if (position.antennaHeightMeters) {
+        station.heightAtMs = receivedAtMs;
+    }
+    if (!samePoint || position.antennaHeightMeters) {
+        station.position = position;
+    }
+    station.positionAtMs = receivedAtMs;
+}
+
+std::optional<double> RTCMStreamContent::antennaHeightMeters(qint64 nowMs) const
+{
+    if (!_station.position || nowMs - _station.heightAtMs >= POSITION_TIMEOUT.count()) {
+        return std::nullopt;
+    }
+    return _station.position->antennaHeightMeters;
+}
+
+std::optional<double> RTCMStreamContent::positionChangeMeters(qint64 nowMs) const
+{
+    return _within(_station.movedAtMs, nowMs) ? std::optional{_station.movementMeters} : std::nullopt;
 }
 
 void RTCMStreamContent::record(QByteArrayView frame, qint64 receivedAtMs)
@@ -102,8 +145,7 @@ void RTCMStreamContent::record(QByteArrayView frame, qint64 receivedAtMs)
             _selectStation(stationId);
         }
         if (auto* station = _metadata(stationId, receivedAtMs); station && receivedAtMs >= station->positionAtMs) {
-            station->position = position;
-            station->positionAtMs = receivedAtMs;
+            _recordPosition(*station, *position, receivedAtMs);
         }
         return;
     }
@@ -140,7 +182,9 @@ void RTCMStreamContent::record(QByteArrayView frame, qint64 receivedAtMs)
 
 void RTCMStreamContent::clear()
 {
+    const auto nextRevision = _referenceRevision + 1;
     *this = RTCMStreamContent{};
+    _referenceRevision = nextRevision;
 }
 
 bool RTCMStreamContent::_within(const std::optional<qint64>& atMs, qint64 nowMs)

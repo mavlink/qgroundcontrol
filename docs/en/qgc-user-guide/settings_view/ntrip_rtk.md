@@ -32,10 +32,14 @@ With speech enabled, QGC announces the interruption. It announces recovery once 
 Check **Vehicle fix** to confirm that a vehicle has regained an RTK fix.
 
 **Station ID** identifies the reference station for the current observations. If the stream switches stations, the previous ID appears in parentheses.
+If the same physical station reports a position change of at least one meter, QGC shows a warning for 30 seconds. Check the base coordinates before relying on them.
+QGC skips this warning for stations marked as computed, such as virtual reference stations.
 **Base position age** measures time since the last valid position report from that station.
 **Antenna height** shows the vertical distance from the survey marker to the antenna reference point when a station sends RTCM 1006. The reported coordinates already refer to the antenna.
+If the station alternates between RTCM 1005 and 1006 for the same point, the antenna height remains available for 60 seconds after the last 1006.
 
-**Base latitude** and **Base longitude** appear when the selected stream delivers a valid RTCM 1005 or 1006 message.
+**Base latitude**, **Base longitude** and **Ellipsoid height (WGS84)** appear when the selected stream delivers a valid RTCM 1005 or 1006 message.
+Ellipsoid height uses the WGS84 ellipsoid as its zero point. It can differ from altitude relative to mean sea level.
 **Base distance from GCS** uses the current ground station position and your configured distance units.
 The base position, antenna height and distance clear when the stream changes or goes stale.
 If observations continue for 60 seconds without another position report, QGC marks the position stale and hides those values until the next report. This does not interrupt forwarding.

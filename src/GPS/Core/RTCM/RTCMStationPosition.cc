@@ -41,6 +41,7 @@ std::optional<RTCMStationPosition> RTCMStationPosition::fromFrame(QByteArrayView
     }
     RTCMStationPosition station;
     station.position = GPSProtocolMath::fromEcef(ecef);
+    station.nonPhysical = (payload[4] & 0x40U) != 0;  // DF141 immediately precedes the 38-bit X coordinate.
     if (id == ARP_WITH_HEIGHT_MESSAGE) {
         station.antennaHeightMeters = qFromBigEndian<quint16>(payload + ARP_PAYLOAD_SIZE) * METERS_PER_UNIT;
     }

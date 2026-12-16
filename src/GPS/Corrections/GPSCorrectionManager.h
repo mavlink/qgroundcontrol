@@ -50,17 +50,19 @@ private:
     bool _interrupted = false;
 };
 
-/// Station of the selected observations. Missing fields use -1 since zero is valid for each.
+/// Station of the selected observations. Missing numeric fields use -1 since zero is valid for each.
 struct RTCMStationStatus
 {
     Q_GADGET
     QML_VALUE_TYPE(rtcmStationStatus)
 
     // clang-format off
-    Q_PROPERTY(int    id                  MEMBER id                  FINAL)
-    Q_PROPERTY(int    previousId          MEMBER previousId          FINAL)
-    Q_PROPERTY(qint64 positionAgeSeconds  MEMBER positionAgeSeconds  FINAL)
-    Q_PROPERTY(double antennaHeightMeters MEMBER antennaHeightMeters FINAL)
+    Q_PROPERTY(int    id                   MEMBER id                   FINAL)
+    Q_PROPERTY(int    previousId           MEMBER previousId           FINAL)
+    Q_PROPERTY(qint64 positionAgeSeconds   MEMBER positionAgeSeconds   FINAL)
+    Q_PROPERTY(double antennaHeightMeters  MEMBER antennaHeightMeters  FINAL)
+    Q_PROPERTY(double positionChangeMeters MEMBER positionChangeMeters FINAL)
+    Q_PROPERTY(bool   nonPhysical          MEMBER nonPhysical          FINAL)
     // clang-format on
 
 public:
@@ -68,6 +70,8 @@ public:
     int previousId = -1;
     qint64 positionAgeSeconds = -1;
     double antennaHeightMeters = -1;
+    double positionChangeMeters = -1;
+    bool nonPhysical = false;
 
     bool operator==(const RTCMStationStatus&) const = default;
 };
@@ -206,6 +210,8 @@ signals:
     void selectedBytesPerSecondChanged();
     void messageCountsChanged();
     void streamContentChanged();
+    /// A baseline received before this change can no longer be attributed to this base.
+    void referenceChanged();
     void stationStatusChanged();
     void basePositionChanged();
     void activeLinkSharedChanged();
@@ -277,6 +283,7 @@ private:
     QMap<int, MessageHistory> _messageHistory;
     QList<RTCMMessageCount> _messageCounts;
     RTCMStreamContent _streamContent;
+    quint64 _referenceRevision = 0;
     QString _streamContentText;
     QString _streamWarning;
     RTCMStationStatus _stationStatus;

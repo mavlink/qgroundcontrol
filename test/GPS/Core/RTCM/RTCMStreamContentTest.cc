@@ -170,6 +170,53 @@ void RTCMStreamContentTest::_stationHandover()
     QCOMPARE(content.observed(now + 4), QList<Observed>({{GPSConstellation::GLONASS, 1}}));
 }
 
+void RTCMStreamContentTest::_antennaHeightContinuity()
+{
+    using namespace GPSTest;
+    RTCMStreamContent content;
+    const auto point = rtcmEquatorStation(0);
+    content.record(rtcmEquatorStation(0, false, 15000), START);
+    const auto reference = content.referenceRevision();
+    content.record(point, START + WINDOW);
+    content.record(rtcmEquatorStation(0, false, 20000), START + 1);
+    QCOMPARE(content.referenceRevision(), reference);
+    QCOMPARE(content.antennaHeightMeters(START + 2 * WINDOW - 1).value_or(-1), 1.5);
+    QVERIFY(!content.antennaHeightMeters(START + 2 * WINDOW));
+
+    const auto now = START + 2 * WINDOW;
+    content.record(rtcmEquatorStation(0, false, 0), now);
+    content.record(point, now + 1);
+    QCOMPARE(content.antennaHeightMeters(now + 1).value_or(-1), 0.0);
+    QCOMPARE(content.referenceRevision(), reference);
+    content.record(rtcmEquatorStation(1), now + 2);
+    QVERIFY(!content.antennaHeightMeters(now + 2));
+    QVERIFY(content.referenceRevision() != reference);
+}
+
+void RTCMStreamContentTest::_stationMovement()
+{
+    using namespace GPSTest;
+    RTCMStreamContent content;
+    content.record(rtcmEquatorStation(0), START);
+    content.record(rtcmEquatorStation(9999), START + 1);
+    QVERIFY(!content.positionChangeMeters(START + 1));
+    content.record(rtcmEquatorStation(19999), START + 2);
+    content.record(rtcmEquatorStation(19999), START + 3);
+    QVERIFY(qAbs(content.positionChangeMeters(START + WINDOW + 1).value_or(-1) - 1.0) < 1e-8);
+    QVERIFY(!content.positionChangeMeters(START + WINDOW + 2));
+
+    content.record(rtcmEquatorStation(0), START + WINDOW + 3);
+    QVERIFY(content.positionChangeMeters(START + WINDOW + 3));
+    content.record(rtcmEquatorStation(0, true), START + WINDOW + 4);
+    QVERIFY(!content.positionChangeMeters(START + WINDOW + 4));
+    content.record(rtcmEquatorStation(50000, true), START + WINDOW + 5);
+    QVERIFY(!content.positionChangeMeters(START + WINDOW + 5));
+    content.record(rtcmEquatorStation(0), START + WINDOW + 6);
+    QVERIFY(!content.positionChangeMeters(START + WINDOW + 6));
+    content.record(rtcmEquatorStation(50000), START + 3 * WINDOW + 6);
+    QVERIFY(!content.positionChangeMeters(START + 3 * WINDOW + 6));
+}
+
 void RTCMStreamContentTest::_interleavedStations()
 {
     using namespace GPSTest;

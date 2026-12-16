@@ -45,6 +45,10 @@ public:
     /// IDs are 0 through 4095. A missing station or predecessor has ID -1.
     int stationId() const { return _station.id; }
     int previousStationId() const { return _previousStationId; }
+    /// Changes on a new stream, station or reference point, even between two UI updates.
+    quint64 referenceRevision() const { return _referenceRevision; }
+    std::optional<double> antennaHeightMeters(qint64 nowMs) const;
+    std::optional<double> positionChangeMeters(qint64 nowMs) const;
     const std::optional<RTCMStationPosition>& station() const { return _station.position; }
     qint64 positionAtMs() const { return _station.positionAtMs; }
 
@@ -60,6 +64,8 @@ public:
     /// Observations older than this no longer count, and a stream younger than this lacks nothing yet: station
     /// messages arrive up to this far apart.
     static constexpr std::chrono::milliseconds WINDOW{30000};
+    /// Allow one missed station report at a 30-second cadence.
+    static constexpr auto POSITION_TIMEOUT = 2 * WINDOW;
 
 private:
     struct Constellation
@@ -77,12 +83,16 @@ private:
         int id = -1;
         std::optional<RTCMStationPosition> position;
         qint64 positionAtMs = 0;
+        qint64 heightAtMs = 0;
+        std::optional<qint64> movedAtMs;
+        double movementMeters = 0;
         qint64 metadataAtMs = -1;
         bool glonassBiases = false;
     };
 
     Station* _metadata(uint16_t stationId, qint64 receivedAtMs);
     void _selectStation(uint16_t stationId);
+    void _recordPosition(Station& station, const RTCMStationPosition& position, qint64 receivedAtMs);
     static constexpr size_t CONSTELLATION_COUNT = static_cast<size_t>(GPSConstellation::NavIC) + 1;
 
     static bool _within(const std::optional<qint64>& atMs, qint64 nowMs);
@@ -94,6 +104,7 @@ private:
     std::optional<qint64> _lastObservationMs;
     Station _station;
     int _previousStationId = -1;
+    quint64 _referenceRevision = 0;
     // Retain the next base's announcements even when another station's metadata is interleaved.
     std::array<Station, 2> _pendingStations{};
 };

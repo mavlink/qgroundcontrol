@@ -343,17 +343,23 @@ void GPSCorrectionManager::_refresh(bool tick)
     if (const auto& station = _streamContent.station()) {
         const std::chrono::milliseconds age{std::max<qint64>(0, now - _streamContent.positionAtMs())};
         status.positionAgeSeconds = std::chrono::duration_cast<std::chrono::seconds>(age).count();
-        // Allow one missed announcement from a base that reports its position every 30 seconds.
-        if (age < 2 * RTCMStreamContent::WINDOW) {
+        if (age < RTCMStreamContent::POSITION_TIMEOUT) {
             const auto& position = station->position;
             base = QGeoCoordinate(position.latitudeDegrees, position.longitudeDegrees, position.altitudeMeters);
-            status.antennaHeightMeters = station->antennaHeightMeters.value_or(-1);
+            status.antennaHeightMeters = _streamContent.antennaHeightMeters(now).value_or(-1);
+            status.positionChangeMeters = _streamContent.positionChangeMeters(now).value_or(-1);
+            status.nonPhysical = station->nonPhysical;
         }
     }
     const bool statusChanged = std::exchange(_stationStatus, status) != status;
     const bool positionChanged = std::exchange(_basePosition, base) != base;
     const bool streamChanged = std::exchange(_selected, stream) != stream;
-    if (std::exchange(_state, state) != state || streamChanged) {
+    const bool stateChangedNow = std::exchange(_state, state) != state;
+    const auto revision = _streamContent.referenceRevision();
+    if (std::exchange(_referenceRevision, revision) != revision) {
+        emit referenceChanged();
+    }
+    if (stateChangedNow || streamChanged) {
         emit stateChanged();
     }
     if (rateChanged) {

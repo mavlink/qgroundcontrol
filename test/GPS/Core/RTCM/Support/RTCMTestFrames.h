@@ -3,6 +3,7 @@
 #include <array>
 #include <bit>
 #include <cstdint>
+#include <optional>
 
 #include <QtCore/QByteArray>
 
@@ -10,6 +11,26 @@
 
 /// RTCM frames whose fields the GPS suites choose.
 namespace GPSTest {
+
+/// Station zero at the equator and prime meridian. Both height fields use RTCM's 0.1 mm units.
+inline QByteArray rtcmEquatorStation(int ellipsoidHeight, bool nonPhysical = false, std::optional<uint16_t> antennaHeight = {})
+{
+    QByteArray payload(19, '\0');
+    payload[0] = 0x3e;
+    payload[1] = static_cast<char>(antennaHeight ? 0xe0 : 0xd0);
+    const auto x = 63781370000LL + ellipsoidHeight;
+    for (int index = 4; index <= 8; ++index) {
+        payload[index] = static_cast<char>(x >> (8 * (8 - index)));
+    }
+    if (nonPhysical) {
+        payload[4] |= 0x40;
+    }
+    if (antennaHeight) {
+        payload.append(static_cast<char>(*antennaHeight >> 8));
+        payload.append(static_cast<char>(*antennaHeight));
+    }
+    return rtcmBytes(payload);
+}
 
 /// What an MSM frame's header says of its observations.
 struct RtcmMsmFields
