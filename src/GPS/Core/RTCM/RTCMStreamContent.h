@@ -84,6 +84,7 @@ private:
         std::optional<RTCMStationPosition> position;
         qint64 positionAtMs = 0;
         qint64 heightAtMs = 0;
+        GPSEllipsoidPosition movementOrigin;
         std::optional<qint64> movedAtMs;
         double movementMeters = 0;
         qint64 metadataAtMs = -1;

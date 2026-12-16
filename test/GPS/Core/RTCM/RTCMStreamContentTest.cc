@@ -217,12 +217,34 @@ void RTCMStreamContentTest::_stationMovement()
     QVERIFY(!content.positionChangeMeters(START + 3 * WINDOW + 6));
 }
 
+void RTCMStreamContentTest::_gradualStationMovement()
+{
+    RTCMStreamContent content;
+    qint64 now = START;
+    for (const int offset : {0, 4000, -4000, 4000, 0, 5000}) {
+        content.record(GPSTest::rtcmEquatorStation(offset), ++now);
+        QVERIFY(!content.positionChangeMeters(now));
+    }
+    content.record(GPSTest::rtcmEquatorStation(10000), ++now);
+    QVERIFY(qAbs(content.positionChangeMeters(now).value_or(-1) - 1.0) < 1e-8);
+    now += WINDOW;
+    content.record(GPSTest::rtcmEquatorStation(15000), now);
+    QVERIFY(!content.positionChangeMeters(now));
+    content.record(GPSTest::rtcmEquatorStation(20000), ++now);
+    QVERIFY(qAbs(content.positionChangeMeters(now).value_or(-1) - 1.0) < 1e-8);
+
+    now += 2 * WINDOW;
+    content.record(GPSTest::rtcmEquatorStation(30000), now);
+    content.record(GPSTest::rtcmEquatorStation(35000), ++now);
+    QVERIFY(!content.positionChangeMeters(now));
+}
+
 void RTCMStreamContentTest::_horizontalStationMovement()
 {
     RTCMStreamContent content;
     content.record(GPSTest::rtcmEquatorStation(0), START);
     // At the equator and prime meridian, +3 m in ECEF Y is east and +4 m in Z is north.
-    content.record(GPSTest::rtcmBytes(QByteArray::fromHex("3ed000000ed9aa789000000075300000009c40")), START + 1);
+    content.record(GPSTest::rtcmEcefStation(63781370000LL, 30000, 40000), START + 1);
     QVERIFY(qAbs(content.positionChangeMeters(START + 1).value_or(-1) - 5.0) < 1e-8);
 }
 

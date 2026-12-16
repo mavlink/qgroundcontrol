@@ -83,11 +83,19 @@ void RTCMStreamContent::_recordPosition(Station& station, const RTCMStationPosit
     const bool continuous = previous && previous->nonPhysical == position.nonPhysical && receivedAtMs - station.positionAtMs < POSITION_TIMEOUT.count();
     const bool samePoint = continuous && previous->position == position.position;
     if (!continuous) {
+        station.movementOrigin = position.position;
         station.movedAtMs.reset();
     } else if (!samePoint && !position.nonPhysical) {
-        const double distance = GPSProtocolMath::distance(GPSProtocolMath::toEcef(previous->position), GPSProtocolMath::toEcef(position.position));
         // Allow for nanometre-scale error in the ECEF round trip at the one-metre threshold.
-        if (distance >= 1.0 - 1e-8) {
+        constexpr double MOVEMENT_THRESHOLD = 1.0 - 1e-8;
+        const auto current = GPSProtocolMath::toEcef(position.position);
+        double distance = GPSProtocolMath::distance(GPSProtocolMath::toEcef(previous->position), current);
+        // Catch gradual displacement too, without adding up back-and-forth jitter.
+        if (distance < MOVEMENT_THRESHOLD && station.movementOrigin != previous->position) {
+            distance = GPSProtocolMath::distance(GPSProtocolMath::toEcef(station.movementOrigin), current);
+        }
+        if (distance >= MOVEMENT_THRESHOLD) {
+            station.movementOrigin = position.position;
             station.movementMeters = distance;
             station.movedAtMs = receivedAtMs;
         }

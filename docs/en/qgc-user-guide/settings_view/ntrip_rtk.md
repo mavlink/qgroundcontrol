@@ -33,6 +33,7 @@ Check **Vehicle fix** to confirm that a vehicle has regained an RTK fix.
 
 **Station ID** identifies the reference station for the current observations. If the stream switches stations, the previous ID appears in parentheses.
 If the same physical station reports a position change of at least one meter, QGC shows a warning for 30 seconds. Check the base coordinates before relying on them.
+QGC checks both individual jumps and gradual displacement from the first position or the position at the last warning. Small movements back and forth do not add up.
 QGC skips this warning for stations marked as computed, such as virtual reference stations.
 **Base position age** measures time since the last valid position report from that station.
 **Antenna height** shows the vertical distance from the survey marker to the antenna reference point when a station sends RTCM 1006. The reported coordinates already refer to the antenna.

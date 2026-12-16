@@ -18,6 +18,7 @@ private slots:
     void _stationHandover();
     void _antennaHeightContinuity();
     void _stationMovement();
+    void _gradualStationMovement();
     void _horizontalStationMovement();
     void _pendingStationMovement();
     void _problem_data();

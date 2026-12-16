@@ -12,16 +12,19 @@
 /// RTCM frames whose fields the GPS suites choose.
 namespace GPSTest {
 
-/// Station at the equator and prime meridian. Both height fields use RTCM's 0.1 mm units.
-inline QByteArray rtcmEquatorStation(int ellipsoidHeight, bool nonPhysical = false, std::optional<uint16_t> antennaHeight = {}, uint16_t stationId = 0)
+/// ECEF components and antenna height in RTCM's 0.1 mm units.
+inline QByteArray rtcmEcefStation(int64_t x, int64_t y, int64_t z, bool nonPhysical = false, std::optional<uint16_t> antennaHeight = {}, uint16_t stationId = 0)
 {
     QByteArray payload(19, '\0');
     payload[0] = 0x3e;
     payload[1] = static_cast<char>((antennaHeight ? 0xe0 : 0xd0) | ((stationId >> 8) & 0xf));
     payload[2] = static_cast<char>(stationId);
-    const auto x = 63781370000LL + ellipsoidHeight;
-    for (int index = 4; index <= 8; ++index) {
-        payload[index] = static_cast<char>(x >> (8 * (8 - index)));
+    int index = 4;
+    for (const int64_t component : {x, y, z}) {
+        // The high two bits of each five-byte field are indicators.
+        for (int byte = 4; byte >= 0; --byte) {
+            payload[index++] = static_cast<char>((component >> (8 * byte)) & (byte == 4 ? 0x3f : 0xff));
+        }
     }
     if (nonPhysical) {
         payload[4] |= 0x40;
@@ -31,6 +34,11 @@ inline QByteArray rtcmEquatorStation(int ellipsoidHeight, bool nonPhysical = fal
         payload.append(static_cast<char>(*antennaHeight));
     }
     return rtcmBytes(payload);
+}
+
+inline QByteArray rtcmEquatorStation(int ellipsoidHeight, bool nonPhysical = false, std::optional<uint16_t> antennaHeight = {}, uint16_t stationId = 0)
+{
+    return rtcmEcefStation(63781370000LL + ellipsoidHeight, 0, 0, nonPhysical, antennaHeight, stationId);
 }
 
 /// What an MSM frame's header says of its observations.
