@@ -156,6 +156,8 @@ signals:
     /// Emitted for every position report after the facts update. The altitude is above mean sea level and @a fixType
     /// is a MAVLink GPS_FIX_TYPE.
     void positionReported(const QGeoPositionInfo& position, int fixType);
+    /// Emitted even when a new report repeats the previous baseline.
+    void rtkReported();
     void systemErrorTextChanged();
     void resilienceChanged();
 

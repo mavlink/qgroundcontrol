@@ -22,6 +22,7 @@ GeoMapView {
     id: root
 
     property bool pipMode: false
+    readonly property alias rtkBaselineCoordinates: baseStation.coordinates
 
     allowGCSLocationCenter: true
     allowVehicleLocationCenter: true
@@ -131,6 +132,8 @@ GeoMapView {
     }
 
     FlyViewGeoBaseStation {
+        id: baseStation
+
         scene: root.scene
         surfaceModel: root.surfaceModel
         isSatelliteMap: root.isSatelliteMap

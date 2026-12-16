@@ -183,6 +183,14 @@ Item {
         planMasterController: root.planMasterController
     }
 
+    function fitRtkBase() {
+        const coordinates = geoMapControl.rtkBaselineCoordinates
+        if (coordinates.length === 2) {
+            geoMapControl.positionTracker.pauseFollowing()
+            mapFitFunctions.fitMapViewportToAllCoordinates(coordinates)
+        }
+    }
+
     // Zoom to a mission downloaded from the vehicle
     Connections {
         target: root.planMasterController ? root.planMasterController.missionController : null

@@ -10,6 +10,7 @@
 #include "GeoMapProjectedPath.h"
 #include "GeoScene.h"
 #include "LinkConfiguration.h"
+#include "MockLink.h"
 #include "MultiVehicleManager.h"
 #include "Protocols/Support/ProtocolTestPackets.h"
 #include "SettingsManager.h"
@@ -85,6 +86,10 @@ void GPSBaseStationMapTest::_selectedStationAndActiveVehicle()
         return QLineF(midpoint, center).length() < 0.01;
     };
     QVERIFY(labelCentered());
+    camera.setViewportSize(QSizeF(50, 35));
+    QVERIFY(path->projected() && pin->isVisible() && !label->isVisible());
+    camera.setViewportSize(QSizeF(1000, 700));
+    QVERIFY(label->isVisible() && labelCentered());
     camera.setMode(GeoMapCamera::Mode::Mode3D);
     camera.lookAt(pin->coordinate(), 0, 35, 8000000);
     QVERIFY(path->projected() && label->isVisible());
@@ -96,6 +101,37 @@ void GPSBaseStationMapTest::_selectedStationAndActiveVehicle()
     QVERIFY(path->coordinates().isEmpty() && !label->isVisible());
     link->setHighLatency(false);
     QVERIFY(label->isVisible());
+
+    // A different source can report exactly the same station and coordinates.
+    fixture.source.reset();
+    fixture.source = fixture.corrections.openSource(GPSCorrectionSettings::LocalReceiver, {});
+    fixture.submit(GPSTest::rtcmStation1005());
+    QVERIFY(GPSTest::advanceDiagnostics(fixture.scheduler));
+    QVERIFY(path->projected() && !label->isVisible());
+    first->gpsFactGroup()->handleMessage(first, message);
+    QVERIFY(label->isVisible());
+
+    // A handover and return between refreshes also invalidates the old report.
+    fixture.submit(GPSTest::rtcmStation1006());
+    fixture.submit(GPSTest::rtcmStation1005());
+    QVERIFY(GPSTest::advanceDiagnostics(fixture.scheduler));
+    QVERIFY(path->projected() && !label->isVisible());
+    first->gpsFactGroup()->handleMessage(first, message);
+    QVERIFY(label->isVisible());
+
+    auto* manager = first->vehicleLinkManager();
+    auto* primary = qobject_cast<MockLink*>(manager->primaryLink().lock().get());
+    QVERIFY(primary);
+    QTRY_VERIFY_WITH_TIMEOUT(first->isInitialConnectComplete(), TestTimeout::mediumMs());
+    primary->setCommLost(true);
+    QTRY_VERIFY_WITH_TIMEOUT(manager->communicationLost(), VehicleLinkManager::kTestCommLostDetectionTimeoutMs);
+    QVERIFY(pin->isVisible() && path->coordinates().isEmpty() && !label->isVisible());
+    primary->setCommLost(false);
+    QTRY_VERIFY_WITH_TIMEOUT(!manager->communicationLost(), VehicleLinkManager::kTestCommLostDetectionTimeoutMs);
+    QVERIFY(path->projected() && !label->isVisible());
+    first->gpsFactGroup()->handleMessage(first, message);
+    QVERIFY(label->isVisible());
+
     const auto [second, mock] = createAdditionalMockVehicle(QStringLiteral("Second"));
     QVERIFY(second && mock);
     MultiVehicleManager::instance()->setActiveVehicle(second);
@@ -106,7 +142,8 @@ void GPSBaseStationMapTest::_selectedStationAndActiveVehicle()
     QVERIFY(!pin->isVisible() && path->coordinates().isEmpty());
     QVERIFY(overlay->setProperty("pipMode", false));
     QVERIFY(pin->isVisible() && path->projected());
-    QVERIFY(fixture.streamFor(60s, {{1077, 8}}));
+    // The first diagnostic tick past the 60-second expiry can fall between observation epochs.
+    QVERIFY(fixture.streamFor(61s, {{1077, 8}}));
     QVERIFY(!pin->isVisible() && path->coordinates().isEmpty());
     fixture.submit(GPSTest::rtcmStation1005());
     QVERIFY(GPSTest::advanceDiagnostics(fixture.scheduler));

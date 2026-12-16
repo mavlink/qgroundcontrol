@@ -33,6 +33,7 @@ private slots:
     void _testHeadingSharedWithPlanViewModeAndTiltAreNot();
     void _testResizeKeepsSharedZoom();
     void _testPipExitAppliesSharedZoom();
+    void _testFitRtkBase();
     void _testZoomToMissionFromVehicle_data();
     void _testZoomToMissionFromVehicle();
     void _testOverlappingMarkersPicker_data();

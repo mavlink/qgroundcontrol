@@ -237,6 +237,7 @@ void VehicleGPSFactGroup::_handleGpsRtk(const mavlink_message_t& message)
         apply(rtk);
     }
     (void) _rtkStatusExpiry.schedule(RTK_STATUS_TIMEOUT, [this]() { _clearRtkStatus(); });
+    emit rtkReported();
 }
 
 void VehicleGPSFactGroup::_clearRtkStatus()

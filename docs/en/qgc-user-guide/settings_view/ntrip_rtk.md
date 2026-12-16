@@ -46,8 +46,11 @@ If observations continue for 60 seconds without another position report, QGC mar
 
 To see the base on the map, enable **Show RTK base station on map** in [Fly View Settings](fly_view.md#general).
 The full-size 2D and 3D maps mark a recent base position with **B**.
-A dashed line connects the base to the active vehicle when its position is available on an eligible link.
-The label shows the baseline length reported by that vehicle. A line alone does not confirm correction reception.
+A dashed line connects the base to the active vehicle when its position is available on a live link. Select **Fit RTK** beside the map controls to bring both into view.
+If you keep the map centered on the vehicle, automatic centering resumes after 10 seconds.
+The label shows the baseline length reported by that vehicle when there is room between the markers. Zoom in to reveal the label if the markers are close together.
+After a change of source, station or active vehicle, the label waits for a new baseline report. A line alone does not confirm correction reception.
+If communication with the vehicle stops, the line and label disappear. The base marker stays visible while the correction stream supplies a recent position.
 Turn the setting off before sharing the map if you want to hide the base location.
 
 The toolbar GNSS indicator also offers **Connect** once an NTRIP server is configured.

@@ -18,17 +18,33 @@ Item {
     property GPSCorrectionManager corrections: QGroundControl.gpsManager.corrections
     property Vehicle vehicle: QGroundControl.multiVehicleManager.activeVehicle
     property bool pipMode: false
+    readonly property alias coordinates: linePath.coordinates
 
     readonly property geoCoordinate _base: root.visible && root.corrections.state === GPSCorrectionManager.Fresh
                                          ? root.corrections.basePosition : QtPositioning.coordinate()
     readonly property LinkConfiguration _link: root.vehicle?.vehicleLinkManager?.primaryLinkConfiguration ?? null
-    readonly property geoCoordinate _vehicleCoordinate: root._base.isValid && root.vehicle && root._link
+    readonly property bool _communicationLost: root.vehicle?.vehicleLinkManager?.communicationLost ?? true
+    readonly property geoCoordinate _vehicleCoordinate: root._base.isValid && root.vehicle && root._link && !root._communicationLost
                                                        && !root._link.highLatency && root._link.linkType !== LinkConfiguration.TypeLogReplay
                                                        ? root.vehicle.coordinate : QtPositioning.coordinate()
-    readonly property Fact _baseline: root.vehicle?.gps?.rtkBaseline ?? null
+    property bool _baselineCurrent: false
+    readonly property Fact _baseline: root._baselineCurrent ? root.vehicle?.gps?.rtkBaseline ?? null : null
     readonly property bool _projected: linePath.projected && linePath.screenPoints.length === 2
 
     visible: !root.pipMode && QGroundControl.settingsManager.flyViewSettings.showRtkBaseStation.rawValue
+
+    onVehicleChanged: _baselineCurrent = false
+    on_CommunicationLostChanged: _baselineCurrent = false
+
+    Connections {
+        target: root.corrections
+        function onReferenceChanged() { root._baselineCurrent = false }
+    }
+
+    Connections {
+        target: root.vehicle?.gps ?? null
+        function onRtkReported() { root._baselineCurrent = !root._communicationLost }
+    }
 
     GeoMapProjectedPath {
         id: linePath
@@ -53,6 +69,8 @@ Item {
     }
 
     GeoMapPin {
+        id: pin
+
         objectName: "rtkBaseMarker"
         scene: root.scene
         surfaceModel: root.surfaceModel
@@ -64,10 +82,14 @@ Item {
     QGCMapLabel {
         objectName: "rtkBaselineLabel"
         map: root
-        visible: root._projected && !!root._baseline && Number.isFinite(root._baseline.value)
+        // Leave room for the centered vehicle icon and the pin anchored at its tip.
+        readonly property real markerRadius: Math.max(pin.height, ScreenTools.defaultFontPixelHeight * 1.5)
+        visible: text.length > 0 && root._projected
+                 && (Math.abs(linePath.screenPoints[0].x - linePath.screenPoints[1].x) > width + 2 * markerRadius
+                     || Math.abs(linePath.screenPoints[0].y - linePath.screenPoints[1].y) > height + 2 * markerRadius)
         x: root._projected ? (linePath.screenPoints[0].x + linePath.screenPoints[1].x - width) / 2 : 0
         y: root._projected ? (linePath.screenPoints[0].y + linePath.screenPoints[1].y - height) / 2 : 0
-        text: visible && root._baseline ? root._baseline.valueString + " " + root._baseline.units : ""
+        text: root._baseline && Number.isFinite(root._baseline.value) ? root._baseline.valueString + " " + root._baseline.units : ""
         textFormat: Text.PlainText
     }
 }
