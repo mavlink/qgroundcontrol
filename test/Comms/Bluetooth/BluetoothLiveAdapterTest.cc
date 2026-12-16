@@ -136,6 +136,9 @@ void BluetoothLiveAdapterTest::_testLiveScanLifecycle()
     QVERIFY2(!adapterAddress.isEmpty(), "No valid adapter address exposed by BluetoothConfiguration");
     config.selectAdapter(adapterAddress);
 
+    if (!config.isAdapterPoweredOn()) {
+        QSKIP("Leave the local Bluetooth adapter powered off");
+    }
     config.startScan();
 
     // Exit as soon as the config reports scanning=true OR an error is emitted,

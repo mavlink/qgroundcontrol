@@ -1,5 +1,6 @@
 #include "BluetoothConfiguration.h"
 
+#include <chrono>
 #include <utility>
 
 #include <QtBluetooth/QBluetoothHostInfo>
@@ -87,7 +88,7 @@ void BluetoothConfiguration::_connectLocalDeviceSignals()
     (void) connect(_localDevice.data(), &QBluetoothLocalDevice::errorOccurred, this, &BluetoothConfiguration::_onLocalDeviceErrorOccurred);
 }
 
-void BluetoothConfiguration::_initDeviceDiscoveryAgent()
+void BluetoothConfiguration::_startDeviceDiscovery()
 {
     if (!_deviceDiscoveryAgent) {
         _deviceDiscoveryAgent = new QBluetoothDeviceDiscoveryAgent(this);
@@ -95,24 +96,19 @@ void BluetoothConfiguration::_initDeviceDiscoveryAgent()
         _deviceDiscoveryAgent->setLowEnergyDiscoveryTimeout(15000);
 
         (void) connect(_deviceDiscoveryAgent.data(), &QBluetoothDeviceDiscoveryAgent::deviceDiscovered, this, &BluetoothConfiguration::_deviceDiscovered);
-        (void) connect(_deviceDiscoveryAgent.data(), &QBluetoothDeviceDiscoveryAgent::canceled, this, &BluetoothConfiguration::scanningChanged);
+        (void) connect(_deviceDiscoveryAgent.data(), &QBluetoothDeviceDiscoveryAgent::canceled, this, [this] {
+            if (_scanState == ScanState::Discovering && !_deviceDiscoveryAgent->isActive()) {
+                _scanState = ScanState::Idle;
+                emit scanningChanged();
+            }
+        });
         (void) connect(_deviceDiscoveryAgent.data(), &QBluetoothDeviceDiscoveryAgent::finished, this, &BluetoothConfiguration::_onDiscoveryFinished);
         (void) connect(_deviceDiscoveryAgent.data(), &QBluetoothDeviceDiscoveryAgent::errorOccurred, this, &BluetoothConfiguration::_onDiscoveryErrorOccurred);
 
         (void) connect(_deviceDiscoveryAgent.data(), &QBluetoothDeviceDiscoveryAgent::deviceUpdated, this, &BluetoothConfiguration::_deviceUpdated);
     }
 
-    if (!_localDevice) {
-        if (!_availableAdapters.isEmpty()) {
-            const QVariantMap adapter = _availableAdapters.first().toMap();
-            const QBluetoothAddress address(adapter.value("address").toString());
-            if (!address.isNull()) {
-                (void) _createLocalDevice(address);
-            }
-        } else {
-            _refreshAvailableAdaptersAsync();
-        }
-    }
+    _deviceDiscoveryAgent->start(_mode == BluetoothMode::ModeLowEnergy ? QBluetoothDeviceDiscoveryAgent::LowEnergyMethod : QBluetoothDeviceDiscoveryAgent::ClassicMethod);
 }
 
 void BluetoothConfiguration::_refreshAvailableAdaptersAsync()
@@ -452,42 +448,72 @@ void BluetoothConfiguration::startScan()
     if (scanning()) {
         return;
     }
-    _scanPermissionPending = true;
     const quint64 id = ++_scanRequest;
+    _scanState = ScanState::AwaitingPermission;
+    emit scanningChanged();
     requestPermission(this, [this, id](bool granted) {
         // Another picker may have started a new scan while the first permission prompt was open.
-        if (!_scanPermissionPending || id != _scanRequest) {
+        if (_scanState != ScanState::AwaitingPermission || id != _scanRequest) {
             return;
         }
-        _scanPermissionPending = false;
         if (!granted) {
-            emit scanningChanged();
+            stopScan();
             emit errorOccurred(tr("Bluetooth Permission Denied"));
             return;
         }
-
-        _initDeviceDiscoveryAgent();
-        if (_localDevice && _localDevice->isValid() && (_localDevice->hostMode() == QBluetoothLocalDevice::HostPoweredOff)) {
-            _localDevice->powerOn();
-        }
+        _scanState = ScanState::AwaitingPower;
         _deviceList.clear();
         _updateDeviceList();
-        _deviceDiscoveryAgent->start(_mode == BluetoothMode::ModeLowEnergy ? QBluetoothDeviceDiscoveryAgent::LowEnergyMethod : QBluetoothDeviceDiscoveryAgent::ClassicMethod);
-        emit scanningChanged();
+        if (!_requestScanPower()) {
+            _beginDiscovery();
+        } else if (_scanState == ScanState::AwaitingPower) {
+            QTimer::singleShot(std::chrono::seconds(10), this, [this, id] { _scanPowerTimeout(id); });
+        }
     });
-    if (_scanPermissionPending) {
-        emit scanningChanged();
+}
+
+bool BluetoothConfiguration::_requestScanPower()
+{
+    // Some platforms support discovery without exposing local adapter controls.
+    if (!_ensureLocalDevice() || isAdapterPoweredOn() || _scanState != ScanState::AwaitingPower) {
+        return false;
+    }
+    _localDevice->powerOn();
+    return !isAdapterPoweredOn();
+}
+
+void BluetoothConfiguration::_scanPowerTimeout(quint64 id)
+{
+    if (_scanState != ScanState::AwaitingPower || id != _scanRequest) {
+        return;
+    }
+    // Some backends update the mode without sending hostModeStateChanged.
+    if (isAdapterPoweredOn()) {
+        _beginDiscovery();
+        return;
+    }
+    stopScan();
+    emit errorOccurred(tr("Bluetooth adapter did not power on. Turn on Bluetooth and try again."));
+}
+
+void BluetoothConfiguration::_beginDiscovery()
+{
+    if (_scanState == ScanState::AwaitingPower) {
+        _scanState = ScanState::Discovering;
+        _startDeviceDiscovery();
     }
 }
 
 void BluetoothConfiguration::stopScan()
 {
-    if (_scanPermissionPending) {
-        _scanPermissionPending = false;
-        emit scanningChanged();
-    } else if (_deviceDiscoveryAgent && _deviceDiscoveryAgent->isActive()) {
+    if (!scanning()) {
+        return;
+    }
+    _scanState = ScanState::Idle;
+    if (_deviceDiscoveryAgent && _deviceDiscoveryAgent->isActive()) {
         _deviceDiscoveryAgent->stop();
     }
+    emit scanningChanged();
 }
 
 void BluetoothConfiguration::setDevice(const QString& name)
@@ -561,7 +587,7 @@ void BluetoothConfiguration::setDeviceInfo(const QBluetoothDeviceInfo& info)
 
 bool BluetoothConfiguration::scanning() const
 {
-    return _scanPermissionPending || (_deviceDiscoveryAgent && _deviceDiscoveryAgent->isActive());
+    return _scanState != ScanState::Idle && _scanState != ScanState::Completed;
 }
 
 void BluetoothConfiguration::_requestHostMode(QBluetoothLocalDevice::HostMode mode)
@@ -654,8 +680,12 @@ void BluetoothConfiguration::_deviceDiscovered(const QBluetoothDeviceInfo& info)
 
 void BluetoothConfiguration::_onDiscoveryFinished()
 {
-    emit scanningChanged();
+    if (_scanState != ScanState::Discovering) {
+        return;
+    }
     _updateDeviceList();
+    _scanState = ScanState::Completed;
+    emit scanningChanged();
 }
 
 void BluetoothConfiguration::_updateDeviceList()
@@ -679,6 +709,9 @@ void BluetoothConfiguration::_updateDeviceList()
 
 void BluetoothConfiguration::_onDiscoveryErrorOccurred(QBluetoothDeviceDiscoveryAgent::Error error)
 {
+    if (_scanState != ScanState::Discovering) {
+        return;
+    }
     QString errorString;
     if (_deviceDiscoveryAgent) {
         errorString = _deviceDiscoveryAgent->errorString();
@@ -687,6 +720,7 @@ void BluetoothConfiguration::_onDiscoveryErrorOccurred(QBluetoothDeviceDiscovery
     }
 
     qCWarning(BluetoothConfigurationLog) << "Bluetooth discovery error:" << error << errorString;
+    _scanState = ScanState::Idle;
     emit scanningChanged();
     emit errorOccurred(errorString);
 }
@@ -725,6 +759,8 @@ void BluetoothConfiguration::_onHostModeStateChanged(QBluetoothLocalDevice::Host
     if ((mode == QBluetoothLocalDevice::HostPoweredOff) && scanning()) {
         stopScan();
         emit errorOccurred(tr("Bluetooth adapter powered off"));
+    } else if (mode != QBluetoothLocalDevice::HostPoweredOff) {
+        _beginDiscovery();
     }
 }
 
@@ -805,6 +841,9 @@ void BluetoothConfiguration::_onLocalDeviceErrorOccurred(QBluetoothLocalDevice::
     }
 
     qCWarning(BluetoothConfigurationLog) << "Local Bluetooth device error:" << error << errorString;
+    if (_scanState == ScanState::AwaitingPower) {
+        stopScan();
+    }
     emit errorOccurred(errorString);
 }
 

@@ -46,7 +46,8 @@ The settings are:
   Builds without serial port support connect a _Serial_ selection over TCP.
   - For **Bluetooth**, pair the receiver in your operating system's Bluetooth settings and make it discoverable.
     Select **Scan for Devices**, grant Bluetooth access if prompted, then choose the receiver by name and address.
-    QGroundControl saves the address and can reconnect without scanning again.
+    The list stays in place while you choose a device. Close and reopen it to see devices found while the list was open.
+    QGroundControl keeps the saved address even if a later scan finds no devices. You can reconnect without scanning again.
     If a vehicle link or another GNSS receiver is using the same Bluetooth address, disconnect it before connecting this receiver.
     If you deny Bluetooth access, QGroundControl pauses automatic retries for the receiver. Allow Bluetooth access in system settings, then select **Connect**.
     **Forget Bluetooth device** clears the saved selection and leaves the operating system pairing intact.

@@ -252,6 +252,7 @@ void GPSPositionReceiverTest::_narrowBluetoothPicker()
     auto* const popup = picker->property("popup").value<QObject*>();
     QVERIFY(popup && QMetaObject::invokeMethod(popup, "open"));
     QTRY_VERIFY_WITH_TIMEOUT(popup->property("opened").toBool(), TestTimeout::mediumMs());
+    QVERIFY(window.waitForPolish());
     auto* const content = popup->property("contentItem").value<QQuickItem*>();
     QVERIFY(content);
     for (const auto& device : {address, other}) {
@@ -259,6 +260,96 @@ void GPSPositionReceiverTest::_narrowBluetoothPicker()
         QCOMPARE(entries.size(), 1);
         verifyLabel(entries.first(), device);
     }
+}
+
+void GPSPositionReceiverTest::_bluetoothSelectionDuringScan_data()
+{
+    QTest::addColumn<bool>("removed");
+    QTest::newRow("earlier-device") << false;
+    QTest::newRow("no-longer-compatible") << true;
+}
+
+void GPSPositionReceiverTest::_bluetoothSelectionDuringScan()
+{
+    QFETCH(bool, removed);
+    QmlWindowFixture window;
+    ScriptedBluetooth bluetooth;
+    GPSReceiverBluetooth side(nullptr, bluetooth.platform());
+    Section section(&side);
+    const QString saved = QStringLiteral("00:11:22:AA:BB:01");
+    const QString target = QStringLiteral("00:11:22:AA:BB:03");
+    const QString name = QStringLiteral("Survey receiver");
+    section.settings.enabled()->setRawValue(true);
+    section.settings.connectionType()->setRawValue(RTKSettings::Bluetooth);
+    section.settings.bluetoothAddress()->setRawValue(saved);
+    QVERIFY2(section.create(), qPrintable(section.engine.lastError()));
+    auto* const root = qobject_cast<QQuickItem*>(section.item.get());
+    QVERIFY(root && bluetooth.discovery);
+    root->setWidth(window.window()->width());
+    QVERIFY(window.show(root));
+    auto* const picker = section.find("positionReceiverBluetoothDevice");
+    QVERIFY(picker);
+    auto* const popup = picker->property("popup").value<QObject*>();
+    bluetooth.discovery->startScan();
+    bluetooth.discovery->find(name, target);
+    QVERIFY(window.waitForPolish());
+    QVERIFY(popup && QMetaObject::invokeMethod(popup, "open"));
+    QTRY_VERIFY_WITH_TIMEOUT(popup->property("opened").toBool(), TestTimeout::mediumMs());
+    bluetooth.discovery->find(name, QStringLiteral("00:11:22:AA:BB:02"));
+    if (removed) {
+        bluetooth.discovery->remove(target);
+    }
+    QCOMPARE(picker->property("count").toInt(), 2);
+    auto* const content = popup->property("contentItem").value<QQuickItem*>();
+    QVERIFY(content && window.waitForPolish());
+    const auto entries = findItems(content, [&](QQuickItem* item) { return item->inherits("QQuickText") && item->property("text").toString().endsWith(target); });
+    QCOMPARE(entries.size(), 1);
+    clickItem(entries.first());
+    QTRY_VERIFY_WITH_TIMEOUT(!popup->property("visible").toBool(), TestTimeout::mediumMs());
+    QCOMPARE(section.receiver.configuration().bluetoothAddress, removed ? saved : target);
+    QCOMPARE(picker->property("currentIndex").toInt(), 0);
+    QCOMPARE(picker->property("count").toInt(), 2);
+    QCOMPARE(bluetooth.discovery->scanning(), removed);
+}
+
+void GPSPositionReceiverTest::_bluetoothScanResult()
+{
+    ScriptedBluetooth bluetooth;
+    GPSReceiverBluetooth side(nullptr, bluetooth.platform());
+    Section section(&side);
+    const QString saved = QStringLiteral("00:11:22:AA:BB:01");
+    section.settings.enabled()->setRawValue(true);
+    section.settings.connectionType()->setRawValue(RTKSettings::Bluetooth);
+    section.settings.bluetoothAddress()->setRawValue(saved);
+    QVERIFY2(section.create(), qPrintable(section.engine.lastError()));
+    auto* const scan = section.find("positionReceiverBluetoothScan");
+    auto* const result = section.find("positionReceiverBluetoothScanResult");
+    auto* const connect = section.find("positionReceiverConnectButton");
+    QVERIFY(scan && result && connect && bluetooth.discovery);
+    QVERIFY(!result->isVisible());
+    QVERIFY(QMetaObject::invokeMethod(scan, "click"));
+    bluetooth.discovery->finish();
+    QVERIFY(result->isVisible());
+    QCOMPARE(result->property("text").toString(), QStringLiteral("No Bluetooth Classic devices found."));
+    QVERIFY(connect->isEnabled());
+    QVERIFY(QMetaObject::invokeMethod(scan, "click"));
+    QVERIFY(!result->isVisible());
+    bluetooth.discovery->find(QStringLiteral("Saved"), saved.toLower());
+    bluetooth.discovery->finish();
+    QVERIFY(result->isVisible());
+    QCOMPARE(result->property("text").toString(), QStringLiteral("Only the saved Bluetooth device was found."));
+    QVERIFY(QMetaObject::invokeMethod(scan, "click"));
+    QVERIFY(QMetaObject::invokeMethod(scan, "click"));
+    QVERIFY(!result->isVisible());
+    QVERIFY(QMetaObject::invokeMethod(scan, "click"));
+    bluetooth.discovery->fail(QStringLiteral("Adapter error"));
+    QVERIFY(!result->isVisible());
+    QVERIFY(section.shows("positionReceiverBluetoothScanError"));
+    QVERIFY(QMetaObject::invokeMethod(scan, "click"));
+    bluetooth.discovery->find(QStringLiteral("Other"), QStringLiteral("00:11:22:AA:BB:02"));
+    bluetooth.discovery->finish();
+    QVERIFY(!result->isVisible());
+    QCOMPARE(section.receiver.configuration().bluetoothAddress, saved);
 }
 
 void GPSPositionReceiverTest::_sharedBluetoothDiscovery()

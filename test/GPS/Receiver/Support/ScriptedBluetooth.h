@@ -30,6 +30,7 @@ class ScriptedBluetoothDiscovery : public QObject
     Q_OBJECT
     Q_PROPERTY(QVariantList devicesModel READ devicesModel NOTIFY devicesModelChanged)
     Q_PROPERTY(bool scanning READ scanning NOTIFY scanningChanged)
+    Q_PROPERTY(bool scanCompleted READ scanCompleted NOTIFY scanningChanged)
 
 public:
     using QObject::QObject;
@@ -37,10 +38,12 @@ public:
     QVariantList devicesModel() const { return _devices; }
 
     bool scanning() const { return _scanning; }
+    bool scanCompleted() const { return _completed; }
 
     Q_INVOKABLE void startScan()
     {
         ++scans;
+        _completed = false;
         _devices.clear();
         emit devicesModelChanged();
         _scanning = true;
@@ -58,6 +61,18 @@ public:
     void find(const QString& name, const QString& address)
     {
         _devices.append(QVariantMap{{QStringLiteral("name"), name}, {QStringLiteral("address"), address}});
+        emit devicesModelChanged();
+    }
+
+    void finish()
+    {
+        _completed = true;
+        stopScan();
+    }
+
+    void remove(const QString& address)
+    {
+        _devices.removeIf([&](const QVariant& device) { return device.toMap().value(QStringLiteral("address")).toString() == address; });
         emit devicesModelChanged();
     }
 
@@ -79,6 +94,7 @@ signals:
 private:
     QVariantList _devices;
     bool _scanning = false;
+    bool _completed = false;
 };
 
 /// The Bluetooth side of a receiver without a radio.

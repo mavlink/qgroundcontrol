@@ -14,6 +14,9 @@ private slots:
     void _bluetoothDiscoveryEntries_data();
     void _bluetoothDiscoveryEntries();
     void _narrowBluetoothPicker();
+    void _bluetoothSelectionDuringScan_data();
+    void _bluetoothSelectionDuringScan();
+    void _bluetoothScanResult();
     void _sharedBluetoothDiscovery();
     void _forgetsSavedDevice();
     void _connectsAndDisconnectsFromSection();
