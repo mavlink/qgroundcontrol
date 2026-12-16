@@ -174,14 +174,8 @@ void QmlUITestBase::startUI()
     // Async QML incubation rides QQuickWindow's render-loop controller, which never pumps in
     // offscreen mode, so a component still incubating at engine teardown logs this.
     ignoreLogMessage("default", QtInfoMsg, QRegularExpression(QStringLiteral("Object or context destroyed during incubation")));
-    // Offscreen incubation can leave an item incubating at teardown; the drain is best-effort.
+    // The offscreen incubation drain in destroyUIEngine is best-effort.
     ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("in the process of being created at engine destruction")));
-
-    // Slow headless/software-GL runners can leave async-incubated QML items still
-    // creating when the engine is torn down (destroyUIEngine drains best-effort but
-    // cannot guarantee completion). Benign at shutdown, so ignore it rather than fail
-    // strict mode on a timing artifact.
-    ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("items in the process of being created at engine destruction")));
 
 #ifdef QT_DEBUG
     // Debug builds on macOS are ad-hoc signed with an unbound Info.plist, so
