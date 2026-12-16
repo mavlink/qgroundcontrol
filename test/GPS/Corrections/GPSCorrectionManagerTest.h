@@ -15,6 +15,7 @@ class GPSCorrectionManagerTest : public UnitTest
 
 private slots:
     void _describesWhatTheStreamCarries();
+    void _stationReportsFollowObservations();
     void _partialDeliveryAndRecovery();
     void _secondLossAfterPartialRecovery();
     void _disconnectDuringPartialRecovery();

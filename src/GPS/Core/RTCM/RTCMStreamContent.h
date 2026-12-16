@@ -42,7 +42,11 @@ public:
     /// Starts again, as for another stream.
     void clear();
 
+    /// IDs are 0 through 4095. A missing station or predecessor has ID -1.
+    int stationId() const { return _station.id; }
+    int previousStationId() const { return _previousStationId; }
     const std::optional<RTCMStationPosition>& station() const { return _station.position; }
+    qint64 positionAtMs() const { return _station.positionAtMs; }
 
     /// The constellations with observations in the WINDOW before @a nowMs, in GPSConstellation order.
     QList<Observed> observed(qint64 nowMs) const;
@@ -70,7 +74,7 @@ private:
 
     struct Station
     {
-        uint16_t id = 0xffff;  // Outside the 12-bit station ID range. Zero is a valid station.
+        int id = -1;
         std::optional<RTCMStationPosition> position;
         qint64 positionAtMs = 0;
         qint64 metadataAtMs = -1;
@@ -89,6 +93,7 @@ private:
     std::optional<qint64> _startedAtMs;
     std::optional<qint64> _lastObservationMs;
     Station _station;
+    int _previousStationId = -1;
     // Retain the next base's announcements even when another station's metadata is interleaved.
     std::array<Station, 2> _pendingStations{};
 };

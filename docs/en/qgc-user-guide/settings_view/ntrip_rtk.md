@@ -31,9 +31,14 @@ Fresh input restarts the timer even if a link rejects a frame. Turning off the s
 With speech enabled, QGC announces the interruption. It announces recovery once it queues a complete frame for each affected vehicle still selected and connected.
 Check **Vehicle fix** to confirm that a vehicle has regained an RTK fix.
 
+**Station ID** identifies the reference station for the current observations. If the stream switches stations, the previous ID appears in parentheses.
+**Base position age** measures time since the last valid position report from that station.
+**Antenna height** shows the height of the antenna reference point above the survey marker when a station sends RTCM 1006. The reported coordinates already refer to the antenna.
+
 **Base latitude** and **Base longitude** appear when the selected stream delivers a valid RTCM 1005 or 1006 message.
 **Base distance from GCS** uses the current ground station position and your configured distance units.
-The base position and distance clear when the stream changes or goes stale.
+The base position, antenna height and distance clear when the stream changes or goes stale.
+If observations continue for 60 seconds without another position report, QGC marks the position stale and hides those values until the next report. This does not interrupt forwarding.
 The toolbar GNSS indicator also offers **Connect** once an NTRIP server is configured.
 
 ## NTRIP connection

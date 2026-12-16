@@ -226,6 +226,7 @@ void GPSCorrectionsPanelTest::_selectedBaseStation()
     saved.setFactValue(units, UnitsSettings::HorizontalDistanceUnitsMeters);
     ManualScheduler scheduler;
     GPSCorrectionManager corrections(nullptr, &scheduler);
+    saved.setFactValue(SettingsManager::instance()->unitsSettings()->verticalDistanceUnits(), UnitsSettings::VerticalDistanceUnitsMeters);
     QSignalSpy changes(&corrections, &GPSCorrectionManager::basePositionChanged);
     GPSTest::QmlEngine engine;
     auto status = engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/CorrectionsStatus.qml")),
@@ -234,7 +235,11 @@ void GPSCorrectionsPanelTest::_selectedBaseStation()
     auto* latitude = status->findChild<QQuickItem*>(QStringLiteral("correctionsBaseLatitude"));
     auto* longitude = status->findChild<QQuickItem*>(QStringLiteral("correctionsBaseLongitude"));
     auto* distance = status->findChild<QQuickItem*>(QStringLiteral("correctionsBaseDistance"));
-    QVERIFY(latitude && longitude && distance);
+    auto* stationId = status->findChild<QQuickItem*>(QStringLiteral("correctionsStationId"));
+    auto* height = status->findChild<QQuickItem*>(QStringLiteral("correctionsAntennaHeight"));
+    auto* age = status->findChild<QQuickItem*>(QStringLiteral("correctionsBaseAge"));
+    QVERIFY(latitude && longitude && distance && stationId && height && age);
+    QVERIFY(!stationId->isVisible() && !height->isVisible() && !age->isVisible());
 
     const auto ntrip = corrections.openSource(GPSCorrectionSettings::Ntrip, QStringLiteral("caster/MOUNT"));
     const auto observations = rtcmMessage(1077);
@@ -247,6 +252,9 @@ void GPSCorrectionsPanelTest::_selectedBaseStation()
     ntrip->submit(frame, scheduler.nowMs());
     QVERIFY(GPSTest::advanceDiagnostics(scheduler));
     QVERIFY(latitude->isVisible() && longitude->isVisible());
+    QVERIFY(stationId->isVisible() && age->isVisible() && !height->isVisible());
+    QCOMPARE(stationId->property("labelText").toString(), QStringLiteral("0"));
+    QCOMPARE(age->property("labelText").toString(), QStringLiteral("0 s"));
     QCOMPARE(latitude->property("labelText").toString(), QStringLiteral("32.0658325"));
     QCOMPARE(longitude->property("labelText").toString(), QStringLiteral("34.7738190"));
     QVERIFY(!distance->isVisible());
@@ -268,6 +276,9 @@ void GPSCorrectionsPanelTest::_selectedBaseStation()
     ntrip->submit(replacement, scheduler.nowMs());
     QVERIFY(GPSTest::advanceDiagnostics(scheduler));
     QCOMPARE(changes.size(), 2);
+    QCOMPARE(stationId->property("labelText").toString(), QStringLiteral("4095 (was 0)"));
+    QVERIFY(height->isVisible());
+    QCOMPARE(height->property("labelText").toString(), QStringLiteral("3.2769 m"));
     QCOMPARE(latitude->property("labelText").toString(), QStringLiteral("-33.8688197"));
     QCOMPARE(longitude->property("labelText").toString(), QStringLiteral("151.2092955"));
     const int meters = qRound(gcs.distanceTo(QGeoCoordinate(-33.8688197, 151.2092955)));
@@ -282,10 +293,19 @@ void GPSCorrectionsPanelTest::_selectedBaseStation()
     local->submit(observations, scheduler.nowMs());
     QVERIFY(GPSTest::advanceDiagnostics(scheduler));
     QVERIFY(!distance->isVisible());
+    QVERIFY(!stationId->isVisible() && !height->isVisible() && !age->isVisible());
     local->submit(frame, scheduler.nowMs());
     QVERIFY(GPSTest::advanceDiagnostics(scheduler));
     QVERIFY(distance->isVisible());
+    QCOMPARE(stationId->property("labelText").toString(), QStringLiteral("0"));
+    for (int second = 0; second < 61; ++second) {
+        local->submit(rtcmMsmFrame(1077, 9), scheduler.nowMs());
+        QVERIFY(advanceTick(scheduler));
+    }
+    QVERIFY(age->isVisible() && !distance->isVisible());
+    QVERIFY(age->property("labelText").toString().startsWith(QStringLiteral("Stale")));
     QVERIFY(scheduler.advanceBy(GPSCorrectionSelector::FRESHNESS_TIMEOUT + 1s));
+    QVERIFY(!stationId->isVisible() && !age->isVisible());
     QVERIFY(!distance->isVisible());
     QVERIFY(!corrections.basePosition().isValid());
 }

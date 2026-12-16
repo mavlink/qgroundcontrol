@@ -24,6 +24,7 @@ QGCGroupBox {
     readonly property gpsCorrectionStream _selected: root.corrections.selectedStream
     readonly property bool _active: root.corrections.state !== GPSCorrectionManager.Inactive
     readonly property bool _fresh: root.corrections.state === GPSCorrectionManager.Fresh
+    readonly property rtcmStationStatus _station: root.corrections.stationStatus
     readonly property geoCoordinate _basePosition: root.corrections.basePosition
     readonly property bool _baseKnown: root._fresh && root._basePosition.isValid
     readonly property string _udpInputError: root.corrections.udpInputError
@@ -116,6 +117,34 @@ QGCGroupBox {
         visible: root._fresh && root.corrections.streamWarning !== ""
         text: root.corrections.streamWarning
         warning: true
+    }
+
+    GPSWrappingRow {
+        objectName: "correctionsStationId"
+        visible: root._fresh && root._station.id >= 0
+        label: qsTr("Station ID")
+        //: %1 is the current RTCM station ID and %2 is the previous ID on this stream.
+        labelText: root._station.previousId >= 0 ? qsTr("%1 (was %2)").arg(root._station.id).arg(root._station.previousId)
+                                                 : String(root._station.id)
+    }
+
+    GPSWrappingRow {
+        objectName: "correctionsBaseAge"
+        visible: root._fresh && root._station.positionAgeSeconds >= 0
+        label: qsTr("Base position age")
+        labelText: root._baseKnown ? qsTr("%1 s").arg(root._station.positionAgeSeconds)
+                                   : qsTr("Stale (%1 s)").arg(root._station.positionAgeSeconds)
+    }
+
+    GPSWrappingRow {
+        objectName: "correctionsAntennaHeight"
+        visible: root._baseKnown && root._station.antennaHeightMeters >= 0
+        label: qsTr("Antenna height")
+        labelText: {
+            const units = QGroundControl.unitsConversion
+            return visible ? qsTr("%1 %2").arg(units.metersToAppSettingsVerticalDistanceUnits(root._station.antennaHeightMeters).toFixed(4))
+                                          .arg(units.appSettingsVerticalDistanceUnitsString) : ""
+        }
     }
 
     LabelledLabel {

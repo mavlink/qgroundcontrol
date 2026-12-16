@@ -68,6 +68,7 @@ void RTCMStreamContent::_selectStation(uint16_t stationId)
         return;
     }
     auto pending = std::ranges::find(_pendingStations, stationId, &Station::id);
+    _previousStationId = _station.id;
     _station = pending != _pendingStations.end() ? std::exchange(*pending, {}) : Station{};
     _station.id = stationId;
     _constellations = {};
