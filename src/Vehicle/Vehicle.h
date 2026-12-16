@@ -903,6 +903,7 @@ private:
     void _handleGimbalOrientation(const mavlink_message_t& message);
     void _handleObstacleDistance(const mavlink_message_t& message);
     void _handleFenceStatus(const mavlink_message_t& message);
+    void _handlePlayTune(const mavlink_message_t& message);
 
     // ArduPilot dialect messages
     void _handleCameraFeedback(const mavlink_message_t& message);
