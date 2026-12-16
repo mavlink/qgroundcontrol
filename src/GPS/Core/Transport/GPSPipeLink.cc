@@ -45,6 +45,11 @@ bool GPSPipeLink::sessionClosed() const
     return _pipe->sessionClosed();
 }
 
+void GPSPipeLink::setPermissionPending(bool pending)
+{
+    _pipe->setPermissionPending(pending);
+}
+
 void GPSPipeLink::linkOpened()
 {
     _pipe->opened();

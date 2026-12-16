@@ -40,6 +40,8 @@ public:
     /// The session is over, or will never start: nothing reads the pipe any more.
     [[nodiscard]] bool sessionClosed() const;
 
+    /// Set before the session starts if the link needs user permission. Clearing it starts the open timeout.
+    void setPermissionPending(bool pending);
     /// The link is up.
     void opened();
     /// The link ended, or could not be brought up, for the reason @a detail gives the user. A session that waits for
@@ -57,6 +59,7 @@ private:
 
     enum class Link
     {
+        AwaitingPermission,
         Connecting,
         Open,
         Ended,

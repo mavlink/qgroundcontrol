@@ -72,19 +72,25 @@ bool BluetoothLink::_connect()
 
 void BluetoothLink::disconnect()
 {
-    if (!_workerThread->isRunning()) {
-        _onDisconnected();
+    if (_disconnectedEmitted) {
         return;
     }
-    if (_worker) {
-        (void) QMetaObject::invokeMethod(_worker.data(), "disconnectLink", Qt::QueuedConnection);
+    if (_workerThread->isRunning() && _worker) {
+        (void) QMetaObject::invokeMethod(_worker.data(), &BluetoothWorker::disconnectLink, Qt::QueuedConnection);
+        if (_connectedCache) {
+            return;
+        }
     }
+    // Cancelling a pending socket need not produce a disconnected signal.
+    _onDisconnected();
 }
 
 void BluetoothLink::_onConnected()
 {
-    _connectedCache = true;
-    _disconnectedEmitted = false;
+    // LinkManager creates a new link for a retry. A queued success cannot revive this one.
+    if (_disconnectedEmitted || _connectedCache.exchange(true)) {
+        return;
+    }
     emit connected();
 }
 
@@ -98,6 +104,9 @@ void BluetoothLink::_onDisconnected()
 
 void BluetoothLink::_onErrorOccurred(const QString& errorString)
 {
+    if (_disconnectedEmitted) {
+        return;
+    }
     qCWarning(BluetoothLinkLog) << "Communication error:" << errorString;
 
     if (!_bluetoothConfig) {

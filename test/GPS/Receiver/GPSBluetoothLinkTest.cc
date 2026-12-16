@@ -1,21 +1,28 @@
 #include "GPSBluetoothLinkTest.h"
 
 #include <array>
+#include <chrono>
 #include <functional>
+#include <memory>
 #include <utility>
 
 #include <QtBluetooth/QBluetoothAddress>
 #include <QtBluetooth/QBluetoothDeviceInfo>
+#include <QtCore/QCoreApplication>
 #include <QtCore/QDeadlineTimer>
+#include <QtCore/QEvent>
 #include <QtCore/QMetaObject>
 #include <QtCore/QScopeGuard>
 #include <QtCore/QSemaphore>
 
 #include "BluetoothConfiguration.h"
+#include "BluetoothDeviceReservation.h"
 #include "GPSBluetoothLink.h"
 #include "GPSCancellation.h"
+#include "GPSPipeTransport.h"
 #include "GPSReceiverBluetooth.h"
 #include "GPSTransport.h"
+#include "Protocols/Support/GPSTestClock.h"
 #include "Receiver/Support/ScriptedBluetooth.h"
 #include "Transport/Support/SessionThread.h"
 
@@ -153,6 +160,54 @@ void GPSBluetoothLinkTest::_linkRefusesToOpen()
         // Without the permission, or a worker, no connection is asked for.
         QVERIFY(bluetooth.workers.isEmpty());
     }
+}
+
+void GPSBluetoothLinkTest::_delayedPermission_data()
+{
+    QTest::addColumn<GPSOpenStatus>("expected");
+    QTest::newRow("grant-then-connect") << GPSOpenStatus::Opened;
+    QTest::newRow("grant-then-timeout") << GPSOpenStatus::TimedOut;
+}
+
+void GPSBluetoothLinkTest::_delayedPermission()
+{
+    QFETCH(GPSOpenStatus, expected);
+    ScriptedBluetooth bluetooth;
+    auto platform = bluetooth.platform();
+    std::function<void(bool)> reply;
+    platform.requestPermission = [&](QObject*, std::function<void(bool)> answer) { reply = std::move(answer); };
+    const auto pipe = std::make_shared<GPSPipe>();
+    GPSBluetoothLink link(pipe, QBluetoothDeviceInfo(QBluetoothAddress(kAddress), kName, 0), platform, nullptr);
+    GPSCancelSource stop;
+    GPSTestClock clock;
+    auto source = clock.source();
+    std::chrono::microseconds socketBudget{};
+    source.wait = [&](std::chrono::microseconds remaining) {
+        if (!reply) {
+            QCoreApplication::sendPostedEvents(&link, QEvent::MetaCall);
+            clock.advanceBy(std::chrono::minutes(1));
+            if (!reply) {
+                stop.cancel();
+            } else {
+                reply(true);
+            }
+        } else if (socketBudget == std::chrono::microseconds::zero()) {
+            socketBudget = remaining;
+            if (expected == GPSOpenStatus::Opened && bluetooth.worker()) {
+                bluetooth.worker()->accept();
+            } else {
+                clock.advanceBy(remaining);
+            }
+        } else {
+            stop.cancel();
+        }
+        return true;
+    };
+    GPSPipeTransport transport(pipe, stop.token(), {.open = GPSReceiverBluetooth::OPEN_TIMEOUT}, source);
+    QCOMPARE(transport.open().status, expected);
+    QVERIFY(reply);
+    QCOMPARE(socketBudget, GPSReceiverBluetooth::OPEN_TIMEOUT);
+    QCOMPARE(bluetooth.workers.size(), 1);
 }
 
 void GPSBluetoothLinkTest::_permissionAfterCancellation()

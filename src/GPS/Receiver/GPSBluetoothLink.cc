@@ -46,6 +46,9 @@ GPSBluetoothLink::GPSBluetoothLink(std::shared_ptr<GPSPipe> pipe, QBluetoothDevi
     , _platform(std::move(platform))
     , _reservation(std::move(reservation))
 {
+    if (_platform.requestPermission) {
+        setPermissionPending(true);
+    }
     qCDebug(GPSBluetoothLinkLog) << this;
 }
 
@@ -67,6 +70,7 @@ void GPSBluetoothLink::openLink()
             return;
         }
         if (granted) {
+            setPermissionPending(false);
             _connect();
         } else {
             _ended = true;

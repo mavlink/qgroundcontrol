@@ -5,9 +5,12 @@
 #include <memory>
 #include <utility>
 
+#include <QtCore/QCoreApplication>
+#include <QtCore/QEvent>
 #include <QtCore/QScopeGuard>
 #include <QtCore/QSet>
 #include <QtCore/QSettings>
+#include <QtCore/QThread>
 #include <QtNetwork/QUdpSocket>
 #include <QtTest/QSignalSpy>
 #include <QtTest/QTest>
@@ -157,6 +160,38 @@ void LinkManagerTest::_testBluetoothPermission()
     QVERIFY(worker && worker->parent() == link.get());
     link.reset();
     QVERIFY(!worker);
+    QVERIFY(BluetoothDeviceReservation::acquire(address));
+}
+
+void LinkManagerTest::_testBluetoothCancelWhileConnecting()
+{
+    const QBluetoothAddress address(QStringLiteral("00:11:22:AA:BB:CC"));
+    auto bluetooth = std::make_shared<BluetoothConfiguration>(QStringLiteral("Vehicle"));
+    bluetooth->setDeviceInfo(QBluetoothDeviceInfo(address, QStringLiteral("Receiver"), 0));
+    SharedLinkConfigurationPtr config = bluetooth;
+    QVERIFY(linkManager()->createConnectedLink(config));
+    auto link = linkManager()->sharedLinkInterfacePointerForLink(config->link());
+    QVERIFY(link);
+    QSignalSpy connected(link.get(), &LinkInterface::connected);
+    QSignalSpy disconnected(link.get(), &LinkInterface::disconnected);
+    QSignalSpy errors(link.get(), &LinkInterface::communicationError);
+    // Reproduce the running thread and queued result without opening a platform socket.
+    auto* const thread = link->findChild<QThread*>();
+    auto* const worker = link->findChild<BluetoothWorker*>();
+    QVERIFY(thread && worker);
+    thread->start();
+    QVERIFY(thread->isRunning());
+    emit worker->connected();
+    linkManager()->disconnectLinkConfiguration(config.get());
+    emit worker->errorOccurred(QStringLiteral("Cancelled"));
+    emit worker->disconnected();
+    QCoreApplication::sendPostedEvents(link.get(), QEvent::MetaCall);
+    QVERIFY(connected.isEmpty());
+    QVERIFY(errors.isEmpty());
+    QCOMPARE(disconnected.size(), 1);
+    QVERIFY(!link->isConnected());
+    QVERIFY(!config->link());
+    link.reset();
     QVERIFY(BluetoothDeviceReservation::acquire(address));
 }
 

@@ -190,10 +190,14 @@ void BluetoothWorkerTest::_testStoppedClassicWorkerIgnoresLateEvents()
 {
     BluetoothConfiguration config(QStringLiteral("Cancelled discovery"));
     BluetoothClassicWorker worker(&config);
+    QSignalSpy connected(&worker, &BluetoothWorker::connected);
     QSignalSpy errors(&worker, &BluetoothWorker::errorOccurred);
     QSignalSpy disconnected(&worker, &BluetoothWorker::disconnected);
     worker.disconnectLink();
 
+    QVERIFY(QMetaObject::invokeMethod(&worker, "_onSocketConnected", Qt::DirectConnection));
+    QVERIFY(connected.isEmpty());
+    QVERIFY(!worker.isConnected());
     QVERIFY(QMetaObject::invokeMethod(
         &worker, "_onSocketErrorOccurred", Qt::DirectConnection, Q_ARG(QBluetoothSocket::SocketError, QBluetoothSocket::SocketError::ServiceNotFoundError)));
     QVERIFY(QMetaObject::invokeMethod(&worker, "_onClassicServiceDiscoveryFinished", Qt::DirectConnection));

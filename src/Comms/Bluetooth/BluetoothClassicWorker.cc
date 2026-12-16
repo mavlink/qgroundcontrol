@@ -117,6 +117,12 @@ void BluetoothClassicWorker::_writeClassicData(const QByteArray& data)
 
 void BluetoothClassicWorker::_onSocketConnected()
 {
+    if (_intentionalDisconnect) {
+        if (_socket) {
+            _socket->disconnectFromService();
+        }
+        return;
+    }
     qCDebug(BluetoothClassicWorkerLog) << "=== Classic Bluetooth Connection Established ===" << _device.name();
     qCDebug(BluetoothClassicWorkerLog) << "  Address:" << _device.address().toString();
     qCDebug(BluetoothClassicWorkerLog) << "  Protocol: RFCOMM (SPP)";
