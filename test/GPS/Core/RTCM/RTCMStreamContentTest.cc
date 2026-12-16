@@ -42,15 +42,14 @@ void RTCMStreamContentTest::_listsObservedConstellations()
     RTCMStreamContent content;
     QVERIFY(content.observed(START).isEmpty());
 
-    // Whatever order they arrive in, the constellations are listed in GPSConstellation order. The older observation
-    // messages name their constellation without a satellite count, and a message without satellites observes none.
+    // Order by constellation and skip messages without satellites.
     content.record(GPSTest::rtcmMsmFrame(1127, 11), START);
     content.record(GPSTest::rtcmMsmFrame(1097, 0), START);
     content.record(GPSTest::rtcmMsmFrame(1074, 9), START);
     content.record(GPSTest::rtcmLegacyObservation(1012), START);
     content.record(STATION_FRAME, START);
     content.record(GPSTest::rtcmMessage(1230, 8), START);
-    const QList<Observed> all{{GPSConstellation::GPS, 9}, {GPSConstellation::GLONASS, std::nullopt}, {GPSConstellation::BeiDou, 11}};
+    const QList<Observed> all{{GPSConstellation::GPS, 9}, {GPSConstellation::GLONASS, 1}, {GPSConstellation::BeiDou, 11}};
     QCOMPARE(content.observed(START), all);
 
     // A constellation whose observations stop is listed for the window after its last one.
@@ -65,7 +64,7 @@ void RTCMStreamContentTest::_countsTheSatellitesOfAnEpoch()
     RTCMStreamContent content;
     const auto gpsSatellites = [&content](qint64 now) {
         const QList<Observed> observed = content.observed(now);
-        return observed.size() == 1 && observed.first().constellation == GPSConstellation::GPS ? observed.first().satellites.value_or(-1) : -1;
+        return observed.size() == 1 && observed.first().constellation == GPSConstellation::GPS ? observed.first().satellites : -1;
     };
     // An epoch that takes two messages has the satellites of both, and so does one sent as MSM4 and as MSM7.
     content.record(GPSTest::rtcmMsmFrame(1077, {.satelliteMask = 0xf800000000000000, .epochTime = 5000}), START);
@@ -79,10 +78,14 @@ void RTCMStreamContentTest::_countsTheSatellitesOfAnEpoch()
     content.record(GPSTest::rtcmMsmFrame(1077, {.satelliteMask = 0x00f0000000000000, .epochTime = 6000}), START + 1000);
     QCOMPARE(gpsSatellites(START + 1000), 4);
 
-    // Without MSM messages for the window, the older messages leave the count unknown.
-    content.record(GPSTest::rtcmLegacyObservation(1004), START + 1000 + WINDOW);
-    QCOMPARE(gpsSatellites(START + 1000 + WINDOW), -1);
-    QCOMPARE(content.observed(START + 1000 + WINDOW).size(), 1);
+    // Legacy counts do not add to MSM totals or overwrite a newer report.
+    content.record(GPSTest::rtcmLegacyObservation(1004, 9), START + 1000);
+    QCOMPARE(gpsSatellites(START + 1000), 4);
+    content.record(GPSTest::rtcmLegacyObservation(1004, 7), START + 2000);
+    content.record(GPSTest::rtcmLegacyObservation(1001, 5), START + 1500);
+    QCOMPARE(gpsSatellites(START + 2000), 7);
+    content.record(GPSTest::rtcmMsmFrame(1074, 3, 7000), START + 2000);
+    QCOMPARE(gpsSatellites(START + 2000), 3);
 }
 
 void RTCMStreamContentTest::_countsOnlyObservedSatellites()
@@ -123,7 +126,7 @@ void RTCMStreamContentTest::_legacyObservations()
     QVERIFY(content.observed(START).isEmpty());
     content.record(frame, START);
     const auto system = messageId < 1009 ? GPSConstellation::GPS : GPSConstellation::GLONASS;
-    QCOMPARE(content.observed(START), QList<Observed>({{system, std::nullopt}}));
+    QCOMPARE(content.observed(START), QList<Observed>({{system, 17}}));
 }
 
 void RTCMStreamContentTest::_stationHandover()
@@ -164,7 +167,7 @@ void RTCMStreamContentTest::_stationHandover()
     content.record(rtcmLegacyObservation(1012), now + 4);
     QVERIFY(content.station() && !content.station()->antennaHeightMeters);
     QVERIFY(!content.glonassWithoutBiases(now + 4));
-    QCOMPARE(content.observed(now + 4), QList<Observed>({{GPSConstellation::GLONASS, std::nullopt}}));
+    QCOMPARE(content.observed(now + 4), QList<Observed>({{GPSConstellation::GLONASS, 1}}));
 }
 
 void RTCMStreamContentTest::_interleavedStations()

@@ -674,6 +674,9 @@ void GPSCorrectionsPanelTest::_correctionsStatusShowsStreamContent()
     QVERIFY(!content->property("visible").toBool());
     QVERIFY(warning->property("text").toString().contains(QStringLiteral("no satellite observations")));
 
+    QVERIFY(fixture.streamFor(1s, {}, {rtcmLegacyObservation(1004, 12), rtcmLegacyObservation(1012, 5)}));
+    QCOMPARE(content->property("labelText").toString(), QStringLiteral(u"GPS\u00a012, GLONASS\u00a05"));
+
     // Nothing is said of a stream that is no longer selected.
     QVERIFY(fixture.scheduler.advanceBy(GPSCorrectionSelector::FRESHNESS_TIMEOUT + 1s));
     QVERIFY(!content->property("visible").toBool());

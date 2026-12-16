@@ -376,7 +376,7 @@ void GPSCorrectionManager::_refreshStreamContent(qint64 now)
         const QString name = _constellationName(observed.constellation);
         //: %1 is a satellite constellation, such as Galileo, and %2 the number of its satellites the corrections have
         //: observations of. The space between them is a no-break space.
-        constellations.append(observed.satellites ? tr("%1\u00A0%2").arg(name).arg(*observed.satellites) : name);
+        constellations.append(tr("%1\u00A0%2").arg(name).arg(observed.satellites));
     }
     const QString content = constellations.join(QStringLiteral(", "));
     QString warning;

@@ -10,7 +10,8 @@ If a message type stops arriving, its count remains but its rate disappears. Cou
 The NTRIP panel counts incoming messages separately, before filtering.
 
 **Constellations** lists satellite systems with observations in the selected stream during the last 30 seconds.
-For RTCM multiple signal messages (MSM), each number counts satellites with signals in the latest observation epoch. Older observations show the system name alone.
+For RTCM multiple signal messages (MSM), each number counts satellites with signals in the latest observation epoch.
+For legacy GPS (1001–1004) and GLONASS (1009–1012) messages, the count comes from the latest complete message.
 QGC excludes empty or incomplete observations from these counts.
 
 After 30 seconds of continuous corrections, QGC warns if the stream has no recent observations or has never provided a valid base position (1005 or 1006).

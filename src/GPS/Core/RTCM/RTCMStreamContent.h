@@ -21,9 +21,8 @@ public:
     struct Observed
     {
         GPSConstellation constellation = GPSConstellation::Unknown;
-        /// The satellites of its latest epoch, which MSM messages (1071 to 1137) tell. The older observation messages,
-        /// 1001 to 1004 and 1009 to 1012, are displayed without an epoch total.
-        std::optional<int> satellites;
+        /// Unique satellites in the latest MSM epoch or the count in the latest legacy observation message.
+        int satellites = 0;
 
         bool operator==(const Observed&) const = default;
     };
@@ -62,6 +61,7 @@ private:
     struct Constellation
     {
         std::optional<qint64> observedAtMs;
+        int satellites = 0;
         /// Of its MSM messages: when the latest arrived, its epoch, and the satellites of that epoch's messages.
         std::optional<qint64> msmAtMs;
         uint32_t epochTime = 0;
