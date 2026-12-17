@@ -801,13 +801,9 @@ void SurveyComplexItem::_recalcCameraShots(void)
                 }
             } else {
                 // We have transects available, calc from those
-                // Hover and capture takes an image at the survey entry, exit and each interior hover point
-                const auto isHoverImageCoord = [](const TransectStyleComplexItem::CoordInfo_t& coordInfo) {
-                    return coordInfo.coordType == CoordTypeSurveyEntry || coordInfo.coordType == CoordTypeSurveyExit || coordInfo.coordType == CoordTypeInteriorHoverTrigger;
-                };
                 for (const QList<TransectStyleComplexItem::CoordInfo_t>& transect : _transects) {
                     if (hoverAndCaptureEnabled()) {
-                        _cameraShots += std::count_if(transect.cbegin(), transect.cend(), isHoverImageCoord);
+                        _cameraShots += static_cast<int>(std::count_if(transect.cbegin(), transect.cend(), _isHoverImageCoord));
                         continue;
                     }
 
@@ -827,6 +823,11 @@ void SurveyComplexItem::_recalcCameraShots(void)
     }
 
     emit cameraShotsChanged();
+}
+
+bool SurveyComplexItem::_isHoverImageCoord(const CoordInfo_t& coordInfo)
+{
+    return coordInfo.coordType == CoordTypeSurveyEntry || coordInfo.coordType == CoordTypeSurveyExit || coordInfo.coordType == CoordTypeInteriorHoverTrigger;
 }
 
 SurveyComplexItem::ReadyForSaveState SurveyComplexItem::readyForSaveState(void) const
@@ -858,7 +859,7 @@ double SurveyComplexItem::additionalTimeDelay(void) const
 
     if (hoverAndCaptureEnabled()) {
         for (const QList<TransectStyleComplexItem::CoordInfo_t>& transect : _transects) {
-            hoverTime += _hoverAndCaptureDelaySeconds * transect.count();
+            hoverTime += _hoverAndCaptureDelaySeconds * static_cast<double>(std::count_if(transect.cbegin(), transect.cend(), _isHoverImageCoord));
         }
     }
 

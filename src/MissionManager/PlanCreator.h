@@ -33,6 +33,9 @@ public:
     bool supportsVehicleClass(QGCMAVLinkTypes::VehicleClass_t vehicleClass) const;
 
 protected:
+    /// Clears the plan for createPlan. The templates are only offered once home is set, so home is kept.
+    void _removeAllKeepingHome();
+
     PlanMasterController* _planMasterController;
     MissionController* _missionController;
 

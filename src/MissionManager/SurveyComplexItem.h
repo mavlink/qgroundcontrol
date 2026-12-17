@@ -103,6 +103,8 @@ private:
     bool _loadV4V5(const QJsonObject& complexObject, int sequenceNumber, QString& errorString, int version, bool forPresets);
     void _saveCommon(QJsonObject& complexObject);
     void _rebuildTransectsPhase1WorkerSinglePolygon(bool refly);
+    /// Hover and capture takes an image at the survey entry, exit and each interior hover point
+    static bool _isHoverImageCoord(const CoordInfo_t& coordInfo);
 
     QMap<QString, FactMetaData*> _metaDataMap;
 

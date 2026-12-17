@@ -1470,6 +1470,56 @@ void PlanMasterControllerTest::_testPlanCreatorsFiltered()
     }
 }
 
+void PlanMasterControllerTest::_planCreatorKeepsHomePosition_data()
+{
+    QTest::addColumn<QString>("creatorName");
+    QTest::addColumn<bool>("homeFromVehicle");
+    QTest::newRow("survey") << QStringLiteral("Survey") << false;
+    QTest::newRow("corridorScan") << QStringLiteral("Corridor Scan") << false;
+    QTest::newRow("structureScan") << QStringLiteral("Structure Scan") << false;
+    QTest::newRow("survey-home-from-vehicle") << QStringLiteral("Survey") << true;
+}
+
+void PlanMasterControllerTest::_planCreatorKeepsHomePosition()
+{
+    QFETCH(QString, creatorName);
+    QFETCH(bool, homeFromVehicle);
+
+    PlanMasterController controller(MAV_AUTOPILOT_PX4, MAV_TYPE_QUADROTOR);
+    controller.setFlyView(false);
+    controller.start();
+    MissionController* const missionController = controller.missionController();
+
+    PlanCreator* creator = nullptr;
+    for (int i = 0; i < controller.planCreators()->count(); i++) {
+        PlanCreator* const candidate = controller.planCreators()->value<PlanCreator*>(i);
+        if (candidate->property("name").toString() == creatorName) {
+            creator = candidate;
+        }
+    }
+    QVERIFY(creator);
+
+    // The templates are only offered once home is set, away from where the plan is created
+    QGeoCoordinate home(47.1, -122.1, 10.0);
+    if (homeFromVehicle) {
+        Vehicle* const vehicle = controller.managerVehicle();
+        vehicle->_setHomePosition(home);
+        ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Failed to connect to pressure backend")));
+        ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Error Initializing Pressure Sensor")));
+        vehicle->_setUnderway(true);
+        QVERIFY(missionController->homePositionFromVehicle());
+    } else {
+        missionController->setHomePosition(home);
+    }
+    creator->createPlan(QGeoCoordinate(47.0, -122.0));
+
+    QCOMPARE(missionController->plannedHomePosition(), home);
+    QCOMPARE(missionController->homePositionFromVehicle(), homeFromVehicle);
+    const TakeoffMissionItem* const takeoffItem = missionController->takeoffMissionItem();
+    QVERIFY(takeoffItem);
+    QVERIFY(takeoffItem->coordinate().isValid());
+}
+
 void PlanMasterControllerTest::_testEditMarksDirtyForSave_data()
 {
     QTest::addColumn<bool>("reloadAfterSave");

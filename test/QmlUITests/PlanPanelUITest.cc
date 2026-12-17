@@ -59,6 +59,8 @@
 #include "SimpleMissionItem.h"
 #include "StructureScanComplexItem.h"
 #include "SurfacePatchModel.h"
+#include "SurveyComplexItem.h"
+#include "TakeoffMissionItem.h"
 #include "TileMath.h"
 #include "TransectStyleComplexItem.h"
 #include "Vehicle.h"
@@ -4712,29 +4714,15 @@ void PlanPanelUITest::_testVehicleChoiceMatchesWholePlan()
 
 void PlanPanelUITest::_testComplexItemEditorFitsInspector()
 {
-    _startPlanPanel();
+    SurveyComplexItem* survey = nullptr;
+    _createSurveyFromTemplate(survey);
     if (QTest::currentTestFailed()) {
         return;
     }
-
-    _clickMap(0.4, 0.5);
+    _selectMissionItemRow(survey);
     if (QTest::currentTestFailed()) {
         return;
     }
-    MissionController* const controller = _missionController();
-    QVERIFY(controller);
-    QVERIFY2(waitForCondition([&] { return controller->homePositionSet(); }, 2000, QStringLiteral("home set")), "Home was not set");
-
-    // The Survey template inserts settings, takeoff, the survey and land
-    QVERIFY2(clickButton(QStringLiteral("planCreator_Survey")), "Failed to click the Survey template");
-    QVERIFY2(waitForCondition([&] { return controller->visualItems()->count() == 4; }, 3000, QStringLiteral("survey template")), "Survey template did not create the plan");
-    QVERIFY2(waitForCondition([&] { return _currentTab() == QStringLiteral("mission"); }, 2000, QStringLiteral("mission tab")), "Survey template did not open the Mission tab");
-    VisualMissionItem* const survey = controller->visualItems()->value<VisualMissionItem*>(2);
-    QVERIFY(survey);
-    QVERIFY(survey->isSurveyItem());
-    const int surveySeq = survey->sequenceNumber();
-    QVERIFY2(clickButton(rowObjectName(surveySeq)), "Failed to click the survey row");
-    QVERIFY2(waitForCondition([&] { return controller->currentPlanViewItem() == survey; }, 2000, QStringLiteral("survey selected")), "Clicking the survey row did not select it");
 
     verifyText(QString::fromLatin1(kInspectorTitle), survey->commandName(), QStringLiteral("survey inspector title"));
     QQuickItem* const editorLoader = findVisibleItem(_rootItem, QStringLiteral("planPanel_inspectorEditor"), 2000);
@@ -4747,6 +4735,72 @@ void PlanPanelUITest::_testComplexItemEditorFitsInspector()
     QVERIFY2(waitForCondition([&] { return editor->width() > 0 && editor->width() <= flickable->width(); }, 2000, QStringLiteral("survey editor fits inspector")),
              qPrintable(QStringLiteral("Survey editor is %1 wide in a %2 wide inspector").arg(editor->width()).arg(flickable->width())));
     QVERIFY2(flickable->property("contentHeight").toReal() > 0, "Survey editor has no content height");
+}
+
+void PlanPanelUITest::_createSurveyFromTemplate(SurveyComplexItem*& survey, QGeoCoordinate* home)
+{
+    _startPlanPanel();
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+    _setHome();
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+
+    MissionController* const controller = _missionController();
+    QVERIFY(controller);
+    if (home) {
+        *home = controller->plannedHomePosition();
+    }
+    // The Survey template inserts settings, takeoff, the survey and land
+    QVERIFY2(clickButton(QStringLiteral("planCreator_Survey")), "Failed to click the Survey template");
+    QVERIFY2(waitForCondition([&] { return controller->visualItems()->count() == 4; }, 3000, QStringLiteral("survey template")), "Survey template did not create the plan");
+    QVERIFY2(waitForCondition([&] { return _currentTab() == QStringLiteral("mission"); }, 2000, QStringLiteral("mission tab")), "Survey template did not open the Mission tab");
+    survey = controller->visualItems()->value<SurveyComplexItem*>(2);
+    QVERIFY2(survey, "The Survey template did not create a survey");
+}
+
+void PlanPanelUITest::_selectMissionItemRow(VisualMissionItem* item)
+{
+    MissionController* const controller = _missionController();
+    QVERIFY(controller);
+    QVERIFY2(clickButton(rowObjectName(item->sequenceNumber())), "Failed to click the mission item row");
+    QVERIFY2(waitForCondition([&] { return controller->currentPlanViewItem() == item; }, 2000, QStringLiteral("item selected")), "Clicking the mission item row did not select it");
+}
+
+void PlanPanelUITest::_testTemplateKeepsHomeAndPlacesTakeoff()
+{
+    SurveyComplexItem* survey = nullptr;
+    QGeoCoordinate home;
+    _createSurveyFromTemplate(survey, &home);
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+    MissionController* const controller = _missionController();
+    QVERIFY(controller);
+    QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
+    QVERIFY(map);
+    // Home was set away from the map center, where the template creates the plan
+    QCOMPARE_GT(home.distanceTo(map->property("center").value<QGeoCoordinate>()), 50.0);
+
+    QCOMPARE(controller->plannedHomePosition(), home);
+    QQuickItem* const homeMarker = findVisibleItem(_rootItem, QStringLiteral("planView_homeMarker"), 2000);
+    QVERIFY2(homeMarker, "The home marker is not shown");
+    QCOMPARE_LT(homeMarker->property("coordinate").value<QGeoCoordinate>().distanceTo(home), 1.0);
+
+    const TakeoffMissionItem* const takeoffItem = controller->takeoffMissionItem();
+    QVERIFY(takeoffItem);
+    QVERIFY(takeoffItem->coordinate().isValid());
+    const auto takeoffMarkerShown = [&] {
+        for (const QQuickItem* const marker : findGeoMapItems(map, QStringLiteral("geoMapWaypointMarker"))) {
+            if (marker->isVisible() && marker->property("item").value<QObject*>() == takeoffItem) {
+                return true;
+            }
+        }
+        return false;
+    };
+    QVERIFY2(waitForCondition(takeoffMarkerShown, 3000, QStringLiteral("takeoff marker")), "The takeoff item has no marker on the map");
 }
 
 void PlanPanelUITest::_testOpenedPlanShowsMissionTab()
