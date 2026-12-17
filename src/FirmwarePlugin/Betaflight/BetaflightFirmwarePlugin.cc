@@ -24,7 +24,7 @@ constexpr BetaflightModeName kBetaflightModeNames[] = {
     {BetaflightCustomMode::Acro, "Acro"},        {BetaflightCustomMode::Angle, "Angle"},       {BetaflightCustomMode::Horizon, "Horizon"},
     {BetaflightCustomMode::AltHold, "Alt Hold"}, {BetaflightCustomMode::PosHold, "Pos Hold"},  {BetaflightCustomMode::Autopilot, "Autopilot"},
     {BetaflightCustomMode::Rtl, "RTL"},          {BetaflightCustomMode::Failsafe, "Failsafe"}, {BetaflightCustomMode::Guided, "Guided"},
-    {BetaflightCustomMode::Takeoff, "Takeoff"},  {BetaflightCustomMode::Land, "Land"},
+    {BetaflightCustomMode::Takeoff, "Takeoff"},  {BetaflightCustomMode::Land, "Land"},         {BetaflightCustomMode::Hold, "Hold"},
 };
 
 constexpr float kBetaflightSpeedTypeGroundspeed = 1.0f;
@@ -110,8 +110,8 @@ void BetaflightFirmwarePlugin::updateAvailableFlightModes(FlightModeList& flight
 bool BetaflightFirmwarePlugin::isGuidedMode(const Vehicle* vehicle) const
 {
     const QString flightMode = vehicle->flightMode();
-    return (flightMode == _modeName(BetaflightCustomMode::Guided)) || (flightMode == _modeName(BetaflightCustomMode::Takeoff)) ||
-        (flightMode == _modeName(BetaflightCustomMode::Land));
+    return (flightMode == _modeName(BetaflightCustomMode::Guided)) || (flightMode == _modeName(BetaflightCustomMode::Hold)) ||
+        (flightMode == _modeName(BetaflightCustomMode::Takeoff)) || (flightMode == _modeName(BetaflightCustomMode::Land));
 }
 
 void BetaflightFirmwarePlugin::setGuidedMode(Vehicle* vehicle, bool guidedMode) const

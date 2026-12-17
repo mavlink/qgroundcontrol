@@ -68,7 +68,7 @@ void BetaflightFirmwarePluginTest::_flightModesUseBetaflightNames()
 {
     const QStringList expected = {
         QStringLiteral("Acro"),      QStringLiteral("Angle"), QStringLiteral("Horizon"), QStringLiteral("Alt Hold"), QStringLiteral("Pos Hold"),
-        QStringLiteral("Autopilot"), QStringLiteral("RTL"),   QStringLiteral("Guided"),  QStringLiteral("Land"),
+        QStringLiteral("Autopilot"), QStringLiteral("RTL"),   QStringLiteral("Guided"),  QStringLiteral("Land"),     QStringLiteral("Hold"),
     };
     QTRY_COMPARE_WITH_TIMEOUT(vehicle()->flightModes(), expected, TestTimeout::mediumMs());
     QCOMPARE(vehicle()->flightMode(), QStringLiteral("Angle"));
@@ -198,7 +198,7 @@ void BetaflightFirmwarePluginTest::_actionFlightModes()
     QCOMPARE(plugin->rtlFlightMode(), QStringLiteral("RTL"));
     QCOMPARE(plugin->landFlightMode(), QStringLiteral("Land"));
     QCOMPARE(plugin->takeOffFlightMode(), QStringLiteral("Takeoff"));
-    QCOMPARE(plugin->pauseFlightMode(), QStringLiteral("Guided"));
+    QCOMPARE(plugin->pauseFlightMode(), QStringLiteral("Hold"));
     QCOMPARE(plugin->gotoFlightMode(), QStringLiteral("Guided"));
     QCOMPARE(plugin->stabilizedFlightMode(), QStringLiteral("Angle"));
     QCOMPARE(plugin->takeControlFlightMode(), QStringLiteral("Pos Hold"));
@@ -220,6 +220,10 @@ void BetaflightFirmwarePluginTest::_guidedModeFollowsFlightMode()
 
     vehicle()->setGuidedMode(true);
     QTRY_COMPARE_WITH_TIMEOUT(vehicle()->flightMode(), QStringLiteral("Guided"), TestTimeout::mediumMs());
+    QVERIFY(_plugin()->isGuidedMode(vehicle()));
+
+    vehicle()->setFlightMode(QStringLiteral("Hold"));
+    QTRY_COMPARE_WITH_TIMEOUT(vehicle()->flightMode(), QStringLiteral("Hold"), TestTimeout::mediumMs());
     QVERIFY(_plugin()->isGuidedMode(vehicle()));
 }
 

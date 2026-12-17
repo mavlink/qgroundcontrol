@@ -27,7 +27,7 @@ public:
 
     void updateAvailableFlightModes(FlightModeList& flightModeList) override;
 
-    QString pauseFlightMode() const override { return _modeName(BetaflightCustomMode::Guided); }
+    QString pauseFlightMode() const override { return _modeName(BetaflightCustomMode::Hold); }
 
     QString missionFlightMode() const override { return _modeName(BetaflightCustomMode::Autopilot); }
 
