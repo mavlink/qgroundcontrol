@@ -56,3 +56,41 @@ private:
 
     static const int _expectedTransectCount = 2;
 };
+
+class SurveyComplexItemObstacleTest : public TransectStyleComplexItemTestBase
+{
+    Q_OBJECT
+
+protected:
+    void init() final;
+    void cleanup() final;
+
+private slots:
+    void _testObstacleAvoidance_data();
+    void _testObstacleAvoidance();
+    void _testObstacleRouteEfficiency_data();
+    void _testObstacleRouteEfficiency();
+    void _testIgnoredObstacles_data();
+    void _testIgnoredObstacles();
+    void _testObstacleSegmentLimit();
+    void _testTurnaroundDistanceKeptAtFences_data();
+    void _testTurnaroundDistanceKeptAtFences();
+    void _testHoverCaptureDelay_data();
+    void _testHoverCaptureDelay();
+    void _testObstacleChanges();
+    void _testFenceDragRebuildsOnlyWhenDragEnds_data();
+    void _testFenceDragRebuildsOnlyWhenDragEnds();
+    void _testFenceOutOfReachDoesNotRebuild_data();
+    void _testFenceOutOfReachDoesNotRebuild();
+    void _testClearanceKeptAtSharpFenceCorner_data();
+    void _testClearanceKeptAtSharpFenceCorner();
+    void _testCameraOffOnlyOnDetourLegs_data();
+    void _testCameraOffOnlyOnDetourLegs();
+    void _testBlockedSurvey_data();
+    void _testBlockedSurvey();
+    void _testObstacleLoad();
+
+private:
+    SurveyComplexItem* _surveyItem = nullptr;
+    QList<QGeoCoordinate> _polyVertices;
+};

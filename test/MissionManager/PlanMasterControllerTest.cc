@@ -22,6 +22,7 @@
 #include "PlanMasterController.h"
 #include "QGCCorePlugin.h"
 #include "QGCFenceCircle.h"
+#include "QGCFencePolygon.h"
 #include "QGCMapCircle.h"
 #include "QGCMapPolygon.h"
 #include "QGroundControlQmlGlobal.h"
@@ -32,6 +33,7 @@
 #include "SettingsManager.h"
 #include "SimpleMissionItem.h"
 #include "StructureScanPlanCreator.h"
+#include "SurveyComplexItem.h"
 #include "SurveyPlanCreator.h"
 #include "TakeoffMissionItem.h"
 #include "UnitTestCoords.h"
@@ -1467,6 +1469,71 @@ void PlanMasterControllerTest::_testPlanCreatorsFiltered()
             actualNames.append(creator->property("name").toString());
         }
         QCOMPARE(actualNames, expectedNames);
+    }
+}
+
+void PlanMasterControllerTest::_loadedSurveyRebuildsOnlyOnFenceEdit_data()
+{
+    QTest::addColumn<bool>("deleteFence");
+    QTest::newRow("kept-as-saved") << false;
+    QTest::newRow("rebuilt-when-only-fence-deleted") << true;
+}
+
+void PlanMasterControllerTest::_loadedSurveyRebuildsOnlyOnFenceEdit()
+{
+    QFETCH(bool, deleteFence);
+
+    const QGeoCoordinate center(47.0, -122.0);
+    const auto square = [&center](double cornerDistance) {
+        return QList<QGeoCoordinate>{center.atDistanceAndAzimuth(cornerDistance, 315), center.atDistanceAndAzimuth(cornerDistance, 45),
+                                     center.atDistanceAndAzimuth(cornerDistance, 135), center.atDistanceAndAzimuth(cornerDistance, 225)};
+    };
+    const auto findSurvey = [](PlanMasterController& controller) {
+        SurveyComplexItem* survey = nullptr;
+        QmlObjectListModel* const visualItems = controller.missionController()->visualItems();
+        for (int i = 0; i < visualItems->count(); i++) {
+            if (auto* const item = visualItems->value<SurveyComplexItem*>(i)) {
+                survey = item;
+            }
+        }
+        return survey;
+    };
+
+    _masterController->missionController()->setHomePosition(center.atDistanceAndAzimuth(300, 200));
+    SurveyPlanCreator creator(_masterController);
+    creator.createPlan(center);
+    SurveyComplexItem* const survey = findSurvey(*_masterController);
+    QVERIFY(survey);
+    survey->surveyAreaPolygon()->appendVertices(square(100));
+    const qsizetype unfencedPointCount = survey->visualTransectPoints().count();
+    auto* const fence = new QGCFencePolygon(false /* inclusion */, _masterController->geoFenceController());
+    fence->appendVertices(square(20));
+    _masterController->geoFenceController()->polygons()->append(fence);
+    const QVariantList savedTransectPoints = survey->visualTransectPoints();
+    QVERIFY(savedTransectPoints.count() != unfencedPointCount);
+
+    QTemporaryDir tempDir;
+    QVERIFY(tempDir.isValid());
+    const QString planFile = tempDir.filePath(QStringLiteral("fence.plan"));
+    QVERIFY(_masterController->saveToFile(planFile));
+
+    PlanMasterController loadController(MAV_AUTOPILOT_PX4, MAV_TYPE_QUADROTOR);
+    loadController.setFlyView(false);
+    loadController.start();
+    loadController.loadFromFile(planFile);
+    SurveyComplexItem* const loadedSurvey = findSurvey(loadController);
+    QVERIFY(loadedSurvey);
+    QCOMPARE(loadController.geoFenceController()->polygons()->count(), 1);
+
+    // The entry indices are only known once the transects are rebuilt
+    QVERIFY(loadedSurvey->visualTransectEntryIndices().isEmpty());
+    QCOMPARE(loadedSurvey->visualTransectPoints().count(), savedTransectPoints.count());
+    QVERIFY(!loadController.dirtyForSave());
+
+    if (deleteFence) {
+        loadController.geoFenceController()->deletePolygon(0);
+        QVERIFY(!loadedSurvey->visualTransectEntryIndices().isEmpty());
+        QCOMPARE(loadedSurvey->visualTransectPoints().count(), unfencedPointCount);
     }
 }
 

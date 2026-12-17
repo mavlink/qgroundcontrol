@@ -1,23 +1,330 @@
 #include "SurveyComplexItem.h"
 
 #include <algorithm>
+#include <cmath>
+#include <limits>
+#include <utility>
 
+#include <QtCore/QHash>
 #include <QtCore/QJsonArray>
 #include <QtCore/QLineF>
+#include <QtGui/QPainterPath>
 #include <QtGui/QPolygonF>
 
 #include "AppMessages.h"
 #include "AppSettings.h"
+#include "GeoFenceController.h"
 #include "JsonParsing.h"
 #include "MissionItem.h"
 #include "PlanMasterController.h"
 #include "QGCApplication.h"
+#include "QGCFenceCircle.h"
+#include "QGCFencePolygon.h"
 #include "QGCGeo.h"
 #include "QGCLoggingCategory.h"
 #include "QGCPlanarGeometry.h"
 #include "QGCQGeoCoordinate.h"
 #include "SettingsManager.h"
 #include "Vehicle.h"
+
+namespace {
+
+constexpr double GEOMETRY_TOLERANCE = 1e-5;
+constexpr double OBSTACLE_CLEARANCE = 2.0;
+constexpr double ROUTING_TOLERANCE = 0.1;
+
+QPointF surveyPoint(const QGeoCoordinate& coordinate, const QGeoCoordinate& origin)
+{
+    if (coordinate.latitude() == origin.latitude() && coordinate.longitude() == origin.longitude()) {
+        return QPointF();
+    }
+    double north, east, down;
+    QGCGeo::convertGeoToNed(coordinate, origin, north, east, down);
+    return QPointF(east, north);
+}
+
+QPainterPath polygonPath(const QPolygonF& polygon)
+{
+    QPainterPath path;
+    path.addPolygon(polygon);
+    path.closeSubpath();
+    return path;
+}
+
+/// The area within distance of polygon, the polygon included
+QPainterPath offsetArea(const QPolygonF& polygon, double distance)
+{
+    if (distance <= 0) {
+        return polygonPath(polygon);
+    }
+    QPainterPath area;
+    for (const QPolygonF& offsetPolygon : QGCPlanarGeometry::offsetPolygon(polygon, distance)) {
+        area = area.united(polygonPath(offsetPolygon));
+    }
+    return area;
+}
+
+struct SurveyCoverageSegment
+{
+    QLineF coverage;
+    QLineF flight;
+};
+
+class SurveyPathPlanner
+{
+public:
+    explicit SurveyPathPlanner(const QPainterPath& area)
+        : _area(area)
+    {
+        for (const QPolygonF& polygon : area.toSubpathPolygons()) {
+            for (int i = 1; i < polygon.count(); ++i) {
+                const QLineF edge(polygon[i - 1], polygon[i]);
+                if (edge.length() > GEOMETRY_TOLERANCE) {
+                    _edges.append(edge);
+                    if (!_vertices.contains(edge.p1())) {
+                        _vertices.append(edge.p1());
+                    }
+                }
+            }
+        }
+    }
+
+    QList<QLineF> clip(const QLineF& line) const
+    {
+        QList<QLineF> result;
+        const QPointF direction = line.p2() - line.p1();
+        const double lengthSquared = QPointF::dotProduct(direction, direction);
+        if (lengthSquared < GEOMETRY_TOLERANCE * GEOMETRY_TOLERANCE) {
+            return result;
+        }
+        QList<double> parameters{0, 1};
+        const auto addParameter = [&](const QPointF& point) {
+            const double t = QPointF::dotProduct(point - line.p1(), direction) / lengthSquared;
+            if (t > 0 && t < 1) {
+                parameters.append(t);
+            }
+        };
+        for (const QLineF& edge : _edges) {
+            QPointF intersection;
+            if (line.intersects(edge, &intersection) == QLineF::BoundedIntersection) {
+                addParameter(intersection);
+            } else {
+                // Collinear edges have no unique intersection in QLineF.
+                if (_distanceToLine(edge.p1(), line) < GEOMETRY_TOLERANCE) {
+                    addParameter(edge.p1());
+                }
+                if (_distanceToLine(edge.p2(), line) < GEOMETRY_TOLERANCE) {
+                    addParameter(edge.p2());
+                }
+            }
+        }
+        std::sort(parameters.begin(), parameters.end());
+        const double parameterTolerance = GEOMETRY_TOLERANCE / line.length();
+        parameters.erase(
+            std::unique(parameters.begin(), parameters.end(), [parameterTolerance](double a, double b) { return std::abs(a - b) < parameterTolerance; }), parameters.end());
+        for (int i = 1; i < parameters.count(); ++i) {
+            if (_contains(line.pointAt((parameters[i - 1] + parameters[i]) * 0.5))) {
+                const QLineF part(line.pointAt(parameters[i - 1]), line.pointAt(parameters[i]));
+                if (!result.isEmpty() && QLineF(result.last().p2(), part.p1()).length() < GEOMETRY_TOLERANCE) {
+                    result.last().setP2(part.p2());
+                } else {
+                    result.append(part);
+                }
+            }
+        }
+        return result;
+    }
+
+    QList<QPointF> shortestPath(const QPointF& start, const QPointF& end)
+    {
+        if (_clear(QLineF(start, end))) {
+            return {start, end};
+        }
+        if (!_graphBuilt) {
+            _buildGraph();
+        }
+        const double infinity = std::numeric_limits<double>::infinity();
+        QList<double> distances(_vertices.count(), infinity);
+        QList<double> toEnd(_vertices.count(), infinity);
+        QList<int> previous(_vertices.count(), -1);
+        QList<bool> visited(_vertices.count(), false);
+        for (int i = 0; i < _vertices.count(); ++i) {
+            const QLineF fromStart(start, _vertices[i]);
+            const QLineF toGoal(_vertices[i], end);
+            if (_clear(fromStart)) {
+                distances[i] = fromStart.length();
+            }
+            if (_clear(toGoal)) {
+                toEnd[i] = toGoal.length();
+            }
+        }
+        double bestDistance = infinity;
+        int goal = -1;
+        for (int step = 0; step < _vertices.count(); ++step) {
+            int current = -1;
+            for (int i = 0; i < _vertices.count(); ++i) {
+                if (!visited[i] && (current < 0 || distances[i] < distances[current])) {
+                    current = i;
+                }
+            }
+            if (current < 0 || !std::isfinite(distances[current]) || distances[current] >= bestDistance) {
+                break;
+            }
+            visited[current] = true;
+            if (distances[current] + toEnd[current] < bestDistance) {
+                bestDistance = distances[current] + toEnd[current];
+                goal = current;
+            }
+            for (const auto& [next, cost] : _graph[current]) {
+                if (distances[current] + cost < distances[next]) {
+                    distances[next] = distances[current] + cost;
+                    previous[next] = current;
+                }
+            }
+        }
+        if (goal < 0) {
+            return {};
+        }
+        QList<QPointF> result{end};
+        for (int index = goal; index >= 0; index = previous[index]) {
+            result.prepend(_vertices[index]);
+        }
+        result.prepend(start);
+        return result;
+    }
+
+    void optimizeOrder(QList<SurveyCoverageSegment>& segments)
+    {
+        if (segments.count() < 4) {
+            return;
+        }
+        QList<int> order;
+        QList<int> sweeps;
+        int sweep = 0;
+        // Each order entry is a starting endpoint id; toggling its low bit reverses the segment.
+        for (int i = 0; i < segments.count(); ++i) {
+            order.append(i * 2);
+            if (i > 0) {
+                const QPointF previous = segments[i - 1].coverage.p2() - segments[i - 1].coverage.p1();
+                const QPointF current = segments[i].coverage.p2() - segments[i].coverage.p1();
+                if (std::abs(QPointF::dotProduct(previous, current)) < 0.5 * segments[i - 1].coverage.length() * segments[i].coverage.length()) {
+                    ++sweep;
+                }
+            }
+            sweeps.append(sweep);
+        }
+        const auto endpoint = [&segments](int index) { return index & 1 ? segments[index / 2].flight.p2() : segments[index / 2].flight.p1(); };
+        QHash<quint64, double> distances;
+        const auto distance = [this, &distances, &endpoint](int from, int to) {
+            const quint64 key = (quint64(qMin(from, to)) << 32) | quint64(qMax(from, to));
+            const auto cached = distances.constFind(key);
+            if (cached != distances.cend()) {
+                return cached.value();
+            }
+            const QList<QPointF> path = shortestPath(endpoint(from), endpoint(to));
+            double length = path.isEmpty() ? std::numeric_limits<double>::infinity() : 0;
+            for (int i = 1; i < path.count(); ++i) {
+                length += QLineF(path[i - 1], path[i]).length();
+            }
+            distances.insert(key, length);
+            return length;
+        };
+
+        // Reversing a section preserves its internal distances. Only the two new connectors need checking.
+        // Bound the search to keep fence edits responsive at the transect limit.
+        constexpr int MAX_PASSES = 4;
+        constexpr int SEARCH_WINDOW = 64;
+        for (int pass = 0; pass < MAX_PASSES; ++pass) {
+            bool improved = false;
+            // Keep the survey entry/exit fixed and do not mix the primary and refly sweeps.
+            for (int first = 1; first + 1 < order.count(); ++first) {
+                const int before = order[first - 1] ^ 1;
+                const int start = order[first];
+                const int lastCandidate = qMin(first + SEARCH_WINDOW, int(order.count()) - 2);
+                for (int last = first; last <= lastCandidate; ++last) {
+                    if (sweeps[order[last] / 2] != sweeps[start / 2]) {
+                        break;
+                    }
+                    const int end = order[last] ^ 1;
+                    const int after = order[last + 1];
+                    const double original = distance(before, start) + distance(end, after);
+                    const double lowerBound = QLineF(endpoint(before), endpoint(end)).length() + QLineF(endpoint(start), endpoint(after)).length();
+                    if (lowerBound + ROUTING_TOLERANCE >= original || distance(before, end) + distance(start, after) + ROUTING_TOLERANCE >= original) {
+                        continue;
+                    }
+                    std::reverse(order.begin() + first, order.begin() + last + 1);
+                    for (int i = first; i <= last; ++i) {
+                        order[i] ^= 1;
+                    }
+                    improved = true;
+                    break;
+                }
+            }
+            if (!improved) {
+                break;
+            }
+        }
+        QList<SurveyCoverageSegment> optimized;
+        for (int index : order) {
+            SurveyCoverageSegment segment = segments[index / 2];
+            if (index & 1) {
+                segment.coverage = QLineF(segment.coverage.p2(), segment.coverage.p1());
+                segment.flight = QLineF(segment.flight.p2(), segment.flight.p1());
+            }
+            optimized.append(segment);
+        }
+        segments = optimized;
+    }
+
+private:
+    static double _distanceToLine(const QPointF& point, const QLineF& line)
+    {
+        const QPointF direction = line.p2() - line.p1();
+        const double lengthSquared = QPointF::dotProduct(direction, direction);
+        const double t = lengthSquared > 0 ? std::clamp(QPointF::dotProduct(point - line.p1(), direction) / lengthSquared, 0.0, 1.0) : 0;
+        return QLineF(point, line.pointAt(t)).length();
+    }
+
+    bool _contains(const QPointF& point) const
+    {
+        if (_area.contains(point)) {
+            return true;
+        }
+        return std::any_of(_edges.cbegin(), _edges.cend(), [&point](const QLineF& edge) { return _distanceToLine(point, edge) < GEOMETRY_TOLERANCE; });
+    }
+
+    bool _clear(const QLineF& line) const
+    {
+        if (line.length() < GEOMETRY_TOLERANCE) {
+            return _contains(line.p1());
+        }
+        const QList<QLineF> parts = clip(line);
+        return parts.count() == 1 && QLineF(parts.first().p1(), line.p1()).length() < GEOMETRY_TOLERANCE && QLineF(parts.first().p2(), line.p2()).length() < GEOMETRY_TOLERANCE;
+    }
+
+    void _buildGraph()
+    {
+        _graph.resize(_vertices.count());
+        for (int i = 0; i < _vertices.count(); ++i) {
+            for (int j = i + 1; j < _vertices.count(); ++j) {
+                const QLineF line(_vertices[i], _vertices[j]);
+                if (_clear(line)) {
+                    _graph[i].append({j, line.length()});
+                    _graph[j].append({i, line.length()});
+                }
+            }
+        }
+        _graphBuilt = true;
+    }
+
+    QPainterPath _area;
+    QList<QLineF> _edges;
+    QList<QPointF> _vertices;
+    QList<QList<std::pair<int, double>>> _graph;
+    bool _graphBuilt = false;
+};
+
+}  // namespace
 
 QGC_LOGGING_CATEGORY(SurveyComplexItemLog, "Plan.SurveyComplexItem")
 
@@ -128,6 +435,13 @@ SurveyComplexItem::SurveyComplexItem(PlanMasterController* masterController, boo
 
     connect(&_surveyAreaPolygon, &QGCMapPolygon::isValidChanged, this, &SurveyComplexItem::_updateWizardMode);
     connect(&_surveyAreaPolygon, &QGCMapPolygon::traceModeChanged, this, &SurveyComplexItem::_updateWizardMode);
+
+    if (!flyView) {
+        GeoFenceController* fences = masterController->geoFenceController();
+        connect(fences->polygons(), &QmlObjectListModel::countChanged, this, &SurveyComplexItem::_updateObstacleConnections);
+        connect(fences->circles(), &QmlObjectListModel::countChanged, this, &SurveyComplexItem::_updateObstacleConnections);
+        _updateObstacleConnections();
+    }
 
     if (!kmlOrShpFile.isEmpty()) {
         _surveyAreaPolygon.loadKMLOrSHPFile(kmlOrShpFile);
@@ -477,10 +791,268 @@ bool SurveyComplexItem::_hasTurnaround(void) const
 
 void SurveyComplexItem::_rebuildTransectsPhase1(void)
 {
+    const QString previousError = _obstacleError;
+    _obstacleError.clear();
+    _obstacleAvoidanceActive = false;
+    _detourDistance = 0;
     _rebuildTransectsPhase1WorkerSinglePolygon(false /* refly */);
     if (_refly90DegreesFact.rawValue().toBool()) {
         _rebuildTransectsPhase1WorkerSinglePolygon(true /* refly */);
     }
+    _avoidObstacles();
+    if (previousError != _obstacleError) {
+        emit obstacleErrorChanged();
+        emit readyForSaveStateChanged();
+    }
+}
+
+bool SurveyComplexItem::_hasExclusionFences() const
+{
+    GeoFenceController* fences = _masterController->geoFenceController();
+    for (int i = 0; i < fences->polygons()->count(); ++i) {
+        const auto* polygon = fences->polygons()->value<QGCFencePolygon*>(i);
+        if (polygon && !polygon->inclusion()) {
+            return true;
+        }
+    }
+    for (int i = 0; i < fences->circles()->count(); ++i) {
+        const auto* circle = fences->circles()->value<QGCFenceCircle*>(i);
+        if (circle && !circle->inclusion()) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void SurveyComplexItem::_updateObstacleConnections()
+{
+    for (const QMetaObject::Connection& connection : _obstacleConnections) {
+        disconnect(connection);
+    }
+    _obstacleConnections.clear();
+    GeoFenceController* fences = _masterController->geoFenceController();
+    for (int i = 0; i < fences->polygons()->count(); ++i) {
+        auto* polygon = fences->polygons()->value<QGCFencePolygon*>(i);
+        if (polygon) {
+            _obstacleConnections.append(connect(polygon, &QGCMapPolygon::pathChanged, this, &SurveyComplexItem::_obstaclesChanged));
+            _obstacleConnections.append(connect(polygon, &QGCFencePolygon::inclusionChanged, this, &SurveyComplexItem::_obstaclesChanged));
+        }
+    }
+    for (int i = 0; i < fences->circles()->count(); ++i) {
+        auto* circle = fences->circles()->value<QGCFenceCircle*>(i);
+        if (circle) {
+            // As for a polygon, whose pathChanged waits for the end of a drag, the survey is routed again once the drag ends
+            const auto circleChanged = [this, circle]() {
+                if (!circle->dragging()) {
+                    _obstaclesChanged();
+                }
+            };
+            _obstacleConnections.append(connect(circle, &QGCMapCircle::centerChanged, this, circleChanged));
+            _obstacleConnections.append(connect(circle->radius(), &Fact::rawValueChanged, this, circleChanged));
+            _obstacleConnections.append(connect(circle, &QGCMapCircle::draggingChanged, this, circleChanged));
+            _obstacleConnections.append(connect(circle, &QGCFenceCircle::inclusionChanged, this, &SurveyComplexItem::_obstaclesChanged));
+        }
+    }
+    _obstaclesChanged();
+}
+
+void SurveyComplexItem::_obstaclesChanged()
+{
+    // Only a fence which reaches the survey changes its route: any other edit leaves a survey loaded from a plan as it
+    // was saved. A fence which no longer reaches the survey is a change too.
+    const QList<QPolygonF> obstaclesInReach = _obstaclesInReach();
+    const bool obstaclesChanged = obstaclesInReach != _obstaclesInReachSeen;
+    _obstaclesInReachSeen = obstaclesInReach;
+
+    // A loaded plan is flown as it was saved. Its fences load after its surveys.
+    if (_masterController->loadingFromFile()) {
+        return;
+    }
+    if (!_ignoreRecalc && obstaclesChanged) {
+        _rebuildTransects();
+        setDirty(true);
+    }
+}
+
+bool SurveyComplexItem::_obstacleAreas(QPainterPath& surveyArea, QPainterPath& flightArea, QPainterPath& obstacles) const
+{
+    if (_flyView || _surveyAreaPolygon.count() < 3 || !_hasExclusionFences()) {
+        return false;
+    }
+    const QGeoCoordinate origin = _surveyAreaPolygon.coordinateList().first();
+    QPolygonF surveyPolygon;
+    for (const QGeoCoordinate& coordinate : _surveyAreaPolygon.coordinateList()) {
+        surveyPolygon.append(surveyPoint(coordinate, origin));
+    }
+    surveyArea = polygonPath(surveyPolygon);
+    flightArea = offsetArea(surveyPolygon, qMax(0.0, _turnAroundDistance()));
+    obstacles = _exclusionAreas(origin);
+    return true;
+}
+
+QList<QPolygonF> SurveyComplexItem::_obstaclesInReach() const
+{
+    QPainterPath surveyArea;
+    QPainterPath flightArea;
+    QPainterPath obstacles;
+    if (!_obstacleAreas(surveyArea, flightArea, obstacles)) {
+        return {};
+    }
+    return obstacles.intersected(flightArea).toSubpathPolygons();
+}
+
+QPainterPath SurveyComplexItem::_exclusionAreas(const QGeoCoordinate& origin) const
+{
+    QPainterPath obstacles;
+    GeoFenceController* fences = _masterController->geoFenceController();
+    for (int i = 0; i < fences->polygons()->count(); ++i) {
+        const auto* fence = fences->polygons()->value<QGCFencePolygon*>(i);
+        if (!fence || fence->inclusion() || !fence->isValid()) {
+            continue;
+        }
+        QPolygonF polygon;
+        for (const QGeoCoordinate& coordinate : fence->coordinateList()) {
+            polygon.append(surveyPoint(coordinate, origin));
+        }
+        obstacles = obstacles.united(offsetArea(polygon, OBSTACLE_CLEARANCE + ROUTING_TOLERANCE));
+    }
+    for (int i = 0; i < fences->circles()->count(); ++i) {
+        auto* fence = fences->circles()->value<QGCFenceCircle*>(i);
+        if (!fence || fence->inclusion() || !fence->center().isValid()) {
+            continue;
+        }
+        const double radius = fence->radius()->rawValue().toDouble();
+        if (!std::isfinite(radius) || radius <= 0) {
+            continue;
+        }
+        // A circumscribed polygon keeps every chord outside the circular fence and clearance.
+        constexpr int CIRCLE_SIDES = 8;
+        const double expandedRadius = (radius + OBSTACLE_CLEARANCE + ROUTING_TOLERANCE) / std::cos(M_PI / CIRCLE_SIDES);
+        const double rotation = M_PI / CIRCLE_SIDES - _gridAngleFact.rawValue().toDouble() * M_PI / 180;
+        const QPointF center = surveyPoint(fence->center(), origin);
+        QPolygonF polygon;
+        for (int vertex = 0; vertex < CIRCLE_SIDES; ++vertex) {
+            const double angle = rotation + 2 * M_PI * vertex / CIRCLE_SIDES;
+            polygon.append(center + QPointF(std::cos(angle), std::sin(angle)) * expandedRadius);
+        }
+        obstacles = obstacles.united(polygonPath(polygon));
+    }
+    return obstacles;
+}
+
+void SurveyComplexItem::_avoidObstacles()
+{
+    QPainterPath surveyArea;
+    QPainterPath flightArea;
+    QPainterPath obstacles;
+    if (!_obstacleAreas(surveyArea, flightArea, obstacles)) {
+        _obstaclesInReachSeen.clear();
+        return;
+    }
+    _obstaclesInReachSeen = obstacles.intersected(flightArea).toSubpathPolygons();
+    if (_transects.isEmpty() || _obstaclesInReachSeen.isEmpty()) {
+        return;
+    }
+    const QGeoCoordinate origin = _surveyAreaPolygon.coordinateList().first();
+    const auto toLocal = [&origin](const QGeoCoordinate& coordinate) { return surveyPoint(coordinate, origin); };
+    const auto toGeo = [&origin](const QPointF& point) {
+        QGeoCoordinate coordinate;
+        QGCGeo::convertNedToGeo(point.y(), point.x(), 0, origin, coordinate);
+        return coordinate;
+    };
+    const double turnaround = qMax(0.0, _turnAroundDistance());
+    _obstacleAvoidanceActive = true;
+    SurveyPathPlanner coveragePlanner(surveyArea.subtracted(obstacles));
+    SurveyPathPlanner routingPlanner(flightArea.subtracted(obstacles));
+
+    QList<SurveyCoverageSegment> segments;
+    for (const QList<CoordInfo_t>& transect : _transects) {
+        const auto entry = std::find_if(transect.cbegin(), transect.cend(), [](const CoordInfo_t& point) { return point.coordType == CoordTypeSurveyEntry; });
+        const auto exit = std::find_if(transect.cbegin(), transect.cend(), [](const CoordInfo_t& point) { return point.coordType == CoordTypeSurveyExit; });
+        if (entry == transect.cend() || exit == transect.cend()) {
+            continue;
+        }
+        for (const QLineF& clipped : coveragePlanner.clip(QLineF(toLocal(entry->coord), toLocal(exit->coord)))) {
+            QLineF coverage = clipped;
+            QLineF flight = clipped;
+            if (turnaround > 0) {
+                // A turnaround is flown at its full length. Where a fence leaves less room than that beyond the end
+                // of the transect, the transect ends earlier instead.
+                const QPointF direction = (clipped.p2() - clipped.p1()) / clipped.length();
+                const QPointF extension = direction * turnaround;
+                double roomBefore = 0;
+                const QList<QLineF> before = routingPlanner.clip(QLineF(clipped.p1() - extension, clipped.p1()));
+                if (!before.isEmpty() && QLineF(before.last().p2(), clipped.p1()).length() < GEOMETRY_TOLERANCE) {
+                    roomBefore = qMin(before.last().length(), turnaround);
+                }
+                double roomAfter = 0;
+                const QList<QLineF> after = routingPlanner.clip(QLineF(clipped.p2(), clipped.p2() + extension));
+                if (!after.isEmpty() && QLineF(after.first().p1(), clipped.p2()).length() < GEOMETRY_TOLERANCE) {
+                    roomAfter = qMin(after.first().length(), turnaround);
+                }
+                if (clipped.length() - (turnaround - roomBefore) - (turnaround - roomAfter) < GEOMETRY_TOLERANCE) {
+                    continue;
+                }
+                flight.setP1(clipped.p1() - direction * roomBefore);
+                coverage.setP1(flight.p1() + extension);
+                flight.setP2(clipped.p2() + direction * roomAfter);
+                coverage.setP2(flight.p2() - extension);
+            }
+            segments.append({coverage, flight});
+            if (segments.count() > maxTransectCount) {
+                _obstacleError = tr("Exclusion fences create too many survey segments. Increase the transect spacing.");
+                _transects.clear();
+                return;
+            }
+        }
+    }
+    if (!_flyAlternateTransectsFact.rawValue().toBool()) {
+        routingPlanner.optimizeOrder(segments);
+    }
+    QList<QList<CoordInfo_t>> planned;
+    QPointF current;
+    for (const SurveyCoverageSegment& segment : segments) {
+        if (!planned.isEmpty()) {
+            const QList<QPointF> path = routingPlanner.shortestPath(current, segment.flight.p1());
+            if (path.isEmpty()) {
+                _obstacleError = tr("No safe path connects the survey transects around the exclusion fences.");
+                _transects.clear();
+                return;
+            }
+            for (int i = 1; i + 1 < path.count(); ++i) {
+                planned.last().append({toGeo(path[i]), CoordTypeInterior});
+            }
+            // The camera is off around a fence, see TransectStyleComplexItem::_buildAndAppendMissionItems
+            for (int i = 1; path.count() > 2 && i < path.count(); ++i) {
+                _detourDistance += QLineF(path[i - 1], path[i]).length();
+            }
+        }
+        QList<CoordInfo_t> transect;
+        if (turnaround > 0) {
+            transect.append({toGeo(segment.flight.p1()), CoordTypeTurnaround});
+        }
+        const QGeoCoordinate entry = toGeo(segment.coverage.p1());
+        const QGeoCoordinate exit = toGeo(segment.coverage.p2());
+        transect.append({entry, CoordTypeSurveyEntry});
+        if (triggerCamera() && hoverAndCaptureEnabled()) {
+            const double length = entry.distanceTo(exit);
+            const double azimuth = entry.azimuthTo(exit);
+            const int hoverPoints = static_cast<int>(std::ceil(length / triggerDistance())) - 1;
+            for (int i = 1; i <= hoverPoints; ++i) {
+                transect.append({entry.atDistanceAndAzimuth(i * triggerDistance(), azimuth), CoordTypeInteriorHoverTrigger});
+            }
+        }
+        transect.append({exit, CoordTypeSurveyExit});
+        if (turnaround > 0) {
+            transect.append({toGeo(segment.flight.p2()), CoordTypeTurnaround});
+        }
+        planned.append(transect);
+        current = segment.flight.p2();
+    }
+    if (planned.isEmpty()) {
+        _obstacleError = tr("The exclusion fences leave no survey area to fly.");
+    }
+    _transects = planned;
 }
 
 void SurveyComplexItem::_rebuildTransectsPhase1WorkerSinglePolygon(bool refly)
@@ -763,7 +1335,7 @@ void SurveyComplexItem::_recalcCameraShots(void)
         _cameraShots = 0;
     } else {
         if (_cameraTriggerInTurnAroundFact.rawValue().toBool()) {
-            _cameraShots = qCeil(_complexDistance / triggerDistance);
+            _cameraShots = qCeil(qMax(0.0, _complexDistance - _detourDistance) / triggerDistance);
         } else {
             _cameraShots = 0;
 
@@ -832,6 +1404,9 @@ bool SurveyComplexItem::_isHoverImageCoord(const CoordInfo_t& coordInfo)
 
 SurveyComplexItem::ReadyForSaveState SurveyComplexItem::readyForSaveState(void) const
 {
+    if (!_obstacleError.isEmpty()) {
+        return NotReadyForSaveData;
+    }
     return TransectStyleComplexItem::readyForSaveState();
 }
 

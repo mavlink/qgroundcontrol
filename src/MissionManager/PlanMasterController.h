@@ -99,6 +99,8 @@ public:
     bool syncInProgress(void) const;
     bool initialPlanLoadPending(void) const { return _loadSequence == SyncSequence::InitialPlanLoad; }
     bool dirtyForSave(void) const { return _dirtyForSave; }
+    /// true: A plan file is being loaded, so plan items are restoring saved state and not being edited
+    bool loadingFromFile(void) const { return _loadingFromFile; }
     bool hasUnsavedChanges(void) const { return _dirtyForSave || _elementControllersDirty(); }
     bool dirtyForUpload(void) const { return _dirtyForUpload; }
     QString fileExtension(void) const;

@@ -109,8 +109,11 @@ private slots:
     void _testVehicleChoiceMatchesWholePlan();
     void _testComplexItemEditorFitsInspector();
     void _testTemplateKeepsHomeAndPlacesTakeoff();
+    void _testSurveyEditorShowsExclusionFenceError();
+    void _testSurveyRoutedAroundExclusionFenceDrawsOnTheMap();
     void _testOpenedPlanShowsMissionTab();
     void _testOpenedPlanFitsTheFreeMapArea();
+    void _testOpenedPlanDrawsSurveyRoutedAroundExclusionFence();
     void _testConnectedVehicleFixesVehicleChoiceAndEnablesVehicleActions();
     void _testVehicleConnectionKeepsPlanUntilDownload();
     void _testFenceTabAddsSelectsAndEditsFences();
