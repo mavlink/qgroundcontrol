@@ -27,7 +27,7 @@ void FlyViewCameraCaptureUITest::_testTimelapseShutterStopsCapture()
                         };
                         MavlinkCameraControlInterface* camera = nullptr;
                         QVERIFY_TRUE_WAIT((camera = findCamera()) != nullptr, TestTimeout::longMs());
-                        QVERIFY(camera->capturesPhotos());
+                        QVERIFY(camera->canTakePhoto());
                         QVERIFY_TRUE_WAIT(camera->capturePhotosState() == MavlinkCameraControlInterface::CapturePhotosStateIdle, TestTimeout::longMs());
 
                         cameraManager->setCurrentCamera(cameraManager->cameras()->indexOf(camera));

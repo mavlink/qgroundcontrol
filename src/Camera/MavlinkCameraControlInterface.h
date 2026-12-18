@@ -45,6 +45,8 @@ class MavlinkCameraControlInterface : public FactGroup
     Q_PROPERTY(bool                hasZoom               READ hasZoom                                         NOTIFY infoChanged)
     Q_PROPERTY(bool                hasFocus              READ hasFocus                                        NOTIFY infoChanged)
     Q_PROPERTY(bool                hasVideoStream        READ hasVideoStream                                  NOTIFY infoChanged)
+    Q_PROPERTY(bool                hasImageCapture       READ hasImageCapture                                 NOTIFY infoChanged)
+    Q_PROPERTY(bool                hasVideoCapture       READ hasVideoCapture                                 NOTIFY infoChanged)
     Q_PROPERTY(bool                hasTracking           READ hasTracking                                     NOTIFY infoChanged)
     Q_PROPERTY(bool                supportsTrackingPoint READ supportsTrackingPoint                           NOTIFY infoChanged)
     Q_PROPERTY(bool                supportsTrackingRect  READ supportsTrackingRect                            NOTIFY infoChanged)
@@ -82,11 +84,10 @@ class MavlinkCameraControlInterface : public FactGroup
     Q_PROPERTY(QRectF              trackingImageRect     READ trackingImageRect                               NOTIFY trackingImageRectChanged)
     Q_PROPERTY(QPointF             trackingImagePoint    READ trackingImagePoint                              NOTIFY trackingImagePointChanged)
     Q_PROPERTY(qreal               trackingImageRadius   READ trackingImageRadius                             NOTIFY trackingImageRadiusChanged)
-    // These properties are used to determine what controls to show in the UI and are based on both the camera
-    // capabilities as well as the video manager status. They are not necessarily directly related to the MAVLink camera
-    // capabilities.
-    Q_PROPERTY(bool                capturesVideo         READ capturesVideo                                   NOTIFY infoChanged)
-    Q_PROPERTY(bool                capturesPhotos        READ capturesPhotos                                  NOTIFY infoChanged)
+    // Whether QGC can take a photo or record video by any means: the camera itself, or a frame grab or local
+    // recording from the video stream. For the camera's own capability see hasImageCapture and hasVideoCapture.
+    Q_PROPERTY(bool                canRecordVideo        READ canRecordVideo                                  NOTIFY infoChanged)
+    Q_PROPERTY(bool                canTakePhoto          READ canTakePhoto                                    NOTIFY infoChanged)
     // These are "virtual" states which take into account both the mavlink camera capabilities as well as the gstreamer
     // ability to locally record video as well as to do a photo grab from the video stream. These are what the UI should
     // use to determine what options to present to the user and are updated based on both the camera info as well as the
@@ -181,8 +182,8 @@ public:
     virtual qreal focalLength() const = 0;
     virtual QSizeF sensorSize() const = 0;
     virtual QSize resolution() const = 0;
-    virtual bool capturesVideo() const = 0;
-    virtual bool capturesPhotos() const = 0;
+    virtual bool canRecordVideo() const = 0;
+    virtual bool canTakePhoto() const = 0;
     virtual bool hasModes() const = 0;
     virtual bool hasZoom() const = 0;
     virtual bool hasFocus() const = 0;
@@ -190,6 +191,8 @@ public:
     virtual bool supportsTrackingPoint() const = 0;
     virtual bool supportsTrackingRect() const = 0;
     virtual bool hasVideoStream() const = 0;
+    virtual bool hasImageCapture() const = 0;
+    virtual bool hasVideoCapture() const = 0;
     virtual bool photosInVideoMode() const = 0;
     virtual bool videoInPhotoMode() const = 0;
     virtual CaptureVideoState captureVideoState() const = 0;
