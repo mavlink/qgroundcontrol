@@ -15,4 +15,5 @@ enum class BetaflightCustomMode : uint32_t
     Guided,
     Takeoff,
     Land,
+    Hold,
 };

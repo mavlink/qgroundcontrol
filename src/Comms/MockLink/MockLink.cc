@@ -93,6 +93,7 @@ QList<MockLink::FlightMode_t> MockLink::_betaflightAvailableFlightModes = {
     { "Guided",     MAV_STANDARD_MODE_NON_STANDARD,     8,          true,       false },
     { "Takeoff",    MAV_STANDARD_MODE_TAKEOFF,          9,          false,      false },
     { "Land",       MAV_STANDARD_MODE_LAND,             10,         true,       false },
+    { "Hold",       MAV_STANDARD_MODE_NON_STANDARD,     11,         true,       false },
 };
 // clang-format on
 
