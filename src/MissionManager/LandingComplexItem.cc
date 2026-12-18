@@ -11,6 +11,7 @@
 #include "PlanMasterController.h"
 #include "QGCApplication.h"
 #include "QGCLoggingCategory.h"
+#include "QGCMath.h"
 #include "SimpleMissionItem.h"
 #include "TakeoffMissionItem.h"
 #include "Vehicle.h"
@@ -357,7 +358,7 @@ MissionItem* LandingComplexItem::_createDoLandStartItem(int seqNum, QObject* par
     // This allows skipping the coordinates for firmware that doesn't require
     // them, keeping the flight plan simpler. The expression can be expanded to
     // include any additional firmware versions where this is the case.
-    bool firmwareRequiresDoLandStartCoords = !(_masterController->managerVehicle()->apmFirmware() && (_masterController->managerVehicle()->versionCompare(4, 2, 0)));
+    bool firmwareRequiresDoLandStartCoords = !(_masterController->managerVehicle()->apmFirmware() && (_masterController->managerVehicle()->versionCompare(4, 2, 0) >= 0));
 
     if (firmwareAllowsDoLandStartCoords && firmwareRequiresDoLandStartCoords) {
         doLandStartItem->setFrame(_altitudesAreRelative ? MAV_FRAME_GLOBAL_RELATIVE_ALT : MAV_FRAME_GLOBAL);
@@ -535,8 +536,19 @@ bool LandingComplexItem::_scanForItem(QmlObjectListModel* visualItems, int& star
     }
     MissionItem& missionItemDoLandStart = item->missionItem();
     if (missionItemDoLandStart.command() != MAV_CMD_DO_LAND_START || missionItemDoLandStart.param1() != 0 || missionItemDoLandStart.param2() != 0 ||
-        missionItemDoLandStart.param3() != 0 || missionItemDoLandStart.param4() != 0 || missionItemDoLandStart.param5() != 0 || missionItemDoLandStart.param6() != 0 ||
-        missionItemDoLandStart.param7() != 0) {
+        missionItemDoLandStart.param3() != 0 || missionItemDoLandStart.param4() != 0) {
+        return false;
+    }
+
+    // Accept DO_LAND_START when params 5-7 are zero or match the final approach coordinate and altitude (written for ArduPilot < 4.2).
+    // Distinct selection coordinates from another GCS are left as simple items so re-export does not overwrite them.
+    const bool doLandStartIsZero = missionItemDoLandStart.param5() == 0 && missionItemDoLandStart.param6() == 0 && missionItemDoLandStart.param7() == 0;
+    const bool doLandStartMatchesFinalApproach = missionItemDoLandStart.frame() == landPointFrame && qIsFinite(missionItemDoLandStart.param5()) &&
+        qIsFinite(missionItemDoLandStart.param6()) && qIsFinite(missionItemDoLandStart.param7()) &&
+        QGC::fuzzyCompare(missionItemDoLandStart.param5(), missionItemFinalApproach.param5()) &&
+        QGC::fuzzyCompare(missionItemDoLandStart.param6(), missionItemFinalApproach.param6()) &&
+        QGC::fuzzyCompare(missionItemDoLandStart.param7(), missionItemFinalApproach.param7());
+    if (!doLandStartIsZero && !doLandStartMatchesFinalApproach) {
         return false;
     }
 

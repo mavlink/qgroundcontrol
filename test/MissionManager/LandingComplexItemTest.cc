@@ -1,14 +1,18 @@
 #include "LandingComplexItemTest.h"
 
+#include "AppSettings.h"
 #include "CameraSection.h"
 #include "CameraSectionTest.h"
 #include "Fixtures/TestFixtures.h"
 #include "JsonParsing.h"
 #include "MultiSignalSpy.h"
 #include "PlanMasterController.h"
+#include "QGCMAVLink.h"
 #include "QGCMath.h"
 #include "QmlObjectListModel.h"
+#include "SettingsManager.h"
 #include "SimpleMissionItem.h"
+#include "Vehicle.h"
 
 using namespace TestFixtures;
 
@@ -284,6 +288,150 @@ void LandingComplexItemTest::_testScanForItems()
     }
 }
 
+void LandingComplexItemTest::_testDoLandStartCoordinates_data()
+{
+    QTest::addColumn<int>("firmwareType");
+    QTest::addColumn<int>("majorVersion");
+    QTest::addColumn<int>("minorVersion");
+    QTest::addColumn<int>("patchVersion");
+    QTest::addColumn<bool>("expectCoordinates");
+
+    constexpr int apm = MAV_AUTOPILOT_ARDUPILOTMEGA;
+    constexpr int notSet = Vehicle::versionNotSetValue;
+    QTest::newRow("ArduPilot 4.1.5") << apm << 4 << 1 << 5 << true;
+    QTest::newRow("ArduPilot 4.2.0") << apm << 4 << 2 << 0 << false;
+    QTest::newRow("ArduPilot 4.5.7") << apm << 4 << 5 << 7 << false;
+    // Offline planning does not know the version
+    QTest::newRow("ArduPilot version not set") << apm << notSet << notSet << notSet << true;
+    // PX4 metadata says DO_LAND_START has no coordinate
+    QTest::newRow("PX4") << static_cast<int>(MAV_AUTOPILOT_PX4) << 1 << 15 << 0 << false;
+}
+
+void LandingComplexItemTest::_testDoLandStartCoordinates()
+{
+    QFETCH(int, firmwareType);
+    QFETCH(int, majorVersion);
+    QFETCH(int, minorVersion);
+    QFETCH(int, patchVersion);
+    QFETCH(bool, expectCoordinates);
+
+    _setOfflineFirmware(static_cast<MAV_AUTOPILOT>(firmwareType), majorVersion, minorVersion, patchVersion);
+
+    const std::unique_ptr<MissionItem> doLandStart(_item->_createDoLandStartItem(0 /* seqNum */, nullptr /* parent */));
+    QCOMPARE(doLandStart->command(), MAV_CMD_DO_LAND_START);
+    if (expectCoordinates) {
+        QCOMPARE(doLandStart->frame(), _item->altitudesAreRelative() ? MAV_FRAME_GLOBAL_RELATIVE_ALT : MAV_FRAME_GLOBAL);
+        QVERIFY(fuzzyCompareLatLon(QGeoCoordinate(doLandStart->param5(), doLandStart->param6()), _item->finalApproachCoordinate()));
+        QCOMPARE(doLandStart->param7(), _item->finalApproachAltitude()->rawValue().toDouble());
+    } else {
+        QCOMPARE(doLandStart->frame(), MAV_FRAME_MISSION);
+        QCOMPARE(doLandStart->param5(), 0.0);
+        QCOMPARE(doLandStart->param6(), 0.0);
+        QCOMPARE(doLandStart->param7(), 0.0);
+    }
+}
+
+void LandingComplexItemTest::_testScanForItemsAcceptsDoLandStartCoordinates_data()
+{
+    QTest::addColumn<int>("majorVersion");
+    QTest::addColumn<int>("minorVersion");
+    QTest::addColumn<int>("patchVersion");
+    QTest::addColumn<bool>("expectCoordinates");
+
+    QTest::newRow("ArduPilot 4.1 matching final approach coordinate") << 4 << 1 << 5 << true;
+    QTest::newRow("ArduPilot 4.5 zero coordinate") << 4 << 5 << 7 << false;
+}
+
+void LandingComplexItemTest::_testScanForItemsAcceptsDoLandStartCoordinates()
+{
+    QFETCH(int, majorVersion);
+    QFETCH(int, minorVersion);
+    QFETCH(int, patchVersion);
+    QFETCH(bool, expectCoordinates);
+
+    _setOfflineFirmware(MAV_AUTOPILOT_ARDUPILOTMEGA, majorVersion, minorVersion, patchVersion);
+    QList<MissionItem*> rgMissionItems;
+    _item->appendMissionItems(rgMissionItems, this);
+    MissionItem* doLandStart = rgMissionItems.first();
+    QCOMPARE(doLandStart->command(), MAV_CMD_DO_LAND_START);
+    if (expectCoordinates) {
+        QVERIFY(doLandStart->param5() != 0.0 && doLandStart->param6() != 0.0 && doLandStart->param7() != 0.0);
+    } else {
+        QCOMPARE(doLandStart->param5(), 0.0);
+        QCOMPARE(doLandStart->param6(), 0.0);
+        QCOMPARE(doLandStart->param7(), 0.0);
+    }
+
+    QmlObjectListModel* visualItems = _createVisualItems(rgMissionItems);
+    QVERIFY(
+        LandingComplexItem::_scanForItems(visualItems, false /* flyView */, planController(), &SimpleLandingComplexItem::_isValidLandItem, &SimpleLandingComplexItem::_createItem));
+    QCOMPARE(visualItems->count(), 1);
+    SimpleLandingComplexItem* scannedItem = visualItems->value<SimpleLandingComplexItem*>(0);
+    _validateItem(scannedItem, _item);
+
+    // Re-export the scanned pattern and confirm DO_LAND_START coordinates round-trip intact
+    QList<MissionItem*> reexportedItems;
+    scannedItem->appendMissionItems(reexportedItems, this);
+    QCOMPARE(reexportedItems.count(), rgMissionItems.count());
+    const MissionItem* reexportedDoLandStart = reexportedItems.first();
+    QCOMPARE(reexportedDoLandStart->command(), MAV_CMD_DO_LAND_START);
+    QCOMPARE(reexportedDoLandStart->frame(), doLandStart->frame());
+    QVERIFY(fuzzyCompareLatLon(QGeoCoordinate(reexportedDoLandStart->param5(), reexportedDoLandStart->param6()), QGeoCoordinate(doLandStart->param5(), doLandStart->param6())));
+    QCOMPARE(reexportedDoLandStart->param7(), doLandStart->param7());
+    visualItems->deleteLater();
+}
+
+void LandingComplexItemTest::_testScanForItemsPreservesDistinctDoLandStartCoordinates_data()
+{
+    QTest::addColumn<QString>("mismatchKind");
+
+    QTest::newRow("distinct selection lat/lon") << QStringLiteral("latlon");
+    QTest::newRow("different altitude") << QStringLiteral("alt");
+    QTest::newRow("different frame") << QStringLiteral("frame");
+    QTest::newRow("NaN latitude") << QStringLiteral("nan");
+}
+
+void LandingComplexItemTest::_testScanForItemsPreservesDistinctDoLandStartCoordinates()
+{
+    QFETCH(QString, mismatchKind);
+
+    _setOfflineFirmware(MAV_AUTOPILOT_ARDUPILOTMEGA, 4, 1, 5);
+    QList<MissionItem*> rgMissionItems;
+    _item->appendMissionItems(rgMissionItems, this);
+    MissionItem* doLandStart = rgMissionItems.first();
+    QCOMPARE(doLandStart->command(), MAV_CMD_DO_LAND_START);
+
+    if (mismatchKind == QStringLiteral("latlon")) {
+        const QGeoCoordinate selection = _item->landingCoordinate().atDistanceAndAzimuth(1000, 90);
+        doLandStart->setParam5(selection.latitude());
+        doLandStart->setParam6(selection.longitude());
+    } else if (mismatchKind == QStringLiteral("alt")) {
+        doLandStart->setParam7(doLandStart->param7() + 50.0);
+    } else if (mismatchKind == QStringLiteral("frame")) {
+        doLandStart->setFrame(doLandStart->frame() == MAV_FRAME_GLOBAL ? MAV_FRAME_GLOBAL_RELATIVE_ALT : MAV_FRAME_GLOBAL);
+    } else {
+        doLandStart->setParam5(qQNaN());
+    }
+
+    QmlObjectListModel* visualItems = _createVisualItems(rgMissionItems);
+    QVERIFY(!LandingComplexItem::_scanForItems(
+        visualItems, false /* flyView */, planController(), &SimpleLandingComplexItem::_isValidLandItem, &SimpleLandingComplexItem::_createItem));
+    QCOMPARE(visualItems->count(), rgMissionItems.count());
+
+    // Original DO_LAND_START item must remain untouched as a simple item
+    const MissionItem& preserved = visualItems->value<SimpleMissionItem*>(0)->missionItem();
+    QCOMPARE(preserved.command(), MAV_CMD_DO_LAND_START);
+    QCOMPARE(preserved.frame(), doLandStart->frame());
+    if (mismatchKind == QStringLiteral("nan")) {
+        QVERIFY(qIsNaN(preserved.param5()));
+    } else {
+        QCOMPARE(preserved.param5(), doLandStart->param5());
+    }
+    QCOMPARE(preserved.param6(), doLandStart->param6());
+    QCOMPARE(preserved.param7(), doLandStart->param7());
+    visualItems->deleteLater();
+}
+
 void LandingComplexItemTest::_testSaveLoad()
 {
     QString errorString;
@@ -354,6 +502,23 @@ void LandingComplexItemTest::_validateItem(LandingComplexItem* actualItem, Landi
         QCOMPARE(actualItem->loiterRadius()->rawValue().toInt(), expectedItem->loiterRadius()->rawValue().toInt());
         QCOMPARE(actualItem->loiterClockwise()->rawValue().toBool(), expectedItem->loiterClockwise()->rawValue().toBool());
     }
+}
+
+void LandingComplexItemTest::_setOfflineFirmware(MAV_AUTOPILOT firmwareType, int majorVersion, int minorVersion, int patchVersion)
+{
+    SettingsManager::instance()->appSettings()->offlineEditingFirmwareClass()->setRawValue(QGCMAVLink::firmwareClass(firmwareType));
+    planController()->managerVehicle()->setFirmwareVersion(majorVersion, minorVersion, patchVersion);
+}
+
+QmlObjectListModel* LandingComplexItemTest::_createVisualItems(const QList<MissionItem*>& missionItems)
+{
+    QmlObjectListModel* visualItems = new QmlObjectListModel(this);
+    for (const MissionItem* missionItem : missionItems) {
+        SimpleMissionItem* simpleItem = new SimpleMissionItem(planController(), false /* flyView */, false /* forLoad */);
+        simpleItem->missionItem() = *missionItem;
+        visualItems->append(simpleItem);
+    }
+    return visualItems;
 }
 
 SimpleLandingComplexItem::SimpleLandingComplexItem(PlanMasterController* masterController, bool flyView)
