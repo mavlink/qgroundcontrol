@@ -13,6 +13,7 @@ private slots:
     void _setRawValueDouble_test();
     void _setRawValueString_test();
     void _setCookedValueWithTranslator_test();
+    void _areaUnitsHectaresRoundTrip_test();
     void _rawToCooked_test();
     void _appSettingsUnitsChanged_test();
     void _validateValid_test();

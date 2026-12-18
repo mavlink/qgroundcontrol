@@ -117,6 +117,27 @@ void FactTest::_setCookedValueWithTranslator_test()
     QCOMPARE_FUZZY(fact.cookedValue().toDouble(), 180.0, 1e-5);
 }
 
+void FactTest::_areaUnitsHectaresRoundTrip_test()
+{
+    Fact* const areaUnitsFact = SettingsManager::instance()->unitsSettings()->areaUnits();
+    const QVariant savedUnits = areaUnitsFact->rawValue();
+    const auto restoreUnits = qScopeGuard([areaUnitsFact, savedUnits] { areaUnitsFact->setRawValue(savedUnits); });
+    areaUnitsFact->setRawValue(UnitsSettings::AreaUnitsHectares);
+
+    constexpr double squareMeters = 25000.0;
+    const double hectares = FactMetaData::squareMetersToAppSettingsAreaUnits(squareMeters).toDouble();
+    QCOMPARE_FUZZY(hectares, 2.5, 1e-9);
+    QCOMPARE_FUZZY(FactMetaData::appSettingsAreaUnitsToSquareMeters(hectares).toDouble(), squareMeters, 1e-9);
+
+    Fact fact(0, "Area", FactMetaData::valueTypeDouble);
+    fact.metaData()->setRawUnits("m^2");
+    fact.setRawValue(squareMeters);
+    QCOMPARE_FUZZY(fact.cookedValue().toDouble(), hectares, 1e-9);
+
+    fact.setCookedValue(fact.cookedValue());
+    QCOMPARE_FUZZY(fact.rawValue().toDouble(), squareMeters, 1e-9);
+}
+
 void FactTest::_rawToCooked_test()
 {
     // Converts an arbitrary raw value through the fact's own translator
