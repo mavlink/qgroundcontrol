@@ -29,6 +29,8 @@ public:
     Q_PROPERTY(bool           interactive       READ interactive       WRITE setInteractive       NOTIFY interactiveChanged)
     Q_PROPERTY(bool           showRotation      READ showRotation      WRITE setShowRotation      NOTIFY showRotationChanged)
     Q_PROPERTY(bool           clockwiseRotation READ clockwiseRotation WRITE setClockwiseRotation NOTIFY clockwiseRotationChanged)
+    /// true: The circle is being dragged on the map. Work which follows the circle can wait until the drag ends.
+    Q_PROPERTY(bool           dragging          READ dragging          WRITE setDragging          NOTIFY draggingChanged)
     // clang-format on
 
     /// Saves the polygon to the json object.
@@ -49,12 +51,14 @@ public:
     bool interactive(void) const { return _interactive; }
     bool showRotation(void) const { return _showRotation; }
     bool clockwiseRotation(void) const { return _clockwiseRotation; }
+    bool dragging(void) const { return _dragging; }
 
     void setDirty(bool dirty);
     void setCenter(QGeoCoordinate newCenter);
     void setInteractive(bool interactive);
     void setShowRotation(bool showRotation);
     void setClockwiseRotation(bool clockwiseRotation);
+    void setDragging(bool dragging);
 
     static constexpr const char* jsonCircleKey = "circle";
 
@@ -64,6 +68,7 @@ signals:
     void interactiveChanged(bool interactive);
     void showRotationChanged(bool showRotation);
     void clockwiseRotationChanged(bool clockwiseRotation);
+    void draggingChanged(bool dragging);
 
 private slots:
     void _setDirty(void);
@@ -77,6 +82,7 @@ private:
     bool _interactive;
     bool _showRotation;
     bool _clockwiseRotation;
+    bool _dragging = false;
 
     QMap<QString, FactMetaData*> _nameToMetaDataMap;
 

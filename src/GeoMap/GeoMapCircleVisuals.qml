@@ -115,6 +115,8 @@ Item {
         showGroundDrop: true
         // Keep the circle's altitude: the drag only moves it horizontally
         onClicked: root.clicked()
+        onDragStarted: root.mapCircle.dragging = true
+        onDragFinished: root.mapCircle.dragging = false
         onDragged: (coordinate) => root.mapCircle.center = QtPositioning.coordinate(coordinate.latitude, coordinate.longitude, root._center.altitude)
     }
 
@@ -130,9 +132,18 @@ Item {
         labelText: QGroundControl.unitsConversion.metersToAppSettingsHorizontalDistanceUnits(root._radius).toFixed(0) + " "
                    + QGroundControl.unitsConversion.appSettingsHorizontalDistanceUnitsString
         onClicked: root.clicked()
+        onDragStarted: root.mapCircle.dragging = true
+        onDragFinished: root.mapCircle.dragging = false
         onDragged: (coordinate) => {
             root.mapCircle.radius.rawValue = root.radiusForHandlePosition ? root.radiusForHandlePosition(coordinate)
                                                                           : root._center.distanceTo(coordinate)
+        }
+    }
+
+    // A handle destroyed mid-drag never reports the end of the drag
+    Component.onDestruction: {
+        if (mapCircle) {
+            mapCircle.dragging = false
         }
     }
 }

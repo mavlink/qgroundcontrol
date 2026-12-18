@@ -5,10 +5,12 @@
 #include "QmlUITestBase.h"
 
 class CorridorScanComplexItem;
+class QGeoCoordinate;
 class MissionController;
 class PlanMasterController;
 class QQuickItem;
 class StructureScanComplexItem;
+class SurveyComplexItem;
 class TransectStyleComplexItem;
 class VisualMissionItem;
 
@@ -106,8 +108,12 @@ private slots:
     void _testVehicleClassComboChangesToolStrip();
     void _testVehicleChoiceMatchesWholePlan();
     void _testComplexItemEditorFitsInspector();
+    void _testTemplateKeepsHomeAndPlacesTakeoff();
+    void _testSurveyEditorShowsExclusionFenceError();
+    void _testSurveyRoutedAroundExclusionFenceDrawsOnTheMap();
     void _testOpenedPlanShowsMissionTab();
     void _testOpenedPlanFitsTheFreeMapArea();
+    void _testOpenedPlanDrawsSurveyRoutedAroundExclusionFence();
     void _testConnectedVehicleFixesVehicleChoiceAndEnablesVehicleActions();
     void _testVehicleConnectionKeepsPlanUntilDownload();
     void _testFenceTabAddsSelectsAndEditsFences();
@@ -132,6 +138,13 @@ private:
 
     /// Map click on the Plan tab sets home, which the other tabs need
     void _setHome();
+
+    /// Home set, then the Survey template clicked, which opens the Mission tab. \a survey is the survey of the plan it
+    /// creates and \a home, when given, the home position before the template was clicked.
+    void _createSurveyFromTemplate(SurveyComplexItem*& survey, QGeoCoordinate* home = nullptr);
+
+    /// Makes \a item the current item by clicking its row on the Mission tab
+    void _selectMissionItemRow(VisualMissionItem* item);
 
     /// Home set, then one rally point added at the map center on the GeoMap engine. \a marker is its map marker.
     void _addGeoMapRallyPoint(QQuickItem*& marker);

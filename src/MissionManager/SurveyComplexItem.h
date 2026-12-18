@@ -1,9 +1,13 @@
 #pragma once
 
+#include <QtCore/QList>
+#include <QtGui/QPolygonF>
+
 #include "SettingsFact.h"
 #include "TransectStyleComplexItem.h"
 
 class PlanMasterController;
+class QPainterPath;
 
 class SurveyComplexItem : public TransectStyleComplexItem
 {
@@ -20,11 +24,14 @@ public:
     Q_PROPERTY(Fact* splitConcavePolygons  READ splitConcavePolygons  CONSTANT)
 
     Q_PROPERTY(QGeoCoordinate centerCoordinate READ centerCoordinate WRITE setCenterCoordinate)
+    Q_PROPERTY(QString        obstacleError    READ obstacleError    NOTIFY obstacleErrorChanged)
     // clang-format on
 
     Fact* gridAngle(void) { return &_gridAngleFact; }
     Fact* flyAlternateTransects(void) { return &_flyAlternateTransectsFact; }
     Fact* splitConcavePolygons(void) { return &_splitConcavePolygonsFact; }
+
+    QString obstacleError() const { return _obstacleError; }
 
     Q_INVOKABLE void rotateEntryPoint(void);
 
@@ -78,9 +85,15 @@ public:
 
 signals:
     void refly90DegreesChanged(bool refly90Degrees);
+    void obstacleErrorChanged();
+
+protected:
+    bool _useConditionGate() const final { return !_obstacleAvoidanceActive; }
 
 private slots:
     void _updateWizardMode(void);
+    void _updateObstacleConnections();
+    void _obstaclesChanged();
 
     // Overrides from TransectStyleComplexItem
     void _rebuildTransectsPhase1(void) final;
@@ -103,6 +116,16 @@ private:
     bool _loadV4V5(const QJsonObject& complexObject, int sequenceNumber, QString& errorString, int version, bool forPresets);
     void _saveCommon(QJsonObject& complexObject);
     void _rebuildTransectsPhase1WorkerSinglePolygon(bool refly);
+    void _avoidObstacles();
+    QPainterPath _exclusionAreas(const QGeoCoordinate& origin) const;
+    bool _hasExclusionFences() const;
+    /// Hover and capture takes an image at the survey entry, exit and each interior hover point
+    static bool _isHoverImageCoord(const CoordInfo_t& coordInfo);
+    /// The survey area, the area flown with its turnarounds and the exclusions with their clearance, in meters from the
+    /// first survey vertex. false: The survey is not routed around exclusion fences.
+    bool _obstacleAreas(QPainterPath& surveyArea, QPainterPath& flightArea, QPainterPath& obstacles) const;
+    /// The parts of the exclusions, with their clearance, which the survey would otherwise fly through
+    QList<QPolygonF> _obstaclesInReach() const;
 
     QMap<QString, FactMetaData*> _metaDataMap;
 
@@ -110,6 +133,11 @@ private:
     SettingsFact _flyAlternateTransectsFact;
     SettingsFact _splitConcavePolygonsFact;
     int _entryPoint;
+    QList<QMetaObject::Connection> _obstacleConnections;
+    QString _obstacleError;
+    bool _obstacleAvoidanceActive = false;
+    double _detourDistance = 0;              ///< Distance flown around exclusion fences between transects, with the camera off
+    QList<QPolygonF> _obstaclesInReachSeen;  ///< The exclusions reaching the survey when its fences last changed or it was last routed
 
     static constexpr const char* _jsonGridAngleKey = "angle";
     static constexpr const char* _jsonEntryPointKey = "entryLocation";

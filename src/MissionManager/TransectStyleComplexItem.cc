@@ -1051,6 +1051,7 @@ int TransectStyleComplexItem::lastSequenceNumber(void) const
     } else if (_rgFlightPathCoordInfo.count()) {
         int itemCount = 0;
         BuildMissionItemsState_t buildState = _buildMissionItemsState();
+        const QList<DetourCameraChange> detourCameraChanges = _detourCameraChanges(buildState);
 
         // Important Note: This code should match the logic in _buildAndAppendMissionItems
         for (int coordIndex = 0; coordIndex < _rgFlightPathCoordInfo.count(); coordIndex++) {
@@ -1063,7 +1064,7 @@ int TransectStyleComplexItem::lastSequenceNumber(void) const
             case CoordTypeTurnaround: {
                 bool firstEntryTurnaround = coordIndex == 0;
                 bool lastExitTurnaround = coordIndex == _rgFlightPathCoordInfo.count() - 1;
-                if (buildState.addTriggerAtFirstAndLastPoint && (firstEntryTurnaround || lastExitTurnaround)) {
+                if ((buildState.addTriggerAtFirstAndLastPoint && (firstEntryTurnaround || lastExitTurnaround)) || detourCameraChanges[coordIndex] != DetourCameraChange::None) {
                     itemCount += 2;  // Waypoint + camera trigger
                 } else {
                     itemCount++;     // Waypoint only
@@ -1084,7 +1085,8 @@ int TransectStyleComplexItem::lastSequenceNumber(void) const
                 if (triggerCamera()) {
                     if (hoverAndCaptureEnabled()) {
                         itemCount += 2;  // Waypoint + camera trigger
-                    } else if (buildState.addTriggerAtFirstAndLastPoint && !buildState.hasTurnarounds && lastSurveyExit) {
+                    } else if ((buildState.addTriggerAtFirstAndLastPoint && !buildState.hasTurnarounds && lastSurveyExit) ||
+                               detourCameraChanges[coordIndex] == DetourCameraChange::Stop) {
                         itemCount += 2;  // Waypoint + camera trigger
                     } else if (buildState.imagesInTurnaround) {
                         itemCount++;     // Waypoint only
@@ -1219,10 +1221,53 @@ TransectStyleComplexItem::BuildMissionItemsState_t TransectStyleComplexItem::_bu
     state.imagesInTurnaround = _cameraTriggerInTurnAroundFact.rawValue().toBool();
     state.hasTurnarounds = _turnAroundDistance() != 0;
     state.addTriggerAtFirstAndLastPoint = !hoverAndCaptureEnabled() && state.imagesInTurnaround && triggerCamera();
-    state.useConditionGate = _controllerVehicle->firmwarePlugin()->supportedMissionCommands(QGCMAVLink::VehicleClassGeneric).contains(MAV_CMD_CONDITION_GATE) && triggerCamera() &&
+    state.useConditionGate = _useConditionGate() &&
+        _controllerVehicle->firmwarePlugin()->supportedMissionCommands(QGCMAVLink::VehicleClassGeneric).contains(MAV_CMD_CONDITION_GATE) && triggerCamera() &&
         !hoverAndCaptureEnabled();
 
     return state;
+}
+
+QList<TransectStyleComplexItem::DetourCameraChange> TransectStyleComplexItem::_detourCameraChanges(const BuildMissionItemsState_t& buildState) const
+{
+    QList<DetourCameraChange> changes(_rgFlightPathCoordInfo.count(), DetourCameraChange::None);
+    if (!buildState.addTriggerAtFirstAndLastPoint) {
+        return changes;
+    }
+
+    bool inTransect = false;
+    bool inDetour = false;
+    int lastPointBeforeDetour = -1;
+    for (int coordIndex = 0; coordIndex < _rgFlightPathCoordInfo.count(); coordIndex++) {
+        switch (_rgFlightPathCoordInfo[coordIndex].coordType) {
+        case CoordTypeInteriorTerrainAdded:
+            continue;
+        case CoordTypeInterior:
+            if (inTransect) {
+                break;
+            }
+            if (!inDetour && lastPointBeforeDetour >= 0) {
+                changes[lastPointBeforeDetour] = DetourCameraChange::Stop;
+                inDetour = true;
+            }
+            continue;
+        case CoordTypeSurveyEntry:
+            inTransect = true;
+            break;
+        case CoordTypeSurveyExit:
+            inTransect = false;
+            break;
+        case CoordTypeTurnaround:
+        case CoordTypeInteriorHoverTrigger:
+            break;
+        }
+        if (inDetour) {
+            changes[coordIndex] = DetourCameraChange::Start;
+            inDetour = false;
+        }
+        lastPointBeforeDetour = coordIndex;
+    }
+    return changes;
 }
 
 void TransectStyleComplexItem::_buildAndAppendMissionItems(QList<MissionItem*>& items, QObject* missionItemParent)
@@ -1251,6 +1296,8 @@ void TransectStyleComplexItem::_buildAndAppendMissionItems(QList<MissionItem*>& 
         break;
     }
 
+    const QList<DetourCameraChange> detourCameraChanges = _detourCameraChanges(buildState);
+
     // Note: The code below is written to be understable as opposed to being compact and/or remove all duplicate code
     for (int coordIndex = 0; coordIndex < _rgFlightPathCoordInfo.count(); coordIndex++) {
         const CoordInfo_t& coordInfo = _rgFlightPathCoordInfo[coordIndex];
@@ -1265,6 +1312,9 @@ void TransectStyleComplexItem::_buildAndAppendMissionItems(QList<MissionItem*>& 
             if (buildState.addTriggerAtFirstAndLastPoint && (firstEntryTurnaround || lastExitTurnaround)) {
                 _appendCameraTriggerDistanceUpdatePoint(
                     items, missionItemParent, seqNum, mavFrame, coordInfo.coord, buildState.useConditionGate, firstEntryTurnaround ? triggerDistance() : 0);
+            } else if (detourCameraChanges[coordIndex] != DetourCameraChange::None) {
+                _appendCameraTriggerDistanceUpdatePoint(items, missionItemParent, seqNum, mavFrame, coordInfo.coord, buildState.useConditionGate,
+                                                        detourCameraChanges[coordIndex] == DetourCameraChange::Start ? static_cast<float>(triggerDistance()) : 0.0F);
             } else {
                 _appendWaypoint(items, missionItemParent, seqNum, mavFrame, 0 /* holdTime */, coordInfo.coord);
             }
@@ -1292,7 +1342,8 @@ void TransectStyleComplexItem::_buildAndAppendMissionItems(QList<MissionItem*>& 
                 if (hoverAndCaptureEnabled()) {
                     _appendWaypoint(items, missionItemParent, seqNum, mavFrame, _hoverAndCaptureDelaySeconds, coordInfo.coord);
                     _appendSinglePhotoCapture(items, missionItemParent, seqNum);
-                } else if (buildState.addTriggerAtFirstAndLastPoint && !buildState.hasTurnarounds && lastSurveyExit) {
+                } else if ((buildState.addTriggerAtFirstAndLastPoint && !buildState.hasTurnarounds && lastSurveyExit) ||
+                           detourCameraChanges[coordIndex] == DetourCameraChange::Stop) {
                     _appendCameraTriggerDistanceUpdatePoint(items, missionItemParent, seqNum, mavFrame, coordInfo.coord, buildState.useConditionGate, 0 /* triggerDistance */);
                 } else if (buildState.imagesInTurnaround) {
                     _appendWaypoint(items, missionItemParent, seqNum, mavFrame, 0 /* holdTime */, coordInfo.coord);
