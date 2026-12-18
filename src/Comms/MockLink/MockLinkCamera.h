@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cmath>
+
 #include <QtCore/QMutex>
 
 #include "MAVLinkLib.h"
@@ -66,7 +68,7 @@ public:
         bool recording = false;
         int imagesCaptured = 0;
         float zoomLevel = 1.0f;
-        float focusLevel = 0.0f;
+        float focusLevel = NAN;                   ///< NaN: focus is not supported, so its level is unknown
         uint8_t image_status = ImageCaptureIdle;  ///< ImageCaptureStatus enum
         float image_interval = 0.0f;              ///< Interval between image captures (seconds)
         qint64 singleShotStartMs = 0;             ///< Timestamp when single-shot capture started (0 = not active)

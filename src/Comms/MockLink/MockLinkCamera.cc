@@ -447,7 +447,7 @@ bool MockLinkCamera::_handleCameraCommand(const mavlink_command_long_t& request,
     case MAV_CMD_RESET_CAMERA_SETTINGS:
         cam->cameraMode = CAMERA_MODE_IMAGE;
         cam->zoomLevel = 1.0f;
-        cam->focusLevel = 0.0f;
+        cam->focusLevel = NAN;
         cam->image_status = ImageCaptureIdle;
         cam->image_interval = 0.0f;
         cam->intervalRemaining = 0;
@@ -463,6 +463,11 @@ bool MockLinkCamera::_handleCameraCommand(const mavlink_command_long_t& request,
             cam->trackPointX = request.param1;
             cam->trackPointY = request.param2;
             cam->trackRadius = request.param3;
+            // The rectangle fields are unknown while a point is tracked
+            cam->trackRecTopX = NAN;
+            cam->trackRecTopY = NAN;
+            cam->trackRecBottomX = NAN;
+            cam->trackRecBottomY = NAN;
             cam->trackAnchorX = request.param1;
             cam->trackAnchorY = request.param2;
             cam->trackingStartMs = QDateTime::currentMSecsSinceEpoch();
@@ -480,6 +485,10 @@ bool MockLinkCamera::_handleCameraCommand(const mavlink_command_long_t& request,
             cam->trackRecTopY = request.param2;
             cam->trackRecBottomX = request.param3;
             cam->trackRecBottomY = request.param4;
+            // The point fields are unknown while a rectangle is tracked
+            cam->trackPointX = NAN;
+            cam->trackPointY = NAN;
+            cam->trackRadius = NAN;
             cam->trackAnchorX = (request.param1 + request.param3) / 2.0f;
             cam->trackAnchorY = (request.param2 + request.param4) / 2.0f;
             cam->trackingStartMs = QDateTime::currentMSecsSinceEpoch();
@@ -613,9 +622,9 @@ void MockLinkCamera::_sendCameraInformation(uint8_t compId)
         0,                    // time_boot_ms
         vendorName, reinterpret_cast<const uint8_t*>(modelBA.constData()),
         0,                    // firmware_version
-        0,                    // focal_length
-        0,                    // sensor_size_h
-        0,                    // sensor_size_v
+        NAN,                  // focal_length (unknown)
+        NAN,                  // sensor_size_h (unknown)
+        NAN,                  // sensor_size_v (unknown)
         1920,                 // resolution_h
         1080,                 // resolution_v
         0,                    // lens_id
