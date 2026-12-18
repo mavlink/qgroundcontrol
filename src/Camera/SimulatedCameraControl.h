@@ -14,7 +14,7 @@ class Vehicle;
 ///     Photo capture using DO_DIGICAM_CONTROL if the setting is enabled
 ///     It does not support time lapse capture
 ///
-class SimulatedCameraControl : public MavlinkCameraControlInterface
+class SimulatedCameraControl final : public MavlinkCameraControlInterface
 {
     Q_OBJECT
 
@@ -51,8 +51,8 @@ public:
     qreal focalLength() const override { return qQNaN(); }
     QSizeF sensorSize() const override { return QSizeF(qQNaN(), qQNaN()); }
     QSize resolution() const override { return QSize(0, 0); }
-    bool capturesVideo() const override;
-    bool capturesPhotos() const override;
+    bool canRecordVideo() const override;
+    bool canTakePhoto() const override;
     bool hasModes() const override;
     bool hasZoom() const override { return false; }
     bool hasFocus() const override { return false; }
@@ -60,6 +60,8 @@ public:
     bool supportsTrackingPoint() const override { return false; }
     bool supportsTrackingRect() const override { return false; }
     bool hasVideoStream() const override;
+    bool hasImageCapture() const override { return false; }
+    bool hasVideoCapture() const override { return false; }
     bool photosInVideoMode() const override { return true; }
     bool videoInPhotoMode() const override { return false; }
     CaptureVideoState captureVideoState() const override;

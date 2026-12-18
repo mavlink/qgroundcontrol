@@ -92,8 +92,8 @@ public:
     qreal focalLength() const override { return static_cast<qreal>(_mavlinkCameraInfo.focal_length); }
     QSizeF sensorSize() const override { return QSizeF(static_cast<qreal>(_mavlinkCameraInfo.sensor_size_h), static_cast<qreal>(_mavlinkCameraInfo.sensor_size_v)); }
     QSize resolution() const override { return QSize(_mavlinkCameraInfo.resolution_h, _mavlinkCameraInfo.resolution_v); }
-    bool capturesVideo() const override;
-    bool capturesPhotos() const override;
+    bool canRecordVideo() const final;
+    bool canTakePhoto() const final;
     bool hasModes() const override { return _mavlinkCameraInfo.flags & CAMERA_CAP_FLAGS_HAS_MODES; }
     bool hasZoom() const override { return _mavlinkCameraInfo.flags & CAMERA_CAP_FLAGS_HAS_BASIC_ZOOM; }
     bool hasFocus() const override { return _mavlinkCameraInfo.flags & CAMERA_CAP_FLAGS_HAS_BASIC_FOCUS; }
@@ -101,6 +101,8 @@ public:
     bool supportsTrackingPoint() const override { return _hasTrackingPointCapability; }
     bool supportsTrackingRect() const override { return _hasTrackingRectCapability; }
     bool hasVideoStream() const override { return _mavlinkCameraInfo.flags & CAMERA_CAP_FLAGS_HAS_VIDEO_STREAM; }
+    bool hasImageCapture() const override { return _mavlinkCameraInfo.flags & CAMERA_CAP_FLAGS_CAPTURE_IMAGE; }
+    bool hasVideoCapture() const override { return _mavlinkCameraInfo.flags & CAMERA_CAP_FLAGS_CAPTURE_VIDEO; }
     bool photosInVideoMode() const override { return _mavlinkCameraInfo.flags & CAMERA_CAP_FLAGS_CAN_CAPTURE_IMAGE_IN_VIDEO_MODE; }
     bool videoInPhotoMode() const override { return _mavlinkCameraInfo.flags & CAMERA_CAP_FLAGS_CAN_CAPTURE_VIDEO_IN_IMAGE_MODE; }
     CaptureVideoState captureVideoState() const override;

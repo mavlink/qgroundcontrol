@@ -383,8 +383,8 @@ void VehicleCameraControlTest::_testCameraCapFlags_data()
     QTest::addColumn<bool>("hasTrackingRectangle");
 
     // Expected VehicleCameraControl properties
-    QTest::addColumn<bool>("expectedCapturesVideo");
-    QTest::addColumn<bool>("expectedCapturesPhotos");
+    QTest::addColumn<bool>("expectedCanRecordVideo");
+    QTest::addColumn<bool>("expectedCanTakePhoto");
     QTest::addColumn<bool>("expectedHasModes");
     QTest::addColumn<bool>("expectedHasZoom");
     QTest::addColumn<bool>("expectedHasVideoStream");
@@ -392,7 +392,7 @@ void VehicleCameraControlTest::_testCameraCapFlags_data()
     QTest::addColumn<bool>("expectedVideoInPhotoMode");
     QTest::addColumn<bool>("expectedHasTracking");
 
-    // Note: xCapVid and xCapImg (capturesVideo/capturesPhotos) are "virtual" capabilities that account for
+    // Note: xCapVid and xCapImg (canRecordVideo/canTakePhoto) are "virtual" capabilities that account for
     // local gstreamer support. When a camera has a video stream (HAS_VIDEO_STREAM), QGC can locally record
     // video via gstreamer and screen-grab photos from the stream, even if the camera itself doesn't support
     // native video recording or photo capture. See "video-stream-only" and "stream-no-native-capture" rows.
@@ -438,8 +438,8 @@ void VehicleCameraControlTest::_testCameraCapFlags()
     QFETCH(bool, hasTrackingPoint);
     QFETCH(bool, hasTrackingRectangle);
 
-    QFETCH(bool, expectedCapturesVideo);
-    QFETCH(bool, expectedCapturesPhotos);
+    QFETCH(bool, expectedCanRecordVideo);
+    QFETCH(bool, expectedCanTakePhoto);
     QFETCH(bool, expectedHasModes);
     QFETCH(bool, expectedHasZoom);
     QFETCH(bool, expectedHasVideoStream);
@@ -470,8 +470,10 @@ void VehicleCameraControlTest::_testCameraCapFlags()
     QVERIFY2(camera, "Camera 1 (MAV_COMP_ID_CAMERA) not found in camera list");
 
     // Verify capability properties match expected values
-    QCOMPARE(camera->capturesVideo(), expectedCapturesVideo);
-    QCOMPARE(camera->capturesPhotos(), expectedCapturesPhotos);
+    QCOMPARE(camera->canRecordVideo(), expectedCanRecordVideo);
+    QCOMPARE(camera->canTakePhoto(), expectedCanTakePhoto);
+    QCOMPARE(camera->hasImageCapture(), captureImage);
+    QCOMPARE(camera->hasVideoCapture(), captureVideo);
     QCOMPARE(camera->hasModes(), expectedHasModes);
     QCOMPARE(camera->hasZoom(), expectedHasZoom);
     QCOMPARE(camera->hasVideoStream(), expectedHasVideoStream);

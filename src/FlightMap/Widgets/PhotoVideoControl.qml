@@ -14,7 +14,7 @@ Rectangle {
     height: mainLayout.height + (_smallMargins * 2)
     color: Qt.rgba(qgcPal.window.r, qgcPal.window.g, qgcPal.window.b, 0.5)
     radius: _margins
-    visible: _camera.capturesVideo || _camera.capturesPhotos || _camera.hasTracking || _camera.hasVideoStream
+    visible: _camera.canRecordVideo || _camera.canTakePhoto || _camera.hasTracking || _camera.hasVideoStream
 
     property real _margins: ScreenTools.defaultFontPixelHeight / 2
     property real _smallMargins: ScreenTools.defaultFontPixelWidth / 2
@@ -154,7 +154,7 @@ Rectangle {
                     radius: width * 0.5
                     border.width: 1
                     border.color: videoCaptureButtonPalette.textSecondary
-                    visible: (_camera.hasModes && _cameraInVideoMode) || (!_camera.hasModes && _camera.capturesVideo)
+                    visible: (_camera.hasModes && _cameraInVideoMode) || (!_camera.hasModes && _camera.canRecordVideo)
                     enabled: _camera.captureVideoState !== MavlinkCameraControlInterface.CaptureVideoStateDisabled
 
                     QGCPalette { id: videoCaptureButtonPalette; colorGroupEnabled: videoCaptureButton.enabled }
@@ -231,7 +231,7 @@ Rectangle {
                     radius: width * 0.5
                     border.width: 1
                     border.color: photoCaptureButtonPalette.textSecondary
-                    visible: (_camera.hasModes && _cameraInPhotoMode) || (!_camera.hasModes && (_camera.hasVideoStream || _camera.capturesPhotos))
+                    visible: (_camera.hasModes && _cameraInPhotoMode) || (!_camera.hasModes && (_camera.hasVideoStream || _camera.canTakePhoto))
                     enabled: _camera.capturePhotosState !== MavlinkCameraControlInterface.CapturePhotosStateDisabled
 
                     QGCPalette { id: photoCaptureButtonPalette; colorGroupEnabled: photoCaptureButton.enabled }
@@ -447,13 +447,13 @@ Rectangle {
 
                         QGCLabel {
                             text: qsTr("Photo Mode")
-                            visible: _camera.capturesPhotos
+                            visible: _camera.canTakePhoto
                             onVisibleChanged: gridLayout.dynamicRows += visible ? 1 : -1
                         }
 
                         QGCLabel {
                             text: qsTr("Photo Interval (seconds)")
-                            visible: _camera.capturesPhotos && _camera.photoCaptureMode === MavlinkCameraControlInterface.PHOTO_CAPTURE_TIMELAPSE
+                            visible: _camera.canTakePhoto && _camera.photoCaptureMode === MavlinkCameraControlInterface.PHOTO_CAPTURE_TIMELAPSE
                             onVisibleChanged: gridLayout.dynamicRows += visible ? 1 : -1
                         }
 
@@ -571,7 +571,7 @@ Rectangle {
                             sizeToContents: true
                             model: [ qsTr("Single"), qsTr("Time Lapse") ]
                             currentIndex: _camera.photoCaptureMode
-                            visible: _camera.capturesPhotos
+                            visible: _camera.canTakePhoto
                             onActivated: (index) => { _camera.photoCaptureMode = index }
                         }
 
@@ -583,7 +583,7 @@ Rectangle {
                             value: _camera.photoLapse
                             displayValue: true
                             live: true
-                            visible: _camera.capturesPhotos && _camera.photoCaptureMode === MavlinkCameraControlInterface.PHOTO_CAPTURE_TIMELAPSE
+                            visible: _camera.canTakePhoto && _camera.photoCaptureMode === MavlinkCameraControlInterface.PHOTO_CAPTURE_TIMELAPSE
                             onValueChanged: _camera.photoLapse = value
                         }
 

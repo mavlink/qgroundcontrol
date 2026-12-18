@@ -230,8 +230,8 @@ VehicleCameraControl::VehicleCameraControl(const mavlink_camera_information_t* i
     qCDebug(VehicleCameraControlLog) << "   focal length:" << focalLength();
     qCDebug(VehicleCameraControlLog) << "   sensor size:" << sensorSize();
     qCDebug(VehicleCameraControlLog) << "   resolution:" << resolution();
-    qCDebug(VehicleCameraControlLog) << "   captures video:" << capturesVideo();
-    qCDebug(VehicleCameraControlLog) << "   captures photos:" << capturesPhotos();
+    qCDebug(VehicleCameraControlLog) << "   can record video:" << canRecordVideo();
+    qCDebug(VehicleCameraControlLog) << "   can take photo:" << canTakePhoto();
     qCDebug(VehicleCameraControlLog) << "   has modes:" << hasModes();
     qCDebug(VehicleCameraControlLog) << "   has zoom:" << hasZoom();
     qCDebug(VehicleCameraControlLog) << "   has focus:" << hasFocus();
@@ -296,7 +296,7 @@ void VehicleCameraControl::_initWhenReady()
     _netManager = nullptr;
 }
 
-bool VehicleCameraControl::capturesVideo() const
+bool VehicleCameraControl::canRecordVideo() const
 {
     // Even if the camera itself does not report video capture capability
     // we can always save locally from a video stream, or use onboard recording
@@ -304,7 +304,7 @@ bool VehicleCameraControl::capturesVideo() const
     return _mavlinkCameraInfo.flags & (CAMERA_CAP_FLAGS_CAPTURE_VIDEO | CAMERA_CAP_FLAGS_HAS_VIDEO_STREAM);
 }
 
-bool VehicleCameraControl::capturesPhotos() const
+bool VehicleCameraControl::canTakePhoto() const
 {
     // If we have a video stream we can always screen grab from it,
     // even if the camera itself does not report still capture capability.
