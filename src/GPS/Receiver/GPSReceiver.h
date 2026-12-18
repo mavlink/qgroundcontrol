@@ -19,6 +19,7 @@
 #include "ScheduledTask.h"
 
 class GPSCorrectionManager;
+class GPSReceiverBluetooth;
 class GPSReceiverConnectionPolicy;
 class GPSReceiverFactGroup;
 class GPSReceiverSession;
@@ -41,6 +42,7 @@ struct GPSReceiverDependencies
     /// session holds its claim until its worker has stopped, and ends unplugged when a scan no longer lists its device.
     SerialPortManager* serialPorts = nullptr;
 #endif
+    GPSReceiverBluetooth* bluetooth = nullptr;
 };
 
 /// A serial device the receiver settings offer.
@@ -78,6 +80,7 @@ class GPSReceiver : public QObject, private GPSReceiverConnector
     // clang-format off
     Q_PROPERTY(GPSReceiverFactGroup* facts           READ facts           CONSTANT FINAL)
     Q_PROPERTY(QList<int>            serialBaudRates READ serialBaudRates CONSTANT FINAL)
+    Q_PROPERTY(bool                  bluetoothSupported READ bluetoothSupported CONSTANT FINAL)
     Q_PROPERTY(bool                  serialSupported READ serialSupported CONSTANT FINAL)
 
     Q_PROPERTY(QList<GPSSerialPortEntry>   serialPortEntries        READ serialPortEntries                                          NOTIFY serialPortEntriesChanged        FINAL)
@@ -166,6 +169,10 @@ public:
 
     bool hasReceiver() const override;
 
+    bool bluetoothSupported() const;
+    Q_INVOKABLE QObject* bluetoothDiscovery();
+    Q_INVOKABLE bool validBluetoothAddress(const QString& address) const;
+
     bool serialSupported() const
     {
 #ifdef QGC_NO_SERIAL_LINK
@@ -180,7 +187,7 @@ public:
 
     int activeBaseMode() const;
 
-    /// Serial device or TCP host:port of the active receiver.
+    /// Device or network endpoint of the active receiver.
     QString activeEndpoint() const;
 
     QString receiverIdentity() const;
@@ -217,7 +224,7 @@ public:
 
     RTKSettings::ConnectionType effectiveConnectionType() const { return _configuration.effectiveConnectionType(); }
 
-    /// UDP only receives, so a receiver QGroundControl configures needs serial or TCP.
+    /// UDP only receives, so a receiver QGroundControl configures needs serial, TCP or Bluetooth.
     bool connectionSupported() const;
 
     bool baseModeSupported() const;
@@ -278,6 +285,8 @@ private:
     void setConnectionError(const QString& message) override { _setError(message); }
 
     void endConnection(bool clearError) override;
+    bool bluetoothReady() const override;
+    bool connectBluetooth(GPSType type, bool allowPersistentChanges) override;
     bool connectTcp(const QString& host, quint16 port, GPSType type, bool allowPersistentChanges) override;
     bool connectUdp(quint16 port, GPSType type) override;
 #ifndef QGC_NO_SERIAL_LINK
@@ -300,8 +309,10 @@ private:
     void _scanSerialPorts();
 #endif
 
-    bool _connectReceiver(GPSType type, GPSReceiverWorker::TransportFactory transportFactory, const QString& sourceInstance, uint32_t baudRate, bool allowPersistentChanges,
-                          const QString& endpoint, const QString& serialAlias = {});
+    [[nodiscard]] std::optional<GPSReceiverConfig> _validatedConfig(GPSType type, const QString& sourceInstance, uint32_t baudRate, bool allowPersistentChanges,
+                                                                    const QString& serialDevice = {});
+    bool _startReceiver(GPSType type, GPSReceiverConfig config, GPSReceiverWorker::TransportFactory transportFactory, const QString& sourceInstance, const QString& endpoint,
+                        const QString& serialAlias = {});
     void _endSession(GPSConnectionError error, const QString& detail, bool portRemoved);
     /// The retired session is deleted later, so it may be retired from inside its own signals.
     void _retireSession();
@@ -329,6 +340,7 @@ private:
     const QPointer<GPSCorrectionManager> _correctionManager;
     const QPointer<PositionManager> _positionManager;
     const bool _positionOnly;
+    GPSReceiverBluetooth* const _bluetooth;
     QPointer<GPSReceiver> _otherReceiver;
     RuntimeScheduler* const _scheduler;
     GPSSourceHealth* const _positionHealth;

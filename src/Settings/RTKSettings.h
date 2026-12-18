@@ -82,6 +82,7 @@ public:
         Serial = 0,
         Tcp = 1,
         Udp = 2,
+        Bluetooth = 3,
     };
     Q_ENUM(ConnectionType)
 
@@ -117,6 +118,8 @@ public:
     DEFINE_SETTINGFACT(udpPort)
     DEFINE_SETTINGFACT(autoConnect)
     DEFINE_SETTINGFACT(gcsPositionSource)
+    DEFINE_SETTINGFACT(bluetoothAddress)
+    DEFINE_SETTINGFACT(bluetoothName)
     DEFINE_SETTINGFACT(serialDevice)
     DEFINE_SETTINGFACT(serialBaudRate)
     DEFINE_SETTINGFACT(useFixedBasePosition)

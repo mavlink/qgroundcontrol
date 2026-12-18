@@ -1,6 +1,7 @@
 #include "GPSReceiver.h"
 
 #include "GPSCorrectionManager.h"
+#include "GPSReceiverBluetooth.h"
 #include "GPSReceiverConfig.h"
 #include "GPSReceiverConnectionPolicy.h"
 #include "GPSReceiverDescriptor.h"
@@ -33,6 +34,11 @@
 QGC_LOGGING_CATEGORY(GPSReceiverLog, "GPS.Receiver.GPSReceiver")
 
 namespace {
+
+QString bluetoothReceiverSource(const QString& address)
+{
+    return QStringLiteral("bluetooth:%1").arg(address.trimmed().toUpper());
+}
 
 QString tcpReceiverSource(const QString& host, uint32_t port)
 {
@@ -83,6 +89,7 @@ GPSReceiverMessages::SurveyState surveyState(GPSReceiverFactGroup& facts)
 void logConnectionError(GPSConnectionError error, const QString& detail)
 {
     switch (error) {
+    case GPSConnectionError::PermissionDenied:
     case GPSConnectionError::OpenFailed:
         qCWarning(GPSReceiverLog) << "Failed to open GPS receiver transport:" << detail;
         break;
@@ -108,6 +115,7 @@ GPSReceiver::GPSReceiver(QObject* parent, RuntimeScheduler* scheduler, const Dep
     , _correctionManager(dependencies.corrections)
     , _positionManager(dependencies.positions)
     , _positionOnly(dependencies.positionOnly)
+    , _bluetooth(dependencies.bluetooth ? dependencies.bluetooth : new GPSReceiverBluetooth(this))
     , _scheduler(RuntimeScheduler::orDefault(scheduler, this))
     , _positionHealth(new GPSSourceHealth(this, _scheduler))
     , _outputOverflowTask(_scheduler, this)
@@ -177,8 +185,31 @@ void GPSReceiver::_setPersistentChangesAllowed(bool allowed)
     }
 }
 
+bool GPSReceiver::bluetoothSupported() const
+{
+    return _bluetooth->supported();
+}
+
+QObject* GPSReceiver::bluetoothDiscovery()
+{
+    return _bluetooth->discovery();
+}
+
+bool GPSReceiver::validBluetoothAddress(const QString& address) const
+{
+    return GPSReceiverBluetooth::validAddress(address);
+}
+
+bool GPSReceiver::bluetoothReady() const
+{
+    return bluetoothSupported() && validBluetoothAddress(_configuration.bluetoothAddress);
+}
+
 bool GPSReceiver::connectionSupported() const
 {
+    if (effectiveConnectionType() == RTKSettings::Bluetooth) {
+        return bluetoothSupported();
+    }
     return _configuration.receiverRole != RTKSettings::ConfiguredBase || effectiveConnectionType() != RTKSettings::Udp;
 }
 
@@ -203,6 +234,9 @@ bool GPSReceiver::baseModeSupported() const
 
 bool GPSReceiver::canConnect() const
 {
+    if (effectiveConnectionType() == RTKSettings::Bluetooth && !bluetoothReady()) {
+        return false;
+    }
     const GPSReceiverPresentation presentation = capabilitiesFor(_configuration.receiverRole, _configuration.baseReceiverManufacturer);
     return (presentation.specificReceiver || presentation.automatic) && baseModeSupported() && connectionSupported();
 }
@@ -354,7 +388,7 @@ void GPSReceiver::_endSession(GPSConnectionError error, const QString& detail, b
     // The family an Automatic session detected, else the selected one.
     const auto* family = _session ? gpsReceiverDescriptorForManufacturer(_session->manufacturer()) : nullptr;
     _setPersistentChangesAllowed(false);
-    const GPSReceiverSessionOutcome outcome = _connection->sessionEnded(portRemoved);
+    const GPSReceiverSessionOutcome outcome = _connection->sessionEnded(error, portRemoved);
     if (portRemoved) {
         qCDebug(GPSReceiverLog) << "Receiver serial device removed";
     }
@@ -534,27 +568,64 @@ void GPSReceiver::_updateSerialPortEntries()
 bool GPSReceiver::connectSerial(const QString& device, GPSType type, uint32_t baudRate, bool allowPersistentChanges, GPSSerialClaim claim)
 {
     const QString endpoint = _serialLocation(device);
-    return _connectReceiver(
-        type, [endpoint, claim = std::move(claim), factory = _serialTransportFactory](GPSCancelToken cancelToken) { return factory(endpoint, std::move(cancelToken)); },
-        QStringLiteral("serial:%1").arg(endpoint), baudRate, allowPersistentChanges, endpoint, device);
+    const QString source = QStringLiteral("serial:%1").arg(endpoint);
+    auto config = _validatedConfig(type, source, baudRate, allowPersistentChanges, endpoint);
+    if (!config) {
+        return false;
+    }
+    return _startReceiver(
+        type, std::move(*config),
+        [endpoint, claim = std::move(claim), factory = _serialTransportFactory](GPSCancelToken cancelToken) { return factory(endpoint, std::move(cancelToken)); }, source, endpoint,
+        device);
 }
 #endif
+
+bool GPSReceiver::connectBluetooth(GPSType type, bool allowPersistentChanges)
+{
+    const QString address = _configuration.bluetoothAddress.trimmed().toUpper();
+    const QString name = _configuration.bluetoothName.trimmed();
+    if (!bluetoothReady()) {
+        _setError(bluetoothSupported() ? tr("Select a Bluetooth receiver.") : tr("Bluetooth serial receivers are not supported on this platform."));
+        return false;
+    }
+    const QString source = bluetoothReceiverSource(address);
+    // A rejected configuration must never reserve the device, even until the next event loop turn.
+    auto config = _validatedConfig(type, source, GPSTransport::BRIDGE_BAUDRATE, allowPersistentChanges);
+    if (!config) {
+        return false;
+    }
+    auto factory = _bluetooth->transportFactory(address, name);
+    if (!factory) {
+        _setError(tr("The Bluetooth device is in use. Disconnect the other link or GNSS receiver first."));
+        return false;
+    }
+    const QString endpoint = name.isEmpty() ? address : QStringLiteral("%1 (%2)").arg(name, address);
+    return _startReceiver(type, std::move(*config), std::move(factory), source, endpoint);
+}
 
 bool GPSReceiver::connectTcp(const QString& host, quint16 port, GPSType type, bool allowPersistentChanges)
 {
     const QString endpoint = QStringLiteral("%1:%2").arg(host, QString::number(port));
-    return _connectReceiver(
-        type, [host, port](GPSCancelToken cancelToken) { return std::make_unique<TCPGPSTransport>(host, port, std::move(cancelToken)); }, tcpReceiverSource(host, port),
-        GPSTransport::BRIDGE_BAUDRATE, allowPersistentChanges, endpoint);
+    const QString source = tcpReceiverSource(host, port);
+    auto config = _validatedConfig(type, source, GPSTransport::BRIDGE_BAUDRATE, allowPersistentChanges);
+    if (!config) {
+        return false;
+    }
+    return _startReceiver(
+        type, std::move(*config), [host, port](GPSCancelToken cancelToken) { return std::make_unique<TCPGPSTransport>(host, port, std::move(cancelToken)); }, source, endpoint);
 }
 
 bool GPSReceiver::connectUdp(quint16 port, GPSType type)
 {
     //: %1 is the local UDP port the receiver's data arrives on
     const QString endpoint = tr("UDP port %1").arg(port);
-    return _connectReceiver(
-        type, [port](GPSCancelToken cancelToken) { return std::make_unique<UDPGPSTransport>(port, std::move(cancelToken)); }, QStringLiteral("udp:%1").arg(port),
-        GPSTransport::BRIDGE_BAUDRATE, false, endpoint);
+    const QString source = QStringLiteral("udp:%1").arg(port);
+    auto config = _validatedConfig(type, source, GPSTransport::BRIDGE_BAUDRATE, false);
+    if (!config) {
+        return false;
+    }
+    return _startReceiver(
+        type, std::move(*config), [port](GPSCancelToken cancelToken) { return std::make_unique<UDPGPSTransport>(port, std::move(cancelToken)); }, source, endpoint);
 }
 
 QList<int> GPSReceiver::serialBaudRates()
@@ -716,6 +787,9 @@ bool GPSReceiver::_otherReceiverUses(const QString& serialDevice, const QString&
         if (!reserved) {
             return false;
         }
+        if (effectiveConnectionType() == RTKSettings::Bluetooth) {
+            return bluetoothReceiverSource(other.bluetoothAddress) == sourceInstance;
+        }
         if (effectiveConnectionType() == RTKSettings::Tcp) {
             return tcpReceiverSource(other.tcpHost, other.tcpPort) == sourceInstance;
         }
@@ -754,24 +828,29 @@ bool GPSReceiver::_otherReceiverUses(const QString& serialDevice, const QString&
 #endif
 }
 
-bool GPSReceiver::_connectReceiver(GPSType type, GPSReceiverWorker::TransportFactory transportFactory, const QString& sourceInstance, uint32_t baudRate,
-                                   bool allowPersistentChanges, const QString& endpoint, const QString& serialAlias)
+std::optional<GPSReceiverConfig> GPSReceiver::_validatedConfig(GPSType type, const QString& sourceInstance, uint32_t baudRate, bool allowPersistentChanges,
+                                                               const QString& serialDevice)
 {
     if (_positionOnly && type != GPSType::passive) {
         _setError(tr("The position receiver only supports passive input."));
-        return false;
+        return std::nullopt;
     }
-    const QString serialDevice = serialAlias.isEmpty() ? QString() : endpoint;
     if (_otherReceiverUses(serialDevice, sourceInstance)) {
         _setError(tr("Choose a different device or network port for each GNSS receiver."));
-        return false;
+        return std::nullopt;
     }
     QString configError;
     GPSReceiverConfig config = gpsReceiverConfigFor(_configuration.base, type, baudRate, allowPersistentChanges, &configError);
     if (!configError.isEmpty()) {
         _setError(configError);
-        return false;
+        return std::nullopt;
     }
+    return config;
+}
+
+bool GPSReceiver::_startReceiver(GPSType type, GPSReceiverConfig config, GPSReceiverWorker::TransportFactory transportFactory, const QString& sourceInstance,
+                                 const QString& endpoint, const QString& serialAlias)
+{
     _retireSession();
     _setError();
     const RTKSettings::ReceiverRole role = type == GPSType::passive ? RTKSettings::Passive : RTKSettings::ConfiguredBase;
@@ -781,7 +860,7 @@ bool GPSReceiver::_connectReceiver(GPSType type, GPSReceiverWorker::TransportFac
          .role = role,
          .forwardsCorrections = !_positionOnly && (role == RTKSettings::ConfiguredBase || _configuration.forwardReceiverRtcm),
          .config = std::move(config),
-         .serialDevice = serialDevice,
+         .serialDevice = serialAlias.isEmpty() ? QString() : endpoint,
          .endpoint = endpoint,
          .sourceInstance = sourceInstance},
         this);

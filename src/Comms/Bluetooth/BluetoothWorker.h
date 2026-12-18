@@ -30,7 +30,6 @@ signals:
     void rssiUpdated(qint16 rssi);
 
 public slots:
-    void setupConnection();
     void connectLink();
     void disconnectLink();
     void writeData(const QByteArray& data);
@@ -40,7 +39,6 @@ protected slots:
     void _serviceDiscoveryTimeout();
 
 protected:
-    virtual void onSetupConnection() = 0;
     virtual void onConnectLink() = 0;
     virtual void onDisconnectLink() = 0;
     virtual void onWriteData(const QByteArray& data) = 0;

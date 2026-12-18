@@ -17,6 +17,8 @@ enum class GPSConnectionError
     ConsentRequired = 4,
     /// The receiver's output broke its protocol, so the session cannot continue.
     ProtocolError = 5,
+    /// The system denied access. A retry requires user action.
+    PermissionDenied = 6,
 };
 Q_ENUM_NS(GPSConnectionError)
 

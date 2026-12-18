@@ -8,7 +8,10 @@ qt_add_library(
     QGCGPSTestTransports STATIC
     GPSRecordingTransport.cc
     GPSRecordingTransport.h
+    PipeTransportChecks.cc
+    PipeTransportChecks.h
     PseudoTerminal.h
+    SessionThread.h
     UnusedUdpPort.h
 )
 target_compile_features(QGCGPSTestTransports PUBLIC cxx_std_20)

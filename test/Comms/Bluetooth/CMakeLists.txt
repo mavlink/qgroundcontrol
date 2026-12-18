@@ -14,6 +14,8 @@ target_sources(
         BluetoothLiveAdapterTest.h
         BluetoothWorkerTest.cc
         BluetoothWorkerTest.h
+        Support/BluetoothTestBase.h
+        Support/ScriptedBluetoothWorker.h
 )
 
 target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

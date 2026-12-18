@@ -49,7 +49,6 @@ BluetoothBleWorker::BluetoothBleWorker(const BluetoothConfiguration* config, QOb
 
 BluetoothBleWorker::~BluetoothBleWorker()
 {
-    _intentionalDisconnect = true;
     disconnectLink();
 
     if (_rssiTimer) {
@@ -67,11 +66,6 @@ BluetoothBleWorker::~BluetoothBleWorker()
         }
         _controller->deleteLater();
     }
-}
-
-void BluetoothBleWorker::onSetupConnection()
-{
-    _setupBleController();
 }
 
 void BluetoothBleWorker::onConnectLink()

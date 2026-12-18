@@ -1,14 +1,12 @@
 #pragma once
 
-#include "UnitTest.h"
+#include "Bluetooth/Support/BluetoothTestBase.h"
 
-class BluetoothWorkerTest : public UnitTest
+class BluetoothWorkerTest : public BluetoothTestBase
 {
     Q_OBJECT
 
 private slots:
-    void init() override;
-
     void _testFactoryCreatesClassicWorker();
     void _testFactoryCreatesBleWorker();
     void _testInitialState();
@@ -19,6 +17,7 @@ private slots:
     void _testClassicDiscoveryTimerStopsOnFinished();
     void _testClassicDiscoveryTimerStopsOnCanceled();
     void _testClassicDiscoveryTimerStopsOnError();
-    void _testDestroyClassicWorker();
-    void _testDestroyBleWorker();
+    void _testStoppedClassicWorkerIgnoresLateEvents();
+    void _testDestroyWorker_data();
+    void _testDestroyWorker();
 };

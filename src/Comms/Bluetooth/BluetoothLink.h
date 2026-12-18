@@ -1,12 +1,14 @@
 #pragma once
 
 #include <atomic>
+#include <memory>
 
 #include <QtCore/QPointer>
 
 #include "BluetoothConfiguration.h"
 #include "LinkInterface.h"
 
+class BluetoothDeviceReservation;
 class BluetoothWorker;
 class QThread;
 
@@ -15,7 +17,7 @@ class BluetoothLink : public LinkInterface
     Q_OBJECT
 
 public:
-    explicit BluetoothLink(SharedLinkConfigurationPtr& config, QObject* parent = nullptr);
+    explicit BluetoothLink(SharedLinkConfigurationPtr& config, std::unique_ptr<BluetoothDeviceReservation> reservation, QObject* parent = nullptr);
     ~BluetoothLink() override;
 
     bool isConnected() const override;
@@ -33,8 +35,9 @@ private slots:
 private:
     bool _connect() override;
     void _checkPermission();
-    void _handlePermissionStatus(Qt::PermissionStatus permissionStatus);
+    void _handlePermission(bool granted);
 
+    const std::unique_ptr<BluetoothDeviceReservation> _reservation;
     BluetoothConfiguration* _bluetoothConfig = nullptr;
     QPointer<BluetoothWorker> _worker;
     QPointer<QThread> _workerThread;
