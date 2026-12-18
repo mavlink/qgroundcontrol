@@ -10,6 +10,7 @@
 struct RTCMStationPosition
 {
     GPSEllipsoidPosition position;
+    bool nonPhysical = false;  ///< DF141, including virtual reference stations.
     /// Height above the survey marker, separate from the reference point's ellipsoid height (1006 only).
     std::optional<double> antennaHeightMeters;
 

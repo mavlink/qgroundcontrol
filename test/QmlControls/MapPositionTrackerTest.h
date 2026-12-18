@@ -17,6 +17,7 @@ private slots:
     void _allowEnabledAfterPositionReevaluates();
     void _hardFollow();
     void _interactionPausesAndResumes();
+    void _repeatedPauseFollowing();
     void _occluderFollow();
     void _occluderFollowGates();
 };

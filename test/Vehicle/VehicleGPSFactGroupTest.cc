@@ -29,28 +29,6 @@ mavlink_message_t gpsMessage(bool secondary, uint16_t yaw, uint8_t fixType)
         secondary ? GPSReceiverIndex::Secondary : GPSReceiverIndex::Primary);
 }
 
-mavlink_message_t rtkMessage(bool secondary)
-{
-    const auto fill = [](auto& rtk) {
-        rtk.baseline_a_mm = 3000;
-        rtk.baseline_b_mm = -4000;
-        rtk.baseline_c_mm = 0;
-        rtk.rtk_rate = 1;
-        rtk.nsats = 17;
-    };
-    mavlink_message_t message{};
-    if (secondary) {
-        mavlink_gps2_rtk_t rtk{};
-        fill(rtk);
-        mavlink_msg_gps2_rtk_encode(1, 1, &message, &rtk);
-    } else {
-        mavlink_gps_rtk_t rtk{};
-        fill(rtk);
-        mavlink_msg_gps_rtk_encode(1, 1, &message, &rtk);
-    }
-    return message;
-}
-
 std::unique_ptr<VehicleGPSFactGroup> receiver(bool secondary, RuntimeScheduler* scheduler)
 {
     using Index = VehicleGPSFactGroup::ReceiverIndex;
@@ -296,7 +274,7 @@ void VehicleGPSFactGroupTest::_schedulerDestruction()
     // Without a scheduler the reports still apply; they only stop expiring.
     gps->handleMessage(nullptr, GPSTest::gnssIntegrityMessage({.jamming = 2}));
     QCOMPARE(gps->jammingState()->rawValue().toInt(), 2);
-    gps->handleMessage(nullptr, rtkMessage(false));
+    gps->handleMessage(nullptr, GPSTest::gpsRtkMessage());
     QCOMPARE(gps->rtkSatellites()->rawValue().toInt(), 17);
 }
 
@@ -314,20 +292,27 @@ void VehicleGPSFactGroupTest::_rtkStatus()
     auto gps = receiver(secondary, &scheduler);
     QVERIFY(qIsNaN(gps->rtkBaseline()->rawValue().toDouble()));
     QCOMPARE(gps->rtkSatellites()->rawValue().toInt(), -1);
-    gps->handleMessage(nullptr, rtkMessage(!secondary));
+    using GPSTest::GPSReceiverIndex;
+    QSignalSpy reports(gps.get(), &VehicleGPSFactGroup::rtkReported);
+    gps->handleMessage(nullptr, GPSTest::gpsRtkMessage(secondary ? GPSReceiverIndex::Primary : GPSReceiverIndex::Secondary));
+    QCOMPARE(reports.count(), 0);
     QVERIFY(qIsNaN(gps->rtkBaseline()->rawValue().toDouble()));
-    gps->handleMessage(nullptr, rtkMessage(secondary));
+    const auto report = GPSTest::gpsRtkMessage(secondary ? GPSReceiverIndex::Secondary : GPSReceiverIndex::Primary);
+    gps->handleMessage(nullptr, report);
+    QCOMPARE(reports.count(), 1);
     QCOMPARE(gps->rtkBaseline()->rawValue().toDouble(), 5.0);
     QCOMPARE(gps->rtkRate()->rawValue().toDouble(), 1.0);
     QCOMPARE(gps->rtkSatellites()->rawValue().toInt(), 17);
     QVERIFY(scheduler.advanceBy(VehicleGPSFactGroup::RTK_STATUS_TIMEOUT - std::chrono::milliseconds(1)));
-    gps->handleMessage(nullptr, rtkMessage(secondary));
+    gps->handleMessage(nullptr, report);
+    QCOMPARE(reports.count(), 2);
     QVERIFY(scheduler.advanceBy(VehicleGPSFactGroup::RTK_STATUS_TIMEOUT - std::chrono::milliseconds(1)));
     QCOMPARE(gps->rtkSatellites()->rawValue().toInt(), 17);
     QVERIFY(scheduler.advanceBy(std::chrono::milliseconds(1)));
     QVERIFY(qIsNaN(gps->rtkBaseline()->rawValue().toDouble()));
     QVERIFY(qIsNaN(gps->rtkRate()->rawValue().toDouble()));
     QCOMPARE(gps->rtkSatellites()->rawValue().toInt(), -1);
+    QCOMPARE(reports.count(), 2);
 }
 
 UT_REGISTER_TEST(VehicleGPSFactGroupTest, TestLabel::Unit)

@@ -338,14 +338,28 @@ void GPSCorrectionManager::_refresh(bool tick)
     const bool outputChanged = std::exchange(_noVehicleOutput, noOutput) != noOutput;
     const bool shared = !_shutdown && _rtcmMavlink.activeLinkShared();
     const bool sharedChanged = std::exchange(_activeLinkShared, shared) != shared;
+    RTCMStationStatus status{.id = _streamContent.stationId(), .previousId = _streamContent.previousStationId()};
     QGeoCoordinate base;
     if (const auto& station = _streamContent.station()) {
-        const auto& position = station->position;
-        base = QGeoCoordinate(position.latitudeDegrees, position.longitudeDegrees, position.altitudeMeters);
+        const std::chrono::milliseconds age{std::max<qint64>(0, now - _streamContent.positionAtMs())};
+        status.positionAgeSeconds = std::chrono::duration_cast<std::chrono::seconds>(age).count();
+        if (age < RTCMStreamContent::POSITION_TIMEOUT) {
+            const auto& position = station->position;
+            base = QGeoCoordinate(position.latitudeDegrees, position.longitudeDegrees, position.altitudeMeters);
+            status.antennaHeightMeters = _streamContent.antennaHeightMeters(now).value_or(-1);
+            status.positionChangeMeters = _streamContent.positionChangeMeters(now).value_or(-1);
+            status.nonPhysical = station->nonPhysical;
+        }
     }
+    const bool statusChanged = std::exchange(_stationStatus, status) != status;
     const bool positionChanged = std::exchange(_basePosition, base) != base;
     const bool streamChanged = std::exchange(_selected, stream) != stream;
-    if (std::exchange(_state, state) != state || streamChanged) {
+    const bool stateChangedNow = std::exchange(_state, state) != state;
+    const auto revision = _streamContent.referenceRevision();
+    if (std::exchange(_referenceRevision, revision) != revision) {
+        emit referenceChanged();
+    }
+    if (stateChangedNow || streamChanged) {
         emit stateChanged();
     }
     if (rateChanged) {
@@ -359,6 +373,9 @@ void GPSCorrectionManager::_refresh(bool tick)
     }
     if (sharedChanged) {
         emit activeLinkSharedChanged();
+    }
+    if (statusChanged) {
+        emit stationStatusChanged();
     }
     if (positionChanged) {
         emit basePositionChanged();
@@ -376,7 +393,7 @@ void GPSCorrectionManager::_refreshStreamContent(qint64 now)
         const QString name = _constellationName(observed.constellation);
         //: %1 is a satellite constellation, such as Galileo, and %2 the number of its satellites the corrections have
         //: observations of. The space between them is a no-break space.
-        constellations.append(observed.satellites ? tr("%1\u00A0%2").arg(name).arg(*observed.satellites) : name);
+        constellations.append(tr("%1\u00A0%2").arg(name).arg(observed.satellites));
     }
     const QString content = constellations.join(QStringLiteral(", "));
     QString warning;

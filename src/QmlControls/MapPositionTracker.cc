@@ -117,6 +117,13 @@ void MapPositionTracker::setUserInteracting(bool interacting)
         _resumeTimer.stop();
         qCDebug(MapPositionTrackerLog) << "user interaction started, following paused";
     } else {
+        pauseFollowing();
+    }
+}
+
+void MapPositionTracker::pauseFollowing()
+{
+    if (!_userInteracting) {
         _resumeTimer.start();
     }
 }

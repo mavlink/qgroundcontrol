@@ -80,6 +80,14 @@
             "keywords": "center map"
         },
         {
+            "name": "showRtkBaseStation",
+            "shortDesc": "Mark the selected correction stream's base station on the Fly View map and draw a line to the active vehicle.",
+            "type": "bool",
+            "default": false,
+            "label": "Show RTK base station on map",
+            "keywords": "rtcm,gnss,baseline"
+        },
+        {
             "name": "showSimpleCameraControl",
             "shortDesc": "Display simple camera trigger controls using MAVLink DIGICAM_CONTROL commands.",
             "type": "bool",

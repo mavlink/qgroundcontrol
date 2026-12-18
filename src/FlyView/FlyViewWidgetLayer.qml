@@ -164,6 +164,15 @@ Item {
             visible: !!geoMap && !ScreenTools.isTinyScreen && QGCViewer3DManager.displayMode !== QGCViewer3DManager.View3D && mapControl.pipState.state === mapControl.pipState.fullState
         }
 
+        QGCButton {
+            objectName:             "fitRtkBaseButton"
+            anchors.verticalCenter: parent.verticalCenter
+            readonly property int pointCount: geoMapControls.geoMap?.rtkFitCoordinates?.length ?? 0
+            visible:                geoMapControls.visible && pointCount > 0
+            text:                   pointCount === 1 ? qsTr("Center Base") : qsTr("Fit RTK")
+            onClicked:              _root.mapControl.fitRtkBase()
+        }
+
         MapScale {
             id:                     mapScale
             anchors.verticalCenter: parent.verticalCenter

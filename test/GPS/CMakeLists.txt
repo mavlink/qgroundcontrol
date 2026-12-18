@@ -34,6 +34,7 @@ target_sources(
         NTRIP/Support/NTRIPTestHelpers.h
         NTRIP/Support/NTRIPTlsTestFixtures.h
         NTRIP/Support/ScriptedNTRIPCaster.h
+        Qml/Support/GPSBaseStationMapFixture.h
         Qml/Support/GPSPanelFixtures.h
         Receiver/Support/GPSReceiverTestSupport.h
         Receiver/Support/PassiveSerialTransport.h
@@ -83,7 +84,7 @@ set(_qgc_gps_suites
     Receiver/GPSReceiverTest
 )
 qgc_add_gps_suites(Unit ${_qgc_gps_suites})
-qgc_add_gps_suites("Integration;Vehicle" Corrections/RTCMMAVLinkVehicleTest NTRIP/NTRIPConnectedVehiclesTest)
+qgc_add_gps_suites("Integration;Vehicle" Corrections/RTCMMAVLinkVehicleTest NTRIP/NTRIPConnectedVehiclesTest Qml/GPSBaseStationMapTest)
 
 add_subdirectory(Core)
 add_subdirectory(NTRIP/HTTP/Fuzz)

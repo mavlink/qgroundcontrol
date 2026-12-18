@@ -10,7 +10,8 @@ If a message type stops arriving, its count remains but its rate disappears. Cou
 The NTRIP panel counts incoming messages separately, before filtering.
 
 **Constellations** lists satellite systems with observations in the selected stream during the last 30 seconds.
-For RTCM multiple signal messages (MSM), each number counts satellites with signals in the latest observation epoch. Older observations show the system name alone.
+For RTCM multiple signal messages (MSM), each number counts satellites with signals in the latest observation epoch.
+For legacy GPS (1001–1004) and GLONASS (1009–1012) messages, the count comes from the latest complete message.
 QGC excludes empty or incomplete observations from these counts.
 
 After 30 seconds of continuous corrections, QGC warns if the stream has no recent observations or has never provided a valid base position (1005 or 1006).
@@ -30,9 +31,31 @@ Fresh input restarts the timer even if a link rejects a frame. Turning off the s
 With speech enabled, QGC announces the interruption. It announces recovery once it queues a complete frame for each affected vehicle still selected and connected.
 Check **Vehicle fix** to confirm that a vehicle has regained an RTK fix.
 
-**Base latitude** and **Base longitude** appear when the selected stream delivers a valid RTCM 1005 or 1006 message.
+**Station ID** identifies the reference station for the current observations. If the stream switches stations, the previous ID appears in parentheses.
+If the same physical station reports a position change of at least one meter, QGC shows a warning for 30 seconds. Check the base coordinates before relying on them.
+QGC checks both individual jumps and gradual displacement from the first position or the position at the last warning. Small movements back and forth do not add up.
+QGC skips this warning for stations marked as computed, such as virtual reference stations.
+**Base position age** measures time since the last valid position report from that station.
+**Antenna height** shows the vertical distance from the survey marker to the antenna reference point when a station sends RTCM 1006. The reported coordinates already refer to the antenna.
+If the station alternates between RTCM 1005 and 1006 for the same point, the antenna height remains available for 60 seconds after the last 1006.
+
+**Base latitude**, **Base longitude** and **Ellipsoid height (WGS84)** appear when the selected stream delivers a valid RTCM 1005 or 1006 message.
+Ellipsoid height uses the WGS84 ellipsoid as its zero point. It can differ from altitude relative to mean sea level.
 **Base distance from GCS** uses the current ground station position and your configured distance units.
-The base position and distance clear when the stream changes or goes stale.
+The base position, antenna height and distance clear when the stream changes or goes stale.
+If observations continue for 60 seconds without another position report, QGC marks the position stale and hides those values until the next report. This does not interrupt forwarding.
+
+To see the base on the map, enable **Show RTK base station on map** in [Fly View Settings](fly_view.md#general).
+The full-size 2D and 3D maps show **B** for a physical base and **V** for a computed reference station, such as a virtual base.
+When the base and launch markers overlap, one label moves below its pin tip so both locations remain accurate.
+Before connecting a vehicle, select **Center Base** beside the map controls to center the map on the station at the current zoom.
+A dashed line connects the base to the active vehicle when its position is available on a live link. Select **Fit RTK** to bring both into view, including the vehicle at its displayed altitude in 3D.
+If you keep the map centered on the vehicle, automatic centering resumes after 10 seconds.
+The label shows the baseline length reported by that vehicle when there is room between the markers. Zoom in to reveal the label if the markers are close together.
+After a change of source, station or active vehicle, the label waits for a new baseline report. A line alone does not confirm correction reception.
+If communication with the vehicle stops, the line and label disappear. The base marker stays visible while the correction stream supplies a recent position.
+Turn the setting off before sharing the map if you want to hide the base location.
+
 The toolbar GNSS indicator also offers **Connect** once an NTRIP server is configured.
 
 ## NTRIP connection
