@@ -440,13 +440,6 @@ void QGCCameraManager::_handleCameraSettings(const mavlink_message_t& message)
         mavlink_msg_camera_settings_decode(&message, &settings);
         pCamera->handleCameraSettings(settings);
 
-        const int newZoom = static_cast<int>(settings.zoomLevel);
-        if (QThread::currentThread() == thread()) {
-            _setCurrentZoomLevel(newZoom);
-        } else {
-            QMetaObject::invokeMethod(this, "_setCurrentZoomLevel", Qt::QueuedConnection, Q_ARG(int, newZoom));
-        }
-
         requestCameraFovForComp(message.compid);
     }
 }
@@ -864,18 +857,4 @@ void QGCCameraManager::_handleCameraFovStatus(const mavlink_message_t& message)
     auto* settings = SettingsManager::instance()->gimbalControllerSettings();
     settings->cameraHFov()->setRawValue(fov.hfov);
     settings->cameraVFov()->setRawValue(vfovDeg);
-}
-
-void QGCCameraManager::_setCurrentZoomLevel(int level)
-{
-    if (_zoomValueCurrent == level) {
-        return;
-    }
-    _zoomValueCurrent = level;
-    emit currentZoomLevelChanged();
-}
-
-int QGCCameraManager::currentZoomLevel() const
-{
-    return _zoomValueCurrent;
 }
