@@ -1,11 +1,14 @@
 #include "PX4FirmwareUpgradeThread.h"
 
+#include <algorithm>
+
 #include <QtCore/QThread>
 #include <QtCore/QVariantMap>
 
 #include "Bootloader.h"
 #include "FirmwareImage.h"
 #include "QGCLoggingCategory.h"
+#include "SerialPortManager.h"
 
 QGC_LOGGING_CATEGORY(PX4FirmwareUpgradeThreadLog, "Vehicle.VehicleSetup.PX4FirmwareUpgradeThread")
 QGC_LOGGING_CATEGORY(PX4FirmwareUpgradeThreadVerboseLog, "Vehicle.VehicleSetup.PX4FirmwareUpgradeThread.Verbose")
@@ -22,7 +25,21 @@ PX4FirmwareUpgradeThreadWorker::PX4FirmwareUpgradeThreadWorker(PX4FirmwareUpgrad
     connect(_controller, &PX4FirmwareUpgradeThreadController::_setTargetPortOnThread, this, &PX4FirmwareUpgradeThreadWorker::_setTargetPort);
 }
 
-PX4FirmwareUpgradeThreadWorker::~PX4FirmwareUpgradeThreadWorker() {}
+PX4FirmwareUpgradeThreadWorker::~PX4FirmwareUpgradeThreadWorker()
+{
+    // The user can leave while a board waits in its bootloader
+    _releaseBootloader();
+}
+
+void PX4FirmwareUpgradeThreadWorker::_releaseBootloader()
+{
+    if (_bootloader) {
+        _bootloader->reboot();
+        _bootloader->close();
+        delete _bootloader;
+        _bootloader = nullptr;
+    }
+}
 
 void PX4FirmwareUpgradeThreadWorker::_init(void)
 {
@@ -42,12 +59,7 @@ void PX4FirmwareUpgradeThreadWorker::_cancel(void)
     _targetSeenAtLeastOnce = false;
     _ignoredPorts.clear();
     _foundBoard = false;
-    if (_bootloader) {
-        _bootloader->reboot();
-        _bootloader->close();
-        _bootloader->deleteLater();
-        _bootloader = nullptr;
-    }
+    _releaseBootloader();
     if (_findBoardTimer && !_findBoardTimer->isActive()) {
         _findBoardTimer->start();
     }
@@ -76,8 +88,9 @@ void PX4FirmwareUpgradeThreadWorker::_resumeDiscovery(void)
     }
 }
 
-void PX4FirmwareUpgradeThreadWorker::_setTargetPort(const QString& systemLocation)
+void PX4FirmwareUpgradeThreadWorker::_setTargetPort(int attempt, const QString& systemLocation)
 {
+    _attempt = attempt;
     qCDebug(PX4FirmwareUpgradeThreadLog) << "_setTargetPort" << systemLocation;
     _targetSystemLocation = systemLocation;
     _targetSerialNumber.clear();
@@ -105,11 +118,27 @@ void PX4FirmwareUpgradeThreadWorker::_setTargetPort(const QString& systemLocatio
     _findBoardFirstAttempt = currentlyVisible && !currentlyInBootloader;
 }
 
+bool PX4FirmwareUpgradeThreadWorker::_isDuplicatePort(const QString& systemLocation, const QStringList& systemLocations)
+{
+    const QString ttyPrefix = QStringLiteral("/dev/tty.");
+    return systemLocation.startsWith(ttyPrefix) && systemLocations.contains(QStringLiteral("/dev/cu.") + systemLocation.sliced(ttyPrefix.size()));
+}
+
 QVariantList PX4FirmwareUpgradeThreadWorker::_buildPortDescriptors() const
 {
     QVariantList list;
+    QSet<QString> seenDevices;
+    const QList<QGCSerialPortInfo> ports = QGCSerialPortInfo::availablePorts();
+    QStringList systemLocations;
+    for (const QGCSerialPortInfo& info : ports) {
+        systemLocations.append(info.systemLocation());
+    }
 
-    for (const QGCSerialPortInfo& info : QGCSerialPortInfo::availablePorts()) {
+    for (const QGCSerialPortInfo& info : ports) {
+        if (_isDuplicatePort(info.systemLocation(), systemLocations)) {
+            continue;
+        }
+
         QGCSerialPortInfo::BoardType_t boardType;
         QString boardName;
         const bool recognized = info.getBoardInfo(boardType, boardName);
@@ -122,6 +151,9 @@ QVariantList PX4FirmwareUpgradeThreadWorker::_buildPortDescriptors() const
         entry["boardType"] = static_cast<int>(recognized ? boardType : QGCSerialPortInfo::BoardTypeUnknown);
         entry["boardName"] = recognized ? boardName : QString();
         entry["recognized"] = recognized;
+        // Firmware can give a board several ports. Radios have one, but many of them share a serial number.
+        entry["primary"] = (recognized && boardType == QGCSerialPortInfo::BoardTypeSiKRadio) ||
+            SerialPortManager::isPrimaryInterface({.physicalDeviceId = SerialPortManager::physicalDeviceId(info)}, seenDevices);
 
         QString display = info.portName();
         if (!info.description().isEmpty()) {
@@ -153,8 +185,14 @@ void PX4FirmwareUpgradeThreadWorker::_findBoardOnce(void)
     QGCSerialPortInfo::BoardType_t boardType = QGCSerialPortInfo::BoardTypeUnknown;
     QString boardName;
     bool foundTarget = false;
+    const QList<QGCSerialPortInfo> ports = QGCSerialPortInfo::availablePorts();
 
-    for (const QGCSerialPortInfo& info : QGCSerialPortInfo::availablePorts()) {
+    // A port which went away was unplugged, and can come back as the bootloader of a board with several ports
+    _ignoredPorts.removeIf([&ports](const QString& ignored) { return std::ranges::find(ports, ignored, &QGCSerialPortInfo::systemLocation) == ports.cend(); });
+
+    const bool targetPresent = std::ranges::find(ports, _targetSystemLocation, &QGCSerialPortInfo::systemLocation) != ports.cend();
+
+    for (const QGCSerialPortInfo& info : ports) {
         qCDebug(PX4FirmwareUpgradeThreadVerboseLog) << "Serial Port --------------";
         qCDebug(PX4FirmwareUpgradeThreadVerboseLog) << "\tport name:" << info.portName();
         qCDebug(PX4FirmwareUpgradeThreadVerboseLog) << "\tdescription:" << info.description();
@@ -162,8 +200,10 @@ void PX4FirmwareUpgradeThreadWorker::_findBoardOnce(void)
         qCDebug(PX4FirmwareUpgradeThreadVerboseLog) << "\tvendor ID:" << info.vendorIdentifier();
         qCDebug(PX4FirmwareUpgradeThreadVerboseLog) << "\tproduct ID:" << info.productIdentifier();
 
+        const bool candidate = !targetPresent && !_ignoredPorts.contains(info.systemLocation());
         bool match = (info.systemLocation() == _targetSystemLocation);
-        if (!match && !_targetSerialNumber.isEmpty() && !info.serialNumber().isEmpty()) {
+        // Devices of a kind can share their serial number, so it only counts once the chosen port is gone
+        if (!match && candidate && !_targetSerialNumber.isEmpty() && !info.serialNumber().isEmpty()) {
             match = (info.serialNumber() == _targetSerialNumber);
         }
         // After we've seen the target at least once and it's now gone, accept any
@@ -171,7 +211,7 @@ void PX4FirmwareUpgradeThreadWorker::_findBoardOnce(void)
         // covers a board re-enumerating as a bootloader at a different /dev/ttyACM*
         // path with a different VID/PID, while not attaching to other unrelated
         // flashable devices that were already plugged in.
-        if (!match && _targetSeenAtLeastOnce && !_foundBoard && info.canFlash() && !_ignoredPorts.contains(info.systemLocation())) {
+        if (!match && candidate && _targetSeenAtLeastOnce && !_foundBoard && info.canFlash()) {
             match = true;
         }
 
@@ -191,7 +231,7 @@ void PX4FirmwareUpgradeThreadWorker::_findBoardOnce(void)
             if (_targetSerialNumber.isEmpty() && !targetPort.serialNumber().isEmpty()) {
                 _targetSerialNumber = targetPort.serialNumber();
             }
-            emit foundBoard(_findBoardFirstAttempt, targetPort, boardType, boardName);
+            emit foundBoard(_attempt, _findBoardFirstAttempt, targetPort, boardType, boardName);
             if (!_findBoardFirstAttempt) {
                 _bootloader = new Bootloader(boardType == QGCSerialPortInfo::BoardTypeSiKRadio, this);
                 connect(_bootloader, &Bootloader::updateProgress, this, &PX4FirmwareUpgradeThreadWorker::_updateProgress);
@@ -201,12 +241,12 @@ void PX4FirmwareUpgradeThreadWorker::_findBoardOnce(void)
                     uint32_t boardId;
                     uint32_t flashSize;
                     if (_bootloader->getBoardInfo(bootloaderVersion, boardId, flashSize)) {
-                        emit foundBoardInfo(bootloaderVersion, boardId, flashSize);
+                        emit foundBoardInfo(_attempt, static_cast<int>(bootloaderVersion), static_cast<int>(boardId), static_cast<int>(flashSize));
                     } else {
-                        emit error(_bootloader->errorString());
+                        emit error(_attempt, _bootloader->errorString());
                     }
                 } else {
-                    emit error(_bootloader->errorString());
+                    emit error(_attempt, _bootloader->errorString());
                 }
                 return;
             }
@@ -215,7 +255,7 @@ void PX4FirmwareUpgradeThreadWorker::_findBoardOnce(void)
         if (_foundBoard) {
             _foundBoard = false;
             qCDebug(PX4FirmwareUpgradeThreadLog) << "Target port gone";
-            emit boardGone();
+            emit boardGone(_attempt);
         }
     }
 
@@ -233,44 +273,44 @@ void PX4FirmwareUpgradeThreadWorker::_flash(void)
     qCDebug(PX4FirmwareUpgradeThreadLog) << "PX4FirmwareUpgradeThreadWorker::_flash";
 
     if (!_bootloader) {
-        // Cancelled between download completion and the queued flash slot firing.
+        // The bootloader was closed by a cancel which crossed with the signal that it was found
         qCDebug(PX4FirmwareUpgradeThreadLog) << "_flash: bootloader gone, aborting";
+        emit error(_attempt, tr("Bootloader not found"));
         _resumeDiscovery();
         return;
     }
 
     if (!_bootloader->initFlashSequence()) {
-        emit error(_bootloader->errorString());
-        _resumeDiscovery();
-        return;
+        goto Error;
     }
 
-    if (_erase()) {
-        emit status(tr("Programming new version..."));
-
-        if (_bootloader->program(_controller->image())) {
-            qCDebug(PX4FirmwareUpgradeThreadLog) << "Program complete";
-        } else {
-            qCDebug(PX4FirmwareUpgradeThreadLog) << "Program failed:" << _bootloader->errorString();
-            goto Error;
-        }
-
-        emit status(tr("Verifying program..."));
-
-        if (_bootloader->verify(_controller->image())) {
-            qCDebug(PX4FirmwareUpgradeThreadLog) << "Verify complete";
-        } else {
-            qCDebug(PX4FirmwareUpgradeThreadLog) << "Verify failed:" << _bootloader->errorString();
-            goto Error;
-        }
+    if (!_erase()) {
+        goto Error;
     }
 
+    emit programStarted();
+    emit status(tr("Programming new version..."));
+
+    if (_bootloader->program(_controller->image())) {
+        qCDebug(PX4FirmwareUpgradeThreadLog) << "Program complete";
+    } else {
+        qCDebug(PX4FirmwareUpgradeThreadLog) << "Program failed:" << _bootloader->errorString();
+        goto Error;
+    }
+
+    emit verifyStarted();
+    emit status(tr("Verifying program..."));
+
+    if (_bootloader->verify(_controller->image())) {
+        qCDebug(PX4FirmwareUpgradeThreadLog) << "Verify complete";
+    } else {
+        qCDebug(PX4FirmwareUpgradeThreadLog) << "Verify failed:" << _bootloader->errorString();
+        goto Error;
+    }
+
+    emit rebootStarted();
     emit status(tr("Rebooting board"));
-    _reboot();
-
-    _bootloader->close();
-    _bootloader->deleteLater();
-    _bootloader = nullptr;
+    _releaseBootloader();
 
     emit flashComplete();
 
@@ -278,11 +318,8 @@ void PX4FirmwareUpgradeThreadWorker::_flash(void)
     return;
 
 Error:
-    emit error(_bootloader->errorString());
-    _reboot();
-    _bootloader->close();
-    _bootloader->deleteLater();
-    _bootloader = nullptr;
+    emit error(_attempt, _bootloader->errorString());
+    _releaseBootloader();
     _resumeDiscovery();
 }
 
@@ -300,7 +337,6 @@ bool PX4FirmwareUpgradeThreadWorker::_erase(void)
         return true;
     } else {
         qCDebug(PX4FirmwareUpgradeThreadLog) << "Erase failed:" << _bootloader->errorString();
-        emit error(_bootloader->errorString());
         return false;
     }
 }
@@ -311,6 +347,7 @@ PX4FirmwareUpgradeThreadController::PX4FirmwareUpgradeThreadController(QObject* 
     _worker = new PX4FirmwareUpgradeThreadWorker(this);
     _workerThread = new QThread(this);
     _worker->moveToThread(_workerThread);
+    connect(_workerThread, &QThread::finished, _worker, &QObject::deleteLater);
 
     connect(_worker, &PX4FirmwareUpgradeThreadWorker::updateProgress, this, &PX4FirmwareUpgradeThreadController::_updateProgress);
     connect(_worker, &PX4FirmwareUpgradeThreadWorker::foundBoard, this, &PX4FirmwareUpgradeThreadController::_foundBoard);
@@ -321,6 +358,9 @@ PX4FirmwareUpgradeThreadController::PX4FirmwareUpgradeThreadController(QObject* 
     connect(_worker, &PX4FirmwareUpgradeThreadWorker::status, this, &PX4FirmwareUpgradeThreadController::_status);
     connect(_worker, &PX4FirmwareUpgradeThreadWorker::eraseStarted, this, &PX4FirmwareUpgradeThreadController::_eraseStarted);
     connect(_worker, &PX4FirmwareUpgradeThreadWorker::eraseComplete, this, &PX4FirmwareUpgradeThreadController::_eraseComplete);
+    connect(_worker, &PX4FirmwareUpgradeThreadWorker::programStarted, this, &PX4FirmwareUpgradeThreadController::programStarted);
+    connect(_worker, &PX4FirmwareUpgradeThreadWorker::verifyStarted, this, &PX4FirmwareUpgradeThreadController::verifyStarted);
+    connect(_worker, &PX4FirmwareUpgradeThreadWorker::rebootStarted, this, &PX4FirmwareUpgradeThreadController::rebootStarted);
     connect(_worker, &PX4FirmwareUpgradeThreadWorker::flashComplete, this, &PX4FirmwareUpgradeThreadController::_flashComplete);
     connect(_worker, &PX4FirmwareUpgradeThreadWorker::portsAvailable, this, &PX4FirmwareUpgradeThreadController::_portsAvailable);
 
@@ -346,6 +386,7 @@ void PX4FirmwareUpgradeThreadController::startFindBoardLoop(void)
 void PX4FirmwareUpgradeThreadController::cancel(void)
 {
     qCDebug(PX4FirmwareUpgradeThreadLog) << "PX4FirmwareUpgradeThreadController::cancel";
+    _attempt++;
     emit _cancel();
 }
 

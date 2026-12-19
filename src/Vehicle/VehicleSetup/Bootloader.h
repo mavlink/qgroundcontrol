@@ -25,13 +25,13 @@ public:
     bool verify(const FirmwareImage* image);
     bool reboot(void);
 
-    static const int boardIDSiKRadio1000 = 78;  ///< Original radio based on SI1000 chip
-    static const int boardIDSiKRadio1060 = 80;  ///< Newer radio based on SI1060 chip
+    static constexpr int boardIDSiKRadio1000 = 78;  ///< Original radio based on SI1000 chip
+    static constexpr int boardIDSiKRadio1060 = 80;  ///< Newer radio based on SI1060 chip
 
     /// Simulated board id for V3 which is a V2 board which supports larger flash space
     /// IMPORTANT: Make sure this id does not conflict with any newly added real board ids
-    static const int boardIDPX4FMUV2 = 9;  ///< PX4 V2 board, as from USB PID
-    static const int boardIDPX4FMUV3 = 255;
+    static constexpr int boardIDPX4FMUV2 = 9;  ///< PX4 V2 board, as from USB PID
+    static constexpr int boardIDPX4FMUV3 = 255;
 
 signals:
     /// @brief Signals progress indicator for long running bootloader utility routines

@@ -35,10 +35,10 @@ class SerialPortManager : public QObject
 public:
     struct Port
     {
-        QString systemLocation;
-        QString portName;
+        QString systemLocation = {};
+        QString portName = {};
         QGCSerialPortInfo::BoardType_t boardType = QGCSerialPortInfo::BoardTypeUnknown;
-        QString boardName;
+        QString boardName = {};
         bool bootloader = false;
         /// Shared by interfaces of a USB device. Linux falls back to the current USB parent path when
         /// there is no serial number. Empty when identity is unavailable.
@@ -82,6 +82,9 @@ public:
     /// Whether @a port is the first interface listed of its physical device, which this records in @a seenDevices.
     /// A port without a device identity is always primary.
     static bool isPrimaryInterface(const Port& port, QSet<QString>& seenDevices);
+
+    /// See Port::physicalDeviceId
+    static QString physicalDeviceId(const QSerialPortInfo& info);
 
     QList<Port> availablePorts();
     /// As availablePorts(), without reusing a scan made less than a second ago.

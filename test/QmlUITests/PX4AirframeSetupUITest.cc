@@ -59,7 +59,7 @@ void PX4AirframeSetupUITest::_navigateToAirframePanel()
             QVERIFY2(i > 0, "No airframe type boxes found");
             break;
         }
-        QVERIFY2(!typeBox->property("airframeTypeSelected").toBool(),
+        QVERIFY2(!typeBox->property("selected").toBool(),
                  qPrintable(QStringLiteral("Airframe type box selected with no airframe configured: %1").arg(typeBox->property("airframeTypeName").toString())));
     }
 
@@ -138,7 +138,7 @@ void PX4AirframeSetupUITest::_testCurrentAirframeCategorySelected()
                         QQuickItem* typeBox = findVisibleItem(_rootItem, QStringLiteral("airframeTypeBox_0"), 3000);
                         QVERIFY2(typeBox, "airframeTypeBox_0 not found");
                         QCOMPARE(typeBox->property("airframeTypeName").toString(), QStringLiteral("Quadrotor x"));
-                        QVERIFY2(typeBox->property("airframeTypeSelected").toBool(), "Current airframe type not selected");
+                        QVERIFY2(typeBox->property("selected").toBool(), "Current airframe type not selected");
                     });
 }
 
@@ -259,7 +259,7 @@ void PX4AirframeSetupUITest::_testApplyAirframe()
             QTest::qWait(_pageDelay);
 
             // The clicked airframe type box must now show as selected
-            QVERIFY2(QTest::qWaitFor([&] { return typeBox->property("airframeTypeSelected").toBool(); }, 3000), "Quadrotor x type box not selected after clicking it");
+            QVERIFY2(QTest::qWaitFor([&] { return typeBox->property("selected").toBool(); }, 3000), "Quadrotor x type box not selected after clicking it");
 
             // Choosing an airframe of the selected type shows Apply and Restart. The
             // expected autostart id comes from the option itself so the test doesn't

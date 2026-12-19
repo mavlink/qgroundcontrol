@@ -14,7 +14,6 @@ private slots:
     void _buttonDisabledWhileArmed();
     void _rebootSentOnlyWhenConfirmed();
     void _vehicleGoneBeforeConfirmIsHarmless();
-    void _vehicleActionsReachableAfterFirmwareDialog();
 
 private:
     /// Opens the Firmware page with its Advanced vehicle actions showing

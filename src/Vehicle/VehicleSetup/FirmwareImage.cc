@@ -25,6 +25,9 @@ FirmwareImage::FirmwareImage(QObject* parent)
 bool FirmwareImage::load(const QString& imageFilename, uint32_t boardId)
 {
     _imageSize = 0;
+    _identity.clear();
+    _parameterMetaData.clear();
+    _airframeMetaData.clear();
     _boardId = boardId;
 
     if (imageFilename.endsWith(".bin")) {
@@ -188,6 +191,52 @@ bool FirmwareImage::isCompatible(uint32_t boardId, uint32_t firmwareId)
     return result;
 }
 
+void FirmwareImage::cacheMetaData()
+{
+    if (!_parameterMetaData.isEmpty()) {
+        QString parameterFilename = QGCApplication::cachedParameterMetaDataFile();
+        QFile parameterFile(parameterFilename);
+
+        if (parameterFile.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+            qint64 bytesWritten = parameterFile.write(_parameterMetaData);
+            if (bytesWritten != _parameterMetaData.length()) {
+                emit statusMessage(tr("Write failed for parameter meta data file, error: %1").arg(parameterFile.errorString()));
+                parameterFile.close();
+                QFile::remove(parameterFilename);
+            } else {
+                parameterFile.close();
+            }
+        } else {
+            emit statusMessage(tr("Unable to open parameter meta data file %1 for writing, error: %2").arg(parameterFilename, parameterFile.errorString()));
+        }
+
+        FirmwarePlugin* fwPlugin = FirmwarePluginManager::instance()->firmwarePluginForAutopilot(_firmwareType, MAV_TYPE_GENERIC);
+        if (fwPlugin) {
+            fwPlugin->cacheParameterMetaDataFile(parameterFilename);
+        }
+    }
+
+    if (!_airframeMetaData.isEmpty()) {
+        QString airframeFilename = QGCApplication::cachedAirframeMetaDataFile();
+        // qDebug() << airframeFilename;
+        QFile airframeFile(QGCApplication::cachedAirframeMetaDataFile());
+
+        if (airframeFile.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+            qint64 bytesWritten = airframeFile.write(_airframeMetaData);
+            if (bytesWritten != _airframeMetaData.length()) {
+                // FIXME: What about these warnings?
+                emit statusMessage(tr("Write failed for airframe meta data file, error: %1").arg(airframeFile.errorString()));
+                airframeFile.close();
+                QFile::remove(airframeFilename);
+            } else {
+                airframeFile.close();
+            }
+        } else {
+            emit statusMessage(tr("Unable to open airframe meta data file %1 for writing, error: %2").arg(airframeFilename, airframeFile.errorString()));
+        }
+    }
+}
+
 bool FirmwareImage::_px4Load(const QString& imageFilename)
 {
     _imageSize = 0;
@@ -238,8 +287,10 @@ bool FirmwareImage::_px4Load(const QString& imageFilename)
         return false;
     }
 
+    _identity = px4Json.value(_jsonGitIdentityKey).toString();
+
     // What firmware type is this?
-    MAV_AUTOPILOT firmwareType = (MAV_AUTOPILOT) px4Json[_jsonMavAutopilotKey].toInt(MAV_AUTOPILOT_PX4);
+    _firmwareType = (MAV_AUTOPILOT) px4Json[_jsonMavAutopilotKey].toInt(MAV_AUTOPILOT_PX4);
 
     // NOTE: PX4 firmware currently embeds parameter metadata as XML
     // ("parameter_xml" key), but the metadata system now expects JSON.
@@ -256,29 +307,10 @@ bool FirmwareImage::_px4Load(const QString& imageFilename)
         _jsonParamXmlKey,      // key which holds compressed bytes
         decompressedBytes);    // Returned decompressed bytes
     if (success) {
-        QString parameterFilename = QGCApplication::cachedParameterMetaDataFile();
-        QFile parameterFile(parameterFilename);
-
-        if (parameterFile.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-            qint64 bytesWritten = parameterFile.write(decompressedBytes);
-            if (bytesWritten != decompressedBytes.length()) {
-                emit statusMessage(tr("Write failed for parameter meta data file, error: %1").arg(parameterFile.errorString()));
-                parameterFile.close();
-                QFile::remove(parameterFilename);
-            } else {
-                parameterFile.close();
-            }
-        } else {
-            emit statusMessage(tr("Unable to open parameter meta data file %1 for writing, error: %2").arg(parameterFilename, parameterFile.errorString()));
-        }
-
-        FirmwarePlugin* fwPlugin = FirmwarePluginManager::instance()->firmwarePluginForAutopilot(firmwareType, MAV_TYPE_GENERIC);
-        if (fwPlugin) {
-            fwPlugin->cacheParameterMetaDataFile(parameterFilename);
-        }
+        _parameterMetaData = decompressedBytes;
     }
 
-    // Decompress the airframe xml and save to file
+    // Decompress the airframe xml
     success = _decompressJsonValue(
         px4Json,                  // JSON object
         bytes,                    // Raw bytes of JSON document
@@ -286,23 +318,7 @@ bool FirmwareImage::_px4Load(const QString& imageFilename)
         _jsonAirframeXmlKey,      // key which holds compressed bytes
         decompressedBytes);       // Returned decompressed bytes
     if (success) {
-        QString airframeFilename = QGCApplication::cachedAirframeMetaDataFile();
-        // qDebug() << airframeFilename;
-        QFile airframeFile(QGCApplication::cachedAirframeMetaDataFile());
-
-        if (airframeFile.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-            qint64 bytesWritten = airframeFile.write(decompressedBytes);
-            if (bytesWritten != decompressedBytes.length()) {
-                // FIXME: What about these warnings?
-                emit statusMessage(tr("Write failed for airframe meta data file, error: %1").arg(airframeFile.errorString()));
-                airframeFile.close();
-                QFile::remove(airframeFilename);
-            } else {
-                airframeFile.close();
-            }
-        } else {
-            emit statusMessage(tr("Unable to open airframe meta data file %1 for writing, error: %2").arg(airframeFilename, airframeFile.errorString()));
-        }
+        _airframeMetaData = decompressedBytes;
     }
 
     // Decompress the image and save to file

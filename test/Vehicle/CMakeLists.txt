@@ -112,9 +112,12 @@ if(NOT QGC_NO_SERIAL_LINK)
     target_sources(
         QGCUnitTests
         PRIVATE
+            FirmwareCatalogTest.cc
+            FirmwareCatalogTest.h
             FirmwareUpgradeControllerTest.cc
             FirmwareUpgradeControllerTest.h
     )
+    add_qgc_test(FirmwareCatalogTest LABELS Unit Vehicle)
     add_qgc_test(FirmwareUpgradeControllerTest LABELS Unit Vehicle)
 endif()
 add_qgc_test(GenericFirmwareCommandFallbackTest LABELS Integration Vehicle)

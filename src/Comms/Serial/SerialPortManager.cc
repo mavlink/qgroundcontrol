@@ -65,21 +65,27 @@ QString SerialPortManager::_usbDevicePath(const QString& sysTtyPath)
 }
 #endif
 
+QString SerialPortManager::physicalDeviceId(const QSerialPortInfo& info)
+{
+    if (!info.hasVendorIdentifier() || !info.hasProductIdentifier()) {
+        return {};
+    }
+    if (!info.serialNumber().isEmpty() && info.serialNumber() != QStringLiteral("0")) {
+        return QStringLiteral("%1:%2:%3").arg(info.vendorIdentifier()).arg(info.productIdentifier()).arg(info.serialNumber());
+    }
+#if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
+    return _usbDevicePath(QStringLiteral("/sys/class/tty/") + info.portName());
+#else
+    return {};
+#endif
+}
+
 QList<SerialPortManager::Port> SerialPortManager::_enumeratePorts()
 {
     QList<Port> ports;
     for (const QGCSerialPortInfo& info : QGCSerialPortInfo::availablePorts()) {
         Port port;
-        if (info.hasVendorIdentifier() && info.hasProductIdentifier()) {
-            if (!info.serialNumber().isEmpty() && info.serialNumber() != QStringLiteral("0")) {
-                port.physicalDeviceId = QStringLiteral("%1:%2:%3").arg(info.vendorIdentifier()).arg(info.productIdentifier()).arg(info.serialNumber());
-            }
-#if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
-            else {
-                port.physicalDeviceId = _usbDevicePath(QStringLiteral("/sys/class/tty/") + info.portName());
-            }
-#endif
-        }
+        port.physicalDeviceId = physicalDeviceId(info);
         port.description = info.description();
         port.systemLocation = info.systemLocation().trimmed();
         port.portName = info.portName().trimmed();

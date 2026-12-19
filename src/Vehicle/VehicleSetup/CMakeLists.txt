@@ -20,6 +20,8 @@ if(NOT QGC_NO_SERIAL_LINK)
         PRIVATE
             Bootloader.cc
             Bootloader.h
+            FirmwareCatalog.cc
+            FirmwareCatalog.h
             FirmwareImage.cc
             FirmwareImage.h
             FirmwareUpgradeController.cc
@@ -37,6 +39,10 @@ qt_add_qml_module(
     VERSION 1.0
     RESOURCE_PREFIX /qml
     QML_FILES
+        FirmwareChooseStep.qml
+        FirmwareConnectStep.qml
+        FirmwareInstallStep.qml
+        FirmwareReviewStep.qml
         FirmwareUpgrade.qml
         JoystickComponent.qml
         JoystickComponentButtons.qml
