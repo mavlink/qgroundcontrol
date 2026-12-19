@@ -2,6 +2,7 @@
 
 #include <QtCore/QPointer>
 #include <QtQuick/QQuickItem>
+#include <QtQuick/QQuickWindow>
 #include <QtTest/QSignalSpy>
 #include <QtTest/QTest>
 
@@ -9,7 +10,7 @@
 #include "MultiVehicleManager.h"
 #include "Vehicle.h"
 
-UT_REGISTER_TEST(RebootToRomBootloaderUITest, TestLabel::Integration, TestLabel::Network)
+UT_REGISTER_TEST(RebootToRomBootloaderUITest, TestLabel::Integration)
 
 namespace {
 
@@ -151,28 +152,5 @@ void RebootToRomBootloaderUITest::_vehicleGoneBeforeConfirmIsHarmless()
                         QVERIFY(dialogVisible(kDialogTitle));
                         QVERIFY(acceptDialog());
                         QTRY_VERIFY(!dialogVisible(kDialogTitle));
-                    });
-}
-
-void RebootToRomBootloaderUITest::_vehicleActionsReachableAfterFirmwareDialog()
-{
-    runWithMockLink([] { return MockLink::startPX4MockLink(); },
-                    [&](QPointer<MockLink> /*mockLink*/, Vehicle* /*vehicle*/) {
-                        _showVehicleActions();
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
-
-                        // The dialog shown when a board is plugged in resets the page's Advanced state
-                        QQuickItem* const dialogFactory = findItem(_rootItem, QStringLiteral("firmware_selectDialogFactory"));
-                        QVERIFY(dialogFactory);
-                        QVERIFY(QMetaObject::invokeMethod(dialogFactory, "open", Q_ARG(QVariant, QVariant())));
-                        QVERIFY(waitForDialog(QStringLiteral("Firmware Setup")));
-                        QVERIFY(rejectDialog());
-                        QTRY_VERIFY(!dialogVisible(QStringLiteral("Firmware Setup")));
-
-                        QVERIFY(verifyVisibility(kRebootButton, false, QStringLiteral("after dialog")));
-                        QVERIFY(clickButton(QStringLiteral("setupPage_advancedCheckBox")));
-                        QVERIFY(findVisibleItem(_rootItem, kRebootButton, 3000));
                     });
 }

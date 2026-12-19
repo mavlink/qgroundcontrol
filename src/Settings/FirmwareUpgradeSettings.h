@@ -15,6 +15,5 @@ public:
     DEFINE_SETTING_NAME_GROUP()
 
     DEFINE_SETTINGFACT(defaultFirmwareType)
-    DEFINE_SETTINGFACT(apmChibiOS)
     DEFINE_SETTINGFACT(apmVehicleType)
 };

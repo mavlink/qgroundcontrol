@@ -158,12 +158,9 @@ bool Bootloader::initFlashSequence(void)
             return false;
         }
         _port.setBaudRate(QSerialPort::Baud115200);
-
-        if (!_sync()) {
-            return false;
-        }
     }
-    return true;
+    // The device can be gone since it was found, which has to come out before its firmware counts as erased
+    return _sync();
 }
 
 bool Bootloader::erase(void)

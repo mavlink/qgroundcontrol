@@ -114,7 +114,16 @@ add_qgc_test(PX4BatteryUITest LABELS Integration NoSanitizer StockUI TIMEOUT 120
 add_qgc_test(PX4FailsafesUITest LABELS Integration NoSanitizer StockUI TIMEOUT 120)
 add_qgc_test(PX4FlightModesUITest LABELS Integration NoSanitizer StockUI TIMEOUT 120)
 add_qgc_test(PX4SerialPortsUITest LABELS Integration NoSanitizer StockUI TIMEOUT 120)
-add_qgc_test(RebootToRomBootloaderUITest LABELS Integration NoSanitizer StockUI Network TIMEOUT 120)
+add_qgc_test(RebootToRomBootloaderUITest LABELS Integration NoSanitizer StockUI TIMEOUT 120)
+if(NOT QGC_NO_SERIAL_LINK)
+    target_sources(
+        QGCUnitTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/FirmwareUpgradeUITest.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/FirmwareUpgradeUITest.h
+    )
+    add_qgc_test(FirmwareUpgradeUITest LABELS Integration NoSanitizer StockUI TIMEOUT 120)
+endif()
 add_qgc_test(FailureInjectionUITest LABELS Integration NoSanitizer StockUI TIMEOUT 120)
 add_qgc_test(AppCloseWarningUITest LABELS Integration NoSanitizer TIMEOUT 120 SHARDS 5)
 add_qgc_test(FlyViewCameraCaptureUITest LABELS Integration NoSanitizer TIMEOUT 120)

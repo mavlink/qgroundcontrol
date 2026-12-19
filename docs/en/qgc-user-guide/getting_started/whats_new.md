@@ -30,6 +30,14 @@ See [Flight Status Badges](../fly_view/fly_view_toolbar.md#flight-status-badges)
 
 ## Vehicle Setup
 
+### Firmware Update
+
+Updating firmware now takes you through four steps on one page: **Connect**, **Choose**, **Review** and **Install**.
+You can see the stable, beta and development versions for your board side by side, and check what will be installed before anything on the device is changed.
+The release notes of the selected version are shown next to it.
+If the installation fails, the page tells you whether the old firmware was erased and what to do next.
+See [Loading Firmware](../setup_view/firmware.md) for details.
+
 ### Betaflight Safety Overview
 
 The Betaflight Safety overview now includes geofence status and action alongside ground station and autopilot link-loss actions.

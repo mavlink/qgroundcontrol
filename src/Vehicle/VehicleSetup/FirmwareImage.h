@@ -6,6 +6,8 @@
 #include <QtCore/QString>
 #include <QtCore/QTextStream>
 
+#include "QGCMAVLink.h"
+
 /// \brief Support for Intel Hex firmware file
 ///
 class FirmwareImage : public QObject
@@ -24,6 +26,12 @@ public:
 
     /// Returns the number of bytes in the image.
     uint32_t imageSize(void) const { return _imageSize; }
+
+    /// What the file says it was built from: a version for PX4, a commit hash for ArduPilot. Empty if the format has none.
+    QString identity() const { return _identity; }
+
+    /// Makes QGC use the parameters and airframes which a .px4 file describes. Only for firmware which is on the vehicle.
+    void cacheMetaData();
 
     /// @return true: image format is .bin
     bool imageIsBinFormat(void) const { return _binFormat; }
@@ -70,6 +78,10 @@ private:
     QString _binFilename;
     QList<IntelHexBlock_t> _ihxBlocks;
     uint32_t _imageSize;
+    QString _identity;
+    MAV_AUTOPILOT _firmwareType = MAV_AUTOPILOT_PX4;
+    QByteArray _parameterMetaData;
+    QByteArray _airframeMetaData;
 
     static constexpr const char* _jsonBoardIdKey = "board_id";
     static constexpr const char* _jsonParamXmlSizeKey = "parameter_xml_size";
@@ -79,4 +91,5 @@ private:
     static constexpr const char* _jsonImageSizeKey = "image_size";
     static constexpr const char* _jsonImageKey = "image";
     static constexpr const char* _jsonMavAutopilotKey = "mav_autopilot";
+    static constexpr const char* _jsonGitIdentityKey = "git_identity";
 };

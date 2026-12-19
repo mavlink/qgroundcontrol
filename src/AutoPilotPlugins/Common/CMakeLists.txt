@@ -43,8 +43,10 @@ qt_add_qml_module(
         QGroundControl.FactControls
     QML_FILES
         BatteryThresholdBar.qml
+        ConfigCallout.qml
         ConfigChoiceComboBox.qml
         ConfigGroupHeader.qml
+        ConfigLog.qml
         ConfigNote.qml
         ConfigParamCell.qml
         ConfigRows.js
@@ -52,6 +54,8 @@ qt_add_qml_module(
         ConfigRowGroups.qml
         ConfigRowsFilterBar.qml
         ConfigRowsPanel.qml
+        ConfigSegmentBar.qml
+        ConfigSelectableCard.qml
         ESP8266Component.qml
         ESP8266ComponentSummary.qml
         ScriptingComponent.qml

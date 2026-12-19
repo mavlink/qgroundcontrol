@@ -10,14 +10,6 @@
             "label": "Default firmware type for flashing"
         },
         {
-            "name": "apmChibiOS",
-            "type": "uint32",
-            "enumStrings": "ChibiOS,NuttX",
-            "enumValues": "0,1",
-            "default": 0,
-            "label": "apmChibiOS"
-        },
-        {
             "name": "apmVehicleType",
             "type": "uint32",
             "enumStrings": "Multi-Rotor,Helicopter,Plane,Rover,Sub",

@@ -712,12 +712,16 @@ void PX4SensorsCalibrationUITest::_testOrientationCalibrationFailure()
             QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("sensorsSetup_retryCalibration"), 2000), "Retry not shown after the failure");
             QQuickItem* counter = findVisibleItem(_rootItem, QStringLiteral("sensorsCal_counter"), 2000);
             QVERIFY2(counter && waitForText(counter, QStringLiteral("Failed"), 3000), "Counter does not say Failed");
-            QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("sensorsCal_log"), 2000), "The log is not shown after the failure");
+            QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("sensorsCal_logText"), 2000), "The log is not shown after the failure");
+            QVERIFY2(clickButtonScrolled(QStringLiteral("sensorsCal_logToggle"), QStringLiteral("setupPage_flickable")), "Failed to click Hide log");
+            QVERIFY2(QTest::qWaitFor([&] { return !findVisibleItem(_rootItem, QStringLiteral("sensorsCal_logText"), 0); }, 3000), "The log is still shown after Hide log");
+            QVERIFY2(clickButtonScrolled(QStringLiteral("sensorsCal_logToggle"), QStringLiteral("setupPage_flickable")), "Failed to click Show log");
+            QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("sensorsCal_logText"), 3000), "The log is not shown after Show log");
             QVERIFY2(waitForCalState(side, SensorsComponentController::SideCalStateIdle, 5000), "A side kept its state after the failure");
             QVERIFY2(!findVisibleItem(_rootItem, QStringLiteral("popupDialog_acceptButton"), 0), "The failure opened a message box");
 
             // Retry starts the whole calibration again, from the first side
-            QVERIFY2(clickButton(QStringLiteral("sensorsSetup_retryCalibration")), "Failed to click Retry");
+            QVERIFY2(clickButtonScrolled(QStringLiteral("sensorsSetup_retryCalibration"), QStringLiteral("setupPage_flickable")), "Failed to click Retry");
             QVERIFY2(waitForCalState(side, SensorsComponentController::SideCalStateIncomplete, 5000), "Retry did not start the calibration again");
             QVERIFY2(waitForText(counter, QStringLiteral("0 of 6 sides done"), 3000), "Counter not at 0 of 6 after Retry");
 
