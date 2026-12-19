@@ -39,8 +39,11 @@ qt_add_qml_module(
     QML_FILES
         FirmwareUpgrade.qml
         JoystickComponent.qml
+        JoystickComponentAxes.qml
         JoystickComponentButtons.qml
         JoystickComponentButtonMonitor.qml
+        JoystickComponentCommands.qml
+        JoystickComponentMixing.qml
         JoystickComponentSettings.qml
         OpticalFlowSensor.qml
         RemoteControlCalibration.qml
