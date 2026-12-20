@@ -28,6 +28,14 @@ The red count of critical messages on the **Flight Status** indicator is replace
 It combines unread vehicle messages, health and arming checks, and an incomplete pre-flight checklist, so it stays shown until those issues are resolved, not just until messages are marked read.
 See [Flight Status Badges](../fly_view/fly_view_toolbar.md#flight-status-badges) for details.
 
+## Vehicle Setup
+
+### Betaflight Safety Overview
+
+The Betaflight Safety overview now includes geofence status and action alongside ground station and autopilot link-loss actions.
+Disabled actions and geofences are muted; an enabled geofence shows whether it lands or returns home.
+See [Safety (Betaflight)](../setup_view/betaflight/safety.md) for details.
+
 ## Maps
 
 ### iOS: Clear the Map Cache After Updating

@@ -101,11 +101,18 @@ To update the firmware use [Vehicle Configuration > Firmware](../setup_view/firm
 The GPS indicator shows satellite and GNSS status in the toolbar, and the dropdown provides additional GPS details.
 
 While the vehicle reports GPS, the indicator shows its satellite count and HDOP. Otherwise it shows the connected [GNSS receiver](../settings_view/gnss_receiver.md): the satellites it uses and its fix, or the state of a configured base station.
-A vertical _RTK_ label appears while corrections for vehicles are configured or flowing (orange while they are awaited), and _GNSS_ while only a GNSS receiver is connected; the label turns orange when the receiver reports jamming, spoofing or an antenna fault.
+The vertical label shows _RTK_ for a fixed RTK solution and _Float_ for a float solution, even if corrections reach the vehicle independently of QGC.
+With corrections enabled, other vehicle fixes show _GNSS_ in orange. The label also turns orange while waiting for corrections or when the active vehicle's high-latency primary link prevents forwarding.
+Without vehicle GPS telemetry, _RTK_ indicates a configured correction source and _GNSS_ indicates a connected receiver without corrections.
+If the main receiver is disconnected, the indicator can show the [position receiver](../settings_view/gnss_receiver.md#position_receiver)'s satellites and fix.
+When both ground receivers are connected, the main receiver takes priority.
+Either ground receiver can turn the label orange by reporting jamming, spoofing, or an antenna fault.
 
 When the vehicle reports GPS resilience telemetry (authentication, spoofing, or jamming state), icons next to the indicator show the worse of the vehicle's GPS receivers, and the dropdown lists the state of each receiver that reports it.
 
-The dropdown also shows the GNSS receiver status, the correction stream sent to vehicles, the NTRIP connection with a **Connect** button once a caster is configured, and the ground station position. Expand it for the [GNSS Receiver](../settings_view/gnss_receiver.md#receiver) settings.
+The dropdown also shows the status of each enabled ground receiver, the selected correction stream, the NTRIP connection with a **Connect** button once a caster is configured, and the ground station position.
+The correction stream lists RTCM message types, counts, rates, observed constellations, and the distance to the base station when known. Open [RTK Corrections](../settings_view/ntrip_rtk.md) for the base coordinates.
+Expand the dropdown for the [GNSS Receiver](../settings_view/gnss_receiver.md#receiver) settings.
 
 ### Video
 
