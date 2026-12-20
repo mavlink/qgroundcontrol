@@ -92,6 +92,13 @@ Item {
         value:    virtualJoystickMultiTouch.visible && virtualJoystickMultiTouch.item && virtualJoystickMultiTouch.item.stickActive
     }
 
+    // Prevent the map's pan DragHandler from stealing grabs from the joystick pads (issue #15651)
+    Binding {
+        target:   mapControl
+        property: "panDisabledByVirtualJoysticks"
+        value:    virtualJoystickMultiTouch.visible && virtualJoystickMultiTouch.item && virtualJoystickMultiTouch.item.stickActive
+    }
+
     //-- Virtual Joystick
     Loader {
         id:                         virtualJoystickMultiTouch

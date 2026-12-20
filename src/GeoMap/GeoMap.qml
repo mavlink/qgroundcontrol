@@ -30,6 +30,9 @@ Item {
     // Block pinch-to-zoom while virtual joystick thumbs are down (issue #13450)
     property bool pinchZoomDisabledByVirtualJoysticks: false
 
+    // Block panning while virtual joystick thumbs are down (issue #15651)
+    property bool panDisabledByVirtualJoysticks: false
+
     /// Imagery draped on the surface, as "Provider Type" (see QGCMapUrlEngine);
     /// defaults to the shared map setting. Empty disables imagery.
     property string mapType: QGroundControl.settingsManager.flightMapSettings.mapProvider.rawValue
@@ -415,6 +418,7 @@ Item {
         DragHandler {
             id: panHandler
             target: null
+            enabled: !root.panDisabledByVirtualJoysticks
             acceptedButtons: Qt.LeftButton
             // Plain drag only: Shift/Ctrl+left-drag are the orbit/look gestures below
             acceptedModifiers: Qt.NoModifier

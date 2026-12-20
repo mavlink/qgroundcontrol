@@ -92,6 +92,7 @@ if(LINUX)
 endif()
 add_qgc_test_suites(Viewer3DUITest LABELS Integration NoSanitizer StockUI TIMEOUT 120 ${_viewer3d_env_mod})
 add_qgc_test_suites(FlyViewGeoUITest LABELS Integration NoSanitizer TIMEOUT 120 SHARDS 4 ${_viewer3d_env_mod})
+add_qgc_test_suites(FlyViewVirtualJoystickGrabUITest LABELS Integration NoSanitizer TIMEOUT 120 ${_viewer3d_env_mod})
 add_qgc_test_suites(FlyViewOccluderUITest LABELS Integration NoSanitizer TIMEOUT 120 ${_viewer3d_env_mod})
 # These click or check items on the Fly View map, which is the GeoMap
 add_qgc_test_suites(
