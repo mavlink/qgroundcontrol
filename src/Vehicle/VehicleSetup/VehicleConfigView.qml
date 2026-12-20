@@ -182,6 +182,9 @@ Rectangle {
     }
 
     function showPanel(specialName, qmlSource) {
+        if (_selectedSpecial === specialName) {
+            return
+        }
         if (mainWindow.allowViewSwitch()) {
             _selectedSpecial = specialName
             _selectedComponentIndex = -1

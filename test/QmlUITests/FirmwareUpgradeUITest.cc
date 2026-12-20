@@ -14,9 +14,13 @@
 #include "FirmwareImage.h"
 #include "FirmwareUpgradeController.h"
 #include "FirmwareUpgradeSettings.h"
+#include "LinkManager.h"
 #include "MockLink.h"
+#include "MultiVehicleManager.h"
 #include "PX4FirmwareUpgradeThread.h"
 #include "SettingsManager.h"
+#include "Vehicle.h"
+#include "VehicleLinkManager.h"
 
 UT_REGISTER_TEST(FirmwareUpgradeUITest, TestLabel::Integration)
 
@@ -404,6 +408,81 @@ void FirmwareUpgradeUITest::_updateBlocksNavigation()
         QVERIFY(clickButton(kCancelUpgrade));
         QVERIFY(clickSidebarButton(parameters));
         QVERIFY(verifyVisibility(kPrimary, false, QStringLiteral("cancelled")));
+    });
+}
+
+void FirmwareUpgradeUITest::_messageClosesDuringUpdate()
+{
+    _runOnPage([this](FirmwareUpgradeController* controller) {
+        _connectBoard(controller);
+        if (QTest::currentTestFailed()) {
+            return;
+        }
+
+        // It covers the Cancel button, so the user would be stuck
+        const QString title = QStringLiteral("Test message");
+        QVariant result;
+        QVERIFY(QMetaObject::invokeMethod(_window, "_showMessageDialog", Q_RETURN_ARG(QVariant, result), Q_ARG(QVariant, title), Q_ARG(QVariant, QStringLiteral("Text"))));
+        QVERIFY(waitForDialog(title));
+        QVERIFY(acceptDialog());
+        QTRY_VERIFY_WITH_TIMEOUT(!dialogVisible(title), TestTimeout::shortMs());
+        QCOMPARE(controller->flashState(), Controller::FlashState::SelectingFirmware);
+    });
+}
+
+void FirmwareUpgradeUITest::_closingAppDuringUpdateAsks()
+{
+    _runOnPage([this](FirmwareUpgradeController* controller) {
+        const QString title = QStringLiteral("Operation In Progress");
+        const QString nextTitle = QStringLiteral("Active Vehicle Connections");
+        _connectBoard(controller);
+        if (QTest::currentTestFailed()) {
+            return;
+        }
+
+        QVERIFY(!_window->close());
+        QVERIFY(waitForDialog(title));
+        QVERIFY(rejectDialog());
+        QVERIFY(_window->isVisible());
+        QVERIFY(!dialogVisible(nextTitle));
+        QCOMPARE(controller->flashState(), Controller::FlashState::SelectingFirmware);
+
+        // Accepting goes on to the next check
+        QVERIFY(!_window->close());
+        QVERIFY(waitForDialog(title));
+        QVERIFY(acceptDialog());
+        QVERIFY(waitForDialog(nextTitle));
+        QVERIFY(rejectDialog());
+        QVERIFY(_window->isVisible());
+    });
+}
+
+void FirmwareUpgradeUITest::_selectingPageAgainKeepsIt()
+{
+    _runOnPage([this](FirmwareUpgradeController* controller) {
+        const QPointer<FirmwareUpgradeController> page = controller;
+        QVERIFY(LinkManager::instance()->connectionsSuspended());
+
+        QVERIFY(clickSidebarButton(QStringLiteral("vehicleConfig_firmwareButton")));
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        QVERIFY(page);
+        QVERIFY(LinkManager::instance()->connectionsSuspended());
+    });
+}
+
+void FirmwareUpgradeUITest::_cancelRestoresAutoDisconnect()
+{
+    _runOnPage([this](FirmwareUpgradeController* controller) {
+        const VehicleLinkManager* const linkManager = MultiVehicleManager::instance()->activeVehicle()->vehicleLinkManager();
+        QVERIFY(!linkManager->property("autoDisconnect").toBool());
+        _connectBoard(controller);
+        if (QTest::currentTestFailed()) {
+            return;
+        }
+        QVERIFY(linkManager->property("autoDisconnect").toBool());
+
+        QVERIFY(clickButton(kCancelUpgrade));
+        QVERIFY(!linkManager->property("autoDisconnect").toBool());
     });
 }
 
