@@ -74,11 +74,6 @@ ArduCopterFirmwarePlugin::ArduCopterFirmwarePlugin(QObject* parent)
     updateAvailableFlightModes(availableFlightModes);
 
     if (!_remapParamNameIntialized) {
-        FirmwarePlugin::remapParamNameMap_t& remapV4_0 = _remapParamName[4][0];
-
-        remapV4_0["TUNE_MIN"] = QStringLiteral("TUNE_LOW");
-        remapV4_0["TUNE_MAX"] = QStringLiteral("TUNE_HIGH");
-
         // ArduPilot 4.7: massive parameter rename and SI unit conversion
         FirmwarePlugin::remapParamNameMap_t& remapV4_7 = _remapParamName[4][7];
 

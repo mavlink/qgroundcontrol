@@ -224,6 +224,7 @@ MockLink::MockLink(SharedLinkConfigurationPtr& config, QObject* parent)
     , _vehicleLongitude(_defaultVehicleLongitude + ((static_cast<int>(_vehicleSystemId & 0xFF) - 128) * 0.0001))
     , _boardVendorId(_mockConfig->boardVendorId())
     , _boardProductId(_mockConfig->boardProductId())
+    , _firmwareVersion(_mockConfig->firmwareVersion())
     , _missionItemHandler(new MockLinkMissionItemHandler(this))
     , _mockLinkCamera(
           _enableCamera
@@ -2515,7 +2516,14 @@ void MockLink::_respondWithAutopilotVersion()
     };
     FlightVersion flightVersion;
 
-    if (_firmwareType == MAV_AUTOPILOT_ARDUPILOTMEGA) {
+    if (!_firmwareVersion.isNull()) {
+        if (_firmwareVersion != QVersionNumber(0, 0, 0)) {
+            flightVersion.parts.major = static_cast<uint8_t>(_firmwareVersion.majorVersion());
+            flightVersion.parts.minor = static_cast<uint8_t>(_firmwareVersion.minorVersion());
+            flightVersion.parts.patch = static_cast<uint8_t>(_firmwareVersion.microVersion());
+            flightVersion.parts.type = FIRMWARE_VERSION_TYPE_OFFICIAL;
+        }
+    } else if (_firmwareType == MAV_AUTOPILOT_ARDUPILOTMEGA) {
         flightVersion.parts.major = 4;
         flightVersion.parts.minor = 7;
         flightVersion.parts.patch = 0;

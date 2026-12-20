@@ -560,6 +560,7 @@ private:
     // They do not control any mock simulation (and it is up to the Custom build to do that).
     const uint16_t _boardVendorId = 0;
     const uint16_t _boardProductId = 0;
+    const QVersionNumber _firmwareVersion;
     MockLinkMissionItemHandler* const _missionItemHandler = nullptr;
     MockLinkCamera* const _mockLinkCamera = nullptr;
     MockLinkGimbal* const _mockLinkGimbal = nullptr;

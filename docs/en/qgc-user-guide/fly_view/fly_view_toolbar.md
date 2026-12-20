@@ -96,6 +96,8 @@ A message about the out of date firmware is shown once for each new stable relea
 
 To update the firmware use [Vehicle Configuration > Firmware](../setup_view/firmware.md).
 
+If the vehicle runs firmware older than the [minimum supported version](../getting_started/supported_firmware.md), a separate warning is shown each time it connects.
+
 ### GPS <img src="../../../assets/fly/toolbar/gps_indicator.png" alt="GPS indicator" style="height: 1.15em; vertical-align: text-bottom;" />
 
 The GPS indicator shows satellite and GNSS status in the toolbar, and the dropdown provides additional GPS details.

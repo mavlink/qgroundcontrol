@@ -356,8 +356,8 @@ MissionItem* LandingComplexItem::_createDoLandStartItem(int seqNum, QObject* par
 
     // This allows skipping the coordinates for firmware that doesn't require
     // them, keeping the flight plan simpler. The expression can be expanded to
-    // include any additional firmware versions where this is the case.
-    bool firmwareRequiresDoLandStartCoords = !(_masterController->managerVehicle()->apmFirmware() && (_masterController->managerVehicle()->versionCompare(4, 2, 0)));
+    // include any additional firmware where this is the case.
+    bool firmwareRequiresDoLandStartCoords = !_masterController->managerVehicle()->apmFirmware();
 
     if (firmwareAllowsDoLandStartCoords && firmwareRequiresDoLandStartCoords) {
         doLandStartItem->setFrame(_altitudesAreRelative ? MAV_FRAME_GLOBAL_RELATIVE_ALT : MAV_FRAME_GLOBAL);

@@ -199,8 +199,8 @@ void VehicleFactGroup::_handleNavControllerOutput(const mavlink_message_t& messa
     mavlink_nav_controller_output_t navControllerOutput{};
     mavlink_msg_nav_controller_output_decode(&message, &navControllerOutput);
 
-    // alt_error is setpoint minus current altitude. The firmware plugins' adjustIncomingMavlinkMessage flips it for
-    // PX4 < 1.14 and ArduCopter 4.7.0 through 4.7.3.
+    // alt_error is setpoint minus current altitude. ArduCopterFirmwarePlugin::adjustIncomingMavlinkMessage flips it
+    // for ArduCopter 4.7.0 through 4.7.3.
     altitudeTuningSetpoint()->setRawValue(_altitudeTuningFact.rawValue().toDouble() + navControllerOutput.alt_error);
     xTrackError()->setRawValue(navControllerOutput.xtrack_error);
     airSpeedSetpoint()->setRawValue(_airSpeedFact.rawValue().toDouble() - navControllerOutput.aspd_error);

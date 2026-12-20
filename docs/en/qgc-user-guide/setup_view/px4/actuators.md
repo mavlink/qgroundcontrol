@@ -1,6 +1,6 @@
 # Actuators / Motors (PX4)
 
-The Actuators page provides a unified interface for configuring motor and servo outputs on PX4 vehicles (PX4 v1.13+).
+The Actuators page provides a unified interface for configuring motor and servo outputs on PX4 vehicles.
 
 ## Geometry / Mixer
 

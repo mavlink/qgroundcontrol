@@ -35,6 +35,7 @@ public:
     ~ArduRoverFirmwarePlugin();
 
     void guidedModeChangeAltitude(Vehicle* vehicle, double altitudeChange, bool pauseVehicle) override;
+    QVersionNumber minimumSupportedVersion() const override { return QVersionNumber(4, 2, 0); }
     int remapParamNameHigestMinorVersionNumber(int majorVersionNumber) const override;
     const FirmwarePlugin::remapParamNameMajorVersionMap_t& paramNameRemapMajorVersionMap() const override { return _remapParamName; }
     bool supportsNegativeThrust(Vehicle*) const override { return true; }

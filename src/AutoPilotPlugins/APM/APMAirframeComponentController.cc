@@ -1,17 +1,11 @@
 #include "APMAirframeComponentController.h"
 
-#include <QtCore/QJsonObject>
-#include <QtCore/QJsonParseError>
 #include <QtCore/QVariant>
-#include <QtGui/QCursor>
-#include <QtGui/QGuiApplication>
 
-#include "AppMessages.h"
 #include "ArduCopterFirmwarePlugin.h"
 #include "ArduRoverFirmwarePlugin.h"
 #include "MultiVehicleManager.h"
 #include "ParameterManager.h"
-#include "QGCFileDownload.h"
 #include "QGCLoggingCategory.h"
 #include "QmlObjectListModel.h"
 #include "Vehicle.h"
@@ -61,92 +55,6 @@ void APMAirframeComponentController::_fillFrameClasses()
             const int frameClass = _frameClassFact->enumValues()[i].toInt();
             _frameClassModel->append(new APMFrameClass(frameClassName, false /* copter */, frameClass, _frameTypeFact, _frameClassModel));
         }
-    }
-}
-
-void APMAirframeComponentController::_loadParametersFromDownloadFile(const QString& downloadedParamFile)
-{
-    QFile parametersFile(downloadedParamFile);
-    if (!parametersFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        qCWarning(APMAirframeComponentControllerLog) << "Unable to open downloaded parameter file" << downloadedParamFile << parametersFile.errorString();
-        QGuiApplication::restoreOverrideCursor();
-        return;
-    }
-
-    QTextStream reader(&parametersFile);
-    while (!reader.atEnd()) {
-        const QString line = reader.readLine().trimmed();
-        if (line.isEmpty() || (line.at(0) == QChar('#'))) {
-            continue;
-        }
-
-        const QStringList aux = line.split(',');
-        if (parameterExists(-1, aux.at(0))) {
-            Fact* const param = getParameterFact(-1, aux.at(0));
-            param->setRawValue(QVariant::fromValue(aux.at(1)));
-        }
-    }
-    QGuiApplication::restoreOverrideCursor();
-    _vehicle->parameterManager()->refreshAllParameters();
-}
-
-void APMAirframeComponentController::loadParameters(const QString& paramFile)
-{
-    QGuiApplication::setOverrideCursor(QCursor(Qt::WaitCursor));
-
-    QGCFileDownload* const downloader = new QGCFileDownload(this);
-    (void) connect(downloader, &QGCFileDownload::finished, downloader, &QObject::deleteLater);
-    (void) connect(downloader, &QGCFileDownload::finished, this, &APMAirframeComponentController::_githubJsonDownloadComplete);
-    const QString paramFileUrl = QStringLiteral("https://api.github.com/repos/ArduPilot/ardupilot/contents/Tools/Frame_params/%1?ref=master");
-    if (!downloader->start(paramFileUrl.arg(paramFile))) {
-        QGC::showAppMessage(tr("Param file github json download failed to start: %1").arg(downloader->errorString()));
-        QGuiApplication::restoreOverrideCursor();
-        downloader->deleteLater();
-    }
-}
-
-void APMAirframeComponentController::_githubJsonDownloadComplete(bool success, const QString& localFile, const QString& errorMsg)
-{
-    if (success) {
-        QFile jsonFile(localFile);
-        if (!jsonFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
-            qCWarning(APMAirframeComponentControllerLog) << "Unable to open github json file" << localFile << jsonFile.errorString();
-            QGuiApplication::restoreOverrideCursor();
-            return;
-        }
-        const QByteArray bytes = jsonFile.readAll();
-        jsonFile.close();
-
-        QJsonParseError jsonParseError;
-        const QJsonDocument doc = QJsonDocument::fromJson(bytes, &jsonParseError);
-        if (jsonParseError.error != QJsonParseError::NoError) {
-            qCWarning(APMAirframeComponentControllerLog) << "Unable to open json document" << localFile << jsonParseError.errorString();
-            QGuiApplication::restoreOverrideCursor();
-            return;
-        }
-
-        QGCFileDownload* const downloader = new QGCFileDownload(this);
-        (void) connect(downloader, &QGCFileDownload::finished, downloader, &QObject::deleteLater);
-        (void) connect(downloader, &QGCFileDownload::finished, this, &APMAirframeComponentController::_paramFileDownloadComplete);
-        const QJsonObject json = doc.object();
-        if (!downloader->start(json[QLatin1String("download_url")].toString())) {
-            QGC::showAppMessage(tr("Param file download failed to start: %1").arg(downloader->errorString()));
-            QGuiApplication::restoreOverrideCursor();
-            downloader->deleteLater();
-        }
-    } else if (!errorMsg.isEmpty()) {
-        QGC::showAppMessage(tr("Param file github json download failed: %1").arg(errorMsg));
-        QGuiApplication::restoreOverrideCursor();
-    }
-}
-
-void APMAirframeComponentController::_paramFileDownloadComplete(bool success, const QString& localFile, const QString& errorMsg)
-{
-    if (success) {
-        _loadParametersFromDownloadFile(localFile);
-    } else if (!errorMsg.isEmpty()) {
-        QGC::showAppMessage(tr("Param file download failed: %1").arg(errorMsg));
-        QGuiApplication::restoreOverrideCursor();
     }
 }
 

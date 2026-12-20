@@ -19,8 +19,6 @@ SetupPage {
 
             FactPanelController { id: controller; }
 
-            property var  _activeVehicle:       QGroundControl.multiVehicleManager.activeVehicle
-            property bool _oldFW:               _activeVehicle.versionCompare(3, 5, 2) < 0
             property Fact _rc5Function:         controller.getParameterFact(-1, "SERVO5_FUNCTION")
             property Fact _rc6Function:         controller.getParameterFact(-1, "SERVO6_FUNCTION")
             property Fact _rc7Function:         controller.getParameterFact(-1, "SERVO7_FUNCTION")
@@ -33,8 +31,7 @@ SetupPage {
             property Fact _rc14Function:        controller.getParameterFact(-1, "SERVO14_FUNCTION")
             property Fact _rc15Function:        controller.getParameterFact(-1, "SERVO15_FUNCTION")
             property Fact _rc16Function:        controller.getParameterFact(-1, "SERVO16_FUNCTION")
-            property Fact _stepSize:            _oldFW ? controller.getParameterFact(-1, "JS_LIGHTS_STEP") : null // v3.5.1 and prior
-            property Fact _numSteps:            _oldFW ? null : controller.getParameterFact(-1, "JS_LIGHTS_STEPS") // v3.5.2 and up
+            property Fact _numSteps:            controller.getParameterFact(-1, "JS_LIGHTS_STEPS")
 
             readonly property real  _margins:                       ScreenTools.defaultFontPixelHeight
             readonly property real  _comboWidth:                    ScreenTools.defaultFontPixelWidth * 30
@@ -46,7 +43,7 @@ SetupPage {
 
             Component.onCompleted: {
                 calcLightOutValues()
-                calcCurrentStep()
+                lightsLoader.lightsSteps = _numSteps.value
             }
 
             /// Light output channels are stored in SERVO#_FUNCTION parameters. We need to loop through those
@@ -77,33 +74,6 @@ SetupPage {
                 if (channel != 0) {
                     let functionFact = controller.getParameterFact(-1, "SERVO" + channel + "_FUNCTION")
                     functionFact.value = rcFunction
-                }
-            }
-
-            function calcCurrentStep() {
-                if (_oldFW) {
-                    let i = 1
-                    for(i; i <= 10; i++) {
-                        let stepSize = (1900-1100)/i
-                        if(_stepSize.value >= stepSize) {
-                            _stepSize.value = stepSize;
-                            break;
-                        }
-                    }
-                    if (_stepSize.value < 80) {
-                        _stepSize.value = 80;
-                    }
-                    lightsLoader.lightsSteps = i
-                } else {
-                    lightsLoader.lightsSteps = _numSteps.value
-                }
-            }
-
-            function calcStepSize(steps) {
-                if (_oldFW) {
-                    _stepSize.value = (1900-1100)/steps
-                } else {
-                    _numSteps.value = steps
                 }
             }
 
@@ -191,7 +161,7 @@ SetupPage {
                             model:              [1,2,3,4,5,6,7,8,9,10]
                             currentIndex:       lightsSteps-1
 
-                            onActivated: (index) => { calcStepSize(index+1) }
+                            onActivated: (index) => { _numSteps.value = index + 1 }
                         }
                     } // GridLayout
                 } // QGCGroupBox

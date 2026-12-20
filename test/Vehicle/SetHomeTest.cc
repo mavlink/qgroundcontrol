@@ -400,11 +400,13 @@ void SetHomeTest::_gcsFixBeforeVehicle()
     // Withhold the version so position and home arrive before PX4's assumed capabilities.
     if (versionLost) {
         expectLogMessage("Utilities.StateMachine.RetryableRequestMessageState", QtWarningMsg, QRegularExpression("Max retries exhausted"));
+        expectAppMessage(QRegularExpression("Unable to determine the firmware version"));
     }
     _connectMockLink(MAV_AUTOPILOT_PX4, versionLost ? MockConfiguration::FailInitialConnectRequestMessageAutopilotVersionLost : MockConfiguration::FailNone);
     QVERIFY(vehicle());
     if (versionLost) {
-        verifyExpectedLogMessage();
+        verifyExpectedLogMessage();  // retries exhausted
+        verifyExpectedLogMessage();  // unknown firmware version
     }
     QVERIFY(vehicle()->capabilitiesKnown());
     QVERIFY(vehicle()->capabilityBits() & MAV_PROTOCOL_CAPABILITY_COMMAND_INT);

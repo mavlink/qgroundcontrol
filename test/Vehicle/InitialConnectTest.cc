@@ -27,6 +27,30 @@
 #include "UnitTest.h"
 #include "Vehicle.h"
 
+bool InitialConnectTest::_startPX4MockLink(MockConfiguration* mockConfig)
+{
+    mockConfig->setFirmwareType(MAV_AUTOPILOT_PX4);
+    mockConfig->setVehicleType(MAV_TYPE_QUADROTOR);
+    mockConfig->setDynamic(true);
+
+    LinkManager* const linkManager = LinkManager::instance();
+    linkManager->setConnectionsAllowed();
+    SharedLinkConfigurationPtr linkConfig = linkManager->addConfiguration(mockConfig);
+    if (MultiVehicleManager::instance()->activeVehicle() || !linkManager->createConnectedLink(linkConfig)) {
+        return false;
+    }
+
+    _mockLink = qobject_cast<MockLink*>(linkConfig->link());
+    return _mockLink != nullptr;
+}
+
+bool InitialConnectTest::_waitForActiveVehicle()
+{
+    const bool vehicleActive = QTest::qWaitFor([] { return MultiVehicleManager::instance()->activeVehicle() != nullptr; }, TestTimeout::longMs());
+    _vehicle = MultiVehicleManager::instance()->activeVehicle();
+    return vehicleActive && _vehicle;
+}
+
 void InitialConnectTest::_performTestCases_data()
 {
     QTest::addColumn<int>("failureMode");
@@ -57,8 +81,12 @@ void InitialConnectTest::_performTestCases()
     if (failureMode != static_cast<int>(MockConfiguration::FailNone)) {
         // AUTOPILOT_VERSION failure rows exhaust request-message retries.
         ignoreLogMessage("Utilities.StateMachine.RetryableRequestMessageState", QtWarningMsg, QRegularExpression("Max retries exhausted"));
+        expectAppMessage(QRegularExpression("Unable to determine the firmware version"));
     }
     _connectMockLink(MAV_AUTOPILOT_PX4, static_cast<MockConfiguration::FailureMode_t>(failureMode));
+    if (failureMode != static_cast<int>(MockConfiguration::FailNone)) {
+        verifyExpectedLogMessage();
+    }
     _disconnectMockLink();
 }
 
@@ -86,6 +114,34 @@ void InitialConnectTest::_boardVendorProductId()
     QSignalSpy vehicleRemovedSpy{mvm, &MultiVehicleManager::activeVehicleChanged};
     LinkManager::instance()->disconnectAll();
     QTRY_VERIFY_WITH_TIMEOUT(!vehicleRemovedSpy.isEmpty(), TestTimeout::mediumMs());
+}
+
+void InitialConnectTest::_unsupportedFirmwareWarnsAndConnects_data()
+{
+    QTest::addColumn<QVersionNumber>("version");
+    QTest::addColumn<QString>("expectedWarning");
+
+    QTest::newRow("below minimum") << QVersionNumber(1, 13, 3) << QStringLiteral("running firmware version 1\\.13\\.3");
+    QTest::newRow("reported as zero") << QVersionNumber(0, 0, 0) << QStringLiteral("Unable to determine the firmware version");
+}
+
+void InitialConnectTest::_unsupportedFirmwareWarnsAndConnects()
+{
+    QFETCH(QVersionNumber, version);
+    QFETCH(QString, expectedWarning);
+
+    auto* mockConfig = new MockConfiguration(QStringLiteral("UnsupportedFirmwareMock"));
+    mockConfig->setFirmwareVersion(version);
+
+    expectAppMessage(QRegularExpression(expectedWarning));
+    QVERIFY(_startPX4MockLink(mockConfig));
+
+    QVERIFY(_waitForActiveVehicle());
+    QVERIFY(waitForInitialConnect());
+    verifyExpectedLogMessage();
+    QVERIFY(_vehicle->parameterManager()->parametersReady());
+
+    _disconnectMockLink();
 }
 
 void InitialConnectTest::_notCompleteUntilSequenceFinishes()
@@ -150,29 +206,13 @@ void InitialConnectTest::_highLatencySkipsPlanRequests()
 {
     // High-latency links cannot fetch component metadata.
     ignoreLogMessage("ComponentInformation.RequestMetaDataTypeStateMachine", QtWarningMsg, QRegularExpression("failed to load metadata"));
-    LinkManager::instance()->setConnectionsAllowed();
-
-    auto* mvm = MultiVehicleManager::instance();
-    QVERIFY(!mvm->activeVehicle());
-
-    QSignalSpy activeVehicleSpy{mvm, &MultiVehicleManager::activeVehicleChanged};
-
     auto* mockConfig = new MockConfiguration(QStringLiteral("HighLatencyMock"));
-    mockConfig->setFirmwareType(MAV_AUTOPILOT_PX4);
-    mockConfig->setVehicleType(MAV_TYPE_QUADROTOR);
     mockConfig->setHighLatency(true);
-    mockConfig->setDynamic(true);
 
-    SharedLinkConfigurationPtr linkConfig = LinkManager::instance()->addConfiguration(mockConfig);
-    QVERIFY(LinkManager::instance()->createConnectedLink(linkConfig));
-
-    _mockLink = qobject_cast<MockLink*>(linkConfig->link());
-    QVERIFY(_mockLink);
+    QVERIFY(_startPX4MockLink(mockConfig));
     _mockLink->clearReceivedMavlinkMessageCounts();
 
-    QTRY_VERIFY_WITH_TIMEOUT(!activeVehicleSpy.isEmpty(), TestTimeout::longMs());
-    _vehicle = mvm->activeVehicle();
-    QVERIFY(_vehicle);
+    QVERIFY(_waitForActiveVehicle());
 
     QVERIFY(waitForInitialConnect());
     QVERIFY(_vehicle->initialPlanRequestComplete());
@@ -224,24 +264,11 @@ void InitialConnectTest::_rallyFailurePathDoesNotLeakCompletionHandler()
     // Injected rally read failure pops a transfer-failed app message.
     ignoreLogMessage("API.QGCApplication.AppMessage", QtDebugMsg, QRegularExpression("Rally Point transfer failed"));
     ignoreLogMessage("Vehicle.Vehicle", QtWarningMsg, QRegularExpression("Rally Point transfer failed"));
-    LinkManager::instance()->setConnectionsAllowed();
-
-    auto* mvm = MultiVehicleManager::instance();
-    QSignalSpy activeVehicleSpy{mvm, &MultiVehicleManager::activeVehicleChanged};
     auto* mockConfig = new MockConfiguration(QStringLiteral("RallyTimeoutMock"));
-    mockConfig->setFirmwareType(MAV_AUTOPILOT_PX4);
-    mockConfig->setVehicleType(MAV_TYPE_QUADROTOR);
-    mockConfig->setDynamic(true);
 
-    SharedLinkConfigurationPtr linkConfig = LinkManager::instance()->addConfiguration(mockConfig);
-    QVERIFY(LinkManager::instance()->createConnectedLink(linkConfig));
+    QVERIFY(_startPX4MockLink(mockConfig));
 
-    _mockLink = qobject_cast<MockLink*>(linkConfig->link());
-    QVERIFY(_mockLink);
-
-    QTRY_VERIFY_WITH_TIMEOUT(!activeVehicleSpy.isEmpty(), TestTimeout::longMs());
-    _vehicle = mvm->activeVehicle();
-    QVERIFY(_vehicle);
+    QVERIFY(_waitForActiveVehicle());
 
     auto* geoFenceManager = _vehicle->findChild<GeoFenceManager*>();
     auto* rallyPointManager = _vehicle->findChild<RallyPointManager*>();
@@ -333,23 +360,12 @@ void InitialConnectTest::_subsystemFailureFallsThrough()
         ignoreLogMessage("Vehicle.Vehicle", QtWarningMsg, QRegularExpression("transfer failed"));
     }
 
-    LinkManager::instance()->setConnectionsAllowed();
-
-    auto* mvm = MultiVehicleManager::instance();
-    QSignalSpy activeVehicleSpy{mvm, &MultiVehicleManager::activeVehicleChanged};
     auto* mockConfig = new MockConfiguration(QStringLiteral("TimeoutFallthroughMock"));
-    mockConfig->setFirmwareType(MAV_AUTOPILOT_PX4);
-    mockConfig->setVehicleType(MAV_TYPE_QUADROTOR);
     if (configFailureMode != static_cast<int>(MockConfiguration::FailNone)) {
         mockConfig->setFailureMode(static_cast<MockConfiguration::FailureMode_t>(configFailureMode));
     }
-    mockConfig->setDynamic(true);
 
-    SharedLinkConfigurationPtr linkConfig = LinkManager::instance()->addConfiguration(mockConfig);
-    QVERIFY(LinkManager::instance()->createConnectedLink(linkConfig));
-
-    _mockLink = qobject_cast<MockLink*>(linkConfig->link());
-    QVERIFY(_mockLink);
+    QVERIFY(_startPX4MockLink(mockConfig));
 
     for (const uint32_t messageId : blockedMessageIds) {
         _mockLink->setRequestMessageNoResponse(messageId);
@@ -363,9 +379,7 @@ void InitialConnectTest::_subsystemFailureFallsThrough()
         _mockLink->setMissionItemFailureMode(MockLinkMissionItemHandler::FailReadRequestListNoResponse, MAV_MISSION_ACCEPTED);
     }
 
-    QTRY_VERIFY_WITH_TIMEOUT(!activeVehicleSpy.isEmpty(), TestTimeout::longMs());
-    _vehicle = mvm->activeVehicle();
-    QVERIFY(_vehicle);
+    QVERIFY(_waitForActiveVehicle());
 
     if (blockMissionProtocolAfterMissionLoad) {
         auto* missionManager = _vehicle->findChild<MissionManager*>();
@@ -444,29 +458,13 @@ void InitialConnectTest::_stateRunMatrix()
         qScopeGuard([noInitialDownloadWhenArmed, previousNoInitialDownloadWhenArmed]() { noInitialDownloadWhenArmed->setRawValue(previousNoInitialDownloadWhenArmed); });
     noInitialDownloadWhenArmed->setRawValue(armed);
 
-    LinkManager::instance()->setConnectionsAllowed();
-
-    auto* mvm = MultiVehicleManager::instance();
-    QVERIFY(!mvm->activeVehicle());
-
-    QSignalSpy activeVehicleSpy{mvm, &MultiVehicleManager::activeVehicleChanged};
-
     auto* mockConfig = new MockConfiguration(QStringLiteral("StateRunMatrixMock"));
-    mockConfig->setFirmwareType(MAV_AUTOPILOT_PX4);
-    mockConfig->setVehicleType(MAV_TYPE_QUADROTOR);
     mockConfig->setHighLatency(skipForLinkType);
     mockConfig->setStartArmed(armed);
-    mockConfig->setDynamic(true);
 
-    SharedLinkConfigurationPtr linkConfig = LinkManager::instance()->addConfiguration(mockConfig);
-    QVERIFY(LinkManager::instance()->createConnectedLink(linkConfig));
+    QVERIFY(_startPX4MockLink(mockConfig));
 
-    _mockLink = qobject_cast<MockLink*>(linkConfig->link());
-    QVERIFY(_mockLink);
-
-    QTRY_VERIFY_WITH_TIMEOUT(!activeVehicleSpy.isEmpty(), TestTimeout::longMs());
-    _vehicle = mvm->activeVehicle();
-    QVERIFY(_vehicle);
+    QVERIFY(_waitForActiveVehicle());
 
     QVERIFY(waitForInitialConnect());
 

@@ -193,7 +193,6 @@ SetupPage {
             } // Row
 
             QGCLabel {
-                visible:             controller.vehicle.versionCompare(4, 0, 0) >= 0
                 width:               parent.width
                 anchors.left:        parent.left
                 anchors.right:       parent.right
@@ -202,7 +201,6 @@ SetupPage {
             }
 
             QGCLabel {
-                visible:        controller.vehicle.versionCompare(4, 0, 0) >= 0
                 anchors.left:   parent.left
                 anchors.right:  parent.right
                 wrapMode:       Text.WordWrap
@@ -212,7 +210,6 @@ SetupPage {
             }
 
             Row {
-                visible:    controller.vehicle.versionCompare(4, 0, 0) >= 0
                 spacing:    ScreenTools.defaultFontPixelWidth
 
                 Column {

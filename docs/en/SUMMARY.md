@@ -3,6 +3,7 @@
 - [Overview](qgc-user-guide/index.md)
   - [What's New](qgc-user-guide/getting_started/whats_new.md)
   - [Download and Install](qgc-user-guide/getting_started/download_and_install.md)
+  - [Supported Firmware Versions](qgc-user-guide/getting_started/supported_firmware.md)
   - [UI Overview](qgc-user-guide/getting_started/ui_overview.md)
   - [First Flight Guide](qgc-user-guide/getting_started/quick_start.md)
   - [Support](qgc-user-guide/support/support.md)

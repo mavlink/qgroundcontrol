@@ -396,6 +396,32 @@ void FirmwarePlugin::_versionFileDownloadFinished(const QString& remoteFile, con
     }
 }
 
+void FirmwarePlugin::checkMinimumSupportedVersion(const Vehicle* vehicle) const
+{
+    const QVersionNumber minimumVersion = minimumSupportedVersion();
+    if (!vehicle || minimumVersion.isNull()) {
+        return;
+    }
+
+    const QString minimumVersionString = QStringLiteral("%1 %2").arg(vehicle->firmwareTypeString(), minimumVersion.toString());
+
+    if (vehicle->firmwareMajorVersion() == Vehicle::versionNotSetValue) {
+        QGC::showAppMessage(tr("Unable to determine the firmware version of Vehicle %1. Versions older than %2 are unsupported and untested. "
+                               "Some features may not work correctly.")
+                                .arg(vehicle->id())
+                                .arg(minimumVersionString));
+        return;
+    }
+
+    if (versionCompare(vehicle, minimumVersion.majorVersion(), minimumVersion.minorVersion(), minimumVersion.microVersion()) < 0) {
+        const QVersionNumber currentVersion(vehicle->firmwareMajorVersion(), vehicle->firmwareMinorVersion(), vehicle->firmwarePatchVersion());
+        QGC::showAppMessage(tr("Vehicle %1 is running firmware version %2. Versions older than %3 are unsupported and untested. "
+                               "Some features may not work correctly. Please update your firmware.")
+                                .arg(vehicle->id())
+                                .arg(currentVersion.toString(), minimumVersionString));
+    }
+}
+
 QString FirmwarePlugin::stableFirmwareSettingsKey(const Vehicle* vehicle)
 {
     return QStringLiteral("%1_%2").arg(QString::fromLatin1(QGCMAVLink::firmwareClassToCanonicalString(QGCMAVLink::firmwareClass(vehicle->firmwareType()))),

@@ -50,6 +50,7 @@ public:
 
     void guidedModeLand(Vehicle* vehicle) const override { _setFlightModeAndValidate(vehicle, landFlightMode()); }
     const FirmwarePlugin::remapParamNameMajorVersionMap_t& paramNameRemapMajorVersionMap() const override { return _remapParamName; }
+    QVersionNumber minimumSupportedVersion() const override { return QVersionNumber(4, 2, 0); }
     int remapParamNameHigestMinorVersionNumber(int majorVersionNumber) const override;
     QString offlineEditingParamFile(Vehicle* vehicle) const override
     {
