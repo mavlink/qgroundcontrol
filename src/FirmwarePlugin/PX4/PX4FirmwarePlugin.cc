@@ -19,11 +19,6 @@
 
 QGC_LOGGING_CATEGORY(PX4FirmwarePluginLog, "FirmwarePlugin.PX4FirmwarePlugin")
 
-PX4FirmwarePluginInstanceData::PX4FirmwarePluginInstanceData(QObject* parent)
-    : FirmwarePluginInstanceData(parent)
-    , versionNotified(false)
-{}
-
 PX4FirmwarePlugin::PX4FirmwarePlugin()
 {
     const QString manualFlightModeName = tr("Manual");
@@ -294,9 +289,7 @@ void sendRepositionKeepLatLon(Vehicle* vehicle, float yaw, float amslAltitude, c
     const int compId = vehicle->defaultComponentId();
     const float groundSpeed = -1.0f;  // no change
     const float flags = MAV_DO_REPOSITION_FLAGS_CHANGE_MODE;
-    // PX4 before 1.12 advertises COMMAND_INT but reads the INT32_MAX "no change" latitude/longitude as
-    // 214.7483647 degrees
-    const bool commandInt = (vehicle->capabilityBits() & MAV_PROTOCOL_CAPABILITY_COMMAND_INT) && (vehicle->versionCompare(1, 12, 0) >= 0);
+    const bool commandInt = vehicle->capabilityBits() & MAV_PROTOCOL_CAPABILITY_COMMAND_INT;
 
     if (commandInt) {
         if (ackHandlerInfo) {
@@ -668,82 +661,6 @@ bool PX4FirmwarePlugin::isGuidedMode(const Vehicle* vehicle) const
 {
     // Not supported by generic vehicle
     return (vehicle->flightMode() == pauseFlightMode() || vehicle->flightMode() == takeOffFlightMode() || vehicle->flightMode() == landFlightMode());
-}
-
-bool PX4FirmwarePlugin::adjustIncomingMavlinkMessage(Vehicle* vehicle, mavlink_message_t* message)
-{
-    //-- Don't process messages to/from UDP Bridge. It doesn't suffer from these issues
-    if (message->compid == MAV_COMP_ID_UDP_BRIDGE) {
-        return true;
-    }
-
-    switch (message->msgid) {
-    case MAVLINK_MSG_ID_AUTOPILOT_VERSION:
-        _handleAutopilotVersion(vehicle, message);
-        break;
-    case MAVLINK_MSG_ID_NAV_CONTROLLER_OUTPUT:
-        _handleNavControllerOutput(vehicle, message);
-        break;
-    }
-
-    return true;
-}
-
-void PX4FirmwarePlugin::_handleNavControllerOutput(Vehicle* vehicle, mavlink_message_t* message)
-{
-    // alt_error is setpoint minus current altitude, but PX4 before 1.14 sent current minus setpoint.
-    // Other components of the vehicle are not running the firmware whose version is checked.
-    if (!vehicle || (message->compid != vehicle->defaultComponentId()) || (vehicle->firmwareMajorVersion() == Vehicle::versionNotSetValue) ||
-        (versionCompare(vehicle, 1, 14, 0) >= 0)) {
-        return;
-    }
-
-    _negateNavControllerOutputAltError(message);
-}
-
-void PX4FirmwarePlugin::_handleAutopilotVersion(Vehicle* vehicle, mavlink_message_t* message)
-{
-    Q_UNUSED(vehicle);
-
-    auto* instanceData = qobject_cast<PX4FirmwarePluginInstanceData*>(vehicle->firmwarePluginInstanceData());
-    if (!instanceData->versionNotified) {
-        bool notifyUser = false;
-        int supportedMajorVersion = 1;
-        int supportedMinorVersion = 4;
-        int supportedPatchVersion = 1;
-
-        mavlink_autopilot_version_t version;
-        mavlink_msg_autopilot_version_decode(message, &version);
-
-        if (version.flight_sw_version != 0) {
-            int majorVersion, minorVersion, patchVersion;
-
-            majorVersion = (version.flight_sw_version >> (8 * 3)) & 0xFF;
-            minorVersion = (version.flight_sw_version >> (8 * 2)) & 0xFF;
-            patchVersion = (version.flight_sw_version >> (8 * 1)) & 0xFF;
-
-            if (majorVersion < supportedMajorVersion) {
-                notifyUser = true;
-            } else if (majorVersion == supportedMajorVersion) {
-                if (minorVersion < supportedMinorVersion) {
-                    notifyUser = true;
-                } else if (minorVersion == supportedMinorVersion) {
-                    notifyUser = patchVersion < supportedPatchVersion;
-                }
-            }
-        } else {
-            notifyUser = true;
-        }
-
-        if (notifyUser) {
-            instanceData->versionNotified = true;
-            QGC::showAppMessage(tr("QGroundControl supports PX4 Pro firmware Version %1.%2.%3 and above. You are using a version prior to that which will lead to unpredictable "
-                                   "results. Please upgrade your firmware.")
-                                    .arg(supportedMajorVersion)
-                                    .arg(supportedMinorVersion)
-                                    .arg(supportedPatchVersion));
-        }
-    }
 }
 
 uint32_t PX4FirmwarePlugin::highLatencyCustomModeTo32Bits(uint16_t hlCustomMode) const

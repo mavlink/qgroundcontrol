@@ -73,8 +73,7 @@ const QVariantList& APMAutoPilotPlugin::vehicleComponents()
                 _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_radioComponent)));
             }
 
-            // No flight modes component for Sub versions 3.5 and up
-            if (!_vehicle->sub() || (_vehicle->versionCompare(3, 5, 0) < 0)) {
+            if (!_vehicle->sub()) {
                 _flightModesComponent = new APMFlightModesComponent(_vehicle, this);
                 _flightModesComponent->setupTriggerSignals();
                 _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_flightModesComponent)));
@@ -102,11 +101,9 @@ const QVariantList& APMAutoPilotPlugin::vehicleComponents()
                 _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_escComponent)));
             }
 
-            if (!_vehicle->sub() || (_vehicle->versionCompare(3, 5, 3) >= 0)) {
-                _motorComponent = new APMMotorComponent(_vehicle, this);
-                _motorComponent->setupTriggerSignals();
-                _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_motorComponent)));
-            }
+            _motorComponent = new APMMotorComponent(_vehicle, this);
+            _motorComponent->setupTriggerSignals();
+            _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_motorComponent)));
 
             if (_vehicle->parameterManager()->parameterExists(-1, QStringLiteral("SERVO1_MIN"))) {
                 _servoComponent = new APMServoComponent(_vehicle, this);
@@ -131,7 +128,7 @@ const QVariantList& APMAutoPilotPlugin::vehicleComponents()
             }
 #endif
 
-            if (_vehicle->vehicleType() == MAV_TYPE_HELICOPTER && (_vehicle->versionCompare(4, 0, 0) >= 0)) {
+            if (_vehicle->vehicleType() == MAV_TYPE_HELICOPTER) {
                 _heliComponent = new APMHeliComponent(_vehicle, this);
                 _heliComponent->setupTriggerSignals();
                 _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_heliComponent)));
@@ -158,11 +155,9 @@ const QVariantList& APMAutoPilotPlugin::vehicleComponents()
                 _lightsComponent->setupTriggerSignals();
                 _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_lightsComponent)));
 
-                if (_vehicle->versionCompare(3, 5, 0) >= 0) {
-                    _subFrameComponent = new APMSubFrameComponent(_vehicle, this);
-                    _subFrameComponent->setupTriggerSignals();
-                    _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_subFrameComponent)));
-                }
+                _subFrameComponent = new APMSubFrameComponent(_vehicle, this);
+                _subFrameComponent->setupTriggerSignals();
+                _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_subFrameComponent)));
             }
 
             //-- Is there an ESP8266 Connected?

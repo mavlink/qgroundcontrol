@@ -28,6 +28,13 @@ The red count of critical messages on the **Flight Status** indicator is replace
 It combines unread vehicle messages, health and arming checks, and an incomplete pre-flight checklist, so it stays shown until those issues are resolved, not just until messages are marked read.
 See [Flight Status Badges](../fly_view/fly_view_toolbar.md#flight-status-badges) for details.
 
+## Minimum Supported Firmware Versions
+
+QGroundControl now supports PX4 1.14, ArduCopter, ArduPlane and ArduRover 4.2, ArduSub 4.1, and newer versions of each.
+A vehicle with older firmware still connects, but a warning that its version is unsupported and untested is shown.
+Workarounds for older versions are removed, so some setup pages and commands may no longer work correctly with them.
+See [Supported Firmware Versions](supported_firmware.md) for details.
+
 ## Vehicle Setup
 
 ### Firmware Update

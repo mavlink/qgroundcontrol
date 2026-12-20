@@ -104,6 +104,7 @@ public:
     QString vehicleImageOutline(const Vehicle* vehicle) const override;
 
     const FirmwarePlugin::remapParamNameMajorVersionMap_t& paramNameRemapMajorVersionMap() const override { return _remapParamName; }
+    QVersionNumber minimumSupportedVersion() const override { return QVersionNumber(4, 1, 0); }
     int remapParamNameHigestMinorVersionNumber(int majorVersionNumber) const override;
     bool adjustIncomingMavlinkMessage(Vehicle* vehicle, mavlink_message_t* message) override;
     QMap<QString, FactGroup*>* factGroups() override;

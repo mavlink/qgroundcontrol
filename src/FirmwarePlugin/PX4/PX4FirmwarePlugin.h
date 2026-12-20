@@ -62,7 +62,7 @@ public:
     }
     MAV_AUTOPILOT _autopilotType() const override { return MAV_AUTOPILOT_PX4; }
     ParameterMetaData* _createParameterMetaData() final;
-    bool adjustIncomingMavlinkMessage(Vehicle* vehicle, mavlink_message_t* message) override;
+    QVersionNumber minimumSupportedVersion() const override { return QVersionNumber(1, 14, 0); }
     QString offlineEditingParamFile(Vehicle* vehicle) const override
     {
         Q_UNUSED(vehicle);
@@ -91,9 +91,6 @@ public:
     static QStringList externalFlightModeNames(const FlightModeList& modeList);
 
 private:
-    void _handleAutopilotVersion(Vehicle* vehicle, mavlink_message_t* message);
-    void _handleNavControllerOutput(Vehicle* vehicle, mavlink_message_t* message);
-
     QString _getLatestVersionFileUrl(Vehicle* vehicle) const override;
     QString _versionRegex() const override;
 
@@ -106,7 +103,7 @@ class PX4FirmwarePluginInstanceData : public FirmwarePluginInstanceData
     Q_OBJECT
 
 public:
-    PX4FirmwarePluginInstanceData(QObject* parent = nullptr);
+    using FirmwarePluginInstanceData::FirmwarePluginInstanceData;
 
     // anyVersionSupportsCommand returns
     // CommandSupportedResult::SUPPORTED if any version of the
@@ -122,6 +119,4 @@ public:
             return CommandSupportedResult::UNKNOWN;
         }
     }
-
-    bool versionNotified;  ///< true: user notified over version issue
 };

@@ -4,6 +4,7 @@
 #include <QtCore/QMap>
 #include <QtCore/QString>
 #include <QtCore/QVariantList>
+#include <QtCore/QVersionNumber>
 #include <QtPositioning/QGeoCoordinate>
 
 #include "FollowMe.h"
@@ -98,7 +99,7 @@ public:
     /// decide which unit conversion to apply), prefix the name with "noremap.".
     ///
     /// Remap table entries map new_name -> old_name for the version in which the rename occurred.
-    /// For example: remapV4_0["TUNE_MIN"] = "TUNE_LOW" means TUNE_LOW was renamed to TUNE_MIN in 4.0.
+    /// For example: remapV4_7["CIRCLE_RADIUS_M"] = "CIRCLE_RADIUS" means CIRCLE_RADIUS was renamed to CIRCLE_RADIUS_M in 4.7.
 
     /// Maps from one parameter name to another (new_name -> old_name for a given version)
     ///     key:    current (new) parameter name
@@ -373,6 +374,13 @@ public:
 
     /// Convert from HIGH_LATENCY2.custom_mode value to correct 32 bit value.
     virtual uint32_t highLatencyCustomModeTo32Bits(uint16_t hlCustomMode) const { return hlCustomMode; }
+
+    /// Oldest firmware version which is supported. Null if the firmware has no minimum version.
+    /// This is a fixed version which is raised on purpose, not a rolling window.
+    virtual QVersionNumber minimumSupportedVersion() const { return QVersionNumber(); }
+
+    /// Warns the user if the vehicle firmware is older than minimumSupportedVersion, or its version is unknown.
+    void checkMinimumSupportedVersion(const Vehicle* vehicle) const;
 
     /// Used to check if running firmware is latest stable version.
     virtual void checkIfIsLatestStable(Vehicle* vehicle) const;

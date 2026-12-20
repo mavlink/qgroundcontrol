@@ -271,6 +271,7 @@ void InitialConnectStateMachine::_handleAutopilotVersionSuccess(const mavlink_me
     emit vehicle() -> gitHashChanged(vehicle()->_gitHash);
 
     vehicle()->_setCapabilities(autopilotVersion.capabilities);
+    vehicle()->_firmwarePlugin->checkMinimumSupportedVersion(vehicle());
 }
 
 void InitialConnectStateMachine::_handleAutopilotVersionFailure()
@@ -284,6 +285,7 @@ void InitialConnectStateMachine::_handleAutopilotVersionFailure()
             MAV_PROTOCOL_CAPABILITY_MISSION_INT | MAV_PROTOCOL_CAPABILITY_COMMAND_INT | MAV_PROTOCOL_CAPABILITY_MISSION_FENCE | MAV_PROTOCOL_CAPABILITY_MISSION_RALLY;
     }
     vehicle()->_setCapabilities(assumedCapabilities);
+    vehicle()->_firmwarePlugin->checkMinimumSupportedVersion(vehicle());
 }
 
 void InitialConnectStateMachine::_requestStandardModes(AsyncFunctionState* state)

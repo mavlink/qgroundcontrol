@@ -6,8 +6,6 @@
 target_sources(
     QGCUnitTests
     PRIVATE
-        APMAirframeComponentControllerTest.cc
-        APMAirframeComponentControllerTest.h
         APMCalibrationStatusTextTest.cc
         APMCalibrationStatusTextTest.h
         APMParamValueTest.cc
@@ -99,7 +97,6 @@ target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 # ----------------------------------------------------------------------------
 add_subdirectory(ComponentInformation)
 
-add_qgc_test(APMAirframeComponentControllerTest LABELS Integration Vehicle)
 add_qgc_test(APMCalibrationStatusTextTest LABELS Integration Vehicle)
 add_qgc_test(APMParamValueTest LABELS Integration Vehicle)
 add_qgc_test(APMStartMissionTest LABELS Integration Vehicle)

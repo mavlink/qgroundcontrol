@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QtCore/QVersionNumber>
 #include <QtPositioning/QGeoCoordinate>
 
 #include "LinkConfiguration.h"
@@ -137,6 +138,9 @@ public:
         _boardVendorId = vendorId;
         _boardProductId = productId;
     }
+    /// Firmware version reported in AUTOPILOT_VERSION. Null: the default for the firmware type, 0.0.0: version not known.
+    QVersionNumber firmwareVersion() const { return _firmwareVersion; }
+    void setFirmwareVersion(const QVersionNumber& firmwareVersion) { _firmwareVersion = firmwareVersion; }
     MAV_TYPE vehicleType() const { return _vehicleType; }
     void setVehicleType(MAV_TYPE vehicleType)
     {
@@ -432,6 +436,7 @@ private:
     bool _incrementVehicleId = true;
     uint16_t _boardVendorId = 0;
     uint16_t _boardProductId = 0;
+    QVersionNumber _firmwareVersion;
     bool _startArmed = false;
     bool _preloadMission = false;
     quint32 _systemId = 0;  ///< Test override; zero allocates the next mock vehicle ID.

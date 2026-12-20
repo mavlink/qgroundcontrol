@@ -22,6 +22,7 @@ MockConfiguration::MockConfiguration(const MockConfiguration* copy, QObject* par
     , _enableADSB(copy->enableADSB())
     , _failureMode(copy->failureMode())
     , _incrementVehicleId(copy->incrementVehicleId())
+    , _firmwareVersion(copy->firmwareVersion())
     , _startArmed(copy->startArmed())
     , _preloadMission(copy->preloadMission())
     , _systemId(copy->systemId())
@@ -97,6 +98,7 @@ void MockConfiguration::copyFrom(const LinkConfiguration* source)
     setGimbalHasRetract(mockLinkSource->gimbalHasRetract());
     setGimbalHasNeutral(mockLinkSource->gimbalHasNeutral());
     setGimbalDeviceId(mockLinkSource->gimbalDeviceId());
+    setFirmwareVersion(mockLinkSource->firmwareVersion());
     setStartArmed(mockLinkSource->startArmed());
     setPreloadMission(mockLinkSource->preloadMission());
     setSystemId(mockLinkSource->systemId());

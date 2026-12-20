@@ -55,16 +55,13 @@ void VehicleFactGroupTest::_altitudeTuningSetpoint_data()
     constexpr int autopilotComp = MAV_COMP_ID_AUTOPILOT1;
     constexpr int companionComp = MAV_COMP_ID_ONBOARD_COMPUTER;
 
-    // altitudeTuning reads -5 m. Since 1.14, PX4 sends alt_error as setpoint minus current altitude.
+    // altitudeTuning reads -5 m. PX4 sends alt_error as setpoint minus current altitude.
     QTest::newRow("px4-1.14-below-setpoint") << px4 << autopilotComp << 1 << 14 << 0 << 3.0f << -2.0;
     QTest::newRow("px4-1.14-above-setpoint") << px4 << autopilotComp << 1 << 14 << 0 << -3.0f << -8.0;
-    // PX4 1.13 and earlier send current altitude minus setpoint
-    QTest::newRow("px4-1.13-below-setpoint") << px4 << autopilotComp << 1 << 13 << 3 << -3.0f << -2.0;
-    QTest::newRow("px4-1.13-above-setpoint") << px4 << autopilotComp << 1 << 13 << 3 << 3.0f << -8.0;
     // Until AUTOPILOT_VERSION arrives, the current convention is assumed. The copy keeps operator<< from
     // binding a reference to versionNotSetValue, which has no out-of-line definition.
     const int notSet = Vehicle::versionNotSetValue;
-    QTest::newRow("px4-version-not-set") << px4 << autopilotComp << notSet << notSet << notSet << 3.0f << -2.0;
+    QTest::newRow("arducopter-version-not-set") << ardupilot << autopilotComp << notSet << notSet << notSet << 3.0f << -2.0;
     // ArduCopter sends setpoint minus current altitude, as Plane, QuadPlane and Sub do
     QTest::newRow("arducopter-4.6-below-setpoint") << ardupilot << autopilotComp << 4 << 6 << 0 << 3.0f << -2.0;
     QTest::newRow("arducopter-4.6-above-setpoint") << ardupilot << autopilotComp << 4 << 6 << 0 << -3.0f << -8.0;
@@ -74,7 +71,6 @@ void VehicleFactGroupTest::_altitudeTuningSetpoint_data()
     QTest::newRow("arducopter-4.7.3-above-setpoint") << ardupilot << autopilotComp << 4 << 7 << 3 << 3.0f << -8.0;
     QTest::newRow("arducopter-4.7.4-below-setpoint") << ardupilot << autopilotComp << 4 << 7 << 4 << 3.0f << -2.0;
     // Only the autopilot runs the firmware whose version is checked, so other components are left alone
-    QTest::newRow("px4-1.13-companion") << px4 << companionComp << 1 << 13 << 3 << 3.0f << -2.0;
     QTest::newRow("arducopter-4.7.3-companion") << ardupilot << companionComp << 4 << 7 << 3 << 3.0f << -2.0;
 }
 
