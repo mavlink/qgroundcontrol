@@ -104,9 +104,9 @@ ApplicationWindow {
     //-- Global Scope Functions
 
     // This function is used to prevent view switching if there are validation errors
-    function allowViewSwitch(previousValidationErrorCount = 0, showErrorOnDisallow = true) {
+    function allowViewSwitch(previousValidationErrorCount = 0, showErrorOnDisallow = true, ignoreNavigationBlock = false) {
         // Check for explicit navigation block (e.g. calibration in progress)
-        if (globals.navigationBlockedReason !== "") {
+        if (!ignoreNavigationBlock && globals.navigationBlockedReason !== "") {
             if (showErrorOnDisallow) {
                 validationErrorToast.text = globals.navigationBlockedReason
                 if (validationErrorToast.visible) {
@@ -225,9 +225,13 @@ ApplicationWindow {
     readonly property int _skipUnsavedMissionCheckMask: 0x01
     readonly property int _skipPendingParameterWritesCheckMask: 0x02
     readonly property int _skipActiveConnectionsCheckMask: 0x04
+    readonly property int _skipNavigationBlockedCheckMask: 0x08
     property int _closeChecksToSkip: 0
     property bool _reentrantCloseGuard: false
     function performCloseChecks() {
+        if (!(_closeChecksToSkip & _skipNavigationBlockedCheckMask) && !checkForNavigationBlocked()) {
+            return false
+        }
         if (!(_closeChecksToSkip & _skipUnsavedMissionCheckMask) && !checkForUnsavedMission()) {
             return false
         }
@@ -263,9 +267,28 @@ ApplicationWindow {
         return !!QGroundControl.multiVehicleManager.activeVehicle
     }
 
+    function _hasNavigationBlocked() {
+        return globals.navigationBlockedReason !== ""
+    }
+
     /// True when closing would show at least one close-check warning
     function _closeNeedsConfirmation() {
-        return _hasUnsavedMission() || _hasPendingParameterWrites() || _hasActiveConnections()
+        return _hasNavigationBlocked() || _hasUnsavedMission() || _hasPendingParameterWrites() || _hasActiveConnections()
+    }
+
+    function checkForNavigationBlocked() {
+        if (_hasNavigationBlocked()) {
+            let accepted = false
+            _reentrantCloseGuard = true
+            _showMessageDialogWorker(mainWindow, qsTr("Operation In Progress"),
+                qsTr("%1. Closing now could leave the operation unfinished. Are you sure you want to close?").arg(globals.navigationBlockedReason),
+                Dialog.Yes | Dialog.No,
+                function() { accepted = true; _closeChecksToSkip |= _skipNavigationBlockedCheckMask; performCloseChecks() },
+                function() { if (!accepted) _reentrantCloseGuard = false },
+                true /* bypassNavigationCheck */)
+            return false
+        }
+        return true
     }
 
     function checkForUnsavedMission() {

@@ -22,6 +22,10 @@ private slots:
     void _releaseNotesFollowVersion();
     void _rejectedFileCanBeReplaced();
     void _updateBlocksNavigation();
+    void _messageClosesDuringUpdate();
+    void _closingAppDuringUpdateAsks();
+    void _selectingPageAgainKeepsIt();
+    void _cancelRestoresAutoDisconnect();
     void _failedUpdateFindsNewPort();
     void _cancelResetsChoice();
     void _radioSkipsChoose();

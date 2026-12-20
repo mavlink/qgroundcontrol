@@ -51,6 +51,7 @@ SetupPage {
             property var    _firmware:      ({ label: "", version: "", buildType: FirmwareUpgradeController.StableFirmware })
             property string _installLabel   ///< What is being installed. The controller forgets the file after the end.
             property string _log
+            property QtObject _autoDisconnectLinkManager    ///< Link manager of the vehicle which _connect() set to disconnect by itself
 
             function setupPageCompleted() {
                 firmwareController.startBoardSearch()
@@ -64,11 +65,20 @@ SetupPage {
                 _deviceName = connectStep.selectedName
                 // The vehicle goes away when the device starts its bootloader
                 const vehicle = QGroundControl.multiVehicleManager.activeVehicle
-                if (vehicle) {
-                    vehicle.vehicleLinkManager.autoDisconnect = true
+                if (vehicle && !vehicle.vehicleLinkManager.autoDisconnect) {
+                    _autoDisconnectLinkManager = vehicle.vehicleLinkManager
+                    _autoDisconnectLinkManager.autoDisconnect = true
                 }
                 _appendLog(qsTr("Connecting to %1").arg(_deviceName))
                 firmwareController.flashPort(connectStep.selectedPort)
+            }
+
+            /// The vehicle is still there if the update was cancelled, or if it is not the device which was updated
+            function _restoreAutoDisconnect() {
+                if (_autoDisconnectLinkManager) {
+                    _autoDisconnectLinkManager.autoDisconnect = false
+                    _autoDisconnectLinkManager = null
+                }
             }
 
             function _review(source, label, version, buildType) {
@@ -93,7 +103,10 @@ SetupPage {
 
             on_StepChanged:             pageFlickable.contentY = 0
             on_BlockedReasonChanged:    globals.navigationBlockedReason = _blockedReason
-            Component.onDestruction:    globals.navigationBlockedReason = ""
+            Component.onDestruction: {
+                globals.navigationBlockedReason = ""
+                _restoreAutoDisconnect()
+            }
 
             Binding {
                 target:     firmwarePage
@@ -104,6 +117,12 @@ SetupPage {
             FirmwareUpgradeController {
                 id:         firmwareController
                 objectName: "firmware_controller"
+
+                onFlashStateChanged: {
+                    if (!flashActive) {
+                        page._restoreAutoDisconnect()
+                    }
+                }
 
                 onBoardGone: {
                     if (flashActive) {
