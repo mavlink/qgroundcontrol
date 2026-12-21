@@ -89,8 +89,7 @@ bool Protocol::configure(GPSCommandChannel& channel, GPSConfig config, unsigned&
         if (channel.failed()) {
             return GPSBaudProbe::Stop;
         }
-        const bool identified = _identify(channel);
-        return identified ? GPSBaudProbe::Found : GPSBaudProbe::TryNext;
+        return probe(channel) ? GPSBaudProbe::Found : GPSBaudProbe::TryNext;
     });
     const auto& identity = _identity;
     // Discovery only polls identity: silence or an unsupported identity must not change receiver settings.
@@ -234,14 +233,21 @@ bool Protocol::_continueSurvey(GPSCommandChannel& channel)
     return enabled;
 }
 
-bool Protocol::_identify(GPSCommandChannel& channel)
+bool Protocol::probe(GPSCommandChannel& channel)
 {
     const auto scope = channel.deadlineScope(Plan::IDENTITY_TIMEOUT);
     _identity.board = UBX::Board::unknown;
-    if (!_send(channel, Msg::MON_VER, {}, {{}, Plan::IDENTITY_TIMEOUT})) {
-        return false;
+    // A late reply to either poll identifies the same link. Never retry a failed write or a rejection.
+    for (const auto timeout : {Plan::IDENTITY_TIMEOUT - Plan::IDENTITY_RETRY_WINDOW, Plan::IDENTITY_RETRY_WINDOW}) {
+        if (channel.nowUs() >= channel.operationDeadline().untilUs || !_send(channel, Msg::MON_VER, {}, {{}, timeout})) {
+            return false;
+        }
+        const auto reply = _waitForAck(channel, Msg::MON_VER);
+        if (reply.outcome != GPSCommandOutcome::TimedOut) {
+            return reply.succeeded();
+        }
     }
-    return _waitForAck(channel, Msg::MON_VER).succeeded();
+    return false;
 }
 
 bool Protocol::_setUpPort(GPSCommandChannel& channel, unsigned detectedBaud, unsigned desiredBaud)
@@ -287,7 +293,7 @@ bool Protocol::_setUpPort(GPSCommandChannel& channel, unsigned detectedBaud, uns
         _controller.requireConfigurationReadback(command.value());
     }
     channel.stream().reset(GPSFrameKind::UBX);
-    if (!_identify(channel)) {
+    if (!probe(channel)) {
         return false;
     }
     if (_identity.board != identifiedBoard || _identity.protocol27 != modern || _controller.lateRejection()) {
@@ -851,12 +857,6 @@ GPSConfigurationEvidence Protocol::_verifyValset(GPSCommandChannel& channel, GPS
 
 namespace {
 
-constexpr auto MON_VER_POLL = [] {
-    std::array<uint8_t, FRAME_OVERHEAD> frame{};
-    (void) encodeFrame(Msg::MON_VER, {}, frame);
-    return frame;
-}();
-
 QLatin1StringView signature(const GPSFrame& frame)
 {
     if (frame.kind == GPSFrameKind::UBX) {
@@ -871,16 +871,6 @@ QLatin1StringView signature(const GPSFrame& frame)
 }
 
 }  // namespace
-
-/// The MON-VER poll Protocol::configure() identifies receivers with, under the same label and timeout.
-bool Protocol::probe(GPSCommandChannel& channel)
-{
-    const auto result =
-        channel.transact({UBX::messageName(Msg::MON_VER), Plan::IDENTITY_TIMEOUT}, MON_VER_POLL, GPSFrameMatcher([](const GPSFrame& frame) {
-                             return frame.kind == GPSFrameKind::UBX && frame.messageId == Msg::MON_VER.value() ? GPSCommandOutcome::Acknowledged : GPSCommandOutcome::Pending;
-                         }));
-    return result.succeeded();
-}
 
 const GPSReceiverFamily FAMILY{
     .type = GPSType::ublox,

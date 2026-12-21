@@ -729,15 +729,60 @@ void identificationWriteBudget(GPSTestClock& clock)
     GPSProtocolRuntime driver(UBX::FAMILY, std::move(io), std::move(observer));
     unsigned baud = 115200;
     QVERIFY(!driver.configure({.base = surveyInBase(1, 60s)}, baud));
-    QCOMPARE(completions.size(), 1);
+    QCOMPARE(completions.size(), 2);
     const auto& evidence = completions.front();
     QCOMPARE(evidence.command, UBX::messageName(Msg::MON_VER));
     QCOMPARE(evidence.startedAtUs, 1020000);
-    // The frame is written under the configuration cap, while its reply has the identity timeout.
-    QCOMPARE(writeDeadlines, std::vector<uint64_t>{evidence.startedAtUs + 250000});
-    QVERIFY(evidence.acceptedBytes == 8 && evidence.writtenBytes == 8);
-    QCOMPARE(evidence.outcome, GPSCommandOutcome::TimedOut);
+    // Both writes keep the shorter configuration cap and share the original identity deadline.
+    QCOMPARE(completions.back().startedAtUs, evidence.startedAtUs + 1500000);
+    QCOMPARE(writeDeadlines, (std::vector<uint64_t>{evidence.startedAtUs + 250000, completions.back().startedAtUs + 250000}));
+    for (const auto& command : completions) {
+        QCOMPARE(command.command, UBX::messageName(Msg::MON_VER));
+        QVERIFY(command.acceptedBytes == 8 && command.writtenBytes == 8);
+        QCOMPARE(command.outcome, GPSCommandOutcome::TimedOut);
+    }
     QCOMPARE(replyDeadline, evidence.startedAtUs + 2000000);
+}
+
+void identificationRetry(GPSTestClock& clock)
+{
+    const QByteArray poll = ubxBytes(Msg::MON_VER.value(), {});
+    {
+        Fixture f(clock);
+        f.receiver.model.retainSurvey(600, 60, 12500);
+        f.receiver.faults.rules.push_back(reply(startsWith(poll), {}, 1, 1));
+        QVERIFY(!f.configure());
+        QCOMPARE(f.driver.error(), GPSProtocolError::ConsentRequired);
+        QVERIFY(f.evidence().size() >= 3);
+        QCOMPARE(f.evidence()[0].outcome, GPSCommandOutcome::TimedOut);
+        QCOMPARE(f.evidence()[1].outcome, GPSCommandOutcome::Acknowledged);
+        QCOMPARE(f.evidence()[1].command, UBX::messageName(Msg::MON_VER));
+        QCOMPARE(f.receiver.model.surveyProbes, 1u);
+        QCOMPARE(f.receiver.model.configurationWrites, 0);
+    }
+    {
+        Fixture f(clock);
+        f.receiver.faults.rules.push_back(silence(poll));
+        const auto start = clock.nowUs();
+        QVERIFY(!f.driver.probe(800ms));
+        QCOMPARE(f.evidence().size(), 1);
+        QCOMPARE(f.evidence().front().outcome, GPSCommandOutcome::TimedOut);
+        QCOMPARE_LE(clock.nowUs() - start, 800001u);
+    }
+    {
+        Fixture f(clock);
+        f.receiver.faults.rules.push_back(reply(startsWith(poll), ubxBytes(Msg::ACK_NAK.value(), {0x0a, 0x04})));
+        QVERIFY(!f.driver.probe(5s));
+        QCOMPARE(f.evidence().size(), 1);
+        QCOMPARE(f.evidence().front().outcome, GPSCommandOutcome::Rejected);
+    }
+    {
+        Fixture f(clock);
+        f.receiver.faults.rules.push_back(writeFails(poll, [](const QByteArray&) { return GPSWriteResult{GPSWriteStatus::TimedOut}; }));
+        QVERIFY(!f.driver.probe(5s));
+        QCOMPARE(f.evidence().size(), 1);
+        QCOMPARE(f.evidence().front().acceptedBytes, 0);
+    }
 }
 
 void reentrantPayload(GPSTestClock& clock)
@@ -2008,6 +2053,7 @@ constexpr GPSTest::ProtocolScenario SCENARIOS[] = {
     {"output-overflow", outputOverflow},
     {"control-deadline", controlDeadline},
     {"identification-write-budget", identificationWriteBudget},
+    {"identification-retry", identificationRetry},
     {"out-of-range-coordinates", outOfRangeCoordinates},
     {"largest-fixed-accuracy", largestFixedAccuracy},
     {"navigation-fix-flags", navigationFixFlags},
