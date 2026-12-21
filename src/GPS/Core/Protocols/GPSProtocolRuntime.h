@@ -98,6 +98,9 @@ public:
 
     [[nodiscard]] GPSProtocolError error() const { return _channel.error(); }
 
+    /// False when a link failure or a cancellation interrupted the scan.
+    [[nodiscard]] bool baudSearchExhausted() const { return _channel._baudSearchExhausted; }
+
     [[nodiscard]] const QString& errorDetail() const { return _channel.errorDetail(); }
 
     [[nodiscard]] const GPSReceiverFamily& family() const { return _family; }

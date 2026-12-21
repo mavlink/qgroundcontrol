@@ -50,7 +50,7 @@ struct GPSDriver::State
     std::unique_ptr<GPSReceiverSignatures> signatures;
     std::vector<GPSConfigurationEvidence> evidence;
     QString configurationError;
-    bool consentRequired = false;
+    GPSConnectionError failure = GPSConnectionError::ConfigFailed;
     unsigned configuredBaud = 0;
     bool configuring = false;
     bool baseValid = false;
@@ -87,9 +87,9 @@ const QString& GPSDriver::configurationError() const
     return _state->configurationError;
 }
 
-bool GPSDriver::configurationNeedsConsent() const
+GPSConnectionError GPSDriver::configurationFailure() const
 {
-    return _state->consentRequired;
+    return _state->configurationError.isEmpty() ? GPSConnectionError::None : _state->failure;
 }
 
 QString GPSDriver::receiverIdentity() const
@@ -235,6 +235,9 @@ bool GPSDriver::_configureDetected(GPSRuntimeIO io, GPSRuntimeObserver observer,
         _observer.detected(detection, baudrate);
     }
     if (!detection.found()) {
+        if (detection.error == GPSProtocolError::Protocol) {
+            _state->failure = GPSConnectionError::DetectionFailed;
+        }
         _state->configurationError = !detection.errorDetail.isEmpty() ? detection.errorDetail
             : detection.error == GPSProtocolError::Cancelled
             ? QStringLiteral("Receiver detection cancelled")
@@ -289,7 +292,11 @@ bool GPSDriver::_configureFamily(const GPSReceiverFamily& family, GPSRuntimeIO i
             error += (error.endsWith(u'.') ? QStringLiteral(" ") : QStringLiteral(". ")) + hint;
         }
         _state->configurationError = error;
-        _state->consentRequired = _state->runtime->error() == GPSProtocolError::ConsentRequired;
+        if (_state->runtime->error() == GPSProtocolError::ConsentRequired) {
+            _state->failure = GPSConnectionError::ConsentRequired;
+        } else if (detected.isEmpty() && _state->runtime->baudSearchExhausted()) {
+            _state->failure = GPSConnectionError::DetectionFailed;
+        }
         if (family.type == GPSType::passive && _state->runtime->error() == GPSProtocolError::Cancelled && _transport.isCancelled()) {
             qCDebug(GPSDriverLog) << "Passive baud scan cancelled";
         } else {

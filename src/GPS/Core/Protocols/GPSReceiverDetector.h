@@ -114,6 +114,7 @@ private:
 
     std::span<const GPSReceiverFamily* const> _families;
     GPSReceiverSignatures _signatures;
+    bool _receivedData = false;
     GPSRuntimeIO _io;
     std::function<void(const GPSConfigurationEvidence&)> _commandFinished;
 };

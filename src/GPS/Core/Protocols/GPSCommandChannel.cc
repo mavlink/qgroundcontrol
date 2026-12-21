@@ -115,6 +115,7 @@ GPSCommandOutcome GPSCommandChannel::failureOutcome() const
 void GPSCommandChannel::_resetError()
 {
     _error = GPSProtocolError::None;
+    _baudSearchExhausted = false;
     _errorDetail.clear();
 }
 
@@ -432,6 +433,7 @@ GPSBaudDetection GPSCommandChannel::detectBaud(std::span<const unsigned> candida
             return result;
         }
     }
+    _baudSearchExhausted = true;
     return result;
 }
 

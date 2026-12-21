@@ -53,18 +53,49 @@ QString tcpReceiverSource(const QString& host, uint32_t port)
     return QStringLiteral("tcp:%1:%2").arg(name, QString::number(port));
 }
 
-GPSReceiverHint previousDetection(const QString& key, bool passive)
+struct DetectionHistory
+{
+    static constexpr unsigned MAX_MISSES = 3;
+    GPSReceiverHint hint;
+    unsigned misses = 0;
+};
+
+DetectionHistory previousDetection(const QString& key, GPSType type)
 {
     const auto values = QSettings().value(key).toStringList();
-    if (values.size() != 2) {
+    if (values.size() != 2 && values.size() != 3) {
         return {};
     }
     const auto family = gpsReceiverTypeForManufacturer(values[0].toInt());
     const unsigned baud = values[1].toUInt();
-    if (!family || *family == GPSType::automatic || (*family == GPSType::passive) != passive || !gpsValidExplicitBaudRate(baud)) {
+    if (!family || *family == GPSType::automatic || !gpsValidExplicitBaudRate(baud)) {
         return {};
     }
-    return {*family, baud};
+    if (type == GPSType::automatic ? *family == GPSType::passive : *family != type) {
+        return {};
+    }
+    bool valid = false;
+    const unsigned misses = values.value(2).toUInt(&valid);
+    if (values.size() == 3 && (!valid || misses >= DetectionHistory::MAX_MISSES)) {
+        return {};
+    }
+    return {{*family, baud}, misses};
+}
+
+void saveDetection(const QString& key, GPSReceiverHint hint, unsigned misses = 0)
+{
+    if (key.isEmpty() || hint.family == GPSType::automatic || !gpsValidExplicitBaudRate(hint.baud)) {
+        return;
+    }
+    if (misses >= DetectionHistory::MAX_MISSES) {
+        QSettings().remove(key);
+        return;
+    }
+    QStringList values{QString::number(gpsReceiverManufacturerForType(hint.family)), QString::number(hint.baud)};
+    if (misses) {
+        values.append(QString::number(misses));
+    }
+    QSettings().setValue(key, values);
 }
 
 GPSReceiverMessages::SurveyState surveyState(GPSReceiverFactGroup& facts)
@@ -103,6 +134,9 @@ void logConnectionError(GPSConnectionError error, const QString& detail)
     switch (error) {
     case GPSConnectionError::OpenFailed:
         qCWarning(GPSReceiverLog) << "Failed to open GPS receiver transport:" << detail;
+        break;
+    case GPSConnectionError::DetectionFailed:
+        qCWarning(GPSReceiverLog) << "GPS receiver detection failed:" << detail;
         break;
     case GPSConnectionError::ConfigFailed:
     case GPSConnectionError::ConsentRequired:
@@ -932,9 +966,8 @@ bool GPSReceiver::_connectReceiver(GPSType type, GPSReceiverWorker::TransportFac
     const bool passive = type == GPSType::passive;
     // Fixed-rate passive links can open without receiving a single frame.
     const QString key = passive && baudRate ? QString() : _detectionKey(passive, sourceInstance, serialDevice);
-    if (type == GPSType::automatic || !baudRate) {
-        config.preferred = previousDetection(key, passive);
-    }
+    const auto previous = type == GPSType::automatic || !baudRate ? previousDetection(key, type) : DetectionHistory{};
+    config.preferred = previous.hint;
     _retireSession();
     _setError();
     const RTKSettings::ReceiverRole role = type == GPSType::passive ? RTKSettings::Passive : RTKSettings::ConfiguredBase;
@@ -955,17 +988,17 @@ bool GPSReceiver::_connectReceiver(GPSType type, GPSReceiverWorker::TransportFac
     connect(session, &GPSReceiverSession::positionUpdated, this, &GPSReceiver::_onPositionUpdated);
     connect(session, &GPSReceiverSession::surveyInStatusUpdated, this, &GPSReceiver::_onGPSSurveyReport);
     connect(session, &GPSReceiverSession::receiverReady, this, [this, session, key](unsigned baud) {
-        const auto family = session->family();
-        if (!key.isEmpty() && family != GPSType::automatic && gpsValidExplicitBaudRate(baud)) {
-            QSettings().setValue(key, QStringList{QString::number(gpsReceiverManufacturerForType(family)), QString::number(baud)});
-        }
+        saveDetection(key, {session->family(), baud});
         _onGPSConnect();
     });
     connect(session, &GPSReceiverSession::baudProgressChanged, this, &GPSReceiver::_emitChanges);
     connect(session, &GPSReceiverSession::rtcmPositionUpdated, this, &GPSReceiver::_emitChanges);
     connect(session, &GPSReceiverSession::receiverDetected, this, &GPSReceiver::_onReceiverDetected);
     connect(session, &GPSReceiverSession::inputProblem, this, &GPSReceiver::_onInputProblem);
-    connect(session, &GPSReceiverSession::ended, this, [this](GPSConnectionError error, const QString& detail) {
+    connect(session, &GPSReceiverSession::ended, this, [this, key, previous](GPSConnectionError error, const QString& detail) {
+        if (error == GPSConnectionError::DetectionFailed) {
+            saveDetection(key, previous.hint, previous.misses + 1);
+        }
         _endSession(error, detail, false);
         _emitChanges();
     });

@@ -913,8 +913,26 @@ void GPSDriverTest::_automaticDetectionCancelled()
     QVERIFY(!driver.configure());
     verifyExpectedLogMessage();
     QCOMPARE(driver.configurationError(), QStringLiteral("Receiver detection cancelled"));
+    QVERIFY(driver.configurationFailure() != GPSConnectionError::DetectionFailed);
     QCOMPARE(reported, 0);
     QVERIFY(link.transport.commands().isEmpty());
+}
+
+void GPSDriverTest::_detectionFailure()
+{
+    for (const auto type : {GPSType::automatic, GPSType::passive, GPSType::ublox}) {
+        AutomaticLink link(GPSType::ublox);
+        link.transport.setFixedBaudrate(0);
+        link.transport.setBaudrateHandler([](unsigned) -> std::optional<bool> { return false; });
+        const auto base = type == GPSType::passive ? GPSBaseStationConfig{} : surveyInBase(2, 180s);
+        GPSDriver driver(type, link.transport, {.base = base}, {}, link.clock.source());
+        QCOMPARE(driver.configurationFailure(), GPSConnectionError::None);
+        expectLogMessage("GPS.GPSDriver", QtWarningMsg, QRegularExpression("detection failed|configuration failed"));
+        QVERIFY(!driver.configure());
+        verifyExpectedLogMessage();
+        QCOMPARE(driver.configurationFailure(), GPSConnectionError::DetectionFailed);
+        QVERIFY(link.transport.commands().isEmpty());
+    }
 }
 
 void GPSDriverTest::_detectionSkipsRefusedRate()

@@ -157,6 +157,45 @@ void GPSReceiverConnectionPolicyTest::_detectionHistory()
     QVERIFY(!harness.worker()->capturedConfig().allowPersistentChanges);
 }
 
+void GPSReceiverConnectionPolicyTest::_expiredDetectionHistory()
+{
+    auto configuration = receiverConfiguration(GPS_AUTOMATIC_MANUFACTURER);
+    useTcp(configuration);
+    configuration.autoConnect = false;
+    configuration.tcpHost = QStringLiteral("expire.test");
+    PolicyHarness harness(configuration);
+    auto& receiver = harness.receiver;
+    const auto key = receiver._detectionKey(false, QStringLiteral("tcp:expire.test:2101"), {});
+    const auto cleanup = qScopeGuard([&key] { QSettings().remove(key); });
+    const auto success = [&] {
+        QVERIFY(receiver.connectReceiver());
+        harness.worker()->detected(GPSType::ublox);
+        harness.worker()->ready({}, 115200);
+        receiver.disconnectReceiver();
+        harness.releaseRetired();
+    };
+    const auto fail = [&](GPSConnectionError error, const QString& log) {
+        QVERIFY(receiver.connectReceiver());
+        QCOMPARE(harness.worker()->capturedConfig().preferred.family, GPSType::ublox);
+        _failSession(harness.worker(), error, log);
+        harness.releaseRetired();
+    };
+    const auto miss = [&] { fail(GPSConnectionError::DetectionFailed, QStringLiteral("detection failed")); };
+    success();
+    miss();
+    miss();
+    // A fresh connection resets misses. Opening a port and applying a configuration are separate from detection.
+    success();
+    fail(GPSConnectionError::OpenFailed, QStringLiteral("Failed to open"));
+    fail(GPSConnectionError::ConfigFailed, QStringLiteral("did not accept configuration"));
+    miss();
+    miss();
+    miss();
+    QVERIFY(!QSettings().contains(key));
+    QVERIFY(receiver.connectReceiver());
+    QCOMPARE(harness.worker()->capturedConfig().preferred.baud, 0u);
+}
+
 void GPSReceiverConnectionPolicyTest::_retainedSurveyPausesRetries()
 {
     auto configuration = receiverConfiguration(GPS_AUTOMATIC_MANUFACTURER);
@@ -546,6 +585,11 @@ void GPSReceiverConnectionPolicyTest::_sessionEndMessages_data()
     QTest::addColumn<QString>("message");
     const QString lost = QStringLiteral("Receiver read failed");
     const QString broken = QStringLiteral("UBX checksum mismatch");
+    const QString silent = QStringLiteral("No data received at 115200 baud");
+    QTest::newRow("detection-retrying") << GPSConnectionError::DetectionFailed << silent << true << QStringLiteral("session ended")
+                                        << GPSReceiver::tr("Receiver detection failed: %1. Reconnecting automatically.").arg(silent);
+    QTest::newRow("detection") << GPSConnectionError::DetectionFailed << silent << false << QStringLiteral("detection failed")
+                               << GPSReceiver::tr("Receiver detection failed: %1").arg(silent);
     QTest::newRow("lost-retrying") << GPSConnectionError::DeviceError << lost << true << QStringLiteral("session ended")
                                    << GPSReceiver::tr("Receiver connection lost: %1. Reconnecting automatically.").arg(lost);
     QTest::newRow("protocol-retrying") << GPSConnectionError::ProtocolError << broken << true << QStringLiteral("session ended")
@@ -565,18 +609,25 @@ void GPSReceiverConnectionPolicyTest::_sessionEndMessages()
     QFETCH(bool, autoConnect);
     QFETCH(QString, log);
     QFETCH(QString, message);
-    PolicyHarness harness(tcpConfiguration(false));
+    const bool detecting = error == GPSConnectionError::DetectionFailed;
+    auto configuration = receiverConfiguration(detecting ? GPS_AUTOMATIC_MANUFACTURER : kPassiveManufacturer);
+    useTcp(configuration);
+    configuration.autoConnect = detecting && autoConnect;
+    PolicyHarness harness(configuration);
     GPSReceiver& receiver = harness.receiver;
     harness.update();
-    QCOMPARE(harness.attempts(), 0);
-    QVERIFY(receiver.connectReceiver());
-    harness.worker()->ready();
-    // The setting when the session ends decides the retry; changing only the setting keeps the connection.
-    receiver.setConfiguration(tcpConfiguration(autoConnect));
-    QVERIFY(receiver.facts()->telemetryAvailable());
-    expectLogMessage(kReceiverLog, QtWarningMsg, QRegularExpression(log));
-    harness.worker()->fail(error, detail);
-    verifyExpectedLogMessage();
+    if (!configuration.autoConnect) {
+        QCOMPARE(harness.attempts(), 0);
+        QVERIFY(receiver.connectReceiver());
+    }
+    QVERIFY(harness.worker());
+    if (!detecting) {
+        harness.worker()->ready();
+        // A change to automatic connection takes effect without interrupting the session.
+        receiver.setConfiguration(tcpConfiguration(autoConnect));
+    }
+    QCOMPARE(receiver.facts()->telemetryAvailable(), !detecting);
+    _failSession(harness.worker(), error, log, detail);
     QCOMPARE(receiver.errorMessage(), message);
     QCOMPARE(receiver.reconnecting(), autoConnect);
     QCOMPARE(_retryPending(receiver), autoConnect);

@@ -71,6 +71,7 @@ GPSReceiverDetector::GPSReceiverDetector(std::span<const GPSReceiverFamily* cons
     _io.read = [this, read = std::move(_io.read)](std::span<uint8_t> buffer, GPSDeadline deadline) {
         const GPSReadResult result = read ? read(buffer, deadline) : GPSReadResult{GPSReadStatus::Error};
         if (result.status == GPSReadStatus::Data && result.bytesRead > 0 && static_cast<size_t>(result.bytesRead) <= buffer.size()) {
+            _receivedData = true;
             _signatures.push(buffer.first(static_cast<size_t>(result.bytesRead)));
         }
         return result;
@@ -101,6 +102,7 @@ std::vector<unsigned> GPSReceiverDetector::baudCandidates(std::span<const GPSRec
 
 GPSReceiverDetection GPSReceiverDetector::detect(unsigned baud, GPSReceiverHint preferred, const Progress& progress)
 {
+    _receivedData = false;
     auto rates = baud ? std::vector<unsigned>{baud} : baudCandidates(_families);
     if (const auto match = std::ranges::find(rates, preferred.baud); match != rates.end()) {
         std::rotate(rates.begin(), match, match + 1);
@@ -112,6 +114,7 @@ GPSReceiverDetection GPSReceiverDetector::detect(unsigned baud, GPSReceiverHint 
     const uint64_t untilUs = GPSDeadline::after(_io.clock.nowUs(), TIMEOUT).untilUs;
     GPSReceiverDetection result;
     std::vector<unsigned> tried;
+    std::vector<unsigned> unsupported;
     unsigned index = 0;
     for (const unsigned rate : rates) {
         ++index;
@@ -123,6 +126,7 @@ GPSReceiverDetection GPSReceiverDetector::detect(unsigned baud, GPSReceiverHint 
         }
         const GPSBaudStatus status = _io.setBaudrate ? _io.setBaudrate(rate) : GPSBaudStatus::Unsupported;
         if (status == GPSBaudStatus::Unsupported) {
+            unsupported.push_back(rate);
             qCDebug(GPSReceiverDetectorLog) << "Link cannot run at" << rate << "baud; skipped";
             continue;
         }
@@ -186,11 +190,16 @@ GPSReceiverDetection GPSReceiverDetector::detect(unsigned baud, GPSReceiverHint 
     }
     result.error = GPSProtocolError::Protocol;
     if (tried.empty()) {
-        result.errorDetail = QStringLiteral("The receiver link cannot run at any rate a supported receiver uses");
+        result.errorDetail = QStringLiteral("The receiver link cannot run at %1 baud").arg(gpsRateList(unsupported));
     } else if (_io.clock.nowUs() >= untilUs) {
         result.errorDetail = QStringLiteral("Receiver detection timed out after %1 s").arg(std::chrono::duration_cast<std::chrono::seconds>(TIMEOUT).count());
+    } else if (_receivedData) {
+        result.errorDetail = QStringLiteral("Received data but no supported GNSS protocol was recognized. Tried %1 baud").arg(gpsRateList(tried));
     } else {
-        result.errorDetail = QStringLiteral("No supported receiver answered at %1 baud").arg(gpsRateList(tried));
+        result.errorDetail = QStringLiteral("No data received at %1 baud").arg(gpsRateList(tried));
+    }
+    if (!unsupported.empty() && !tried.empty()) {
+        result.errorDetail += QStringLiteral(". The link does not support %1 baud").arg(gpsRateList(unsupported));
     }
     qCDebug(GPSReceiverDetectorLog).noquote() << result.errorDetail;
     return result;

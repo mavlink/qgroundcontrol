@@ -16,6 +16,7 @@ private slots:
     void _probeDetection_data();
     void _probeDetection();
     void _standardNMEAEndsSearch();
+    void _unsupportedInput();
     void _fixedRateProbesEveryFamily();
     void _cancellation();
 };

@@ -285,12 +285,34 @@ void GPSReceiverDetectorTest::_standardNMEAEndsSearch()
     QCOMPARE(b->rates, (QList<unsigned>{115200, 38400}));
 }
 
+void GPSReceiverDetectorTest::_unsupportedInput()
+{
+    auto b = bench(std::nullopt, 0);
+    auto io = b->io();
+    io.setBaudrate = [](unsigned) { return GPSBaudStatus::Unsupported; };
+    const auto rejected = GPSReceiverDetector(gpsReceiverFamilies(), io).detect(38400);
+    QCOMPARE(rejected.errorDetail, QStringLiteral("The receiver link cannot run at 38400 baud"));
+    QVERIFY(b->detection->writes.empty());
+
+    io.setBaudrate = [](unsigned rate) { return rate == 115200 ? GPSBaudStatus::Configured : GPSBaudStatus::Unsupported; };
+    io.read = [&](std::span<uint8_t> buffer, GPSDeadline deadline) {
+        b->clock.advanceTo(deadline.untilUs);
+        buffer.front() = 0xff;
+        return GPSReadResult{GPSReadStatus::Data, 1};
+    };
+    const auto unknown = GPSReceiverDetector(gpsReceiverFamilies(), io).detect();
+    QCOMPARE(unknown.error, GPSProtocolError::Protocol);
+    QVERIFY(unknown.errorDetail.contains(QStringLiteral("no supported GNSS protocol")));
+    QVERIFY(unknown.errorDetail.contains(QStringLiteral("Tried 115200 baud")));
+    QVERIFY(unknown.errorDetail.contains(QStringLiteral("does not support 38400")));
+}
+
 void GPSReceiverDetectorTest::_fixedRateProbesEveryFamily()
 {
     auto b = bench(std::nullopt, 0);
     const auto detection = b->detect(38400);
     QVERIFY(!detection.found());
-    QCOMPARE(detection.errorDetail, QStringLiteral("No supported receiver answered at 38400 baud"));
+    QCOMPARE(detection.errorDetail, QStringLiteral("No data received at 38400 baud"));
     QCOMPARE(b->rates, QList<unsigned>{38400});
     // Septentrio, Femtomes and Quectel list no 38400 rate, but a fixed rate is the only one to try.
     auto queries = identityQueries();

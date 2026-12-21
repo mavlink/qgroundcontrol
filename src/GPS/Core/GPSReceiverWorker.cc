@@ -102,7 +102,7 @@ void GPSReceiverWorker::_runSession()
 
     if (!driver.configure()) {
         if (!cancelToken.isCancelled()) {
-            emit connectionError(driver.configurationNeedsConsent() ? GPSConnectionError::ConsentRequired : GPSConnectionError::ConfigFailed, driver.configurationError());
+            emit connectionError(driver.configurationFailure(), driver.configurationError());
         }
         return;
     }

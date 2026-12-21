@@ -273,5 +273,6 @@ private:
     ReplyMatcher _replyMatcher;
     unsigned _detectedBaud = 0;
     unsigned _preferredBaud = 0;
+    bool _baudSearchExhausted = false;
     bool _servicingControls = false;
 };

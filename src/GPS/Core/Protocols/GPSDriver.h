@@ -11,6 +11,7 @@
 
 #include "GPSClock.h"
 #include "GPSCommand.h"
+#include "GPSConnectionErrors.h"
 #include "GPSProtocolEvent.h"
 #include "GPSReceiverConfig.h"
 #include "GPSReceiverReports.h"
@@ -106,8 +107,9 @@ public:
     /// Diagnostic from the latest configure() failure; cleared when a new attempt starts.
     [[nodiscard]] const QString& configurationError() const;
 
-    /// Whether the latest configure() stopped for flash-save permission or a retained survey.
-    [[nodiscard]] bool configurationNeedsConsent() const;
+    /// The reason for a failed configuration, or None before an attempt and after success.
+    [[nodiscard]] GPSConnectionError configurationFailure() const;
+    [[nodiscard]] bool configurationNeedsConsent() const { return configurationFailure() == GPSConnectionError::ConsentRequired; }
 
     /// Receiver model and firmware reported by the configured protocol; empty when unknown.
     [[nodiscard]] QString receiverIdentity() const;

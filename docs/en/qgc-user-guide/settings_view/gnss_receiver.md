@@ -42,7 +42,8 @@ The settings are:
   On reconnect, QGC tries the last working receiver family and baud rate for that connection first.
   The status shows the current rate and which family QGC is checking.
   If the receiver or rate has changed, QGC continues the search. Any manufacturer or baud rate you select takes precedence.
-  Until then the settings of every supported receiver are shown, and connecting reports a base mode the identified receiver does not support.
+  After three unsuccessful searches, QGC returns to the default search order. A successful connection resets the count.
+  Before detection, QGC shows settings for every supported receiver. When it identifies the receiver, QGC warns if the selected base mode is unsupported.
   Select a manufacturer to configure only that receiver family.
   A manufacturer saved by a version without receiver roles only filtered the settings shown, so it resets to _Detect automatically_.
 - **Receiver connection:** _Serial_ connects a receiver on a local port, _TCP_ a receiver's network port or a serial-to-TCP bridge, and _UDP_ listens for the output of a passive receiver.
@@ -97,6 +98,8 @@ The settings are:
 - **Connect** / **Disconnect** (button): Connects the receiver with these settings, or disconnects it.
 
 A message below the settings, also shown in the GNSS indicator's drop-down, explains a failed or lost connection.
+If detection fails, check whether the link supports the requested baud rate and whether the receiver is sending data.
+Standard NMEA or RTCM data can confirm the rate without identifying the receiver family. Select _Passive_ to use the existing output.
 When a u-blox receiver reports that it produces more output than its connection carries, the message warns until 30 seconds after the last report: use a higher baud rate or turn on **Compact RTCM corrections (MSM4)**.
 
 ### RTK Base Station {#base_station}
