@@ -39,6 +39,8 @@ struct RTKSettingsFixture
         saved.setFactValue(settings->fixedBasePositionLatitude(), 0);
         saved.setFactValue(settings->fixedBasePositionLongitude(), 0);
         saved.setFactValue(settings->fixedBasePositionAltitude(), 0);
+        saved.setFactValue(settings->fixedBasePositionFormat(), 0);
+        saved.setFactValue(settings->fixedBaseAntennaHeight(), 0);
         saved.setFactValue(settings->fixedBasePositionAccuracy(), 0);
         saved.setFactValue(settings->compactRtcmCorrections(), false);
         saved.setFactValue(settings->connectionType(), RTKSettings::Serial);

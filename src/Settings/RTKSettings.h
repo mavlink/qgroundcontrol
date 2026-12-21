@@ -40,6 +40,7 @@ struct RTKBaseSite
     Q_PROPERTY(double longitude MEMBER longitude FINAL)
     Q_PROPERTY(double altitude MEMBER altitude FINAL)
     Q_PROPERTY(double accuracy MEMBER accuracy FINAL)
+    Q_PROPERTY(double antennaHeight MEMBER antennaHeight FINAL)
     // clang-format on
 
 public:
@@ -48,6 +49,7 @@ public:
     double longitude = 0.;
     double altitude = 0.;
     double accuracy = 0.;
+    double antennaHeight = 0.;
 
     bool operator==(const RTKBaseSite&) const = default;
     Q_INVOKABLE bool matchesPosition(const RTKBaseSite& other) const;
@@ -85,6 +87,13 @@ public:
     };
     Q_ENUM(ConnectionType)
 
+    enum FixedBasePositionFormat : quint8
+    {
+        Geodetic = 0,
+        Ecef = 1,
+    };
+    Q_ENUM(FixedBasePositionFormat)
+
     enum BaseSiteLimit : int
     {
         MaxBaseSites = 50,
@@ -120,6 +129,8 @@ public:
     DEFINE_SETTINGFACT(serialDevice)
     DEFINE_SETTINGFACT(serialBaudRate)
     DEFINE_SETTINGFACT(useFixedBasePosition)
+    DEFINE_SETTINGFACT(fixedBasePositionFormat)
+    DEFINE_SETTINGFACT(fixedBaseAntennaHeight)
     DEFINE_SETTINGFACT(fixedBasePositionLatitude)
     DEFINE_SETTINGFACT(fixedBasePositionLongitude)
     DEFINE_SETTINGFACT(fixedBasePositionAltitude)

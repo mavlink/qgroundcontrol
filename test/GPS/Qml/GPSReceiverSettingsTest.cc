@@ -11,7 +11,9 @@
 
 #include "Fact.h"
 #include "Fixtures/RAIIFixtures.h"
+#include "GPSFixedBaseEcef.h"
 #include "GPSManager.h"
+#include "GPSProtocolMath.h"
 #include "GPSReceiver.h"
 #include "GPSReceiverFactGroup.h"
 #include "GPSSettingsBindings.h"
@@ -459,6 +461,53 @@ void GPSReceiverSettingsTest::_baseSiteSelectionAcrossPanels()
     QVERIFY(settings->fixedBasePosition().matchesPosition(chosen));
 }
 
+void GPSReceiverSettingsTest::_fixedBaseEcef()
+{
+    Panel panel(gpsReceiverManufacturerForType(GPSType::ublox));
+    auto* const settings = panel.settings.settings;
+    settings->useFixedBasePosition()->setRawValue(static_cast<int>(BaseModeDefinition::Mode::BaseFixed));
+    settings->fixedBaseAntennaHeight()->setRawValue(1.25);
+    QVERIFY2(panel.create(), qPrintable(panel.engine.lastError()));
+    auto* const ecef = panel.item->findChild<GPSFixedBaseEcef*>();
+    auto* const latitude = panel.find("rtkFixedBaseLatitude");
+    auto* const x = panel.find("rtkFixedBaseEcefX");
+    auto* const apply = panel.find("rtkEcefApply");
+    auto* const reset = panel.find("rtkEcefReset");
+    const BaseSiteControls sites{panel};
+    QVERIFY(ecef && latitude && x && apply && reset && sites.complete());
+    QVERIFY(latitude->isVisible() && !x->isVisible());
+    settings->fixedBasePositionFormat()->setRawValue(RTKSettings::Ecef);
+    QVERIFY(!latitude->isVisible() && x->isVisible());
+    QCOMPARE(ecef->x()->rawValue().toDouble(), 6378137.);
+    const auto original = settings->fixedBasePosition();
+    ecef->x()->setRawValue(0.);
+    QVERIFY(apply->isEnabled() && !sites.save->isEnabled());
+    QVERIFY(QMetaObject::invokeMethod(apply, "click"));
+    QVERIFY(ecef->dirty());
+    QCOMPARE(settings->fixedBasePosition(), original);
+    QVERIFY(QMetaObject::invokeMethod(reset, "click"));
+    QVERIFY(!ecef->dirty());
+    QCOMPARE(ecef->x()->rawValue().toDouble(), 6378137.);
+
+    const auto xyz = GPSProtocolMath::toEcef({-33.5, 148.25, 123.75});
+    ecef->x()->setRawValue(xyz.x);
+    ecef->y()->setRawValue(xyz.y);
+    ecef->z()->setRawValue(xyz.z);
+    QCOMPARE(settings->fixedBasePosition(), original);
+    QVERIFY(QMetaObject::invokeMethod(apply, "click"));
+    QVERIFY(!ecef->dirty());
+    const auto applied = settings->fixedBasePosition();
+    QCOMPARE(applied.latitude, -33.5);
+    QCOMPARE(applied.longitude, 148.25);
+    QCOMPARE(applied.altitude, 123.75);
+    QCOMPARE(applied.antennaHeight, 1.25);
+    settings->fixedBasePositionFormat()->setRawValue(RTKSettings::Geodetic);
+    QCOMPARE(settings->fixedBasePosition(), applied);
+    QVERIFY(settings->setFixedBasePosition(original));
+    QCOMPARE(ecef->x()->rawValue().toDouble(), 6378137.);
+    QCOMPARE(ecef->z()->rawValue().toDouble(), 0.);
+}
+
 void GPSReceiverSettingsTest::_baseSitePreviewAndReplacement()
 {
     Panel panel(gpsReceiverManufacturerForType(GPSType::ublox));
@@ -467,7 +516,7 @@ void GPSReceiverSettingsTest::_baseSitePreviewAndReplacement()
     panel.settings.saved.setFactValue(units->horizontalDistanceUnits(), UnitsSettings::HorizontalDistanceUnitsMeters);
     panel.settings.saved.setFactValue(units->verticalDistanceUnits(), UnitsSettings::VerticalDistanceUnitsFeet);
     settings->useFixedBasePosition()->setRawValue(static_cast<int>(BaseModeDefinition::Mode::BaseFixed));
-    RTKBaseSite site{.name = QStringLiteral("North"), .latitude = 47.123456789, .longitude = -8.987654321, .altitude = 123.456, .accuracy = 0.3};
+    RTKBaseSite site{.name = QStringLiteral("North"), .latitude = 47.123456789, .longitude = -8.987654321, .altitude = 123.456, .accuracy = 0.3, .antennaHeight = 1.524};
     QVERIFY(settings->saveBaseSite(site));
     QVERIFY(settings->saveBaseSite({.name = QStringLiteral("South"), .latitude = -33.5, .longitude = 8.25}));
     QVERIFY2(panel.create(), qPrintable(panel.engine.lastError()));
@@ -477,14 +526,21 @@ void GPSReceiverSettingsTest::_baseSitePreviewAndReplacement()
     const QString text = sites.preview->property("text").toString();
     QVERIFY(text.contains(QStringLiteral("47.123456789")) && text.contains(QStringLiteral("-8.987654321")));
     QVERIFY(text.contains(QStringLiteral("405.04 ft")) && text.contains(QStringLiteral("0.30 m")));
+    QVERIFY(text.contains(QStringLiteral("5.0000 ft")));
     units->verticalDistanceUnits()->setRawValue(UnitsSettings::VerticalDistanceUnitsMeters);
     units->horizontalDistanceUnits()->setRawValue(UnitsSettings::HorizontalDistanceUnitsFeet);
     QVERIFY(sites.preview->property("text").toString().contains(QStringLiteral("123.46 m")));
+    QVERIFY(sites.preview->property("text").toString().contains(QStringLiteral("1.5240 m")));
     QVERIFY(sites.preview->property("text").toString().contains(QStringLiteral("0.98 ft")));
     QCOMPARE(settings->fixedBasePosition().latitude, 0.);
     QVERIFY(QMetaObject::invokeMethod(sites.use, "click"));
     QVERIFY(!sites.use->isEnabled());
     QVERIFY(sites.match->property("text").toString().contains(QStringLiteral("matches")));
+    QCOMPARE(settings->fixedBasePosition().antennaHeight, site.antennaHeight);
+    settings->fixedBaseAntennaHeight()->setRawValue(0.);
+    QVERIFY(sites.use->isEnabled());
+    QVERIFY(QMetaObject::invokeMethod(sites.use, "click"));
+    QVERIFY(!sites.use->isEnabled());
     settings->fixedBasePositionLongitude()->setRawValue(site.longitude + 0.000000001);
     QVERIFY(sites.use->isEnabled());
     QVERIFY(sites.match->property("text").toString().contains(QStringLiteral("differs")));
@@ -831,9 +887,11 @@ void GPSReceiverSettingsTest::_surveyCompletePrompt()
     QVERIFY(!otherPrompt->property("warning").toBool());
     QVERIFY(save->property("visible").toBool());
     base.survey(0.75);
+    settings.settings->fixedBaseAntennaHeight()->setRawValue(1.25);
     QVERIFY(QMetaObject::invokeMethod(save, "click"));
     QCOMPARE(settings.settings->fixedBasePositionLatitude()->rawValue().toDouble(), kSurveyedPosition.latitudeDegrees);
     QCOMPARE(settings.settings->fixedBasePositionAccuracy()->rawValue().toDouble(), 0.75);
+    QCOMPARE(settings.settings->fixedBaseAntennaHeight()->rawValue().toDouble(), 0.);
     QVERIFY(!save->property("visible").toBool());
     QVERIFY(!prompt->property("warning").toBool());
     QVERIFY(prompt->property("text").toString().contains(QStringLiteral("saved")));

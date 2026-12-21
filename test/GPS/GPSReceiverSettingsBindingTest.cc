@@ -119,6 +119,7 @@ void GPSReceiverSettingsBindingTest::_receiverSettingsMapping()
     saved.setFactValue(settings.fixedBasePositionLatitude(), 47.5);
     saved.setFactValue(settings.fixedBasePositionLongitude(), 8.25);
     saved.setFactValue(settings.fixedBasePositionAltitude(), 512.0);
+    saved.setFactValue(settings.fixedBaseAntennaHeight(), 1.25);
     saved.setFactValue(settings.fixedBasePositionAccuracy(), 1.5);
     saved.setFactValue(settings.surveyInAccuracyLimit(), 1.75);
     saved.setFactValue(settings.surveyInMinObservationDuration(), 195);
@@ -141,7 +142,7 @@ void GPSReceiverSettingsBindingTest::_receiverSettingsMapping()
     QCOMPARE(config.baudRate, uint32_t(GPSTransport::BRIDGE_BAUDRATE));
     QVERIFY(!config.allowPersistentChanges);
     const GPSBaseStationConfig::Mode expected = baseMode == 1
-        ? GPSBaseStationConfig::Mode{GPSBaseStationConfig::Fixed{.position = {.latitudeDegrees = 47.5, .longitudeDegrees = 8.25, .altitudeMeters = 512.0f}, .accuracyMeters = 1.5f}}
+        ? GPSBaseStationConfig::Mode{GPSBaseStationConfig::Fixed{.position = {.latitudeDegrees = 47.5, .longitudeDegrees = 8.25, .altitudeMeters = 513.25}, .accuracyMeters = 1.5f}}
         : baseMode == 2 ? GPSBaseStationConfig::Mode{GPSBaseStationConfig::ReceiverAveraging{.maximumDuration = 321s}}
                         : GPSBaseStationConfig::Mode{GPSBaseStationConfig::SurveyIn{.accuracyMeters = 1.75, .duration = 195s}};
     QVERIFY(config.base.mode == expected);
@@ -678,6 +679,7 @@ void GPSReceiverSettingsBindingTest::_settingsLogRedactsSecrets_data()
     QTest::newRow("base-latitude") << rtk->fixedBasePositionLatitude() << QVariant(12.3456789) << QVariant(12.5678) << true;
     QTest::newRow("base-longitude") << rtk->fixedBasePositionLongitude() << QVariant(98.7654321) << QVariant(98.1234) << true;
     QTest::newRow("base-altitude") << rtk->fixedBasePositionAltitude() << QVariant(543.21) << QVariant(432.1) << true;
+    QTest::newRow("antenna-height") << rtk->fixedBaseAntennaHeight() << QVariant(1.234) << QVariant(2.345) << true;
     QTest::newRow("base-mode") << rtk->useFixedBasePosition() << QVariant(static_cast<int>(BaseModeDefinition::Mode::BaseFixed))
                                << QVariant(static_cast<int>(BaseModeDefinition::Mode::BaseSurveyIn)) << false;
 }
@@ -741,7 +743,8 @@ void GPSReceiverSettingsBindingTest::_settingsBindingsCoverEveryFact()
             continue;
         }
         Fact* const fact = property.read(group).value<Fact*>();
-        if (fact == SettingsManager::instance()->rtkSettings()->savedBaseSites()) {
+        const auto rtk = SettingsManager::instance()->rtkSettings();
+        if (fact == rtk->savedBaseSites() || fact == rtk->fixedBasePositionFormat()) {
             QVERIFY(!bound.contains(fact));
         } else {
             QVERIFY2(bound.count(fact) == 1, qPrintable(QStringLiteral("%1 must be bound once").arg(QString::fromLatin1(property.name()))));

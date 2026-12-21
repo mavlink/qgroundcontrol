@@ -86,7 +86,7 @@ GPSBaseStationConfig baseStationFromSettings(RTKSettings* settings, FactReader& 
     const GPSBaseStationConfig::Fixed fixed{
         .position = {.latitudeDegrees = read(settings->fixedBasePositionLatitude()).toDouble(),
                      .longitudeDegrees = read(settings->fixedBasePositionLongitude()).toDouble(),
-                     .altitudeMeters = read(settings->fixedBasePositionAltitude()).toDouble()},
+                     .altitudeMeters = read(settings->fixedBasePositionAltitude()).toDouble() + read(settings->fixedBaseAntennaHeight()).toDouble()},
         .accuracyMeters = read(settings->fixedBasePositionAccuracy()).toFloat()};
     const GPSBaseStationConfig::SurveyIn surveyIn{
         .accuracyMeters = read(settings->surveyInAccuracyLimit()).toDouble(), .duration = std::chrono::seconds(read(settings->surveyInMinObservationDuration()).value<int64_t>())};
@@ -169,7 +169,7 @@ bool redacted(const Fact* fact)
     static const QSet<QString> names{
         QString::fromLatin1(NTRIPSettings::ntripSavedCastersName),       QString::fromLatin1(NTRIPSettings::ntripPasswordName),
         QString::fromLatin1(RTKSettings::fixedBasePositionLatitudeName), QString::fromLatin1(RTKSettings::fixedBasePositionLongitudeName),
-        QString::fromLatin1(RTKSettings::fixedBasePositionAltitudeName),
+        QString::fromLatin1(RTKSettings::fixedBasePositionAltitudeName), QString::fromLatin1(RTKSettings::fixedBaseAntennaHeightName),
     };
     return names.contains(fact->name());
 }

@@ -24,6 +24,7 @@ QGCGroupBox {
     readonly property int manufacturer: settings.baseReceiverManufacturers.rawValue
     readonly property int baseMode: settings.useFixedBasePosition.rawValue
     readonly property gpsReceiverPresentation presentation: receiver.capabilitiesFor(role, manufacturer)
+    readonly property bool _ecef: settings.fixedBasePositionFormat.rawValue === RTKSettings.Ecef
     readonly property bool _editable: connection.editable
     readonly property list<string> _baseModeNames: settings.useFixedBasePosition.enumStrings
     // Automatic detection words the Quectel notes for a receiver that may not be one.
@@ -178,18 +179,45 @@ QGCGroupBox {
         visible: root.baseMode === BaseModeDefinition.BaseFixed && root.presentation.rtkBase
         enabled: root._editable
 
-        GPSFactTextField { fact: root.settings.fixedBasePositionLatitude }
-        GPSFactTextField { fact: root.settings.fixedBasePositionLongitude }
-        GPSFactTextField { fact: root.settings.fixedBasePositionAltitude }
+        GPSFactComboField {
+            fact: root.settings.fixedBasePositionFormat
+            comboBox.objectName: "rtkFixedBaseFormat"
+        }
+        GPSFactTextField {
+            objectName: "rtkFixedBaseLatitude"
+            fact: root.settings.fixedBasePositionLatitude
+            shown: !root._ecef
+        }
+        GPSFactTextField {
+            fact: root.settings.fixedBasePositionLongitude
+            shown: !root._ecef
+        }
+        GPSFactTextField {
+            fact: root.settings.fixedBasePositionAltitude
+            shown: !root._ecef
+        }
+        GPSReceiverBaseEcef {
+            id: ecef
+            settings: root.settings
+            visible: root._ecef
+        }
+        GPSFactTextField {
+            objectName: "rtkAntennaHeight"
+            fact: root.settings.fixedBaseAntennaHeight
+            enabled: !ecef.pending
+            note: fact.shortDescription
+        }
         GPSFactTextField {
             fact: root.settings.fixedBasePositionAccuracy
             shown: root.presentation.fixedBaseAccuracy
+            enabled: !ecef.pending
         }
     }
 
     GPSBaseSites {
         settings: root.settings
         editable: root._editable
+        enabled: !ecef.pending
         collapsePosition: root.collapseSitePosition
         visible: root.baseMode === BaseModeDefinition.BaseFixed && root.presentation.rtkBase
     }
@@ -234,6 +262,7 @@ QGCGroupBox {
 
     GPSReceiverConnectButton {
         objectName: "rtkConnectButton"
+        pendingEdits: ecef.pending
         receiver: root.receiver
     }
 

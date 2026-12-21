@@ -91,9 +91,10 @@ ColumnLayout {
                 }
                 const site = root._selected
                 const units = QGroundControl.unitsConversion
-                return qsTr("Latitude %1\nLongitude %2\nEllipsoid height (WGS84) %3 %4\nAccuracy %5 %6")
+                return qsTr("Latitude %1\nLongitude %2\nEllipsoid height (WGS84) %3 %4\nAntenna height %5 %6\nAccuracy %7 %8")
                        .arg(site.latitude.toFixed(9)).arg(site.longitude.toFixed(9))
                        .arg(units.metersToAppSettingsVerticalDistanceUnits(site.altitude).toFixed(2)).arg(units.appSettingsVerticalDistanceUnitsString)
+                       .arg(units.metersToAppSettingsVerticalDistanceUnits(site.antennaHeight).toFixed(4)).arg(units.appSettingsVerticalDistanceUnitsString)
                        .arg(units.metersToAppSettingsHorizontalDistanceUnits(site.accuracy).toFixed(2)).arg(units.appSettingsHorizontalDistanceUnitsString)
             }
         }

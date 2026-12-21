@@ -57,6 +57,12 @@ The settings are:
     **Survey-In accuracy** (u-blox) is the position accuracy the survey must reach, and **Min observation time** how long it lasts at least.
     A Quectel receiver shows **Observation accuracy limit**, which filters each 1 Hz observation, and **Accepted observation time**, which counts the accepted observations.
   - **Fixed position:** The base starts from a known position: **Base Position Latitude**, **Base Position Longitude**, **Base Position Alt (WGS84)** and, for u-blox, **Base Position Accuracy**.
+    - By default, enter WGS84 latitude, longitude, and ellipsoid height.
+      To use Earth-centered, Earth-fixed (ECEF) coordinates, change **Base position format** and enter X, Y, and Z in meters.
+      Select **Apply** to convert all three ECEF coordinates together. **Reset** discards pending edits. Changing the format keeps the last applied position.
+    - If the coordinates refer to a survey mark, set the antenna height to the vertical distance from the mark to the antenna reference point.
+      QGroundControl adds it to the ellipsoid height when configuring the receiver.
+      Leave this at zero if your coordinates already refer to the antenna.
   - **Receiver-managed averaging:** The receiver averages its position for up to **Maximum averaging time**, without an accuracy guarantee (Unicore).
 - **Compact RTCM corrections (MSM4)** (u-blox): Sends MSM4 instead of MSM7 observations, about a third less correction bandwidth for slow telemetry links.
 - **Allow flash save and restart** (Quectel): For the next connection only, lets QGroundControl save base settings to the receiver's flash and restart it.
@@ -121,7 +127,8 @@ The values persist across QGC reboots until they are changed.
 #### Saved base sites
 
 If you use a base at several locations, save each one under a name.
-A site includes latitude, longitude, WGS84 ellipsoid height, and accuracy.
+A site includes latitude, longitude, WGS84 ellipsoid height, antenna height, and accuracy.
+Sites saved in earlier versions use zero antenna height. Saving a survey also sets this offset to zero because the receiver surveyed the antenna position.
 You can keep up to 50 sites with names of up to 64 characters.
 
 - After a survey, enter a new **Site name** and select **Save Survey Position**.
@@ -130,7 +137,7 @@ You can keep up to 50 sites with names of up to 64 characters.
 - To overwrite a saved site from either screen, enter its name and select **Replace Site**, then **Confirm Replace**.
   If the name, saved site, or position changes, confirm the replacement again.
 - To return to a site, select **Fixed position** and choose a saved site.
-  Review its coordinates, WGS84 ellipsoid height, and accuracy. In the toolbar drawer, select **Show saved position** to see these values.
+  Review its coordinates, WGS84 ellipsoid height, antenna height, and accuracy. In the toolbar drawer, select **Show saved position** to see these values.
   The panel shows whether they match the configured fixed position. Selecting a name alone leaves the settings unchanged.
   If the values differ, disconnect the receiver and select **Use Site** to apply them for the next connection.
 - To remove a site, choose **Delete Site**, then **Confirm Delete**.

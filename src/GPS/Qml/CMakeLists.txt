@@ -29,6 +29,7 @@ qt_add_qml_module(
         GPSNoteLabel.qml
         GPSPositionReceiver.qml
         GPSPositionReceiverStatus.qml
+        GPSReceiverBaseEcef.qml
         GPSReceiverConnectButton.qml
         GPSReceiverConnection.qml
         GPSReceiverSerialPort.qml

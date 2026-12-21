@@ -113,14 +113,19 @@ constexpr QLatin1StringView kSiteLatitude("latitude");
 constexpr QLatin1StringView kSiteLongitude("longitude");
 constexpr QLatin1StringView kSiteAltitude("altitude");
 constexpr QLatin1StringView kSiteAccuracy("accuracy");
+constexpr QLatin1StringView kSiteAntennaHeight("antennaHeight");
 
 bool validBasePosition(const RTKBaseSite& site)
 {
     // Check what the float settings will actually send, including the receiver's encoded range.
+    if (!std::isfinite(site.antennaHeight) || site.antennaHeight < 0. || site.antennaHeight > 100.) {
+        return false;
+    }
     if (std::abs(site.altitude) > (std::numeric_limits<float>::max)() || site.accuracy < 0. || site.accuracy > (std::numeric_limits<float>::max)()) {
         return false;
     }
-    const GPSBaseStationConfig::Fixed fixed{.position = {site.latitude, site.longitude, static_cast<float>(site.altitude)}, .accuracyMeters = static_cast<float>(site.accuracy)};
+    const GPSBaseStationConfig::Fixed fixed{
+        .position = {site.latitude, site.longitude, static_cast<float>(site.altitude) + site.antennaHeight}, .accuracyMeters = static_cast<float>(site.accuracy)};
     return gpsValidateBaseStationConfig({.mode = fixed}) == GPSReceiverConfigError::None;
 }
 
@@ -139,17 +144,27 @@ std::optional<RTKBaseSite> baseSiteFromJson(const QJsonValue& entry)
     const QJsonValue longitude = object.value(kSiteLongitude);
     const QJsonValue altitude = object.value(kSiteAltitude);
     const QJsonValue accuracy = object.value(kSiteAccuracy);
+    const QJsonValue antennaHeight = object.value(kSiteAntennaHeight);
+    if (!antennaHeight.isUndefined() && !antennaHeight.isDouble()) {
+        return std::nullopt;
+    }
     if (!name.isString() || !latitude.isDouble() || !longitude.isDouble() || !altitude.isDouble() || !accuracy.isDouble()) {
         return std::nullopt;
     }
     const RTKBaseSite site{
-        .name = name.toString().trimmed(), .latitude = latitude.toDouble(), .longitude = longitude.toDouble(), .altitude = altitude.toDouble(), .accuracy = accuracy.toDouble()};
+        .name = name.toString().trimmed(),
+        .latitude = latitude.toDouble(),
+        .longitude = longitude.toDouble(),
+        .altitude = altitude.toDouble(),
+        .accuracy = accuracy.toDouble(),
+        .antennaHeight = antennaHeight.toDouble()};
     return validBaseSite(site) ? std::optional(site) : std::nullopt;
 }
 
 QJsonObject baseSiteToJson(const RTKBaseSite& site)
 {
-    return {{kSiteName, site.name}, {kSiteLatitude, site.latitude}, {kSiteLongitude, site.longitude}, {kSiteAltitude, site.altitude}, {kSiteAccuracy, site.accuracy}};
+    return {{kSiteName, site.name},         {kSiteLatitude, site.latitude}, {kSiteLongitude, site.longitude},
+            {kSiteAltitude, site.altitude}, {kSiteAccuracy, site.accuracy}, {kSiteAntennaHeight, site.antennaHeight}};
 }
 
 bool addOrReplaceSite(QList<RTKBaseSite>& sites, const RTKBaseSite& site)
@@ -174,13 +189,13 @@ bool RTKBaseSite::matchesPosition(const RTKBaseSite& other) const
 {
     // Applying a site rounds only height and accuracy to the precision of their settings Facts.
     return latitude == other.latitude && longitude == other.longitude && static_cast<float>(altitude) == static_cast<float>(other.altitude) &&
-        static_cast<float>(accuracy) == static_cast<float>(other.accuracy);
+        static_cast<float>(accuracy) == static_cast<float>(other.accuracy) && antennaHeight == other.antennaHeight;
 }
 
 DECLARE_SETTINGGROUP(RTK, "RTK")
 {
     migrateLegacySettings();
-    for (Fact* fact : {fixedBasePositionLatitude(), fixedBasePositionLongitude(), fixedBasePositionAltitude(), fixedBasePositionAccuracy()}) {
+    for (Fact* fact : {fixedBasePositionLatitude(), fixedBasePositionLongitude(), fixedBasePositionAltitude(), fixedBasePositionAccuracy(), fixedBaseAntennaHeight()}) {
         (void) connect(fact, &Fact::rawValueChanged, this, &RTKSettings::fixedBasePositionChanged);
     }
     (void) connect(savedBaseSites(), &Fact::rawValueChanged, this, &RTKSettings::_loadBaseSites);
@@ -219,7 +234,8 @@ RTKBaseSite RTKSettings::fixedBasePosition()
             .latitude = fixedBasePositionLatitude()->rawValue().toDouble(),
             .longitude = fixedBasePositionLongitude()->rawValue().toDouble(),
             .altitude = fixedBasePositionAltitude()->rawValue().toDouble(),
-            .accuracy = fixedBasePositionAccuracy()->rawValue().toDouble()};
+            .accuracy = fixedBasePositionAccuracy()->rawValue().toDouble(),
+            .antennaHeight = fixedBaseAntennaHeight()->rawValue().toDouble()};
 }
 
 bool RTKSettings::saveFixedBasePositionAsSite(const QString& siteName)
@@ -291,6 +307,7 @@ bool RTKSettings::_writeBasePosition(const RTKBaseSite* position, const QList<RT
             {fixedBasePositionLongitude(), position->longitude},
             {fixedBasePositionAltitude(), static_cast<float>(position->altitude)},
             {fixedBasePositionAccuracy(), static_cast<float>(position->accuracy)},
+            {fixedBaseAntennaHeight(), position->antennaHeight},
         };
     }
     if (sites) {
@@ -329,6 +346,8 @@ DECLARE_SETTINGSFACT(RTKSettings, gcsPositionSource)
 DECLARE_SETTINGSFACT(RTKSettings, serialDevice)
 DECLARE_SETTINGSFACT(RTKSettings, serialBaudRate)
 DECLARE_SETTINGSFACT(RTKSettings, useFixedBasePosition)
+DECLARE_SETTINGSFACT(RTKSettings, fixedBasePositionFormat)
+DECLARE_SETTINGSFACT(RTKSettings, fixedBaseAntennaHeight)
 DECLARE_SETTINGSFACT(RTKSettings, fixedBasePositionLatitude)
 DECLARE_SETTINGSFACT(RTKSettings, fixedBasePositionLongitude)
 DECLARE_SETTINGSFACT(RTKSettings, fixedBasePositionAltitude)

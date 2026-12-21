@@ -318,6 +318,9 @@ void RTKSettingsTest::_invalidBaseSite_data()
     row("missing-height", [](RTKBaseSite& site) { site.altitude = qQNaN(); });
     row("height-float-overflow", [](RTKBaseSite& site) { site.altitude = std::numeric_limits<double>::max(); });
     row("height-encoding-overflow", [](RTKBaseSite& site) { site.altitude = 30000000.; });
+    row("negative-antenna-height", [](RTKBaseSite& site) { site.antennaHeight = -0.01; });
+    row("excessive-antenna-height", [](RTKBaseSite& site) { site.antennaHeight = 100.01; });
+    row("invalid-antenna-height", [](RTKBaseSite& site) { site.antennaHeight = qQNaN(); });
     row("negative-accuracy", [](RTKBaseSite& site) { site.accuracy = -1.; });
     row("accuracy-encoding-overflow", [](RTKBaseSite& site) { site.accuracy = 500000.; });
     row("infinite-accuracy", [](RTKBaseSite& site) { site.accuracy = qInf(); });
@@ -338,8 +341,10 @@ void RTKSettingsTest::_invalidBaseSite()
 void RTKSettingsTest::_baseSiteBecomesFixedPosition()
 {
     RTKSettings rtk;
-    const auto north = GPSTest::sampleBaseSite();
+    auto north = GPSTest::sampleBaseSite();
+    north.antennaHeight = 1.2345;
     QVERIFY(rtk.setFixedBasePosition(GPSTest::sampleBaseSite({})));
+    rtk.fixedBaseAntennaHeight()->setRawValue(north.antennaHeight);
     QVERIFY(rtk.saveFixedBasePositionAsSite(north.name));
     QCOMPARE(rtk.baseSites(), QList<RTKBaseSite>{north});
 
@@ -352,6 +357,10 @@ void RTKSettingsTest::_baseSiteBecomesFixedPosition()
     QCOMPARE(rtk.fixedBasePositionLongitude()->rawValue().toDouble(), north.longitude);
     QCOMPARE(rtk.fixedBasePositionAltitude()->rawValue().toDouble(), north.altitude);
     QCOMPARE(rtk.fixedBasePositionAccuracy()->rawValue().toDouble(), north.accuracy);
+    QCOMPARE(rtk.fixedBaseAntennaHeight()->rawValue().toDouble(), north.antennaHeight);
+    QVERIFY(!rtk.fixedBasePosition().matchesPosition(GPSTest::sampleBaseSite()));
+    QVERIFY(rtk.setFixedBasePosition(GPSTest::sampleBaseSite({})));
+    QCOMPARE(rtk.fixedBaseAntennaHeight()->rawValue().toDouble(), 0.);
 }
 
 void RTKSettingsTest::_baseSiteRollback()
