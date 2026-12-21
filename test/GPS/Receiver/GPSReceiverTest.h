@@ -19,6 +19,8 @@ private slots:
     void _fixedBaseOutputExpiry();
     void _unexpectedConstellations_data();
     void _unexpectedConstellations();
+    void _unexpectedMsmFormat_data();
+    void _unexpectedMsmFormat();
     void _fixedBaseDistance_data();
     void _fixedBaseDistance();
     void _fixedBasePositionIsGcsPosition();

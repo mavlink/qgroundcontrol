@@ -787,6 +787,7 @@ void GPSReceiverTest::_unexpectedConstellations()
     auto config = receiverConfiguration(GPS_AUTOMATIC_MANUFACTURER);
     config.base.mode = GPSBaseStationConfig::Fixed{.position = kSurveyedPosition};
     config.base.correctionConstellations = {};
+    config.base.compactObservations = message % 10 == 4;
     QVERIFY(connectOverTcp(receiver, config));
     auto* worker = harness.workers.current();
     worker->detected(family);
@@ -794,21 +795,21 @@ void GPSReceiverTest::_unexpectedConstellations()
     worker->survey({.valid = true});
     const auto observations = [&](uint32_t epoch) { worker->rtcm(rtcmMsmFrame(message, 3, epoch), scheduler.nowMs()); };
     observations(1000);
-    QVERIFY(receiver.constellationWarning().isEmpty());
+    QVERIFY(receiver.correctionOutputWarning().isEmpty());
     QVERIFY(scheduler.advanceBy(1s));
     observations(2000);
     receiver.tick();
-    QCOMPARE(receiver.constellationWarning().isEmpty(), expected.isEmpty());
-    QVERIFY(receiver.constellationWarning().contains(expected));
+    QCOMPARE(receiver.correctionOutputWarning().isEmpty(), expected.isEmpty());
+    QVERIFY(receiver.correctionOutputWarning().contains(expected));
     QVERIFY(!receiver.fixedBaseMismatch());
     QVERIFY(receiver.errorMessage().isEmpty());
-    const QString warning = receiver.constellationWarning();
+    const QString warning = receiver.correctionOutputWarning();
     config.base.correctionConstellations = GPS_ALL_CORRECTION_CONSTELLATIONS;
     useTcp(config);
     receiver.setConfiguration(config);
-    QCOMPARE(receiver.constellationWarning(), warning);
+    QCOMPARE(receiver.correctionOutputWarning(), warning);
     receiver.disconnectReceiver();
-    QVERIFY(receiver.constellationWarning().isEmpty());
+    QVERIFY(receiver.correctionOutputWarning().isEmpty());
     QVERIFY(connectOverTcp(receiver, config));
     worker = harness.workers.current();
     worker->detected(family);
@@ -817,7 +818,58 @@ void GPSReceiverTest::_unexpectedConstellations()
     observations(3000);
     QVERIFY(scheduler.advanceBy(1s));
     observations(4000);
-    QVERIFY(receiver.constellationWarning().isEmpty());
+    QVERIFY(receiver.correctionOutputWarning().isEmpty());
+}
+
+void GPSReceiverTest::_unexpectedMsmFormat_data()
+{
+    QTest::addColumn<GPSType>("family");
+    QTest::addColumn<bool>("compact");
+    QTest::addColumn<int>("message");
+    QTest::addColumn<bool>("warn");
+    QTest::newRow("requested-msm4") << GPSType::ublox << true << 1077 << true;
+    QTest::newRow("requested-msm7") << GPSType::ublox << false << 1094 << true;
+    QTest::newRow("msm4") << GPSType::ublox << true << 1084 << false;
+    QTest::newRow("msm7") << GPSType::ublox << false << 1127 << false;
+    QTest::newRow("uncontrolled-qzss") << GPSType::ublox << true << 1117 << false;
+    QTest::newRow("other-format") << GPSType::ublox << false << 1075 << false;
+    QTest::newRow("automatic-fallback") << GPSType::unicore << true << 1077 << false;
+    QTest::newRow("no-format-selection") << GPSType::septentrio << false << 1074 << false;
+}
+
+void GPSReceiverTest::_unexpectedMsmFormat()
+{
+    QFETCH(GPSType, family);
+    QFETCH(bool, compact);
+    QFETCH(int, message);
+    QFETCH(bool, warn);
+    ManualScheduler scheduler;
+    ScriptedGPSReceiver harness(&scheduler);
+    auto& receiver = harness.receiver;
+    auto config = receiverConfiguration(GPS_AUTOMATIC_MANUFACTURER);
+    config.base.compactObservations = compact;
+    QVERIFY(connectOverTcp(receiver, config));
+    auto* worker = harness.workers.current();
+    worker->detected(family);
+    worker->ready();
+    worker->survey({.valid = true});
+    worker->rtcm(rtcmMsmFrame(message, 3, 1000), scheduler.nowMs());
+    QVERIFY(receiver.correctionOutputWarning().isEmpty());
+    QVERIFY(scheduler.advanceBy(1s));
+    worker->rtcm(rtcmMsmFrame(message, 3, 2000), scheduler.nowMs());
+    receiver.tick();
+    const QString warning = receiver.correctionOutputWarning();
+    QCOMPARE(!warning.isEmpty(), warn);
+    if (warn) {
+        QVERIFY(warning.contains(compact ? QStringLiteral("MSM7 observations with MSM4 selected") : QStringLiteral("MSM4 observations with MSM7 selected")));
+    }
+    config.base.compactObservations = !compact;
+    useTcp(config);
+    receiver.setConfiguration(config);
+    QCOMPARE(receiver.correctionOutputWarning(), warning);
+    QVERIFY(scheduler.advanceBy(5s));
+    receiver.tick();
+    QVERIFY(receiver.correctionOutputWarning().isEmpty());
 }
 
 void GPSReceiverTest::_fixedBaseDistance_data()

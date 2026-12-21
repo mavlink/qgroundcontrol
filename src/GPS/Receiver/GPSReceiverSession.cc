@@ -1,5 +1,7 @@
 #include "GPSReceiverSession.h"
 
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 #include <utility>
@@ -242,7 +244,7 @@ std::optional<GPSFixedBaseOffset> GPSReceiverSession::rtcmOffset() const
     const milliseconds now{_scheduler->nowMs()};
     const auto frameAge = MonotonicClock::age(milliseconds(_lastFrameMs), now);
     const auto stationAge = MonotonicClock::age(milliseconds(_rtcmOutput.positionAtMs()), now);
-    if (!frameAge || *frameAge >= GPSCorrectionSelector::FRESHNESS_TIMEOUT || !stationAge || *stationAge >= seconds(60)) {
+    if (!frameAge || *frameAge >= GPSCorrectionSelector::FRESHNESS_TIMEOUT || !stationAge || *stationAge >= RTCMStreamContent::POSITION_TIMEOUT) {
         return std::nullopt;
     }
     return _stationOffset;
@@ -268,6 +270,18 @@ QStringList GPSReceiverSession::unexpectedConstellations() const
     return names;
 }
 
+bool GPSReceiverSession::unexpectedMsmFormat() const
+{
+    if (family() == GPSType::automatic || !gpsReceiverCapabilities(family()).compactObservations) {
+        return false;
+    }
+    // Only the four systems whose MSM rates the receiver configuration controls.
+    constexpr std::array systems{GPSConstellation::GPS, GPSConstellation::GLONASS, GPSConstellation::Galileo, GPSConstellation::BeiDou};
+    const auto now = _scheduler->nowMs();
+    const uint8_t unexpected = compactObservations() ? 7 : 4;
+    return std::ranges::any_of(systems, [&](GPSConstellation system) { return _rtcmOutput.repeatedMsm(system, unexpected, now, GPSCorrectionSelector::FRESHNESS_TIMEOUT); });
+}
+
 void GPSReceiverSession::_forwardCorrection(const QByteArray& data, qint64 receivedAtMs)
 {
     if (_correction) {
@@ -275,7 +289,10 @@ void GPSReceiverSession::_forwardCorrection(const QByteArray& data, qint64 recei
     }
     // Inspect this session's output even when the user routes another source to the vehicles.
     const auto* fixed = std::get_if<GPSBaseStationConfig::Fixed>(&_connection.config.base.mode);
-    if (_retired || receivedAtMs < _lastFrameMs || (!fixed && _connection.config.base.correctionConstellations == GPS_ALL_CORRECTION_CONSTELLATIONS)) {
+    if (_retired || role() != RTKSettings::ConfiguredBase || receivedAtMs < _lastFrameMs) {
+        return;
+    }
+    if (!fixed && _connection.config.base.correctionConstellations == GPS_ALL_CORRECTION_CONSTELLATIONS && !gpsReceiverCapabilities(family()).compactObservations) {
         return;
     }
     using namespace std::chrono;

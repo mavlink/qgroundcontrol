@@ -43,10 +43,10 @@ QGCGroupBox {
     }
 
     GPSNoteLabel {
-        objectName: "rtkConstellationWarning"
+        objectName: "rtkCorrectionOutputWarning"
         visible: text.length > 0
         warning: true
-        text: root.receiver.constellationWarning
+        text: root.receiver.correctionOutputWarning
     }
 
     LabelledLabel {

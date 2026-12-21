@@ -244,7 +244,7 @@ GPSReceiver::ReceiverState GPSReceiver::_receiverState() const
             .role = activeRole(),
             .forwardingCorrections = forwardingCorrections(),
             .fixedBaseMismatch = fixedBaseMismatch(),
-            .constellationWarning = constellationWarning()};
+            .correctionOutputWarning = correctionOutputWarning()};
 }
 
 void GPSReceiver::_emitChanges()
@@ -915,14 +915,22 @@ bool GPSReceiver::fixedBaseMismatch() const
     return (check && check->result == GPSFixedBaseCheck::Result::Implausible) || GPSReceiverMessages::rtcmPositionMismatch(_session->rtcmOffset());
 }
 
-QString GPSReceiver::constellationWarning() const
+QString GPSReceiver::correctionOutputWarning() const
 {
     if (!_session || !_facts->telemetryAvailable() || _session->role() != RTKSettings::ConfiguredBase) {
         return {};
     }
+    QStringList warnings;
     const auto names = _session->unexpectedConstellations();
-    //: %1 lists the satellite constellations disabled in the base's RTCM output settings.
-    return names.isEmpty() ? QString() : tr("The base is still sending observations for %1 despite the correction settings.").arg(names.join(QStringLiteral(", ")));
+    if (!names.isEmpty()) {
+        //: %1 lists the satellite constellations disabled in the base's RTCM output settings.
+        warnings << tr("The base is still sending observations for %1 despite the correction settings.").arg(names.join(QStringLiteral(", ")));
+    }
+    if (_session->unexpectedMsmFormat()) {
+        warnings << (_session->compactObservations() ? tr("The base is still sending MSM7 observations with MSM4 selected.")
+                                                     : tr("The base is still sending MSM4 observations with MSM7 selected."));
+    }
+    return warnings.join(QLatin1Char('\n'));
 }
 
 QString GPSReceiver::statusText() const

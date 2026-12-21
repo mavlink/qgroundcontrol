@@ -1457,13 +1457,14 @@ void GPSReceiverSettingsTest::_correctionConstellations()
     QVERIFY(!field->isEnabled());
 }
 
-void GPSReceiverSettingsTest::_constellationWarning()
+void GPSReceiverSettingsTest::_correctionOutputWarning()
 {
     using namespace std::chrono_literals;
     ManualScheduler scheduler;
     ScriptedGPSReceiver harness(&scheduler);
     auto config = receiverConfiguration();
     config.base.correctionConstellations = GPSCorrectionConstellation::Galileo;
+    config.base.compactObservations = true;
     QVERIFY(connectOverTcp(harness.receiver, config));
     auto* worker = harness.workers.current();
     worker->ready();
@@ -1471,7 +1472,7 @@ void GPSReceiverSettingsTest::_constellationWarning()
     GPSTest::QmlEngine engine;
     auto status = createReceiverStatus(engine, &harness.receiver);
     QVERIFY2(status, qPrintable(engine.lastError()));
-    auto* warning = status->findChild<QQuickItem*>(QStringLiteral("rtkConstellationWarning"));
+    auto* warning = status->findChild<QQuickItem*>(QStringLiteral("rtkCorrectionOutputWarning"));
     QVERIFY(warning && !warning->isVisible());
     for (uint32_t epoch : {1000U, 2000U}) {
         QVERIFY(scheduler.advanceBy(1s));
@@ -1485,6 +1486,7 @@ void GPSReceiverSettingsTest::_constellationWarning()
     QVERIFY(warning->property("warning").toBool());
     QVERIFY(text.contains(QStringLiteral("GLONASS")) && text.contains(QStringLiteral("BeiDou")));
     QVERIFY(!text.contains(QStringLiteral("Galileo")));
+    QVERIFY(text.contains(QStringLiteral("MSM7 observations with MSM4 selected")));
     QVERIFY(scheduler.advanceBy(5s));
     harness.receiver.tick();
     QVERIFY(!warning->isVisible());

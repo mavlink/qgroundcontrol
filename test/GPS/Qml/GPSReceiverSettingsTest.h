@@ -42,7 +42,7 @@ private slots:
     void _automaticManufacturer();
     void _automaticOffersQuectelConsent();
     void _correctionConstellations();
-    void _constellationWarning();
+    void _correctionOutputWarning();
     void _compactCorrectionsToggle();
     void _consentIsOneUse();
     void _warningWidth_data();

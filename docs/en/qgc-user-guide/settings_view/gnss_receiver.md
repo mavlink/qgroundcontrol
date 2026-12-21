@@ -78,6 +78,8 @@ The settings are:
   **GNSS Receiver Status** warns if the local base keeps sending observations for a constellation you turned off.
   The warning clears after five seconds without those observations. Forwarding continues.
 - **Compact RTCM corrections (MSM4)** (u-blox): Sends MSM4 instead of MSM7 observations, about a third less correction bandwidth for slow telemetry links.
+  If the base keeps sending MSM7 with MSM4 selected, or MSM4 with MSM7 selected, **GNSS Receiver Status** warns you.
+  Two distinct observation epochs for the same constellation trigger the warning. It clears after five seconds without the unexpected format. Forwarding continues.
 - **Allow flash save and restart** (Quectel): For the next connection only, lets QGroundControl save base settings to the receiver's flash and restart it.
 - **Connect automatically:** On by default. QGroundControl connects the saved receiver when it starts, reconnects it with increasing delays when the connection is lost, and reconnects a serial receiver as soon as it is plugged back in.
   With _Any RTK receiver on USB_ selected, it connects to an RTK receiver detected on USB instead.

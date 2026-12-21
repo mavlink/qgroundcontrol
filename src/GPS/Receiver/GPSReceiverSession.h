@@ -111,6 +111,7 @@ public:
     std::optional<GPSFixedBaseOffset> rtcmOffset() const;
     /// Disabled observation systems still sent by this base, independent of the vehicle correction source.
     QStringList unexpectedConstellations() const;
+    bool unexpectedMsmFormat() const;
 
     /// BaseModeDefinition::Mode of a configured base, or -1 for a passive receiver.
     int baseMode() const { return _base.mode ? static_cast<int>(*_base.mode) : -1; }
