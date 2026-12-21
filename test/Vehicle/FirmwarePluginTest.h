@@ -19,4 +19,6 @@ private slots:
     void _temperatureAdjustedOffsetRepresentativeValues_data();
     void _temperatureAdjustedOffsetRepresentativeValues();
     void _pressureOffsetMonotonic();
+    void _apmRemapEntriesAreStraightRenames_data();
+    void _apmRemapEntriesAreStraightRenames();
 };

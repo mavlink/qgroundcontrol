@@ -60,26 +60,6 @@ SetupPage {
         id: qgcPal
     }
 
-    component SeverityDot: Rectangle {
-        property string severity: "none"
-
-        implicitWidth: ScreenTools.defaultFontPixelHeight * 0.5
-        implicitHeight: implicitWidth
-        radius: ScreenTools.defaultBorderRadius / 2
-        color: {
-            switch (severity) {
-            case "warning": return dotPal.colorYellow
-            case "return": return dotPal.accent
-            case "land": return dotPal.colorOrange
-            default: return dotPal.textSecondary
-            }
-        }
-
-        QGCPalette {
-            id: dotPal
-        }
-    }
-
     Component {
         id: safetyPageComponent
 
@@ -98,32 +78,12 @@ SetupPage {
                     onFilterActivated: (index) => { safetyPage._showActiveOnly = index === 1 }
                 }
 
-                RowLayout {
-                    spacing: ScreenTools.defaultFontPixelWidth * 2
-
-                    Repeater {
-                        model: [
-                            { "severity": "warning", "text": qsTr("Warning") },
-                            { "severity": "return", "text": qsTr("Return") },
-                            { "severity": "land", "text": qsTr("Land") }
-                        ]
-
-                        RowLayout {
-                            spacing: ScreenTools.defaultFontPixelWidth / 2
-
-                            required property var modelData
-
-                            SeverityDot {
-                                severity: modelData.severity
-                            }
-
-                            QGCLabel {
-                                text: modelData.text
-                                font.pointSize: ScreenTools.smallFontPointSize
-                                color: qgcPal.textSecondary
-                            }
-                        }
-                    }
+                ConfigSeverityLegend {
+                    entries: [
+                        { "severity": "warning", "text": qsTr("Warning") },
+                        { "severity": "return", "text": qsTr("Return") },
+                        { "severity": "land", "text": qsTr("Land") }
+                    ]
                 }
 
                 ConfigRowGroups {
@@ -161,7 +121,7 @@ SetupPage {
                                 Component {
                                     id: severityDotComponent
 
-                                    SeverityDot {
+                                    ConfigSeverityDot {
                                         severity: ConfigRows.actionSeverity(
                                                       paramCell.modelData,
                                                       paramCell.fact ? paramCell.fact.rawValue : undefined)

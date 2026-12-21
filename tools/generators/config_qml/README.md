@@ -61,7 +61,7 @@ Each key becomes a property. The value is a parameter name, or an object:
 | `existsOnly` | `false` | `true` gives a boolean (does the parameter exist) instead of a fact |
 
 Parameter names (here, in `param`, `linkedParams` keys, and repeat `paramPrefix`, `probePostfix` and
-`enableParam`) must match `[A-Za-z0-9_]+`, optionally prefixed with `noremap.`.
+`enableParam`) must match `[A-Za-z0-9_]+`.
 
 ### `section`
 

@@ -132,6 +132,13 @@ protected:
     /// The fact's value followed by its units, when it has any
     static QString _valueWithUnits(const Fact* fact);
 
+    /// The names of a bitmask fact's set bits, joined by commas, or noneText in noneState when no bit is set
+    static VehicleSummaryItem _bitmaskSummaryItem(const Fact* fact, const QString& caption, const QString& noneText, VehicleSummaryItem::State noneState);
+
+    /// A fact in cm or cm/s, which QGC does not convert, shown in the app's distance or speed units
+    static QString _centimetersWithUnits(const Fact* fact);
+    static QString _centimetersPerSecondWithUnits(const Fact* fact);
+
     Vehicle* _vehicle = nullptr;
     AutoPilotPlugin* _autopilot = nullptr;
     AutoPilotPlugin::KnownVehicleComponent _KnownVehicleComponent;
