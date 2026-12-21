@@ -1811,6 +1811,32 @@ void recordedNavigation(GPSTestClock& clock)
     QCOMPARE(position.navigation.timestampUs, timestamp);
 }
 
+void delayedSurveyProbe(GPSTestClock& clock)
+{
+    for (const auto& [delay, retained, expected] : {
+             std::tuple{535ms, false, GPSProtocolError::None},
+             std::tuple{916ms, true, GPSProtocolError::ConsentRequired},
+             std::tuple{1100ms, false, GPSProtocolError::None},
+             std::tuple{1600ms, false, GPSProtocolError::Protocol},
+         }) {
+        Fixture f(clock);
+        auto& model = f.receiver.model;
+        model.module = "NEO-F9P";
+        model.firmwareVersion = "HPGL1L5 1.40";
+        if (retained) {
+            model.retainSurvey(600, 60, 12500);
+        }
+        f.receiver.faults.rules.push_back(afterCommand(ubxBytes(Msg::MON_VER.value(), {}), [&](ScriptedReceiver&) { model.replyDelay = delay; }));
+        f.receiver.faults.rules.push_back(afterCommand(ubxBytes(Msg::NAV_SVIN.value(), {}), [&](ScriptedReceiver&) { model.replyDelay = 0ms; }));
+        QCOMPARE(f.configure(), expected == GPSProtocolError::None);
+        QCOMPARE(f.driver.error(), expected);
+        QCOMPARE(model.surveyProbes, 1u);
+        if (expected != GPSProtocolError::None) {
+            QCOMPARE(model.configurationWrites, 0);
+        }
+    }
+}
+
 void silentIdleZed(GPSTestClock& clock)
 {
     using Readback = UBXReceiverModel::ReadbackReply;
@@ -1990,6 +2016,7 @@ constexpr GPSTest::ProtocolScenario SCENARIOS[] = {
     {"reentrant-payload", reentrantPayload},
     {"reconfigure-does-not-reuse-stop-confirmation", reconfigureDoesNotReuseStopConfirmation},
     {"survey-preflight", surveyPreflight},
+    {"delayed-survey-probe", delayedSurveyProbe},
     {"silent-idle-zed", silentIdleZed},
     {"continue-survey", continueSurvey},
     {"cannot-continue-survey", cannotContinueSurvey},

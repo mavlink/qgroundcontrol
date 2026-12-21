@@ -147,7 +147,7 @@ bool Protocol::configure(GPSCommandChannel& channel, GPSConfig config, unsigned&
 bool Protocol::_readSurvey(GPSCommandChannel& channel)
 {
     _surveyStatus.reset();
-    if (!_send(channel, Msg::NAV_SVIN, {}, {"UBX-NAV-SVIN before configuration", Plan::CONFIG_TIMEOUT})) {
+    if (!_send(channel, Msg::NAV_SVIN, {}, {"UBX-NAV-SVIN before configuration", Plan::SURVEY_PROBE_TIMEOUT})) {
         return false;
     }
     const auto result = channel.awaitReply([this] { return _surveyStatus ? GPSCommandOutcome::ReadbackVerified : GPSCommandOutcome::Pending; });
