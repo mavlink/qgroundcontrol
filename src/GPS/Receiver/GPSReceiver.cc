@@ -371,7 +371,7 @@ void GPSReceiver::_endSession(GPSConnectionError error, const QString& detail, b
     if (protectSurvey) {
         _connection->pause();
         if (effectiveConnectionType() == RTKSettings::Serial && _configuration.serialDevice.trimmed().isEmpty()) {
-            _setError(tr("%1. Select this USB device and connect to review the survey.").arg(detail));
+            _setError(tr("%1 Select this USB device and connect to review the survey.").arg(detail));
         } else {
             _surveyEndpoint = activeEndpoint();
             _setError(detail);
@@ -409,21 +409,37 @@ void GPSReceiver::_scanSerialPorts()
     }
 }
 
+QString GPSReceiver::_serialIdentity(const QString& location) const
+{
+    const auto port = _serialPorts ? _serialPorts->port(location) : std::nullopt;
+    if (!port || port->bootloader) {
+        return {};
+    }
+    return port->physicalDeviceId.isEmpty() ? port->stableName : port->physicalDeviceId;
+}
+
 void GPSReceiver::_onSerialPortsEnumerated(const QStringList& devices)
 {
     if (_destroying) {
         return;
     }
-    if (surveyDecisionRequired() && effectiveConnectionType() == RTKSettings::Serial && !devices.contains(_surveyEndpoint)) {
+    if (surveyDecisionRequired() && effectiveConnectionType() == RTKSettings::Serial &&
+        (!devices.contains(_surveyEndpoint) || _serialIdentity(_surveyEndpoint) != _surveyDeviceId)) {
         _surveyEndpoint.clear();
-        _setError(tr("Receiver unplugged. Reconnect to check the survey again."));
+        _setError(tr("Receiver changed or unplugged. Connect again to check the survey."));
         _emitChanges();
     }
     if (_session && !_session->serialDevice().isEmpty()) {
         const QString& location = _session->serialDevice();
         // Another device can take the old tty between scans while the saved USB path moves to a new one.
         const bool moved = _positionOnly && !_serialPorts->isSamePort(_session->serialAlias(), location);
-        if (moved || !devices.contains(location)) {
+        const auto identity = _serialIdentity(location);
+        // Android can first expose a stable name when the user grants USB access during opening.
+        if (_surveyDeviceId.isEmpty()) {
+            _surveyDeviceId = identity;
+        }
+        const bool replaced = activeRole() == RTKSettings::ConfiguredBase && identity != _surveyDeviceId;
+        if (moved || replaced || !devices.contains(location)) {
             _endSession(GPSConnectionError::DeviceError, {}, true);
             _emitChanges();
         }
@@ -556,6 +572,13 @@ void GPSReceiver::_updateSerialPortEntries()
 bool GPSReceiver::connectSerial(const QString& device, GPSType type, uint32_t baudRate, GPSReceiverConnectionOptions options, GPSSerialClaim claim)
 {
     const QString endpoint = _serialLocation(device);
+    const QString identity = _serialIdentity(endpoint);
+    if (options.surveyAction != GPSSurveyAction::Protect && identity != _surveyDeviceId) {
+        _surveyEndpoint.clear();
+        _setError(tr("Receiver changed or unplugged. Connect again to check the survey."));
+        return false;
+    }
+    _surveyDeviceId = identity;
     return _connectReceiver(
         type, [endpoint, claim = std::move(claim), factory = _serialTransportFactory](GPSCancelToken cancelToken) { return factory(endpoint, std::move(cancelToken)); },
         QStringLiteral("serial:%1").arg(endpoint), baudRate, options, endpoint, device);
@@ -658,7 +681,12 @@ bool GPSReceiver::_connectConfigured(GPSSurveyAction action)
         return false;
     }
 #ifndef QGC_NO_SERIAL_LINK
-    _scanSerialPorts();
+    if (action != GPSSurveyAction::Protect && _serialPorts && effectiveConnectionType() == RTKSettings::Serial) {
+        // The normal scan may still cache the device that occupied this port when we showed the warning.
+        _serialPorts->rescan();
+    } else {
+        _scanSerialPorts();
+    }
 #endif
     if (action != GPSSurveyAction::Protect && (!surveyDecisionRequired() || hasReceiver() || reconnecting())) {
         return false;

@@ -584,11 +584,23 @@ void GPSReceiverConnectionPolicyTest::_observerDisconnectsDuringScan()
     QVERIFY(harness.receiver.connectReceiver());
 }
 
+void GPSReceiverConnectionPolicyTest::_surveyAfterUsbReconnect_data()
+{
+    QTest::addColumn<QString>("replacement");
+    QTest::newRow("unplug") << QString();
+    QTest::newRow("same-port-different-device") << QStringLiteral("second");
+    QTest::newRow("identity-lost") << QStringLiteral("");
+    QTest::newRow("swap-before-click") << QStringLiteral("not-scanned");
+}
+
 void GPSReceiverConnectionPolicyTest::_surveyAfterUsbReconnect()
 {
+    QFETCH(QString, replacement);
     auto configuration = discoveryConfiguration();
-    configuration.serialDevice = QStringLiteral("/test/rtk");
-    PolicyHarness harness(configuration, {rtkPort()});
+    auto device = rtkPort();
+    device.physicalDeviceId = QStringLiteral("first");
+    configuration.serialDevice = device.systemLocation;
+    PolicyHarness harness(configuration, {device});
     auto& receiver = harness.receiver;
     QVERIFY(receiver.connectReceiver());
     harness.worker()->ready();
@@ -596,16 +608,29 @@ void GPSReceiverConnectionPolicyTest::_surveyAfterUsbReconnect()
     harness.serial.plug({});
     harness.releaseRetired();
     QVERIFY(receiver.reconnecting());
-    harness.serial.plug({rtkPort()});
+    harness.serial.plug({device});
     harness.update();
     QCOMPARE(harness.attempts(), 2);
     QCOMPARE(harness.worker()->capturedConfig().surveyAction, GPSSurveyAction::Protect);
     harness.worker()->fail(GPSConnectionError::ConsentRequired, QStringLiteral("Survey running"));
     harness.releaseRetired();
     QVERIFY(receiver.surveyDecisionRequired());
-    harness.serial.plug({});
+    harness.serial.plug({device});
+    QVERIFY(receiver.surveyDecisionRequired());
+    if (replacement == QStringLiteral("not-scanned")) {
+        device.physicalDeviceId = replacement;
+        harness.serial.listed = {device};
+        QVERIFY(!receiver.replaceSurvey());
+        QCOMPARE(harness.attempts(), 2);
+    } else if (replacement.isNull()) {
+        harness.serial.plug({});
+    } else {
+        device.physicalDeviceId = replacement;
+        harness.serial.plug({device});
+    }
     QVERIFY(!receiver.surveyDecisionRequired());
-    harness.serial.plug({rtkPort()});
+    harness.serial.plug({device});
+    QVERIFY(!receiver.continueSurvey());
     QVERIFY(!receiver.replaceSurvey());
     QVERIFY(receiver.connectReceiver());
     QCOMPARE(harness.worker()->capturedConfig().surveyAction, GPSSurveyAction::Protect);

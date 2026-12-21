@@ -306,6 +306,7 @@ private:
     /// and that names the port by another.
     void _usePersistentSerialDevice(const QString& usbPathDirectory = QStringLiteral("/dev/serial/by-path"));
     void _scanSerialPorts();
+    QString _serialIdentity(const QString& location) const;
 #endif
 
     bool _connectConfigured(GPSSurveyAction action);
@@ -359,6 +360,8 @@ private:
     QList<GPSSerialPortEntry> _serialPortEntries;
 #ifndef QGC_NO_SERIAL_LINK
     const QPointer<SerialPortManager> _serialPorts;
+    /// The device that was opened, retained while the operator reviews a survey.
+    QString _surveyDeviceId;
     /// The claims this receiver made, by system location, which never mark their port as in use, even while a
     /// retired session's worker still holds one.
     QHash<QString, std::weak_ptr<const SerialPortManager::Reservation>> _serialClaims;
