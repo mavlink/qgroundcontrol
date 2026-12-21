@@ -136,6 +136,14 @@ void QGCMapCircle::setInteractive(bool interactive)
     }
 }
 
+void QGCMapCircle::setDragging(bool dragging)
+{
+    if (_dragging != dragging) {
+        _dragging = dragging;
+        emit draggingChanged(dragging);
+    }
+}
+
 void QGCMapCircle::setShowRotation(bool showRotation)
 {
     if (showRotation != _showRotation) {

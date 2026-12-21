@@ -22,6 +22,7 @@
 #include "PlanMasterController.h"
 #include "QGCCorePlugin.h"
 #include "QGCFenceCircle.h"
+#include "QGCFencePolygon.h"
 #include "QGCMapCircle.h"
 #include "QGCMapPolygon.h"
 #include "QGroundControlQmlGlobal.h"
@@ -32,6 +33,7 @@
 #include "SettingsManager.h"
 #include "SimpleMissionItem.h"
 #include "StructureScanPlanCreator.h"
+#include "SurveyComplexItem.h"
 #include "SurveyPlanCreator.h"
 #include "TakeoffMissionItem.h"
 #include "UnitTestCoords.h"
@@ -1468,6 +1470,121 @@ void PlanMasterControllerTest::_testPlanCreatorsFiltered()
         }
         QCOMPARE(actualNames, expectedNames);
     }
+}
+
+void PlanMasterControllerTest::_loadedSurveyRebuildsOnlyOnFenceEdit_data()
+{
+    QTest::addColumn<bool>("deleteFence");
+    QTest::newRow("kept-as-saved") << false;
+    QTest::newRow("rebuilt-when-only-fence-deleted") << true;
+}
+
+void PlanMasterControllerTest::_loadedSurveyRebuildsOnlyOnFenceEdit()
+{
+    QFETCH(bool, deleteFence);
+
+    const QGeoCoordinate center(47.0, -122.0);
+    const auto square = [&center](double cornerDistance) {
+        return QList<QGeoCoordinate>{center.atDistanceAndAzimuth(cornerDistance, 315), center.atDistanceAndAzimuth(cornerDistance, 45),
+                                     center.atDistanceAndAzimuth(cornerDistance, 135), center.atDistanceAndAzimuth(cornerDistance, 225)};
+    };
+    const auto findSurvey = [](PlanMasterController& controller) {
+        SurveyComplexItem* survey = nullptr;
+        QmlObjectListModel* const visualItems = controller.missionController()->visualItems();
+        for (int i = 0; i < visualItems->count(); i++) {
+            if (auto* const item = visualItems->value<SurveyComplexItem*>(i)) {
+                survey = item;
+            }
+        }
+        return survey;
+    };
+
+    _masterController->missionController()->setHomePosition(center.atDistanceAndAzimuth(300, 200));
+    SurveyPlanCreator creator(_masterController);
+    creator.createPlan(center);
+    SurveyComplexItem* const survey = findSurvey(*_masterController);
+    QVERIFY(survey);
+    survey->surveyAreaPolygon()->appendVertices(square(100));
+    const qsizetype unfencedPointCount = survey->visualTransectPoints().count();
+    auto* const fence = new QGCFencePolygon(false /* inclusion */, _masterController->geoFenceController());
+    fence->appendVertices(square(20));
+    _masterController->geoFenceController()->polygons()->append(fence);
+    const QVariantList savedTransectPoints = survey->visualTransectPoints();
+    QVERIFY(savedTransectPoints.count() != unfencedPointCount);
+
+    QTemporaryDir tempDir;
+    QVERIFY(tempDir.isValid());
+    const QString planFile = tempDir.filePath(QStringLiteral("fence.plan"));
+    QVERIFY(_masterController->saveToFile(planFile));
+
+    PlanMasterController loadController(MAV_AUTOPILOT_PX4, MAV_TYPE_QUADROTOR);
+    loadController.setFlyView(false);
+    loadController.start();
+    loadController.loadFromFile(planFile);
+    SurveyComplexItem* const loadedSurvey = findSurvey(loadController);
+    QVERIFY(loadedSurvey);
+    QCOMPARE(loadController.geoFenceController()->polygons()->count(), 1);
+
+    // The entry indices are only known once the transects are rebuilt
+    QVERIFY(loadedSurvey->visualTransectEntryIndices().isEmpty());
+    QCOMPARE(loadedSurvey->visualTransectPoints().count(), savedTransectPoints.count());
+    QVERIFY(!loadController.dirtyForSave());
+
+    if (deleteFence) {
+        loadController.geoFenceController()->deletePolygon(0);
+        QVERIFY(!loadedSurvey->visualTransectEntryIndices().isEmpty());
+        QCOMPARE(loadedSurvey->visualTransectPoints().count(), unfencedPointCount);
+    }
+}
+
+void PlanMasterControllerTest::_planCreatorKeepsHomePosition_data()
+{
+    QTest::addColumn<QString>("creatorName");
+    QTest::addColumn<bool>("homeFromVehicle");
+    QTest::newRow("survey") << QStringLiteral("Survey") << false;
+    QTest::newRow("corridorScan") << QStringLiteral("Corridor Scan") << false;
+    QTest::newRow("structureScan") << QStringLiteral("Structure Scan") << false;
+    QTest::newRow("survey-home-from-vehicle") << QStringLiteral("Survey") << true;
+}
+
+void PlanMasterControllerTest::_planCreatorKeepsHomePosition()
+{
+    QFETCH(QString, creatorName);
+    QFETCH(bool, homeFromVehicle);
+
+    PlanMasterController controller(MAV_AUTOPILOT_PX4, MAV_TYPE_QUADROTOR);
+    controller.setFlyView(false);
+    controller.start();
+    MissionController* const missionController = controller.missionController();
+
+    PlanCreator* creator = nullptr;
+    for (int i = 0; i < controller.planCreators()->count(); i++) {
+        PlanCreator* const candidate = controller.planCreators()->value<PlanCreator*>(i);
+        if (candidate->property("name").toString() == creatorName) {
+            creator = candidate;
+        }
+    }
+    QVERIFY(creator);
+
+    // The templates are only offered once home is set, away from where the plan is created
+    QGeoCoordinate home(47.1, -122.1, 10.0);
+    if (homeFromVehicle) {
+        Vehicle* const vehicle = controller.managerVehicle();
+        vehicle->_setHomePosition(home);
+        ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Failed to connect to pressure backend")));
+        ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Error Initializing Pressure Sensor")));
+        vehicle->_setUnderway(true);
+        QVERIFY(missionController->homePositionFromVehicle());
+    } else {
+        missionController->setHomePosition(home);
+    }
+    creator->createPlan(QGeoCoordinate(47.0, -122.0));
+
+    QCOMPARE(missionController->plannedHomePosition(), home);
+    QCOMPARE(missionController->homePositionFromVehicle(), homeFromVehicle);
+    const TakeoffMissionItem* const takeoffItem = missionController->takeoffMissionItem();
+    QVERIFY(takeoffItem);
+    QVERIFY(takeoffItem->coordinate().isValid());
 }
 
 void PlanMasterControllerTest::_testEditMarksDirtyForSave_data()

@@ -60,6 +60,10 @@ private slots:
     void _testManualCreationRestoredOnIndividualItemRemoval();
 
     void _testPlanCreatorsFiltered();
+    void _planCreatorKeepsHomePosition_data();
+    void _planCreatorKeepsHomePosition();
+    void _loadedSurveyRebuildsOnlyOnFenceEdit_data();
+    void _loadedSurveyRebuildsOnlyOnFenceEdit();
 
     void _testEditMarksDirtyForSave_data();
     void _testEditMarksDirtyForSave();

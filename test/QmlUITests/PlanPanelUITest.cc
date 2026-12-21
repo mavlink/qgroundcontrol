@@ -47,6 +47,7 @@
 #include "MockLink.h"
 #include "PlanMasterController.h"
 #include "PlanViewSettings.h"
+#include "QGCFencePolygon.h"
 #include "QGCFileDialogController.h"
 #include "QGCMAVLink.h"
 #include "QGCMapCircle.h"
@@ -59,6 +60,8 @@
 #include "SimpleMissionItem.h"
 #include "StructureScanComplexItem.h"
 #include "SurfacePatchModel.h"
+#include "SurveyComplexItem.h"
+#include "TakeoffMissionItem.h"
 #include "TileMath.h"
 #include "TransectStyleComplexItem.h"
 #include "Vehicle.h"
@@ -173,6 +176,17 @@ int visibleGeoMapItemCount(QQuickItem* map, const QString& objectName)
     QList<QQuickItem*> items = findGeoMapItems(map, objectName);
     items.removeIf([](QQuickItem* item) { return !item->isVisible(); });
     return items.count();
+}
+
+/// The number of screen points \a path is drawn through
+qsizetype drawnPointCount(const GeoMapProjectedPath* path)
+{
+    qsizetype points = 0;
+    const QVariantList lines = path ? path->screenLines() : QVariantList();
+    for (const QVariant& line : lines) {
+        points += line.toList().count();
+    }
+    return points;
 }
 
 /// Center of \a item in window coordinates
@@ -1774,14 +1788,7 @@ void PlanPanelUITest::_testGeoMapSurveyShowsAllTransectsOnlyWhileCurrent()
     QCOMPARE(visuals.count(), 1);
     auto* const transects = visuals.first()->findChild<GeoMapProjectedPath*>(QStringLiteral("geoMapTransects"));
     QVERIFY2(transects, "The survey visuals draw no transects");
-    const auto drawnPoints = [&] {
-        qsizetype points = 0;
-        const QVariantList lines = transects->screenLines();
-        for (const QVariant& line : lines) {
-            points += line.toList().count();
-        }
-        return points;
-    };
+    const auto drawnPoints = [&] { return drawnPointCount(transects); };
     const auto arrows = [&] { return visibleGeoMapItemCount(map, QStringLiteral("geoMapTransectArrow")); };
 
     QCOMPARE(drawnPoints(), 0);
@@ -4712,29 +4719,15 @@ void PlanPanelUITest::_testVehicleChoiceMatchesWholePlan()
 
 void PlanPanelUITest::_testComplexItemEditorFitsInspector()
 {
-    _startPlanPanel();
+    SurveyComplexItem* survey = nullptr;
+    _createSurveyFromTemplate(survey);
     if (QTest::currentTestFailed()) {
         return;
     }
-
-    _clickMap(0.4, 0.5);
+    _selectMissionItemRow(survey);
     if (QTest::currentTestFailed()) {
         return;
     }
-    MissionController* const controller = _missionController();
-    QVERIFY(controller);
-    QVERIFY2(waitForCondition([&] { return controller->homePositionSet(); }, 2000, QStringLiteral("home set")), "Home was not set");
-
-    // The Survey template inserts settings, takeoff, the survey and land
-    QVERIFY2(clickButton(QStringLiteral("planCreator_Survey")), "Failed to click the Survey template");
-    QVERIFY2(waitForCondition([&] { return controller->visualItems()->count() == 4; }, 3000, QStringLiteral("survey template")), "Survey template did not create the plan");
-    QVERIFY2(waitForCondition([&] { return _currentTab() == QStringLiteral("mission"); }, 2000, QStringLiteral("mission tab")), "Survey template did not open the Mission tab");
-    VisualMissionItem* const survey = controller->visualItems()->value<VisualMissionItem*>(2);
-    QVERIFY(survey);
-    QVERIFY(survey->isSurveyItem());
-    const int surveySeq = survey->sequenceNumber();
-    QVERIFY2(clickButton(rowObjectName(surveySeq)), "Failed to click the survey row");
-    QVERIFY2(waitForCondition([&] { return controller->currentPlanViewItem() == survey; }, 2000, QStringLiteral("survey selected")), "Clicking the survey row did not select it");
 
     verifyText(QString::fromLatin1(kInspectorTitle), survey->commandName(), QStringLiteral("survey inspector title"));
     QQuickItem* const editorLoader = findVisibleItem(_rootItem, QStringLiteral("planPanel_inspectorEditor"), 2000);
@@ -4747,6 +4740,155 @@ void PlanPanelUITest::_testComplexItemEditorFitsInspector()
     QVERIFY2(waitForCondition([&] { return editor->width() > 0 && editor->width() <= flickable->width(); }, 2000, QStringLiteral("survey editor fits inspector")),
              qPrintable(QStringLiteral("Survey editor is %1 wide in a %2 wide inspector").arg(editor->width()).arg(flickable->width())));
     QVERIFY2(flickable->property("contentHeight").toReal() > 0, "Survey editor has no content height");
+}
+
+void PlanPanelUITest::_createSurveyFromTemplate(SurveyComplexItem*& survey, QGeoCoordinate* home)
+{
+    _startPlanPanel();
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+    _setHome();
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+
+    MissionController* const controller = _missionController();
+    QVERIFY(controller);
+    if (home) {
+        *home = controller->plannedHomePosition();
+    }
+    // The Survey template inserts settings, takeoff, the survey and land
+    QVERIFY2(clickButton(QStringLiteral("planCreator_Survey")), "Failed to click the Survey template");
+    QVERIFY2(waitForCondition([&] { return controller->visualItems()->count() == 4; }, 3000, QStringLiteral("survey template")), "Survey template did not create the plan");
+    QVERIFY2(waitForCondition([&] { return _currentTab() == QStringLiteral("mission"); }, 2000, QStringLiteral("mission tab")), "Survey template did not open the Mission tab");
+    survey = controller->visualItems()->value<SurveyComplexItem*>(2);
+    QVERIFY2(survey, "The Survey template did not create a survey");
+}
+
+void PlanPanelUITest::_selectMissionItemRow(VisualMissionItem* item)
+{
+    MissionController* const controller = _missionController();
+    QVERIFY(controller);
+    QVERIFY2(clickButton(rowObjectName(item->sequenceNumber())), "Failed to click the mission item row");
+    QVERIFY2(waitForCondition([&] { return controller->currentPlanViewItem() == item; }, 2000, QStringLiteral("item selected")), "Clicking the mission item row did not select it");
+}
+
+void PlanPanelUITest::_testTemplateKeepsHomeAndPlacesTakeoff()
+{
+    SurveyComplexItem* survey = nullptr;
+    QGeoCoordinate home;
+    _createSurveyFromTemplate(survey, &home);
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+    MissionController* const controller = _missionController();
+    QVERIFY(controller);
+    QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
+    QVERIFY(map);
+    // Home was set away from the map center, where the template creates the plan
+    QCOMPARE_GT(home.distanceTo(map->property("center").value<QGeoCoordinate>()), 50.0);
+
+    QCOMPARE(controller->plannedHomePosition(), home);
+    QQuickItem* const homeMarker = findVisibleItem(_rootItem, QStringLiteral("planView_homeMarker"), 2000);
+    QVERIFY2(homeMarker, "The home marker is not shown");
+    QCOMPARE_LT(homeMarker->property("coordinate").value<QGeoCoordinate>().distanceTo(home), 1.0);
+
+    const TakeoffMissionItem* const takeoffItem = controller->takeoffMissionItem();
+    QVERIFY(takeoffItem);
+    QVERIFY(takeoffItem->coordinate().isValid());
+    const auto takeoffMarkerShown = [&] {
+        for (const QQuickItem* const marker : findGeoMapItems(map, QStringLiteral("geoMapWaypointMarker"))) {
+            if (marker->isVisible() && marker->property("item").value<QObject*>() == takeoffItem) {
+                return true;
+            }
+        }
+        return false;
+    };
+    QVERIFY2(waitForCondition(takeoffMarkerShown, 3000, QStringLiteral("takeoff marker")), "The takeoff item has no marker on the map");
+}
+
+void PlanPanelUITest::_testSurveyEditorShowsExclusionFenceError()
+{
+    SurveyComplexItem* survey = nullptr;
+    _createSurveyFromTemplate(survey);
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+    MissionController* const controller = _missionController();
+    QVERIFY(controller);
+    QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
+    QVERIFY(map);
+    const QGeoCoordinate center = map->property("center").value<QGeoCoordinate>();
+    survey->setWizardMode(false);
+    setSquareArea(survey->surveyAreaPolygon(), center, 200);
+
+    _selectMissionItemRow(survey);
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+    const QString errorLabel = QStringLiteral("surveyEditor_obstacleError");
+    QVERIFY2(
+        waitForCondition([&] { return findItem(_rootItem, errorLabel) != nullptr; }, 3000, QStringLiteral("survey editor loaded")), "Survey editor did not load in the inspector");
+    verifyVisibility(errorLabel, false, QStringLiteral("no exclusion fence"));
+
+    // An exclusion fence over the whole survey leaves nothing to fly
+    PlanMasterController* const planMasterController = _planMasterController();
+    QVERIFY(planMasterController);
+    GeoFenceController* const fenceController = planMasterController->geoFenceController();
+    auto* const fence = new QGCFencePolygon(false /* inclusion */, fenceController);
+    setSquareArea(fence, center, 400);
+    fenceController->polygons()->append(fence);
+    QVERIFY(!survey->obstacleError().isEmpty());
+    QCOMPARE(survey->readyForSaveState(), VisualMissionItem::NotReadyForSaveData);
+    verifyVisibility(errorLabel, true, QStringLiteral("survey covered by an exclusion fence"));
+    verifyText(errorLabel, survey->obstacleError(), QStringLiteral("survey covered by an exclusion fence"));
+
+    fenceController->deletePolygon(0);
+    verifyVisibility(errorLabel, false, QStringLiteral("exclusion fence deleted"));
+}
+
+void PlanPanelUITest::_testSurveyRoutedAroundExclusionFenceDrawsOnTheMap()
+{
+    SurveyComplexItem* survey = nullptr;
+    _createSurveyFromTemplate(survey);
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+    MissionController* const controller = _missionController();
+    QVERIFY(controller);
+    QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
+    QVERIFY(map);
+    const QGeoCoordinate center = map->property("center").value<QGeoCoordinate>();
+    survey->setWizardMode(false);
+    setSquareArea(survey->surveyAreaPolygon(), center, 400);
+    const qsizetype unfencedPointCount = survey->visualTransectPoints().count();
+
+    // All the transects are only drawn for the current item
+    _selectMissionItemRow(survey);
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+
+    PlanMasterController* const planMasterController = _planMasterController();
+    QVERIFY(planMasterController);
+    GeoFenceController* const fenceController = planMasterController->geoFenceController();
+    auto* const fence = new QGCFencePolygon(false /* inclusion */, fenceController);
+    setSquareArea(fence, center, 100);
+    fenceController->polygons()->append(fence);
+    QVERIFY(survey->obstacleError().isEmpty());
+    QCOMPARE_GT(survey->visualTransectPoints().count(), unfencedPointCount);
+
+    // A warning from the map visuals or the editor fails the test
+    const auto transectsDrawn = [&] {
+        const auto visuals = findGeoMapItems(map, QLatin1String(kTransectVisuals));
+        if (visuals.isEmpty()) {
+            return false;
+        }
+        return drawnPointCount(visuals.first()->findChild<GeoMapProjectedPath*>(QStringLiteral("geoMapTransects"))) > 0;
+    };
+    QVERIFY2(waitForCondition(transectsDrawn, 3000, QStringLiteral("routed transects drawn")), "The survey routed around the fence draws no transects");
+    verifyVisibility(QStringLiteral("surveyEditor_obstacleError"), false, QStringLiteral("survey routed around an exclusion fence"));
 }
 
 void PlanPanelUITest::_testOpenedPlanShowsMissionTab()
@@ -4850,6 +4992,83 @@ void PlanPanelUITest::_testOpenedPlanFitsTheFreeMapArea()
         return true;
     };
     QVERIFY2(waitForCondition(itemsInFreeArea, 3000, QStringLiteral("plan fit to the free map area")), qPrintable(outside));
+}
+
+void PlanPanelUITest::_testOpenedPlanDrawsSurveyRoutedAroundExclusionFence()
+{
+    SurveyComplexItem* survey = nullptr;
+    _createSurveyFromTemplate(survey);
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+    MissionController* const controller = _missionController();
+    PlanMasterController* const masterController = _planMasterController();
+    QVERIFY(controller);
+    QVERIFY(masterController);
+    QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
+    QVERIFY(map);
+    const QGeoCoordinate center = map->property("center").value<QGeoCoordinate>();
+    survey->setWizardMode(false);
+    setSquareArea(survey->surveyAreaPolygon(), center, 400);
+    const qsizetype unfencedPointCount = survey->visualTransectPoints().count();
+    GeoFenceController* const fenceController = masterController->geoFenceController();
+    auto* const fence = new QGCFencePolygon(false /* inclusion */, fenceController);
+    setSquareArea(fence, center, 100);
+    fenceController->polygons()->append(fence);
+    const qsizetype routedPointCount = survey->visualTransectPoints().count();
+    QCOMPARE_GT(routedPointCount, unfencedPointCount);
+    const QGeoCoordinate firstTransectEntry = survey->visualTransectPoints()[survey->visualTransectEntryIndices().first()].value<QGeoCoordinate>();
+
+    QTemporaryDir tempDir;
+    QVERIFY(tempDir.isValid());
+    const QString planFile = tempDir.filePath(QStringLiteral("RoutedSurvey.plan"));
+    QVERIFY(masterController->saveToFile(planFile));
+    masterController->removeAll();
+    survey = nullptr;
+    QVERIFY2(waitForCondition([&] { return _currentTab() == QStringLiteral("plan"); }, 2000, QStringLiteral("cleared plan")), "Clearing the plan did not return to the Plan tab");
+
+    QGCFileDialogController::setTestNextFileForAccept(planFile);
+    QVERIFY2(clickButton(QStringLiteral("planToolbar_openButton")), "Failed to click Open");
+    QVERIFY2(
+        waitForCondition([] { return !QGCFileDialogController::testHookArmed(); }, 5000, QStringLiteral("file dialog shim consumed")), "Open: file dialog shim was not consumed");
+    QVERIFY2(waitForCondition([&] { return controller->visualItems()->count() == 4; }, 3000, QStringLiteral("plan loaded")), "Open did not load the saved plan");
+    QCOMPARE(fenceController->polygons()->count(), 1);
+    SurveyComplexItem* const loadedSurvey = controller->visualItems()->value<SurveyComplexItem*>(2);
+    QVERIFY(loadedSurvey);
+    // The survey is flown as it was saved: its transects are not rebuilt around the fence loaded after it
+    QVERIFY(loadedSurvey->visualTransectEntryIndices().isEmpty());
+    QCOMPARE(loadedSurvey->visualTransectPoints().count(), routedPointCount);
+
+    QVERIFY2(waitForCondition([&] { return _currentTab() == QStringLiteral("mission"); }, 2000, QStringLiteral("mission tab")), "Opening the plan did not show the Mission tab");
+    _selectMissionItemRow(loadedSurvey);
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+    const auto drawnPoints = [&] {
+        qsizetype points = 0;
+        for (QQuickItem* const visuals : findGeoMapItems(map, QLatin1String(kTransectVisuals))) {
+            points += drawnPointCount(visuals->findChild<GeoMapProjectedPath*>(QStringLiteral("geoMapTransects")));
+        }
+        return points;
+    };
+    // A warning from the map visuals of the loaded survey fails the test
+    QVERIFY2(waitForCondition([&] { return drawnPoints() == routedPointCount; }, 3000, QStringLiteral("loaded transects drawn")),
+             qPrintable(QStringLiteral("%1 of the %2 transect points of the loaded survey are drawn").arg(drawnPoints()).arg(routedPointCount)));
+    const auto arrowOnFirstTransect = [&] {
+        for (const QQuickItem* const arrow : findGeoMapItems(map, QStringLiteral("geoMapTransectArrow"))) {
+            if (arrow->isVisible() && arrow->property("fromCoord").value<QGeoCoordinate>().distanceTo(firstTransectEntry) < 0.01) {
+                return true;
+            }
+        }
+        return false;
+    };
+    QVERIFY2(waitForCondition(arrowOnFirstTransect, 2000, QStringLiteral("first transect arrow")), "The loaded survey has no direction arrow on its first transect");
+
+    fenceController->deletePolygon(0);
+    QVERIFY2(waitForCondition([&] { return !loadedSurvey->visualTransectEntryIndices().isEmpty(); }, 2000, QStringLiteral("survey rebuilt")),
+             "Deleting the only exclusion fence did not rebuild the loaded survey");
+    QCOMPARE(loadedSurvey->visualTransectPoints().count(), unfencedPointCount);
+    QVERIFY2(waitForCondition([&] { return drawnPoints() == unfencedPointCount; }, 3000, QStringLiteral("rebuilt transects drawn")), "The rebuilt survey is not redrawn");
 }
 
 void PlanPanelUITest::_testConnectedVehicleFixesVehicleChoiceAndEnablesVehicleActions()

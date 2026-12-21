@@ -12,7 +12,7 @@ PerimeterScanPlanCreator::PerimeterScanPlanCreator(PlanMasterController* planMas
 
 void PerimeterScanPlanCreator::createPlan(const QGeoCoordinate& mapCenterCoord)
 {
-    _planMasterController->removeAll();
+    _removeAllKeepingHome();
     VisualMissionItem* takeoffItem = _missionController->insertTakeoffItem(mapCenterCoord, -1);
     _missionController->insertComplexMissionItem(PerimeterScanComplexItem::canonicalName, mapCenterCoord, -1);
     _missionController->insertLandItem(mapCenterCoord, -1);

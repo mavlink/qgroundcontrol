@@ -157,6 +157,7 @@ protected:
     void _buildAndAppendMissionItems(QList<MissionItem*>& items, QObject* missionItemParent);
     void _appendLoadedMissionItems(QList<MissionItem*>& items, QObject* missionItemParent);
     void _recalcComplexDistance(void);
+    virtual bool _useConditionGate() const { return true; }
 
     int _sequenceNumber = 0;
     QGeoCoordinate _entryCoordinate;
@@ -249,6 +250,18 @@ private:
     double _altitudeBetweenCoords(const QGeoCoordinate& fromCoord, const QGeoCoordinate& toCoord, double percentTowardsTo);
     int _maxPathHeight(const TerrainPathHeights::Segment& pathHeightInfo, int fromIndex, int toIndex, double& maxHeight);
     BuildMissionItemsState_t _buildMissionItemsState(void) const;
+
+    enum class DetourCameraChange
+    {
+        None,
+        Stop,
+        Start,
+    };
+
+    /// Images in turnarounds keeps the camera on between transects. Interior points between two transects are not a
+    /// turnaround though: they route the vehicle around something, so the camera stops at the last point before them
+    /// and starts again at the first point after them. One entry for each point of the flight path.
+    QList<DetourCameraChange> _detourCameraChanges(const BuildMissionItemsState_t& buildState) const;
 
     TerrainRequest _terrainPathRequest;
     TerrainRequest _terrainCoordRequest;
