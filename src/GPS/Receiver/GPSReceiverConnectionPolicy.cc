@@ -94,8 +94,13 @@ void GPSReceiverConnectionPolicy::receiverReady()
     _retryBackoff.reset();
 }
 
-GPSReceiverSessionOutcome GPSReceiverConnectionPolicy::sessionEnded(bool portRemoved)
+GPSReceiverSessionOutcome GPSReceiverConnectionPolicy::sessionEnded(GPSConnectionError error, bool portRemoved)
 {
+    if (error == GPSConnectionError::PermissionDenied) {
+        reset();
+        _paused = true;
+        return GPSReceiverSessionOutcome::None;
+    }
     if (_owner == Owner::Discovered && _discoveryEnabled()) {
         if (portRemoved) {
             // Discovery connects the receiver again when it returns.
@@ -147,6 +152,8 @@ bool GPSReceiverConnectionPolicy::_hasSavedReceiver() const
     switch (_configuration.effectiveConnectionType()) {
     case RTKSettings::Serial:
         return !_configuration.serialDevice.trimmed().isEmpty();
+    case RTKSettings::Bluetooth:
+        return _receiver.bluetoothReady();
     case RTKSettings::Tcp:
         return !_configuration.tcpHost.trimmed().isEmpty() && _configuration.tcpPort != 0;
     case RTKSettings::Udp:
@@ -230,6 +237,9 @@ bool GPSReceiverConnectionPolicy::_connectConfigured(bool allowPersistentChanges
         return false;
     }
     const auto connection = _configuration.effectiveConnectionType();
+    if (connection == RTKSettings::Bluetooth) {
+        return _receiver.connectBluetooth(*type, allowPersistentChanges);
+    }
     if (connection == RTKSettings::Tcp) {
         const QString host = _configuration.tcpHost.trimmed();
         const uint tcpPort = _configuration.tcpPort;
@@ -242,7 +252,7 @@ bool GPSReceiverConnectionPolicy::_connectConfigured(bool allowPersistentChanges
     if (connection == RTKSettings::Udp) {
         const uint udpPort = _configuration.udpPort;
         if (configuredBase) {
-            _receiver.setConnectionError(tr("A configured base needs a serial or TCP connection. UDP only receives data."));
+            _receiver.setConnectionError(tr("A configured base needs a serial, TCP or Bluetooth connection. UDP only receives data."));
             return false;
         }
         if (udpPort == 0 || udpPort > 65535) {

@@ -16,7 +16,8 @@ enum class GPSOpenStatus
     TimedOut,
     Cancelled,
     Error,
-    Unsupported
+    Unsupported,
+    PermissionDenied
 };
 
 enum class GPSReadStatus
@@ -65,8 +66,8 @@ struct [[nodiscard]] GPSWriteResult
 /// Byte link the GPS driver reads and writes through.
 /// Implemented by the owner of the physical connection and consumed by GPSDriver,
 /// keeping the native protocol drivers decoupled from the concrete transport.
-/// Construct, use, and destroy on one owner thread. Blocking waits dispatch events:
-/// callbacks must not reenter, reopen, or destroy the transport during a call.
+/// Construct, use, and destroy on one owner thread. Some blocking waits dispatch events.
+/// Callbacks must not reenter, reopen, or destroy the transport during a call.
 /// Other threads cancel through the GPSCancelSource that issued the construction token.
 class GPSTransport
 {
@@ -84,10 +85,10 @@ public:
     /// Nonzero when the link cannot follow baud-rate changes (for example, a serial bridge).
     virtual unsigned fixedBaudrate() const { return 0; }
 
-    /// Line rate that TCP and UDP links report. Drivers still program the receiver's serial port with it (UBX CFG-PRT
-    /// sets UART1 to it), so the serial side of a network bridge and its receiver must run at this rate.
+    /// Line rate reported by TCP, UDP and Bluetooth transports. Drivers may program the receiver's serial port
+    /// at this rate (UBX CFG-PRT sets UART1), so a configured base's serial bridge must already use it.
     static constexpr unsigned BRIDGE_BAUDRATE = 115200;
-    /// Received bytes a link buffers before it stops taking more (TCP), retires the session (serial) or drops the
+    /// Received bytes a link buffers before it stops taking more (TCP), retires the session (serial or pipe) or drops the
     /// oldest (UDP).
     static constexpr qint64 READ_BUFFER_BYTES = 64 * 1024;
     /// Bytes a link queues for writing at once.

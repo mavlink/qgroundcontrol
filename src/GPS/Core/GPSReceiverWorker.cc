@@ -73,7 +73,8 @@ void GPSReceiverWorker::_runSession()
     const GPSOpenResult opened = transport ? transport->open() : GPSOpenResult{};
     if (opened.status != GPSOpenStatus::Opened) {
         if (!cancelToken.isCancelled()) {
-            emit connectionError(GPSConnectionError::OpenFailed, opened.detail);
+            const auto error = opened.status == GPSOpenStatus::PermissionDenied ? GPSConnectionError::PermissionDenied : GPSConnectionError::OpenFailed;
+            emit connectionError(error, opened.detail);
         }
         return;
     }

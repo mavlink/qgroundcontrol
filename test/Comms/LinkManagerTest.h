@@ -10,6 +10,11 @@ class LinkManagerTest : public CommsTest
     Q_OBJECT
 
 private slots:
+    void _testReservedBluetoothDeviceNotOpened();
+    void _testBluetoothReservationFollowsLink();
+    void _testBluetoothPermission_data();
+    void _testBluetoothPermission();
+    void _testBluetoothCancelWhileConnecting();
 #ifndef QGC_NO_SERIAL_LINK
     void _testOccupiedSerialAutoConnectRecovers();
     void _testReservedSerialPortNotOpened();

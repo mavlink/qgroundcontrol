@@ -22,6 +22,8 @@ public:
     DEFINE_SETTINGFACT(tcpHost)
     DEFINE_SETTINGFACT(tcpPort)
     DEFINE_SETTINGFACT(udpPort)
+    DEFINE_SETTINGFACT(bluetoothAddress)
+    DEFINE_SETTINGFACT(bluetoothName)
     DEFINE_SETTINGFACT(serialDevice)
     DEFINE_SETTINGFACT(serialBaudRate)
 };

@@ -79,6 +79,8 @@ QGCGroupBox {
         tcpHost: root.settings.tcpHost
         tcpPort: root.settings.tcpPort
         udpPort: root.settings.udpPort
+        bluetoothAddress: root.settings.bluetoothAddress
+        bluetoothName: root.settings.bluetoothName
         serialDevice: root.settings.serialDevice
         serialBaudRate: root.settings.serialBaudRate
     }

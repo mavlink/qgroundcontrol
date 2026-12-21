@@ -5,14 +5,20 @@
 #include <memory>
 #include <utility>
 
+#include <QtCore/QCoreApplication>
+#include <QtCore/QEvent>
 #include <QtCore/QScopeGuard>
 #include <QtCore/QSet>
 #include <QtCore/QSettings>
+#include <QtCore/QThread>
 #include <QtNetwork/QUdpSocket>
 #include <QtTest/QSignalSpy>
 #include <QtTest/QTest>
 
 #include "AutoConnectSettings.h"
+#include "BluetoothConfiguration.h"
+#include "BluetoothDeviceReservation.h"
+#include "BluetoothWorker.h"
 #include "LinkManager.h"
 #include "MavlinkSettings.h"
 #include "MockLink.h"
@@ -57,6 +63,136 @@ void LinkManagerTest::_verifyUdpBindFailureLogs()
     for (int i = 0; i < 3; i++) {
         verifyExpectedLogMessage();
     }
+}
+
+void LinkManagerTest::_testReservedBluetoothDeviceNotOpened()
+{
+    const QBluetoothAddress address(QStringLiteral("00:11:22:AA:BB:CC"));
+    const auto receiver = BluetoothDeviceReservation::acquire(address);
+    QVERIFY(receiver);
+    auto* const bluetooth = new BluetoothConfiguration(QStringLiteral("Manual Bluetooth link"));
+    bluetooth->setDeviceInfo(QBluetoothDeviceInfo(address, QStringLiteral("Receiver"), 0));
+    auto config = linkManager()->addConfiguration(bluetooth);
+    const auto remove = qScopeGuard([&] { linkManager()->_removeConfiguration(config.get()); });
+
+    // Automatic attempts fail quietly. Manual requests explain how to free the device.
+    QVERIFY(!linkManager()->createConnectedLink(config));
+    QVERIFY(!config->link());
+    expectAppMessage(QRegularExpression(QStringLiteral("Cannot connect 'Manual Bluetooth link'.*Bluetooth device is in use")));
+    linkManager()->createConnectedLink(config.get());
+    verifyExpectedLogMessage();
+    QVERIFY(!config->link());
+    QVERIFY(BluetoothDeviceReservation::inUse(address));
+}
+
+void LinkManagerTest::_testBluetoothReservationFollowsLink()
+{
+    const QBluetoothAddress address(QStringLiteral("00:11:22:AA:BB:CC"));
+    auto bluetooth = std::make_shared<BluetoothConfiguration>(QStringLiteral("Vehicle"));
+    bluetooth->setDeviceInfo(QBluetoothDeviceInfo(address, QStringLiteral("Receiver"), 0));
+    SharedLinkConfigurationPtr config = bluetooth;
+    QVERIFY(linkManager()->createConnectedLink(config));
+    QVERIFY(config->link());
+    QVERIFY(!BluetoothDeviceReservation::acquire(address));
+
+    // Edit the saved selection and disconnect before the queued permission check runs.
+    const QBluetoothAddress other(QStringLiteral("00:11:22:AA:BB:DD"));
+    bluetooth->setDeviceInfo(QBluetoothDeviceInfo(other, QStringLiteral("Receiver"), 0));
+    QVERIFY(BluetoothDeviceReservation::acquire(other));
+    QVERIFY(!BluetoothDeviceReservation::acquire(address));
+    linkManager()->disconnectLinkConfiguration(config.get());
+    QVERIFY(!config->link());
+    QVERIFY(BluetoothDeviceReservation::acquire(address));
+}
+
+void LinkManagerTest::_testBluetoothPermission_data()
+{
+    QTest::addColumn<bool>("immediate");
+    QTest::addColumn<bool>("cancel");
+    QTest::newRow("already-denied") << true << false;
+    QTest::newRow("denied-at-prompt") << false << false;
+    QTest::newRow("grant-after-disconnect") << false << true;
+}
+
+void LinkManagerTest::_testBluetoothPermission()
+{
+    QFETCH(bool, immediate);
+    QFETCH(bool, cancel);
+    const QBluetoothAddress address(QStringLiteral("00:11:22:AA:BB:CC"));
+    std::function<void(bool)> reply;
+    const auto request = [&](QObject*, std::function<void(bool)> answer) {
+        if (immediate) {
+            answer(false);
+        } else {
+            reply = std::move(answer);
+        }
+    };
+    auto bluetooth = std::make_shared<BluetoothConfiguration>(QStringLiteral("Vehicle"), nullptr, request);
+    bluetooth->setDeviceInfo(QBluetoothDeviceInfo(address, QStringLiteral("Receiver"), 0));
+    SharedLinkConfigurationPtr config = bluetooth;
+    QVERIFY(linkManager()->createConnectedLink(config));
+    // Keep the callback context alive so a late grant reaches the cancelled link.
+    auto link = linkManager()->sharedLinkInterfacePointerForLink(config->link());
+    QVERIFY(link);
+    QSignalSpy disconnected(link.get(), &LinkInterface::disconnected);
+    QSignalSpy errors(link.get(), &LinkInterface::communicationError);
+    QPointer<BluetoothWorker> worker = link->findChild<BluetoothWorker*>();
+    QVERIFY(worker);
+    if (!cancel) {
+        expectLogMessage("Comms.Bluetooth.BluetoothLink", QtWarningMsg, QRegularExpression("Bluetooth Permission Denied"));
+        expectAppMessage(QRegularExpression("Vehicle.*Bluetooth Permission Denied"));
+    }
+    if (!immediate) {
+        QTRY_VERIFY_WITH_TIMEOUT(reply, TestTimeout::mediumMs());
+        QVERIFY(BluetoothDeviceReservation::inUse(address));
+        if (cancel) {
+            linkManager()->disconnectLinkConfiguration(config.get());
+        }
+        reply(cancel);
+    }
+    QTRY_COMPARE_WITH_TIMEOUT(disconnected.size(), 1, TestTimeout::mediumMs());
+    QCOMPARE(errors.size(), cancel ? 0 : 1);
+    if (!cancel) {
+        verifyExpectedLogMessage();
+        verifyExpectedLogMessage();
+    }
+    QVERIFY(!config->link());
+    QVERIFY(worker && worker->parent() == link.get());
+    link.reset();
+    QVERIFY(!worker);
+    QVERIFY(BluetoothDeviceReservation::acquire(address));
+}
+
+void LinkManagerTest::_testBluetoothCancelWhileConnecting()
+{
+    const QBluetoothAddress address(QStringLiteral("00:11:22:AA:BB:CC"));
+    auto bluetooth = std::make_shared<BluetoothConfiguration>(QStringLiteral("Vehicle"));
+    bluetooth->setDeviceInfo(QBluetoothDeviceInfo(address, QStringLiteral("Receiver"), 0));
+    SharedLinkConfigurationPtr config = bluetooth;
+    QVERIFY(linkManager()->createConnectedLink(config));
+    auto link = linkManager()->sharedLinkInterfacePointerForLink(config->link());
+    QVERIFY(link);
+    QSignalSpy connected(link.get(), &LinkInterface::connected);
+    QSignalSpy disconnected(link.get(), &LinkInterface::disconnected);
+    QSignalSpy errors(link.get(), &LinkInterface::communicationError);
+    // Reproduce the running thread and queued result without opening a platform socket.
+    auto* const thread = link->findChild<QThread*>();
+    auto* const worker = link->findChild<BluetoothWorker*>();
+    QVERIFY(thread && worker);
+    thread->start();
+    QVERIFY(thread->isRunning());
+    emit worker->connected();
+    linkManager()->disconnectLinkConfiguration(config.get());
+    emit worker->errorOccurred(QStringLiteral("Cancelled"));
+    emit worker->disconnected();
+    QCoreApplication::sendPostedEvents(link.get(), QEvent::MetaCall);
+    QVERIFY(connected.isEmpty());
+    QVERIFY(errors.isEmpty());
+    QCOMPARE(disconnected.size(), 1);
+    QVERIFY(!link->isConnected());
+    QVERIFY(!config->link());
+    link.reset();
+    QVERIFY(BluetoothDeviceReservation::acquire(address));
 }
 
 void LinkManagerTest::_testReconnectsDroppedAutoConnectLink()

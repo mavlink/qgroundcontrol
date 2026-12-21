@@ -18,6 +18,8 @@ ColumnLayout {
     required property Fact tcpHost
     required property Fact tcpPort
     required property Fact udpPort
+    required property Fact bluetoothAddress
+    required property Fact bluetoothName
     required property Fact serialDevice
     required property Fact serialBaudRate
     property list<gpsSerialPortEntry> serialPorts: receiver.serialPortEntries
@@ -26,6 +28,7 @@ ColumnLayout {
     readonly property bool serialVisible: serialPort.visible
     // A pending automatic reconnect keeps the saved connection until the user disconnects.
     readonly property bool editable: !receiver.hasReceiver && !receiver.reconnecting
+    readonly property bool _bluetooth: receiver.effectiveConnectionType === RTKSettings.Bluetooth
     readonly property bool _tcp: receiver.effectiveConnectionType === RTKSettings.Tcp
 
     Layout.minimumWidth: 0
@@ -72,8 +75,26 @@ ColumnLayout {
             warning: !root.receiver.connectionSupported
             text: root.receiver.connectionSupported
                   ? root.udpPort.shortDescription
-                  : qsTr("A configured base needs a serial or TCP connection. UDP only receives data.")
+                  : qsTr("A configured base needs a serial, TCP or Bluetooth connection. UDP only receives data.")
         }
+    }
+
+    GPSNoteLabel {
+        objectName: root.namePrefix + "BluetoothUnsupported"
+        visible: root._bluetooth && !root.receiver.bluetoothSupported
+        warning: true
+        text: qsTr("Bluetooth serial receivers are not supported on this platform.")
+    }
+
+    GPSReceiverBluetoothDevice {
+        Layout.minimumWidth: 0
+        visible: root._bluetooth && root.receiver.bluetoothSupported
+        namePrefix: root.namePrefix
+        receiver: root.receiver
+        addressFact: root.bluetoothAddress
+        nameFact: root.bluetoothName
+        editable: root.editable
+        configured: !root.passive
     }
 
     GPSReceiverSerialPort {

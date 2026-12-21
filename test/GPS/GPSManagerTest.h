@@ -18,6 +18,7 @@ private slots:
     void _positionReceiverReconnects();
     void _positionReceiverGga_data();
     void _positionReceiverGga();
+    void _sharedBluetoothDiscovery();
     void _distinctReceiverEndpoints_data();
     void _distinctReceiverEndpoints();
     void _discoveryLeavesPositionReceiverDevice();
