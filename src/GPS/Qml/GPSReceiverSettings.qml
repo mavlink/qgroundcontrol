@@ -196,7 +196,7 @@ QGCGroupBox {
             fact: root.settings.fixedBasePositionAltitude
             shown: !root._ecef
         }
-        GPSReceiverBaseEcef {
+        GPSBaseEcef {
             id: ecef
             settings: root.settings
             visible: root._ecef

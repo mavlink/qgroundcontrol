@@ -191,8 +191,8 @@ bool RTKBaseSite::unusualHeight() const
 
 bool RTKBaseSite::matchesPosition(const RTKBaseSite& other) const
 {
-    return latitude == other.latitude && longitude == other.longitude && altitude == other.altitude &&
-        static_cast<float>(accuracy) == static_cast<float>(other.accuracy) && antennaHeight == other.antennaHeight;
+    return latitude == other.latitude && longitude == other.longitude && altitude == other.altitude && static_cast<float>(accuracy) == static_cast<float>(other.accuracy) &&
+        antennaHeight == other.antennaHeight;
 }
 
 DECLARE_SETTINGGROUP(RTK, "RTK")
@@ -301,10 +301,8 @@ bool RTKSettings::_writeBasePosition(const RTKBaseSite* position, const QList<RT
     QList<Field> fields;
     if (position) {
         fields = {
-            {fixedBasePositionLatitude(), position->latitude},
-            {fixedBasePositionLongitude(), position->longitude},
-            {fixedBasePositionAltitude(), position->altitude},
-            {fixedBasePositionAccuracy(), static_cast<float>(position->accuracy)},
+            {fixedBasePositionLatitude(), position->latitude},   {fixedBasePositionLongitude(), position->longitude},
+            {fixedBasePositionAltitude(), position->altitude},   {fixedBasePositionAccuracy(), static_cast<float>(position->accuracy)},
             {fixedBaseAntennaHeight(), position->antennaHeight},
         };
     }
