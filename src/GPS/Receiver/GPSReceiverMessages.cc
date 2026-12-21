@@ -53,9 +53,9 @@ QString reconnectingMessage(GPSConnectionError error, const QString& detail)
 
 namespace GPSReceiverMessages {
 
-bool rtcmPositionMismatch(std::optional<double> offsetMeters)
+bool rtcmPositionMismatch(const std::optional<GPSFixedBaseOffset>& offset)
 {
-    return offsetMeters && GPSProtocolMath::exceedsDistanceLimit(*offsetMeters, RTCM_POSITION_TOLERANCE_METERS);
+    return offset && GPSProtocolMath::exceedsDistanceLimit(offset->distanceMeters, RTCM_POSITION_TOLERANCE_METERS);
 }
 
 QString sessionEnded(GPSReceiverSessionOutcome outcome, GPSConnectionError error, const QString& detail, bool portRemoved)
@@ -254,10 +254,17 @@ QString receiverStatus(const ReceiverStatus& status)
                 break;
             }
         }
-        if (const auto rtcm = status.rtcmOffsetMeters) {
+        if (const auto rtcm = status.rtcmOffset) {
             if (rtcmPositionMismatch(rtcm)) {
-                messages << GPSReceiver::tr("The receiver's RTCM position differs from the configured antenna position by %1. Check the coordinates and antenna height.")
-                                .arg(fixedBaseDistance(*rtcm, RTCM_POSITION_TOLERANCE_METERS));
+                const double height = FactMetaData::metersToAppSettingsVerticalDistanceUnits(rtcm->verticalMeters).toDouble();
+                const auto horizontal = QStringLiteral("%L1 %2")
+                                            .arg(FactMetaData::metersToAppSettingsHorizontalDistanceUnits(rtcm->horizontalMeters).toDouble(), 0, 'f', 2)
+                                            .arg(FactMetaData::appSettingsHorizontalDistanceUnitsString());
+                const auto vertical = QStringLiteral("%L1 %2").arg(std::abs(height) < 0.005 ? 0. : height, 0, 'f', 2).arg(FactMetaData::appSettingsVerticalDistanceUnitsString());
+                messages << GPSReceiver::tr(
+                                "The receiver's RTCM position differs from the configured antenna position by %1. "
+                                "Horizontal offset %2. Height difference %3 (reported minus configured). Check the coordinates and antenna height.")
+                                .arg(fixedBaseDistance(rtcm->distanceMeters, RTCM_POSITION_TOLERANCE_METERS), horizontal, vertical);
             } else {
                 messages << GPSReceiver::tr("RTCM position matches the configured antenna position.");
             }

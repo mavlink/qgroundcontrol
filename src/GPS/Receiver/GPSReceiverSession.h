@@ -108,7 +108,7 @@ public:
     std::optional<GPSFixedBaseCheck> fixedCheck() const { return _base.fixedCheck; }
 
     /// Separation of the active fixed antenna position and the receiver's own recent RTCM 1005/1006 report.
-    std::optional<double> rtcmOffsetMeters() const;
+    std::optional<GPSFixedBaseOffset> rtcmOffset() const;
     /// Disabled observation systems still sent by this base, independent of the vehicle correction source.
     QStringList unexpectedConstellations() const;
 
@@ -162,7 +162,7 @@ private:
     RuntimeScheduler* const _scheduler;
     RTCMStreamContent _rtcmOutput;
     qint64 _lastFrameMs = 0;
-    double _stationOffsetMeters = 0.;
+    GPSFixedBaseOffset _stationOffset;
     GPSBaseStationState _base;
     QPointer<GPSReceiverWorker> _worker;
     /// The receiver's registration as the local correction source.

@@ -698,6 +698,32 @@ void GPSReceiverTest::_fixedBaseStationHandover()
     QVERIFY(!receiver.statusText().contains(QStringLiteral("matches")));
 }
 
+void GPSReceiverTest::_fixedBaseOutputComponents()
+{
+    TestFixtures::SettingsFixture saved;
+    auto* const units = SettingsManager::instance()->unitsSettings();
+    saved.setFactValue(units->horizontalDistanceUnits(), UnitsSettings::HorizontalDistanceUnitsMeters);
+    saved.setFactValue(units->verticalDistanceUnits(), UnitsSettings::VerticalDistanceUnitsFeet);
+    CorrectionFixture fixture(std::nullopt);
+    ScriptedGPSReceiver harness(&fixture.scheduler, {.corrections = &fixture.corrections});
+    auto& receiver = harness.receiver;
+    auto config = receiverConfiguration();
+    config.base = fixedBaseAt(0., 0.00001, 1.2);
+    auto* worker = harness.startFixedBase(config);
+    QVERIFY(worker);
+    // At the equator the station is 1.113 m west and 1 m below the configured antenna.
+    worker->rtcm(rtcmBytes(QByteArray::fromHex("3ed000000ed9aa806000000000000000000000")), fixture.scheduler.nowMs());
+    QVERIFY(receiver.statusText().contains(QStringLiteral("Horizontal offset %L1 m").arg(1.11, 0, 'f', 2)));
+    QVERIFY(receiver.statusText().contains(QStringLiteral("Height difference %L1 ft").arg(-3.28, 0, 'f', 2)));
+    QSignalSpy changed(&receiver, &GPSReceiver::statusTextChanged);
+    units->verticalDistanceUnits()->setRawValue(UnitsSettings::VerticalDistanceUnitsMeters);
+    QCOMPARE(changed.size(), 1);
+    QVERIFY(receiver.statusText().contains(QStringLiteral("Height difference %L1 m").arg(-1., 0, 'f', 2)));
+    units->horizontalDistanceUnits()->setRawValue(UnitsSettings::HorizontalDistanceUnitsFeet);
+    QCOMPARE(changed.size(), 2);
+    QVERIFY(receiver.statusText().contains(QStringLiteral("Horizontal offset %L1 ft").arg(3.65, 0, 'f', 2)));
+}
+
 void GPSReceiverTest::_fixedBaseOutputExpiry()
 {
     ManualScheduler scheduler;

@@ -176,6 +176,7 @@ The check can catch a wrong site or a typing mistake. A nearby fix does not esta
 QGroundControl also compares the antenna position configured for this connection with the position the local fixed base sends in RTCM 1005 or 1006.
 When station IDs are interleaved, the check follows the station supplying the observations. It waits for that station's coordinates after a handover.
 A difference greater than 10 cm shows **Check site** and **RTK!**. Check the site and antenna height. Forwarding continues.
+The warning separates horizontal distance from height difference. A negative height difference means the receiver reports an antenna below the configured position.
 This comparison uses the antenna reference point directly. The separate height in RTCM 1006 is already accounted for.
 A match confirms what the base sends, even if no independent fix was available. It cannot establish that the site is correct.
 The comparison clears when the base disconnects, after five seconds without corrections, or after 60 seconds without another valid station position.

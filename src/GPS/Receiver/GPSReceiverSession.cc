@@ -10,6 +10,7 @@
 #include "GPSReceiverDescriptor.h"
 #include "MonotonicClock.h"
 #include "PositionManager.h"
+#include "QGCGeo.h"
 #include "QGCLoggingCategory.h"
 #include "RuntimeScheduler.h"
 
@@ -232,9 +233,9 @@ void GPSReceiverSession::_onDetected(GPSType type)
     emit receiverDetected(type);
 }
 
-std::optional<double> GPSReceiverSession::rtcmOffsetMeters() const
+std::optional<GPSFixedBaseOffset> GPSReceiverSession::rtcmOffset() const
 {
-    if (!_rtcmOutput.station()) {
+    if (!_rtcmOutput.station() || !std::holds_alternative<GPSBaseStationConfig::Fixed>(_connection.config.base.mode)) {
         return std::nullopt;
     }
     using namespace std::chrono;
@@ -244,7 +245,7 @@ std::optional<double> GPSReceiverSession::rtcmOffsetMeters() const
     if (!frameAge || *frameAge >= GPSCorrectionSelector::FRESHNESS_TIMEOUT || !stationAge || *stationAge >= seconds(60)) {
         return std::nullopt;
     }
-    return _stationOffsetMeters;
+    return _stationOffset;
 }
 
 QStringList GPSReceiverSession::unexpectedConstellations() const
@@ -295,7 +296,13 @@ void GPSReceiverSession::_forwardCorrection(const QByteArray& data, qint64 recei
     }
     if (station) {
         // Both points already refer to the antenna. The separate height in 1006 is above the monument.
-        _stationOffsetMeters = GPSProtocolMath::distance(GPSProtocolMath::toEcef(fixed->position), GPSProtocolMath::toEcef(station->position));
+        const auto& configured = fixed->position;
+        const auto& reported = station->position;
+        _stationOffset = {
+            .distanceMeters = GPSProtocolMath::distance(GPSProtocolMath::toEcef(configured), GPSProtocolMath::toEcef(reported)),
+            .horizontalMeters = QGCGeo::geodesicDistance({configured.latitudeDegrees, configured.longitudeDegrees}, {reported.latitudeDegrees, reported.longitudeDegrees}),
+            .verticalMeters = reported.altitudeMeters - configured.altitudeMeters,
+        };
     }
     emit rtcmPositionUpdated();
 }

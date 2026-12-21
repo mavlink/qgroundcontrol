@@ -15,6 +15,7 @@ private slots:
     void _fixedBaseOutput_data();
     void _fixedBaseOutput();
     void _fixedBaseStationHandover();
+    void _fixedBaseOutputComponents();
     void _fixedBaseOutputExpiry();
     void _unexpectedConstellations_data();
     void _unexpectedConstellations();
