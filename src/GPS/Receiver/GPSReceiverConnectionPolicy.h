@@ -53,7 +53,9 @@ public:
     void configurationChanged(const GPSReceiverConfiguration& previous);
 
     /// Connects the saved receiver at the user's request and resumes automatic connection.
-    bool connectConfigured(bool allowPersistentChanges);
+    bool connectConfigured(GPSReceiverConnectionOptions options);
+    /// Stops automatic retries while the operator decides what to do with a retained survey.
+    void pause();
     /// Disconnects at the user's request and pauses automatic connection.
     void disconnectConfigured();
     /// Periodic tick: due automatic connections and USB discovery.
@@ -77,7 +79,7 @@ private:
 
     bool _hasSavedReceiver() const;
     bool _discoveryEnabled() const;
-    bool _connectConfigured(bool allowPersistentChanges);
+    bool _connectConfigured(GPSReceiverConnectionOptions options);
     void _updateSaved();
     void _attemptSaved();
     void _scheduleRetry();

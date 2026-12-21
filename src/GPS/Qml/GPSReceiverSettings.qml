@@ -303,8 +303,57 @@ QGCGroupBox {
         toggle.objectName: "rtkAutoConnect"
     }
 
+    ColumnLayout {
+        Layout.minimumWidth: 0
+        visible: root.receiver.surveyDecisionRequired
+        spacing: ScreenTools.defaultFontPixelHeight / 4
+
+        GPSNoteLabel {
+            text: root.baseMode === BaseModeDefinition.BaseSurveyIn
+                  ? qsTr("Automatic connection is paused. Use the existing survey only if the antenna has stayed in place. The duration and accuracy settings must match.")
+                  : qsTr("Automatic connection is paused. Switching to a fixed position will discard the existing survey.")
+        }
+
+        QGCButton {
+            objectName: "rtkContinueSurvey"
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            wrapMode: Text.Wrap
+            text: qsTr("Use existing survey")
+            visible: root.baseMode === BaseModeDefinition.BaseSurveyIn
+            enabled: root.receiver.canConnect && !discardSurvey.checked
+            onClicked: root.receiver.continueSurvey()
+        }
+
+        QGCCheckBox {
+            id: discardSurvey
+            objectName: "rtkDiscardSurvey"
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            wrapMode: Text.Wrap
+            text: qsTr("Discard the receiver's survey and all its observations")
+            onVisibleChanged: checked = false
+        }
+
+        QGCButton {
+            objectName: "rtkReplaceSurvey"
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            wrapMode: Text.Wrap
+            text: root.baseMode === BaseModeDefinition.BaseSurveyIn ? qsTr("Start new survey") : qsTr("Use fixed position")
+            enabled: discardSurvey.checked && !ecef.pending && root.receiver.canConnect
+            onClicked: {
+                if (enabled) {
+                    discardSurvey.checked = false
+                    root.receiver.replaceSurvey()
+                }
+            }
+        }
+    }
+
     GPSReceiverConnectButton {
         objectName: "rtkConnectButton"
+        visible: !root.receiver.surveyDecisionRequired
         pendingEdits: ecef.pending
         receiver: root.receiver
     }

@@ -1225,6 +1225,46 @@ void GPSReceiverSettingsTest::_surveySaveOwnership()
     QCOMPARE(settings.settings->fixedBasePositionAccuracy()->rawValue().toDouble(), 0.0);
 }
 
+void GPSReceiverSettingsTest::_surveyDecision()
+{
+    Panel panel(gpsReceiverManufacturerForType(GPSType::ublox));
+    QVERIFY2(panel.create(), qPrintable(panel.engine.lastError()));
+    auto* reuse = panel.find("rtkContinueSurvey");
+    auto* discard = panel.find("rtkDiscardSurvey");
+    auto* replace = panel.find("rtkReplaceSurvey");
+    auto* connect = panel.find("rtkConnectButton");
+    QVERIFY(reuse && discard && replace && connect);
+    GPSReceiver& receiver = panel.receiver.gps;
+    QVERIFY(receiver.connectReceiver());
+    QVERIFY(!discard->isVisible());
+    const auto protect = [&] {
+        panel.receiver.worker()->fail(GPSConnectionError::ConsentRequired, QStringLiteral("Survey running"));
+        panel.receiver.workers.finishRetired();
+        QVERIFY(!connect->isVisible());
+        QVERIFY(discard->isVisible());
+        QVERIFY(!discard->property("checked").toBool());
+        QVERIFY(!replace->isEnabled());
+        QVERIFY(QMetaObject::invokeMethod(replace, "clicked"));
+        QVERIFY(!receiver.hasReceiver());
+    };
+    protect();
+    QVERIFY(reuse->isVisible());
+    QVERIFY(QMetaObject::invokeMethod(reuse, "click"));
+    QVERIFY(receiver.hasReceiver());
+    QCOMPARE(panel.receiver.worker()->capturedConfig().surveyAction, GPSSurveyAction::Continue);
+
+    protect();
+    QVERIFY(QMetaObject::invokeMethod(discard, "click"));
+    QVERIFY(!reuse->isEnabled());
+    QVERIFY(replace->isEnabled());
+    QVERIFY(QMetaObject::invokeMethod(replace, "click"));
+    QVERIFY(receiver.hasReceiver());
+    QCOMPARE(panel.receiver.worker()->capturedConfig().surveyAction, GPSSurveyAction::Replace);
+    QVERIFY(!discard->isVisible());
+    QVERIFY(connect->isVisible());
+    protect();
+}
+
 void GPSReceiverSettingsTest::_reconnectingOffersDisconnect()
 {
     Panel panel(gpsReceiverManufacturerForType(GPSType::ublox));

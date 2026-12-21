@@ -144,6 +144,10 @@ void GPSReceiver::setConfiguration(const Configuration& configuration)
     if (_configuration == configuration) {
         return;
     }
+    if (surveyDecisionRequired()) {
+        _surveyEndpoint.clear();
+        _setError();
+    }
     Configuration previous = std::exchange(_configuration, configuration);
 #ifndef QGC_NO_SERIAL_LINK
     const bool deviceChanged = previous.serialDevice != _configuration.serialDevice;
@@ -240,6 +244,7 @@ GPSReceiver::ReceiverState GPSReceiver::_receiverState() const
             .identity = receiverIdentity(),
             .detected = detectedReceiver(),
             .reconnecting = reconnecting(),
+            .surveyDecisionRequired = surveyDecisionRequired(),
             .presentation = activePresentation(),
             .role = activeRole(),
             .forwardingCorrections = forwardingCorrections(),
@@ -358,12 +363,20 @@ void GPSReceiver::_endSession(GPSConnectionError error, const QString& detail, b
     // The family an Automatic session detected, else the selected one.
     const auto* family = _session ? gpsReceiverDescriptorForManufacturer(_session->manufacturer()) : nullptr;
     _setPersistentChangesAllowed(false);
-    const GPSReceiverSessionOutcome outcome = _connection->sessionEnded(portRemoved);
+    const bool protectSurvey = error == GPSConnectionError::ConsentRequired && family && family->type == GPSType::ublox;
+    const auto outcome = protectSurvey ? GPSReceiverSessionOutcome::None : _connection->sessionEnded(portRemoved);
     if (portRemoved) {
         qCDebug(GPSReceiverLog) << "Receiver serial device removed";
     }
-    // Automatic connections never pass the flash-save consent this receiver asked for.
-    if (outcome == GPSReceiverSessionOutcome::AutoRetrying && error == GPSConnectionError::ConsentRequired && !detail.isEmpty() && family) {
+    if (protectSurvey) {
+        _connection->pause();
+        if (effectiveConnectionType() == RTKSettings::Serial && _configuration.serialDevice.trimmed().isEmpty()) {
+            _setError(tr("%1. Select this USB device and connect to review the survey.").arg(detail));
+        } else {
+            _surveyEndpoint = activeEndpoint();
+            _setError(detail);
+        }
+    } else if (outcome == GPSReceiverSessionOutcome::AutoRetrying && error == GPSConnectionError::ConsentRequired && !detail.isEmpty() && family) {
         qCWarning(GPSReceiverLog) << "GPS receiver did not accept configuration";
         _setError(GPSReceiverMessages::consentRefused(detail, family->type));
     } else {
@@ -400,6 +413,11 @@ void GPSReceiver::_onSerialPortsEnumerated(const QStringList& devices)
 {
     if (_destroying) {
         return;
+    }
+    if (surveyDecisionRequired() && effectiveConnectionType() == RTKSettings::Serial && !devices.contains(_surveyEndpoint)) {
+        _surveyEndpoint.clear();
+        _setError(tr("Receiver unplugged. Reconnect to check the survey again."));
+        _emitChanges();
     }
     if (_session && !_session->serialDevice().isEmpty()) {
         const QString& location = _session->serialDevice();
@@ -535,21 +553,21 @@ void GPSReceiver::_updateSerialPortEntries()
     }
 }
 
-bool GPSReceiver::connectSerial(const QString& device, GPSType type, uint32_t baudRate, bool allowPersistentChanges, GPSSerialClaim claim)
+bool GPSReceiver::connectSerial(const QString& device, GPSType type, uint32_t baudRate, GPSReceiverConnectionOptions options, GPSSerialClaim claim)
 {
     const QString endpoint = _serialLocation(device);
     return _connectReceiver(
         type, [endpoint, claim = std::move(claim), factory = _serialTransportFactory](GPSCancelToken cancelToken) { return factory(endpoint, std::move(cancelToken)); },
-        QStringLiteral("serial:%1").arg(endpoint), baudRate, allowPersistentChanges, endpoint, device);
+        QStringLiteral("serial:%1").arg(endpoint), baudRate, options, endpoint, device);
 }
 #endif
 
-bool GPSReceiver::connectTcp(const QString& host, quint16 port, GPSType type, bool allowPersistentChanges)
+bool GPSReceiver::connectTcp(const QString& host, quint16 port, GPSType type, GPSReceiverConnectionOptions options)
 {
     const QString endpoint = QStringLiteral("%1:%2").arg(host, QString::number(port));
     return _connectReceiver(
         type, [host, port](GPSCancelToken cancelToken) { return std::make_unique<TCPGPSTransport>(host, port, std::move(cancelToken)); }, tcpReceiverSource(host, port),
-        GPSTransport::BRIDGE_BAUDRATE, allowPersistentChanges, endpoint);
+        GPSTransport::BRIDGE_BAUDRATE, options, endpoint);
 }
 
 bool GPSReceiver::connectUdp(quint16 port, GPSType type)
@@ -558,7 +576,7 @@ bool GPSReceiver::connectUdp(quint16 port, GPSType type)
     const QString endpoint = tr("UDP port %1").arg(port);
     return _connectReceiver(
         type, [port](GPSCancelToken cancelToken) { return std::make_unique<UDPGPSTransport>(port, std::move(cancelToken)); }, QStringLiteral("udp:%1").arg(port),
-        GPSTransport::BRIDGE_BAUDRATE, false, endpoint);
+        GPSTransport::BRIDGE_BAUDRATE, {}, endpoint);
 }
 
 QList<int> GPSReceiver::serialBaudRates()
@@ -631,13 +649,22 @@ GPSReceiverPresentation GPSReceiver::activePresentation() const
 
 bool GPSReceiver::connectReceiver()
 {
+    return _connectConfigured(GPSSurveyAction::Protect);
+}
+
+bool GPSReceiver::_connectConfigured(GPSSurveyAction action)
+{
     if (_destroying || _shuttingDown) {
         return false;
     }
 #ifndef QGC_NO_SERIAL_LINK
     _scanSerialPorts();
 #endif
-    const bool allowed = _persistentChangesAllowed && capabilitiesFor(_configuration.receiverRole, _configuration.baseReceiverManufacturer).persistentConfiguration;
+    if (action != GPSSurveyAction::Protect && (!surveyDecisionRequired() || hasReceiver() || reconnecting())) {
+        return false;
+    }
+    const bool allowed = action == GPSSurveyAction::Protect && _persistentChangesAllowed &&
+        capabilitiesFor(_configuration.receiverRole, _configuration.baseReceiverManufacturer).persistentConfiguration;
     _setPersistentChangesAllowed(false);
 #ifndef QGC_NO_SERIAL_LINK
     const QString device = _configuration.serialDevice.trimmed();
@@ -653,7 +680,7 @@ bool GPSReceiver::connectReceiver()
         return false;
     }
 #endif
-    const bool connected = _connection->connectConfigured(allowed);
+    const bool connected = _connection->connectConfigured({.allowPersistentChanges = allowed, .surveyAction = action});
     _emitChanges();
     return connected;
 }
@@ -664,6 +691,7 @@ void GPSReceiver::disconnectReceiver()
         return;
     }
     _setPersistentChangesAllowed(false);
+    _surveyEndpoint.clear();
     _connection->disconnectConfigured();
     _emitChanges();
 }
@@ -759,7 +787,7 @@ bool GPSReceiver::_otherReceiverUses(const QString& serialDevice, const QString&
 }
 
 bool GPSReceiver::_connectReceiver(GPSType type, GPSReceiverWorker::TransportFactory transportFactory, const QString& sourceInstance, uint32_t baudRate,
-                                   bool allowPersistentChanges, const QString& endpoint, const QString& serialAlias)
+                                   GPSReceiverConnectionOptions options, const QString& endpoint, const QString& serialAlias)
 {
     if (_positionOnly && type != GPSType::passive) {
         _setError(tr("The position receiver only supports passive input."));
@@ -770,8 +798,14 @@ bool GPSReceiver::_connectReceiver(GPSType type, GPSReceiverWorker::TransportFac
         _setError(tr("Choose a different device or network port for each GNSS receiver."));
         return false;
     }
+    if (options.surveyAction != GPSSurveyAction::Protect && (endpoint != _surveyEndpoint || (type != GPSType::ublox && type != GPSType::automatic))) {
+        _setError(tr("Receiver changed. Connect again to check the survey."));
+        return false;
+    }
+    _surveyEndpoint.clear();
     QString configError;
-    GPSReceiverConfig config = gpsReceiverConfigFor(_configuration.base, type, baudRate, allowPersistentChanges, &configError);
+    GPSReceiverConfig config = gpsReceiverConfigFor(_configuration.base, type, baudRate, options.allowPersistentChanges, &configError);
+    config.surveyAction = options.surveyAction;
     if (!configError.isEmpty()) {
         _setError(configError);
         return false;
