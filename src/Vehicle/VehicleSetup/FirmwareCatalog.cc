@@ -42,6 +42,7 @@ const QMap<uint32_t, QString> kPX4BoardNames{
     {57, "ark_fmu-v6x_default"},
     {59, "ark_fpv_default"},
     {35, "px4_fmu-v6xrt_default"},
+    {63, "bearmetal_karu-vmu_default"},
     {55, "sky-drones_smartap-airlink_default"},
     {88, "airmind_mindpx-v2_default"},
     {12, "bitcraze_crazyflie_default"},
