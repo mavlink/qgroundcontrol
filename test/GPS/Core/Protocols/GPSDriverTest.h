@@ -25,6 +25,7 @@ private slots:
     void _configurationDeadline();
     void _configurationWriteEvidence_data();
     void _configurationWriteEvidence();
+    void _surveyInspection();
     void _ubloxRoleTransition_data();
     void _ubloxRoleTransition();
     void _cancelFixedBaseCheck_data();

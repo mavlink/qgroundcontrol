@@ -303,6 +303,12 @@ QGCGroupBox {
         toggle.objectName: "rtkAutoConnect"
     }
 
+    GPSNoteLabel {
+        objectName: "rtkErrorMessage"
+        visible: root.showErrorMessage && text.length > 0
+        text: root.receiver.errorMessage || ""
+    }
+
     ColumnLayout {
         Layout.minimumWidth: 0
         visible: root.receiver.surveyDecisionRequired
@@ -356,12 +362,6 @@ QGCGroupBox {
         visible: !root.receiver.surveyDecisionRequired
         pendingEdits: ecef.pending
         receiver: root.receiver
-    }
-
-    GPSNoteLabel {
-        objectName: "rtkErrorMessage"
-        visible: root.showErrorMessage && text.length > 0
-        text: root.receiver.errorMessage || ""
     }
 
     // The permission is for the configuration shown here, so leaving the page withdraws it.

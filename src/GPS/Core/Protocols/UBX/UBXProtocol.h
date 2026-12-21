@@ -147,8 +147,10 @@ private:
 
     [[nodiscard]] bool _baseStationUnsupported() const;
     bool _readSurvey(GPSCommandChannel& channel);
+    bool _handleRetainedSurvey(GPSCommandChannel& channel, const GPSConfig& config, unsigned baud);
     bool _hasSurvey() const { return _surveyStatus && (_surveyStatus->active || _surveyStatus->valid); }
-    bool _continueSurvey(GPSCommandChannel& channel);
+    std::optional<GPSBaseStationConfig::SurveyIn> _readSurveyLimits(GPSCommandChannel& channel);
+    bool _continueSurvey(GPSCommandChannel& channel, const GPSSurveyInspection& survey);
     GPSReceiveUpdates _publishSurvey(const NavSvin& svin, GPSDecodeContext& context);
     bool _identify(GPSCommandChannel& channel);
     bool _setUpPort(GPSCommandChannel& channel, unsigned detectedBaud, unsigned desiredBaud);
@@ -186,6 +188,7 @@ private:
     /// Waits for the loaded batch's acknowledgement; an optional batch left unanswered is settled by readback.
     GPSConfigurationEvidence _awaitValsetAck(GPSCommandChannel& channel);
     /// Proves the loaded batch by CFG-VALGET, when its acknowledgement cannot be trusted.
+    GPSConfigurationEvidence _readValues(GPSCommandChannel& channel, GPSConfigurationStep step, std::span<const uint32_t> keys, const ConfigurationValues* expected = nullptr);
     GPSConfigurationEvidence _verifyValset(GPSCommandChannel& channel, GPSConfigurationStep step);
 
     // What configuration and the streaming services share with decoding.

@@ -42,6 +42,8 @@ struct GPSConfig
     /// (GPSCommandChannel::detectBaud()) tries this rate first, even one the family does not list, and a family
     /// without one runs the link at it (linkBaud()).
     unsigned detectedBaud = 0;
+    /// A u-blox survey inspection stops after the status polls, before any configuration.
+    GPSSurveyInspection* inspection = nullptr;
 
     /// The rate a family without a baud search runs the link at: @a requested, else detectedBaud, else @a fallback.
     [[nodiscard]] unsigned linkBaud(unsigned requested, unsigned fallback) const { return requested ? requested : detectedBaud ? detectedBaud : fallback; }

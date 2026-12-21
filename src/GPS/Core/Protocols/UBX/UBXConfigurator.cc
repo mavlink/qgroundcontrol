@@ -5,6 +5,7 @@
 #include <variant>
 
 #include <QtCore/QByteArrayView>
+#include <QtCore/QCoreApplication>
 
 #include "GPSCommandChannel.h"
 #include "GPSDeadline.h"
@@ -23,6 +24,20 @@ namespace Plan = UBX::Plan;
 using Plan::NakPolicy;
 
 namespace UBX {
+
+static QString surveyDescription(const GPSSurveyInspection& survey)
+{
+    const auto description = survey.active
+        ? QCoreApplication::translate("GPSReceiver", "A survey is already running on this u-blox base")
+        : QCoreApplication::translate("GPSReceiver", "This u-blox base has a completed survey");
+    const auto progress = QCoreApplication::translate("GPSReceiver", "Elapsed %1 s, mean accuracy %2 m.").arg(survey.duration.count()).arg(survey.meanAccuracyMeters, 0, 'f', 4);
+    const auto limits = survey.limits
+        ? QCoreApplication::translate("GPSReceiver", "Receiver settings require at least %1 s and accuracy of %2 m.")
+              .arg(survey.limits->duration.count())
+              .arg(survey.limits->accuracyMeters, 0, 'f', 4)
+        : QCoreApplication::translate("GPSReceiver", "Receiver survey limits could not be verified.");
+    return QStringLiteral("%1. %2 %3").arg(description, progress, limits);
+}
 
 bool Protocol::_baseStationUnsupported() const
 {
@@ -83,22 +98,9 @@ bool Protocol::configure(GPSCommandChannel& channel, GPSConfig config, unsigned&
     if (!_readSurvey(channel)) {
         return false;
     }
-    if (config.surveyAction == GPSSurveyAction::Continue) {
-        if (!_continueSurvey(channel)) {
-            return false;
-        }
+    if (config.inspection || config.surveyAction == GPSSurveyAction::Continue || (_hasSurvey() && config.surveyAction == GPSSurveyAction::Protect)) {
         baud = detection.baud;
-        _setMode({.navigation = true, .corrections = true}, channel.stream());
-        _ready = true;
-        _monitorSurvey = true;
-        _publishSurvey(*_surveyStatus, channel.context());
-        return true;
-    }
-    if (config.surveyAction == GPSSurveyAction::Protect && _hasSurvey()) {
-        channel.failControl(GPSProtocolError::ConsentRequired);
-        channel.setErrorDetail(
-            _surveyStatus->active ? QStringLiteral("A survey is already running on this u-blox base") : QStringLiteral("This u-blox base has a completed survey"));
-        return false;
+        return _handleRetainedSurvey(channel, config, baud);
     }
     const unsigned desiredBaud = requestedBaud ? requestedBaud : Plan::BASE_BAUD;
     if (!_setUpPort(channel, detection.baud, desiredBaud)) {
@@ -139,27 +141,70 @@ bool Protocol::_readSurvey(GPSCommandChannel& channel)
     return true;
 }
 
-bool Protocol::_continueSurvey(GPSCommandChannel& channel)
+bool Protocol::_handleRetainedSurvey(GPSCommandChannel& channel, const GPSConfig& config, unsigned baud)
 {
-    const auto* survey = std::get_if<GPSBaseStationConfig::SurveyIn>(&_base.mode);
-    if (!survey || !_hasSurvey()) {
-        channel.failControl(QStringLiteral("No u-blox survey to continue. Connect again to start a new survey."));
+    // Only poll the three time-mode settings of a receiver with retained observations.
+    const auto limits = _hasSurvey() ? _readSurveyLimits(channel) : std::nullopt;
+    if (channel.failed()) {
         return false;
     }
-
-    bool matches = false;
-    if (_identity.protocol27) {
-        _load(Plan::surveySettings(*survey));
-        matches = _verifyValset(channel, {"UBX-CFG-VALGET survey limits", Plan::CONFIG_TIMEOUT}).succeeded();
-    } else if (_verifyLegacyTimeMode(channel, 1)) {
-        const auto expected = Plan::legacySurveyIn(*survey);
-        matches = _timeModeReadback->svinMinDur == expected.svinMinDur && _timeModeReadback->svinAccLimit == expected.svinAccLimit;
+    const GPSSurveyInspection survey{
+        .identity = identity(),
+        .baudRate = baud,
+        .active = _surveyStatus->active == 1,
+        .valid = _surveyStatus->valid == 1 && !_surveyStatus->active,
+        .duration = std::chrono::seconds(_surveyStatus->dur),
+        .meanAccuracyMeters = _surveyStatus->meanAcc * 1e-4,
+        .limits = limits};
+    if (config.inspection) {
+        *config.inspection = survey;
+        return true;
     }
-    if (!matches || !_hasSurvey()) {
-        if (!channel.failed()) {
-            channel.failControl(GPSProtocolError::ConsentRequired);
-            channel.setErrorDetail(QStringLiteral("Could not confirm a survey with the requested duration and accuracy"));
+    if (!_hasSurvey()) {
+        channel.failControl(QCoreApplication::translate("GPSReceiver", "No u-blox survey to continue. Connect again to start a new survey."));
+        return false;
+    }
+    if (config.surveyAction != GPSSurveyAction::Continue) {
+        channel.failControl(GPSProtocolError::ConsentRequired);
+        channel.setErrorDetail(surveyDescription(survey));
+        return false;
+    }
+    if (!_continueSurvey(channel, survey)) {
+        return false;
+    }
+    _setMode({.navigation = true, .corrections = true}, channel.stream());
+    _ready = true;
+    _monitorSurvey = true;
+    _publishSurvey(*_surveyStatus, channel.context());
+    return true;
+}
+
+std::optional<GPSBaseStationConfig::SurveyIn> Protocol::_readSurveyLimits(GPSCommandChannel& channel)
+{
+    if (!_identity.protocol27) {
+        if (!_verifyLegacyTimeMode(channel, 1)) {
+            return std::nullopt;
         }
+        return GPSBaseStationConfig::SurveyIn{.accuracyMeters = _timeModeReadback->svinAccLimit * 1e-4, .duration = std::chrono::seconds(_timeModeReadback->svinMinDur)};
+    }
+
+    constexpr std::array keys{Cfg::TMODE_MODE.id, Cfg::TMODE_SVIN_MIN_DUR.id, Cfg::TMODE_SVIN_ACC_LIMIT.id};
+    const auto result = _readValues(channel, {"UBX-CFG-VALGET survey limits", Plan::CONFIG_TIMEOUT}, keys);
+    const auto& values = _controller.readback().values;
+    if (!result.succeeded() || values[0].value != 1) {
+        return std::nullopt;
+    }
+    return GPSBaseStationConfig::SurveyIn{.accuracyMeters = values[2].value * 1e-4, .duration = std::chrono::seconds(values[1].value)};
+}
+
+bool Protocol::_continueSurvey(GPSCommandChannel& channel, const GPSSurveyInspection& survey)
+{
+    const auto* requested = std::get_if<GPSBaseStationConfig::SurveyIn>(&_base.mode);
+    if (!requested || !survey.limits || requested->duration != survey.limits->duration ||
+        GPSProtocolMath::tenthMillimeters(requested->accuracyMeters) != GPSProtocolMath::tenthMillimeters(survey.limits->accuracyMeters)) {
+        channel.failControl(GPSProtocolError::ConsentRequired);
+        channel.setErrorDetail(
+            surveyDescription(survey) + u' ' + QCoreApplication::translate("GPSReceiver", "Could not confirm a match with the requested duration and accuracy."));
         return false;
     }
 
@@ -736,41 +781,52 @@ GPSConfigurationEvidence Protocol::_awaitValsetAck(GPSCommandChannel& channel)
     return result;
 }
 
-GPSConfigurationEvidence Protocol::_verifyValset(GPSCommandChannel& channel, GPSConfigurationStep step)
+GPSConfigurationEvidence Protocol::_readValues(GPSCommandChannel& channel, GPSConfigurationStep step, std::span<const uint32_t> keys, const ConfigurationValues* expected)
 {
     auto& controller = _controller;
+    std::array<uint8_t, 4 + ConfigurationValues::MAX_KEYS * sizeof(uint32_t)> request{};
+    for (size_t i = 0; i < keys.size(); ++i) {
+        if (!LittleEndian::write(request, 4 + i * sizeof(uint32_t), keys[i])) {
+            channel.beginCommand(step);
+            return channel.completeCommand(GPSCommandOutcome::Rejected);
+        }
+    }
+    controller.beginReadback(keys);
+    if (!_send(channel, Msg::CFG_VALGET, std::span(request).first(4 + keys.size_bytes()), step)) {
+        controller.finishReadback();
+        return channel.completeCommand(GPSCommandOutcome::TransportError);
+    }
+    const auto result = channel.awaitReply([&controller, expected] {
+        if (controller.lateRejection() || controller.readbackRejected()) {
+            return GPSCommandOutcome::Rejected;
+        }
+        if (!controller.readbackReady()) {
+            return GPSCommandOutcome::Pending;
+        }
+        return !expected || controller.readback().values == expected->values ? GPSCommandOutcome::ReadbackVerified : GPSCommandOutcome::Rejected;
+    });
+    controller.finishReadback();
+    return result;
+}
+
+GPSConfigurationEvidence Protocol::_verifyValset(GPSCommandChannel& channel, GPSConfigurationStep step)
+{
     const auto scope = channel.deadlineScope(step.timeout);
     UBX::ConfigurationValueCursor cursor(_valset.entries());
     GPSConfigurationEvidence result;
     while (!cursor.empty()) {
         UBX::ConfigurationValues expected;
         std::array<uint32_t, UBX::ConfigurationValues::MAX_KEYS> keys{};
-        std::array<uint8_t, 4 + UBX::ConfigurationValues::MAX_KEYS * sizeof(uint32_t)> request{};
         while (!cursor.empty() && expected.count < expected.values.size()) {
             const auto entry = cursor.next();
             if (!entry) {
                 channel.beginCommand(step);
                 return channel.completeCommand(GPSCommandOutcome::Rejected);
             }
-            (void) LittleEndian::write(request, 4 + expected.count * sizeof(uint32_t), entry->key);
             keys[expected.count] = entry->key;
             expected.values[expected.count++] = *entry;
         }
-        controller.beginReadback(std::span(keys).first(expected.count));
-        if (!_send(channel, Msg::CFG_VALGET, std::span(request).first(4 + expected.count * sizeof(uint32_t)), step)) {
-            controller.finishReadback();
-            return channel.completeCommand(GPSCommandOutcome::TransportError);
-        }
-        result = channel.awaitReply([&controller, &expected] {
-            if (controller.lateRejection() || controller.readbackRejected()) {
-                return GPSCommandOutcome::Rejected;
-            }
-            if (!controller.readbackReady()) {
-                return GPSCommandOutcome::Pending;
-            }
-            return controller.readback().values == expected.values ? GPSCommandOutcome::ReadbackVerified : GPSCommandOutcome::Rejected;
-        });
-        controller.finishReadback();
+        result = _readValues(channel, step, std::span(keys).first(expected.count), &expected);
         if (result.outcome != GPSCommandOutcome::ReadbackVerified) {
             return result;
         }

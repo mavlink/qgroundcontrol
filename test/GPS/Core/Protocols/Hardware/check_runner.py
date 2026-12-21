@@ -142,6 +142,55 @@ def check_record_and_replay(binary: str) -> None:
     run(binary, ["--replay-baud", "9600"], 2)
 
 
+def check_inspection(binary: str) -> None:
+    inspect = ["--action", "inspect"]
+    for invalid in (
+        ["--allow-reconfigure"],
+        ["--allow-save"],
+        ["--allow-survey-restart"],
+        ["--survey-duration", "60"],
+        ["--base-mode", "fixed"],
+        ["--family", "quectel"],
+        ["--role", "passive"],
+        ["--replay", "unused"],
+    ):
+        report = run(binary, [*inspect, *invalid], 2)
+        assert "wire_evidence" not in report
+
+    # Exact outgoing bytes also exclude flash, wildcard queries and streaming commands.
+    polls = bytes.fromhex("b5620a0400000e34 b562013b00003cb5")
+    for model, limits in (
+        ("f9p", "b562068b1000000000000100032010000340110003406c8f"),
+        ("m8p", "b56206710000776b"),
+    ):
+        for state in ("none", "survey-running", "survey-complete", "survey-silent"):
+            with TemporaryDirectory(prefix="gps-inspect-", dir=Path.cwd()) as directory:
+                silent = state == "survey-silent"
+                result = run(
+                    binary,
+                    [*inspect, "--model", model, "--fault", state, "--record", directory],
+                    1 if silent else 0,
+                )
+                assert "stages" not in result and "requested" not in result
+                sent = Path(result["recordings"][0]["sent"]).read_bytes()
+                retained = state in {"survey-running", "survey-complete"}
+                assert sent == polls + (bytes.fromhex(limits) if retained else b""), result
+                if silent:
+                    assert result["outcome"] == "failed" and "survey" not in result
+                    continue
+                assert result["outcome"] == "inspected" and result["identity"]
+                survey = result["survey"]
+                assert survey["active"] == (state == "survey-running")
+                assert survey["valid"] == (state == "survey-complete")
+                assert survey["duration_s"] == (3600 if retained else 0)
+                if retained:
+                    assert survey["mean_accuracy_m"] == 1.25
+                    assert survey["minimum_duration_s"] == 180
+                    assert survey["accuracy_limit_m"] == 2
+                else:
+                    assert "minimum_duration_s" not in survey and "accuracy_limit_m" not in survey
+
+
 def main() -> None:
     binary = sys.argv[1]
     serial_disabled = len(sys.argv) > 2 and sys.argv[2] == "1"
@@ -309,6 +358,7 @@ def main() -> None:
     assert [entry["command"] for entry in protected["configuration_evidence"]["commands"]] == [
         "UBX-MON-VER",
         "UBX-NAV-SVIN before configuration",
+        "UBX-CFG-VALGET survey limits",
     ]
     for model in ("f9p", "m8p"):
         report = run(
@@ -436,6 +486,7 @@ def main() -> None:
         assert checks["receive_cancellation"]["status"] == (
             "not_run" if fault == "rtcm-nak" else "failed"
         ), stage
+    check_inspection(binary)
     check_record_and_replay(binary)
     print("Native GPS runner safety, survey provenance, failure and record/replay contracts passed")
 

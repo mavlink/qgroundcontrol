@@ -3,6 +3,7 @@
 #include <chrono>
 #include <cstdint>
 #include <limits>
+#include <optional>
 #include <variant>
 
 #include <QtCore/QFlags>
@@ -66,6 +67,18 @@ struct GPSBaseStationConfig
     GPSCorrectionConstellations correctionConstellations = GPS_ALL_CORRECTION_CONSTELLATIONS;
 
     bool operator==(const GPSBaseStationConfig&) const = default;
+};
+
+/// A read-only receiver snapshot. No position from it is used for navigation or corrections.
+struct GPSSurveyInspection
+{
+    QString identity;
+    unsigned baudRate = 0;
+    bool active = false;
+    bool valid = false;
+    std::chrono::seconds duration{};
+    double meanAccuracyMeters = 0;
+    std::optional<GPSBaseStationConfig::SurveyIn> limits;
 };
 
 /// Applies to one u-blox base connection only. Continuing must never fall back to starting a survey.

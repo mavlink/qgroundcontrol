@@ -1821,7 +1821,8 @@ void surveyPreflight(GPSTestClock& clock)
         QVERIFY(!bench.configure(retained ? GPSSurveyAction::Protect : GPSSurveyAction::Replace));
         QCOMPARE(bench.runtime.error(), retained ? GPSProtocolError::ConsentRequired : GPSProtocolError::Protocol);
         QCOMPARE(bench.receiver.model.surveyProbes, 1u);
-        QCOMPARE(bench.receiver.commands().size(), 2);
+        QCOMPARE(bench.receiver.commands().size(), retained ? 3 : 2);
+        QCOMPARE(bench.receiver.model.configurationWrites, 0);
         QCOMPARE(bench.receiver.log.count<GPSSurveyReport>(), 0);
         QVERIFY(!bench.runtime.receiverReady());
     }
@@ -1834,13 +1835,7 @@ void continueSurvey(GPSTestClock& clock)
         for (bool completed : {false, true}) {
             ProfileBench bench(clock, preset);
             auto& model = bench.receiver.model;
-            model.timeMode = 1;
-            model.retainedSurveyDuration = 329000;
-            model.surveyDuration = model.currentSettings[Cfg::TMODE_SVIN_MIN_DUR.id] = 180;
-            model.surveyAccuracy = model.currentSettings[Cfg::TMODE_SVIN_ACC_LIMIT.id] = 20000;
-            if (completed) {
-                model.initialSurveyReply = SurveyReply::Valid;
-            }
+            model.retainSurvey(329000, 180, 20000, completed);
             QVERIFY(bench.configure(GPSSurveyAction::Continue));
             QVERIFY(bench.runtime.receiverReady());
             QCOMPARE(bench.receiver.log.count<GPSSurveyReport>(), 1);
@@ -1870,18 +1865,37 @@ void cannotContinueSurvey(GPSTestClock& clock)
         for (const auto& [mode, duration, accuracy] : {std::tuple{0u, 180u, 20000u}, {1u, 181u, 20000u}, {1u, 180u, 20001u}, {2u, 180u, 20000u}}) {
             ProfileBench bench(clock, preset);
             auto& model = bench.receiver.model;
+            model.retainSurvey(600, duration, accuracy);
             model.timeMode = mode;
             if (mode == 2) {
                 model.initialSurveyReply = SurveyReply::Valid;
             }
-            model.surveyDuration = model.currentSettings[Cfg::TMODE_SVIN_MIN_DUR.id] = duration;
-            model.surveyAccuracy = model.currentSettings[Cfg::TMODE_SVIN_ACC_LIMIT.id] = accuracy;
             QVERIFY(!bench.configure(GPSSurveyAction::Continue));
             QCOMPARE(bench.receiver.commands().size(), mode ? 3 : 2);
             QVERIFY(model.modes.empty());
             QVERIFY(!model.gnssRestartedAt);
             QCOMPARE(bench.receiver.log.count<GPSSurveyReport>(), 0);
             QVERIFY(!bench.runtime.receiverReady());
+        }
+    }
+}
+
+void surveyLimitReadbackFailure(GPSTestClock& clock)
+{
+    using Receiver = UBXReceiverModel::Receiver;
+    for (auto preset : {Receiver::F9P, Receiver::M8PBase}) {
+        for (auto action : {GPSSurveyAction::Protect, GPSSurveyAction::Continue}) {
+            ProfileBench bench(clock, preset);
+            auto& model = bench.receiver.model;
+            model.retainSurvey(600, 180, 20000);
+            model.readbackReply = UBXReceiverModel::ReadbackReply::Timeout;
+            QVERIFY(!bench.configure(action));
+            QCOMPARE(bench.runtime.error(), GPSProtocolError::ConsentRequired);
+            QVERIFY(bench.runtime.errorDetail().contains(QStringLiteral("600 s")));
+            QVERIFY(bench.runtime.errorDetail().contains(QStringLiteral("could not be verified")));
+            QCOMPARE(model.configurationWrites, 0);
+            QCOMPARE(bench.receiver.commands().size(), 3);
+            QCOMPARE(bench.receiver.log.count<GPSSurveyReport>(), 0);
         }
     }
 }
@@ -1944,6 +1958,7 @@ constexpr GPSTest::ProtocolScenario SCENARIOS[] = {
     {"survey-preflight", surveyPreflight},
     {"continue-survey", continueSurvey},
     {"cannot-continue-survey", cannotContinueSurvey},
+    {"survey-limit-readback-failure", surveyLimitReadbackFailure},
     {"lost-survey", lostSurvey},
     {"survey-stop-poll-failures", surveyStopPollFailures},
     {"receivers-without-base", receiversWithoutBase},

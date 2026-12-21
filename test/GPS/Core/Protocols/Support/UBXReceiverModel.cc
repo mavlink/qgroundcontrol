@@ -151,6 +151,17 @@ void UBXReceiverModel::queueBytes(std::span<const uint8_t> bytes)
     queueBytes(QByteArray(reinterpret_cast<const char*>(bytes.data()), static_cast<qsizetype>(bytes.size())));
 }
 
+void UBXReceiverModel::retainSurvey(unsigned elapsed, uint32_t minimum, uint32_t accuracy, bool completed)
+{
+    timeMode = 1;
+    retainedSurveyDuration = elapsed;
+    completedSurvey = completed;
+    surveyDuration = minimum;
+    surveyAccuracy = accuracy;
+    currentSettings[TMODE_SVIN_MIN_DUR] = minimum;
+    currentSettings[UBX::Cfg::TMODE_SVIN_ACC_LIMIT.id] = accuracy;
+}
+
 void UBXReceiverModel::queueSurveyReply(SurveyReply reply)
 {
     if (!_receiver || reply == SurveyReply::Silent) {
@@ -487,7 +498,11 @@ bool UBXReceiverModel::_handleFrame(ScriptedReceiver& receiver, const QByteArray
             }
         }
         QByteArray status(40, '\0');
-        status[37] = static_cast<char>(timeMode == 1 || (checkingStop && surveyStopStuck));
+        status[36] = static_cast<char>(timeMode == 1 && completedSurvey);
+        status[37] = static_cast<char>((timeMode == 1 && !completedSurvey) || (checkingStop && surveyStopStuck));
+        if (retainedSurveyDuration) {
+            (void) LittleEndian::write<uint32_t>(mutableBytesOf(status), 28, 12500u);
+        }
         (void) LittleEndian::write<uint32_t>(mutableBytesOf(status), 8, retainedSurveyDuration);
         _queueResponse(receiver, Response{_frame(message, bytesOf(status))});
         return true;
@@ -709,6 +724,7 @@ bool UBXReceiverModel::_disableTimeMode(ScriptedReceiver& receiver, uint8_t mess
 
 void UBXReceiverModel::_startSurvey()
 {
+    completedSurvey = false;
     ++starts;
     startedAt = _clock->nowUs();
     // A NEO-F9P continued the old survey at 50 ms after a hot start, but started afresh at 60 ms.
