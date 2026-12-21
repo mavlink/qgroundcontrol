@@ -26,6 +26,7 @@ private slots:
     void _centerForCoordinateAtScreenPoint();
     void _fitToRegionInvariant_data();
     void _fitToRegionInvariant();
+    void _fitElevatedPoint();
     void _centerElevation();
     void _panAnchorInvariant_data();
     void _panAnchorInvariant();

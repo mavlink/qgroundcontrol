@@ -21,6 +21,9 @@ import QGroundControl.GeoMap
 GeoMapView {
     id: root
 
+    property bool pipMode: false
+    readonly property alias rtkFitCoordinates: baseStation.fitCoordinates
+
     allowGCSLocationCenter: true
     allowVehicleLocationCenter: true
     keepVehicleCentered: QGroundControl.settingsManager.flyViewSettings.keepMapCenteredOnVehicle.rawValue
@@ -128,12 +131,27 @@ GeoMapView {
         }
     }
 
+    FlyViewGeoBaseStation {
+        id: baseStation
+
+        scene: root.scene
+        surfaceModel: root.surfaceModel
+        isSatelliteMap: root.isSatelliteMap
+        vehiclePosition: root._trackedVehicleCoordinate
+        launchPin: launchMarker
+        pipMode: root.pipMode
+    }
+
     // Vehicle home (launch) location
     GeoMapPin {
+        id: launchMarker
+        objectName: "launchMarker"
         scene: root.scene
         surfaceModel: root.surfaceModel
         coordinate: root._activeVehicle ? root._activeVehicle.homePosition : QtPositioning.coordinate()
         visible: root._activeVehicle && root._activeVehicle.homePosition.isValid
+        belowAnchor: baseStation.placeLaunchBelow
+        stemExtension: baseStation.pinExtension
         label: qsTr("L")
     }
 
@@ -141,6 +159,7 @@ GeoMapView {
         model: QGroundControl.multiVehicleManager.vehicles
 
         GeoMapVehicleItem {
+            objectName: "flyViewVehicleMarker"
             scene: root.scene
             surfaceModel: root.surfaceModel
             vehicle: object

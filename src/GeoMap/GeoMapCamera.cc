@@ -14,6 +14,8 @@ QGC_LOGGING_CATEGORY(GeoMapCameraLog, "GeoMap.GeoMapCamera")
 
 namespace {
 
+constexpr double NEAR_PLANE_FRACTION = 0.001;
+
 struct Vec3
 {
     double x = 0;
@@ -384,7 +386,7 @@ std::optional<QPointF> GeoMapCamera::worldToScreen(const QPointF& worldGround, d
 
 qreal GeoMapCamera::clipNear() const
 {
-    return std::max<qreal>(1.0, _distance / 1000.0);
+    return std::max<qreal>(1.0, _distance * NEAR_PLANE_FRACTION);
 }
 
 std::optional<GeoMapCamera::ScreenSegment> GeoMapCamera::worldSegmentToScreen(const QPointF& fromGround, double fromZ, const QPointF& toGround, double toZ) const
@@ -527,6 +529,29 @@ void GeoMapCamera::fitToRegion(const QGeoRectangle& region)
         }
     }
     setDistance(fitDistance);
+}
+
+double GeoMapCamera::distanceToFitPoint(const QGeoCoordinate& coordinate, double worldZ, const QRectF& available) const
+{
+    const QRectF screen(QPointF(), _viewportSize);
+    const QPointF center = screen.center();
+    const QRectF bounds = screen.intersected(available);
+    if (!coordinate.isValid() || !std::isfinite(worldZ) || !bounds.contains(center)) {
+        return _distance;
+    }
+
+    // Backing away changes only depth. Solve the perspective divide for the two edges facing the point.
+    const auto world = _nearestWorld(TileMath::geoToWorld(coordinate), _centerWorld.x());
+    const auto point = worldToCameraSpace(_centerWorld, _heading, _tilt, 0, _centerElevation, world, worldZ);
+    const double width = point.x < 0 ? center.x() - bounds.left() : bounds.right() - center.x();
+    const double height = point.y < 0 ? bounds.bottom() - center.y() : center.y() - bounds.top();
+    if (width <= 0 || height <= 0) {
+        return _distance;
+    }
+    const double depth = std::max(std::abs(point.x) / width, std::abs(point.y) / height) / unitsPerPixelAtUnitDistance();
+    // The near plane also recedes as the camera backs away. Require distance - point.z >= clipNear at the new distance.
+    const double nearLimit = std::max(point.z + 1.0, point.z / (1.0 - NEAR_PLANE_FRACTION));
+    return std::clamp(std::max(point.z + depth, nearLimit), kMinDistance, kMaxDistance);
 }
 
 void GeoMapCamera::beginPan(const QPointF& screenPos, double anchorZ)

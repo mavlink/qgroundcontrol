@@ -8,6 +8,7 @@ Settings that control the behavior and appearance of the [Fly View](../fly_view/
 - **Enforce checklist** — prevent arming until all checklist items are complete
 - **Enable multi-vehicle panel** — show the multi-vehicle list when more than one vehicle is connected
 - **Keep Map Centered On Vehicle** — prevent the map from drifting away from the vehicle position
+- **Show RTK base station on map** marks the [selected correction stream's base station](ntrip_rtk.md#corrections-status) with **B** for a physical base or **V** for a virtual reference station. This is off by default to keep the base location private.
 - **Show Telemetry Log Replay Status Bar** — display the replay control bar when playing back telemetry logs
 - **Show simple camera controls (DIGICAM_CONTROL)** — show basic camera trigger controls for autopilot-connected cameras
 - **Update return to home position based on device location** — send the GCS position as the vehicle's home/RTL point. Home keeps its altitude if the [ground station position](gnss_receiver.md#gcs_position) has no altitude above mean sea level.

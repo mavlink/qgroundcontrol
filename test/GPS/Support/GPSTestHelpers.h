@@ -204,6 +204,29 @@ inline mavlink_message_t gpsRawMessage(const GPSRawFields& fields, GPSReceiverIn
     return message;
 }
 
+/// An RTK report with a five-meter baseline and 17 satellites.
+inline mavlink_message_t gpsRtkMessage(GPSReceiverIndex receiver = GPSReceiverIndex::Primary)
+{
+    const auto fill = [](auto& rtk) {
+        rtk.baseline_a_mm = 3000;
+        rtk.baseline_b_mm = -4000;
+        rtk.baseline_c_mm = 0;
+        rtk.rtk_rate = 1;
+        rtk.nsats = 17;
+    };
+    mavlink_message_t message{};
+    if (receiver == GPSReceiverIndex::Secondary) {
+        mavlink_gps2_rtk_t rtk{};
+        fill(rtk);
+        mavlink_msg_gps2_rtk_encode(1, 1, &message, &rtk);
+    } else {
+        mavlink_gps_rtk_t rtk{};
+        fill(rtk);
+        mavlink_msg_gps_rtk_encode(1, 1, &message, &rtk);
+    }
+    return message;
+}
+
 /// Capture individual GPS_RTCM_DATA payloads, including empty terminators.
 inline void captureVehiclePackets(GPSCorrectionManager& corrections, QList<QByteArray>& packets)
 {

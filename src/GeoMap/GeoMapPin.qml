@@ -25,15 +25,18 @@ GeoMapItem {
     property alias label: labelText.text
     property bool pickable: false   ///< The marker takes clicks and drags; false lets them through to the map
     property bool draggable: false  ///< The marker can be dragged; the map is not panned meanwhile
+    property bool belowAnchor: false
+    property real stemExtension: 0
 
     readonly property real _headRadius: width / 2
+    readonly property real _headY: _headRadius - stemExtension
 
     // Tangent points where straight tail lines touch the head circle, so the
     // arc flows into the tail without a corner. Clamped: height <= 2 * head
     // radius has no tangent solution and would produce NaN geometry.
-    readonly property real _tangentAngle: Math.acos(Math.min(1, _headRadius / (height - _headRadius)))
+    readonly property real _tangentAngle: Math.acos(Math.min(1, _headRadius / (height - _headY)))
     readonly property real _tangentDX: _headRadius * Math.sin(_tangentAngle)
-    readonly property real _tangentY: _headRadius + _headRadius * Math.cos(_tangentAngle)
+    readonly property real _tangentY: _headY + _headRadius * Math.cos(_tangentAngle)
 
     signal clicked()
     signal dragged(var coordinate)  ///< Position on the terrain the marker was dragged to
@@ -41,6 +44,8 @@ GeoMapItem {
     width: ScreenTools.defaultFontPixelHeight * 1.25
     height: width * 1.4
     anchorPoint: Qt.point(width / 2, height)
+    transformOrigin: Item.Bottom
+    rotation: belowAnchor ? 180 : 0
 
     QGCPalette { id: qgcPal; colorGroupEnabled: root.enabled }
 
@@ -76,7 +81,7 @@ GeoMapItem {
 
     Rectangle {
         anchors.horizontalCenter: parent.horizontalCenter
-        y: root._headRadius - height / 2
+        y: root._headY - height / 2
         width: root._headRadius * 0.8
         height: width
         radius: width / 2
@@ -87,8 +92,10 @@ GeoMapItem {
     QGCLabel {
         id: labelText
 
+        objectName: "geoMapPinLabel"
+        rotation: root.belowAnchor ? 180 : 0
         anchors.horizontalCenter: parent.horizontalCenter
-        y: root._headRadius - height / 2
+        y: root._headY - height / 2
         color: "white"
         font.bold: true
     }

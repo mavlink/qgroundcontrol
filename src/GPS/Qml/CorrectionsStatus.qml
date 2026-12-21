@@ -24,6 +24,7 @@ QGCGroupBox {
     readonly property gpsCorrectionStream _selected: root.corrections.selectedStream
     readonly property bool _active: root.corrections.state !== GPSCorrectionManager.Inactive
     readonly property bool _fresh: root.corrections.state === GPSCorrectionManager.Fresh
+    readonly property rtcmStationStatus _station: root.corrections.stationStatus
     readonly property geoCoordinate _basePosition: root.corrections.basePosition
     readonly property bool _baseKnown: root._fresh && root._basePosition.isValid
     readonly property string _udpInputError: root.corrections.udpInputError
@@ -33,6 +34,12 @@ QGCGroupBox {
     visible: root.showWhenInactive || root._active || root._udpInputError !== "" || root._udpOutputError !== ""
 
     QGCPalette { id: qgcPal }
+
+    function _heightText(meters: real): string {
+        const units = QGroundControl.unitsConversion
+        return qsTr("%1 %2").arg(units.metersToAppSettingsVerticalDistanceUnits(meters).toFixed(4))
+                            .arg(units.appSettingsVerticalDistanceUnitsString)
+    }
 
     LabelledLabel {
         objectName: "correctionsSelectedSource"
@@ -118,6 +125,44 @@ QGCGroupBox {
         warning: true
     }
 
+    GPSWrappingRow {
+        objectName: "correctionsStationId"
+        visible: root._fresh && root._station.id >= 0
+        label: root._station.nonPhysical ? qsTr("Station ID (computed base)") : qsTr("Station ID")
+        //: %1 is the current RTCM station ID and %2 is the previous ID on this stream.
+        labelText: root._station.previousId >= 0 ? qsTr("%1 (was %2)").arg(root._station.id).arg(root._station.previousId)
+                                                 : String(root._station.id)
+    }
+
+    GPSNoteLabel {
+        objectName: "correctionsBasePositionWarning"
+        visible: root._baseKnown && root._station.positionChangeMeters >= 0
+        warning: true
+        text: {
+            const units = QGroundControl.unitsConversion
+            //: %1 is the station ID, %2 the 3D change in position, %3 the distance unit.
+            return visible ? qsTr("Station %1 reported a position change of %2 %3. Check the base coordinates.")
+                             .arg(root._station.id)
+                             .arg(units.metersToAppSettingsHorizontalDistanceUnits(root._station.positionChangeMeters).toFixed(1))
+                             .arg(units.appSettingsHorizontalDistanceUnitsString) : ""
+        }
+    }
+
+    GPSWrappingRow {
+        objectName: "correctionsBaseAge"
+        visible: root._fresh && root._station.positionAgeSeconds >= 0
+        label: qsTr("Base position age")
+        labelText: root._baseKnown ? qsTr("%1 s").arg(root._station.positionAgeSeconds)
+                                   : qsTr("Stale (%1 s)").arg(root._station.positionAgeSeconds)
+    }
+
+    GPSWrappingRow {
+        objectName: "correctionsAntennaHeight"
+        visible: root._baseKnown && root._station.antennaHeightMeters >= 0
+        label: qsTr("Antenna height")
+        labelText: visible ? root._heightText(root._station.antennaHeightMeters) : ""
+    }
+
     LabelledLabel {
         objectName: "correctionsBaseLatitude"
         visible: root.showCoordinates && root._baseKnown
@@ -130,6 +175,13 @@ QGCGroupBox {
         visible: root.showCoordinates && root._baseKnown
         label: qsTr("Base longitude")
         labelText: visible ? root._basePosition.longitude.toFixed(7) : ""
+    }
+
+    GPSWrappingRow {
+        objectName: "correctionsBaseEllipsoidHeight"
+        visible: root.showCoordinates && root._baseKnown && Number.isFinite(root._basePosition.altitude)
+        label: qsTr("Ellipsoid height (WGS84)")
+        labelText: visible ? root._heightText(root._basePosition.altitude) : ""
     }
 
     GPSWrappingRow {

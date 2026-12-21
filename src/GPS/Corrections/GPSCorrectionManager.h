@@ -50,6 +50,32 @@ private:
     bool _interrupted = false;
 };
 
+/// Station of the selected observations. Missing numeric fields use -1 since zero is valid for each.
+struct RTCMStationStatus
+{
+    Q_GADGET
+    QML_VALUE_TYPE(rtcmStationStatus)
+
+    // clang-format off
+    Q_PROPERTY(int    id                   MEMBER id                   FINAL)
+    Q_PROPERTY(int    previousId           MEMBER previousId           FINAL)
+    Q_PROPERTY(qint64 positionAgeSeconds   MEMBER positionAgeSeconds   FINAL)
+    Q_PROPERTY(double antennaHeightMeters  MEMBER antennaHeightMeters  FINAL)
+    Q_PROPERTY(double positionChangeMeters MEMBER positionChangeMeters FINAL)
+    Q_PROPERTY(bool   nonPhysical          MEMBER nonPhysical          FINAL)
+    // clang-format on
+
+public:
+    int id = -1;
+    int previousId = -1;
+    qint64 positionAgeSeconds = -1;
+    double antennaHeightMeters = -1;
+    double positionChangeMeters = -1;
+    bool nonPhysical = false;
+
+    bool operator==(const RTCMStationStatus&) const = default;
+};
+
 /// Owns the shared MAVLink sequence domain and the UDP correction input and output for all GPS sources. The selected
 /// stream goes to vehicles over MAVLink and to UDP forwarding. Receipt times are on the scheduler's clock; producers
 /// on worker threads stamp with the steady clock, which the application's QtRuntimeScheduler uses.
@@ -66,7 +92,9 @@ class GPSCorrectionManager : public QObject
     Q_PROPERTY(QList<RTCMMessageCount> messageCounts          READ messageCounts          NOTIFY messageCountsChanged          FINAL)
     Q_PROPERTY(QString                 streamContent          READ streamContent          NOTIFY streamContentChanged          FINAL)
     Q_PROPERTY(QString                 streamWarning          READ streamWarning          NOTIFY streamContentChanged          FINAL)
+    Q_PROPERTY(RTCMStationStatus       stationStatus          READ stationStatus          NOTIFY stationStatusChanged          FINAL)
     Q_PROPERTY(QGeoCoordinate          basePosition           READ basePosition           NOTIFY basePositionChanged           FINAL)
+    Q_PROPERTY(quint64                 referenceRevision      READ referenceRevision      NOTIFY referenceChanged              FINAL)
     Q_PROPERTY(bool                    activeLinkShared       READ activeLinkShared       NOTIFY activeLinkSharedChanged       FINAL)
     Q_PROPERTY(bool                    noVehicleOutput        READ noVehicleOutput        NOTIFY noVehicleOutputChanged        FINAL)
     Q_PROPERTY(quint64                 completeFrames         READ completeFrames         NOTIFY vehicleFramesChanged          FINAL)
@@ -156,8 +184,16 @@ public:
     QString streamContent() const { return _streamContentText; }
     QString streamWarning() const { return _streamWarning; }
 
-    /// Invalid until the selected stream announces its antenna reference point. Altitude is WGS84 ellipsoid height.
+    RTCMStationStatus stationStatus() const { return _stationStatus; }
+
+    /// Invalid without a recent antenna reference point. Altitude is WGS84 ellipsoid height.
     QGeoCoordinate basePosition() const { return _basePosition; }
+
+    /// Revision published with the displayed base position.
+    quint64 referenceRevision() const { return _referenceRevision; }
+
+    /// Stamp incoming telemetry with the selected reference, which may have changed since the last UI refresh.
+    Q_INVOKABLE quint64 currentReferenceRevision() const { return _streamContent.referenceRevision(); }
 
     bool activeLinkShared() const { return _activeLinkShared; }
 
@@ -181,6 +217,8 @@ signals:
     void selectedBytesPerSecondChanged();
     void messageCountsChanged();
     void streamContentChanged();
+    void referenceChanged();
+    void stationStatusChanged();
     void basePositionChanged();
     void activeLinkSharedChanged();
     void noVehicleOutputChanged();
@@ -251,8 +289,10 @@ private:
     QMap<int, MessageHistory> _messageHistory;
     QList<RTCMMessageCount> _messageCounts;
     RTCMStreamContent _streamContent;
+    quint64 _referenceRevision = 0;
     QString _streamContentText;
     QString _streamWarning;
+    RTCMStationStatus _stationStatus;
     QGeoCoordinate _basePosition;
     quint64 _selectedBytesPerSecond = 0;
     QString _udpInputError;

@@ -6,6 +6,7 @@
 
 #include <QtCore/QtEndian>
 
+#include "GPSProtocolMath.h"
 #include "RTCMFramer.h"
 #include "RTCMMsmHeader.h"
 #include "RTCMStationPosition.h"
@@ -24,22 +25,22 @@ bool completeGlonassBiases(QByteArrayView payload)
     return payload.size() >= 4 + 2 * biases;
 }
 
-GPSConstellation legacyObservationConstellation(uint16_t messageId, QByteArrayView payload)
+RTCMStreamContent::Observed legacyObservation(uint16_t messageId, QByteArrayView payload)
 {
     constexpr std::array gpsSatelliteBits{58, 74, 101, 125};
     constexpr std::array glonassSatelliteBits{64, 79, 107, 130};
     const bool gps = messageId >= 1001 && messageId <= 1004;
     const bool glonass = messageId >= 1009 && messageId <= 1012;
     if ((!gps && !glonass) || payload.size() < 8) {
-        return GPSConstellation::Unknown;
+        return {};
     }
     // The five-bit satellite count starts at bit 55 for GPS and bit 52 for GLONASS.
     const int satellites = (qFromBigEndian<quint16>(payload.data() + 6) >> (gps ? 4 : 7)) & 0x1f;
     const int bits = gps ? 64 + satellites * gpsSatelliteBits[messageId - 1001] : 61 + satellites * glonassSatelliteBits[messageId - 1009];
     if (!satellites || payload.size() * 8 < bits) {
-        return GPSConstellation::Unknown;
+        return {};
     }
-    return gps ? GPSConstellation::GPS : GPSConstellation::GLONASS;
+    return {gps ? GPSConstellation::GPS : GPSConstellation::GLONASS, satellites};
 }
 
 }  // namespace
@@ -68,10 +69,61 @@ void RTCMStreamContent::_selectStation(uint16_t stationId)
         return;
     }
     auto pending = std::ranges::find(_pendingStations, stationId, &Station::id);
+    ++_referenceRevision;
+    _previousStationId = _station.id;
     _station = pending != _pendingStations.end() ? std::exchange(*pending, {}) : Station{};
     _station.id = stationId;
     _constellations = {};
     _lastObservationMs.reset();
+}
+
+void RTCMStreamContent::_recordPosition(Station& station, const RTCMStationPosition& position, qint64 receivedAtMs)
+{
+    const auto& previous = station.position;
+    const bool continuous = previous && previous->nonPhysical == position.nonPhysical && receivedAtMs - station.positionAtMs < POSITION_TIMEOUT.count();
+    const bool samePoint = continuous && previous->position == position.position;
+    if (!continuous) {
+        station.movementOrigin = position.position;
+        station.movedAtMs.reset();
+    } else if (!samePoint && !position.nonPhysical) {
+        // Allow for nanometre-scale error in the ECEF round trip at the one-metre threshold.
+        constexpr double MOVEMENT_THRESHOLD = 1.0 - 1e-8;
+        const auto current = GPSProtocolMath::toEcef(position.position);
+        double distance = GPSProtocolMath::distance(GPSProtocolMath::toEcef(previous->position), current);
+        // Catch gradual displacement too, without adding up back-and-forth jitter.
+        if (distance < MOVEMENT_THRESHOLD && station.movementOrigin != previous->position) {
+            distance = GPSProtocolMath::distance(GPSProtocolMath::toEcef(station.movementOrigin), current);
+        }
+        if (distance >= MOVEMENT_THRESHOLD) {
+            station.movementOrigin = position.position;
+            station.movementMeters = distance;
+            station.movedAtMs = receivedAtMs;
+        }
+    }
+    if (&station == &_station && previous && !samePoint) {
+        ++_referenceRevision;
+    }
+    // A 1005 refreshes the position only. Keep a matching 1006 height on its own expiry clock.
+    if (position.antennaHeightMeters) {
+        station.heightAtMs = receivedAtMs;
+    }
+    if (!samePoint || position.antennaHeightMeters) {
+        station.position = position;
+    }
+    station.positionAtMs = receivedAtMs;
+}
+
+std::optional<double> RTCMStreamContent::antennaHeightMeters(qint64 nowMs) const
+{
+    if (!_station.position || nowMs - _station.heightAtMs >= POSITION_TIMEOUT.count()) {
+        return std::nullopt;
+    }
+    return _station.position->antennaHeightMeters;
+}
+
+std::optional<double> RTCMStreamContent::positionChangeMeters(qint64 nowMs) const
+{
+    return _within(_station.movedAtMs, nowMs) ? std::optional{_station.movementMeters} : std::nullopt;
 }
 
 void RTCMStreamContent::record(QByteArrayView frame, qint64 receivedAtMs)
@@ -101,14 +153,13 @@ void RTCMStreamContent::record(QByteArrayView frame, qint64 receivedAtMs)
             _selectStation(stationId);
         }
         if (auto* station = _metadata(stationId, receivedAtMs); station && receivedAtMs >= station->positionAtMs) {
-            station->position = position;
-            station->positionAtMs = receivedAtMs;
+            _recordPosition(*station, *position, receivedAtMs);
         }
         return;
     }
 
-    const auto system = header ? header->constellation : legacyObservationConstellation(messageId, payload);
-    if (system == GPSConstellation::Unknown || (header && !header->observedMask)) {
+    const auto legacy = header ? Observed{} : legacyObservation(messageId, payload);
+    if (header ? !header->observedMask : !legacy.satellites) {
         return;
     }
     // A position can select a new base before its first observation arrives.
@@ -117,21 +168,32 @@ void RTCMStreamContent::record(QByteArrayView frame, qint64 receivedAtMs)
     }
     _selectStation(stationId);
     _lastObservationMs = std::max(_lastObservationMs.value_or(receivedAtMs), receivedAtMs);
+    const auto system = header ? header->constellation : legacy.constellation;
     auto& constellation = _constellations[static_cast<size_t>(system)];
-    constellation.observedAtMs = std::max(constellation.observedAtMs.value_or(receivedAtMs), receivedAtMs);
-    if (!header || (constellation.msmAtMs && receivedAtMs < *constellation.msmAtMs)) {
+    if (constellation.observedAtMs && receivedAtMs < *constellation.observedAtMs) {
+        return;
+    }
+    constellation.observedAtMs = receivedAtMs;
+    if (!header) {
+        // Prefer the combined MSM epoch when both formats arrive together.
+        if (constellation.msmAtMs != receivedAtMs) {
+            constellation.satellites = legacy.satellites;
+        }
         return;
     }
     // Combine the signal cells of split messages from the same observation epoch.
     const bool sameEpoch = _within(constellation.msmAtMs, receivedAtMs) && constellation.epochTime == header->epochTime;
     constellation.satelliteMask = header->observedMask | (sameEpoch ? constellation.satelliteMask : 0);
+    constellation.satellites = std::popcount(constellation.satelliteMask);
     constellation.epochTime = header->epochTime;
     constellation.msmAtMs = receivedAtMs;
 }
 
 void RTCMStreamContent::clear()
 {
+    const auto nextRevision = _referenceRevision + 1;
     *this = RTCMStreamContent{};
+    _referenceRevision = nextRevision;
 }
 
 bool RTCMStreamContent::_within(const std::optional<qint64>& atMs, qint64 nowMs)
@@ -152,11 +214,7 @@ QList<RTCMStreamContent::Observed> RTCMStreamContent::observed(qint64 nowMs) con
         if (!_within(constellation.observedAtMs, nowMs)) {
             continue;
         }
-        Observed entry{.constellation = static_cast<GPSConstellation>(index), .satellites = std::nullopt};
-        if (_within(constellation.msmAtMs, nowMs)) {
-            entry.satellites = std::popcount(constellation.satelliteMask);
-        }
-        observed.append(entry);
+        observed.append({static_cast<GPSConstellation>(index), constellation.satellites});
     }
     return observed;
 }

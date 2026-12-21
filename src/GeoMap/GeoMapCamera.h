@@ -13,6 +13,7 @@
 
 #include <QtCore/QObject>
 #include <QtCore/QPointF>
+#include <QtCore/QRectF>
 #include <QtCore/QSizeF>
 #include <QtCore/qnumeric.h>
 #include <QtGui/QQuaternion>
@@ -238,6 +239,10 @@ public:
     /// screen, keeping heading and tilt. No-op for an invalid region or when the
     /// viewport is not set.
     Q_INVOKABLE void fitToRegion(const QGeoRectangle& region);
+
+    /// Distance needed to include a point at its rendered elevation without changing the camera pivot or orientation.
+    /// The usable screen rectangle must enclose the center of the viewport.
+    Q_INVOKABLE double distanceToFitPoint(const QGeoCoordinate& coordinate, double worldZ, const QRectF& available) const;
 
     /// Derived camera position in world space (mercator meters, z up).
     /// Float precision — for rendering/debug display; internal math is double.

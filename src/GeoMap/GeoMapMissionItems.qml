@@ -192,6 +192,13 @@ Item {
             asynchronous: true
             active: object.geoMapVisualQML !== ""
 
+            // A mission reload can retire this delegate while its visual is still loading.
+            Component.onDestruction: {
+                if (status === Loader.Loading) {
+                    active = false
+                }
+            }
+
             Component.onCompleted: {
                 if (active) {
                     setSource(object.geoMapVisualQML, {

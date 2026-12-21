@@ -848,6 +848,93 @@ void GPSCorrectionManagerTest::_messageRateForLargeBatches()
     QCOMPARE(corrections.messageCounts(), (QList<RTCMMessageCount>{{1077, 28, 0.2}}));
 }
 
+void GPSCorrectionManagerTest::_legacySatelliteCounts()
+{
+    CorrectionFixture fixture;
+    fixture.submit(rtcmLegacyObservation(1004, 11));
+    fixture.submit(rtcmLegacyObservation(1012, 7));
+    QVERIFY(advanceDiagnostics(fixture.scheduler));
+    QCOMPARE(fixture.corrections.streamContent(), QStringLiteral(u"GPS\u00a011, GLONASS\u00a07"));
+    fixture.submit(rtcmLegacyObservation(1001, 8));
+    fixture.submit(rtcmLegacyObservation(1009, 0));
+    QVERIFY(advanceDiagnostics(fixture.scheduler));
+    QCOMPARE(fixture.corrections.streamContent(), QStringLiteral(u"GPS\u00a08, GLONASS\u00a07"));
+}
+
+void GPSCorrectionManagerTest::_referenceChanges()
+{
+    CorrectionFixture fixture;
+    auto& corrections = fixture.corrections;
+    QSignalSpy changes(&corrections, &GPSCorrectionManager::referenceChanged);
+    fixture.submit(rtcmEquatorStation(0));
+    QVERIFY(advanceDiagnostics(fixture.scheduler));
+    QCOMPARE(changes.count(), 1);
+    fixture.submit(rtcmEquatorStation(0, false, 15000));
+    fixture.submit(rtcmEquatorStation(0));
+    QVERIFY(advanceDiagnostics(fixture.scheduler));
+    QCOMPARE(changes.count(), 1);
+    fixture.submit(rtcmEquatorStation(10000));
+    QVERIFY(advanceDiagnostics(fixture.scheduler));
+    QCOMPARE(changes.count(), 2);
+    fixture.submit(rtcmStation1006());
+    fixture.submit(rtcmEquatorStation(10000));
+    QVERIFY(advanceDiagnostics(fixture.scheduler));
+    QCOMPARE(changes.count(), 3);
+    QCOMPARE(corrections.stationStatus().previousId, 4095);
+
+    // Reopen the same endpoint between refreshes with identical coordinates.
+    const auto published = corrections.referenceRevision();
+    fixture.source.reset();
+    fixture.source = corrections.openSource(GPSCorrectionSettings::Ntrip, {});
+    fixture.submit(rtcmEquatorStation(10000));
+    const auto incoming = corrections.currentReferenceRevision();
+    QVERIFY(incoming != published);
+    QCOMPARE(corrections.referenceRevision(), published);
+    QCOMPARE(changes.count(), 3);
+    QVERIFY(advanceDiagnostics(fixture.scheduler));
+    QCOMPARE(corrections.referenceRevision(), incoming);
+    QCOMPARE(changes.count(), 4);
+    QCOMPARE(corrections.stationStatus().previousId, -1);
+}
+
+void GPSCorrectionManagerTest::_stationReportsFollowObservations()
+{
+    using namespace std::chrono_literals;
+    CorrectionFixture fixture;
+    auto& corrections = fixture.corrections;
+    QSignalSpy changes(&corrections, &GPSCorrectionManager::stationStatusChanged);
+    fixture.submit(rtcmMsmFrame(1077, 5));
+    fixture.submit(rtcmStation1006());  // Pending metadata for the next station.
+    QVERIFY(advanceDiagnostics(fixture.scheduler));
+    QCOMPARE(corrections.stationStatus().id, 0);
+    QCOMPARE(corrections.stationStatus().positionAgeSeconds, -1);
+    QVERIFY(!corrections.basePosition().isValid());
+    fixture.submit(rtcmMsmFrame(1077, 6));
+    QVERIFY(advanceDiagnostics(fixture.scheduler));
+    QCOMPARE(changes.size(), 1);
+
+    const auto next = rtcmMsmFrame(1077, {.satelliteMask = 3, .stationId = 4095});
+    QVERIFY(fixture.streamFor(59s, {}, {next}));
+    QCOMPARE(corrections.stationStatus().id, 4095);
+    QCOMPARE(corrections.stationStatus().previousId, 0);
+    QCOMPARE(corrections.stationStatus().antennaHeightMeters, 3.2769);
+    QCOMPARE(corrections.stationStatus().positionAgeSeconds, 59);
+    QVERIFY(corrections.basePosition().isValid());
+    QVERIFY(fixture.streamFor(1s, {}, {next}));
+    QCOMPARE(corrections.stationStatus().positionAgeSeconds, 60);
+    QCOMPARE(corrections.stationStatus().antennaHeightMeters, -1.);
+    QVERIFY(!corrections.basePosition().isValid());
+    QCOMPARE(corrections.state(), GPSCorrectionManager::State::Fresh);
+
+    fixture.submit(rtcmEquatorStation(0, true, 0, 4095));
+    QVERIFY(advanceDiagnostics(fixture.scheduler));
+    QCOMPARE(corrections.stationStatus().antennaHeightMeters, 0.);
+    QCOMPARE(corrections.stationStatus().positionAgeSeconds, 0);
+    QVERIFY(corrections.basePosition().isValid());
+    QVERIFY(fixture.scheduler.advanceBy(GPSCorrectionSelector::FRESHNESS_TIMEOUT + 1s));
+    QCOMPARE(corrections.stationStatus(), RTCMStationStatus{});
+}
+
 void GPSCorrectionManagerTest::_describesWhatTheStreamCarries()
 {
     using namespace std::chrono_literals;

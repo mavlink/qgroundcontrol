@@ -16,6 +16,11 @@ private slots:
     void _interleavedStations();
     void _lateObservationAfterHandover();
     void _stationHandover();
+    void _antennaHeightContinuity();
+    void _stationMovement();
+    void _gradualStationMovement();
+    void _horizontalStationMovement();
+    void _pendingStationMovement();
     void _problem_data();
     void _problem();
     void _glonassWithoutBiases_data();

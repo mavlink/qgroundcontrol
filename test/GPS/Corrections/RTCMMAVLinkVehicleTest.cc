@@ -22,6 +22,7 @@
 #include "NTRIPVehicleGgaSource.h"
 #include "Protocols/Support/ProtocolTestPackets.h"
 #include "QGCPalette.h"
+#include "Qml/Support/GPSBaseStationMapFixture.h"
 #include "QmlObjectListModel.h"
 #include "RTCMMAVLink.h"
 #include "SettingsManager.h"
@@ -180,15 +181,22 @@ void RTCMMAVLinkVehicleTest::_primaryLinkLatencySwitch()
 void RTCMMAVLinkVehicleTest::_replayExcludedFromLiveAdmissions()
 {
     QByteArray tlog;
-    for (int index = 0; index < 3; ++index) {
-        const quint64 timestamp = qToBigEndian<quint64>(1700000000000000ULL + index * 1000000ULL);
+    const auto append = [&tlog](quint64 timeUs, const mavlink_message_t& message) {
+        const quint64 timestamp = qToBigEndian(timeUs);
         tlog.append(reinterpret_cast<const char*>(&timestamp), sizeof(timestamp));
-        mavlink_message_t heartbeat{};
-        // Heartbeat-only replay must not start the test connect sequence.
-        mavlink_msg_heartbeat_pack(1, MAV_COMP_ID_AUTOPILOT1, &heartbeat, MAV_TYPE_GENERIC, MAV_AUTOPILOT_PX4, 0, 0, MAV_STATE_ACTIVE);
         uint8_t buffer[MAVLINK_MAX_PACKET_LEN]{};
-        const int size = mavlink_msg_to_send_buffer(buffer, &heartbeat);
+        const int size = mavlink_msg_to_send_buffer(buffer, &message);
         tlog.append(reinterpret_cast<const char*>(buffer), size);
+    };
+    for (int index = 0; index < 3; ++index) {
+        const quint64 timestamp = 1700000000000000ULL + index * 1000000ULL;
+        mavlink_message_t heartbeat{};
+        // A generic heartbeat avoids the mock vehicle's test connect sequence.
+        mavlink_msg_heartbeat_pack(1, MAV_COMP_ID_AUTOPILOT1, &heartbeat, MAV_TYPE_GENERIC, MAV_AUTOPILOT_PX4, 0, 0, MAV_STATE_ACTIVE);
+        append(timestamp, heartbeat);
+        mavlink_message_t position{};
+        mavlink_msg_global_position_int_pack(1, MAV_COMP_ID_AUTOPILOT1, &position, 0, 473977000, 85456000, 450000, 0, 0, 0, 0, 0);
+        append(timestamp + 100000, position);
     }
     TestFixtures::TempFileFixture logFile(QStringLiteral("correction-replay_XXXXXX.tlog"));
     QVERIFY(logFile.isValid());
@@ -214,8 +222,19 @@ void RTCMMAVLinkVehicleTest::_replayExcludedFromLiveAdmissions()
     QVERIFY(replay->isConnected());
     QVERIFY(replay->isLogReplay());
     QCOMPARE(replayVehicle->vehicleLinkManager()->primaryLink().lock(), replay);
+    QTRY_VERIFY_WITH_TIMEOUT(replayVehicle->coordinate().isValid(), TestTimeout::mediumMs());
     replayLink->pause();
     QTRY_VERIFY_WITH_TIMEOUT(!replayLink->isPlaying(), TestTimeout::mediumMs());
+
+    {
+        GPSTest::BaseStationMapFixture map;
+        QVERIFY2(map.open(), qPrintable(map.engine.lastError()));
+        QCOMPARE(MultiVehicleManager::instance()->activeVehicle(), replayVehicle);
+        QVERIFY(!replayVehicle->vehicleLinkManager()->communicationLost());
+        replayVehicle->gpsFactGroup()->handleMessage(replayVehicle, GPSTest::gpsRtkMessage());
+        QVERIFY(map.pin->isVisible() && map.path->coordinates().isEmpty());
+        QVERIFY(!map.line->isVisible() && !map.label->isVisible());
+    }
 
     GPSTest::ScriptedNTRIP ntrip;
     NTRIPVehicleGgaSource source(&ntrip.scheduler);
