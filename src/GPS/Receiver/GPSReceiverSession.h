@@ -120,6 +120,7 @@ public:
     GPSBaseStationConfig::SurveyIn surveyTargets() const;
 
     const QString& serialDevice() const { return _connection.serialDevice; }
+    bool awaitingPassiveInput() const { return _awaitingPassiveInput; }
 
     /// The name that must still resolve to the open port, even after the next connection's settings change.
     const QString& serialAlias() const { return _serialAlias; }
@@ -141,7 +142,9 @@ signals:
     void positionUpdated(const GPSPositionReport& report);
     /// Survey progress of a configured base.
     void surveyInStatusUpdated(const GPSSurveyReport& report);
-    void receiverReady(const QString& identity);
+    void receiverReady(unsigned baud);
+    /// The first recognized frame on a fixed-rate passive serial connection.
+    void passiveInputConfirmed();
     void baudProgressChanged();
     void rtcmPositionUpdated();
     /// The family an Automatic session detected, or the protocol a passive receiver's output carries.
@@ -153,9 +156,10 @@ signals:
 
 private:
     void _onSurvey(const GPSSurveyReport& report);
-    void _onReady(const QString& identity);
-    void _onBaudProbe(unsigned baud, unsigned index, unsigned count);
+    void _onReady(const QString& identity, unsigned baud);
+    void _onBaudProbe(unsigned baud, unsigned index, unsigned count, GPSType family);
     void _onDetected(GPSType type);
+    void _confirmPassiveInput();
     void _forwardCorrection(const QByteArray& data, qint64 receivedAtMs);
 
     const quint64 _sessionId;
@@ -173,5 +177,6 @@ private:
     QString _identity;
     QString _baudProgress;
     std::optional<GPSType> _detectedType;
+    bool _awaitingPassiveInput = false;
     bool _retired = false;
 };

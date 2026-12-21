@@ -9,11 +9,15 @@ class GPSReceiverDetectorTest : public GPSProtocolTestBase
 
 private slots:
     void _baudCandidates();
+    void _preferredReceiver();
+    void _replacementReceiver();
     void _signatureDetection_data();
     void _signatureDetection();
     void _probeDetection_data();
     void _probeDetection();
-    void _standardNMEAEndsSearch();
+    void _unidentifiedTraffic_data();
+    void _unidentifiedTraffic();
+    void _unsupportedInput();
     void _fixedRateProbesEveryFamily();
     void _cancellation();
 };

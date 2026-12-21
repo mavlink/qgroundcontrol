@@ -90,6 +90,13 @@ enum class GPSSurveyAction
     Replace
 };
 
+/// A previous successful connection can change the search order, never the set of candidates or the evidence required.
+struct GPSReceiverHint
+{
+    GPSType family = GPSType::automatic;
+    unsigned baud = 0;
+};
+
 /// One connection's receiver request. GPSType::passive receives NMEA/RTCM without issuing receiver configuration
 /// commands; every other type configures an RTK base.
 struct GPSReceiverConfig
@@ -100,6 +107,7 @@ struct GPSReceiverConfig
     /// Per-connection consent to persistent receiver settings and the required restart.
     bool allowPersistentChanges = false;
     GPSSurveyAction surveyAction = GPSSurveyAction::Protect;
+    GPSReceiverHint preferred{};
 };
 
 enum class GPSReceiverConfigError

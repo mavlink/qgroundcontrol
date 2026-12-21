@@ -296,7 +296,7 @@ private:
     bool serialPortAvailable(const QString& device) const override;
     QString serialPortLabel(const QString& device) const override;
     bool serialPortAllowed(const QString& device) const override;
-    QStringList rtkReceiverPorts() const override;
+    QStringList rtkReceiverPorts(const QString& pending = {}) const override;
     GPSSerialClaim claimSerialPort(const QString& device) override;
     /// Ends a serial session whose device the scan no longer lists, then updates the picker entries and the name
     /// that the device is saved by.
@@ -307,11 +307,15 @@ private:
     QString _serialLocation(const QString& device) const;
     /// Asks the settings to save the port by its persistent name, if the receiver is connected on the saved device
     /// and that names the port by another.
-    void _usePersistentSerialDevice(const QString& usbPathDirectory = QStringLiteral("/dev/serial/by-path"));
+    void _usePersistentSerialDevice();
+    QString _persistentSerialDevice(const QString& device) const;
     void _scanSerialPorts();
     QString _serialIdentity(const QString& location) const;
+    bool _ambiguousUsbLink(const QString& device) const;
+    void _pauseForSharedUsbLink();
 #endif
 
+    QString _detectionKey(bool passive, const QString& sourceInstance, const QString& serialDevice) const;
     bool _connectConfigured(GPSSurveyAction action);
     bool _connectReceiver(GPSType type, GPSReceiverWorker::TransportFactory transportFactory, const QString& sourceInstance, uint32_t baudRate,
                           GPSReceiverConnectionOptions options, const QString& endpoint, const QString& serialAlias = {});
@@ -363,6 +367,7 @@ private:
     QList<GPSSerialPortEntry> _serialPortEntries;
 #ifndef QGC_NO_SERIAL_LINK
     const QPointer<SerialPortManager> _serialPorts;
+    QString _usbLinkDirectory = QStringLiteral("/dev/serial");
     /// The device that was opened, retained while the operator reviews a survey.
     QString _surveyDeviceId;
     /// The claims this receiver made, by system location, which never mark their port as in use, even while a

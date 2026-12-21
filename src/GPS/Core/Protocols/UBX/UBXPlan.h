@@ -100,6 +100,8 @@ inline constexpr std::chrono::milliseconds LEGACY_REPLY_TIMEOUT{1000};
 inline constexpr unsigned LEGACY_RTCM_STALL_LIMIT = 5;
 /// Slow factory NMEA output can delay a MON-VER response by over a second.
 inline constexpr std::chrono::milliseconds IDENTITY_TIMEOUT{2000};
+/// Reserve the last part of the same deadline for one lost read-only poll.
+inline constexpr std::chrono::milliseconds IDENTITY_RETRY_WINDOW{500};
 inline constexpr std::chrono::milliseconds PORT_TIMEOUT{2000};
 /// Traffic the baud probe drains before polling MON-VER.
 inline constexpr std::chrono::milliseconds BAUD_PROBE_DRAIN{20};

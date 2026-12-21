@@ -38,6 +38,7 @@ private slots:
     void _automaticDetection();
     void _automaticFemtoFixedBase();
     void _automaticDetectionCancelled();
+    void _detectionFailure();
     void _detectionSkipsRefusedRate();
     void _mismatchHint_data();
     void _mismatchHint();

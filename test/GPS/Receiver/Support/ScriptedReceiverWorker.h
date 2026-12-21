@@ -43,9 +43,9 @@ public:
         deliverQueuedCalls();
     }
 
-    void ready(const QString& identity = {})
+    void ready(const QString& identity = {}, unsigned baud = 0)
     {
-        emit receiverReady(identity);
+        emit receiverReady(identity, baud);
         deliverQueuedCalls();
     }
 

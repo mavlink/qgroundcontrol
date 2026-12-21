@@ -10,6 +10,7 @@
 #include <QtCore/QPointer>
 #include <QtCore/QScopeGuard>
 #include <QtCore/QSemaphore>
+#include <QtCore/QSettings>
 #include <QtCore/QTimer>
 #include <QtNetwork/QUdpSocket>
 #include <QtTest/QSignalSpy>
@@ -1460,6 +1461,7 @@ void GPSReceiverTest::_serialPortEntries()
          .portName = QStringLiteral("ttyACM0"),
          .boardType = QGCSerialPortInfo::BoardTypeRTKGPS,
          .boardName = QStringLiteral("U-blox RTK GPS"),
+         .physicalDeviceId = QStringLiteral("/sys/devices/pci0000:00/usb3/3-9.3"),
          .description = QStringLiteral("u-blox GNSS receiver")},
         {.systemLocation = QStringLiteral("/dev/ttyACM1"),
          .portName = QStringLiteral("ttyACM1"),
@@ -1495,7 +1497,7 @@ void GPSReceiverTest::_serialPortEntries()
     // The picker shows the device's name and path, and stores the path.
     QCOMPARE(entries(&GPSSerialPortEntry::label),
              (QStringList{
-                 QStringLiteral("u-blox GNSS receiver – /dev/ttyACM0"),
+                 QStringLiteral("u-blox GNSS receiver – /dev/ttyACM0 (USB 3-9.3)"),
                  QStringLiteral("CubeOrange+ – /dev/ttyACM1 (in use)"),
                  QStringLiteral("STLINK-V3 – /dev/ttyACM2"),
                  QStringLiteral("SiK Radio – /dev/ttyUSB0"),
@@ -1510,7 +1512,7 @@ void GPSReceiverTest::_serialPortEntries()
     serial.manager.rescan();
     QCOMPARE(entries(&GPSSerialPortEntry::label).at(1), QStringLiteral("CubeOrange+ – /dev/ttyACM1"));
     QVERIFY(serial.manager.isPortReserved(QStringLiteral("/dev/ttyACM0")));
-    QCOMPARE(entries(&GPSSerialPortEntry::label).first(), QStringLiteral("u-blox GNSS receiver – /dev/ttyACM0"));
+    QCOMPARE(entries(&GPSSerialPortEntry::label).first(), QStringLiteral("u-blox GNSS receiver – /dev/ttyACM0 (USB 3-9.3)"));
     harness.workers.finishRetired();
     QVERIFY(!serial.manager.isPortReserved(QStringLiteral("/dev/ttyACM0")));
 }
@@ -1586,14 +1588,25 @@ void GPSReceiverTest::_stableNamedPortsInUse()
     QCOMPARE(labels, (QStringList{QStringLiteral("u-blox GNSS receiver – /test/usb/001/004"), QStringLiteral("FT231X USB UART – /test/usb/001/005 (in use)")}));
 }
 
+void GPSReceiverTest::_serialReservationSurvivesDelayedStop_data()
+{
+    QTest::addColumn<bool>("unplug");
+    QTest::newRow("disconnect-passive") << false;
+    QTest::newRow("unplug-base") << true;
+}
+
 void GPSReceiverTest::_serialReservationSurvivesDelayedStop()
 {
-    TestSerialPorts serial;
-    GPSReceiver receiver;
+    QFETCH(bool, unplug);
+    const auto device = QStringLiteral("/test/selected");
+    TestSerialPorts serial({rtkPort(device)});
+    GPSReceiver receiver(nullptr, nullptr, {.serialPorts = &serial.manager});
     BlockedTransportGate gate;
-    receiver.setConfiguration(receiverConfiguration(kPassiveManufacturer));
+    auto configuration = serialConfiguration(unplug ? gpsReceiverManufacturerForType(GPSType::ublox) : kPassiveManufacturer, device, 115200);
+    configuration.autoConnect = false;
+    receiver.setConfiguration(configuration);
     receiver._serialTransportFactory = [factory = gate.factory()](const QString&, GPSCancelToken cancelToken) { return factory(std::move(cancelToken)); };
-    QVERIFY(receiver.connectSerial(QStringLiteral("/test/selected"), GPSType::passive, 115200, {}, serial.manager.reservePort(QStringLiteral("/test/selected"))));
+    QVERIFY(receiver.connectReceiver());
     QTRY_VERIFY_WITH_TIMEOUT(gate.entered(), TestTimeout::mediumMs());
     QPointer<GPSReceiverWorker> worker = receiver.findChild<GPSReceiverWorker*>();
     QVERIFY(worker);
@@ -1602,15 +1615,19 @@ void GPSReceiverTest::_serialReservationSurvivesDelayedStop()
     bool heartbeat = false;
     QTimer::singleShot(0, &receiver, [&heartbeat] { heartbeat = true; });
     // The worker stays blocked until the gate opens, so a disconnect that waited for it would not return.
-    receiver.disconnectReceiver();
+    if (unplug) {
+        serial.plug({});
+    } else {
+        receiver.disconnectReceiver();
+    }
     QVERIFY(!receiver.hasReceiver());
     QVERIFY(!receiver.facts()->telemetryAvailable());
     QTRY_VERIFY_WITH_TIMEOUT(heartbeat, TestTimeout::shortMs());
     QVERIFY(worker && worker->_thread && worker->_thread->isRunning());
-    QVERIFY(serial.manager.isPortReserved(QStringLiteral("/test/selected")));
+    QVERIFY(serial.manager.isPortReserved(device));
     gate.release();
     QTRY_VERIFY_WITH_TIMEOUT(worker.isNull(), TestTimeout::mediumMs());
-    QVERIFY(serial.manager.canReservePort(QStringLiteral("/test/selected")));
+    QVERIFY(serial.manager.canReservePort(device));
 }
 
 void GPSReceiverTest::_passiveSerialBaud_data()
@@ -1624,17 +1641,20 @@ void GPSReceiverTest::_passiveSerialBaud_data()
 void GPSReceiverTest::_passiveSerialBaud()
 {
     QFETCH(uint, baud);
-    TestSerialPorts serial({serialPort(QStringLiteral("/test/passive"))});
+    const auto device = QStringLiteral("/test/passive");
+    TestSerialPorts serial({serialPort(device)});
     auto state = std::make_shared<PassiveTransportState>();
     state->replyAt = baud ? 0U : 9600U;
     QStringList progress;
     GPSReceiver receiver(nullptr, nullptr, {.serialPorts = &serial.manager});
+    const QString key = receiver._detectionKey(true, {}, device);
+    const auto cleanup = qScopeGuard([&key] { QSettings().remove(key); });
     connect(&receiver, &GPSReceiver::statusTextChanged, &receiver, [&] {
         if (receiver.statusText().contains(QStringLiteral("baud"))) {
             progress.append(receiver.statusText());
         }
     });
-    auto configuration = serialConfiguration(kPassiveManufacturer, QStringLiteral("/test/passive"), baud);
+    auto configuration = serialConfiguration(kPassiveManufacturer, device, baud);
     configuration.autoConnect = false;
     receiver.setConfiguration(configuration);
     receiver._serialTransportFactory = passiveSerialFactory(state);
@@ -1657,11 +1677,24 @@ void GPSReceiverTest::_passiveSerialBaud()
     QCOMPARE(state->writes.load(), 0U);
     QVERIFY(!receiver.facts()->active()->rawValue().toBool());
     QVERIFY(!receiver.facts()->valid()->rawValue().toBool());
-    QVERIFY(serial.manager.isPortReserved(QStringLiteral("/test/passive")));
+    QVERIFY(serial.manager.isPortReserved(device));
     state->releaseRead.release();
     receiver.disconnectReceiver();
     QVERIFY(!receiver.hasReceiver());
-    QTRY_VERIFY_WITH_TIMEOUT(serial.manager.canReservePort(QStringLiteral("/test/passive")), TestTimeout::mediumMs());
+    QTRY_VERIFY_WITH_TIMEOUT(serial.manager.canReservePort(device), TestTimeout::mediumMs());
+    if (baud) {
+        QVERIFY(!QSettings().contains(key));
+        return;
+    }
+    progress.clear();
+    state = std::make_shared<PassiveTransportState>();
+    state->replyAt = 9600;
+    receiver._serialTransportFactory = passiveSerialFactory(state);
+    QVERIFY(receiver.connectReceiver());
+    QTRY_VERIFY_WITH_TIMEOUT(receiver.facts()->telemetryAvailable() && state->reading.available() > 0, TestTimeout::mediumMs());
+    QCOMPARE(progress, QStringList{QStringLiteral("Listening at 9600 baud (1 of 9)")});
+    QCOMPARE(state->baudChanges.load(), 1U);
+    QCOMPARE(state->writes.load(), 0U);
 }
 
 void GPSReceiverTest::_cancelPassiveScan()
@@ -1680,7 +1713,7 @@ void GPSReceiverTest::_cancelPassiveScan()
     auto* const worker = receiver.findChild<GPSReceiverWorker*>();
     QVERIFY(worker);
     // Leave progress queued across retirement and the start of another scan.
-    emit worker->baudProbeStarted(9600, 2, 9);
+    emit worker->baudProbeStarted(9600, 2, 9, GPSType::passive);
     receiver.disconnectReceiver();
     QVERIFY(serial.manager.isPortReserved(first));
 

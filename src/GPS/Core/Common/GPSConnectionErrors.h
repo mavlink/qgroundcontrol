@@ -17,6 +17,8 @@ enum class GPSConnectionError
     ConsentRequired = 4,
     /// The receiver's output broke its protocol, so the session cannot continue.
     ProtocolError = 5,
+    /// The link opened, but no usable receiver family or baud rate was found.
+    DetectionFailed = 6,
 };
 Q_ENUM_NS(GPSConnectionError)
 

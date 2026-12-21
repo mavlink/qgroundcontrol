@@ -84,8 +84,6 @@ private:
     void _attemptSaved();
     void _scheduleRetry();
     void _cancelRetries();
-    bool _serialDeviceAvailable(const QString& device) const;
-    QString _serialDeviceLabel(const QString& device) const;
     void _updateDiscovery();
 #ifndef QGC_NO_SERIAL_LINK
     /// Connects a discovered receiver; while another connection holds its port, a later update tries again without

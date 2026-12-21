@@ -39,7 +39,11 @@ The settings are:
 - **Forward receiver RTCM** (_Passive_ only): Sends the receiver's RTCM output to vehicles, for a receiver that is already a base station.
 - **Receiver manufacturer** (_Configured base_ only): The receiver family QGroundControl configures as a base station.
   _Detect automatically_, the default, identifies the receiver each time it connects: QGroundControl listens to its output and sends read-only identification queries, at each rate the supported receivers use when **Baud rate** is _Auto_.
-  Until then the settings of every supported receiver are shown, and connecting reports a base mode the identified receiver does not support.
+  On reconnect, QGC tries the last working receiver family and baud rate for that connection first.
+  The status shows the current rate and which family QGC is checking.
+  If the receiver or rate has changed, QGC continues the search. Any manufacturer or baud rate you select takes precedence.
+  After three unsuccessful searches, QGC returns to the default search order. A successful connection resets the count.
+  Before detection, QGC shows settings for every supported receiver. When it identifies the receiver, QGC warns if the selected base mode is unsupported.
   Select a manufacturer to configure only that receiver family.
   A manufacturer saved by a version without receiver roles only filtered the settings shown, so it resets to _Detect automatically_.
 - **Receiver connection:** _Serial_ connects a receiver on a local port, _TCP_ a receiver's network port or a serial-to-TCP bridge, and _UDP_ listens for the output of a passive receiver.
@@ -48,6 +52,12 @@ The settings are:
     Set a bridge to 115200 baud for a configured base or to the existing rate for a passive receiver.
   - **Receiver UDP port:** The local port the receiver's output arrives on. The first sender is used until it stops sending.
   - **Serial device:** The receiver's port. The list names each port by its USB description, such as _u-blox GNSS receiver – /dev/ttyACM0_, and marks ports another connection, such as a vehicle link, uses as _(in use)_.
+    On Linux, after connecting to a selected port, QGC saves a persistent USB link when available so it can follow a change in port number.
+    It prefers a link tied to a unique serial number. Otherwise it follows the USB socket, so keep the receiver plugged into the same socket.
+    For devices without serial numbers, the USB socket label (for example, _USB 3-9.3_) helps distinguish identical receivers.
+    If two devices share a saved serial number, QGC stops using that USB link, even after a restart.
+    Select the receiver's port and choose **Connect**. When a USB socket link is available, QGC uses it for reconnection and keeps a separate detection history for each socket.
+    With a fixed baud rate in _Passive_ mode, QGC waits for a recognized NMEA, UBX, SBF, or RTCM frame before saving a persistent USB link.
     For a configured base with **Connect automatically** on, _Any RTK receiver on USB_ connects to the first receiver whose USB adapter is a known RTK receiver.
     On Android, where you allow each USB device separately, it passes over a receiver that you have not allowed while you have allowed another.
   - Set **Baud rate** to _Auto_ to probe a configured base or listen for data from a passive receiver.
@@ -83,12 +93,16 @@ The settings are:
 - **Allow flash save and restart** (Quectel): For the next connection only, lets QGroundControl save base settings to the receiver's flash and restart it.
 - **Connect automatically:** On by default. QGroundControl connects the saved receiver when it starts, reconnects it with increasing delays when the connection is lost, and reconnects a serial receiver as soon as it is plugged back in.
   With _Any RTK receiver on USB_ selected, it connects to an RTK receiver detected on USB instead.
+  QGC checks the device again before retrying. If a flight controller or radio takes the saved base port, select the correct receiver and reconnect.
   **Disconnect** pauses automatic connection until you select **Connect** again or turn the setting back on.
   When off, the receiver connects only when you select **Connect**, and a lost connection is only reported.
   Automatic connections never save settings to the receiver's flash.
 - **Connect** / **Disconnect** (button): Connects the receiver with these settings, or disconnects it.
 
 A message below the settings, also shown in the GNSS indicator's drop-down, explains a failed or lost connection.
+If detection fails, check whether the link supports the requested baud rate and whether the receiver is sending data.
+If QGC confirms the rate but cannot identify the receiver family, the message tells you whether it received NMEA, RTCM, or both.
+Select _Passive_ to read the existing output. To send RTCM corrections to vehicles, also enable **Forward receiver RTCM**.
 When a u-blox receiver reports that it produces more output than its connection carries, the message warns until 30 seconds after the last report: use a higher baud rate or turn on **Compact RTCM corrections (MSM4)**.
 
 ### RTK Base Station {#base_station}
@@ -224,6 +238,7 @@ The _Passive_ role uses the receiver's existing output without configuring it or
 - Turn off **Forward receiver RTCM** to use the receiver only for the ground station position.
 - Select the connection (**Serial** with the receiver's baud rate, **TCP**, or **UDP** with the port QGC listens on).
   With the baud rate on **Auto**, QGC listens at 115200, 9600, 38400, 4800, 57600, 19200, 230400, 460800 and 921600 baud, for up to 2.2 seconds each, until NMEA, UBX, SBF, or RTCM data arrives.
+  On reconnect, QGC listens at the last rate that worked for passive input on that port first.
   QGC sends nothing to the receiver.
   The status shows the current rate and its place in the list, skipping rates the link cannot use.
   After connecting, _Receiver_ shows the rate that worked.
@@ -250,8 +265,8 @@ The second receiver also works when the main receiver is disconnected.
    The **Using** field shows _Position receiver_ once QGC is using its fix.
 
 QGC reconnects the saved position receiver at startup and after a connection loss.
-On Linux, QGC saves the USB socket path when available after connecting.
-Use the same USB socket so QGC can find the receiver even if the serial port number changes.
+On Linux, QGC follows the same USB links as the main receiver.
+Use the same socket if the receiver lacks a unique USB serial number.
 **Disconnect** pauses reconnection and lets you edit the connection.
 The toolbar GPS dropdown shows both receivers and lets you reconnect the position receiver independently.
 

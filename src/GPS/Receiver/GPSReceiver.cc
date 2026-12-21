@@ -9,6 +9,7 @@
 #include "GPSReceiverSession.h"
 #include "GPSSourceHealth.h"
 #include "PositionManager.h"
+#include "QGCFileHelper.h"
 #include "QGCLoggingCategory.h"
 #include "RuntimeScheduler.h"
 #include "SettingsManager.h"
@@ -30,6 +31,7 @@
 #include <QtCore/QDeadlineTimer>
 #include <QtCore/QScopedValueRollback>
 #include <QtCore/QSet>
+#include <QtCore/QSettings>
 #include <QtNetwork/QHostAddress>
 
 QGC_LOGGING_CATEGORY(GPSReceiverLog, "GPS.Receiver.GPSReceiver")
@@ -49,6 +51,51 @@ QString tcpReceiverSource(const QString& host, uint32_t port)
         name = (ipv4 ? QHostAddress(value) : address).toString();
     }
     return QStringLiteral("tcp:%1:%2").arg(name, QString::number(port));
+}
+
+struct DetectionHistory
+{
+    static constexpr unsigned MAX_MISSES = 3;
+    GPSReceiverHint hint;
+    unsigned misses = 0;
+};
+
+DetectionHistory previousDetection(const QString& key, GPSType type)
+{
+    const auto values = QSettings().value(key).toStringList();
+    if (values.size() != 2 && values.size() != 3) {
+        return {};
+    }
+    const auto family = gpsReceiverTypeForManufacturer(values[0].toInt());
+    const unsigned baud = values[1].toUInt();
+    if (!family || *family == GPSType::automatic || !gpsValidExplicitBaudRate(baud)) {
+        return {};
+    }
+    if (type == GPSType::automatic ? *family == GPSType::passive : *family != type) {
+        return {};
+    }
+    bool valid = false;
+    const unsigned misses = values.value(2).toUInt(&valid);
+    if (values.size() == 3 && (!valid || misses >= DetectionHistory::MAX_MISSES)) {
+        return {};
+    }
+    return {{*family, baud}, misses};
+}
+
+void saveDetection(const QString& key, GPSReceiverHint hint, unsigned misses = 0)
+{
+    if (key.isEmpty() || hint.family == GPSType::automatic || !gpsValidExplicitBaudRate(hint.baud)) {
+        return;
+    }
+    if (misses >= DetectionHistory::MAX_MISSES) {
+        QSettings().remove(key);
+        return;
+    }
+    QStringList values{QString::number(gpsReceiverManufacturerForType(hint.family)), QString::number(hint.baud)};
+    if (misses) {
+        values.append(QString::number(misses));
+    }
+    QSettings().setValue(key, values);
 }
 
 GPSReceiverMessages::SurveyState surveyState(GPSReceiverFactGroup& facts)
@@ -87,6 +134,9 @@ void logConnectionError(GPSConnectionError error, const QString& detail)
     switch (error) {
     case GPSConnectionError::OpenFailed:
         qCWarning(GPSReceiverLog) << "Failed to open GPS receiver transport:" << detail;
+        break;
+    case GPSConnectionError::DetectionFailed:
+        qCWarning(GPSReceiverLog) << "GPS receiver detection failed:" << detail;
         break;
     case GPSConnectionError::ConfigFailed:
     case GPSConnectionError::ConsentRequired:
@@ -419,12 +469,45 @@ QString GPSReceiver::_serialIdentity(const QString& location) const
     return port->physicalDeviceId.isEmpty() ? port->stableName : port->physicalDeviceId;
 }
 
+bool GPSReceiver::_ambiguousUsbLink(const QString& device) const
+{
+    if (!_serialPorts || !device.contains(QStringLiteral("/by-id/"))) {
+        return false;
+    }
+    // A by-id link that once named two receivers can resolve to either one after a restart.
+    const QString key = QStringLiteral("GPS/SharedUsb/") + QGCFileHelper::computeHash(device.toUtf8());
+    QSettings settings;
+    if (settings.contains(key)) {
+        return true;
+    }
+    const auto port = _serialPorts->port(device);
+    if (!port || _serialPorts->hasUniqueSerialNumber(device)) {
+        return false;
+    }
+    // Missing serial information can be temporary. Only remember a positively shared identifier.
+    if (!port->physicalDeviceId.isEmpty() && !port->physicalDeviceId.startsWith(u'/')) {
+        settings.setValue(key, true);
+    }
+    return true;
+}
+
+void GPSReceiver::_pauseForSharedUsbLink()
+{
+    _connection->pause();
+    _surveyEndpoint.clear();
+    _setError(tr("USB serial number is shared. Select the receiver's USB port and connect again."));
+}
+
 void GPSReceiver::_onSerialPortsEnumerated(const QStringList& devices)
 {
     if (_destroying) {
         return;
     }
-    if (surveyDecisionRequired() && effectiveConnectionType() == RTKSettings::Serial) {
+    if (effectiveConnectionType() == RTKSettings::Serial && (surveyDecisionRequired() || reconnecting()) && _ambiguousUsbLink(_configuration.serialDevice)) {
+        // The duplicate may already be gone by the time a pending retry runs.
+        _pauseForSharedUsbLink();
+        _emitChanges();
+    } else if (surveyDecisionRequired() && effectiveConnectionType() == RTKSettings::Serial) {
         if (!devices.contains(_surveyEndpoint) || _serialIdentity(_surveyEndpoint) != _surveyDeviceId) {
             _surveyEndpoint.clear();
             _setError(tr("Receiver changed or unplugged. Connect again to check the survey."));
@@ -435,15 +518,24 @@ void GPSReceiver::_onSerialPortsEnumerated(const QStringList& devices)
     if (_session && !_session->serialDevice().isEmpty()) {
         const QString& location = _session->serialDevice();
         // Another device can take the old tty between scans while the saved USB path moves to a new one.
-        const bool moved = _positionOnly && !_serialPorts->isSamePort(_session->serialAlias(), location);
+        const bool moved = !_serialPorts->isSamePort(_session->serialAlias(), location);
         const auto identity = _serialIdentity(location);
         // Android can first expose a stable name when the user grants USB access during opening.
         if (_surveyDeviceId.isEmpty()) {
             _surveyDeviceId = identity;
         }
         const bool replaced = activeRole() == RTKSettings::ConfiguredBase && identity != _surveyDeviceId;
-        if (moved || replaced || !devices.contains(location)) {
+        const bool removed = moved || replaced || !devices.contains(location);
+        const bool ambiguous = _ambiguousUsbLink(_session->serialAlias());
+        if (removed) {
             _endSession(GPSConnectionError::DeviceError, {}, true);
+        }
+        // Keep an unmoved descriptor, but never reopen the link on whichever twin remains.
+        // Ending the old session can already have started a new one.
+        if (ambiguous && (!removed || !_session)) {
+            _pauseForSharedUsbLink();
+        }
+        if (removed || ambiguous) {
             _emitChanges();
         }
     }
@@ -458,8 +550,7 @@ bool GPSReceiver::serialPortAvailable(const QString& device) const
     }
     (void) _serialPorts->availablePorts();
     const std::optional<SerialPortManager::Port> port = _serialPorts->port(device);
-    // A pending discovery retry can outlive a change of the position receiver's device.
-    return port && !port->bootloader && (!_configuration.serialDevice.trimmed().isEmpty() || !_otherReceiverUses(device));
+    return port && !port->bootloader;
 }
 
 QString GPSReceiver::serialPortLabel(const QString& device) const
@@ -482,12 +573,30 @@ QString GPSReceiver::_serialLocation(const QString& device) const
     return port ? port->systemLocation : device.trimmed();
 }
 
-void GPSReceiver::_usePersistentSerialDevice(const QString& usbPathDirectory)
+QString GPSReceiver::_persistentSerialDevice(const QString& device) const
+{
+    const QString persistent = _serialPorts->persistentName(device);
+    if (persistent != _serialLocation(device)) {
+        return persistent;
+    }
+    // Prefer an unambiguous serial number. Otherwise keep the receiver and its detection history on the socket.
+    for (const auto& directory : {QStringLiteral("/by-id"), QStringLiteral("/by-path")}) {
+        const auto links = _serialPorts->portLinks(_usbLinkDirectory + directory);
+        for (const auto& link : links) {
+            if (_serialPorts->isSamePort(link, persistent) && !_ambiguousUsbLink(link)) {
+                return link;
+            }
+        }
+    }
+    return persistent;
+}
+
+void GPSReceiver::_usePersistentSerialDevice()
 {
     // Only once the receiver has answered on the port: the system location that an older build saved may be
     // another device's by now. On Android the user has then let QGC open the device, if only after it was saved,
     // and a scan gives the port its stable name.
-    if (!_serialPorts || !_session || _session->serialDevice().isEmpty() || !_facts->telemetryAvailable()) {
+    if (!_serialPorts || !_session || _session->serialDevice().isEmpty() || !_facts->telemetryAvailable() || _session->awaitingPassiveInput()) {
         return;
     }
     const QString saved = _configuration.serialDevice.trimmed();
@@ -495,24 +604,14 @@ void GPSReceiver::_usePersistentSerialDevice(const QString& usbPathDirectory)
     if (!_serialPorts->isSamePort(saved, _session->serialDevice())) {
         return;
     }
-    QString persistent = _serialPorts->persistentName(saved);
-    if (_positionOnly && persistent == _session->serialDevice()) {
-        // Identical receivers without serial numbers share a Linux by-id link. A by-path link follows the USB socket.
-        const auto links = _serialPorts->portLinks(usbPathDirectory);
-        for (const auto& link : links) {
-            if (_serialPorts->isSamePort(link, persistent)) {
-                persistent = link;
-                break;
-            }
-        }
-    }
+    const QString persistent = _persistentSerialDevice(saved);
     if (persistent != saved) {
         _session->setSerialAlias(persistent);
         emit serialDeviceRenamed(persistent);
     }
 }
 
-QStringList GPSReceiver::rtkReceiverPorts() const
+QStringList GPSReceiver::rtkReceiverPorts(const QString& pending) const
 {
     QStringList receivers;
     if (!_serialPorts) {
@@ -525,7 +624,7 @@ QStringList GPSReceiver::rtkReceiverPorts() const
         }
         // A labelled NMEA interface remains a receiver candidate on composite GPS devices.
         const bool primary = SerialPortManager::isPrimaryInterface(port, seenDevices);
-        if ((primary || port.description.contains(QStringLiteral("NMEA"))) && _serialPorts->canReservePort(port.systemLocation)) {
+        if ((primary || port.description.contains(QStringLiteral("NMEA"))) && (port.systemLocation == pending || _serialPorts->canReservePort(port.systemLocation))) {
             receivers.append(port.systemLocation);
         }
     }
@@ -550,6 +649,7 @@ void GPSReceiver::_updateSerialPortEntries()
 {
     // Just after a scan the manager returns that inventory without scanning again.
     const QList<SerialPortManager::Port> available = _serialPorts->availablePorts();
+    const bool ambiguous = _ambiguousUsbLink(_configuration.serialDevice);
     QList<GPSSerialPortEntry> entries;
     entries.reserve(available.size());
     for (const auto& port : available) {
@@ -557,13 +657,16 @@ void GPSReceiver::_updateSerialPortEntries()
         const QString name = port.description.trimmed().isEmpty() ? port.boardName : port.description.trimmed();
         //: %1 is a serial device's name, such as u-blox GNSS receiver; %2 its path, such as /dev/ttyACM0 or COM3
         QString label = name.isEmpty() ? port.systemLocation : tr("%1 – %2").arg(name, port.systemLocation);
+        if (port.physicalDeviceId.startsWith(QStringLiteral("/sys/"))) {
+            label = tr("%1 (USB %2)").arg(label, port.physicalDeviceId.section(u'/', -1));
+        }
         if (_serialPorts->isPortReserved(port.systemLocation) && _serialClaims.value(port.systemLocation).expired()) {
             //: %1 is a serial device that another QGroundControl connection, such as a vehicle link, uses
             label = tr("%1 (in use)").arg(label);
         }
         // The port that the saved device names by another name than the one to save it by takes the latter only
         // once the receiver has connected on it. Until then the picker finds its selection by the saved name.
-        const bool savedPort = _serialPorts->isSamePort(_configuration.serialDevice, port.systemLocation);
+        const bool savedPort = !ambiguous && _serialPorts->isSamePort(_configuration.serialDevice, port.systemLocation);
         entries.append({.value = savedPort ? _configuration.serialDevice : _serialPorts->persistentName(port.systemLocation), .label = label});
     }
     if (entries != _serialPortEntries) {
@@ -574,6 +677,18 @@ void GPSReceiver::_updateSerialPortEntries()
 
 bool GPSReceiver::connectSerial(const QString& device, GPSType type, uint32_t baudRate, GPSReceiverConnectionOptions options, GPSSerialClaim claim)
 {
+    if (_ambiguousUsbLink(device)) {
+        _pauseForSharedUsbLink();
+        return false;
+    }
+    if (_connection->reconnecting() && type != GPSType::passive && _serialPorts) {
+        const auto port = _serialPorts->port(device);
+        if (port && port->boardType != QGCSerialPortInfo::BoardTypeUnknown && port->boardType != QGCSerialPortInfo::BoardTypeRTKGPS) {
+            _connection->pause();
+            _setError(tr("Another device is using the saved GPS port. Select the receiver and connect again."));
+            return false;
+        }
+    }
     const QString endpoint = _serialLocation(device);
     const QString identity = _serialIdentity(endpoint);
     if (options.surveyAction != GPSSurveyAction::Protect && identity != _surveyDeviceId) {
@@ -826,6 +941,24 @@ bool GPSReceiver::_otherReceiverUses(const QString& serialDevice, const QString&
 #endif
 }
 
+QString GPSReceiver::_detectionKey(bool passive, const QString& sourceInstance, [[maybe_unused]] const QString& serialDevice) const
+{
+    QString source = sourceInstance;
+#ifndef QGC_NO_SERIAL_LINK
+    if (!serialDevice.isEmpty() && _serialPorts) {
+        const QString identity = _serialIdentity(serialDevice);
+        const QString persistent = _persistentSerialDevice(serialDevice);
+        if (identity.startsWith(u'/') || (_serialPorts->hasUniqueSerialNumber(serialDevice) && !persistent.contains(QStringLiteral("/by-path/")))) {
+            source = QStringLiteral("usb:") + identity;
+        } else {
+            source = QStringLiteral("serial:") + persistent;
+        }
+    }
+#endif
+    const auto group = passive ? QStringLiteral("GPS/Detection/Passive/") : QStringLiteral("GPS/Detection/Base/");
+    return group + QGCFileHelper::computeHash(source.toUtf8());
+}
+
 bool GPSReceiver::_connectReceiver(GPSType type, GPSReceiverWorker::TransportFactory transportFactory, const QString& sourceInstance, uint32_t baudRate,
                                    GPSReceiverConnectionOptions options, const QString& endpoint, const QString& serialAlias)
 {
@@ -850,6 +983,12 @@ bool GPSReceiver::_connectReceiver(GPSType type, GPSReceiverWorker::TransportFac
         _setError(configError);
         return false;
     }
+    // Bind the hint to the endpoint being opened, even if settings change before the worker finishes.
+    const bool passive = type == GPSType::passive;
+    // Fixed-rate passive links can open without receiving a single frame.
+    const QString key = passive && baudRate ? QString() : _detectionKey(passive, sourceInstance, serialAlias);
+    const auto previous = type == GPSType::automatic || !baudRate ? previousDetection(key, type) : DetectionHistory{};
+    config.preferred = previous.hint;
     _retireSession();
     _setError();
     const RTKSettings::ReceiverRole role = type == GPSType::passive ? RTKSettings::Passive : RTKSettings::ConfiguredBase;
@@ -869,12 +1008,21 @@ bool GPSReceiver::_connectReceiver(GPSType type, GPSReceiverWorker::TransportFac
     connect(session, &GPSReceiverSession::satelliteInfoUpdated, this, &GPSReceiver::_onSatelliteInfoUpdated);
     connect(session, &GPSReceiverSession::positionUpdated, this, &GPSReceiver::_onPositionUpdated);
     connect(session, &GPSReceiverSession::surveyInStatusUpdated, this, &GPSReceiver::_onGPSSurveyReport);
-    connect(session, &GPSReceiverSession::receiverReady, this, &GPSReceiver::_onGPSConnect);
+    connect(session, &GPSReceiverSession::receiverReady, this, [this, session, key](unsigned baud) {
+        saveDetection(key, {session->family(), baud});
+        _onGPSConnect();
+    });
     connect(session, &GPSReceiverSession::baudProgressChanged, this, &GPSReceiver::_emitChanges);
+#ifndef QGC_NO_SERIAL_LINK
+    connect(session, &GPSReceiverSession::passiveInputConfirmed, this, &GPSReceiver::_usePersistentSerialDevice);
+#endif
     connect(session, &GPSReceiverSession::rtcmPositionUpdated, this, &GPSReceiver::_emitChanges);
     connect(session, &GPSReceiverSession::receiverDetected, this, &GPSReceiver::_onReceiverDetected);
     connect(session, &GPSReceiverSession::inputProblem, this, &GPSReceiver::_onInputProblem);
-    connect(session, &GPSReceiverSession::ended, this, [this](GPSConnectionError error, const QString& detail) {
+    connect(session, &GPSReceiverSession::ended, this, [this, key, previous](GPSConnectionError error, const QString& detail) {
+        if (error == GPSConnectionError::DetectionFailed) {
+            saveDetection(key, previous.hint, previous.misses + 1);
+        }
         _endSession(error, detail, false);
         _emitChanges();
     });

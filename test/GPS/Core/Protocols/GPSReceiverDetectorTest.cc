@@ -5,6 +5,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -132,6 +133,44 @@ void GPSReceiverDetectorTest::_baudCandidates()
     QCOMPARE(GPSReceiverDetector::baudCandidates(gpsReceiverFamilies()), expected);
 }
 
+void GPSReceiverDetectorTest::_preferredReceiver()
+{
+    auto b = bench(GPSType::trimble, 38400);
+    QList<GPSType> progress;
+    const auto report = [&](unsigned rate, unsigned index, unsigned count, GPSType family) {
+        QCOMPARE(rate, 38400u);
+        QCOMPARE(index, 1u);
+        QCOMPARE(count, GPSReceiverDetector::BAUD_PRIORITY.size());
+        progress.append(family);
+    };
+    const auto detection = GPSReceiverDetector(gpsReceiverFamilies(), b->io()).detect(0, {GPSType::trimble, 38400}, report);
+    QCOMPARE(detectedType(detection), std::optional(GPSType::trimble));
+    QCOMPARE(b->rates, QList<unsigned>{38400});
+    QCOMPARE(progress, (QList<GPSType>{GPSType::automatic, GPSType::trimble}));
+    QCOMPARE(b->detection->writes, std::vector<QByteArray>{QByteArray("$PASHQ,PRT\r\n")});
+}
+
+void GPSReceiverDetectorTest::_replacementReceiver()
+{
+    for (const auto& [fixed, preferred, rates] : {
+             std::tuple{0u, 38400u, QList<unsigned>{38400, 115200}},
+             std::tuple{115200u, 38400u, QList<unsigned>{115200}},
+             std::tuple{0u, 12345u, QList<unsigned>{115200}},
+         }) {
+        auto b = bench(GPSType::ublox, 115200);
+        b->detection->stream = FACTORY_NMEA;
+        const auto detection = GPSReceiverDetector(gpsReceiverFamilies(), b->io()).detect(fixed, {GPSType::trimble, preferred});
+        QCOMPARE(detectedType(detection), std::optional(GPSType::ublox));
+        QCOMPARE(detection.baud, 115200u);
+        QCOMPARE(b->rates, rates);
+        QVERIFY(!b->detection->writes.empty());
+        QCOMPARE(b->detection->writes.front(), QByteArray("$PASHQ,PRT\r\n"));
+        for (const auto& write : b->detection->writes) {
+            QVERIFY(identityQueries().contains(write));
+        }
+    }
+}
+
 void GPSReceiverDetectorTest::_signatureDetection_data()
 {
     QTest::addColumn<GPSType>("type");
@@ -234,16 +273,51 @@ void GPSReceiverDetectorTest::_probeDetection()
     }
 }
 
-void GPSReceiverDetectorTest::_standardNMEAEndsSearch()
+void GPSReceiverDetectorTest::_unidentifiedTraffic_data()
 {
-    // Femtomes receivers answer only at 115200, so this one's NMEA at 38400 shows its rate but nothing answers there.
+    QTest::addColumn<QByteArray>("stream");
+    QTest::addColumn<QString>("protocols");
+    const auto rtcm = rtcmMessage(1005);
+    QTest::newRow("nmea") << FACTORY_NMEA << QStringLiteral("NMEA");
+    QTest::newRow("rtcm") << rtcm << QStringLiteral("RTCM");
+    QTest::newRow("both") << (rtcm + FACTORY_NMEA) << QStringLiteral("NMEA and RTCM");
+}
+
+void GPSReceiverDetectorTest::_unidentifiedTraffic()
+{
+    QFETCH(QByteArray, stream);
+    QFETCH(QString, protocols);
+    // Femtomes receivers answer only at 115200, so the output confirms the rate without identifying the family.
     auto b = bench(GPSType::femto, 38400);
-    b->detection->stream = FACTORY_NMEA;
+    b->detection->stream = stream;
     const auto detection = b->detect();
     QVERIFY(!detection.found());
     QCOMPARE(detection.error, GPSProtocolError::Protocol);
-    QVERIFY2(detection.errorDetail.contains(QStringLiteral("standard NMEA or RTCM at 38400 baud")), qPrintable(detection.errorDetail));
+    QVERIFY2(detection.errorDetail.startsWith(protocols + QStringLiteral(" at 38400 baud")), qPrintable(detection.errorDetail));
+    QVERIFY(detection.errorDetail.contains(QStringLiteral("Passive")));
     QCOMPARE(b->rates, (QList<unsigned>{115200, 38400}));
+}
+
+void GPSReceiverDetectorTest::_unsupportedInput()
+{
+    auto b = bench(std::nullopt, 0);
+    auto io = b->io();
+    io.setBaudrate = [](unsigned) { return GPSBaudStatus::Unsupported; };
+    const auto rejected = GPSReceiverDetector(gpsReceiverFamilies(), io).detect(38400);
+    QCOMPARE(rejected.errorDetail, QStringLiteral("The receiver link cannot run at 38400 baud"));
+    QVERIFY(b->detection->writes.empty());
+
+    io.setBaudrate = [](unsigned rate) { return rate == 115200 ? GPSBaudStatus::Configured : GPSBaudStatus::Unsupported; };
+    io.read = [&](std::span<uint8_t> buffer, GPSDeadline deadline) {
+        b->clock.advanceTo(deadline.untilUs);
+        buffer.front() = 0xff;
+        return GPSReadResult{GPSReadStatus::Data, 1};
+    };
+    const auto unknown = GPSReceiverDetector(gpsReceiverFamilies(), io).detect();
+    QCOMPARE(unknown.error, GPSProtocolError::Protocol);
+    QVERIFY(unknown.errorDetail.contains(QStringLiteral("no supported GNSS protocol")));
+    QVERIFY(unknown.errorDetail.contains(QStringLiteral("Tried 115200 baud")));
+    QVERIFY(unknown.errorDetail.contains(QStringLiteral("does not support 38400")));
 }
 
 void GPSReceiverDetectorTest::_fixedRateProbesEveryFamily()
@@ -251,7 +325,7 @@ void GPSReceiverDetectorTest::_fixedRateProbesEveryFamily()
     auto b = bench(std::nullopt, 0);
     const auto detection = b->detect(38400);
     QVERIFY(!detection.found());
-    QCOMPARE(detection.errorDetail, QStringLiteral("No supported receiver answered at 38400 baud"));
+    QCOMPARE(detection.errorDetail, QStringLiteral("No data received at 38400 baud"));
     QCOMPARE(b->rates, QList<unsigned>{38400});
     // Septentrio, Femtomes and Quectel list no 38400 rate, but a fixed rate is the only one to try.
     auto queries = identityQueries();

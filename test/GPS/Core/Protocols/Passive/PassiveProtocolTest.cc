@@ -96,11 +96,11 @@ struct ListenedReceiver : LoggedRuntime
     ListenedReceiver& operator=(const ListenedReceiver&) = delete;
 
     /// Listens for the receiver's rate. @return the rate found, or zero.
-    unsigned listen()
+    unsigned listen(unsigned preferredBaud = 0)
     {
         unsigned baud = 0;
         const uint64_t start = clock.nowUs();
-        const bool found = runtime.configure({}, baud);
+        const bool found = runtime.configure({.preferredBaud = preferredBaud}, baud);
         elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::microseconds(clock.nowUs() - start));
         return found ? baud : 0;
     }
@@ -512,6 +512,20 @@ void listensForRate(GPSTestClock& clock)
     }
 }
 
+void preferredRate(GPSTestClock& clock)
+{
+    for (const auto& [preferred, expected] : {
+             std::pair{38400u, std::vector<unsigned>{38400}},
+             std::pair{9600u, std::vector<unsigned>{9600, 115200, 38400}},
+             std::pair{12345u, std::vector<unsigned>{115200, 9600, 38400}},
+         }) {
+        ListenedReceiver receiver(clock, 38400, nmeaBytes("GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,"));
+        QCOMPARE(receiver.listen(preferred), 38400u);
+        QCOMPARE(receiver.rates, expected);
+        QCOMPARE(receiver.writes, 0);
+    }
+}
+
 /// Listening ends without a rate when nothing a passive input reads arrives at any, when the link runs at none, and
 /// when the link fails.
 void listensInVain(GPSTestClock& clock)
@@ -563,6 +577,7 @@ void listensInVain(GPSTestClock& clock)
 constexpr GPSTest::ProtocolScenario SCENARIOS[] = {
     {"configuration", configuration},
     {"listens-for-rate", listensForRate},
+    {"preferred-rate", preferredRate},
     {"listens-in-vain", listensInVain},
     {"navigation", navigation},
     {"corrections", corrections},

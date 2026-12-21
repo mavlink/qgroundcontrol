@@ -81,6 +81,7 @@ GPSReceiverSession::GPSReceiverSession(quint64 id, Connection connection, Runtim
     , _connection(std::move(connection))
     , _scheduler(scheduler)
     , _base(gpsBaseStationStateFor(_connection.type, _connection.config))
+    , _awaitingPassiveInput(_connection.role == RTKSettings::Passive && _connection.config.baudRate && !_connection.serialDevice.isEmpty())
 {
     qCDebug(GPSReceiverSessionLog) << this;
 }
@@ -210,19 +211,24 @@ void GPSReceiverSession::_onSurvey(const GPSSurveyReport& report)
     emit surveyInStatusUpdated(report);
 }
 
-void GPSReceiverSession::_onBaudProbe(unsigned baud, unsigned index, unsigned count)
+void GPSReceiverSession::_onBaudProbe(unsigned baud, unsigned index, unsigned count, GPSType family)
 {
-    _baudProgress = tr("Listening at %1 baud (%2 of %3)").arg(baud).arg(index).arg(count);
+    if (family == GPSType::automatic || family == GPSType::passive) {
+        _baudProgress = tr("Listening at %1 baud (%2 of %3)").arg(baud).arg(index).arg(count);
+    } else {
+        const QString protocol = gpsInputProtocolName(family);
+        _baudProgress = tr("Checking %1 at %2 baud (%3 of %4)").arg(protocol.isEmpty() ? gpsReceiverName(family) : protocol).arg(baud).arg(index).arg(count);
+    }
     emit baudProgressChanged();
 }
 
-void GPSReceiverSession::_onReady(const QString& identity)
+void GPSReceiverSession::_onReady(const QString& identity, unsigned baud)
 {
     _baudProgress.clear();
     if (std::exchange(_identity, identity) != identity) {
         qCDebug(GPSReceiverSessionLog) << "Receiver identity:" << identity;
     }
-    emit receiverReady(identity);
+    emit receiverReady(baud);
 }
 
 void GPSReceiverSession::_onDetected(GPSType type)
@@ -231,8 +237,19 @@ void GPSReceiverSession::_onDetected(GPSType type)
         return;
     }
     _detectedType = type;
+    if (_connection.type == GPSType::automatic) {
+        _baudProgress.clear();
+    }
     qCDebug(GPSReceiverSessionLog) << "Detected receiver family:" << type;
     emit receiverDetected(type);
+    _confirmPassiveInput();
+}
+
+void GPSReceiverSession::_confirmPassiveInput()
+{
+    if (!_retired && std::exchange(_awaitingPassiveInput, false)) {
+        emit passiveInputConfirmed();
+    }
 }
 
 std::optional<GPSFixedBaseOffset> GPSReceiverSession::rtcmOffset() const
@@ -287,6 +304,8 @@ void GPSReceiverSession::_forwardCorrection(const QByteArray& data, qint64 recei
     if (_correction) {
         _correction->submit(data, receivedAtMs);
     }
+    // A corrections-only stream never selects a navigation protocol.
+    _confirmPassiveInput();
     // Inspect this session's output even when the user routes another source to the vehicles.
     const auto* fixed = std::get_if<GPSBaseStationConfig::Fixed>(&_connection.config.base.mode);
     if (_retired || role() != RTKSettings::ConfiguredBase || receivedAtMs < _lastFrameMs) {

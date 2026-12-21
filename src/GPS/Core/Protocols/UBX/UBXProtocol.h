@@ -152,7 +152,6 @@ private:
     std::optional<GPSBaseStationConfig::SurveyIn> _readSurveyLimits(GPSCommandChannel& channel);
     bool _continueSurvey(GPSCommandChannel& channel);
     GPSReceiveUpdates _publishSurvey(const NavSvin& svin, GPSDecodeContext& context);
-    bool _identify(GPSCommandChannel& channel);
     bool _setUpPort(GPSCommandChannel& channel, unsigned detectedBaud, unsigned desiredBaud);
     bool _configureDevice(GPSCommandChannel& channel);
     bool _configureJammingDetection(GPSCommandChannel& channel);

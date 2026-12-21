@@ -21,7 +21,12 @@ private slots:
     void _connectedSerialDeviceTakesPersistentName_data();
     void _connectedSerialDeviceTakesPersistentName();
     void _positionReceiverKeepsActiveSerialDevice();
+    void _fixedRatePassiveUsb_data();
+    void _fixedRatePassiveUsb();
 #if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
+    void _baseReceiverFollowsUsbLink_data();
+    void _baseReceiverFollowsUsbLink();
+    void _sharedSerialHistoryFollowsSocket();
     void _positionReceiverFollowsUsbSocket();
 #endif
 #endif

@@ -34,6 +34,9 @@ QString reconnectingMessage(GPSConnectionError error, const QString& detail)
     case GPSConnectionError::OpenFailed:
         return detail.isEmpty() ? GPSReceiver::tr("Failed to open the receiver. Reconnecting automatically.")
                                 : GPSReceiver::tr("Failed to open the receiver: %1. Reconnecting automatically.").arg(detail);
+    case GPSConnectionError::DetectionFailed:
+        return detail.isEmpty() ? GPSReceiver::tr("Receiver detection failed. Reconnecting automatically.")
+                                : GPSReceiver::tr("Receiver detection failed: %1. Reconnecting automatically.").arg(detail);
     case GPSConnectionError::ConfigFailed:
     case GPSConnectionError::ConsentRequired:
         return detail.isEmpty() ? GPSReceiver::tr("Receiver configuration failed. Reconnecting automatically.")
@@ -81,6 +84,9 @@ QString sessionEnded(GPSReceiverSessionOutcome outcome, GPSConnectionError error
                   "Failed to open the receiver. Check the device or network "
                   "address, permissions, and other connections.")
             : GPSReceiver::tr("Failed to open the receiver: %1.").arg(detail);
+    case GPSConnectionError::DetectionFailed:
+        return detail.isEmpty() ? GPSReceiver::tr("Receiver detection failed. Check the receiver type and baud rate.")
+                                : GPSReceiver::tr("Receiver detection failed: %1").arg(detail);
     case GPSConnectionError::ConfigFailed:
     case GPSConnectionError::ConsentRequired:
         return detail.isEmpty() ? GPSReceiver::tr("Receiver configuration failed. Check the receiver type, baud rate, and base mode.")

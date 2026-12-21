@@ -835,9 +835,9 @@ void GPSDriverTest::_automaticDetection_data()
     compact.compactObservations = true;
     QTest::newRow("septentrio-compact-falls-back") << GPSType::septentrio << GPSReceiverConfig{.base = compact} << QString()
                                                    << QStringLiteral("has no compact \\(MSM4\\) RTCM option");
-    QTest::newRow("survey-action-receiver-changed") << GPSType::septentrio << GPSReceiverConfig{.base = survey, .surveyAction = GPSSurveyAction::Replace}
-                                                    << QStringLiteral("Detected Septentrio receiver: The selected survey action requires a compatible u-blox base")
-                                                    << QStringLiteral("requires a compatible u-blox base");
+    QTest::newRow("survey-action-receiver-changed")
+        << GPSType::septentrio << GPSReceiverConfig{.base = survey, .surveyAction = GPSSurveyAction::Replace, .preferred = {GPSType::ublox, 38400}}
+        << QStringLiteral("Detected Septentrio receiver: The selected survey action requires a compatible u-blox base") << QStringLiteral("requires a compatible u-blox base");
     QTest::newRow("septentrio-averaging-unsupported") << GPSType::septentrio << GPSReceiverConfig{.base = averaging}
                                                       << QStringLiteral("Detected Septentrio receiver does not support receiver-managed averaging")
                                                       << QStringLiteral("does not support receiver-managed averaging");
@@ -868,6 +868,7 @@ void GPSDriverTest::_automaticDetection()
     }
     QCOMPARE(driver.configurationError(), error);
     QCOMPARE(reported, QList<GPSType>{detected});
+    QCOMPARE(driver.configuredBaudRate(), error.isEmpty() ? 115200u : 0u);
     if (!error.isEmpty()) {
         // An unsupported request fails before any receiver command.
         QVERIFY(driver.configurationEvidence().empty());
@@ -912,8 +913,26 @@ void GPSDriverTest::_automaticDetectionCancelled()
     QVERIFY(!driver.configure());
     verifyExpectedLogMessage();
     QCOMPARE(driver.configurationError(), QStringLiteral("Receiver detection cancelled"));
+    QVERIFY(driver.configurationFailure() != GPSConnectionError::DetectionFailed);
     QCOMPARE(reported, 0);
     QVERIFY(link.transport.commands().isEmpty());
+}
+
+void GPSDriverTest::_detectionFailure()
+{
+    for (const auto type : {GPSType::automatic, GPSType::passive, GPSType::ublox}) {
+        AutomaticLink link(GPSType::ublox);
+        link.transport.setFixedBaudrate(0);
+        link.transport.setBaudrateHandler([](unsigned) -> std::optional<bool> { return false; });
+        const auto base = type == GPSType::passive ? GPSBaseStationConfig{} : surveyInBase(2, 180s);
+        GPSDriver driver(type, link.transport, {.base = base}, {}, link.clock.source());
+        QCOMPARE(driver.configurationFailure(), GPSConnectionError::None);
+        expectLogMessage("GPS.GPSDriver", QtWarningMsg, QRegularExpression("detection failed|configuration failed"));
+        QVERIFY(!driver.configure());
+        verifyExpectedLogMessage();
+        QCOMPARE(driver.configurationFailure(), GPSConnectionError::DetectionFailed);
+        QVERIFY(link.transport.commands().isEmpty());
+    }
 }
 
 void GPSDriverTest::_detectionSkipsRefusedRate()

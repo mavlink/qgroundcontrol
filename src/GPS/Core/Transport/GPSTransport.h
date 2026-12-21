@@ -108,7 +108,7 @@ public:
     /// network bridge cannot change it. A refused rate leaves the link usable unless fatalError() reports otherwise.
     virtual bool setBaudrate(unsigned baudrate);
 
-    /// Discard bytes buffered at an earlier rate before listening for a passive baud probe.
+    /// Discard bytes buffered at an earlier rate before listening for a receiver.
     /// Transports without a serial input queue have nothing to discard.
     virtual bool discardInput() { return true; }
 

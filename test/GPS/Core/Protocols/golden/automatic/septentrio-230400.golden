@@ -5,6 +5,8 @@ configure configured=1 baud=0->230400 failure=none ready=1 elapsed=23700ms
   baud 115200 configured
   write "UBX-MON-VER" 8 timed-out required
     b5620a0400000e34
+  write "UBX-MON-VER" 8 timed-out required
+    b5620a0400000e34
   write "$PASHQ,PRT" 12 timed-out required
     text "$PASHQ,PRT\r\n"
   write "$PASHQ,PRT" 12 timed-out required
@@ -22,6 +24,8 @@ configure configured=1 baud=0->230400 failure=none ready=1 elapsed=23700ms
   baud 38400 configured
   write "UBX-MON-VER" 8 timed-out required
     b5620a0400000e34
+  write "UBX-MON-VER" 8 timed-out required
+    b5620a0400000e34
   write "$PASHQ,PRT" 12 timed-out required
     text "$PASHQ,PRT\r\n"
   write "$PASHQ,PRT" 12 timed-out required
@@ -31,11 +35,15 @@ configure configured=1 baud=0->230400 failure=none ready=1 elapsed=23700ms
   baud 460800 configured
   write "UBX-MON-VER" 8 timed-out required
     b5620a0400000e34
+  write "UBX-MON-VER" 8 timed-out required
+    b5620a0400000e34
   write "VERSIONA" 10 timed-out required
     text "VERSIONA\r\n"
   write "PQTMVERNO" 15 timed-out required
     text "$PQTMVERNO*58\r\n"
   baud 9600 configured
+  write "UBX-MON-VER" 8 timed-out required
+    b5620a0400000e34
   write "UBX-MON-VER" 8 timed-out required
     b5620a0400000e34
   write "$PASHQ,PRT" 12 timed-out required
