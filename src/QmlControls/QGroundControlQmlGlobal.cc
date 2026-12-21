@@ -150,6 +150,16 @@ void QGroundControlQmlGlobal::startMockLink(const QVariantMap& properties)
 #endif
 }
 
+QStringList QGroundControlQmlGlobal::mockLinkApmFirmwareVersions(int vehicleType) const
+{
+#ifdef QT_DEBUG
+    return MockLink::apmParamSetVersions(static_cast<MAV_TYPE>(vehicleType));
+#else
+    Q_UNUSED(vehicleType);
+    return {};
+#endif
+}
+
 void QGroundControlQmlGlobal::stopOneMockLink(void)
 {
 #ifdef QT_DEBUG

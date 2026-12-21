@@ -9,6 +9,7 @@
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QScopeGuard>
+#include <QtCore/QVersionNumber>
 #include <QtTest/QSignalSpy>
 
 #include "BulkRefreshJob.h"
@@ -889,10 +890,49 @@ void ParameterManagerTest::_rebootRequiredNotice()
     _disconnectMockLink();
 }
 
+void ParameterManagerTest::_offlineEditingParamsAcceptDefaultColumn_data()
+{
+    QTest::addColumn<MAV_TYPE>("vehicleType");
+
+    QTest::newRow("copter") << MAV_TYPE_QUADROTOR;
+    QTest::newRow("plane") << MAV_TYPE_FIXED_WING;
+    QTest::newRow("rover") << MAV_TYPE_GROUND_ROVER;
+    QTest::newRow("sub") << MAV_TYPE_SUBMARINE;
+}
+
+void ParameterManagerTest::_offlineEditingParamsAcceptDefaultColumn()
+{
+    QFETCH(MAV_TYPE, vehicleType);
+
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot support not registered in this build");
+    }
+
+    // The ArduPilot offline editing parameter files have a sixth column, the firmware default. A line the loader
+    // rejects logs a warning, which fails the test, and leaves the default component id unset.
+    Vehicle vehicle(MAV_AUTOPILOT_ARDUPILOTMEGA, vehicleType);
+    QVERIFY(vehicle.parameterManager()->parametersReady());
+    QCOMPARE(vehicle.defaultComponentId(), static_cast<int>(MAV_COMP_ID_AUTOPILOT1));
+}
+
+void ParameterManagerTest::_FTPnoFailure_data()
+{
+    QTest::addColumn<QVersionNumber>("firmwareVersion");
+    QTest::addColumn<QString>("versionParam");
+    QTest::addColumn<QString>("otherVersionParam");
+
+    QTest::newRow("newest") << QVersionNumber() << QStringLiteral("ARMING_SKIPCHK") << QStringLiteral("ARMING_CHECK");
+    QTest::newRow("oldest supported") << QVersionNumber(4, 5, 0) << QStringLiteral("ARMING_CHECK") << QStringLiteral("ARMING_SKIPCHK");
+}
+
 void ParameterManagerTest::_FTPnoFailure()
 {
-    // Test APM FTP-based parameter download (param.pck).
+    // Test APM FTP-based parameter download (param.pck) of the parameter set for the firmware version.
     // FailParamNoResponseToRequestList forces the FTP path by blocking PARAM_REQUEST_LIST.
+    QFETCH(QVersionNumber, firmwareVersion);
+    QFETCH(QString, versionParam);
+    QFETCH(QString, otherVersionParam);
+
     QVERIFY2(!_mockLink, "MockLink already connected");
 
     MultiVehicleManager* vehicleMgr = MultiVehicleManager::instance();
@@ -900,7 +940,12 @@ void ParameterManagerTest::_FTPnoFailure()
 
     QSignalSpy spyVehicle(vehicleMgr, &MultiVehicleManager::activeVehicleAvailableChanged);
     QSignalSpy spyParamsReady(vehicleMgr, &MultiVehicleManager::parameterReadyVehicleAvailableChanged);
-    _mockLink = MockLink::startAPMArduPlaneMockLink(MockConfiguration::OptionNone, MockConfiguration::FailParamNoResponseToRequestList);
+    auto* mockConfig = new MockConfiguration(QStringLiteral("ArduPlane MockLink"));
+    mockConfig->setFirmwareType(MAV_AUTOPILOT_ARDUPILOTMEGA);
+    mockConfig->setVehicleType(MAV_TYPE_FIXED_WING);
+    mockConfig->setFailureMode(MockConfiguration::FailParamNoResponseToRequestList);
+    mockConfig->setFirmwareVersion(firmwareVersion);
+    _mockLink = MockLink::startMockLink(mockConfig);
     QTRY_VERIFY_WITH_TIMEOUT(!spyVehicle.isEmpty(), TestTimeout::mediumMs());
     QCOMPARE(spyVehicle.count(), 1);
     QCOMPARE(spyVehicle.first().at(0).toBool(), true);
@@ -919,6 +964,12 @@ void ParameterManagerTest::_FTPnoFailure()
     ParameterManager* paramManager = vehicle->parameterManager();
     QVERIFY(paramManager);
     QVERIFY(paramManager->parametersReady());
+
+    // Raw names, which the firmware plugin's parameter name remapping does not apply to
+    const QStringList names = paramManager->parameterNames(MAV_COMP_ID_AUTOPILOT1);
+    QVERIFY(names.contains(versionParam));
+    QVERIFY(!names.contains(otherVersionParam));
+
     QVERIFY(paramManager->parameterExists(MAV_COMP_ID_AUTOPILOT1, QStringLiteral("BATT_LOW_VOLT")));
     QVERIFY(paramManager->parameterExists(MAV_COMP_ID_AUTOPILOT1, QStringLiteral("RC1_MIN")));
     QVERIFY(paramManager->parameterExists(MAV_COMP_ID_AUTOPILOT1, QStringLiteral("BATT2_MONITOR")));
@@ -929,7 +980,12 @@ void ParameterManagerTest::_FTPnoFailure()
 
     QCOMPARE(battLowVoltFact->rawValue().toFloat(), 0.0f);
     QCOMPARE(rc1MinFact->rawValue().toInt(), 1000);
-    QCOMPARE(batt2MonFact->rawValue().toInt(), 4);
+    QCOMPARE(batt2MonFact->rawValue().toInt(), 0);
+    QCOMPARE(paramManager->getParameter(MAV_COMP_ID_AUTOPILOT1, QStringLiteral("BARO_EXT_BUS"))->rawValue().toInt(), -1);
+
+    QVERIFY(rc1MinFact->defaultValueAvailable());
+    QVERIFY(rc1MinFact->valueEqualsDefault());
+    QVERIFY(!paramManager->getParameter(MAV_COMP_ID_AUTOPILOT1, QStringLiteral("RELAY1_FUNCTION"))->valueEqualsDefault());
 }
 
 void ParameterManagerTest::_FTPRequestsHeartbeatComponentParams_data()
@@ -1001,6 +1057,43 @@ void ParameterManagerTest::_FTPChangeParam()
     fact->setRawValue(QVariant(testValue));
     QVERIFY_SIGNAL_WAIT(spyValueChanged, TestTimeout::mediumMs());
     QCOMPARE(fact->rawValue().toFloat(), testValue);
+}
+
+void ParameterManagerTest::_apmResetToDefaultsRestoresFirmwareDefaults()
+{
+    QVERIFY2(!_mockLink, "MockLink already connected");
+
+    MultiVehicleManager* vehicleMgr = MultiVehicleManager::instance();
+    QVERIFY(vehicleMgr);
+
+    QSignalSpy spyParamsReady(vehicleMgr, &MultiVehicleManager::parameterReadyVehicleAvailableChanged);
+    _mockLink = MockLink::startAPMArduPlaneMockLink();
+    QTRY_VERIFY_WITH_TIMEOUT(!spyParamsReady.isEmpty(), TestTimeout::longMs());
+    QCOMPARE(spyParamsReady.takeFirst().at(0).toBool(), true);
+
+    Vehicle* vehicle = vehicleMgr->activeVehicle();
+    QVERIFY(vehicle);
+    ParameterManager* paramManager = vehicle->parameterManager();
+    QVERIFY(paramManager);
+
+    Fact* battLowVoltFact = paramManager->getParameter(MAV_COMP_ID_AUTOPILOT1, QStringLiteral("BATT_LOW_VOLT"));
+    QSignalSpy spyValueChanged(battLowVoltFact, &Fact::vehicleUpdated);
+    battLowVoltFact->setRawValue(QVariant(10.5f));
+    QVERIFY_SIGNAL_WAIT(spyValueChanged, TestTimeout::mediumMs());
+
+    // RELAY1_FUNCTION is 1 in the parameter set, and 0 is its firmware default
+    QCOMPARE(_mockLink->paramValue(MAV_COMP_ID_AUTOPILOT1, QStringLiteral("RELAY1_FUNCTION")).toInt(), 1);
+    const int compassDevId = _mockLink->paramValue(MAV_COMP_ID_AUTOPILOT1, QStringLiteral("COMPASS_DEV_ID")).toInt();
+    QVERIFY(compassDevId != 0);
+
+    paramManager->resetAllParametersToDefaults();
+
+    QTRY_COMPARE_WITH_TIMEOUT(_mockLink->paramValue(MAV_COMP_ID_AUTOPILOT1, QStringLiteral("RELAY1_FUNCTION")).toInt(), 0, TestTimeout::mediumMs());
+    QCOMPARE(_mockLink->paramValue(MAV_COMP_ID_AUTOPILOT1, QStringLiteral("BATT_LOW_VOLT")).toFloat(), 0.0f);
+    // Calibration resets to uncalibrated, though the SITL parameter sets' defaults are calibrated
+    QCOMPARE(_mockLink->paramValue(MAV_COMP_ID_AUTOPILOT1, QStringLiteral("INS_ACCOFFS_X")).toFloat(), 0.0f);
+    // A vehicle detects its sensors again at boot, so their ids survive the reset
+    QCOMPARE(_mockLink->paramValue(MAV_COMP_ID_AUTOPILOT1, QStringLiteral("COMPASS_DEV_ID")).toInt(), compassDevId);
 }
 
 UT_REGISTER_TEST(ParameterManagerTest, TestLabel::Integration, TestLabel::Vehicle, TestLabel::Serial)

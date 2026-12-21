@@ -27,7 +27,6 @@ Item {
     }
 
     Component.onCompleted: {
-        console.log(getImage())
         subImage.source = getImage()
     }
 

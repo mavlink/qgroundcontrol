@@ -39,8 +39,12 @@ private slots:
     void _paramReadParamError();
     void _rebootRequiredNotice_data();
     void _rebootRequiredNotice();
+    void _offlineEditingParamsAcceptDefaultColumn_data();
+    void _offlineEditingParamsAcceptDefaultColumn();
+    void _FTPnoFailure_data();
     void _FTPnoFailure();
     void _FTPChangeParam();
+    void _apmResetToDefaultsRestoresFirmwareDefaults();
     void _FTPRequestsHeartbeatComponentParams_data();
     void _FTPRequestsHeartbeatComponentParams();
     void _bulkRefreshExactNamesAllSucceed();

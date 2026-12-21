@@ -355,6 +355,13 @@ public:
     /// immediately when connected
     void setPrearmCheck(bool enabled, bool passed);
 
+    /// Parameter file loaded for an ArduPilot vehicle: the newest SITL parameter set no newer than @p firmwareVersion,
+    /// else the oldest. A null or 0.0.0 version gives the newest set.
+    static QString apmParamFile(MAV_TYPE vehicleType, const QVersionNumber& firmwareVersion);
+
+    /// ArduPilot releases with a parameter set for the vehicle type, newest first
+    static QStringList apmParamSetVersions(MAV_TYPE vehicleType);
+
     static MockLink* startPX4MockLink(MockConfiguration::Options options = MockConfiguration::OptionNone,
                                       MockConfiguration::FailureMode_t failureMode = MockConfiguration::FailNone,
                                       MockConfiguration::VideoStreamType videoStreamType = MockConfiguration::VideoStreamNone);
@@ -732,6 +739,7 @@ private:
     QMap<uint32_t, mavlink_message_t> _lastReceivedMavlinkMessageMap;
     QMap<int, QMap<QString, QVariant>> _mapParamName2Value;
     QMap<int, QMap<QString, MAV_PARAM_TYPE>> _mapParamName2MavParamType;
+    QMap<int, QMap<QString, QVariant>> _mapParamName2Default;  ///< Firmware defaults, for parameter sets that have them
     /// PX4 only streams parameters a module has looked up. These autopilot int32 parameters exist on the vehicle
     /// but are left out of the parameter list, while reads and writes by name are still answered.
     QMap<QString, int32_t> _px4UnusedParams;

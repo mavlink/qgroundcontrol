@@ -56,7 +56,7 @@ public:
         Q_UNUSED(vehicle);
         return QStringLiteral("LAND_DISARMDELAY");
     }
-    QVersionNumber minimumSupportedVersion() const override { return QVersionNumber(4, 2, 0); }
+    QVersionNumber minimumSupportedVersion() const override { return QVersionNumber(4, 5, 0); }
     int remapParamNameHigestMinorVersionNumber(int majorVersionNumber) const override;
     const FirmwarePlugin::remapParamNameMajorVersionMap_t& paramNameRemapMajorVersionMap() const override { return _remapParamName; }
     QString pauseFlightMode() const override;
