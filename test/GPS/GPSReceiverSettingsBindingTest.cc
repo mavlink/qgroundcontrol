@@ -7,6 +7,8 @@
 #include <QtCore/QFile>
 #include <QtCore/QMetaProperty>
 #include <QtCore/QRegularExpression>
+#include <QtCore/QScopeGuard>
+#include <QtCore/QSettings>
 #include <QtCore/QTemporaryDir>
 #include <QtTest/QSignalSpy>
 
@@ -25,6 +27,8 @@
 #include "NTRIPManager.h"
 #include "NTRIPSettings.h"
 #include "PositionReceiverSettings.h"
+#include "Protocols/Support/ProtocolTestPackets.h"
+#include "QGCFileHelper.h"
 #include "RTKSettings.h"
 #include "Receiver/Support/GPSReceiverTestSupport.h"
 #include "SettingsManager.h"
@@ -367,6 +371,50 @@ void GPSReceiverSettingsBindingTest::_positionReceiverKeepsActiveSerialDevice()
     QCOMPARE(receiver.activeEndpoint(), second);
 }
 
+void GPSReceiverSettingsBindingTest::_fixedRatePassiveUsb_data()
+{
+    QTest::addColumn<bool>("correctionsOnly");
+    QTest::newRow("nmea") << false;
+    QTest::newRow("rtcm-without-forwarding") << true;
+}
+
+void GPSReceiverSettingsBindingTest::_fixedRatePassiveUsb()
+{
+    QFETCH(bool, correctionsOnly);
+    const auto device = QStringLiteral("/test/tty-passive");
+    const auto alias = QStringLiteral("usb:1546:01a9:passive");
+    PositionReceiverSettings settings;
+    TestFixtures::SettingsFixture fixture;
+    fixture.setFactValue(settings.enabled(), true);
+    fixture.setFactValue(settings.connectionType(), RTKSettings::Serial);
+    fixture.setFactValue(settings.serialDevice(), device);
+    fixture.setFactValue(settings.serialBaudRate(), 38400);
+    TestSerialPorts ports({usbPort(device, alias)});
+    ScriptedGPSReceiver harness(nullptr, {.positionOnly = true, .serialPorts = &ports.manager});
+    GPSReceiver& receiver = harness.receiver;
+    GPSSettingsBindings::bindPositionReceiver(&settings, &receiver);
+    QSignalSpy renamed(&receiver, &GPSReceiver::serialDeviceRenamed);
+    receiver.tick();
+    auto* worker = harness.workers.current();
+    QVERIFY(worker);
+    worker->ready({}, 38400);
+    worker->input(GPSInputProblem::NotGNSS);
+    ports.manager.rescan();
+    QCOMPARE(settings.serialDevice()->rawValue().toString(), device);
+    QCOMPARE(renamed.count(), 0);
+
+    if (correctionsOnly) {
+        worker->rtcm(rtcmStation1005());
+    } else {
+        worker->detected(GPSType::passive);
+    }
+    QCOMPARE(settings.serialDevice()->rawValue().toString(), alias);
+    worker->rtcm(rtcmStation1005());
+    ports.manager.rescan();
+    QCOMPARE(renamed.count(), 1);
+    QCOMPARE(harness.workers.count(), 1);
+}
+
 #if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
 namespace {
 
@@ -403,6 +451,7 @@ void GPSReceiverSettingsBindingTest::_baseReceiverFollowsUsbLink()
     const auto byPath = directory.filePath(QStringLiteral("by-path"));
     const auto device = byId + QStringLiteral("/receiver");
     const auto socket = byPath + QStringLiteral("/socket");
+    const auto cleanup = qScopeGuard([&device] { QSettings().remove(QStringLiteral("GPS/SharedUsb/") + QGCFileHelper::computeHash(device.toUtf8())); });
     QVERIFY(QDir().mkdir(byId));
     QVERIFY(QDir().mkdir(byPath));
     QVERIFY(QFile(first).open(QIODevice::WriteOnly));
@@ -424,14 +473,14 @@ void GPSReceiverSettingsBindingTest::_baseReceiverFollowsUsbLink()
     TestSerialPorts ports({port, rtkPort(second)});
     ScriptedGPSReceiver harness(nullptr, {.serialPorts = &ports.manager});
     GPSReceiver& receiver = harness.receiver;
+    receiver._usbLinkDirectory = directory.path();
     GPSSettingsBindings::bindReceiver(&settings, &receiver);
     receiver.tick();
     QCOMPARE(receiver.activeEndpoint(), first);
-    receiver._usePersistentSerialDevice(byPath, byId);
+    ports.manager.rescan();
     QCOMPARE(settings.serialDevice()->rawValue().toString(), first);
     harness.workers.current()->detected(GPSType::ublox);
     harness.workers.current()->ready();
-    receiver._usePersistentSerialDevice(byPath, byId);
     const auto link = unique ? device : socket;
     QCOMPARE(settings.serialDevice()->rawValue().toString(), link);
 
@@ -465,13 +514,82 @@ void GPSReceiverSettingsBindingTest::_baseReceiverFollowsUsbLink()
         ports.plug({moved});
         receiver.tick();
         QVERIFY(!receiver.hasReceiver());
+
+        // A fresh receiver and port inventory only see the remaining twin.
+        TestSerialPorts afterRestart({moved});
+        ScriptedGPSReceiver restarted(nullptr, {.serialPorts = &afterRestart.manager});
+        restarted.receiver._usbLinkDirectory = directory.path();
+        restarted.receiver.setConfiguration(receiver.configuration());
+        restarted.receiver.tick();
+        QCOMPARE(restarted.workers.count(), 0);
+        QVERIFY(restarted.receiver.errorMessage().contains(QStringLiteral("serial number is shared")));
+        QVERIFY(!restarted.receiver.connectReceiver());
+        QCOMPARE(restarted.receiver.serialPortEntries().at(0).value, second);
     }
     if (scenario != UsbLinkCase::Unique && scenario != UsbLinkCase::Socket) {
         QVERIFY(!receiver.hasReceiver());
+        QVERIFY(QFile::remove(socket));
+        QVERIFY(QFile::link(second, socket));
         settings.serialDevice()->setRawValue(second);
         QVERIFY(receiver.connectReceiver());
+        harness.workers.current()->detected(GPSType::ublox);
+        harness.workers.current()->ready();
+        QCOMPARE(settings.serialDevice()->rawValue().toString(), socket);
     }
     QCOMPARE(receiver.activeEndpoint(), second);
+}
+
+void GPSReceiverSettingsBindingTest::_sharedSerialHistoryFollowsSocket()
+{
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    QVERIFY(QDir(directory.path()).mkdir(QStringLiteral("by-path")));
+    const auto first = directory.filePath(QStringLiteral("ttyACM0"));
+    const auto second = directory.filePath(QStringLiteral("ttyACM1"));
+    const auto left = directory.filePath(QStringLiteral("by-path/left"));
+    const auto right = directory.filePath(QStringLiteral("by-path/right"));
+    QVERIFY(QFile(first).open(QIODevice::WriteOnly));
+    QVERIFY(QFile(second).open(QIODevice::WriteOnly));
+    QVERIFY(QFile::link(first, left));
+    QVERIFY(QFile::link(second, right));
+    auto a = rtkPort(first);
+    auto b = rtkPort(second);
+    a.physicalDeviceId = b.physicalDeviceId = QStringLiteral("1:2:shared");
+    TestSerialPorts ports({a, b});
+    ports.manager.rescan();
+    ScriptedGPSReceiver harness(nullptr, {.serialPorts = &ports.manager});
+    GPSReceiver& receiver = harness.receiver;
+    receiver._usbLinkDirectory = directory.path();
+    const auto leftKey = receiver._detectionKey(true, {}, first);
+    const auto rightKey = receiver._detectionKey(true, {}, second);
+    const auto cleanup = qScopeGuard([&] {
+        QSettings().remove(leftKey);
+        QSettings().remove(rightKey);
+    });
+    QVERIFY(leftKey != rightKey);
+    const auto connectAt = [&](const QString& device, unsigned baud) {
+        receiver.setConfiguration(serialConfiguration(kPassiveManufacturer, device, 0));
+        QVERIFY(receiver.connectReceiver());
+        harness.workers.current()->ready({}, baud);
+        receiver.disconnectReceiver();
+        harness.workers.finishRetired();
+    };
+    connectAt(first, 38400);
+    connectAt(second, 9600);
+    QVERIFY(QFile::remove(left));
+    QVERIFY(QFile::remove(right));
+    QVERIFY(QFile::link(second, left));
+    QVERIFY(QFile::link(first, right));
+    ports.manager.rescan();
+    receiver.setConfiguration(serialConfiguration(kPassiveManufacturer, left, 0));
+    QVERIFY(receiver.connectReceiver());
+    QCOMPARE(receiver.activeEndpoint(), second);
+    QCOMPARE(harness.workers.current()->capturedConfig().preferred.baud, 38400U);
+    receiver.disconnectReceiver();
+    harness.workers.finishRetired();
+    receiver.setConfiguration(serialConfiguration(kPassiveManufacturer, first, 0));
+    QVERIFY(receiver.connectReceiver());
+    QCOMPARE(harness.workers.current()->capturedConfig().preferred.baud, 9600U);
 }
 
 void GPSReceiverSettingsBindingTest::_positionReceiverFollowsUsbSocket()
@@ -480,7 +598,8 @@ void GPSReceiverSettingsBindingTest::_positionReceiverFollowsUsbSocket()
     QVERIFY(directory.isValid());
     const auto first = directory.filePath(QStringLiteral("ttyACM0"));
     const auto second = directory.filePath(QStringLiteral("ttyACM1"));
-    const auto socket = directory.filePath(QStringLiteral("usb-position"));
+    QVERIFY(QDir(directory.path()).mkdir(QStringLiteral("by-path")));
+    const auto socket = directory.filePath(QStringLiteral("by-path/usb-position"));
     QVERIFY(QFile(first).open(QIODevice::WriteOnly));
     QVERIFY(QFile(second).open(QIODevice::WriteOnly));
     QVERIFY(QFile::link(first, socket));
@@ -493,11 +612,11 @@ void GPSReceiverSettingsBindingTest::_positionReceiverFollowsUsbSocket()
     TestSerialPorts ports({rtkPort(first), rtkPort(second)});
     ScriptedGPSReceiver harness(nullptr, {.positionOnly = true, .serialPorts = &ports.manager});
     GPSReceiver& receiver = harness.receiver;
+    receiver._usbLinkDirectory = directory.path();
     GPSSettingsBindings::bindPositionReceiver(&settings, &receiver);
     receiver.tick();
     QCOMPARE(receiver.activeEndpoint(), first);
     harness.workers.current()->ready();
-    receiver._usePersistentSerialDevice(directory.path());
     QCOMPARE(settings.serialDevice()->rawValue().toString(), socket);
 
     // Both tty names are still listed when the next scan runs, but they now belong to opposite receivers.

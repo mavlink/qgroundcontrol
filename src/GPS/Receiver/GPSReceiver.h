@@ -307,7 +307,8 @@ private:
     QString _serialLocation(const QString& device) const;
     /// Asks the settings to save the port by its persistent name, if the receiver is connected on the saved device
     /// and that names the port by another.
-    void _usePersistentSerialDevice(const QString& usbPathDirectory = QStringLiteral("/dev/serial/by-path"), const QString& usbIdDirectory = QStringLiteral("/dev/serial/by-id"));
+    void _usePersistentSerialDevice();
+    QString _persistentSerialDevice(const QString& device) const;
     void _scanSerialPorts();
     QString _serialIdentity(const QString& location) const;
     bool _ambiguousUsbLink(const QString& device) const;
@@ -366,6 +367,7 @@ private:
     QList<GPSSerialPortEntry> _serialPortEntries;
 #ifndef QGC_NO_SERIAL_LINK
     const QPointer<SerialPortManager> _serialPorts;
+    QString _usbLinkDirectory = QStringLiteral("/dev/serial");
     /// The device that was opened, retained while the operator reviews a survey.
     QString _surveyDeviceId;
     /// The claims this receiver made, by system location, which never mark their port as in use, even while a

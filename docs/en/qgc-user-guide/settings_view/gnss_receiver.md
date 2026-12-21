@@ -55,7 +55,9 @@ The settings are:
     On Linux, after connecting to a selected port, QGC saves a persistent USB link when available so it can follow a change in port number.
     It prefers a link tied to a unique serial number. Otherwise it follows the USB socket, so keep the receiver plugged into the same socket.
     For devices without serial numbers, the USB socket label (for example, _USB 3-9.3_) helps distinguish identical receivers.
-    If another device starts sharing the saved serial number, automatic reconnection pauses. Select the receiver's port and choose **Connect**.
+    If two devices share a saved serial number, QGC stops using that USB link, even after a restart.
+    Select the receiver's port and choose **Connect**. When a USB socket link is available, QGC uses it for reconnection and keeps a separate detection history for each socket.
+    With a fixed baud rate in _Passive_ mode, QGC waits for a recognized NMEA, UBX, SBF, or RTCM frame before saving a persistent USB link.
     For a configured base with **Connect automatically** on, _Any RTK receiver on USB_ connects to the first receiver whose USB adapter is a known RTK receiver.
     On Android, where you allow each USB device separately, it passes over a receiver that you have not allowed while you have allowed another.
   - Set **Baud rate** to _Auto_ to probe a configured base or listen for data from a passive receiver.
