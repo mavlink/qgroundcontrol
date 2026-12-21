@@ -207,6 +207,12 @@ QGCGroupBox {
             enabled: !ecef.pending
             note: fact.shortDescription
         }
+        GPSBasePositionPreview {
+            objectName: "rtkAntennaAltitude"
+            site: root.settings.fixedBasePosition
+            showCoordinates: false
+            visible: !ecef.pending && (site.antennaHeight > 0 || warning)
+        }
         GPSFactTextField {
             fact: root.settings.fixedBasePositionAccuracy
             shown: root.presentation.fixedBaseAccuracy

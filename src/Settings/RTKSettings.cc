@@ -124,8 +124,7 @@ bool validBasePosition(const RTKBaseSite& site)
     if (std::abs(site.altitude) > (std::numeric_limits<float>::max)() || site.accuracy < 0. || site.accuracy > (std::numeric_limits<float>::max)()) {
         return false;
     }
-    const GPSBaseStationConfig::Fixed fixed{
-        .position = {site.latitude, site.longitude, static_cast<float>(site.altitude) + site.antennaHeight}, .accuracyMeters = static_cast<float>(site.accuracy)};
+    const GPSBaseStationConfig::Fixed fixed{.position = {site.latitude, site.longitude, site.antennaAltitude()}, .accuracyMeters = static_cast<float>(site.accuracy)};
     return gpsValidateBaseStationConfig({.mode = fixed}) == GPSReceiverConfigError::None;
 }
 
@@ -230,12 +229,7 @@ bool RTKSettings::saveBaseSite(RTKBaseSite site)
 
 RTKBaseSite RTKSettings::fixedBasePosition()
 {
-    return {.name = {},
-            .latitude = fixedBasePositionLatitude()->rawValue().toDouble(),
-            .longitude = fixedBasePositionLongitude()->rawValue().toDouble(),
-            .altitude = fixedBasePositionAltitude()->rawValue().toDouble(),
-            .accuracy = fixedBasePositionAccuracy()->rawValue().toDouble(),
-            .antennaHeight = fixedBaseAntennaHeight()->rawValue().toDouble()};
+    return readFixedBasePosition([](Fact* fact) { return fact->rawValue(); });
 }
 
 bool RTKSettings::saveFixedBasePositionAsSite(const QString& siteName)

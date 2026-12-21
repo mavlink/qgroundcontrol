@@ -16,6 +16,9 @@ private slots:
     void _baseSiteSelectionOnOpen();
     void _baseSiteSelectionAcrossPanels();
     void _fixedBaseEcef();
+    void _typingEcef();
+    void _ecefPreview_data();
+    void _ecefPreview();
     void _baseSitePreviewAndReplacement();
     void _cancelSiteConfirmation_data();
     void _cancelSiteConfirmation();

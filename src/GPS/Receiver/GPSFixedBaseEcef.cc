@@ -3,7 +3,6 @@
 #include <QtCore/QScopedValueRollback>
 
 #include "GPSProtocolMath.h"
-#include "RTKSettings.h"
 
 GPSFixedBaseEcef::GPSFixedBaseEcef(QObject* parent)
     : QObject(parent)
@@ -19,7 +18,7 @@ GPSFixedBaseEcef::GPSFixedBaseEcef(QObject* parent)
         fact.setMetaData(metaData);
         (void) connect(&fact, &Fact::rawValueChanged, this, [this]() {
             if (!_updating) {
-                _setDirty(true);
+                _updatePreview(true);
             }
         });
     };
@@ -55,26 +54,18 @@ void GPSFixedBaseEcef::reset()
     _xFact.setRawValue(ecef.x);
     _yFact.setRawValue(ecef.y);
     _zFact.setRawValue(ecef.z);
-    _setDirty(false);
+    _updatePreview(false);
+    emit axesReset();
 }
 
 bool GPSFixedBaseEcef::apply()
 {
-    if (!_settings || _updating || !_dirty) {
+    if (!_settings || _updating || !_preview) {
         return false;
     }
-    const GPSProtocolMath::Ecef ecef{_xFact.rawValue().toDouble(), _yFact.rawValue().toDouble(), _zFact.rawValue().toDouble()};
-    if (!GPSProtocolMath::nearEarthSurface(ecef)) {
-        return false;
-    }
-    const auto position = GPSProtocolMath::fromEcef(ecef);
-    auto site = _settings->fixedBasePosition();
-    site.latitude = position.latitudeDegrees;
-    site.longitude = position.longitudeDegrees;
-    site.altitude = position.altitudeMeters;
     {
         const QScopedValueRollback updating(_updating, true);
-        if (!_settings->setFixedBasePosition(site)) {
+        if (!_settings->setFixedBasePosition(*_preview)) {
             return false;
         }
     }
@@ -82,8 +73,21 @@ bool GPSFixedBaseEcef::apply()
     return true;
 }
 
-void GPSFixedBaseEcef::_setDirty(bool dirty)
+void GPSFixedBaseEcef::_updatePreview(bool dirty)
 {
+    std::optional<RTKBaseSite> next;
+    const GPSProtocolMath::Ecef ecef{_xFact.rawValue().toDouble(), _yFact.rawValue().toDouble(), _zFact.rawValue().toDouble()};
+    if (dirty && _settings && GPSProtocolMath::nearEarthSurface(ecef)) {
+        const auto position = GPSProtocolMath::fromEcef(ecef);
+        next = _settings->fixedBasePosition();
+        next->latitude = position.latitudeDegrees;
+        next->longitude = position.longitudeDegrees;
+        next->altitude = static_cast<float>(position.altitudeMeters);
+    }
+    if (_preview != next) {
+        _preview = next;
+        emit previewChanged();
+    }
     if (_dirty != dirty) {
         _dirty = dirty;
         emit dirtyChanged();

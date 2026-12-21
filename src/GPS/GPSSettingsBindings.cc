@@ -83,11 +83,7 @@ GPSBaseStationConfig baseStationFromSettings(RTKSettings* settings, FactReader& 
 {
     using Mode = BaseModeDefinition::Mode;
     const auto mode = static_cast<Mode>(read(settings->useFixedBasePosition()).toInt());
-    const GPSBaseStationConfig::Fixed fixed{
-        .position = {.latitudeDegrees = read(settings->fixedBasePositionLatitude()).toDouble(),
-                     .longitudeDegrees = read(settings->fixedBasePositionLongitude()).toDouble(),
-                     .altitudeMeters = read(settings->fixedBasePositionAltitude()).toDouble() + read(settings->fixedBaseAntennaHeight()).toDouble()},
-        .accuracyMeters = read(settings->fixedBasePositionAccuracy()).toFloat()};
+    const auto site = settings->readFixedBasePosition(read);
     const GPSBaseStationConfig::SurveyIn surveyIn{
         .accuracyMeters = read(settings->surveyInAccuracyLimit()).toDouble(), .duration = std::chrono::seconds(read(settings->surveyInMinObservationDuration()).value<int64_t>())};
     const GPSBaseStationConfig::ReceiverAveraging averaging{.maximumDuration = std::chrono::seconds(read(settings->receiverAveragingDuration()).value<uint32_t>())};
@@ -97,7 +93,7 @@ GPSBaseStationConfig baseStationFromSettings(RTKSettings* settings, FactReader& 
         .compactObservations = read(settings->compactRtcmCorrections()).toBool(), .correctionConstellations = constellations & GPS_ALL_CORRECTION_CONSTELLATIONS};
     switch (mode) {
     case Mode::BaseFixed:
-        base.mode = fixed;
+        base.mode = GPSBaseStationConfig::Fixed{.position = {site.latitude, site.longitude, site.antennaAltitude()}, .accuracyMeters = static_cast<float>(site.accuracy)};
         break;
     case Mode::BaseReceiverAveraging:
         base.mode = averaging;

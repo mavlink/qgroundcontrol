@@ -94,6 +94,16 @@ public:
         return QTest::qWaitForWindowExposed(&_window, TestTimeout::mediumMs());
     }
 
+    /// Keyboard and focus tests also need the exposed window to accept input.
+    [[nodiscard]] bool showActive(QQuickItem* item)
+    {
+        if (!item || !show(item)) {
+            return false;
+        }
+        _window.requestActivate();
+        return QTest::qWaitForWindowActive(&_window, TestTimeout::mediumMs());
+    }
+
 private:
     QQuickWindow _window;
 };

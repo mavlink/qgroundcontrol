@@ -41,6 +41,7 @@ struct RTKBaseSite
     Q_PROPERTY(double altitude MEMBER altitude FINAL)
     Q_PROPERTY(double accuracy MEMBER accuracy FINAL)
     Q_PROPERTY(double antennaHeight MEMBER antennaHeight FINAL)
+    Q_PROPERTY(double antennaAltitude READ antennaAltitude FINAL)
     // clang-format on
 
 public:
@@ -50,6 +51,9 @@ public:
     double altitude = 0.;
     double accuracy = 0.;
     double antennaHeight = 0.;
+
+    /// Ellipsoid height sent to the receiver after the altitude Fact's float conversion.
+    double antennaAltitude() const { return static_cast<float>(altitude) + antennaHeight; }
 
     bool operator==(const RTKBaseSite&) const = default;
     Q_INVOKABLE bool matchesPosition(const RTKBaseSite& other) const;
@@ -105,6 +109,18 @@ public:
 
     QStringList baseSiteNames() const;
     RTKBaseSite fixedBasePosition();
+
+    /// Let the receiver binding watch exactly the Facts that make up a site.
+    template <typename Reader>
+    RTKBaseSite readFixedBasePosition(Reader&& read)
+    {
+        return {.name = {},
+                .latitude = read(fixedBasePositionLatitude()).toDouble(),
+                .longitude = read(fixedBasePositionLongitude()).toDouble(),
+                .altitude = read(fixedBasePositionAltitude()).toDouble(),
+                .accuracy = read(fixedBasePositionAccuracy()).toDouble(),
+                .antennaHeight = read(fixedBaseAntennaHeight()).toDouble()};
+    }
 
     /// Apply the position to the next connection and optionally keep a named copy.
     bool setFixedBasePosition(RTKBaseSite site);

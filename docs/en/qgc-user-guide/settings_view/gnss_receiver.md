@@ -59,16 +59,21 @@ The settings are:
   - **Fixed position:** The base starts from a known position: **Base Position Latitude**, **Base Position Longitude**, **Base Position Alt (WGS84)** and, for u-blox, **Base Position Accuracy**.
     - By default, enter WGS84 latitude, longitude, and ellipsoid height.
       To use Earth-centered, Earth-fixed (ECEF) coordinates, change **Base position format** and enter X, Y, and Z in meters.
-      Select **Apply** to convert all three ECEF coordinates together. **Reset** discards pending edits. Changing the format keeps the last applied position.
+      Review the converted latitude, longitude, and WGS84 ellipsoid height before selecting **Apply**.
+      **Apply** becomes available once all three coordinates specify a point near the Earth's surface.
+      **Reset** discards pending edits. Changing the format keeps the last applied position.
     - If the coordinates refer to a survey mark, set the antenna height to the vertical distance from the mark to the antenna reference point.
-      QGroundControl adds it to the ellipsoid height when configuring the receiver.
-      Leave this at zero if your coordinates already refer to the antenna.
+      Leave the antenna height at zero if your coordinates already refer to the antenna.
+      When you enter an offset, check **Antenna ellipsoid height (WGS84)** to see the height QGroundControl will send to the receiver.
+      If the mark is below −1,000 m or the antenna exceeds 10,000 m, a warning asks you to check the coordinates and units. You can still apply the position.
   - **Receiver-managed averaging:** The receiver averages its position for up to **Maximum averaging time**, without an accuracy guarantee (Unicore).
 - **Constellations in corrections** controls which satellite observations a configured base sends to rovers.
   GPS stays enabled. On supported receivers, you can turn off GLONASS, Galileo, and BeiDou. The MB-Two also lets you turn off QZSS.
   Turning off GLONASS also disables its bias message when present.
   Fewer observations reduce bandwidth and may limit the satellites a rover can use for RTK. The base keeps tracking the same satellites.
   All options start enabled. Receivers without individual controls use their standard set, including when detected automatically.
+  **GNSS Receiver Status** warns if the local base keeps sending observations for a constellation you turned off.
+  The warning clears after five seconds without those observations. Forwarding continues.
 - **Compact RTCM corrections (MSM4)** (u-blox): Sends MSM4 instead of MSM7 observations, about a third less correction bandwidth for slow telemetry links.
 - **Allow flash save and restart** (Quectel): For the next connection only, lets QGroundControl save base settings to the receiver's flash and restart it.
 - **Connect automatically:** On by default. QGroundControl connects the saved receiver when it starts, reconnects it with increasing delays when the connection is lost, and reconnects a serial receiver as soon as it is plugged back in.
@@ -166,6 +171,7 @@ Verify the selected site, coordinate signs, and WGS84 ellipsoid height before re
 The check can catch a wrong site or a typing mistake. A nearby fix does not establish survey accuracy.
 
 QGroundControl also compares the antenna position configured for this connection with the position the local fixed base sends in RTCM 1005 or 1006.
+When station IDs are interleaved, the check follows the station supplying the observations. It waits for that station's coordinates after a handover.
 A difference greater than 10 cm shows **Check site** and **RTK!**. Check the site and antenna height. Forwarding continues.
 This comparison uses the antenna reference point directly. The separate height in RTCM 1006 is already accounted for.
 A match confirms what the base sends, even if no independent fix was available. It cannot establish that the site is correct.
