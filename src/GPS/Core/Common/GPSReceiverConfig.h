@@ -76,8 +76,9 @@ struct GPSSurveyInspection
     unsigned baudRate = 0;
     bool active = false;
     bool valid = false;
-    std::chrono::seconds duration{};
-    double meanAccuracyMeters = 0;
+    /// Measurements are absent when RAM confirmed disabled time mode without a NAV-SVIN report.
+    std::optional<std::chrono::seconds> duration;
+    std::optional<double> meanAccuracyMeters;
     std::optional<GPSBaseStationConfig::SurveyIn> limits;
 };
 

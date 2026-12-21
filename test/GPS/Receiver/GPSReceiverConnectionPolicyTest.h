@@ -27,6 +27,7 @@ private slots:
     void _pollingTicksReceiver();
 #ifndef QGC_NO_SERIAL_LINK
     void _observerDisconnectsDuringScan();
+    void _surveyUsbIdentity();
     void _surveyAfterUsbReconnect_data();
     void _surveyAfterUsbReconnect();
     void _discoveryWaitsAndReconnects();

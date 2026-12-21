@@ -245,6 +245,7 @@ GPSReceiver::ReceiverState GPSReceiver::_receiverState() const
             .detected = detectedReceiver(),
             .reconnecting = reconnecting(),
             .surveyDecisionRequired = surveyDecisionRequired(),
+            .surveyIdentityUnverified = surveyIdentityUnverified(),
             .presentation = activePresentation(),
             .role = activeRole(),
             .forwardingCorrections = forwardingCorrections(),
@@ -423,10 +424,12 @@ void GPSReceiver::_onSerialPortsEnumerated(const QStringList& devices)
     if (_destroying) {
         return;
     }
-    if (surveyDecisionRequired() && effectiveConnectionType() == RTKSettings::Serial &&
-        (!devices.contains(_surveyEndpoint) || _serialIdentity(_surveyEndpoint) != _surveyDeviceId)) {
-        _surveyEndpoint.clear();
-        _setError(tr("Receiver changed or unplugged. Connect again to check the survey."));
+    if (surveyDecisionRequired() && effectiveConnectionType() == RTKSettings::Serial) {
+        if (!devices.contains(_surveyEndpoint) || _serialIdentity(_surveyEndpoint) != _surveyDeviceId) {
+            _surveyEndpoint.clear();
+            _setError(tr("Receiver changed or unplugged. Connect again to check the survey."));
+        }
+        // Another port can start or stop sharing the serial number while the decision is pending.
         _emitChanges();
     }
     if (_session && !_session->serialDevice().isEmpty()) {
@@ -668,6 +671,15 @@ bool GPSReceiver::forwardingCorrections() const
 GPSReceiverPresentation GPSReceiver::activePresentation() const
 {
     return gpsReceiverPresentation(_activeManufacturer());
+}
+
+bool GPSReceiver::surveyIdentityUnverified() const
+{
+#ifdef QGC_NO_SERIAL_LINK
+    return false;
+#else
+    return surveyDecisionRequired() && effectiveConnectionType() == RTKSettings::Serial && (!_serialPorts || !_serialPorts->hasUniqueSerialNumber(_surveyEndpoint));
+#endif
 }
 
 bool GPSReceiver::connectReceiver()

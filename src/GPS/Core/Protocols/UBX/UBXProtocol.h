@@ -150,7 +150,7 @@ private:
     bool _handleRetainedSurvey(GPSCommandChannel& channel, const GPSConfig& config, unsigned baud);
     bool _hasSurvey() const { return _surveyStatus && (_surveyStatus->active || _surveyStatus->valid); }
     std::optional<GPSBaseStationConfig::SurveyIn> _readSurveyLimits(GPSCommandChannel& channel);
-    bool _continueSurvey(GPSCommandChannel& channel, const GPSSurveyInspection& survey);
+    bool _continueSurvey(GPSCommandChannel& channel);
     GPSReceiveUpdates _publishSurvey(const NavSvin& svin, GPSDecodeContext& context);
     bool _identify(GPSCommandChannel& channel);
     bool _setUpPort(GPSCommandChannel& channel, unsigned detectedBaud, unsigned desiredBaud);

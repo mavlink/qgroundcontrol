@@ -702,10 +702,13 @@ int run(const Options& options)
                 inspected = true;
                 report.insert("identity", status->identity);
                 report.insert("baud_rate", static_cast<qint64>(status->baudRate));
-                QJsonObject survey{{"active", status->active},
-                                   {"valid", status->valid},
-                                   {"duration_s", static_cast<qint64>(status->duration.count())},
-                                   {"mean_accuracy_m", status->meanAccuracyMeters}};
+                QJsonObject survey{{"active", status->active}, {"valid", status->valid}};
+                if (status->duration && status->meanAccuracyMeters) {
+                    survey.insert("duration_s", static_cast<qint64>(status->duration->count()));
+                    survey.insert("mean_accuracy_m", *status->meanAccuracyMeters);
+                } else {
+                    survey.insert("time_mode", "disabled");
+                }
                 if (status->limits) {
                     survey.insert("minimum_duration_s", static_cast<qint64>(status->limits->duration.count()));
                     survey.insert("accuracy_limit_m", status->limits->accuracyMeters);

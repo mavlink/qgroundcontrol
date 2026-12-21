@@ -320,6 +320,25 @@ QGCGroupBox {
                   : qsTr("Automatic connection is paused. Switching to a fixed position will discard the existing survey.")
         }
 
+        GPSNoteLabel {
+            objectName: "rtkSurveyIdentityWarning"
+            visible: root.receiver.surveyIdentityUnverified
+            text: qsTr("This USB receiver has no unique serial number. Check which receiver is connected before using or discarding its survey.")
+        }
+
+        QGCButton {
+            objectName: "rtkLeaveSurvey"
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            wrapMode: Text.Wrap
+            text: qsTr("Leave receiver unchanged")
+            onClicked: {
+                if (root.receiver.surveyDecisionRequired) {
+                    root.receiver.disconnectReceiver()
+                }
+            }
+        }
+
         QGCButton {
             objectName: "rtkContinueSurvey"
             Layout.fillWidth: true

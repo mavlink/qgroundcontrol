@@ -93,6 +93,7 @@ class GPSReceiver : public QObject, private GPSReceiverConnector
     /// The active receiver's RTCM output is a correction source.
     Q_PROPERTY(bool                        forwardingCorrections    READ forwardingCorrections                                      NOTIFY receiverChanged                 FINAL)
     Q_PROPERTY(bool                        surveyDecisionRequired  READ surveyDecisionRequired                                    NOTIFY receiverChanged                 FINAL)
+    Q_PROPERTY(bool                        surveyIdentityUnverified READ surveyIdentityUnverified                                  NOTIFY receiverChanged                 FINAL)
     /// The one-use permission to write receiver flash, for the configuration currently selected.
     Q_PROPERTY(bool                        persistentChangesAllowed READ persistentChangesAllowed WRITE setPersistentChangesAllowed NOTIFY persistentChangesAllowedChanged FINAL)
     Q_PROPERTY(RTKSettings::ConnectionType effectiveConnectionType  READ effectiveConnectionType                                    NOTIFY configurationChanged            FINAL)
@@ -154,6 +155,7 @@ public:
     /// stop or replace this receiver, and delete it only with deleteLater().
     Q_INVOKABLE bool connectReceiver();
     bool surveyDecisionRequired() const { return !_surveyEndpoint.isEmpty(); }
+    bool surveyIdentityUnverified() const;
     Q_INVOKABLE bool continueSurvey() { return _connectConfigured(GPSSurveyAction::Continue); }
     Q_INVOKABLE bool replaceSurvey() { return _connectConfigured(GPSSurveyAction::Replace); }
     /// Disconnects and pauses automatic connection until the user connects again.
@@ -261,6 +263,7 @@ private:
         QString detected;
         bool reconnecting = false;
         bool surveyDecisionRequired = false;
+        bool surveyIdentityUnverified = false;
         GPSReceiverPresentation presentation;
         RTKSettings::ReceiverRole role = RTKSettings::ConfiguredBase;
         bool forwardingCorrections = false;

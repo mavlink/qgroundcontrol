@@ -1811,6 +1811,35 @@ void recordedNavigation(GPSTestClock& clock)
     QCOMPARE(position.navigation.timestampUs, timestamp);
 }
 
+void silentIdleZed(GPSTestClock& clock)
+{
+    using Readback = UBXReceiverModel::ReadbackReply;
+    for (const auto& [mode, reply] : {std::pair{0u, Readback::Value}, {1u, Readback::Value}, {2u, Readback::Value}, {0u, Readback::Timeout}, {0u, Readback::WrongLayer}}) {
+        Fixture f(clock);
+        auto& model = f.receiver.model;
+        model.protocol = "27.12";
+        model.firmwareVersion = "HPG 1.13";
+        model.initialSurveyReply = SurveyReply::Silent;
+        model.timeMode = mode;
+        model.readbackReply = reply;
+        GPSSurveyInspection inspection;
+        unsigned baud = 115200;
+        const bool idle = mode == 0 && reply == Readback::Value;
+        QCOMPARE(f.driver.configure({.inspection = &inspection}, baud), idle);
+        QCOMPARE(model.configurationWrites, 0);
+        QCOMPARE(model.surveyProbes, 1u);
+        QVERIFY(!inspection.duration && !inspection.meanAccuracyMeters && !inspection.limits);
+        QVERIFY(!f.driver.receiverReady());
+        if (idle) {
+            QVERIFY(f.configure());
+            QCOMPARE(model.starts, 1);
+        } else {
+            QVERIFY(!f.configure());
+            QCOMPARE(model.configurationWrites, 0);
+        }
+    }
+}
+
 void surveyPreflight(GPSTestClock& clock)
 {
     for (auto reply : {SurveyReply::Valid, SurveyReply::Active, SurveyReply::Silent, SurveyReply::BadChecksum, SurveyReply::BadLength}) {
@@ -1872,6 +1901,11 @@ void cannotContinueSurvey(GPSTestClock& clock)
             }
             QVERIFY(!bench.configure(GPSSurveyAction::Continue));
             QCOMPARE(bench.receiver.commands().size(), mode ? 3 : 2);
+            if (mode == 1) {
+                const auto detail = bench.runtime.errorDetail();
+                QVERIFY(detail.contains(QStringLiteral("QGroundControl requests 180 s and 2.0000 m")));
+                QVERIFY(detail.contains(duration == 181 ? QStringLiteral("Receiver requires 181 s and 2.0000 m") : QStringLiteral("Receiver requires 180 s and 2.0001 m")));
+            }
             QVERIFY(model.modes.empty());
             QVERIFY(!model.gnssRestartedAt);
             QCOMPARE(bench.receiver.log.count<GPSSurveyReport>(), 0);
@@ -1956,6 +1990,7 @@ constexpr GPSTest::ProtocolScenario SCENARIOS[] = {
     {"reentrant-payload", reentrantPayload},
     {"reconfigure-does-not-reuse-stop-confirmation", reconfigureDoesNotReuseStopConfirmation},
     {"survey-preflight", surveyPreflight},
+    {"silent-idle-zed", silentIdleZed},
     {"continue-survey", continueSurvey},
     {"cannot-continue-survey", cannotContinueSurvey},
     {"survey-limit-readback-failure", surveyLimitReadbackFailure},
