@@ -38,7 +38,7 @@ public:
     [[nodiscard]] const std::optional<Match>& match() const { return _match; }
 
     /// Standard NMEA sentences or RTCM3 frames arrived, so the link runs at the receiver's rate.
-    [[nodiscard]] bool framedTraffic() const { return _framedTraffic; }
+    [[nodiscard]] GPSFrameKinds framedTraffic() const { return _framedTraffic; }
 
 private:
     void frame(const GPSFrame& frame) override;
@@ -46,7 +46,7 @@ private:
     std::span<const GPSReceiverFamily* const> _families;
     GPSStreamDemux _demux;
     std::optional<Match> _match;
-    bool _framedTraffic = false;
+    GPSFrameKinds _framedTraffic;
 };
 
 /// The receiver detection found, or why it found none.

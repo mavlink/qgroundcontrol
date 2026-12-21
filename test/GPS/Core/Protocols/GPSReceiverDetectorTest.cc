@@ -273,15 +273,28 @@ void GPSReceiverDetectorTest::_probeDetection()
     }
 }
 
-void GPSReceiverDetectorTest::_standardNMEAEndsSearch()
+void GPSReceiverDetectorTest::_unidentifiedTraffic_data()
 {
-    // Femtomes receivers answer only at 115200, so this one's NMEA at 38400 shows its rate but nothing answers there.
+    QTest::addColumn<QByteArray>("stream");
+    QTest::addColumn<QString>("protocols");
+    const auto rtcm = rtcmMessage(1005);
+    QTest::newRow("nmea") << FACTORY_NMEA << QStringLiteral("NMEA");
+    QTest::newRow("rtcm") << rtcm << QStringLiteral("RTCM");
+    QTest::newRow("both") << (rtcm + FACTORY_NMEA) << QStringLiteral("NMEA and RTCM");
+}
+
+void GPSReceiverDetectorTest::_unidentifiedTraffic()
+{
+    QFETCH(QByteArray, stream);
+    QFETCH(QString, protocols);
+    // Femtomes receivers answer only at 115200, so the output confirms the rate without identifying the family.
     auto b = bench(GPSType::femto, 38400);
-    b->detection->stream = FACTORY_NMEA;
+    b->detection->stream = stream;
     const auto detection = b->detect();
     QVERIFY(!detection.found());
     QCOMPARE(detection.error, GPSProtocolError::Protocol);
-    QVERIFY2(detection.errorDetail.contains(QStringLiteral("standard NMEA or RTCM at 38400 baud")), qPrintable(detection.errorDetail));
+    QVERIFY2(detection.errorDetail.startsWith(protocols + QStringLiteral(" at 38400 baud")), qPrintable(detection.errorDetail));
+    QVERIFY(detection.errorDetail.contains(QStringLiteral("Passive")));
     QCOMPARE(b->rates, (QList<unsigned>{115200, 38400}));
 }
 

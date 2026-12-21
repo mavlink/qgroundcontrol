@@ -99,7 +99,8 @@ The settings are:
 
 A message below the settings, also shown in the GNSS indicator's drop-down, explains a failed or lost connection.
 If detection fails, check whether the link supports the requested baud rate and whether the receiver is sending data.
-Standard NMEA or RTCM data can confirm the rate without identifying the receiver family. Select _Passive_ to use the existing output.
+If QGC confirms the rate but cannot identify the receiver family, the message tells you whether it received NMEA, RTCM, or both.
+Select _Passive_ to read the existing output. To send RTCM corrections to vehicles, also enable **Forward receiver RTCM**.
 When a u-blox receiver reports that it produces more output than its connection carries, the message warns until 30 seconds after the last report: use a higher baud rate or turn on **Compact RTCM corrections (MSM4)**.
 
 ### RTK Base Station {#base_station}

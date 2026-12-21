@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <utility>
 
+#include <QtCore/QCoreApplication>
+
 #include "GPSDeadline.h"
 #include "GPSProtocolRuntime.h"
 #include "GPSReceiverDescriptor.h"
@@ -26,6 +28,17 @@ bool supportsRate(const GPSReceiverFamily& family, unsigned baud)
     return std::ranges::find(family.baudCandidates, baud) != family.baudCandidates.end();
 }
 
+QString unidentifiedReceiverMessage(GPSFrameKinds traffic, unsigned baud)
+{
+    if (traffic == GPSFrameKind::NMEASentence) {
+        return QCoreApplication::translate("GPSReceiverDetector", "NMEA at %1 baud. No receiver family answered. Select Passive to read NMEA positions").arg(baud);
+    }
+    if (traffic == GPSFrameKind::RTCM3) {
+        return QCoreApplication::translate("GPSReceiverDetector", "RTCM at %1 baud. No receiver family answered. Select Passive to receive corrections").arg(baud);
+    }
+    return QCoreApplication::translate("GPSReceiverDetector", "NMEA and RTCM at %1 baud. No receiver family answered. Select Passive to read positions and corrections").arg(baud);
+}
+
 }  // namespace
 
 GPSReceiverSignatures::GPSReceiverSignatures(std::span<const GPSReceiverFamily* const> families)
@@ -44,7 +57,7 @@ void GPSReceiverSignatures::reset()
 {
     _demux.reset();
     _match.reset();
-    _framedTraffic = false;
+    _framedTraffic = {};
 }
 
 void GPSReceiverSignatures::frame(const GPSFrame& frame)
@@ -58,7 +71,11 @@ void GPSReceiverSignatures::frame(const GPSFrame& frame)
             }
         }
     }
-    _framedTraffic |= frame.kind == GPSFrameKind::RTCM3 || (frame.kind == GPSFrameKind::ASCIILine && NMEA::isStandardSentence(frame.text()));
+    if (frame.kind == GPSFrameKind::RTCM3) {
+        _framedTraffic |= GPSFrameKind::RTCM3;
+    } else if (frame.kind == GPSFrameKind::ASCIILine && NMEA::isStandardSentence(frame.text())) {
+        _framedTraffic |= GPSFrameKind::NMEASentence;
+    }
 }
 
 GPSReceiverDetector::GPSReceiverDetector(std::span<const GPSReceiverFamily* const> families, GPSRuntimeIO io, std::function<void(const GPSConfigurationEvidence&)> commandFinished)
@@ -174,13 +191,9 @@ GPSReceiverDetection GPSReceiverDetector::detect(unsigned baud, GPSReceiverHint 
                 return _identified(*match->family, rate, match->evidence);
             }
         }
-        if (_signatures.framedTraffic()) {
+        if (const auto traffic = _signatures.framedTraffic()) {
             result.error = GPSProtocolError::Protocol;
-            result.errorDetail =
-                QStringLiteral(
-                    "The receiver sends standard NMEA or RTCM at %1 baud, but no supported "
-                    "receiver family answered its identification query")
-                    .arg(rate);
+            result.errorDetail = unidentifiedReceiverMessage(traffic, rate);
             qCDebug(GPSReceiverDetectorLog).noquote() << result.errorDetail;
             return result;
         }

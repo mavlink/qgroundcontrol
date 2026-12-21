@@ -15,7 +15,8 @@ private slots:
     void _signatureDetection();
     void _probeDetection_data();
     void _probeDetection();
-    void _standardNMEAEndsSearch();
+    void _unidentifiedTraffic_data();
+    void _unidentifiedTraffic();
     void _unsupportedInput();
     void _fixedRateProbesEveryFamily();
     void _cancellation();
