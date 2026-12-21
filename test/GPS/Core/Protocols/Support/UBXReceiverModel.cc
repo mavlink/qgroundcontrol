@@ -393,12 +393,12 @@ bool UBXReceiverModel::_handleFrame(ScriptedReceiver& receiver, const QByteArray
                 (void) LittleEndian::write(pvt, 40, fix.horizontalAccuracyMm);
                 (void) LittleEndian::write(pvt, 44, fix.verticalAccuracyMm);
                 (void) LittleEndian::write(pvt, 78, fix.flags3);
-                const QByteArray frame = _frame(UBX::Msg::NAV_PVT.value(), pvt);
-                if (fix.splitAt > 0 && fix.splitAt < frame.size()) {
-                    _queueResponse(receiver, Response{frame.first(fix.splitAt)}, fix.delay);
-                    _queueResponse(receiver, Response{frame.sliced(fix.splitAt)}, fix.delay + fix.tailDelay);
+                const QByteArray pvtFrame = _frame(UBX::Msg::NAV_PVT.value(), pvt);
+                if (fix.splitAt > 0 && fix.splitAt < pvtFrame.size()) {
+                    _queueResponse(receiver, Response{pvtFrame.first(fix.splitAt)}, fix.delay);
+                    _queueResponse(receiver, Response{pvtFrame.sliced(fix.splitAt)}, fix.delay + fix.tailDelay);
                 } else {
-                    _queueResponse(receiver, Response{frame}, fix.delay);
+                    _queueResponse(receiver, Response{pvtFrame}, fix.delay);
                 }
             }
         }

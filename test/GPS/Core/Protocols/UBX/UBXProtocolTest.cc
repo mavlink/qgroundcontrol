@@ -251,7 +251,6 @@ void integrityReceipts(GPSTestClock& clock)
     QVERIFY(f.receiver.log.latest<GPSIntegrityReport>().jamming.timestampUs > sec_stamp);
 }
 
-/// The decoder handles every message the configuration plan enables; it drops any other.
 void correctionConstellations(GPSTestClock&)
 {
     namespace Plan = UBX::Plan;
@@ -271,6 +270,7 @@ void correctionConstellations(GPSTestClock&)
     }
 }
 
+/// The decoder handles every message the configuration plan enables; it drops any other.
 void planOutputDecoded(GPSTestClock&)
 {
     namespace Plan = UBX::Plan;
@@ -990,6 +990,7 @@ void legacyRTCMActivation(GPSTestClock& clock)
 {
     const std::vector<uint16_t> msm7{Msg::RTCM3_1077.value(), Msg::RTCM3_1087.value(), Msg::RTCM3_1097.value(), Msg::RTCM3_1127.value()};
     const std::vector<uint16_t> withoutStation{Msg::RTCM3_1005.value()};
+    const std::vector<uint16_t> withoutGps{Msg::RTCM3_1077.value()};
     const std::vector<uint16_t> withoutBiases{Msg::RTCM3_1230.value()};
     const std::vector<uint16_t> withoutGalileoAndBeiDou{Msg::RTCM3_1097.value(), Msg::RTCM3_1127.value()};
     std::vector<uint16_t> withoutRTCM = msm7;
@@ -999,8 +1000,16 @@ void legacyRTCMActivation(GPSTestClock& clock)
     {
         const std::vector<uint16_t>& unsupported;
         bool active;
+        GPSCorrectionConstellations constellations = GPS_ALL_CORRECTION_CONSTELLATIONS;
     } cases[] = {
-        {withoutBiases, true}, {withoutGalileoAndBeiDou, true}, {withoutStation, false}, {msm7, false}, {withoutRTCM, false},
+        {withoutBiases, true},
+        {withoutGalileoAndBeiDou, true},
+        {withoutStation, false},
+        {msm7, false},
+        {withoutRTCM, false},
+        // Acknowledging a zero rate does not enable any observations when the only requested system is rejected.
+        {withoutGps, true},
+        {withoutGps, false, {}},
     };
 
     const QStringList rejected{QStringLiteral("Receiver rejected the RTCM station position or every observation message")};
@@ -1012,6 +1021,9 @@ void legacyRTCMActivation(GPSTestClock& clock)
             f.receiver.model.unsupportedMessages = scenario.unsupported;
             if (fixed) {
                 f.base = fixedBaseAt(47, 8, 500, 1);
+            }
+            f.base.correctionConstellations = scenario.constellations;
+            if (fixed) {
                 QCOMPARE(f.configure(), scenario.active);
                 QCOMPARE(f.driver.receiverReady(), scenario.active);
             } else {
