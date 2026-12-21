@@ -458,6 +458,24 @@ cmake -S test/GPS/Standalone -B build-gps -DCMAKE_CXX_COMPILER=clang++ -DQGC_GPS
 cmake --build build-gps && ctest --test-dir build-gps
 ```
 
+### Inspect a u-blox base
+
+`QGCGPSHardwareRunner --action inspect` uses a scripted receiver by default.
+It reports the receiver identity, baud rate, survey state, elapsed time and mean accuracy.
+For a retained survey it also requests the time mode, minimum duration and accuracy limit.
+
+```bash
+build/Debug/QGCGPSHardwareRunner --action inspect --model f9p --fault survey-running
+```
+
+An explicit serial or TCP transport opens the selected endpoint.
+Inspection sends UBX queries, with a transport guard allowing MON-VER, NAV-SVIN and either a three-key RAM read or a CFG-TMODE3 poll.
+It never starts streaming or changes receiver settings.
+A missing status fails the inspection unless a ZED-F9P running HPG 1.13 confirms disabled time mode through RAM.
+In that case, the report omits the unavailable measurements. Unverified survey limits are omitted.
+Configuration actions still require `--allow-reconfigure` on physical transports.
+Discarding an existing survey also requires `--allow-survey-restart` and applies to the first connection.
+
 ## MultiSignalSpy
 
 ```cpp

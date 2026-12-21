@@ -3,6 +3,7 @@
 #include <chrono>
 #include <cstdint>
 #include <limits>
+#include <optional>
 #include <variant>
 
 #include <QtCore/QFlags>
@@ -68,6 +69,27 @@ struct GPSBaseStationConfig
     bool operator==(const GPSBaseStationConfig&) const = default;
 };
 
+/// A read-only receiver snapshot. No position from it is used for navigation or corrections.
+struct GPSSurveyInspection
+{
+    QString identity;
+    unsigned baudRate = 0;
+    bool active = false;
+    bool valid = false;
+    /// Measurements are absent when RAM confirmed disabled time mode without a NAV-SVIN report.
+    std::optional<std::chrono::seconds> duration;
+    std::optional<double> meanAccuracyMeters;
+    std::optional<GPSBaseStationConfig::SurveyIn> limits;
+};
+
+/// Applies to one u-blox base connection only. Continuing must never fall back to starting a survey.
+enum class GPSSurveyAction
+{
+    Protect,
+    Continue,
+    Replace
+};
+
 /// One connection's receiver request. GPSType::passive receives NMEA/RTCM without issuing receiver configuration
 /// commands; every other type configures an RTK base.
 struct GPSReceiverConfig
@@ -77,6 +99,7 @@ struct GPSReceiverConfig
     uint32_t baudRate = 0;
     /// Per-connection consent to persistent receiver settings and the required restart.
     bool allowPersistentChanges = false;
+    GPSSurveyAction surveyAction = GPSSurveyAction::Protect;
 };
 
 enum class GPSReceiverConfigError
@@ -89,6 +112,7 @@ enum class GPSReceiverConfigError
     InvalidReceiverAveraging,
     InvalidBaudRate,
     UnsupportedPersistentConfiguration,
+    UnsupportedSurveyAction,
     UnsupportedCompactObservations,
     UnsupportedCorrectionConstellations,
 };

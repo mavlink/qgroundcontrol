@@ -13,7 +13,12 @@ struct GPSReceiverConfig;
 class GPSEvidenceTransport final : public GPSTransport
 {
 public:
-    GPSEvidenceTransport(GPSTransport& transport, GPSCancelToken cancelToken);
+    enum class Access
+    {
+        Configure,
+        Inspect
+    };
+    GPSEvidenceTransport(GPSTransport& transport, GPSCancelToken cancelToken, Access access);
 
     GPSOpenResult open() override;
     bool fatalError() const override;
@@ -34,6 +39,7 @@ private:
     void _recordWrite(QByteArrayView bytes, const GPSWriteResult& result);
 
     GPSTransport& _transport;
+    const Access _access;
     QByteArray _incoming;
     QByteArray _outgoing;
     QJsonArray _frames;

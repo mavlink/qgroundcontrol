@@ -94,6 +94,8 @@ public:
     void queueBytes(const QByteArray& bytes);
     void queueBytes(std::span<const uint8_t> bytes);
     void queueSurveyReply(SurveyReply reply);
+    /// Seeds both RAM and legacy time-mode readbacks. Accuracy is in 0.1 mm wire units.
+    void retainSurvey(unsigned elapsed, uint32_t minimum, uint32_t accuracy, bool completed = false);
 
     /// The write failure failValsetKey asks for, for a link that writes through this model.
     std::optional<GPSWriteResult> interceptWrite(const QByteArray& bytes);
@@ -153,9 +155,13 @@ public:
     QList<RestartPosition> restartPositions;
     unsigned navigationModel = 0;
     unsigned surveyDuration = 0;
+    uint32_t surveyAccuracy = 0;
+    std::optional<SurveyReply> initialSurveyReply;
+    unsigned surveyProbes = 0;
     uint32_t fixedAccuracy = 0;
     /// A survey resumed before the GNSS restart takes effect keeps its earlier observations.
     unsigned retainedSurveyDuration = 0;
+    bool completedSurvey = false;
     /// The survey stays active after time mode is disabled.
     bool surveyStopStuck = false;
     /// Replies to successive NAV-SVIN polls, the last repeating; without any, the survey state answers.

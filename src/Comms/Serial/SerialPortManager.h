@@ -121,6 +121,8 @@ public:
     /// The only listed port with this name, whichever of its names that is. None when no listed port has the name,
     /// or when several share it as their stable name.
     std::optional<Port> port(const QString& name) const;
+    /// The listed device reports a serial number that distinguishes it from every other listed port.
+    bool hasUniqueSerialNumber(const QString& name) const;
 
     /// Whether QGC has the user's permission to open the port, or needs none. Android alone has such a
     /// permission, for the device of a USB port: such a port has access only while its device is attached and

@@ -295,6 +295,16 @@ std::optional<SerialPortManager::Port> SerialPortManager::port(const QString& na
     return port ? std::optional<Port>(*port) : std::nullopt;
 }
 
+bool SerialPortManager::hasUniqueSerialNumber(const QString& name) const
+{
+    const auto* selected = _portNamed(name.trimmed());
+    // The Linux USB parent path identifies a socket and can be reused by a different receiver.
+    if (!selected || selected->physicalDeviceId.isEmpty() || selected->physicalDeviceId.startsWith(u'/')) {
+        return false;
+    }
+    return std::ranges::count(_ports, selected->physicalDeviceId, &Port::physicalDeviceId) == 1;
+}
+
 bool SerialPortManager::_hasPlatformAccess([[maybe_unused]] const QString& name)
 {
 #ifdef Q_OS_ANDROID

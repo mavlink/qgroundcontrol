@@ -146,6 +146,12 @@ private:
     // Configuration and streaming services (UBXConfigurator.cc)
 
     [[nodiscard]] bool _baseStationUnsupported() const;
+    bool _readSurvey(GPSCommandChannel& channel);
+    bool _handleRetainedSurvey(GPSCommandChannel& channel, const GPSConfig& config, unsigned baud);
+    bool _hasSurvey() const { return _surveyStatus && (_surveyStatus->active || _surveyStatus->valid); }
+    std::optional<GPSBaseStationConfig::SurveyIn> _readSurveyLimits(GPSCommandChannel& channel);
+    bool _continueSurvey(GPSCommandChannel& channel);
+    GPSReceiveUpdates _publishSurvey(const NavSvin& svin, GPSDecodeContext& context);
     bool _identify(GPSCommandChannel& channel);
     bool _setUpPort(GPSCommandChannel& channel, unsigned detectedBaud, unsigned desiredBaud);
     bool _configureDevice(GPSCommandChannel& channel);
@@ -182,6 +188,7 @@ private:
     /// Waits for the loaded batch's acknowledgement; an optional batch left unanswered is settled by readback.
     GPSConfigurationEvidence _awaitValsetAck(GPSCommandChannel& channel);
     /// Proves the loaded batch by CFG-VALGET, when its acknowledgement cannot be trusted.
+    GPSConfigurationEvidence _readValues(GPSCommandChannel& channel, GPSConfigurationStep step, std::span<const uint32_t> keys, const ConfigurationValues* expected = nullptr);
     GPSConfigurationEvidence _verifyValset(GPSCommandChannel& channel, GPSConfigurationStep step);
 
     // What configuration and the streaming services share with decoding.
@@ -191,12 +198,12 @@ private:
     Requests _requests{};
     /// CFG-TMODE3 is decoded while configuration polls it.
     bool _timeModeReadbackPending = false;
-    std::optional<uint8_t> _timeModeReadback = std::nullopt;
-    /// NAV-SVIN reported survey-in neither active nor valid.
-    bool _surveyStopped = false;
+    std::optional<CfgTmode3> _timeModeReadback;
+    std::optional<NavSvin> _surveyStatus;
     bool _checkingFixedBase = false;
     std::optional<GPSEllipsoidPosition> _measuredPosition;
     bool _ready = false;
+    bool _monitorSurvey = false;
     /// SEC-SIG jammingState supersedes the deprecated MON-RF flags.
     bool _secSigSeen = false;
 

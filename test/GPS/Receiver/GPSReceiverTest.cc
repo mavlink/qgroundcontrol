@@ -1593,7 +1593,7 @@ void GPSReceiverTest::_serialReservationSurvivesDelayedStop()
     BlockedTransportGate gate;
     receiver.setConfiguration(receiverConfiguration(kPassiveManufacturer));
     receiver._serialTransportFactory = [factory = gate.factory()](const QString&, GPSCancelToken cancelToken) { return factory(std::move(cancelToken)); };
-    QVERIFY(receiver.connectSerial(QStringLiteral("/test/selected"), GPSType::passive, 115200, false, serial.manager.reservePort(QStringLiteral("/test/selected"))));
+    QVERIFY(receiver.connectSerial(QStringLiteral("/test/selected"), GPSType::passive, 115200, {}, serial.manager.reservePort(QStringLiteral("/test/selected"))));
     QTRY_VERIFY_WITH_TIMEOUT(gate.entered(), TestTimeout::mediumMs());
     QPointer<GPSReceiverWorker> worker = receiver.findChild<GPSReceiverWorker*>();
     QVERIFY(worker);

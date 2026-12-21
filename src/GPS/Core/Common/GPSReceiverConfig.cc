@@ -75,6 +75,12 @@ GPSReceiverConfigError gpsValidateReceiverConfig(GPSType type, const GPSReceiver
     if (!capabilities.recognized) {
         return GPSReceiverConfigError::UnknownReceiver;
     }
+    if (config.surveyAction != GPSSurveyAction::Protect && type != GPSType::ublox && type != GPSType::automatic) {
+        return GPSReceiverConfigError::UnsupportedSurveyAction;
+    }
+    if (config.surveyAction == GPSSurveyAction::Continue && !std::holds_alternative<GPSBaseStationConfig::SurveyIn>(config.base.mode)) {
+        return GPSReceiverConfigError::UnsupportedSurveyAction;
+    }
     return validateOptions(config, capabilities, type == GPSType::passive);
 }
 
@@ -95,6 +101,8 @@ QString gpsReceiverConfigErrorText(GPSReceiverConfigError error)
         return QCoreApplication::translate("GPSReceiverConfig", "Enter a receiver averaging duration between 1 and 3600 seconds");
     case GPSReceiverConfigError::InvalidBaudRate:
         return QCoreApplication::translate("GPSReceiverConfig", "Select a valid serial baud rate");
+    case GPSReceiverConfigError::UnsupportedSurveyAction:
+        return QCoreApplication::translate("GPSReceiverConfig", "The selected survey action requires a compatible u-blox base");
     case GPSReceiverConfigError::UnsupportedPersistentConfiguration:
         return QCoreApplication::translate("GPSReceiverConfig", "This driver does not support persistent receiver configuration");
     case GPSReceiverConfigError::UnsupportedCorrectionConstellations:

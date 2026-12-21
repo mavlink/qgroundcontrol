@@ -105,6 +105,27 @@ If the receiver stays silent or the connection fails, **Connect automatically** 
 Receiver-specific errors can end the session sooner: a Trimble MB-Two base needs position messages to start setup, and a Unicore base needs status messages while averaging.
 If those messages stop for more than five seconds, other traffic does not keep the session open.
 
+#### Reconnecting to a u-blox survey
+
+Before changing a u-blox base, _QGroundControl_ checks for an active or completed survey.
+If the receiver does not answer, configuration stops.
+On a ZED-F9P running HPG 1.13, _QGroundControl_ can proceed if a separate settings query confirms that time mode is off.
+If a survey exists, automatic connection pauses and **GNSS Receiver** settings show your options.
+The warning includes the elapsed survey time, mean accuracy, and receiver limits when available.
+For a base discovered on USB, select its device and connect again to see the options.
+If the limits differ, compare the receiver's settings with the values requested by _QGroundControl_.
+If the USB device changes, connect again to check the new receiver's survey.
+Check the physical receiver before making a choice if the warning says the USB serial number is missing or shared.
+
+- Choose **Leave receiver unchanged** to dismiss the warning and keep automatic reconnection paused.
+  The receiver can continue surveying on its own.
+- If the antenna has stayed in place, select **Use existing survey**.
+  In **Survey-In** mode, _QGroundControl_ checks that the receiver's minimum duration and accuracy limit match your settings.
+  It keeps the observations and resumes reporting progress or uses the completed position.
+  If verification fails, the survey stays on the receiver.
+- To discard the observations, check **Discard the receiver's survey and all its observations** and select **Start new survey** or **Use fixed position**.
+  This permission applies to one connection attempt.
+
 #### Survey-In progress
 
 During Survey-In, open the GNSS indicator or **GNSS Receiver** settings to check progress.

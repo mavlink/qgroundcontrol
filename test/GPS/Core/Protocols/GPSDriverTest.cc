@@ -586,6 +586,36 @@ void GPSDriverTest::_configurationWriteEvidence()
     QCOMPARE(driver.receiveOutcome(0ms).error, GPSProtocolError::InvalidArgument);
 }
 
+void GPSDriverTest::_surveyInspection()
+{
+    GPSTestClock clock(GPSTestClock::START_US);
+    ModelReceiver<UBXReceiverModel> transport(clock, UBXReceiverModel::Receiver::F9P);
+    GPSDriver other(GPSType::automatic, transport, {}, {}, clock.source());
+    QVERIFY(!other.inspectSurvey());
+    QVERIFY(transport.commands().empty());
+
+    auto& receiver = transport.model;
+    receiver.retainSurvey(329000, 900, 2500);
+    int surveys = 0;
+    GPSDriverSinks sinks;
+    sinks.onSurveyIn = [&](const auto&) { ++surveys; };
+    GPSDriver driver(GPSType::ublox, transport, {}, sinks, clock.source());
+    const auto inspection = driver.inspectSurvey();
+    QVERIFY(inspection && inspection->limits);
+    QCOMPARE(inspection->duration, 329000s);
+    QCOMPARE(inspection->limits->duration, 900s);
+    QCOMPARE(inspection->limits->accuracyMeters, 0.25);
+    QCOMPARE(driver.receiveOutcome(0ms).error, GPSProtocolError::InvalidArgument);
+
+    // An unanswered limits query must not borrow thresholds from the previous attempt.
+    receiver.readbackReply = UBXReceiverModel::ReadbackReply::Timeout;
+    const auto partial = driver.inspectSurvey();
+    QVERIFY(partial && partial->active && !partial->limits);
+    QCOMPARE(surveys, 0);
+    QCOMPARE(receiver.configurationWrites, 0);
+    QCOMPARE(receiver.surveyProbes, 2u);
+}
+
 void GPSDriverTest::_ubloxRoleTransition_data()
 {
     QTest::addColumn<UBXReceiverModel::Receiver>("model");
@@ -603,10 +633,24 @@ void GPSDriverTest::_ubloxRoleTransition()
     GPSTestClock clock(GPSTestClock::START_US);
     ModelReceiver<UBXReceiverModel> transport(clock, model);
     auto& receiver = transport.model;
-    receiver.timeMode = 1;
-    receiver.retainedSurveyDuration = 600;
+    receiver.retainSurvey(600, 180, 20000);
     {
-        const GPSReceiverConfig config{.base = fixed ? fixedBaseAt(47, 8, 500) : surveyInBase(2, 180s)};
+        GPSReceiverConfig config{.base = fixed ? fixedBaseAt(47, 8, 500) : surveyInBase(2, 180s)};
+        GPSDriver protectedBase(GPSType::ublox, transport, config, {}, clock.source());
+        expectLogMessage("GPS.GPSDriver", QtWarningMsg, QRegularExpression("A survey is already running"));
+        QVERIFY(!protectedBase.configure());
+        verifyExpectedLogMessage();
+        QVERIFY(protectedBase.configurationNeedsConsent());
+        QCOMPARE(receiver.surveyProbes, 1u);
+        QVERIFY(receiver.modes.empty());
+        QCOMPARE(receiver.configurationWrites, 0);
+        QVERIFY(protectedBase.configurationError().contains(QStringLiteral("600 s")));
+        QVERIFY(protectedBase.configurationError().contains(QStringLiteral("1.2500 m")));
+        QVERIFY(protectedBase.configurationError().contains(QStringLiteral("180 s")));
+        QVERIFY(protectedBase.configurationError().contains(QStringLiteral("2.0000 m")));
+        QVERIFY(!receiver.gnssRestartedAt);
+        QCOMPARE(receiver.retainedSurveyDuration, 600u);
+        config.surveyAction = GPSSurveyAction::Replace;
         GPSDriverSinks sinks;
         GPSSurveyReport status;
         int corrections = 0;
@@ -627,6 +671,11 @@ void GPSDriverTest::_ubloxRoleTransition()
             QCOMPARE(status.fixedCheck->result, GPSFixedBaseCheck::Result::Unchecked);
         } else {
             QCOMPARE(receiver.retainedSurveyDuration, 0u);
+            expectLogMessage("GPS.GPSDriver", QtWarningMsg, QRegularExpression("A survey is already running"));
+            QVERIFY(!base.configure());
+            verifyExpectedLogMessage();
+            QVERIFY(base.configurationNeedsConsent());
+            QCOMPARE(receiver.starts, 1);
         }
     }
     // Destroying the driver leaves the receiver in its base role.
@@ -786,6 +835,9 @@ void GPSDriverTest::_automaticDetection_data()
     compact.compactObservations = true;
     QTest::newRow("septentrio-compact-falls-back") << GPSType::septentrio << GPSReceiverConfig{.base = compact} << QString()
                                                    << QStringLiteral("has no compact \\(MSM4\\) RTCM option");
+    QTest::newRow("survey-action-receiver-changed") << GPSType::septentrio << GPSReceiverConfig{.base = survey, .surveyAction = GPSSurveyAction::Replace}
+                                                    << QStringLiteral("Detected Septentrio receiver: The selected survey action requires a compatible u-blox base")
+                                                    << QStringLiteral("requires a compatible u-blox base");
     QTest::newRow("septentrio-averaging-unsupported") << GPSType::septentrio << GPSReceiverConfig{.base = averaging}
                                                       << QStringLiteral("Detected Septentrio receiver does not support receiver-managed averaging")
                                                       << QStringLiteral("does not support receiver-managed averaging");

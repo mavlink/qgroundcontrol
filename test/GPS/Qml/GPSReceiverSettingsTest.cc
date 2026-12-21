@@ -1225,6 +1225,60 @@ void GPSReceiverSettingsTest::_surveySaveOwnership()
     QCOMPARE(settings.settings->fixedBasePositionAccuracy()->rawValue().toDouble(), 0.0);
 }
 
+void GPSReceiverSettingsTest::_surveyDecision()
+{
+    Panel panel(gpsReceiverManufacturerForType(GPSType::ublox));
+    QVERIFY2(panel.create(), qPrintable(panel.engine.lastError()));
+    auto* reuse = panel.find("rtkContinueSurvey");
+    auto* discard = panel.find("rtkDiscardSurvey");
+    auto* replace = panel.find("rtkReplaceSurvey");
+    auto* connect = panel.find("rtkConnectButton");
+    auto* leave = panel.find("rtkLeaveSurvey");
+    auto* identityWarning = panel.find("rtkSurveyIdentityWarning");
+    QVERIFY(reuse && discard && replace && connect && leave && identityWarning);
+    GPSReceiver& receiver = panel.receiver.gps;
+    QVERIFY(receiver.connectReceiver());
+    QVERIFY(!discard->isVisible());
+    const auto protect = [&] {
+        panel.receiver.worker()->fail(GPSConnectionError::ConsentRequired, QStringLiteral("Survey running"));
+        panel.receiver.workers.finishRetired();
+        QVERIFY(!connect->isVisible());
+        QVERIFY(discard->isVisible());
+        QVERIFY(!discard->property("checked").toBool());
+        QVERIFY(!replace->isEnabled());
+        QVERIFY(QMetaObject::invokeMethod(replace, "clicked"));
+        QVERIFY(!receiver.hasReceiver());
+    };
+    protect();
+    QCOMPARE(identityWarning->isVisible(), receiver.serialSupported());
+    QVERIFY(leave->isVisible());
+    QVERIFY(QMetaObject::invokeMethod(leave, "click"));
+    QVERIFY(!receiver.hasReceiver());
+    QVERIFY(!leave->isVisible());
+    QVERIFY(!identityWarning->isVisible());
+    QVERIFY(connect->isVisible());
+    QCOMPARE(panel.receiver.workers.count(), 1);
+    QVERIFY(receiver.connectReceiver());
+    QVERIFY(QMetaObject::invokeMethod(leave, "clicked"));
+    QVERIFY(receiver.hasReceiver());
+    protect();
+    QVERIFY(reuse->isVisible());
+    QVERIFY(QMetaObject::invokeMethod(reuse, "click"));
+    QVERIFY(receiver.hasReceiver());
+    QCOMPARE(panel.receiver.worker()->capturedConfig().surveyAction, GPSSurveyAction::Continue);
+
+    protect();
+    QVERIFY(QMetaObject::invokeMethod(discard, "click"));
+    QVERIFY(!reuse->isEnabled());
+    QVERIFY(replace->isEnabled());
+    QVERIFY(QMetaObject::invokeMethod(replace, "click"));
+    QVERIFY(receiver.hasReceiver());
+    QCOMPARE(panel.receiver.worker()->capturedConfig().surveyAction, GPSSurveyAction::Replace);
+    QVERIFY(!discard->isVisible());
+    QVERIFY(connect->isVisible());
+    protect();
+}
+
 void GPSReceiverSettingsTest::_reconnectingOffersDisconnect()
 {
     Panel panel(gpsReceiverManufacturerForType(GPSType::ublox));

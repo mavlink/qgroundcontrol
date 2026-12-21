@@ -9,6 +9,7 @@
 
 #include <QtCore/QDeadlineTimer>
 #include <QtCore/QMetaEnum>
+#include <QtCore/QScopeGuard>
 
 #include "GPSDecodedData.h"
 #include "GPSProtocolRuntime.h"
@@ -97,13 +98,38 @@ QString GPSDriver::receiverIdentity() const
 
 bool GPSDriver::configure()
 {
+    return _configure(nullptr);
+}
+
+std::optional<GPSSurveyInspection> GPSDriver::inspectSurvey()
+{
+    GPSSurveyInspection status;
+    if (!_configure(&status)) {
+        return std::nullopt;
+    }
+    _state->runtime.reset();
+    return status;
+}
+
+bool GPSDriver::_configure(GPSSurveyInspection* inspection)
+{
+    const auto clearSurveyAction = qScopeGuard([this] { _config.surveyAction = GPSSurveyAction::Protect; });
     _state = std::make_unique<State>();
-    if (const QString error = gpsReceiverConfigError(_type, _config); !error.isEmpty()) {
+    if (inspection) {
+        if (_type != GPSType::ublox) {
+            _state->configurationError = QStringLiteral("Survey inspection requires a u-blox base");
+            return false;
+        }
+        if (_config.baudRate && !gpsValidExplicitBaudRate(_config.baudRate)) {
+            _state->configurationError = gpsReceiverConfigErrorText(GPSReceiverConfigError::InvalidBaudRate);
+            return false;
+        }
+    } else if (const QString error = gpsReceiverConfigError(_type, _config); !error.isEmpty()) {
         _state->configurationError = error;
         qCWarning(GPSDriverLog) << error;
         return false;
     }
-    if (_type != GPSType::passive) {
+    if (!inspection && _type != GPSType::passive) {
         const auto& mode = _config.base.mode;
         if (std::holds_alternative<GPSBaseStationConfig::Fixed>(mode)) {
             qCDebug(GPSDriverLog) << "Fixed base configured";
@@ -183,7 +209,9 @@ bool GPSDriver::configure()
     if (_type != GPSType::passive) {
         _state->signatures = std::make_unique<GPSReceiverSignatures>(gpsReceiverFamilies());
     }
-    return _configureFamily(*family, std::move(io), std::move(observer), {.base = _config.base, .allowPersistentChanges = _config.allowPersistentChanges}, baudrate, {});
+    return _configureFamily(
+        *family, std::move(io), std::move(observer),
+        {.base = _config.base, .allowPersistentChanges = _config.allowPersistentChanges, .surveyAction = _config.surveyAction, .inspection = inspection}, baudrate, {});
 }
 
 bool GPSDriver::_configureDetected(GPSRuntimeIO io, GPSRuntimeObserver observer, unsigned baudrate)
@@ -222,9 +250,9 @@ bool GPSDriver::_configureDetected(GPSRuntimeIO io, GPSRuntimeObserver observer,
     }
     // Without a fixed or selected rate, the family's baud search starts at the detected rate and moves the link to
     // the rate the family prefers.
-    return _configureFamily(
-        *detection.family, std::move(io), std::move(observer), {.base = config.base, .allowPersistentChanges = config.allowPersistentChanges, .detectedBaud = detection.baud},
-        baudrate, QStringLiteral("Detected %1 receiver at %2 baud").arg(name).arg(detection.baud));
+    return _configureFamily(*detection.family, std::move(io), std::move(observer),
+                            {.base = config.base, .allowPersistentChanges = config.allowPersistentChanges, .surveyAction = config.surveyAction, .detectedBaud = detection.baud},
+                            baudrate, QStringLiteral("Detected %1 receiver at %2 baud").arg(name).arg(detection.baud));
 }
 
 bool GPSDriver::_configureFamily(const GPSReceiverFamily& family, GPSRuntimeIO io, GPSRuntimeObserver observer, const GPSConfig& config, unsigned baudrate, const QString& detected)
@@ -234,7 +262,7 @@ bool GPSDriver::_configureFamily(const GPSReceiverFamily& family, GPSRuntimeIO i
     const unsigned requestedBaud = baudrate;
     const bool configured = _state->runtime->configure(config, baudrate);
     _state->configuring = false;
-    if (_observer.configured) {
+    if (!config.inspection && _observer.configured) {
         _observer.configured(*_state->runtime, requestedBaud, baudrate);
     }
     const auto signatures = std::exchange(_state->signatures, nullptr);

@@ -92,6 +92,8 @@ class GPSReceiver : public QObject, private GPSReceiverConnector
     Q_PROPERTY(RTKSettings::ReceiverRole   activeRole               READ activeRole                                                 NOTIFY receiverChanged                 FINAL)
     /// The active receiver's RTCM output is a correction source.
     Q_PROPERTY(bool                        forwardingCorrections    READ forwardingCorrections                                      NOTIFY receiverChanged                 FINAL)
+    Q_PROPERTY(bool                        surveyDecisionRequired  READ surveyDecisionRequired                                    NOTIFY receiverChanged                 FINAL)
+    Q_PROPERTY(bool                        surveyIdentityUnverified READ surveyIdentityUnverified                                  NOTIFY receiverChanged                 FINAL)
     /// The one-use permission to write receiver flash, for the configuration currently selected.
     Q_PROPERTY(bool                        persistentChangesAllowed READ persistentChangesAllowed WRITE setPersistentChangesAllowed NOTIFY persistentChangesAllowedChanged FINAL)
     Q_PROPERTY(RTKSettings::ConnectionType effectiveConnectionType  READ effectiveConnectionType                                    NOTIFY configurationChanged            FINAL)
@@ -152,6 +154,10 @@ public:
     /// attempt. A serial device that QGroundControl may not open yet is asked for first. Lifecycle observers may
     /// stop or replace this receiver, and delete it only with deleteLater().
     Q_INVOKABLE bool connectReceiver();
+    bool surveyDecisionRequired() const { return !_surveyEndpoint.isEmpty(); }
+    bool surveyIdentityUnverified() const;
+    Q_INVOKABLE bool continueSurvey() { return _connectConfigured(GPSSurveyAction::Continue); }
+    Q_INVOKABLE bool replaceSurvey() { return _connectConfigured(GPSSurveyAction::Replace); }
     /// Disconnects and pauses automatic connection until the user connects again.
     Q_INVOKABLE void disconnectReceiver();
     /// Runs tick() every POLL_INTERVAL until shutdown(), skipping ticks while @a suspended returns true.
@@ -256,6 +262,8 @@ private:
         QString identity;
         QString detected;
         bool reconnecting = false;
+        bool surveyDecisionRequired = false;
+        bool surveyIdentityUnverified = false;
         GPSReceiverPresentation presentation;
         RTKSettings::ReceiverRole role = RTKSettings::ConfiguredBase;
         bool forwardingCorrections = false;
@@ -281,10 +289,10 @@ private:
     void setConnectionError(const QString& message) override { _setError(message); }
 
     void endConnection(bool clearError) override;
-    bool connectTcp(const QString& host, quint16 port, GPSType type, bool allowPersistentChanges) override;
+    bool connectTcp(const QString& host, quint16 port, GPSType type, GPSReceiverConnectionOptions options) override;
     bool connectUdp(quint16 port, GPSType type) override;
 #ifndef QGC_NO_SERIAL_LINK
-    bool connectSerial(const QString& device, GPSType type, uint32_t baudRate, bool allowPersistentChanges, GPSSerialClaim claim) override;
+    bool connectSerial(const QString& device, GPSType type, uint32_t baudRate, GPSReceiverConnectionOptions options, GPSSerialClaim claim) override;
     bool serialPortAvailable(const QString& device) const override;
     QString serialPortLabel(const QString& device) const override;
     bool serialPortAllowed(const QString& device) const override;
@@ -301,10 +309,12 @@ private:
     /// and that names the port by another.
     void _usePersistentSerialDevice(const QString& usbPathDirectory = QStringLiteral("/dev/serial/by-path"));
     void _scanSerialPorts();
+    QString _serialIdentity(const QString& location) const;
 #endif
 
-    bool _connectReceiver(GPSType type, GPSReceiverWorker::TransportFactory transportFactory, const QString& sourceInstance, uint32_t baudRate, bool allowPersistentChanges,
-                          const QString& endpoint, const QString& serialAlias = {});
+    bool _connectConfigured(GPSSurveyAction action);
+    bool _connectReceiver(GPSType type, GPSReceiverWorker::TransportFactory transportFactory, const QString& sourceInstance, uint32_t baudRate,
+                          GPSReceiverConnectionOptions options, const QString& endpoint, const QString& serialAlias = {});
     void _endSession(GPSConnectionError error, const QString& detail, bool portRemoved);
     /// The retired session is deleted later, so it may be retired from inside its own signals.
     void _retireSession();
@@ -348,10 +358,13 @@ private:
     Notified _notified;
     bool _destroying = false;
     bool _shuttingDown = false;
+    QString _surveyEndpoint;
     bool _persistentChangesAllowed = false;
     QList<GPSSerialPortEntry> _serialPortEntries;
 #ifndef QGC_NO_SERIAL_LINK
     const QPointer<SerialPortManager> _serialPorts;
+    /// The device that was opened, retained while the operator reviews a survey.
+    QString _surveyDeviceId;
     /// The claims this receiver made, by system location, which never mark their port as in use, even while a
     /// retired session's worker still holds one.
     QHash<QString, std::weak_ptr<const SerialPortManager::Reservation>> _serialClaims;

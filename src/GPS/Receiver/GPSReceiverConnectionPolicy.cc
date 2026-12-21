@@ -61,7 +61,7 @@ void GPSReceiverConnectionPolicy::reset()
     _startPending = false;
 }
 
-bool GPSReceiverConnectionPolicy::connectConfigured(bool allowPersistentChanges)
+bool GPSReceiverConnectionPolicy::connectConfigured(GPSReceiverConnectionOptions options)
 {
     // A rejected request leaves the current connection's ownership and retries as they are.
     if (_receiver.hasReceiver()) {
@@ -70,17 +70,22 @@ bool GPSReceiverConnectionPolicy::connectConfigured(bool allowPersistentChanges)
     }
     reset();
     _paused = false;
-    if (!_connectConfigured(allowPersistentChanges)) {
+    if (!_connectConfigured(options)) {
         return false;
     }
     _owner = Owner::Saved;
     return true;
 }
 
-void GPSReceiverConnectionPolicy::disconnectConfigured()
+void GPSReceiverConnectionPolicy::pause()
 {
     reset();
     _paused = true;
+}
+
+void GPSReceiverConnectionPolicy::disconnectConfigured()
+{
+    pause();
     _receiver.endConnection(true);
 }
 
@@ -197,8 +202,8 @@ void GPSReceiverConnectionPolicy::_updateSaved()
 void GPSReceiverConnectionPolicy::_attemptSaved()
 {
     _retryDeadlineUs.reset();
-    // Flash-save consent is one-use and never passed by automatic attempts.
-    if (!_connectConfigured(false)) {
+    // Automatic attempts never inherit permission to save to flash or replace a survey.
+    if (!_connectConfigured({})) {
         _scheduleRetry();
     }
 }
@@ -221,7 +226,7 @@ QString GPSReceiverConnectionPolicy::_serialDeviceLabel(const QString& device) c
 #endif
 }
 
-bool GPSReceiverConnectionPolicy::_connectConfigured(bool allowPersistentChanges)
+bool GPSReceiverConnectionPolicy::_connectConfigured(GPSReceiverConnectionOptions options)
 {
     const bool configuredBase = _configuration.receiverRole == RTKSettings::ConfiguredBase;
     const auto type = configuredBase ? gpsReceiverTypeForManufacturer(_configuration.baseReceiverManufacturer) : std::optional(GPSType::passive);
@@ -237,7 +242,7 @@ bool GPSReceiverConnectionPolicy::_connectConfigured(bool allowPersistentChanges
             _receiver.setConnectionError(tr("Enter the receiver's TCP host and port."));
             return false;
         }
-        return _receiver.connectTcp(host, static_cast<quint16>(tcpPort), *type, allowPersistentChanges);
+        return _receiver.connectTcp(host, static_cast<quint16>(tcpPort), *type, options);
     }
     if (connection == RTKSettings::Udp) {
         const uint udpPort = _configuration.udpPort;
@@ -267,7 +272,7 @@ bool GPSReceiverConnectionPolicy::_connectConfigured(bool allowPersistentChanges
         _receiver.setConnectionError(tr("The selected serial device is already in use."));
         return false;
     }
-    return _receiver.connectSerial(device, *type, baud, allowPersistentChanges, std::move(claim));
+    return _receiver.connectSerial(device, *type, baud, options, std::move(claim));
 #else
     return false;
 #endif
@@ -325,7 +330,7 @@ void GPSReceiverConnectionPolicy::_connectDiscovered(const QString& device)
     if (!type) {
         _receiver.setConnectionError(tr("Select a receiver type before connecting."));
     }
-    if (!type || !_receiver.connectSerial(device, *type, 0, false, std::move(claim))) {
+    if (!type || !_receiver.connectSerial(device, *type, 0, {}, std::move(claim))) {
         _scheduleRetry();
     }
 }

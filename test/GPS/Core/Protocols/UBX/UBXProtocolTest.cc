@@ -11,6 +11,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -1057,10 +1058,10 @@ struct ProfileBench
         , runtime(UBX::FAMILY, receiver.io(), receiver.observer())
     {}
 
-    bool configure()
+    bool configure(GPSSurveyAction action = GPSSurveyAction::Protect)
     {
         unsigned baud = 115200;
-        return runtime.configure({.base = surveyInBase(2, 180s)}, baud);
+        return runtime.configure({.base = surveyInBase(2, 180s), .surveyAction = action}, baud);
     }
 
     bool wroteKey(uint32_t key) const
@@ -1477,8 +1478,11 @@ void surveyStopPollFailures(GPSTestClock& clock)
 {
     const QByteArray restart("\xb5\x62\x06\x04", 4);
     const QByteArray poll("\xb5\x62\x01\x3b", 4);
-    for (const auto& prefix : {restart, poll}) {
-        const QByteArray command = prefix == restart ? "UBX-CFG-RST GNSS hot start" : "UBX-NAV-SVIN stopped";
+    for (const auto& [prefix, occurrence, command] : {
+             std::tuple{poll, 1, QByteArray("UBX-NAV-SVIN before configuration")},
+             std::tuple{restart, 1, QByteArray("UBX-CFG-RST GNSS hot start")},
+             std::tuple{poll, 2, QByteArray("UBX-NAV-SVIN stopped")},
+         }) {
         for (const bool failWrite : {true, false}) {
             clock.reset();
             ProfileBench bench(clock);
@@ -1487,7 +1491,12 @@ void surveyStopPollFailures(GPSTestClock& clock)
             } else {
                 bench.receiver.faults.rules.push_back(afterCommand(prefix, [](ScriptedReceiver& link) { link.cancel(); }));
             }
+            bench.receiver.faults.rules.back().first = occurrence;
             QVERIFY(!bench.configure());
+            if (prefix == poll && occurrence == 1) {
+                QVERIFY(bench.receiver.model.modes.empty());
+                QVERIFY(bench.receiver.model.currentSettings.empty());
+            }
             QCOMPARE(bench.runtime.error(), failWrite ? GPSProtocolError::Transport : GPSProtocolError::Cancelled);
             QCOMPARE(bench.receiver.model.starts, 0u);
             if (prefix == restart) {
@@ -1802,6 +1811,169 @@ void recordedNavigation(GPSTestClock& clock)
     QCOMPARE(position.navigation.timestampUs, timestamp);
 }
 
+void delayedSurveyProbe(GPSTestClock& clock)
+{
+    for (const auto& [delay, retained, expected] : {
+             std::tuple{535ms, false, GPSProtocolError::None},
+             std::tuple{916ms, true, GPSProtocolError::ConsentRequired},
+             std::tuple{1100ms, false, GPSProtocolError::None},
+             std::tuple{1600ms, false, GPSProtocolError::Protocol},
+         }) {
+        Fixture f(clock);
+        auto& model = f.receiver.model;
+        model.module = "NEO-F9P";
+        model.firmwareVersion = "HPGL1L5 1.40";
+        if (retained) {
+            model.retainSurvey(600, 60, 12500);
+        }
+        f.receiver.faults.rules.push_back(afterCommand(ubxBytes(Msg::MON_VER.value(), {}), [&](ScriptedReceiver&) { model.replyDelay = delay; }));
+        f.receiver.faults.rules.push_back(afterCommand(ubxBytes(Msg::NAV_SVIN.value(), {}), [&](ScriptedReceiver&) { model.replyDelay = 0ms; }));
+        QCOMPARE(f.configure(), expected == GPSProtocolError::None);
+        QCOMPARE(f.driver.error(), expected);
+        QCOMPARE(model.surveyProbes, 1u);
+        if (expected != GPSProtocolError::None) {
+            QCOMPARE(model.configurationWrites, 0);
+        }
+    }
+}
+
+void silentIdleZed(GPSTestClock& clock)
+{
+    using Readback = UBXReceiverModel::ReadbackReply;
+    for (const auto& [mode, reply] : {std::pair{0u, Readback::Value}, {1u, Readback::Value}, {2u, Readback::Value}, {0u, Readback::Timeout}, {0u, Readback::WrongLayer}}) {
+        Fixture f(clock);
+        auto& model = f.receiver.model;
+        model.protocol = "27.12";
+        model.firmwareVersion = "HPG 1.13";
+        model.initialSurveyReply = SurveyReply::Silent;
+        model.timeMode = mode;
+        model.readbackReply = reply;
+        GPSSurveyInspection inspection;
+        unsigned baud = 115200;
+        const bool idle = mode == 0 && reply == Readback::Value;
+        QCOMPARE(f.driver.configure({.inspection = &inspection}, baud), idle);
+        QCOMPARE(model.configurationWrites, 0);
+        QCOMPARE(model.surveyProbes, 1u);
+        QVERIFY(!inspection.duration && !inspection.meanAccuracyMeters && !inspection.limits);
+        QVERIFY(!f.driver.receiverReady());
+        if (idle) {
+            QVERIFY(f.configure());
+            QCOMPARE(model.starts, 1);
+        } else {
+            QVERIFY(!f.configure());
+            QCOMPARE(model.configurationWrites, 0);
+        }
+    }
+}
+
+void surveyPreflight(GPSTestClock& clock)
+{
+    for (auto reply : {SurveyReply::Valid, SurveyReply::Active, SurveyReply::Silent, SurveyReply::BadChecksum, SurveyReply::BadLength}) {
+        ProfileBench bench(clock);
+        bench.receiver.model.initialSurveyReply = reply;
+        const bool retained = reply == SurveyReply::Valid || reply == SurveyReply::Active;
+        // Even permission to restart is insufficient when there is no usable status.
+        QVERIFY(!bench.configure(retained ? GPSSurveyAction::Protect : GPSSurveyAction::Replace));
+        QCOMPARE(bench.runtime.error(), retained ? GPSProtocolError::ConsentRequired : GPSProtocolError::Protocol);
+        QCOMPARE(bench.receiver.model.surveyProbes, 1u);
+        QCOMPARE(bench.receiver.commands().size(), retained ? 3 : 2);
+        QCOMPARE(bench.receiver.model.configurationWrites, 0);
+        QCOMPARE(bench.receiver.log.count<GPSSurveyReport>(), 0);
+        QVERIFY(!bench.runtime.receiverReady());
+    }
+}
+
+void continueSurvey(GPSTestClock& clock)
+{
+    using Receiver = UBXReceiverModel::Receiver;
+    for (auto preset : {Receiver::F9P, Receiver::M8PBase}) {
+        for (bool completed : {false, true}) {
+            ProfileBench bench(clock, preset);
+            auto& model = bench.receiver.model;
+            model.retainSurvey(329000, 180, 20000, completed);
+            QVERIFY(bench.configure(GPSSurveyAction::Continue));
+            QVERIFY(bench.runtime.receiverReady());
+            QCOMPARE(bench.receiver.log.count<GPSSurveyReport>(), 1);
+            const auto& status = bench.receiver.log.latest<GPSSurveyReport>();
+            QCOMPARE(status.active, !completed);
+            QCOMPARE(status.isComplete(), completed);
+            if (!completed) {
+                QCOMPARE(status.duration, 329000s);
+                QCOMPARE(model.rtcmEnables, 0);
+                model.queueSurveyReply(SurveyReply::Valid);
+            }
+            (void) bench.runtime.receive(100ms);
+            QVERIFY(model.rtcmEnables > 0);
+            QVERIFY(model.modes.empty());
+            QVERIFY(!model.gnssRestartedAt);
+            QCOMPARE(model.starts, 0);
+            QCOMPARE(model.surveyProbes, 1u);
+            QVERIFY(model.wireValid);
+        }
+    }
+}
+
+void cannotContinueSurvey(GPSTestClock& clock)
+{
+    using Receiver = UBXReceiverModel::Receiver;
+    for (auto preset : {Receiver::F9P, Receiver::M8PBase}) {
+        for (const auto& [mode, duration, accuracy] : {std::tuple{0u, 180u, 20000u}, {1u, 181u, 20000u}, {1u, 180u, 20001u}, {2u, 180u, 20000u}}) {
+            ProfileBench bench(clock, preset);
+            auto& model = bench.receiver.model;
+            model.retainSurvey(600, duration, accuracy);
+            model.timeMode = mode;
+            if (mode == 2) {
+                model.initialSurveyReply = SurveyReply::Valid;
+            }
+            QVERIFY(!bench.configure(GPSSurveyAction::Continue));
+            QCOMPARE(bench.receiver.commands().size(), mode ? 3 : 2);
+            if (mode == 1) {
+                const auto detail = bench.runtime.errorDetail();
+                QVERIFY(detail.contains(QStringLiteral("QGroundControl requests 180 s and 2.0000 m")));
+                QVERIFY(detail.contains(duration == 181 ? QStringLiteral("Receiver requires 181 s and 2.0000 m") : QStringLiteral("Receiver requires 180 s and 2.0001 m")));
+            }
+            QVERIFY(model.modes.empty());
+            QVERIFY(!model.gnssRestartedAt);
+            QCOMPARE(bench.receiver.log.count<GPSSurveyReport>(), 0);
+            QVERIFY(!bench.runtime.receiverReady());
+        }
+    }
+}
+
+void surveyLimitReadbackFailure(GPSTestClock& clock)
+{
+    using Receiver = UBXReceiverModel::Receiver;
+    for (auto preset : {Receiver::F9P, Receiver::M8PBase}) {
+        for (auto action : {GPSSurveyAction::Protect, GPSSurveyAction::Continue}) {
+            ProfileBench bench(clock, preset);
+            auto& model = bench.receiver.model;
+            model.retainSurvey(600, 180, 20000);
+            model.readbackReply = UBXReceiverModel::ReadbackReply::Timeout;
+            QVERIFY(!bench.configure(action));
+            QCOMPARE(bench.runtime.error(), GPSProtocolError::ConsentRequired);
+            QVERIFY(bench.runtime.errorDetail().contains(QStringLiteral("600 s")));
+            QVERIFY(bench.runtime.errorDetail().contains(QStringLiteral("could not be verified")));
+            QCOMPARE(model.configurationWrites, 0);
+            QCOMPARE(bench.receiver.commands().size(), 3);
+            QCOMPARE(bench.receiver.log.count<GPSSurveyReport>(), 0);
+        }
+    }
+}
+
+void lostSurvey(GPSTestClock& clock)
+{
+    ProfileBench bench(clock);
+    QVERIFY(bench.configure());
+    bench.receiver.model.queueSurveyReply(SurveyReply::Active);
+    (void) bench.runtime.receive(100ms);
+    QVERIFY(bench.receiver.log.latest<GPSSurveyReport>().active);
+    bench.receiver.model.queueSurveyReply(SurveyReply::Stopped);
+    (void) bench.runtime.receive(100ms);
+    QCOMPARE(bench.runtime.error(), GPSProtocolError::Protocol);
+    QCOMPARE(bench.receiver.model.starts, 1);
+    QCOMPARE(bench.receiver.model.rtcmEnables, 0);
+}
+
 void reconfigureDoesNotReuseStopConfirmation(GPSTestClock& clock)
 {
     Fixture f(clock);
@@ -1843,6 +2015,13 @@ constexpr GPSTest::ProtocolScenario SCENARIOS[] = {
     {"transactional-frames", transactionalFrames},
     {"reentrant-payload", reentrantPayload},
     {"reconfigure-does-not-reuse-stop-confirmation", reconfigureDoesNotReuseStopConfirmation},
+    {"survey-preflight", surveyPreflight},
+    {"delayed-survey-probe", delayedSurveyProbe},
+    {"silent-idle-zed", silentIdleZed},
+    {"continue-survey", continueSurvey},
+    {"cannot-continue-survey", cannotContinueSurvey},
+    {"survey-limit-readback-failure", surveyLimitReadbackFailure},
+    {"lost-survey", lostSurvey},
     {"survey-stop-poll-failures", surveyStopPollFailures},
     {"receivers-without-base", receiversWithoutBase},
     {"gps-l5-signal", gpsL5Signal},

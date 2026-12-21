@@ -54,6 +54,13 @@ struct GPSReceiverConfiguration
     }
 };
 
+/// One connection attempt. Automatic connections never inherit an operator's permissions.
+struct GPSReceiverConnectionOptions
+{
+    bool allowPersistentChanges = false;
+    GPSSurveyAction surveyAction = GPSSurveyAction::Protect;
+};
+
 /// Creates a receiver session's worker; tests inject scripted workers.
 using GPSReceiverWorkerFactory = std::function<GPSReceiverWorker*(GPSReceiverWorker::TransportFactory, GPSType, const GPSReceiverConfig&, QObject*)>;
 
@@ -70,10 +77,10 @@ public:
     virtual bool hasReceiver() const = 0;
     virtual void setConnectionError(const QString& message) = 0;
     virtual void endConnection(bool clearError) = 0;
-    virtual bool connectTcp(const QString& host, quint16 port, GPSType type, bool allowPersistentChanges) = 0;
+    virtual bool connectTcp(const QString& host, quint16 port, GPSType type, GPSReceiverConnectionOptions options) = 0;
     virtual bool connectUdp(quint16 port, GPSType type) = 0;
 #ifndef QGC_NO_SERIAL_LINK
-    virtual bool connectSerial(const QString& device, GPSType type, uint32_t baudRate, bool allowPersistentChanges, GPSSerialClaim claim) = 0;
+    virtual bool connectSerial(const QString& device, GPSType type, uint32_t baudRate, GPSReceiverConnectionOptions options, GPSSerialClaim claim) = 0;
     /// The device is plugged in and not in its bootloader. @a device is any name of its port, as the saved device is:
     /// one that survives replugging, or a system location.
     virtual bool serialPortAvailable(const QString& device) const = 0;
