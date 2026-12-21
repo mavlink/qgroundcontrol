@@ -222,6 +222,43 @@ QGCGroupBox {
         visible: root.baseMode === BaseModeDefinition.BaseFixed && root.presentation.rtkBase
     }
 
+    GPSFactField {
+        id: corrections
+        objectName: "rtkCorrectionConstellations"
+        fact: root.settings.baseCorrectionConstellations
+        shown: root.configuredBase && root.presentation.correctionConstellations !== 0
+        enabled: root._editable
+        note: fact.shortDescription + (root.presentation.automatic
+              ? " " + qsTr("Receivers without individual output controls send their standard set.") : "")
+
+        Flow {
+            objectName: "rtkConstellationOptions"
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            spacing: ScreenTools.defaultFontPixelWidth
+
+            QGCCheckBox {
+                text: qsTr("GPS")
+                checked: true
+                enabled: false
+            }
+            Repeater {
+                model: corrections.fact.bitmaskStrings
+                delegate: QGCCheckBox {
+                    required property int index
+                    required property string modelData
+                    readonly property int mask: corrections.fact.bitmaskValues[index]
+                    text: modelData
+                    visible: (root.presentation.correctionConstellations & mask) !== 0
+                    checked: (corrections.fact.rawValue & mask) !== 0
+                    focusPolicy: Qt.StrongFocus
+                    onClicked: corrections.fact.rawValue = checked ? corrections.fact.rawValue | mask
+                                                                    : corrections.fact.rawValue & ~mask
+                }
+            }
+        }
+    }
+
     GPSFactSwitchField {
         fact: root.settings.compactRtcmCorrections
         note: root.settings.compactRtcmCorrections.shortDescription

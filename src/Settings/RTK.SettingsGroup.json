@@ -218,6 +218,21 @@
             "label": "Base Position Accuracy"
         },
         {
+            "name": "baseCorrectionConstellations",
+            "shortDesc": "Select which observations to send to rovers. Sending fewer constellations uses less bandwidth. The receiver keeps tracking the same satellites.",
+            "type": "uint8",
+            "bitmask": [
+                { "index": 0, "description": "GLONASS" },
+                { "index": 1, "description": "Galileo" },
+                { "index": 2, "description": "BeiDou" },
+                { "index": 3, "description": "QZSS" }
+            ],
+            "default": 15,
+            "min": 0,
+            "max": 15,
+            "label": "Constellations in corrections"
+        },
+        {
             "name": "compactRtcmCorrections",
             "shortDesc": "Uses about a third less correction bandwidth, for example on slow telemetry radios. Doppler is omitted and measurements use lower resolution.",
             "type": "bool",

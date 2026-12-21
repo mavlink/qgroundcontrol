@@ -42,6 +42,7 @@ struct RTKSettingsFixture
         saved.setFactValue(settings->fixedBasePositionFormat(), 0);
         saved.setFactValue(settings->fixedBaseAntennaHeight(), 0);
         saved.setFactValue(settings->fixedBasePositionAccuracy(), 0);
+        saved.setFactValue(settings->baseCorrectionConstellations(), GPS_ALL_CORRECTION_CONSTELLATIONS.toInt());
         saved.setFactValue(settings->compactRtcmCorrections(), false);
         saved.setFactValue(settings->connectionType(), RTKSettings::Serial);
         // Builds without serial links connect the saved serial selection over TCP.

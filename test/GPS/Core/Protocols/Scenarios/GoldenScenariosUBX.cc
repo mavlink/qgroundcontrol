@@ -23,6 +23,10 @@ void addUblox(Table& table)
     const auto wireSurvey = surveyIn(1.25, 60, 115200);
     const auto wireFixed = fixedBase(47, 8, 500, 1, 115200);
 
+    auto galileo = fixed;
+    galileo.base.correctionConstellations = GPSCorrectionConstellation::Galileo;
+    table.add(type, "profile-f9p-fixed-gps-galileo", "F9P fixed base sending GPS and Galileo", ubxProfile(Receiver::F9P), galileo);
+    table.add(type, "profile-m8p-base-fixed-gps-galileo", "M8P fixed base sending GPS and Galileo", ubxProfile(Receiver::M8PBase), compact(galileo));
     table.add(type, "profile-m8p-base-fixed", "M8P base profile, fixed base", ubxProfile(Receiver::M8PBase), fixed, stream);
     table.add(type, "profile-m8p-base-fixed-compact", "M8P base profile, fixed base with MSM4", ubxProfile(Receiver::M8PBase), compact(fixed), stream);
     table.add(type, "profile-f9p-survey", "F9P profile, survey-in", ubxProfile(Receiver::F9P), survey, stream);

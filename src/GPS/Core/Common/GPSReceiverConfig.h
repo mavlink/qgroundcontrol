@@ -5,6 +5,7 @@
 #include <limits>
 #include <variant>
 
+#include <QtCore/QFlags>
 #include <QtCore/QString>
 
 #include "GPSType.h"
@@ -18,6 +19,20 @@ struct GPSEllipsoidPosition
 
     bool operator==(const GPSEllipsoidPosition&) const = default;
 };
+
+/// Persisted bit indices match the baseCorrectionConstellations Fact. GPS is always requested.
+enum class GPSCorrectionConstellation : uint8_t
+{
+    GLONASS = 1 << 0,
+    Galileo = 1 << 1,
+    BeiDou = 1 << 2,
+    QZSS = 1 << 3,
+};
+Q_DECLARE_FLAGS(GPSCorrectionConstellations, GPSCorrectionConstellation)
+Q_DECLARE_OPERATORS_FOR_FLAGS(GPSCorrectionConstellations)
+
+inline constexpr GPSCorrectionConstellations GPS_ALL_CORRECTION_CONSTELLATIONS =
+    GPSCorrectionConstellation::GLONASS | GPSCorrectionConstellation::Galileo | GPSCorrectionConstellation::BeiDou | GPSCorrectionConstellation::QZSS;
 
 /// Configuration used only by the RTK base-station role.
 struct GPSBaseStationConfig
@@ -47,6 +62,8 @@ struct GPSBaseStationConfig
     Mode mode = SurveyIn{};
     /// MSM4 instead of MSM7 observations: about a third less correction bandwidth, without Doppler.
     bool compactObservations = false;
+    /// Output messages only. Receiver tracking remains unchanged.
+    GPSCorrectionConstellations correctionConstellations = GPS_ALL_CORRECTION_CONSTELLATIONS;
 
     bool operator==(const GPSBaseStationConfig&) const = default;
 };
@@ -73,6 +90,7 @@ enum class GPSReceiverConfigError
     InvalidBaudRate,
     UnsupportedPersistentConfiguration,
     UnsupportedCompactObservations,
+    UnsupportedCorrectionConstellations,
 };
 
 /// Zero requests automatic detection and is not an explicit rate.
@@ -95,6 +113,7 @@ enum class GPSReceiverConfigError
 /// Fits a GPSType::automatic request to the family detection found. Consent to persistent changes is a permission, so
 /// it lapses where the family has no persistent configuration; a compact-observation request lapses where the family
 /// has no compact option, which then sends its standard observations, and @a compactFallback, when given, reports that.
+/// Receivers with a fixed set of observations use their standard set.
 /// Any other option the family lacks is kept, for gpsDetectedReceiverConfigError() to report.
 [[nodiscard]] GPSReceiverConfig gpsReceiverConfigForDetected(GPSType detected, GPSReceiverConfig config, bool* compactFallback = nullptr);
 

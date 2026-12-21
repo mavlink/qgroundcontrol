@@ -20,6 +20,9 @@ void addTrimble(Table& table)
         });
     };
     table.add(type, "survey", "MB-Two, survey-in started by the first position", ashtech(), survey, stream);
+    auto galileo = fixed;
+    galileo.base.correctionConstellations = GPSCorrectionConstellation::Galileo;
+    table.add(type, "fixed-gps-galileo", "MB-Two fixed base sending GPS and Galileo", ashtech(), galileo, stream);
     table.add(type, "fixed", "MB-Two, fixed base", ashtech(), fixed, stream);
     table.add(type, "fixed-far", "MB-Two finds itself far from a fixed position with a wrong sign", ashtech(), fixed,
               {

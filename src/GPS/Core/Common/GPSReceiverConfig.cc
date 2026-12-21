@@ -50,6 +50,9 @@ GPSReceiverConfigError validateOptions(const GPSReceiverConfig& config, const GP
         if (config.base.compactObservations && !capabilities.compactObservations) {
             return GPSReceiverConfigError::UnsupportedCompactObservations;
         }
+        if (config.base.correctionConstellations != GPS_ALL_CORRECTION_CONSTELLATIONS && !capabilities.correctionConstellations) {
+            return GPSReceiverConfigError::UnsupportedCorrectionConstellations;
+        }
         const GPSReceiverConfigError error = gpsValidateBaseStationConfig(config.base);
         if (error != GPSReceiverConfigError::None) {
             return error;
@@ -94,6 +97,8 @@ QString gpsReceiverConfigErrorText(GPSReceiverConfigError error)
         return QCoreApplication::translate("GPSReceiverConfig", "Select a valid serial baud rate");
     case GPSReceiverConfigError::UnsupportedPersistentConfiguration:
         return QCoreApplication::translate("GPSReceiverConfig", "This driver does not support persistent receiver configuration");
+    case GPSReceiverConfigError::UnsupportedCorrectionConstellations:
+        return QCoreApplication::translate("GPSReceiverConfig", "This receiver cannot select constellations for RTCM corrections");
     case GPSReceiverConfigError::UnsupportedCompactObservations:
         return QCoreApplication::translate("GPSReceiverConfig", "This receiver cannot send compact (MSM4) RTCM corrections");
     }
@@ -112,6 +117,9 @@ GPSReceiverConfig gpsReceiverConfigForDetected(GPSType detected, GPSReceiverConf
     const bool fallback = config.base.compactObservations && !capabilities.compactObservations;
     if (fallback) {
         config.base.compactObservations = false;
+    }
+    if (!capabilities.correctionConstellations) {
+        config.base.correctionConstellations = GPS_ALL_CORRECTION_CONSTELLATIONS;
     }
     if (compactFallback) {
         *compactFallback = fallback;

@@ -36,6 +36,7 @@ private slots:
     void _roleSelectsFields();
     void _automaticManufacturer();
     void _automaticOffersQuectelConsent();
+    void _correctionConstellations();
     void _compactCorrectionsToggle();
     void _consentIsOneUse();
     void _warningWidth_data();

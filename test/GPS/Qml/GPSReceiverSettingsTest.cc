@@ -1272,6 +1272,48 @@ void GPSReceiverSettingsTest::_automaticOffersQuectelConsent()
     QCOMPARE(consent->property("text").toString(), QStringLiteral("Allow flash save and restart"));
 }
 
+void GPSReceiverSettingsTest::_correctionConstellations()
+{
+    Panel panel(gpsReceiverManufacturerForType(GPSType::ublox));
+    QVERIFY2(panel.create(), qPrintable(panel.engine.lastError()));
+    auto* const settings = panel.settings.settings;
+    auto* const field = panel.find("rtkCorrectionConstellations");
+    auto* const options = panel.find("rtkConstellationOptions");
+    QVERIFY(field && options && field->isVisible());
+    const auto box = [options](const QString& name) -> QQuickItem* {
+        for (auto* item : options->childItems()) {
+            if (item->property("text").toString() == name) {
+                return item;
+            }
+        }
+        return nullptr;
+    };
+    auto* const gps = box(QStringLiteral("GPS"));
+    auto* const qzss = box(QStringLiteral("QZSS"));
+    QVERIFY(gps && qzss);
+    QVERIFY(!gps->isEnabled() && gps->property("checked").toBool());
+    QVERIFY(!qzss->isVisible());
+    settings->baseReceiverManufacturers()->setRawValue(gpsReceiverManufacturerForType(GPSType::trimble));
+    QVERIFY(qzss->isVisible());
+    for (const auto& name : {QStringLiteral("GLONASS"), QStringLiteral("BeiDou"), QStringLiteral("QZSS")}) {
+        auto* item = box(name);
+        QVERIFY(item && item->isVisible() && item->property("checked").toBool());
+        QVERIFY(QMetaObject::invokeMethod(item, "click"));
+    }
+    QCOMPARE(settings->baseCorrectionConstellations()->rawValue().toInt(), static_cast<int>(GPSCorrectionConstellation::Galileo));
+    settings->baseReceiverManufacturers()->setRawValue(gpsReceiverManufacturerForType(GPSType::septentrio));
+    QVERIFY(!field->isVisible());
+    QVERIFY(panel.receiver.gps.connectReceiver());
+    QCOMPARE(panel.receiver.worker()->capturedConfig().base.correctionConstellations, GPS_ALL_CORRECTION_CONSTELLATIONS);
+    panel.receiver.gps.disconnectReceiver();
+    panel.receiver.workers.finishRetired();
+    settings->baseReceiverManufacturers()->setRawValue(gpsReceiverManufacturerForType(GPSType::ublox));
+    QVERIFY(field->isVisible());
+    QVERIFY(panel.receiver.gps.connectReceiver());
+    QCOMPARE(panel.receiver.worker()->capturedConfig().base.correctionConstellations, GPSCorrectionConstellations(GPSCorrectionConstellation::Galileo));
+    QVERIFY(!field->isEnabled());
+}
+
 void GPSReceiverSettingsTest::_compactCorrectionsToggle()
 {
     Panel panel(gpsReceiverManufacturerForType(GPSType::ublox));

@@ -7,6 +7,7 @@
 #include <QtCore/QObject>
 #include <QtCore/QString>
 
+#include "GPSReceiverConfig.h"
 #include "GPSType.h"
 
 /// Software request support, not a guarantee for every physical receiver model or firmware.
@@ -19,6 +20,7 @@ struct GPSReceiverCapabilities
     bool passive = false;
     bool persistentConfiguration = false;
     bool compactObservations = false;
+    GPSCorrectionConstellations correctionConstellations{};
 };
 
 /// The persisted manufacturer that detects the receiver family on every connect (GPSType::automatic). Its settings view
@@ -95,6 +97,7 @@ struct GPSReceiverPresentation
     Q_PROPERTY(bool rtkBase                   MEMBER rtkBase                   FINAL)
     Q_PROPERTY(bool surveyIn                  MEMBER surveyIn                  FINAL)
     Q_PROPERTY(bool receiverAveraging         MEMBER receiverAveraging         FINAL)
+    Q_PROPERTY(int  correctionConstellations MEMBER correctionConstellations FINAL)
     Q_PROPERTY(bool compactObservations       MEMBER compactObservations       FINAL)
     Q_PROPERTY(bool passive                   MEMBER passive                   FINAL)
     Q_PROPERTY(bool surveyAccuracy            MEMBER surveyAccuracy            FINAL)
@@ -110,6 +113,7 @@ struct GPSReceiverPresentation
 
 public:
     bool specificReceiver = false;
+    int correctionConstellations = 0;
     /// The family is detected when connecting.
     bool automatic = false;
     bool rtkBase = false;

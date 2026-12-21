@@ -64,6 +64,11 @@ The settings are:
       QGroundControl adds it to the ellipsoid height when configuring the receiver.
       Leave this at zero if your coordinates already refer to the antenna.
   - **Receiver-managed averaging:** The receiver averages its position for up to **Maximum averaging time**, without an accuracy guarantee (Unicore).
+- **Constellations in corrections** controls which satellite observations a configured base sends to rovers.
+  GPS stays enabled. On supported receivers, you can turn off GLONASS, Galileo, and BeiDou. The MB-Two also lets you turn off QZSS.
+  Turning off GLONASS also disables its bias message when present.
+  Fewer observations reduce bandwidth and may limit the satellites a rover can use for RTK. The base keeps tracking the same satellites.
+  All options start enabled. Receivers without individual controls use their standard set, including when detected automatically.
 - **Compact RTCM corrections (MSM4)** (u-blox): Sends MSM4 instead of MSM7 observations, about a third less correction bandwidth for slow telemetry links.
 - **Allow flash save and restart** (Quectel): For the next connection only, lets QGroundControl save base settings to the receiver's flash and restart it.
 - **Connect automatically:** On by default. QGroundControl connects the saved receiver when it starts, reconnects it with increasing delays when the connection is lost, and reconnects a serial receiver as soon as it is plugged back in.

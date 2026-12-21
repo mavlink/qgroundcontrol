@@ -209,6 +209,9 @@ bool GPSDriver::_configureDetected(GPSRuntimeIO io, GPSRuntimeObserver observer,
     }
     bool compactFallback = false;
     const GPSReceiverConfig config = gpsReceiverConfigForDetected(detected, _config, &compactFallback);
+    if (_config.base.correctionConstellations != config.base.correctionConstellations) {
+        qCWarning(GPSDriverLog).noquote() << QStringLiteral("Detected %1 receiver uses its standard RTCM constellations").arg(name);
+    }
     if (compactFallback) {
         qCWarning(GPSDriverLog).noquote() << QStringLiteral("Detected %1 receiver has no compact (MSM4) RTCM option; it sends its standard set").arg(name);
     }

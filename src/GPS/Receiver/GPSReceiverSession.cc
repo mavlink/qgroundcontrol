@@ -37,7 +37,11 @@ GPSReceiverConfig gpsReceiverConfigFor(const GPSBaseStationConfig& base, GPSType
     if (type != GPSType::passive) {
         config.base = base;
         // The option is hidden for receivers that cannot send MSM4, so it never blocks their connection.
-        config.base.compactObservations = base.compactObservations && gpsReceiverCapabilities(type).compactObservations;
+        const auto capabilities = gpsReceiverCapabilities(type);
+        config.base.compactObservations = base.compactObservations && capabilities.compactObservations;
+        if (!capabilities.correctionConstellations) {
+            config.base.correctionConstellations = GPS_ALL_CORRECTION_CONSTELLATIONS;
+        }
     }
     QString diagnostic = gpsReceiverConfigError(type, config);
     if (error) {
