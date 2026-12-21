@@ -601,6 +601,101 @@ void GPSReceiverTest::_fixedBaseCheck()
     QCOMPARE(receiver.summaryLabel(), QStringLiteral("Base"));
 }
 
+void GPSReceiverTest::_fixedBaseOutput_data()
+{
+    QTest::addColumn<QByteArray>("frame");
+    QTest::addColumn<double>("offset");
+    QTest::addColumn<bool>("mismatch");
+    QTest::newRow("1005") << rtcmStation1005() << 0. << false;
+    QTest::newRow("1006-height-already-in-position") << rtcmStation1006() << 0. << false;
+    QTest::newRow("within-tolerance") << rtcmStation1006() << 0.09 << false;
+    QTest::newRow("wrong-height") << rtcmStation1006() << -0.11 << true;
+    QTest::newRow("wrong-1005") << rtcmStation1005() << 2. << true;
+}
+
+void GPSReceiverTest::_fixedBaseOutput()
+{
+    QFETCH(QByteArray, frame);
+    QFETCH(double, offset);
+    QFETCH(bool, mismatch);
+    CorrectionFixture fixture(std::nullopt);
+    ScriptedGPSReceiver harness(&fixture.scheduler, {.corrections = &fixture.corrections});
+    auto& receiver = harness.receiver;
+    auto config = receiverConfiguration();
+    const bool sydney = frame == rtcmStation1006();
+    const GPSEllipsoidPosition position =
+        sydney ? GPSEllipsoidPosition{-33.8688197, 151.2092955, 58.5 + offset} : GPSEllipsoidPosition{32.0658325449, 34.7738190354, 72.1342 + offset};
+    config.base.mode = GPSBaseStationConfig::Fixed{.position = position};
+    QVERIFY(connectOverTcp(receiver, config));
+    auto* worker = harness.workers.current();
+    worker->ready();
+    worker->survey({.valid = true});
+    QList<QByteArray> routed;
+    captureVehiclePackets(fixture.corrections, routed);
+    worker->rtcm(frame, fixture.scheduler.nowMs());
+    QCOMPARE(routed, QList<QByteArray>{frame});
+    QCOMPARE(receiver.fixedBaseMismatch(), mismatch);
+    QVERIFY(receiver.statusText().contains(mismatch ? QStringLiteral("differs") : QStringLiteral("matches")));
+    QCOMPARE(receiver.summaryLabel(), mismatch ? QStringLiteral("Check site") : QStringLiteral("Base"));
+
+    // Settings for a future connection must not change the comparison for this receiver.
+    useTcp(config);
+    std::get<GPSBaseStationConfig::Fixed>(config.base.mode).position.altitudeMeters -= offset + (mismatch ? 0. : 50.);
+    receiver.setConfiguration(config);
+    worker->rtcm(frame, fixture.scheduler.nowMs());
+    QCOMPARE(receiver.fixedBaseMismatch(), mismatch);
+    worker->rtcm(rtcmMessage(1005), fixture.scheduler.nowMs());
+    QCOMPARE(receiver.fixedBaseMismatch(), mismatch);
+
+    receiver.disconnectReceiver();
+    QVERIFY(!receiver.fixedBaseMismatch());
+    QVERIFY(connectOverTcp(receiver, receiverConfiguration(kPassiveManufacturer)));
+    harness.workers.current()->ready();
+    harness.workers.current()->rtcm(frame, fixture.scheduler.nowMs());
+    QVERIFY(!receiver.fixedBaseMismatch());
+    QVERIFY(!receiver.statusText().contains(QStringLiteral("configured antenna")));
+}
+
+void GPSReceiverTest::_fixedBaseOutputExpiry()
+{
+    ManualScheduler scheduler;
+    ScriptedGPSReceiver harness(&scheduler);
+    auto& receiver = harness.receiver;
+    auto config = receiverConfiguration();
+    config.base.mode = GPSBaseStationConfig::Fixed{.position = {-33.8688197, 151.2092955, 58.5}};
+    QVERIFY(connectOverTcp(receiver, config));
+    auto* worker = harness.workers.current();
+    worker->ready();
+    worker->survey({.valid = true});
+    worker->rtcm(rtcmStation1005(), scheduler.nowMs());
+    QVERIFY(receiver.fixedBaseMismatch());
+    worker->rtcm(rtcmStation1006(), scheduler.nowMs());
+    QVERIFY(!receiver.fixedBaseMismatch());
+    worker->rtcm(rtcmStation1005(), scheduler.nowMs());
+    const auto previous = scheduler.nowMs();
+    QSignalSpy changes(&receiver, &GPSReceiver::statusTextChanged);
+    QVERIFY(scheduler.advanceBy(GPSCorrectionSelector::FRESHNESS_TIMEOUT));
+    receiver.tick();
+    QVERIFY(!receiver.fixedBaseMismatch());
+    QCOMPARE(changes.count(), 1);
+    worker->rtcm(rtcmMessage(1074), scheduler.nowMs());
+    worker->rtcm(rtcmStation1005(), previous);
+    QVERIFY(!receiver.fixedBaseMismatch());
+
+    worker->rtcm(rtcmStation1005(), scheduler.nowMs());
+    for (int i = 0; i < 15; ++i) {
+        QVERIFY(receiver.fixedBaseMismatch());
+        QVERIFY(scheduler.advanceBy(4s));
+        worker->rtcm(rtcmMessage(1074), scheduler.nowMs());
+    }
+    QVERIFY(!receiver.fixedBaseMismatch());
+    worker->survey({.valid = true, .fixedCheck = GPSFixedBaseCheck{GPSFixedBaseCheck::Result::Implausible, 120.}});
+    worker->rtcm(rtcmStation1006(), scheduler.nowMs());
+    QVERIFY(receiver.fixedBaseMismatch());
+    QVERIFY(receiver.statusText().contains(QStringLiteral("measured position")));
+    QVERIFY(receiver.statusText().contains(QStringLiteral("matches")));
+}
+
 void GPSReceiverTest::_fixedBaseDistance_data()
 {
     using Result = GPSFixedBaseCheck::Result;

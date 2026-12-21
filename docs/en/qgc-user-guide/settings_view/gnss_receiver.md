@@ -165,6 +165,12 @@ Corrections still use the configured position.
 Verify the selected site, coordinate signs, and WGS84 ellipsoid height before relying on the corrections.
 The check can catch a wrong site or a typing mistake. A nearby fix does not establish survey accuracy.
 
+QGroundControl also compares the antenna position configured for this connection with the position the local fixed base sends in RTCM 1005 or 1006.
+A difference greater than 10 cm shows **Check site** and **RTK!**. Check the site and antenna height. Forwarding continues.
+This comparison uses the antenna reference point directly. The separate height in RTCM 1006 is already accounted for.
+A match confirms what the base sends, even if no independent fix was available. It cannot establish that the site is correct.
+The comparison clears when the base disconnects, after five seconds without corrections, or after 60 seconds without another valid station position.
+
 ### Passive Receiver {#passive}
 
 An external GNSS receiver connected over serial, TCP or UDP can provide the ground station position.

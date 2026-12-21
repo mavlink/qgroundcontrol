@@ -5,9 +5,14 @@
 #include <utility>
 
 #include "GPSCorrectionManager.h"
+#include "GPSCorrectionSelector.h"
+#include "GPSProtocolMath.h"
 #include "GPSReceiverDescriptor.h"
+#include "MonotonicClock.h"
 #include "PositionManager.h"
 #include "QGCLoggingCategory.h"
+#include "RTCMStationPosition.h"
+#include "RuntimeScheduler.h"
 
 QGC_LOGGING_CATEGORY(GPSReceiverSessionLog, "GPS.Receiver.GPSReceiverSession")
 
@@ -68,10 +73,11 @@ GPSBaseStationState gpsBaseStationStateFor(GPSType type, const GPSReceiverConfig
     return state;
 }
 
-GPSReceiverSession::GPSReceiverSession(quint64 id, Connection connection, QObject* parent)
+GPSReceiverSession::GPSReceiverSession(quint64 id, Connection connection, RuntimeScheduler* scheduler, QObject* parent)
     : QObject(parent)
     , _sessionId(id)
     , _connection(std::move(connection))
+    , _scheduler(scheduler)
     , _base(gpsBaseStationStateFor(_connection.type, _connection.config))
 {
     qCDebug(GPSReceiverSessionLog) << this;
@@ -227,9 +233,45 @@ void GPSReceiverSession::_onDetected(GPSType type)
     emit receiverDetected(type);
 }
 
+std::optional<double> GPSReceiverSession::rtcmOffsetMeters() const
+{
+    if (!_lastStationMs) {
+        return std::nullopt;
+    }
+    using namespace std::chrono;
+    const milliseconds now{_scheduler->nowMs()};
+    const auto frameAge = MonotonicClock::age(milliseconds(_lastFrameMs), now);
+    const auto stationAge = MonotonicClock::age(milliseconds(_lastStationMs), now);
+    if (!frameAge || *frameAge >= GPSCorrectionSelector::FRESHNESS_TIMEOUT || !stationAge || *stationAge >= seconds(60)) {
+        return std::nullopt;
+    }
+    return _stationOffsetMeters;
+}
+
 void GPSReceiverSession::_forwardCorrection(const QByteArray& data, qint64 receivedAtMs)
 {
     if (_correction) {
         _correction->submit(data, receivedAtMs);
+    }
+    // Inspect this session's output even when the user routes another source to the vehicles.
+    const auto* fixed = std::get_if<GPSBaseStationConfig::Fixed>(&_connection.config.base.mode);
+    if (_retired || !fixed || receivedAtMs < _lastFrameMs) {
+        return;
+    }
+    using namespace std::chrono;
+    const auto age = MonotonicClock::age(milliseconds(receivedAtMs), milliseconds(_scheduler->nowMs()));
+    if (!age || *age >= GPSCorrectionSelector::FRESHNESS_TIMEOUT) {
+        return;
+    }
+    const bool interrupted = _lastStationMs && milliseconds(receivedAtMs - _lastFrameMs) >= GPSCorrectionSelector::FRESHNESS_TIMEOUT;
+    _lastFrameMs = receivedAtMs;
+    if (const auto station = RTCMStationPosition::fromFrame(data)) {
+        // Both points already refer to the antenna. The separate height in 1006 is above the monument.
+        _stationOffsetMeters = GPSProtocolMath::distance(GPSProtocolMath::toEcef(fixed->position), GPSProtocolMath::toEcef(station->position));
+        _lastStationMs = receivedAtMs;
+        emit rtcmPositionUpdated();
+    } else if (interrupted) {
+        _lastStationMs = 0;
+        emit rtcmPositionUpdated();
     }
 }

@@ -19,6 +19,7 @@
 class GPSCorrectionManager;
 class GPSCorrectionSourceHandle;
 class GPSSourceHealth;
+class RuntimeScheduler;
 
 /// A receiver session's base-station mode and the antenna position it reports.
 struct GPSBaseStationState
@@ -67,7 +68,7 @@ public:
         QString sourceInstance;
     };
 
-    GPSReceiverSession(quint64 id, Connection connection, QObject* parent);
+    GPSReceiverSession(quint64 id, Connection connection, RuntimeScheduler* scheduler, QObject* parent);
     ~GPSReceiverSession() override;
 
     void markCorrectionsInterrupted();
@@ -104,6 +105,9 @@ public:
 
     std::optional<GPSFixedBaseCheck> fixedCheck() const { return _base.fixedCheck; }
 
+    /// Separation of the active fixed antenna position and the receiver's own recent RTCM 1005/1006 report.
+    std::optional<double> rtcmOffsetMeters() const;
+
     /// BaseModeDefinition::Mode of a configured base, or -1 for a passive receiver.
     int baseMode() const { return _base.mode ? static_cast<int>(*_base.mode) : -1; }
 
@@ -134,6 +138,7 @@ signals:
     void surveyInStatusUpdated(const GPSSurveyReport& report);
     void receiverReady(const QString& identity);
     void baudProgressChanged();
+    void rtcmPositionUpdated();
     /// The family an Automatic session detected, or the protocol a passive receiver's output carries.
     void receiverDetected(GPSType type);
     /// NoData for a silent base, or why a passive receiver has no position. None on recovery.
@@ -150,6 +155,10 @@ private:
 
     const quint64 _sessionId;
     const Connection _connection;
+    RuntimeScheduler* const _scheduler;
+    qint64 _lastFrameMs = 0;
+    qint64 _lastStationMs = 0;
+    double _stationOffsetMeters = 0.;
     GPSBaseStationState _base;
     QPointer<GPSReceiverWorker> _worker;
     /// The receiver's registration as the local correction source.

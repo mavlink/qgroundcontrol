@@ -784,7 +784,7 @@ bool GPSReceiver::_connectReceiver(GPSType type, GPSReceiverWorker::TransportFac
          .serialDevice = serialDevice,
          .endpoint = endpoint,
          .sourceInstance = sourceInstance},
-        this);
+        _scheduler, this);
     session->setSerialAlias(serialAlias);
     session->registerCorrections(_correctionManager);
     _session = session;
@@ -793,6 +793,7 @@ bool GPSReceiver::_connectReceiver(GPSType type, GPSReceiverWorker::TransportFac
     connect(session, &GPSReceiverSession::surveyInStatusUpdated, this, &GPSReceiver::_onGPSSurveyReport);
     connect(session, &GPSReceiverSession::receiverReady, this, &GPSReceiver::_onGPSConnect);
     connect(session, &GPSReceiverSession::baudProgressChanged, this, &GPSReceiver::_emitChanges);
+    connect(session, &GPSReceiverSession::rtcmPositionUpdated, this, &GPSReceiver::_emitChanges);
     connect(session, &GPSReceiverSession::receiverDetected, this, &GPSReceiver::_onReceiverDetected);
     connect(session, &GPSReceiverSession::inputProblem, this, &GPSReceiver::_onInputProblem);
     connect(session, &GPSReceiverSession::ended, this, [this](GPSConnectionError error, const QString& detail) {
@@ -903,8 +904,11 @@ bool GPSReceiver::surveyOverdue() const
 
 bool GPSReceiver::fixedBaseMismatch() const
 {
-    const auto check = _session ? _session->fixedCheck() : std::nullopt;
-    return check && check->result == GPSFixedBaseCheck::Result::Implausible;
+    if (!_session) {
+        return false;
+    }
+    const auto check = _session->fixedCheck();
+    return (check && check->result == GPSFixedBaseCheck::Result::Implausible) || _session->rtcmOffsetMeters() > GPSReceiverMessages::RTCM_POSITION_TOLERANCE_METERS;
 }
 
 QString GPSReceiver::statusText() const
@@ -922,6 +926,7 @@ QString GPSReceiver::statusText() const
          .baseMode = activeBaseMode(),
          .family = _session ? _session->family() : GPSType::automatic,
          .fixedCheck = _session ? _session->fixedCheck() : std::nullopt,
+         .rtcmOffsetMeters = _session ? _session->rtcmOffsetMeters() : std::nullopt,
          .survey = surveyState(*_facts),
          .correctionsWithheld = _correctionsWithheld()});
 }

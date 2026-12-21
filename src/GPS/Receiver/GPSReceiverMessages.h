@@ -41,6 +41,9 @@ enum class SurveyState
     Confirming,
 };
 
+/// Allow for rounding in receiver configuration commands and the RTCM reference point.
+inline constexpr double RTCM_POSITION_TOLERANCE_METERS = 0.1;
+
 /// What the receiver status sentence describes.
 struct ReceiverStatus
 {
@@ -55,6 +58,7 @@ struct ReceiverStatus
     int baseMode = -1;
     GPSType family = GPSType::automatic;
     std::optional<GPSFixedBaseCheck> fixedCheck = std::nullopt;
+    std::optional<double> rtcmOffsetMeters = std::nullopt;
     SurveyState survey = SurveyState::Inactive;
     bool correctionsWithheld = false;
 };
