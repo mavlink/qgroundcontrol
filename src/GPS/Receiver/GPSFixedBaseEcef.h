@@ -41,6 +41,9 @@ public:
 
     Q_INVOKABLE bool apply();
     Q_INVOKABLE void reset();
+    Q_INVOKABLE bool pasteCoordinates();
+    /// Stage a complete, valid triple. A malformed paste leaves any draft untouched.
+    [[nodiscard]] bool stageCoordinates(const QString& text);
 
 signals:
     void settingsChanged();

@@ -59,6 +59,9 @@ The settings are:
   - **Fixed position:** The base starts from a known position: **Base Position Latitude**, **Base Position Longitude**, **Base Position Alt (WGS84)** and, for u-blox, **Base Position Accuracy**.
     - By default, enter WGS84 latitude, longitude, and ellipsoid height.
       To use Earth-centered, Earth-fixed (ECEF) coordinates, change **Base position format** and enter X, Y, and Z in meters.
+      **Copy XYZ** copies all three values with six decimal places.
+      **Paste XYZ** accepts three numbers separated by spaces, tabs, line breaks, commas, or semicolons. Use a decimal point.
+      If the paste fails, your pending edits stay unchanged.
       Review the converted latitude, longitude, and WGS84 ellipsoid height before selecting **Apply**.
       **Apply** becomes available once all three coordinates specify a point near the Earth's surface.
       **Reset** discards pending edits. Changing the format keeps the last applied position.

@@ -17,6 +17,8 @@ private slots:
     void _baseSiteSelectionAcrossPanels();
     void _fixedBaseEcef();
     void _typingEcef();
+    void _pasteEcef_data();
+    void _pasteEcef();
     void _ecefPreview_data();
     void _ecefPreview();
     void _baseSitePreviewAndReplacement();

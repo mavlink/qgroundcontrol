@@ -13,6 +13,7 @@
 #include <QtCore/QSettings>
 
 #include "AutoConnectSettings.h"
+#include "GPSProtocolMath.h"
 #include "GPSReceiverConfig.h"
 #include "QGCLoggingCategory.h"
 
@@ -117,11 +118,10 @@ constexpr QLatin1StringView kSiteAntennaHeight("antennaHeight");
 
 bool validBasePosition(const RTKBaseSite& site)
 {
-    // Check what the float settings will actually send, including the receiver's encoded range.
     if (!std::isfinite(site.antennaHeight) || site.antennaHeight < 0. || site.antennaHeight > 100.) {
         return false;
     }
-    if (std::abs(site.altitude) > (std::numeric_limits<float>::max)() || site.accuracy < 0. || site.accuracy > (std::numeric_limits<float>::max)()) {
+    if (site.accuracy < 0. || site.accuracy > (std::numeric_limits<float>::max)()) {
         return false;
     }
     const GPSBaseStationConfig::Fixed fixed{.position = {site.latitude, site.longitude, site.antennaAltitude()}, .accuracyMeters = static_cast<float>(site.accuracy)};
@@ -184,10 +184,14 @@ bool addOrReplaceSite(QList<RTKBaseSite>& sites, const RTKBaseSite& site)
 
 }  // namespace
 
+bool RTKBaseSite::unusualHeight() const
+{
+    return GPSProtocolMath::exceedsDistanceLimit(-altitude, 1000.) || GPSProtocolMath::exceedsDistanceLimit(antennaAltitude(), 10000.);
+}
+
 bool RTKBaseSite::matchesPosition(const RTKBaseSite& other) const
 {
-    // Applying a site rounds only height and accuracy to the precision of their settings Facts.
-    return latitude == other.latitude && longitude == other.longitude && static_cast<float>(altitude) == static_cast<float>(other.altitude) &&
+    return latitude == other.latitude && longitude == other.longitude && altitude == other.altitude &&
         static_cast<float>(accuracy) == static_cast<float>(other.accuracy) && antennaHeight == other.antennaHeight;
 }
 
@@ -299,7 +303,7 @@ bool RTKSettings::_writeBasePosition(const RTKBaseSite* position, const QList<RT
         fields = {
             {fixedBasePositionLatitude(), position->latitude},
             {fixedBasePositionLongitude(), position->longitude},
-            {fixedBasePositionAltitude(), static_cast<float>(position->altitude)},
+            {fixedBasePositionAltitude(), position->altitude},
             {fixedBasePositionAccuracy(), static_cast<float>(position->accuracy)},
             {fixedBaseAntennaHeight(), position->antennaHeight},
         };

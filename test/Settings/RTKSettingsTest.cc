@@ -316,7 +316,7 @@ void RTKSettingsTest::_invalidBaseSite_data()
     row("latitude", [](RTKBaseSite& site) { site.latitude = -90.5; });
     row("longitude", [](RTKBaseSite& site) { site.longitude = 180.5; });
     row("missing-height", [](RTKBaseSite& site) { site.altitude = qQNaN(); });
-    row("height-float-overflow", [](RTKBaseSite& site) { site.altitude = std::numeric_limits<double>::max(); });
+    row("height-centimeter-overflow", [](RTKBaseSite& site) { site.altitude = std::numeric_limits<double>::max(); });
     row("height-encoding-overflow", [](RTKBaseSite& site) { site.altitude = 30000000.; });
     row("negative-antenna-height", [](RTKBaseSite& site) { site.antennaHeight = -0.01; });
     row("excessive-antenna-height", [](RTKBaseSite& site) { site.antennaHeight = 100.01; });
@@ -343,8 +343,12 @@ void RTKSettingsTest::_baseSiteBecomesFixedPosition()
     RTKSettings rtk;
     auto north = GPSTest::sampleBaseSite();
     north.antennaHeight = 1.2345;
-    QVERIFY(rtk.setFixedBasePosition(GPSTest::sampleBaseSite({})));
-    rtk.fixedBaseAntennaHeight()->setRawValue(north.antennaHeight);
+    north.altitude = 5321.123456;
+    auto position = north;
+    position.name.clear();
+    QVERIFY(rtk.setFixedBasePosition(position));
+    position.altitude += 0.00001;
+    QVERIFY(!position.matchesPosition(north));
     QVERIFY(rtk.saveFixedBasePositionAsSite(north.name));
     QCOMPARE(rtk.baseSites(), QList<RTKBaseSite>{north});
 

@@ -190,10 +190,10 @@
             "name": "fixedBasePositionAltitude",
             "shortDesc": "Base Position Alt (WGS84)",
             "longDesc": "Defines the altitude of the fixed RTK base position.",
-            "type": "float",
+            "type": "double",
             "default": 0,
             "units": "vertical m",
-            "decimalPlaces": 2,
+            "decimalPlaces": 4,
             "label": "Base Position Alt (WGS84)"
         },
         {

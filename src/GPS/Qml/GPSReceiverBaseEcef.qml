@@ -15,6 +15,7 @@ ColumnLayout {
     readonly property bool _invalid: xAxis.invalid || yAxis.invalid || zAxis.invalid
     readonly property bool _canApply: pending && !_invalid && ecef.hasPreview
     property bool _rejected: false
+    property bool _pasteFailed: false
 
     Layout.minimumWidth: 0
     spacing: ScreenTools.defaultFontPixelHeight / 2
@@ -28,6 +29,7 @@ ColumnLayout {
         id: ecef
         settings: root.settings
         onPreviewChanged: root._rejected = false
+        onAxesReset: root._pasteFailed = false
     }
 
     // Keep the user's exact text while typing. Reformatting the axis on each key would move the cursor.
@@ -44,6 +46,7 @@ ColumnLayout {
             numericValuesOnly: true
             text: axis.draft ?? axis.fact.valueString
             onTextEdited: {
+                root._pasteFailed = false
                 axis.draft = text
                 if (!axis.invalid) {
                     axis.fact.value = text
@@ -77,6 +80,27 @@ ColumnLayout {
         fact: ecef.z
     }
 
+    RowLayout {
+        QGCButton {
+            objectName: "rtkEcefCopy"
+            Layout.fillWidth: true
+            text: qsTr("Copy XYZ")
+            enabled: !root.pending || root._canApply
+            onClicked: QGroundControl.copyToClipboard([ecef.x.valueString, ecef.y.valueString, ecef.z.valueString].join(", "))
+        }
+        QGCButton {
+            objectName: "rtkEcefPaste"
+            Layout.fillWidth: true
+            text: qsTr("Paste XYZ")
+            onClicked: root._pasteFailed = !ecef.pasteCoordinates()
+        }
+    }
+    GPSNoteLabel {
+        objectName: "rtkEcefPasteError"
+        visible: root._pasteFailed
+        warning: true
+        text: qsTr("Paste three ECEF coordinates in meters, separated by spaces or commas. Use a decimal point.")
+    }
     GPSBasePositionPreview {
         objectName: "rtkEcefPreview"
         visible: root._canApply

@@ -42,6 +42,7 @@ struct RTKBaseSite
     Q_PROPERTY(double accuracy MEMBER accuracy FINAL)
     Q_PROPERTY(double antennaHeight MEMBER antennaHeight FINAL)
     Q_PROPERTY(double antennaAltitude READ antennaAltitude FINAL)
+    Q_PROPERTY(bool unusualHeight READ unusualHeight FINAL)
     // clang-format on
 
 public:
@@ -52,8 +53,9 @@ public:
     double accuracy = 0.;
     double antennaHeight = 0.;
 
-    /// Ellipsoid height sent to the receiver after the altitude Fact's float conversion.
-    double antennaAltitude() const { return static_cast<float>(altitude) + antennaHeight; }
+    /// Ellipsoid height of the antenna reference point sent to the receiver.
+    double antennaAltitude() const { return altitude + antennaHeight; }
+    bool unusualHeight() const;
 
     bool operator==(const RTKBaseSite&) const = default;
     Q_INVOKABLE bool matchesPosition(const RTKBaseSite& other) const;

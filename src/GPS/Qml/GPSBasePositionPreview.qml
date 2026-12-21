@@ -16,7 +16,7 @@ GPSNoteLabel {
         return qsTr("%1 %2").arg(units.metersToAppSettingsVerticalDistanceUnits(meters).toFixed(4)).arg(units.appSettingsVerticalDistanceUnitsString)
     }
 
-    warning: site.altitude < -1000 || site.antennaAltitude > 10000
+    warning: site.unusualHeight
     text: {
         if (!visible) {
             return ""

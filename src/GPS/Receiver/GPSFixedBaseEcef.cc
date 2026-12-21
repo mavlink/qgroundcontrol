@@ -1,6 +1,9 @@
 #include "GPSFixedBaseEcef.h"
 
+#include <QtCore/QRegularExpression>
 #include <QtCore/QScopedValueRollback>
+#include <QtGui/QClipboard>
+#include <QtGui/QGuiApplication>
 
 #include "GPSProtocolMath.h"
 
@@ -12,7 +15,7 @@ GPSFixedBaseEcef::GPSFixedBaseEcef(QObject* parent)
         metaData->setLabel(label);
         metaData->setShortDescription(label);
         // No unit: one would follow the application's distance unit, and a data sheet's coordinates are in metres.
-        metaData->setDecimalPlaces(4);
+        metaData->setDecimalPlaces(6);
         metaData->setRawMin(-GPSProtocolMath::EARTH_SURFACE_MAX_RADIUS_METERS);
         metaData->setRawMax(GPSProtocolMath::EARTH_SURFACE_MAX_RADIUS_METERS);
         fact.setMetaData(metaData);
@@ -58,6 +61,39 @@ void GPSFixedBaseEcef::reset()
     emit axesReset();
 }
 
+bool GPSFixedBaseEcef::pasteCoordinates()
+{
+    const auto* clipboard = QGuiApplication::clipboard();
+    return clipboard && stageCoordinates(clipboard->text());
+}
+
+bool GPSFixedBaseEcef::stageCoordinates(const QString& text)
+{
+    if (!_settings || _updating || text.size() > 256) {
+        return false;
+    }
+    // Require exactly three fields. Keep empty CSV fields so a missing axis cannot shift the others.
+    static const QRegularExpression separator(QStringLiteral(R"(\s*[,;]\s*|\s+)"));
+    const auto fields = text.trimmed().split(separator);
+    if (fields.size() != 3) {
+        return false;
+    }
+    bool xOk = false;
+    bool yOk = false;
+    bool zOk = false;
+    const GPSProtocolMath::Ecef point{fields[0].toDouble(&xOk), fields[1].toDouble(&yOk), fields[2].toDouble(&zOk)};
+    if (!xOk || !yOk || !zOk || !GPSProtocolMath::nearEarthSurface(point)) {
+        return false;
+    }
+    const QScopedValueRollback updating(_updating, true);
+    _xFact.setRawValue(point.x);
+    _yFact.setRawValue(point.y);
+    _zFact.setRawValue(point.z);
+    _updatePreview(true);
+    emit axesReset();
+    return true;
+}
+
 bool GPSFixedBaseEcef::apply()
 {
     if (!_settings || _updating || !_preview) {
@@ -82,7 +118,7 @@ void GPSFixedBaseEcef::_updatePreview(bool dirty)
         next = _settings->fixedBasePosition();
         next->latitude = position.latitudeDegrees;
         next->longitude = position.longitudeDegrees;
-        next->altitude = static_cast<float>(position.altitudeMeters);
+        next->altitude = position.altitudeMeters;
     }
     if (_preview != next) {
         _preview = next;
