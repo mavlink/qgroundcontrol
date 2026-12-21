@@ -39,6 +39,9 @@ The settings are:
 - **Forward receiver RTCM** (_Passive_ only): Sends the receiver's RTCM output to vehicles, for a receiver that is already a base station.
 - **Receiver manufacturer** (_Configured base_ only): The receiver family QGroundControl configures as a base station.
   _Detect automatically_, the default, identifies the receiver each time it connects: QGroundControl listens to its output and sends read-only identification queries, at each rate the supported receivers use when **Baud rate** is _Auto_.
+  On reconnect, QGC tries the last working receiver family and baud rate for that connection first.
+  The status shows the current rate and which family QGC is checking.
+  If the receiver or rate has changed, QGC continues the search. Any manufacturer or baud rate you select takes precedence.
   Until then the settings of every supported receiver are shown, and connecting reports a base mode the identified receiver does not support.
   Select a manufacturer to configure only that receiver family.
   A manufacturer saved by a version without receiver roles only filtered the settings shown, so it resets to _Detect automatically_.
@@ -226,6 +229,7 @@ The _Passive_ role uses the receiver's existing output without configuring it or
 - Turn off **Forward receiver RTCM** to use the receiver only for the ground station position.
 - Select the connection (**Serial** with the receiver's baud rate, **TCP**, or **UDP** with the port QGC listens on).
   With the baud rate on **Auto**, QGC listens at 115200, 9600, 38400, 4800, 57600, 19200, 230400, 460800 and 921600 baud, for up to 2.2 seconds each, until NMEA, UBX, SBF, or RTCM data arrives.
+  On reconnect, QGC listens at the last rate that worked for passive input on that port first.
   QGC sends nothing to the receiver.
   The status shows the current rate and its place in the list, skipping rates the link cannot use.
   After connecting, _Receiver_ shows the rate that worked.

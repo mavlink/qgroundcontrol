@@ -51,6 +51,7 @@ struct GPSDriver::State
     std::vector<GPSConfigurationEvidence> evidence;
     QString configurationError;
     bool consentRequired = false;
+    unsigned configuredBaud = 0;
     bool configuring = false;
     bool baseValid = false;
 
@@ -99,6 +100,11 @@ QString GPSDriver::receiverIdentity() const
 bool GPSDriver::configure()
 {
     return _configure(nullptr);
+}
+
+unsigned GPSDriver::configuredBaudRate() const
+{
+    return _state->configuredBaud;
 }
 
 std::optional<GPSSurveyInspection> GPSDriver::inspectSurvey()
@@ -163,12 +169,13 @@ bool GPSDriver::_configure(GPSSurveyInspection* inspection)
         return _transport.write(bytes, transportDeadline);
     };
     unsigned baudrate = _config.baudRate ? _config.baudRate : _transport.fixedBaudrate();
-    io.setBaudrate = [this, scanning = _type == GPSType::passive && !baudrate](unsigned baud) {
+    io.setBaudrate = [this, autoBaud = !baudrate](unsigned baud) {
         if (!_transport.setBaudrate(baud)) {
             return _transport.fatalError() ? GPSBaudStatus::Error : GPSBaudStatus::Unsupported;
         }
         // Clear after changing rate so bytes queued at the previous rate cannot identify this one.
-        if (scanning && !_transport.discardInput()) {
+        const bool listening = _type == GPSType::passive || (_type == GPSType::automatic && !_state->runtime);
+        if (autoBaud && listening && !_transport.discardInput()) {
             return _transport.isCancelled() ? GPSBaudStatus::Cancelled : GPSBaudStatus::Error;
         }
         return GPSBaudStatus::Configured;
@@ -184,8 +191,8 @@ bool GPSDriver::_configure(GPSSurveyInspection* inspection)
         }
     };
     observer.decoded = [this](const GPSEventBatch& batch) { _publish(batch); };
-    if (_type == GPSType::passive) {
-        observer.baudProbeStarted = _sinks.onBaudProbeStarted;
+    if (!baudrate && _type != GPSType::automatic && _sinks.onBaudProbeStarted) {
+        observer.baudProbeStarted = [this](unsigned baud, unsigned index, unsigned count) { _sinks.onBaudProbeStarted(baud, index, count, _type); };
     }
 
     if (_config.baudRate && _transport.fixedBaudrate() && _config.baudRate != _transport.fixedBaudrate()) {
@@ -211,13 +218,18 @@ bool GPSDriver::_configure(GPSSurveyInspection* inspection)
     }
     return _configureFamily(
         *family, std::move(io), std::move(observer),
-        {.base = _config.base, .allowPersistentChanges = _config.allowPersistentChanges, .surveyAction = _config.surveyAction, .inspection = inspection}, baudrate, {});
+        {.base = _config.base,
+         .allowPersistentChanges = _config.allowPersistentChanges,
+         .surveyAction = _config.surveyAction,
+         .preferredBaud = _config.preferred.family == _type ? _config.preferred.baud : 0,
+         .inspection = inspection},
+        baudrate, {});
 }
 
 bool GPSDriver::_configureDetected(GPSRuntimeIO io, GPSRuntimeObserver observer, unsigned baudrate)
 {
     _state->configuring = true;
-    const GPSReceiverDetection detection = GPSReceiverDetector(gpsReceiverFamilies(), io, observer.commandFinished).detect(baudrate);
+    const GPSReceiverDetection detection = GPSReceiverDetector(gpsReceiverFamilies(), io, observer.commandFinished).detect(baudrate, _config.preferred, _sinks.onBaudProbeStarted);
     _state->configuring = false;
     if (_observer.detected) {
         _observer.detected(detection, baudrate);
@@ -287,6 +299,9 @@ bool GPSDriver::_configureFamily(const GPSReceiverFamily& family, GPSRuntimeIO i
         return false;
     }
     _state->configurationError.clear();
+    if (!config.inspection) {
+        _state->configuredBaud = baudrate;
+    }
     return true;
 }
 

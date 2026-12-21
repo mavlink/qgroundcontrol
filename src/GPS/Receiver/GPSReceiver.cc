@@ -9,6 +9,7 @@
 #include "GPSReceiverSession.h"
 #include "GPSSourceHealth.h"
 #include "PositionManager.h"
+#include "QGCFileHelper.h"
 #include "QGCLoggingCategory.h"
 #include "RuntimeScheduler.h"
 #include "SettingsManager.h"
@@ -30,6 +31,7 @@
 #include <QtCore/QDeadlineTimer>
 #include <QtCore/QScopedValueRollback>
 #include <QtCore/QSet>
+#include <QtCore/QSettings>
 #include <QtNetwork/QHostAddress>
 
 QGC_LOGGING_CATEGORY(GPSReceiverLog, "GPS.Receiver.GPSReceiver")
@@ -49,6 +51,20 @@ QString tcpReceiverSource(const QString& host, uint32_t port)
         name = (ipv4 ? QHostAddress(value) : address).toString();
     }
     return QStringLiteral("tcp:%1:%2").arg(name, QString::number(port));
+}
+
+GPSReceiverHint previousDetection(const QString& key, bool passive)
+{
+    const auto values = QSettings().value(key).toStringList();
+    if (values.size() != 2) {
+        return {};
+    }
+    const auto family = gpsReceiverTypeForManufacturer(values[0].toInt());
+    const unsigned baud = values[1].toUInt();
+    if (!family || *family == GPSType::automatic || (*family == GPSType::passive) != passive || !gpsValidExplicitBaudRate(baud)) {
+        return {};
+    }
+    return {*family, baud};
 }
 
 GPSReceiverMessages::SurveyState surveyState(GPSReceiverFactGroup& facts)
@@ -830,6 +846,23 @@ bool GPSReceiver::_otherReceiverUses(const QString& serialDevice, const QString&
 #endif
 }
 
+QString GPSReceiver::_detectionKey(bool passive, const QString& sourceInstance, [[maybe_unused]] const QString& serialDevice) const
+{
+    QString source = sourceInstance;
+#ifndef QGC_NO_SERIAL_LINK
+    if (!serialDevice.isEmpty() && _serialPorts) {
+        const QString identity = _serialIdentity(serialDevice);
+        if (_serialPorts->hasUniqueSerialNumber(serialDevice) || identity.startsWith(u'/')) {
+            source = QStringLiteral("usb:") + identity;
+        } else {
+            source = QStringLiteral("serial:") + _serialPorts->persistentName(serialDevice);
+        }
+    }
+#endif
+    const auto group = passive ? QStringLiteral("GPS/Detection/Passive/") : QStringLiteral("GPS/Detection/Base/");
+    return group + QGCFileHelper::computeHash(source.toUtf8());
+}
+
 bool GPSReceiver::_connectReceiver(GPSType type, GPSReceiverWorker::TransportFactory transportFactory, const QString& sourceInstance, uint32_t baudRate,
                                    GPSReceiverConnectionOptions options, const QString& endpoint, const QString& serialAlias)
 {
@@ -854,6 +887,13 @@ bool GPSReceiver::_connectReceiver(GPSType type, GPSReceiverWorker::TransportFac
         _setError(configError);
         return false;
     }
+    // Bind the hint to the endpoint being opened, even if settings change before the worker finishes.
+    const bool passive = type == GPSType::passive;
+    // Fixed-rate passive links can open without receiving a single frame.
+    const QString key = passive && baudRate ? QString() : _detectionKey(passive, sourceInstance, serialDevice);
+    if (type == GPSType::automatic || !baudRate) {
+        config.preferred = previousDetection(key, passive);
+    }
     _retireSession();
     _setError();
     const RTKSettings::ReceiverRole role = type == GPSType::passive ? RTKSettings::Passive : RTKSettings::ConfiguredBase;
@@ -873,7 +913,13 @@ bool GPSReceiver::_connectReceiver(GPSType type, GPSReceiverWorker::TransportFac
     connect(session, &GPSReceiverSession::satelliteInfoUpdated, this, &GPSReceiver::_onSatelliteInfoUpdated);
     connect(session, &GPSReceiverSession::positionUpdated, this, &GPSReceiver::_onPositionUpdated);
     connect(session, &GPSReceiverSession::surveyInStatusUpdated, this, &GPSReceiver::_onGPSSurveyReport);
-    connect(session, &GPSReceiverSession::receiverReady, this, &GPSReceiver::_onGPSConnect);
+    connect(session, &GPSReceiverSession::receiverReady, this, [this, session, key](unsigned baud) {
+        const auto family = session->family();
+        if (!key.isEmpty() && family != GPSType::automatic && gpsValidExplicitBaudRate(baud)) {
+            QSettings().setValue(key, QStringList{QString::number(gpsReceiverManufacturerForType(family)), QString::number(baud)});
+        }
+        _onGPSConnect();
+    });
     connect(session, &GPSReceiverSession::baudProgressChanged, this, &GPSReceiver::_emitChanges);
     connect(session, &GPSReceiverSession::rtcmPositionUpdated, this, &GPSReceiver::_emitChanges);
     connect(session, &GPSReceiverSession::receiverDetected, this, &GPSReceiver::_onReceiverDetected);

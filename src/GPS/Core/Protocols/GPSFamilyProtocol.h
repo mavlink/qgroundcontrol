@@ -42,6 +42,8 @@ struct GPSConfig
     /// (GPSCommandChannel::detectBaud()) tries this rate first, even one the family does not list, and a family
     /// without one runs the link at it (linkBaud()).
     unsigned detectedBaud = 0;
+    /// A past rate may move to the front of a scan but cannot set the rate of a fixed link.
+    unsigned preferredBaud = 0;
     /// A u-blox survey inspection stops after the status polls, before any configuration.
     GPSSurveyInspection* inspection = nullptr;
 

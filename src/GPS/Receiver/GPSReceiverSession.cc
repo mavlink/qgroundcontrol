@@ -210,19 +210,24 @@ void GPSReceiverSession::_onSurvey(const GPSSurveyReport& report)
     emit surveyInStatusUpdated(report);
 }
 
-void GPSReceiverSession::_onBaudProbe(unsigned baud, unsigned index, unsigned count)
+void GPSReceiverSession::_onBaudProbe(unsigned baud, unsigned index, unsigned count, GPSType family)
 {
-    _baudProgress = tr("Listening at %1 baud (%2 of %3)").arg(baud).arg(index).arg(count);
+    if (family == GPSType::automatic || family == GPSType::passive) {
+        _baudProgress = tr("Listening at %1 baud (%2 of %3)").arg(baud).arg(index).arg(count);
+    } else {
+        const QString protocol = gpsInputProtocolName(family);
+        _baudProgress = tr("Checking %1 at %2 baud (%3 of %4)").arg(protocol.isEmpty() ? gpsReceiverName(family) : protocol).arg(baud).arg(index).arg(count);
+    }
     emit baudProgressChanged();
 }
 
-void GPSReceiverSession::_onReady(const QString& identity)
+void GPSReceiverSession::_onReady(const QString& identity, unsigned baud)
 {
     _baudProgress.clear();
     if (std::exchange(_identity, identity) != identity) {
         qCDebug(GPSReceiverSessionLog) << "Receiver identity:" << identity;
     }
-    emit receiverReady(identity);
+    emit receiverReady(baud);
 }
 
 void GPSReceiverSession::_onDetected(GPSType type)
@@ -231,6 +236,9 @@ void GPSReceiverSession::_onDetected(GPSType type)
         return;
     }
     _detectedType = type;
+    if (_connection.type == GPSType::automatic) {
+        _baudProgress.clear();
+    }
     qCDebug(GPSReceiverSessionLog) << "Detected receiver family:" << type;
     emit receiverDetected(type);
 }

@@ -312,6 +312,7 @@ private:
     QString _serialIdentity(const QString& location) const;
 #endif
 
+    QString _detectionKey(bool passive, const QString& sourceInstance, const QString& serialDevice) const;
     bool _connectConfigured(GPSSurveyAction action);
     bool _connectReceiver(GPSType type, GPSReceiverWorker::TransportFactory transportFactory, const QString& sourceInstance, uint32_t baudRate,
                           GPSReceiverConnectionOptions options, const QString& endpoint, const QString& serialAlias = {});

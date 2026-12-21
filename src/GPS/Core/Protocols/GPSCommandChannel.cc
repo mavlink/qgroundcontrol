@@ -402,6 +402,8 @@ GPSBaudDetection GPSCommandChannel::detectBaud(std::span<const unsigned> candida
             // Detection may recognise a receiver by its traffic at a rate the family does not list.
             std::erase(order, _detectedBaud);
             order.insert(order.begin(), _detectedBaud);
+        } else if (const auto match = std::ranges::find(order, _preferredBaud); match != order.end()) {
+            std::rotate(order.begin(), match, match + 1);
         }
     }
     GPSBaudDetection result{.baud = baud};

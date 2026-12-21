@@ -272,5 +272,6 @@ private:
     std::optional<GPSCommandOutcome> _reply;
     ReplyMatcher _replyMatcher;
     unsigned _detectedBaud = 0;
+    unsigned _preferredBaud = 0;
     bool _servicingControls = false;
 };

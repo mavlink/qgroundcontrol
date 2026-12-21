@@ -91,7 +91,7 @@ void GPSReceiverWorker::_runSession()
     // their scheduler time; the session's injected clock may differ.
     sinks.onRTCM = [this](const QByteArray& message) { emit rtcmDataReceived(message, static_cast<qint64>(MonotonicClock::nowUs() / 1000)); };
     sinks.onSurveyIn = [this](const GPSSurveyReport& report) { emit surveyInStatusUpdated(report); };
-    sinks.onBaudProbeStarted = [this](unsigned baud, unsigned index, unsigned count) { emit baudProbeStarted(baud, index, count); };
+    sinks.onBaudProbeStarted = [this](unsigned baud, unsigned index, unsigned count, GPSType family) { emit baudProbeStarted(baud, index, count, family); };
     bool identified = false;
     sinks.onReceiverDetected = [this, &identified](GPSType type) {
         identified = true;
@@ -109,7 +109,7 @@ void GPSReceiverWorker::_runSession()
     if (cancelToken.isCancelled()) {
         return;
     }
-    emit receiverReady(driver.receiverIdentity());
+    emit receiverReady(driver.receiverIdentity(), driver.configuredBaudRate());
 
     usefulDataReceived();
     GPSInputMonitor inputMonitor(_clock.nowUs(), USEFUL_DATA_TIMEOUT);

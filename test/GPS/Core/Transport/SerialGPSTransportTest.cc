@@ -16,6 +16,7 @@
 #include "GPSCancellation.h"
 #include "GPSDriver.h"
 #include "GPSReceiverFamilies.h"
+#include "Protocols/Support/GPSBaseStationConfigs.h"
 #include "Protocols/Support/ProtocolTestPackets.h"
 #include "SerialGPSTransport.h"
 #include "Transport/Support/PseudoTerminal.h"
@@ -243,7 +244,8 @@ void SerialGPSTransportTest::_passiveBufferedInput()
     QList<unsigned> probed;
     QList<int> counts;
     GPSDriverSinks sinks;
-    sinks.onBaudProbeStarted = [&](unsigned baud, unsigned index, unsigned) {
+    sinks.onBaudProbeStarted = [&](unsigned baud, unsigned index, unsigned, GPSType family) {
+        QCOMPARE(family, GPSType::passive);
         probed.append(baud);
         if (index == 2) {
             sendFix(nmeaBytes("GPGGA,123520,4807.038,N,01131.000,E,1,12,0.9,545.4,M,46.9,M,,"));
@@ -261,6 +263,38 @@ void SerialGPSTransportTest::_passiveBufferedInput()
     }
     QCOMPARE(driver.receiveOutcome(TestTimeout::shortDuration()).liveness, GPSReceiveLiveness::Data);
     QCOMPARE(counts, QList<int>{used});
+    QVERIFY(terminal.readAvailable().isEmpty());
+#else
+    QSKIP("Serial input buffering requires a Linux pseudo-terminal");
+#endif
+}
+
+void SerialGPSTransportTest::_automaticBufferedInput()
+{
+#if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
+    PseudoTerminal terminal;
+    QVERIFY(terminal.isValid());
+    GPSCancelSource stop;
+    SerialGPSTransport transport(terminal.slavePath(), stop.token());
+    QCOMPARE(transport.open().status, GPSOpenStatus::Opened);
+    const auto send = [&terminal](const QByteArray& frame) { QCOMPARE(::write(terminal.masterHandle(), frame.constData(), frame.size()), frame.size()); };
+    // The buffered frame agrees with the saved family. Only the new traffic identifies the replacement receiver.
+    send(ubxBytes(0x0701, QByteArray(92, '\0')));
+    GPSDriverSinks sinks;
+    GPSType detected = GPSType::automatic;
+    sinks.onReceiverDetected = [&](GPSType family) { detected = family; };
+    sinks.onBaudProbeStarted = [&](unsigned baud, unsigned index, unsigned, GPSType family) {
+        QCOMPARE(baud, 38400u);
+        QCOMPARE(index, 1u);
+        QCOMPARE(family, GPSType::automatic);
+        send(nmeaBytes("PASHR,POS,2,12,172814.0,3723.4,N,12202.2,W,18.9,0,90,10,0,1,1,1,1,"));
+    };
+    GPSReceiverConfig config{.base = surveyInBase(2, 180s), .surveyAction = GPSSurveyAction::Continue, .preferred = {GPSType::ublox, 38400}};
+    GPSDriver driver(GPSType::automatic, transport, config, std::move(sinks));
+    expectLogMessage("GPS.GPSDriver", QtWarningMsg, QRegularExpression("requires a compatible u-blox base"));
+    QVERIFY(!driver.configure());
+    verifyExpectedLogMessage();
+    QCOMPARE(detected, GPSType::trimble);
     QVERIFY(terminal.readAvailable().isEmpty());
 #else
     QSKIP("Serial input buffering requires a Linux pseudo-terminal");

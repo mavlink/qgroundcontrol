@@ -99,13 +99,22 @@ std::vector<unsigned> GPSReceiverDetector::baudCandidates(std::span<const GPSRec
     return rates;
 }
 
-GPSReceiverDetection GPSReceiverDetector::detect(unsigned baud)
+GPSReceiverDetection GPSReceiverDetector::detect(unsigned baud, GPSReceiverHint preferred, const Progress& progress)
 {
-    const std::vector<unsigned> rates = baud ? std::vector<unsigned>{baud} : baudCandidates(_families);
+    auto rates = baud ? std::vector<unsigned>{baud} : baudCandidates(_families);
+    if (const auto match = std::ranges::find(rates, preferred.baud); match != rates.end()) {
+        std::rotate(rates.begin(), match, match + 1);
+    }
+    std::vector<const GPSReceiverFamily*> probes(_families.begin(), _families.end());
+    if (const auto match = std::ranges::find(probes, preferred.family, &GPSReceiverFamily::type); match != probes.end()) {
+        std::rotate(probes.begin(), match, match + 1);
+    }
     const uint64_t untilUs = GPSDeadline::after(_io.clock.nowUs(), TIMEOUT).untilUs;
     GPSReceiverDetection result;
     std::vector<unsigned> tried;
+    unsigned index = 0;
     for (const unsigned rate : rates) {
+        ++index;
         if (_stopped(result)) {
             return result;
         }
@@ -124,6 +133,9 @@ GPSReceiverDetection GPSReceiverDetector::detect(unsigned baud)
         }
         tried.push_back(rate);
         _signatures.reset();
+        if (progress) {
+            progress(rate, index, static_cast<unsigned>(rates.size()), GPSType::automatic);
+        }
         switch (_listen(rate, untilUs, result)) {
         case Listen::Failed:
             return result;
@@ -132,13 +144,16 @@ GPSReceiverDetection GPSReceiverDetector::detect(unsigned baud)
         case Listen::Quiet:
             break;
         }
-        for (const auto* family : _families) {
+        for (const auto* family : probes) {
             if (family->baudCandidates.empty() || (!baud && !supportsRate(*family, rate))) {
                 continue;
             }
             const uint64_t now = _io.clock.nowUs();
             if (now >= untilUs) {
                 break;
+            }
+            if (progress) {
+                progress(rate, index, static_cast<unsigned>(rates.size()), family->type);
             }
             qCDebug(GPSReceiverDetectorLog) << "Probing" << gpsReceiverName(family->type) << "identity at" << rate << "baud";
             GPSProtocolRuntime runtime(*family, _io, {.commandFinished = _commandFinished});

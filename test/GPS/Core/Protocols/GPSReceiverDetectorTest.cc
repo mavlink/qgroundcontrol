@@ -5,6 +5,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -130,6 +131,44 @@ void GPSReceiverDetectorTest::_baudCandidates()
 {
     const std::vector<unsigned> expected{115200, 38400, 460800, 9600, 230400, 921600, 57600, 19200};
     QCOMPARE(GPSReceiverDetector::baudCandidates(gpsReceiverFamilies()), expected);
+}
+
+void GPSReceiverDetectorTest::_preferredReceiver()
+{
+    auto b = bench(GPSType::trimble, 38400);
+    QList<GPSType> progress;
+    const auto report = [&](unsigned rate, unsigned index, unsigned count, GPSType family) {
+        QCOMPARE(rate, 38400u);
+        QCOMPARE(index, 1u);
+        QCOMPARE(count, GPSReceiverDetector::BAUD_PRIORITY.size());
+        progress.append(family);
+    };
+    const auto detection = GPSReceiverDetector(gpsReceiverFamilies(), b->io()).detect(0, {GPSType::trimble, 38400}, report);
+    QCOMPARE(detectedType(detection), std::optional(GPSType::trimble));
+    QCOMPARE(b->rates, QList<unsigned>{38400});
+    QCOMPARE(progress, (QList<GPSType>{GPSType::automatic, GPSType::trimble}));
+    QCOMPARE(b->detection->writes, std::vector<QByteArray>{QByteArray("$PASHQ,PRT\r\n")});
+}
+
+void GPSReceiverDetectorTest::_replacementReceiver()
+{
+    for (const auto& [fixed, preferred, rates] : {
+             std::tuple{0u, 38400u, QList<unsigned>{38400, 115200}},
+             std::tuple{115200u, 38400u, QList<unsigned>{115200}},
+             std::tuple{0u, 12345u, QList<unsigned>{115200}},
+         }) {
+        auto b = bench(GPSType::ublox, 115200);
+        b->detection->stream = FACTORY_NMEA;
+        const auto detection = GPSReceiverDetector(gpsReceiverFamilies(), b->io()).detect(fixed, {GPSType::trimble, preferred});
+        QCOMPARE(detectedType(detection), std::optional(GPSType::ublox));
+        QCOMPARE(detection.baud, 115200u);
+        QCOMPARE(b->rates, rates);
+        QVERIFY(!b->detection->writes.empty());
+        QCOMPARE(b->detection->writes.front(), QByteArray("$PASHQ,PRT\r\n"));
+        for (const auto& write : b->detection->writes) {
+            QVERIFY(identityQueries().contains(write));
+        }
+    }
 }
 
 void GPSReceiverDetectorTest::_signatureDetection_data()

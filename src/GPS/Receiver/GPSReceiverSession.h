@@ -141,7 +141,7 @@ signals:
     void positionUpdated(const GPSPositionReport& report);
     /// Survey progress of a configured base.
     void surveyInStatusUpdated(const GPSSurveyReport& report);
-    void receiverReady(const QString& identity);
+    void receiverReady(unsigned baud);
     void baudProgressChanged();
     void rtcmPositionUpdated();
     /// The family an Automatic session detected, or the protocol a passive receiver's output carries.
@@ -153,8 +153,8 @@ signals:
 
 private:
     void _onSurvey(const GPSSurveyReport& report);
-    void _onReady(const QString& identity);
-    void _onBaudProbe(unsigned baud, unsigned index, unsigned count);
+    void _onReady(const QString& identity, unsigned baud);
+    void _onBaudProbe(unsigned baud, unsigned index, unsigned count, GPSType family);
     void _onDetected(GPSType type);
     void _forwardCorrection(const QByteArray& data, qint64 receivedAtMs);
 

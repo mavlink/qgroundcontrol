@@ -2,6 +2,8 @@
 
 #include <utility>
 
+#include <QtCore/QScopeGuard>
+#include <QtCore/QSettings>
 #include <QtTest/QSignalSpy>
 
 #include "GPSReceiver.h"
@@ -9,6 +11,7 @@
 #include "GPSTransport.h"
 #include "ManualScheduler.h"
 #include "PositionManager.h"
+#include "QGCFileHelper.h"
 #include "Receiver/Support/GPSReceiverTestSupport.h"
 #include "Receiver/Support/ScriptedReceiverWorker.h"
 
@@ -94,6 +97,56 @@ struct PolicyHarness
 bool GPSReceiverConnectionPolicyTest::_retryPending(const GPSReceiver& receiver)
 {
     return receiver._connection->_retryDeadlineUs.has_value();
+}
+
+void GPSReceiverConnectionPolicyTest::_detectionHistory()
+{
+    auto configuration = receiverConfiguration(GPS_AUTOMATIC_MANUFACTURER);
+    useTcp(configuration);
+    configuration.tcpHost = QStringLiteral("Detector.test");
+    const auto key = QStringLiteral("GPS/Detection/Base/") + QGCFileHelper::computeHash("tcp:detector.test:2101");
+    const auto cleanup = qScopeGuard([&key] { QSettings().remove(key); });
+    QSettings().setValue(key, QStringList{QStringLiteral("unknown"), QStringLiteral("0")});
+    {
+        PolicyHarness harness(configuration);
+        harness.update();
+        auto* worker = harness.worker();
+        QVERIFY(worker);
+        QCOMPARE(worker->capturedConfig().preferred.baud, 0u);
+        emit worker->baudProbeStarted(115200, 1, 1, GPSType::automatic);
+        deliverQueuedCalls();
+        QVERIFY(harness.receiver.statusText().contains(QStringLiteral("Listening at 115200 baud")));
+        emit worker->baudProbeStarted(115200, 1, 1, GPSType::ublox);
+        deliverQueuedCalls();
+        QVERIFY(harness.receiver.statusText().contains(QStringLiteral("u-blox (UBX) at 115200 baud")));
+        worker->detected(GPSType::ublox);
+        QVERIFY(!harness.receiver.statusText().contains(QStringLiteral("Checking")));
+        // A change to the next connection must not redirect the in-flight result.
+        auto other = configuration;
+        ++other.tcpPort;
+        harness.receiver.setConfiguration(other);
+        worker->ready(QStringLiteral("NEO-F9P"), 115200);
+        harness.receiver.disconnectReceiver();
+        QVERIFY(harness.receiver.connectReceiver());
+        QCOMPARE(harness.worker()->capturedConfig().preferred.baud, 0u);
+    }
+    configuration.tcpHost = configuration.tcpHost.toLower();
+    PolicyHarness harness(configuration);
+    harness.update();
+    QVERIFY(harness.worker());
+    QCOMPARE(harness.worker()->type(), GPSType::automatic);
+    QCOMPARE(harness.worker()->capturedConfig().preferred.family, GPSType::ublox);
+    QCOMPARE(harness.worker()->capturedConfig().preferred.baud, 115200u);
+    // A detected family that never finishes configuring cannot replace the working one.
+    harness.worker()->detected(GPSType::trimble);
+    emit harness.worker()->receiverReady({}, 38400);
+    harness.receiver.disconnectReceiver();
+    harness.releaseRetired();
+    QVERIFY(harness.receiver.connectReceiver());
+    QCOMPARE(harness.worker()->capturedConfig().preferred.family, GPSType::ublox);
+    QCOMPARE(harness.worker()->capturedConfig().preferred.baud, 115200u);
+    QCOMPARE(harness.worker()->capturedConfig().surveyAction, GPSSurveyAction::Protect);
+    QVERIFY(!harness.worker()->capturedConfig().allowPersistentChanges);
 }
 
 void GPSReceiverConnectionPolicyTest::_retainedSurveyPausesRetries()
@@ -583,6 +636,40 @@ void GPSReceiverConnectionPolicyTest::_observerDisconnectsDuringScan()
     QCOMPARE(harness.attempts(), 0);
     QVERIFY(!_retryPending(harness.receiver));
     QVERIFY(harness.receiver.connectReceiver());
+}
+
+void GPSReceiverConnectionPolicyTest::_serialDetectionHistory()
+{
+    auto port = rtkPort(QStringLiteral("/test/first-tty"));
+    port.physicalDeviceId = QStringLiteral("1:2:serial-history");
+    const auto key = QStringLiteral("GPS/Detection/Passive/") + QGCFileHelper::computeHash("usb:1:2:serial-history");
+    const auto cleanup = qScopeGuard([&key] { QSettings().remove(key); });
+    auto configuration = serialConfiguration(kPassiveManufacturer, port.systemLocation, 0);
+    {
+        PolicyHarness harness(configuration, {port});
+        harness.update();
+        QVERIFY(harness.worker());
+        harness.worker()->ready({}, 38400);
+    }
+    port.systemLocation = QStringLiteral("/test/new-tty");
+    configuration.serialDevice = port.systemLocation;
+    PolicyHarness harness(configuration, {port});
+    harness.update();
+    QVERIFY(harness.worker());
+    QCOMPARE(harness.worker()->capturedConfig().preferred.baud, 38400u);
+    QCOMPARE(harness.worker()->capturedConfig().baudRate, 0u);
+    harness.receiver.disconnectReceiver();
+    harness.releaseRetired();
+    harness.receiver.setConfiguration(serialConfiguration(GPS_AUTOMATIC_MANUFACTURER, port.systemLocation, 0));
+    QVERIFY(harness.receiver.connectReceiver());
+    QCOMPARE(harness.worker()->capturedConfig().preferred.baud, 0u);
+    harness.receiver.disconnectReceiver();
+    harness.releaseRetired();
+    port.physicalDeviceId = QStringLiteral("1:2:replacement");
+    harness.serial.plug({port});
+    harness.receiver.setConfiguration(configuration);
+    QVERIFY(harness.receiver.connectReceiver());
+    QCOMPARE(harness.worker()->capturedConfig().preferred.baud, 0u);
 }
 
 void GPSReceiverConnectionPolicyTest::_surveyUsbIdentity()

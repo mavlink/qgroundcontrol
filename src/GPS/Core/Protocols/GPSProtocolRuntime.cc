@@ -61,6 +61,7 @@ bool GPSProtocolRuntime::configure(const GPSConfig& config, unsigned& baud)
         return false;
     }
     _channel._detectedBaud = config.detectedBaud;
+    _channel._preferredBaud = config.preferredBaud;
     const bool configured = _protocol->configure(_channel, config, baud);
     _channel.finishCommand(GPSCommandOutcome::Written);
     if (configured) {

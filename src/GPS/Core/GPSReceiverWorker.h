@@ -70,11 +70,11 @@ signals:
     /// The family a GPSType::automatic session detected, before it configures the receiver, or the protocol a passive
     /// session's input carries (GPSDriverSinks::onReceiverDetected).
     void receiverDetected(GPSType type);
-    void baudProbeStarted(unsigned baud, unsigned index, unsigned count);
+    void baudProbeStarted(unsigned baud, unsigned index, unsigned count, GPSType family);
     /// NoData for a silent base, or why a passive receiver has no position. None on recovery.
     void inputProblem(GPSInputProblem problem);
     /// identity is the receiver model and firmware, or empty when the family does not report them.
-    void receiverReady(const QString& identity = {});
+    void receiverReady(const QString& identity = {}, unsigned baud = 0);
     /// Delivered on this object's thread once the session thread has finished.
     void finished();
 
