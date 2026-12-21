@@ -27,7 +27,7 @@ services:
       dockerfile: deploy/docker/Dockerfile
       target: linux
       args:
-        BASE_REF: "public.ecr.aws/docker/library/ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb"
+        BASE_REF: "public.ecr.aws/docker/library/ubuntu:22.04@sha256:f8094bc50f643efc04935a4bc01e4050c7e117cfaefc6653c8215aa876f7762f"
         APT_EXTRA: "gcc-12 g++-12"
         CC_PIN: "gcc-12"
         CXX_PIN: "g++-12"
@@ -62,7 +62,7 @@ services:
       dockerfile: deploy/docker/Dockerfile
       target: linux
       args:
-        BASE_REF: "public.ecr.aws/docker/library/debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e"
+        BASE_REF: "public.ecr.aws/docker/library/debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c"
     image: qgc-debian-docker
     user: "${QGC_UID:-1000}:${QGC_GID:-1000}"
     environment:
@@ -96,7 +96,7 @@ services:
       dockerfile: deploy/docker/Dockerfile
       target: linux
       args:
-        BASE_REF: "public.ecr.aws/docker/library/archlinux:base@sha256:7ce4d7b3fadf988721f261c0905557907eaa30f6edc3ada279b0515cdfe567bc"
+        BASE_REF: "public.ecr.aws/docker/library/archlinux:base@sha256:41533ff3bb032b592d715e3b9cb77853bb2135778af096eb618cec6e80eac08c"
         SETUP_BASE: "setup-base-pacman.sh"
         DEP_PLATFORM: "arch"
     image: qgc-arch-docker

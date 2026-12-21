@@ -56,14 +56,14 @@ def test_variant_loader_rejects_duplicate_identity(tmp_path: Path, field: str) -
 # bumps these digests together with variants.json (.github/renovate.json).
 _LINUX_2204_BUILD_ARGS = "\n".join(
     [
-        "BASE_REF=public.ecr.aws/docker/library/ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb",
+        "BASE_REF=public.ecr.aws/docker/library/ubuntu:22.04@sha256:f8094bc50f643efc04935a4bc01e4050c7e117cfaefc6653c8215aa876f7762f",
         "APT_EXTRA=gcc-12 g++-12",
         "CC_PIN=gcc-12",
         "CXX_PIN=g++-12",
     ]
 )
 _LINUX_2604_BUILD_ARGS = "BASE_REF=public.ecr.aws/docker/library/ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd"
-_LINUX_DEBIAN_BUILD_ARGS = "BASE_REF=public.ecr.aws/docker/library/debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e"
+_LINUX_DEBIAN_BUILD_ARGS = "BASE_REF=public.ecr.aws/docker/library/debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c"
 _LINUX_FEDORA_BUILD_ARGS = "\n".join(
     [
         "BASE_REF=public.ecr.aws/docker/library/fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c",
@@ -73,7 +73,7 @@ _LINUX_FEDORA_BUILD_ARGS = "\n".join(
 )
 _LINUX_ARCH_BUILD_ARGS = "\n".join(
     [
-        "BASE_REF=public.ecr.aws/docker/library/archlinux:base@sha256:7ce4d7b3fadf988721f261c0905557907eaa30f6edc3ada279b0515cdfe567bc",
+        "BASE_REF=public.ecr.aws/docker/library/archlinux:base@sha256:41533ff3bb032b592d715e3b9cb77853bb2135778af096eb618cec6e80eac08c",
         "SETUP_BASE=setup-base-pacman.sh",
         "DEP_PLATFORM=arch",
     ]
