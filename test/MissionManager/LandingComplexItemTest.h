@@ -8,6 +8,7 @@
 
 class MultiSignalSpy;
 class PlanMasterController;
+class QmlObjectListModel;
 class SimpleMissionItem;
 
 class LandingComplexItemTest : public VisualMissionItemTest
@@ -25,6 +26,10 @@ private slots:
     void _testScanForItems();
     void _testDoLandStartCoordinateByFirmware_data();
     void _testDoLandStartCoordinateByFirmware();
+    void _testScanForItemsWithDoLandStartCoordinate_data();
+    void _testScanForItemsWithDoLandStartCoordinate();
+    void _testScanForItemsKeepsOtherDoLandStartCoordinate_data();
+    void _testScanForItemsKeepsOtherDoLandStartCoordinate();
     void _testSaveLoad();
     void _testTurnFinalApproachKeepsItsDistance_data();
     void _testTurnFinalApproachKeepsItsDistance();
@@ -33,6 +38,7 @@ private slots:
 
 private:
     void _validateItem(LandingComplexItem* actualItem, LandingComplexItem* expectedItem);
+    QmlObjectListModel* _createVisualItems(const QList<MissionItem*>& missionItems);
 
     LandingComplexItem* _item = nullptr;
     std::unique_ptr<MultiSignalSpy> _multiSpy;
