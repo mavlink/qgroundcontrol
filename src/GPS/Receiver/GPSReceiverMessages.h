@@ -44,6 +44,9 @@ enum class SurveyState
 /// Allow for rounding in receiver configuration commands and the RTCM reference point.
 inline constexpr double RTCM_POSITION_TOLERANCE_METERS = 0.1;
 
+/// The toolbar and receiver status must agree even at the 10 cm boundary.
+[[nodiscard]] bool rtcmPositionMismatch(std::optional<double> offsetMeters);
+
 /// What the receiver status sentence describes.
 struct ReceiverStatus
 {

@@ -15,6 +15,7 @@
 #include "GPSReceiverReports.h"
 #include "GPSReceiverWorker.h"
 #include "PositionManager.h"
+#include "RTCMStreamContent.h"
 
 class GPSCorrectionManager;
 class GPSCorrectionSourceHandle;
@@ -156,8 +157,8 @@ private:
     const quint64 _sessionId;
     const Connection _connection;
     RuntimeScheduler* const _scheduler;
+    RTCMStreamContent _rtcmOutput;
     qint64 _lastFrameMs = 0;
-    qint64 _lastStationMs = 0;
     double _stationOffsetMeters = 0.;
     GPSBaseStationState _base;
     QPointer<GPSReceiverWorker> _worker;

@@ -5,6 +5,7 @@
 #include <QtCore/QStringList>
 
 #include "FactMetaData.h"
+#include "GPSProtocolMath.h"
 #include "GPSReceiver.h"
 #include "GPSReceiverDescriptor.h"
 
@@ -20,7 +21,7 @@ QString fixedBaseDistance(double distanceMeters, double limit)
     };
     const QString distance = format(distanceMeters);
     // Even two decimal places can round a mismatch back to the displayed limit.
-    if (distanceMeters > limit && distance == format(limit)) {
+    if (GPSProtocolMath::exceedsDistanceLimit(distanceMeters, limit) && distance == format(limit)) {
         return GPSReceiver::tr("over %1", "Distance just above the fixed base warning threshold").arg(distance);
     }
     return distance;
@@ -51,6 +52,11 @@ QString reconnectingMessage(GPSConnectionError error, const QString& detail)
 }  // namespace
 
 namespace GPSReceiverMessages {
+
+bool rtcmPositionMismatch(std::optional<double> offsetMeters)
+{
+    return offsetMeters && GPSProtocolMath::exceedsDistanceLimit(*offsetMeters, RTCM_POSITION_TOLERANCE_METERS);
+}
 
 QString sessionEnded(GPSReceiverSessionOutcome outcome, GPSConnectionError error, const QString& detail, bool portRemoved)
 {
@@ -249,7 +255,7 @@ QString receiverStatus(const ReceiverStatus& status)
             }
         }
         if (const auto rtcm = status.rtcmOffsetMeters) {
-            if (*rtcm > RTCM_POSITION_TOLERANCE_METERS) {
+            if (rtcmPositionMismatch(rtcm)) {
                 messages << GPSReceiver::tr("The receiver's RTCM position differs from the configured antenna position by %1. Check the coordinates and antenna height.")
                                 .arg(fixedBaseDistance(*rtcm, RTCM_POSITION_TOLERANCE_METERS));
             } else {

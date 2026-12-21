@@ -908,7 +908,7 @@ bool GPSReceiver::fixedBaseMismatch() const
         return false;
     }
     const auto check = _session->fixedCheck();
-    return (check && check->result == GPSFixedBaseCheck::Result::Implausible) || _session->rtcmOffsetMeters() > GPSReceiverMessages::RTCM_POSITION_TOLERANCE_METERS;
+    return (check && check->result == GPSFixedBaseCheck::Result::Implausible) || GPSReceiverMessages::rtcmPositionMismatch(_session->rtcmOffsetMeters());
 }
 
 QString GPSReceiver::statusText() const

@@ -14,5 +14,7 @@ struct RTCMStationPosition
     /// Height above the survey marker, separate from the reference point's ellipsoid height (1006 only).
     std::optional<double> antennaHeightMeters;
 
+    bool operator==(const RTCMStationPosition&) const = default;
+
     [[nodiscard]] static std::optional<RTCMStationPosition> fromFrame(QByteArrayView frame);
 };
