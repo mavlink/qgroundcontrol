@@ -191,6 +191,7 @@ struct ValsetBatch
 /// Stops RTCM output, including observations a previous session left in the other MSM format.
 [[nodiscard]] ValsetBatch disableRTCMOutput();
 [[nodiscard]] ValsetBatch disableTimeMode();
+[[nodiscard]] ValsetBatch surveySettings(const GPSBaseStationConfig::SurveyIn& survey);
 [[nodiscard]] ValsetBatch surveyIn(const GPSBaseStationConfig::SurveyIn& survey);
 [[nodiscard]] ValsetBatch fixedBase(const GPSBaseStationConfig::Fixed& fixed);
 /// Base output at 1 Hz: station position, the observations of GPS and of the constellations @a base selects, in its

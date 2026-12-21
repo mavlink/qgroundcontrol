@@ -13,7 +13,7 @@ enum class GPSConnectionError
     ConfigFailed = 2,
     /// The connection to the receiver failed or went silent.
     DeviceError = 3,
-    /// Configuration needs persistent receiver changes the connection did not allow.
+    /// The operator must authorize a receiver change or resolve a retained survey.
     ConsentRequired = 4,
     /// The receiver's output broke its protocol, so the session cannot continue.
     ProtocolError = 5,

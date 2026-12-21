@@ -161,12 +161,18 @@ ValsetBatch disableTimeMode()
     return {.items = {{Cfg::TMODE_MODE, 0}}};
 }
 
-ValsetBatch surveyIn(const GPSBaseStationConfig::SurveyIn& survey)
+ValsetBatch surveySettings(const GPSBaseStationConfig::SurveyIn& survey)
 {
     return {.items = {{Cfg::TMODE_MODE, 1},
                       {Cfg::TMODE_SVIN_MIN_DUR, static_cast<uint32_t>(survey.duration.count())},
-                      {Cfg::TMODE_SVIN_ACC_LIMIT, accuracyWireUnits(survey.accuracyMeters)},
-                      {Cfg::MSGOUT_UBX_NAV_SVIN, SURVEY_STATUS_RATE}}};
+                      {Cfg::TMODE_SVIN_ACC_LIMIT, accuracyWireUnits(survey.accuracyMeters)}}};
+}
+
+ValsetBatch surveyIn(const GPSBaseStationConfig::SurveyIn& survey)
+{
+    auto batch = surveySettings(survey);
+    batch.items.push_back({Cfg::MSGOUT_UBX_NAV_SVIN, SURVEY_STATUS_RATE});
+    return batch;
 }
 
 ValsetBatch fixedBase(const GPSBaseStationConfig::Fixed& fixed)

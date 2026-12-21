@@ -427,7 +427,7 @@ GPSReceiveUpdates Protocol::_decodeHandled(uint16_t message, std::span<const uin
     }
     case Msg::CFG_TMODE3.value():
         if (payload[0] == 0 && payload[1] == 0) {
-            _timeModeReadback = payload[2];
+            _timeModeReadback = Wire::decode<CfgTmode3>(payload);
         }
         return {};
     case Msg::CFG_VALGET.value():
@@ -453,11 +453,24 @@ GPSReceiveUpdates Protocol::_decodeHandled(uint16_t message, std::span<const uin
 GPSReceiveUpdates Protocol::_decodeSurveyIn(std::span<const uint8_t> payload, GPSDecodeContext& context)
 {
     const auto svin = Wire::decode<UBX::NavSvin>(payload);
-    _surveyStopped = svin.active == 0 && svin.valid == 0;
+    if (payload[0] != 0 || svin.active > 1 || svin.valid > 1) {
+        return {};
+    }
+    // A reset may leave navigation streaming even though the receiver has lost its time mode.
+    if (_monitorSurvey && _hasSurvey() && !svin.active && !svin.valid) {
+        _requests.rtcmActivation = false;
+        context.failControl(QStringLiteral("The u-blox receiver lost its survey. Reconnect to check the base position."));
+    }
+    _surveyStatus = svin;
     // NAV-SVIN describes a survey, not the position accepted in fixed mode.
     if (!_mode.navigation || std::holds_alternative<GPSBaseStationConfig::Fixed>(_base.mode)) {
         return GPSReceiveUpdate::Activity;
     }
+    return _publishSurvey(svin, context);
+}
+
+GPSReceiveUpdates Protocol::_publishSurvey(const NavSvin& svin, GPSDecodeContext& context)
+{
     GPSSurveyReport status{};
     status.position = GPSProtocolMath::fromEcef({
         .x = (static_cast<double>(svin.meanX) + static_cast<double>(svin.meanXHP) * 0.01) * 0.01,

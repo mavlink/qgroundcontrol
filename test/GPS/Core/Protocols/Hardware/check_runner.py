@@ -210,6 +210,9 @@ def main() -> None:
         assert "host:port" in report["detail"]
     report = run(binary, ["--action", "configure", *tcp_endpoint], 2)
     assert "allow-reconfigure" in report["detail"]
+    for args in (tcp_endpoint, ["--allow-reconfigure", *tcp_endpoint, "--family", "quectel"]):
+        report = run(binary, [*args, "--action", "configure", "--allow-survey-restart"], 2)
+        assert "allow-survey-restart" in report["detail"]
     serial_endpoint = ["--transport", "serial", "--device", "not-a-real-device"]
     if serial_disabled:
         report = run(binary, serial_endpoint, 2)
@@ -300,6 +303,13 @@ def main() -> None:
     run(binary, ["--survey-accuracy", "nan"], 2)
     run(binary, ["--observe-ms", "-1"], 2)
 
+    running = ["--action", "configure", "--fault", "survey-running", "--allow-reconfigure"]
+    protected = run(binary, running, 1)["stages"][0]
+    assert protected["consent_required"]
+    assert [entry["command"] for entry in protected["configuration_evidence"]["commands"]] == [
+        "UBX-MON-VER",
+        "UBX-NAV-SVIN before configuration",
+    ]
     for model in ("f9p", "m8p"):
         report = run(
             binary,
@@ -308,6 +318,10 @@ def main() -> None:
                 "suite",
                 "--model",
                 model,
+                "--fault",
+                "survey-running",
+                "--allow-reconfigure",
+                "--allow-survey-restart",
                 "--observe-ms",
                 "20",
                 *CANCEL_SLACK,
@@ -326,15 +340,15 @@ def main() -> None:
             assert stage["wire_evidence"]["ubx_ack_frames"] > 0
             assert checks["requested_settings_readback"]["status"] == "inconclusive"
             settings = {item["setting"]: item for item in stage["requested_setting_observations"]}
-            assert settings["time_mode"]["matching_write_observed"], stage
-            assert not settings["time_mode"]["transaction_correlation_verified"]
-            assert settings["survey_duration_s"]["matching_write_observed"], stage
-            assert settings["survey_accuracy_0.1mm"]["matching_write_observed"], stage
-            assert stage["survey_observations"], stage
-            assert any(
-                item["origin_assessment"] == "consistent_with_fresh"
-                for item in stage["survey_observations"]
-            ), stage
+            initial = stage["name"] == "configured"
+            assert stage["requested"]["survey_action"] == ("replace" if initial else "continue")
+            for key in ("time_mode", "survey_duration_s", "survey_accuracy_0.1mm"):
+                assert settings[key]["matching_write_observed"] is initial, stage
+                assert not settings[key]["transaction_correlation_verified"]
+            observations = stage["survey_observations"]
+            assert observations, stage
+            origin = "consistent_with_fresh" if initial else "retained_or_preexisting"
+            assert all(item["origin_assessment"] == origin for item in observations), stage
             assert not any(item["fresh_survey_proven"] for item in stage["survey_observations"])
         checks = {item["name"]: item for item in stages[-1]["checks"]}
         assert checks["reconnect"]["status"] == "passed"

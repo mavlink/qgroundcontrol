@@ -218,6 +218,8 @@ void GPSReceiverConfigTest::_receiverValidation_data()
     QTest::newRow("passive-rejects-base") << GPSType::passive << GPSReceiverConfig{.base = VALID_SURVEY, .baudRate = 115200} << Error::UnsupportedBaseMode;
     QTest::newRow("passive-finds-baud") << GPSType::passive << GPSReceiverConfig{} << Error::None;
     QTest::newRow("passive-invalid-baud") << GPSType::passive << GPSReceiverConfig{.baudRate = 1} << Error::InvalidBaudRate;
+    QTest::newRow("passive-survey-action") << GPSType::passive << GPSReceiverConfig{.surveyAction = GPSSurveyAction::Replace} << Error::UnsupportedSurveyAction;
+    QTest::newRow("continue-fixed") << GPSType::ublox << GPSReceiverConfig{.base = VALID_FIXED, .surveyAction = GPSSurveyAction::Continue} << Error::UnsupportedSurveyAction;
     QTest::newRow("unsupported-persistent") << GPSType::ublox << GPSReceiverConfig{.base = VALID_SURVEY, .allowPersistentChanges = true}
                                             << Error::UnsupportedPersistentConfiguration;
     QTest::newRow("supported-persistent") << GPSType::quectel << GPSReceiverConfig{.base = VALID_SURVEY, .allowPersistentChanges = true} << Error::None;

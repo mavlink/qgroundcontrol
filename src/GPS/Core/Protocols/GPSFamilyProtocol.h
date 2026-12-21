@@ -37,6 +37,7 @@ struct GPSConfig
 {
     GPSBaseStationConfig base{};
     bool allowPersistentChanges = false;
+    GPSSurveyAction surveyAction = GPSSurveyAction::Protect;
     /// A rate receiver detection just found the receiver at. When configure() gets no rate, a baud search
     /// (GPSCommandChannel::detectBaud()) tries this rate first, even one the family does not list, and a family
     /// without one runs the link at it (linkBaud()).

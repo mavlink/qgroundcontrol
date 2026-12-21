@@ -68,6 +68,14 @@ struct GPSBaseStationConfig
     bool operator==(const GPSBaseStationConfig&) const = default;
 };
 
+/// Applies to one u-blox base connection only. Continuing must never fall back to starting a survey.
+enum class GPSSurveyAction
+{
+    Protect,
+    Continue,
+    Replace
+};
+
 /// One connection's receiver request. GPSType::passive receives NMEA/RTCM without issuing receiver configuration
 /// commands; every other type configures an RTK base.
 struct GPSReceiverConfig
@@ -77,6 +85,7 @@ struct GPSReceiverConfig
     uint32_t baudRate = 0;
     /// Per-connection consent to persistent receiver settings and the required restart.
     bool allowPersistentChanges = false;
+    GPSSurveyAction surveyAction = GPSSurveyAction::Protect;
 };
 
 enum class GPSReceiverConfigError
@@ -89,6 +98,7 @@ enum class GPSReceiverConfigError
     InvalidReceiverAveraging,
     InvalidBaudRate,
     UnsupportedPersistentConfiguration,
+    UnsupportedSurveyAction,
     UnsupportedCompactObservations,
     UnsupportedCorrectionConstellations,
 };

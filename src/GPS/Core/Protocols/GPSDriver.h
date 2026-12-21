@@ -100,7 +100,7 @@ public:
     /// Diagnostic from the latest configure() failure; cleared when a new attempt starts.
     [[nodiscard]] const QString& configurationError() const;
 
-    /// Whether the latest configure() failed because the receiver needs persistent changes the request did not allow.
+    /// Whether the latest configure() stopped for flash-save permission or a retained survey.
     [[nodiscard]] bool configurationNeedsConsent() const;
 
     /// Receiver model and firmware reported by the configured protocol; empty when unknown.

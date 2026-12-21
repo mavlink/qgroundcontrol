@@ -606,7 +606,18 @@ void GPSDriverTest::_ubloxRoleTransition()
     receiver.timeMode = 1;
     receiver.retainedSurveyDuration = 600;
     {
-        const GPSReceiverConfig config{.base = fixed ? fixedBaseAt(47, 8, 500) : surveyInBase(2, 180s)};
+        GPSReceiverConfig config{.base = fixed ? fixedBaseAt(47, 8, 500) : surveyInBase(2, 180s)};
+        GPSDriver protectedBase(GPSType::ublox, transport, config, {}, clock.source());
+        expectLogMessage("GPS.GPSDriver", QtWarningMsg, QRegularExpression("A survey is already running"));
+        QVERIFY(!protectedBase.configure());
+        verifyExpectedLogMessage();
+        QVERIFY(protectedBase.configurationNeedsConsent());
+        QCOMPARE(receiver.surveyProbes, 1u);
+        QVERIFY(receiver.modes.empty());
+        QVERIFY(receiver.currentSettings.empty());
+        QVERIFY(!receiver.gnssRestartedAt);
+        QCOMPARE(receiver.retainedSurveyDuration, 600u);
+        config.surveyAction = GPSSurveyAction::Replace;
         GPSDriverSinks sinks;
         GPSSurveyReport status;
         int corrections = 0;
@@ -627,6 +638,11 @@ void GPSDriverTest::_ubloxRoleTransition()
             QCOMPARE(status.fixedCheck->result, GPSFixedBaseCheck::Result::Unchecked);
         } else {
             QCOMPARE(receiver.retainedSurveyDuration, 0u);
+            expectLogMessage("GPS.GPSDriver", QtWarningMsg, QRegularExpression("A survey is already running"));
+            QVERIFY(!base.configure());
+            verifyExpectedLogMessage();
+            QVERIFY(base.configurationNeedsConsent());
+            QCOMPARE(receiver.starts, 1);
         }
     }
     // Destroying the driver leaves the receiver in its base role.
@@ -786,6 +802,9 @@ void GPSDriverTest::_automaticDetection_data()
     compact.compactObservations = true;
     QTest::newRow("septentrio-compact-falls-back") << GPSType::septentrio << GPSReceiverConfig{.base = compact} << QString()
                                                    << QStringLiteral("has no compact \\(MSM4\\) RTCM option");
+    QTest::newRow("survey-action-receiver-changed") << GPSType::septentrio << GPSReceiverConfig{.base = survey, .surveyAction = GPSSurveyAction::Replace}
+                                                    << QStringLiteral("Detected Septentrio receiver: The selected survey action requires a compatible u-blox base")
+                                                    << QStringLiteral("requires a compatible u-blox base");
     QTest::newRow("septentrio-averaging-unsupported") << GPSType::septentrio << GPSReceiverConfig{.base = averaging}
                                                       << QStringLiteral("Detected Septentrio receiver does not support receiver-managed averaging")
                                                       << QStringLiteral("does not support receiver-managed averaging");

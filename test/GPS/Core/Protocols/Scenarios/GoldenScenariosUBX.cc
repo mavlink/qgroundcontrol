@@ -37,6 +37,8 @@ void addUblox(Table& table)
     table.add(type, "profile-f9p-fixed", "F9P profile, fixed base", ubxProfile(Receiver::F9P), fixed);
     // UBXProtocolTest checks the other receivers without base support.
     table.add(type, "profile-m8n-survey", "Receiver profile without base support", ubxProfile(Receiver::M8N), survey, stream);
+    auto restart = survey;
+    restart.surveyAction = GPSSurveyAction::Replace;
     table
         .add(type, "profile-f9p-survey-restart", "F9P left surveying by an earlier session",
              ubxProfile(Receiver::F9P,
@@ -44,7 +46,7 @@ void addUblox(Table& table)
                             b.model.timeMode = 1;
                             b.model.retainedSurveyDuration = 329000;
                         }),
-             survey, stream)
+             restart, stream)
         .sameAs = "profile-f9p-survey";
     table.add(type, "profile-f9p-survey-stop-stuck", "F9P whose earlier survey never stops",
               ubxProfile(Receiver::F9P,
@@ -53,21 +55,21 @@ void addUblox(Table& table)
                              b.model.retainedSurveyDuration = 329000;
                              b.model.surveyStopStuck = true;
                          }),
-              survey, stream);
+              restart, stream);
     table.add(type, "profile-m8p-base-survey-restart", "M8P left surveying by an earlier session",
               ubxProfile(Receiver::M8PBase,
                          [](UBXBench& b) {
                              b.model.timeMode = 1;
                              b.model.retainedSurveyDuration = 329000;
                          }),
-              survey, stream);
+              restart, stream);
     table.add(type, "profile-m8p-base-survey-stop-stuck", "M8P whose earlier survey never stops",
               ubxProfile(Receiver::M8PBase,
                          [](UBXBench& b) {
                              b.model.timeMode = 1;
                              b.model.surveyStopStuck = true;
                          }),
-              survey, stream);
+              restart, stream);
     table
         .add(type, "profile-f9p-corrupt-version", "F9P with corrupt identity replies around the valid one",
              ubxProfile(Receiver::F9P, [](UBXBench& b) { b.model.corruptVersionReplies = true; }), fixed)

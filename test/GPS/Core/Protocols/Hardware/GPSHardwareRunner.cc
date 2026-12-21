@@ -142,6 +142,7 @@ QJsonObject requestedConfig(const GPSReceiverConfig& config, bool passive)
     QJsonObject result{{"role", passive ? "passive" : "base"}, {"baud_rate", static_cast<qint64>(config.baudRate)}, {"allow_persistent_changes", config.allowPersistentChanges}};
     if (!passive) {
         result.insert("compact_observations", config.base.compactObservations);
+        result.insert("survey_action", config.surveyAction == GPSSurveyAction::Replace ? "replace" : config.surveyAction == GPSSurveyAction::Continue ? "continue" : "protect");
         if (std::holds_alternative<GPSBaseStationConfig::Fixed>(config.base.mode)) {
             result.insert("base_mode", "fixed");
             result.insert("latitude_deg", std::get<GPSBaseStationConfig::Fixed>(config.base.mode).position.latitudeDegrees);
@@ -186,7 +187,7 @@ QString parseOptions(QCommandLineParser& parser, Options& options)
     if (!QStringList{"plan", "configure", "suite", "cancel"}.contains(options.action) || !QStringList{"scripted", "serial", "tcp"}.contains(options.transport) ||
         !QStringList{"ublox", "trimble", "septentrio", "femto", "unicore", "quectel", "passive"}.contains(family) || !QStringList{"base", "passive"}.contains(role) ||
         !QStringList{"f9p", "m8p"}.contains(options.model) || !QStringList{"fresh", "retained", "none"}.contains(options.surveyState) ||
-        !QStringList{"none", "nak", "wrong-readback", "cancel", "rtcm-nak", "rtcm-nak-cancel"}.contains(options.fault)) {
+        !QStringList{"none", "survey-running", "nak", "wrong-readback", "cancel", "rtcm-nak", "rtcm-nak-cancel"}.contains(options.fault)) {
         return "Unsupported option value";
     }
     if (!parser.positionalArguments().isEmpty()) {
@@ -290,6 +291,12 @@ QString parseOptions(QCommandLineParser& parser, Options& options)
     } else if (parser.isSet("base-mode") || parser.isSet("survey-duration") || parser.isSet("survey-accuracy") || parser.isSet("averaging-duration") || parser.isSet("latitude") ||
                parser.isSet("longitude") || parser.isSet("altitude")) {
         return "Base options require --role base";
+    }
+    if (parser.isSet("allow-survey-restart")) {
+        if (options.transport == "replay" || options.family != GPSType::ublox || options.passive || !parser.isSet("allow-reconfigure")) {
+            return "--allow-survey-restart requires a u-blox base and --allow-reconfigure";
+        }
+        options.config.surveyAction = GPSSurveyAction::Replace;
     }
     // A replay configures nothing; its role and base options only prepare the decoder.
     // The role a family supports is its own: passive input for the passive family, a base for the others.
@@ -654,7 +661,10 @@ int run(const Options& options)
             driverClock = scriptedClock.source();
         }
         link = recorded(std::move(peer));
-        if (options.fault == "nak") {
+        if (options.fault == "survey-running") {
+            receiver->timeMode = 1;
+            receiver->retainedSurveyDuration = 3600;
+        } else if (options.fault == "nak") {
             receiver->disableReply = UBXReceiverModel::DisableReply::Nak;
         } else if (options.fault == "wrong-readback") {
             receiver->readbackReply = UBXReceiverModel::ReadbackReply::WrongValue;
@@ -704,6 +714,11 @@ int run(const Options& options)
             }
         }
         GPSReceiverConfig config = options.config;
+        if (name == "reconnected_base") {
+            config.allowPersistentChanges = false;
+            config.surveyAction =
+                options.family == GPSType::ublox && std::holds_alternative<GPSBaseStationConfig::SurveyIn>(config.base.mode) ? GPSSurveyAction::Continue : GPSSurveyAction::Protect;
+        }
         stage.insert("requested", requestedConfig(config, options.passive));
         QJsonArray surveys;
         std::optional<GPSFixedBaseCheck> fixedCheck;
@@ -737,7 +752,7 @@ int run(const Options& options)
                 fixedCheck = survey.fixedCheck;
                 return;
             }
-            const bool prior = survey.duration.count() > elapsed.elapsed() / 1000 + 2;
+            const bool prior = config.surveyAction == GPSSurveyAction::Continue || survey.duration.count() > elapsed.elapsed() / 1000 + 2;
             QString observation = "indeterminate";
             if (prior) {
                 observation = "retained_or_preexisting";
@@ -761,6 +776,10 @@ int run(const Options& options)
         const bool configured = driver.configure();
         checks.append(check("configure_return", configured ? "passed" : "failed", "Facade return value only, not independent confirmation of every requested setting"));
         stage.insert("configuration_evidence", configurationEvidence(driver));
+        if (!configured) {
+            stage.insert("configuration_error", driver.configurationError());
+            stage.insert("consent_required", driver.configurationNeedsConsent());
+        }
         auto snapshot = [&] {
             stage.insert("position_messages", positions);
             stage.insert("last_position", lastPosition);
@@ -936,6 +955,7 @@ int main(int argc, char* argv[])
         {"family", "ublox|trimble|septentrio|femto|unicore|quectel|passive", "family", "ublox"},
         {"role", "base|passive", "role", "base"},
         {"allow-reconfigure", "Authorize physical receiver writes and role changes"},
+        {"allow-survey-restart", "Allow discarding a retained u-blox survey on the first connection only"},
         {"allow-save", "Explicitly permit LG290P settings to be saved to flash and the receiver restarted"},
         {"compact-rtcm", "Request compact MSM4 instead of MSM7 RTCM observations from a supporting base"},
         {"output", "New JSON evidence path (atomic progress snapshots; never overwrites a previous run)", "path"},
@@ -960,7 +980,7 @@ int main(int argc, char* argv[])
         {"cancel-slack-ms", "Time a cancelled receive may take to return after the request", "milliseconds", "500"},
         {"model", "Scripted receiver: f9p|m8p", "model", "f9p"},
         {"survey-state", "Scripted observations: fresh|retained|none", "state", "fresh"},
-        {"fault", "Scripted fault: none|nak|wrong-readback|cancel|rtcm-nak|rtcm-nak-cancel", "fault", "none"},
+        {"fault", "Scripted fault: none|survey-running|nak|wrong-readback|cancel|rtcm-nak|rtcm-nak-cancel", "fault", "none"},
     });
     if (!parser.parse(app.arguments())) {
         return output({{"outcome", "rejected"}, {"detail", parser.errorText()}}, 2);

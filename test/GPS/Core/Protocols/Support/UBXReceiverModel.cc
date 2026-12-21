@@ -408,6 +408,8 @@ bool UBXReceiverModel::_handleFrame(ScriptedReceiver& receiver, const QByteArray
     if (message == UBX::Msg::CFG_TMODE3.value() && payload.isEmpty()) {
         QByteArray response(40, '\0');
         response[2] = static_cast<char>(timeMode);
+        (void) LittleEndian::write<uint32_t>(mutableBytesOf(response), 24, surveyDuration);
+        (void) LittleEndian::write<uint32_t>(mutableBytesOf(response), 28, surveyAccuracy);
         const bool replied = _replyToReadback(receiver, CFG_TMODE3, response, TMODE_MODE);
         if (replied && acknowledgeTimeModePoll) {
             _queueAck(receiver, CFG_TMODE3, true, std::chrono::milliseconds(30));
@@ -466,17 +468,26 @@ bool UBXReceiverModel::_handleFrame(ScriptedReceiver& receiver, const QByteArray
     }
 
     if (message == UBX::Msg::NAV_SVIN.value()) {
-        if (!payload.isEmpty() || modes.empty() || modes.back() != 0) {
+        if (!payload.isEmpty()) {
             wireValid = false;
             return false;
         }
-        ++surveyPolls;
-        if (!surveyReplies.isEmpty()) {
-            queueSurveyReply(surveyReplies.at(std::min<qsizetype>(surveyPolls - 1, surveyReplies.size() - 1)));
-            return true;
+        const bool checkingStop = !modes.empty() && modes.back() == 0 && gnssRestartedAt;
+        if (checkingStop) {
+            ++surveyPolls;
+            if (!surveyReplies.isEmpty()) {
+                queueSurveyReply(surveyReplies.at(std::min<qsizetype>(surveyPolls - 1, surveyReplies.size() - 1)));
+                return true;
+            }
+        } else {
+            ++surveyProbes;
+            if (initialSurveyReply) {
+                queueSurveyReply(*initialSurveyReply);
+                return true;
+            }
         }
         QByteArray status(40, '\0');
-        status[37] = static_cast<char>(timeMode == 1 || surveyStopStuck);
+        status[37] = static_cast<char>(timeMode == 1 || (checkingStop && surveyStopStuck));
         (void) LittleEndian::write<uint32_t>(mutableBytesOf(status), 8, retainedSurveyDuration);
         _queueResponse(receiver, Response{_frame(message, bytesOf(status))});
         return true;
@@ -653,6 +664,7 @@ bool UBXReceiverModel::_handleLegacyFrame(ScriptedReceiver& receiver, uint16_t m
         modes.push_back(mode);
         fixedAccuracy = LittleEndian::read<uint32_t>(bytesOf(payload), 20).value_or(0);
         surveyDuration = LittleEndian::read<uint32_t>(bytesOf(payload), 24).value_or(0);
+        surveyAccuracy = LittleEndian::read<uint32_t>(bytesOf(payload), 28).value_or(0);
         if (mode == 0) {
             disabledAt = _clock->nowUs();
             return _disableTimeMode(receiver, CFG_TMODE3, [] {});

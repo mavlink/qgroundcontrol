@@ -146,6 +146,10 @@ private:
     // Configuration and streaming services (UBXConfigurator.cc)
 
     [[nodiscard]] bool _baseStationUnsupported() const;
+    bool _readSurvey(GPSCommandChannel& channel);
+    bool _hasSurvey() const { return _surveyStatus && (_surveyStatus->active || _surveyStatus->valid); }
+    bool _continueSurvey(GPSCommandChannel& channel);
+    GPSReceiveUpdates _publishSurvey(const NavSvin& svin, GPSDecodeContext& context);
     bool _identify(GPSCommandChannel& channel);
     bool _setUpPort(GPSCommandChannel& channel, unsigned detectedBaud, unsigned desiredBaud);
     bool _configureDevice(GPSCommandChannel& channel);
@@ -191,12 +195,12 @@ private:
     Requests _requests{};
     /// CFG-TMODE3 is decoded while configuration polls it.
     bool _timeModeReadbackPending = false;
-    std::optional<uint8_t> _timeModeReadback = std::nullopt;
-    /// NAV-SVIN reported survey-in neither active nor valid.
-    bool _surveyStopped = false;
+    std::optional<CfgTmode3> _timeModeReadback;
+    std::optional<NavSvin> _surveyStatus;
     bool _checkingFixedBase = false;
     std::optional<GPSEllipsoidPosition> _measuredPosition;
     bool _ready = false;
+    bool _monitorSurvey = false;
     /// SEC-SIG jammingState supersedes the deprecated MON-RF flags.
     bool _secSigSeen = false;
 

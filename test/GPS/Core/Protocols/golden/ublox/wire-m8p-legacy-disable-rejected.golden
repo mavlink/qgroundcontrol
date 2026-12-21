@@ -6,6 +6,8 @@ configure configured=0 baud=115200->115200 failure=protocol ready=0 elapsed=20ms
   baud 115200 configured
   write "UBX-MON-VER" 8 acknowledged required
     b5620a0400000e34
+  write "UBX-NAV-SVIN before configuration" 8 readback-verified required
+    b562013b00003cb5
   write "UBX-CFG-PRT" 48 acknowledged required
     b5620600280001000000d008000000c20100010021000000000003000000d008
     000000c201000100230000000000ae18

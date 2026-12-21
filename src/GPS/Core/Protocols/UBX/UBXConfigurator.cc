@@ -44,6 +44,7 @@ bool Protocol::configure(GPSCommandChannel& channel, GPSConfig config, unsigned&
     _valsetAckAmbiguous = false;
     _legacyRTCM = {};
     _ready = false;
+    _monitorSurvey = false;
     _setMode({}, channel.stream());
     _controller = {};
     _requests = {};
@@ -78,6 +79,27 @@ bool Protocol::configure(GPSCommandChannel& channel, GPSConfig config, unsigned&
         channel.failControl(QStringLiteral("%1 cannot run as an RTK base station").arg(model));
         return false;
     }
+    // Port setup itself changes receiver state. Check for retained observations before the first write.
+    if (!_readSurvey(channel)) {
+        return false;
+    }
+    if (config.surveyAction == GPSSurveyAction::Continue) {
+        if (!_continueSurvey(channel)) {
+            return false;
+        }
+        baud = detection.baud;
+        _setMode({.navigation = true, .corrections = true}, channel.stream());
+        _ready = true;
+        _monitorSurvey = true;
+        _publishSurvey(*_surveyStatus, channel.context());
+        return true;
+    }
+    if (config.surveyAction == GPSSurveyAction::Protect && _hasSurvey()) {
+        channel.failControl(GPSProtocolError::ConsentRequired);
+        channel.setErrorDetail(
+            _surveyStatus->active ? QStringLiteral("A survey is already running on this u-blox base") : QStringLiteral("This u-blox base has a completed survey"));
+        return false;
+    }
     const unsigned desiredBaud = requestedBaud ? requestedBaud : Plan::BASE_BAUD;
     if (!_setUpPort(channel, detection.baud, desiredBaud)) {
         return false;
@@ -99,7 +121,57 @@ bool Protocol::configure(GPSCommandChannel& channel, GPSConfig config, unsigned&
     }
     _ready = true;
     _mode.navigation = true;
+    _monitorSurvey = std::holds_alternative<GPSBaseStationConfig::SurveyIn>(_base.mode);
     return true;
+}
+
+bool Protocol::_readSurvey(GPSCommandChannel& channel)
+{
+    _surveyStatus.reset();
+    if (!_send(channel, Msg::NAV_SVIN, {}, {"UBX-NAV-SVIN before configuration", Plan::CONFIG_TIMEOUT})) {
+        return false;
+    }
+    const auto result = channel.awaitReply([this] { return _surveyStatus ? GPSCommandOutcome::ReadbackVerified : GPSCommandOutcome::Pending; });
+    if (!result.succeeded()) {
+        channel.failControl(QStringLiteral("Could not verify u-blox survey status before configuration"));
+        return false;
+    }
+    return true;
+}
+
+bool Protocol::_continueSurvey(GPSCommandChannel& channel)
+{
+    const auto* survey = std::get_if<GPSBaseStationConfig::SurveyIn>(&_base.mode);
+    if (!survey || !_hasSurvey()) {
+        channel.failControl(QStringLiteral("No u-blox survey to continue. Connect again to start a new survey."));
+        return false;
+    }
+
+    bool matches = false;
+    if (_identity.protocol27) {
+        _load(Plan::surveySettings(*survey));
+        matches = _verifyValset(channel, {"UBX-CFG-VALGET survey limits", Plan::CONFIG_TIMEOUT}).succeeded();
+    } else if (_verifyLegacyTimeMode(channel, 1)) {
+        const auto expected = Plan::legacySurveyIn(*survey);
+        matches = _timeModeReadback->svinMinDur == expected.svinMinDur && _timeModeReadback->svinAccLimit == expected.svinAccLimit;
+    }
+    if (!matches || !_hasSurvey()) {
+        if (!channel.failed()) {
+            channel.failControl(GPSProtocolError::ConsentRequired);
+            channel.setErrorDetail(QStringLiteral("Could not confirm a survey with the requested duration and accuracy"));
+        }
+        return false;
+    }
+
+    // Keep the link, navigation rate and time mode intact. Only enable periodic progress reports.
+    const bool enabled = _identity.protocol27
+        ? _transactValset(channel, {.items = {{Cfg::MSGOUT_UBX_NAV_SVIN, Plan::SURVEY_STATUS_RATE}}}).succeeded()
+        : _setMessageRateAcknowledged(channel, Plan::LEGACY_SURVEY_STATUS);
+    if (enabled && !_hasSurvey()) {
+        channel.failControl(QStringLiteral("The receiver lost its survey while reconnecting"));
+        return false;
+    }
+    return enabled;
 }
 
 bool Protocol::_identify(GPSCommandChannel& channel)
@@ -317,7 +389,7 @@ bool Protocol::_verifyLegacyTimeMode(GPSCommandChannel& channel, uint8_t expecte
 {
     _timeModeReadbackPending = true;
     _timeModeReadback.reset();
-    const auto label = expected == 0 ? "UBX-CFG-TMODE3 disabled readback" : "UBX-CFG-TMODE3 fixed readback";
+    const auto label = expected == 1 ? "UBX-CFG-TMODE3 survey readback" : (expected == 0 ? "UBX-CFG-TMODE3 disabled readback" : "UBX-CFG-TMODE3 fixed readback");
     if (!_send(channel, Msg::CFG_TMODE3, {}, {label, Plan::CONFIG_TIMEOUT})) {
         _timeModeReadbackPending = false;
         return false;
@@ -329,7 +401,7 @@ bool Protocol::_verifyLegacyTimeMode(GPSCommandChannel& channel, uint8_t expecte
         if (!_timeModeReadback) {
             return GPSCommandOutcome::Pending;
         }
-        return *_timeModeReadback == expected ? GPSCommandOutcome::ReadbackVerified : GPSCommandOutcome::Rejected;
+        return (_timeModeReadback->flags & 0xff) == expected ? GPSCommandOutcome::ReadbackVerified : GPSCommandOutcome::Rejected;
     });
     _timeModeReadbackPending = false;
     return result.outcome == GPSCommandOutcome::ReadbackVerified;
@@ -354,18 +426,19 @@ bool Protocol::_restartNavigation(GPSCommandChannel& channel)
 
 bool Protocol::_waitForSurveyStop(GPSCommandChannel& channel)
 {
-    _surveyStopped = false;
+    _surveyStatus.reset();
+    const auto stopped = [this] { return _surveyStatus && !_surveyStatus->valid && !_surveyStatus->active; };
     const uint64_t deadline = GPSDeadline::after(channel.nowUs(), Plan::SURVEY_STOP_TIMEOUT).untilUs;
-    while (!_surveyStopped && channel.nowUs() < deadline) {
+    while (!stopped() && channel.nowUs() < deadline) {
         if (!_send(channel, Msg::NAV_SVIN, {}, {"UBX-NAV-SVIN stopped", Plan::CONFIG_TIMEOUT})) {
             return false;
         }
-        (void) channel.receiveUntil([this] { return _surveyStopped; }, Plan::SURVEY_STOP_POLL);
+        (void) channel.receiveUntil(stopped, Plan::SURVEY_STOP_POLL);
         if (channel.failed()) {
             return false;
         }
     }
-    if (!_surveyStopped) {
+    if (!stopped()) {
         qCWarning(UBXProtocolLog) << "Time mode did not stop";
         channel.finishCommand(GPSCommandOutcome::TimedOut);
         return false;

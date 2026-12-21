@@ -26,7 +26,7 @@ enum class GPSProtocolError : uint8_t
     Transport,        ///< The link could not read, write, or change its baud rate.
     Protocol,         ///< The receiver violated or rejected the control protocol.
     InvalidArgument,  ///< The driver requested an invalid write, or received before configuring.
-    ConsentRequired,  ///< Configuration needs a persistent receiver change the caller did not allow.
+    ConsentRequired,  ///< Configuration requires the operator to authorize a change or resolve a retained survey.
 };
 
 enum class [[nodiscard]] GPSCommandOutcome

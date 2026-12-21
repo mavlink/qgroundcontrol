@@ -153,6 +153,9 @@ public:
     QList<RestartPosition> restartPositions;
     unsigned navigationModel = 0;
     unsigned surveyDuration = 0;
+    uint32_t surveyAccuracy = 0;
+    std::optional<SurveyReply> initialSurveyReply;
+    unsigned surveyProbes = 0;
     uint32_t fixedAccuracy = 0;
     /// A survey resumed before the GNSS restart takes effect keeps its earlier observations.
     unsigned retainedSurveyDuration = 0;
