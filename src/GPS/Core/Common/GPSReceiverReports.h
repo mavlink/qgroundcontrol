@@ -280,6 +280,14 @@ struct GPSSatelliteReport
     bool operator==(const GPSSatelliteReport&) const = default;
 };
 
+/// Difference between the RTCM antenna reference point and the configured antenna.
+struct GPSFixedBaseOffset
+{
+    double distanceMeters = 0.;
+    double horizontalMeters = 0.;
+    double verticalMeters = 0.;  ///< Reported minus configured ellipsoid height.
+};
+
 /// An advisory comparison made before the receiver starts holding its configured position.
 struct GPSFixedBaseCheck
 {

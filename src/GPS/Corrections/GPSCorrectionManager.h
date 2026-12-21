@@ -183,6 +183,7 @@ public:
 
     QString streamContent() const { return _streamContentText; }
     QString streamWarning() const { return _streamWarning; }
+    static QString constellationName(GPSConstellation constellation);
 
     RTCMStationStatus stationStatus() const { return _stationStatus; }
 
@@ -259,7 +260,6 @@ private:
     void _startUdpInput();
     void _retryUdpInput();
 
-    static QString _constellationName(GPSConstellation constellation);
     void _refreshStreamContent(qint64 now);
     void _scheduleRefresh();
     void _alertOnLoss(const QList<RTCMMAVLink::Output>& outputs, qint64 now);

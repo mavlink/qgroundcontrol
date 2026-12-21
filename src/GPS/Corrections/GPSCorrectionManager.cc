@@ -390,7 +390,7 @@ void GPSCorrectionManager::_refreshStreamContent(qint64 now)
 {
     QStringList constellations;
     for (const RTCMStreamContent::Observed& observed : _streamContent.observed(now)) {
-        const QString name = _constellationName(observed.constellation);
+        const QString name = constellationName(observed.constellation);
         //: %1 is a satellite constellation, such as Galileo, and %2 the number of its satellites the corrections have
         //: observations of. The space between them is a no-break space.
         constellations.append(tr("%1\u00A0%2").arg(name).arg(observed.satellites));
@@ -416,7 +416,7 @@ void GPSCorrectionManager::_refreshStreamContent(qint64 now)
     }
 }
 
-QString GPSCorrectionManager::_constellationName(GPSConstellation constellation)
+QString GPSCorrectionManager::constellationName(GPSConstellation constellation)
 {
     switch (constellation) {
     case GPSConstellation::GPS:

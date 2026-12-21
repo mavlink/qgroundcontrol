@@ -66,6 +66,14 @@ struct Ecef
     return std::hypot(left.x - right.x, left.y - right.y, left.z - right.z);
 }
 
+inline constexpr double EARTH_SURFACE_MAX_RADIUS_METERS = 7000000.;
+
+/// Subtracting Earth-centered coordinates can introduce nanometer-scale error at a distance limit.
+[[nodiscard]] constexpr bool exceedsDistanceLimit(double distanceMeters, double limitMeters)
+{
+    return distanceMeters > limitMeters + 1e-8;
+}
+
 /// Whether @a position lies 6000 to 7000 km from the Earth's centre, as a receiver's coordinates do; false for the
 /// zero or unknown coordinates of an unset base.
 [[nodiscard]] bool nearEarthSurface(const Ecef& position);

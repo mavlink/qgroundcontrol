@@ -167,6 +167,16 @@ void RTCMStreamContent::record(QByteArrayView frame, qint64 receivedAtMs)
         return;
     }
     _selectStation(stationId);
+    if (header) {
+        auto& output = _constellations[static_cast<size_t>(header->constellation)];
+        output.observations.record(receivedAtMs, header->epochTime);
+        if (header->msmType == 4 || header->msmType == 7) {
+            auto& format = header->msmType == 4 ? output.msm4 : output.msm7;
+            format.record(receivedAtMs, header->epochTime);
+        }
+    } else {
+        _constellations[static_cast<size_t>(legacy.constellation)].observations.record(receivedAtMs, std::nullopt);
+    }
     _lastObservationMs = std::max(_lastObservationMs.value_or(receivedAtMs), receivedAtMs);
     const auto system = header ? header->constellation : legacy.constellation;
     auto& constellation = _constellations[static_cast<size_t>(system)];
@@ -217,6 +227,39 @@ QList<RTCMStreamContent::Observed> RTCMStreamContent::observed(qint64 nowMs) con
         observed.append({static_cast<GPSConstellation>(index), constellation.satellites});
     }
     return observed;
+}
+
+void RTCMStreamContent::ObservationHistory::record(qint64 receivedAtMs, std::optional<uint32_t> epochTime)
+{
+    // Split MSMs are one observation. Legacy observations use receipt time instead.
+    const bool duplicate = epochTime ? epochTime == epoch && _within(latest, receivedAtMs) : receivedAtMs == latest;
+    if (duplicate || (latest && receivedAtMs < *latest)) {
+        return;
+    }
+    previous = latest;
+    latest = receivedAtMs;
+    epoch = epochTime;
+}
+
+bool RTCMStreamContent::ObservationHistory::repeated(qint64 nowMs, std::chrono::milliseconds freshness) const
+{
+    return previous && latest && nowMs >= *latest && nowMs - *latest < freshness.count() && *latest - *previous < freshness.count();
+}
+
+bool RTCMStreamContent::repeatedObservations(GPSConstellation system, qint64 nowMs, std::chrono::milliseconds freshness) const
+{
+    const auto index = static_cast<size_t>(system);
+    return index < _constellations.size() && _constellations[index].observations.repeated(nowMs, freshness);
+}
+
+bool RTCMStreamContent::repeatedMsm(GPSConstellation system, uint8_t type, qint64 nowMs, std::chrono::milliseconds freshness) const
+{
+    const auto index = static_cast<size_t>(system);
+    if (index >= _constellations.size() || (type != 4 && type != 7)) {
+        return false;
+    }
+    const auto& output = _constellations[index];
+    return (type == 4 ? output.msm4 : output.msm7).repeated(nowMs, freshness);
 }
 
 RTCMStreamContent::Problem RTCMStreamContent::problem(qint64 nowMs) const

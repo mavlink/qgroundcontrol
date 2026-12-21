@@ -251,6 +251,25 @@ void integrityReceipts(GPSTestClock& clock)
     QVERIFY(f.receiver.log.latest<GPSIntegrityReport>().jamming.timestampUs > sec_stamp);
 }
 
+void correctionConstellations(GPSTestClock&)
+{
+    namespace Plan = UBX::Plan;
+    for (bool compact : {false, true}) {
+        for (int mask = 0; mask < 8; ++mask) {
+            const GPSBaseStationConfig base{.compactObservations = compact, .correctionConstellations = GPSCorrectionConstellations::fromInt(mask)};
+            const auto modern = Plan::rtcmOutput(base);
+            const auto legacy = Plan::legacyRTCMOutput(base);
+            // GPS, GLONASS, GLONASS biases, Galileo and BeiDou.
+            const std::array enabled{true, bool(mask & 1), bool(mask & 1), bool(mask & 2), bool(mask & 4)};
+            for (size_t i = 0; i < enabled.size(); ++i) {
+                QCOMPARE(modern.items[i + 2].value, enabled[i] ? 1u : 0u);
+                QCOMPARE(legacy[i + 1].rate.rate, enabled[i] ? 1 : 0);
+                QCOMPARE(legacy[i + 1].content == Plan::RTCMContent::Observations, enabled[i] && i != 2);
+            }
+        }
+    }
+}
+
 /// The decoder handles every message the configuration plan enables; it drops any other.
 void planOutputDecoded(GPSTestClock&)
 {
@@ -275,7 +294,7 @@ void planOutputDecoded(GPSTestClock&)
     const std::array rtcmOutputs{
         Cfg::MSGOUT_RTCM_3X_TYPE1005, Cfg::MSGOUT_RTCM_3X_TYPE1074, Cfg::MSGOUT_RTCM_3X_TYPE1077, Cfg::MSGOUT_RTCM_3X_TYPE1084, Cfg::MSGOUT_RTCM_3X_TYPE1087,
         Cfg::MSGOUT_RTCM_3X_TYPE1094, Cfg::MSGOUT_RTCM_3X_TYPE1097, Cfg::MSGOUT_RTCM_3X_TYPE1124, Cfg::MSGOUT_RTCM_3X_TYPE1127, Cfg::MSGOUT_RTCM_3X_TYPE1230};
-    std::vector<Plan::ValsetBatch> batches{Plan::surveyIn({.accuracyMeters = 1, .duration = 60s}), Plan::rtcmOutput(false), Plan::rtcmOutput(true)};
+    std::vector<Plan::ValsetBatch> batches{Plan::surveyIn({.accuracyMeters = 1, .duration = 60s}), Plan::rtcmOutput({}), Plan::rtcmOutput({.compactObservations = true})};
     for (const auto& profile : UBX::RECEIVER_PROFILES) {
         std::ranges::move(Plan::messageOutput({profile}), std::back_inserter(batches));
     }
@@ -293,7 +312,7 @@ void planOutputDecoded(GPSTestClock&)
     std::ranges::copy(Plan::legacyMessageOutput(), std::back_inserter(legacy));
     std::ranges::copy(Plan::legacyBaseStatus(), std::back_inserter(legacy));
     for (const bool compact : {false, true}) {
-        for (const auto& output : Plan::legacyRTCMOutput(compact)) {
+        for (const auto& output : Plan::legacyRTCMOutput({.compactObservations = compact})) {
             legacy.push_back(output.rate);
         }
     }
@@ -971,6 +990,7 @@ void legacyRTCMActivation(GPSTestClock& clock)
 {
     const std::vector<uint16_t> msm7{Msg::RTCM3_1077.value(), Msg::RTCM3_1087.value(), Msg::RTCM3_1097.value(), Msg::RTCM3_1127.value()};
     const std::vector<uint16_t> withoutStation{Msg::RTCM3_1005.value()};
+    const std::vector<uint16_t> withoutGps{Msg::RTCM3_1077.value()};
     const std::vector<uint16_t> withoutBiases{Msg::RTCM3_1230.value()};
     const std::vector<uint16_t> withoutGalileoAndBeiDou{Msg::RTCM3_1097.value(), Msg::RTCM3_1127.value()};
     std::vector<uint16_t> withoutRTCM = msm7;
@@ -980,8 +1000,16 @@ void legacyRTCMActivation(GPSTestClock& clock)
     {
         const std::vector<uint16_t>& unsupported;
         bool active;
+        GPSCorrectionConstellations constellations = GPS_ALL_CORRECTION_CONSTELLATIONS;
     } cases[] = {
-        {withoutBiases, true}, {withoutGalileoAndBeiDou, true}, {withoutStation, false}, {msm7, false}, {withoutRTCM, false},
+        {withoutBiases, true},
+        {withoutGalileoAndBeiDou, true},
+        {withoutStation, false},
+        {msm7, false},
+        {withoutRTCM, false},
+        // Acknowledging a zero rate does not enable any observations when the only requested system is rejected.
+        {withoutGps, true},
+        {withoutGps, false, {}},
     };
 
     const QStringList rejected{QStringLiteral("Receiver rejected the RTCM station position or every observation message")};
@@ -993,6 +1021,9 @@ void legacyRTCMActivation(GPSTestClock& clock)
             f.receiver.model.unsupportedMessages = scenario.unsupported;
             if (fixed) {
                 f.base = fixedBaseAt(47, 8, 500, 1);
+            }
+            f.base.correctionConstellations = scenario.constellations;
+            if (fixed) {
                 QCOMPARE(f.configure(), scenario.active);
                 QCOMPARE(f.driver.receiverReady(), scenario.active);
             } else {
@@ -1382,7 +1413,7 @@ void slowLegacyRTCMActivation(GPSTestClock& clock)
         QCOMPARE(f.receiver.model.configurationWrites, writes);
         QVERIFY(!failed(f.driver));
         QCOMPARE(f.receiver.model.modes, modes);
-        for (const auto& output : UBX::Plan::legacyRTCMOutput(false)) {
+        for (const auto& output : UBX::Plan::legacyRTCMOutput({})) {
             QCOMPARE(f.receiver.model.messageRates.at(output.rate.message.value()), output.rate.rate);
         }
         QVERIFY(f.log.warnings().isEmpty());
@@ -1799,6 +1830,7 @@ constexpr GPSTest::ProtocolScenario SCENARIOS[] = {
     {"stalled-legacy-rtcm-activation", stalledLegacyRTCMActivation},
     {"intermittent-legacy-rtcm-activation", intermittentLegacyRTCMActivation},
     {"integrity-original-receipts", integrityReceipts},
+    {"correction-constellations", correctionConstellations},
     {"plan-output-decoded", planOutputDecoded},
     {"antenna-states", antennaStates},
     {"output-overflow", outputOverflow},

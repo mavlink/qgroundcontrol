@@ -57,8 +57,29 @@ The settings are:
     **Survey-In accuracy** (u-blox) is the position accuracy the survey must reach, and **Min observation time** how long it lasts at least.
     A Quectel receiver shows **Observation accuracy limit**, which filters each 1 Hz observation, and **Accepted observation time**, which counts the accepted observations.
   - **Fixed position:** The base starts from a known position: **Base Position Latitude**, **Base Position Longitude**, **Base Position Alt (WGS84)** and, for u-blox, **Base Position Accuracy**.
+    - By default, enter WGS84 latitude, longitude, and ellipsoid height.
+      To use Earth-centered, Earth-fixed (ECEF) coordinates, change **Base position format** and enter X, Y, and Z in meters.
+      **Copy XYZ** copies all three values with six decimal places.
+      **Paste XYZ** accepts three numbers separated by spaces, tabs, line breaks, commas, or semicolons. Use a decimal point.
+      If the paste fails, your pending edits stay unchanged.
+      Review the converted latitude, longitude, and WGS84 ellipsoid height before selecting **Apply**.
+      **Apply** becomes available once all three coordinates specify a point near the Earth's surface.
+      **Reset** discards pending edits. Changing the format keeps the last applied position.
+    - If the coordinates refer to a survey mark, set the antenna height to the vertical distance from the mark to the antenna reference point.
+      Leave the antenna height at zero if your coordinates already refer to the antenna.
+      When you enter an offset, check **Antenna ellipsoid height (WGS84)** to see the height QGroundControl will send to the receiver.
+      If the mark is below −1,000 m or the antenna exceeds 10,000 m, a warning asks you to check the coordinates and units. You can still apply the position.
   - **Receiver-managed averaging:** The receiver averages its position for up to **Maximum averaging time**, without an accuracy guarantee (Unicore).
+- **Constellations in corrections** controls which satellite observations a configured base sends to rovers.
+  GPS stays enabled. On supported receivers, you can turn off GLONASS, Galileo, and BeiDou. The MB-Two also lets you turn off QZSS.
+  Turning off GLONASS also disables its bias message when present.
+  Fewer observations reduce bandwidth and may limit the satellites a rover can use for RTK. The base keeps tracking the same satellites.
+  All options start enabled. Receivers without individual controls use their standard set, including when detected automatically.
+  **GNSS Receiver Status** warns if the local base keeps sending observations for a constellation you turned off.
+  The warning clears after five seconds without those observations. Forwarding continues.
 - **Compact RTCM corrections (MSM4)** (u-blox): Sends MSM4 instead of MSM7 observations, about a third less correction bandwidth for slow telemetry links.
+  If the base keeps sending MSM7 with MSM4 selected, or MSM4 with MSM7 selected, **GNSS Receiver Status** warns you.
+  Two distinct observation epochs for the same constellation trigger the warning. It clears after five seconds without the unexpected format. Forwarding continues.
 - **Allow flash save and restart** (Quectel): For the next connection only, lets QGroundControl save base settings to the receiver's flash and restart it.
 - **Connect automatically:** On by default. QGroundControl connects the saved receiver when it starts, reconnects it with increasing delays when the connection is lost, and reconnects a serial receiver as soon as it is plugged back in.
   With _Any RTK receiver on USB_ selected, it connects to an RTK receiver detected on USB instead.
@@ -121,7 +142,8 @@ The values persist across QGC reboots until they are changed.
 #### Saved base sites
 
 If you use a base at several locations, save each one under a name.
-A site includes latitude, longitude, WGS84 ellipsoid height, and accuracy.
+A site includes latitude, longitude, WGS84 ellipsoid height, antenna height, and accuracy.
+Sites saved in earlier versions use zero antenna height. Saving a survey also sets this offset to zero because the receiver surveyed the antenna position.
 You can keep up to 50 sites with names of up to 64 characters.
 
 - After a survey, enter a new **Site name** and select **Save Survey Position**.
@@ -130,7 +152,7 @@ You can keep up to 50 sites with names of up to 64 characters.
 - To overwrite a saved site from either screen, enter its name and select **Replace Site**, then **Confirm Replace**.
   If the name, saved site, or position changes, confirm the replacement again.
 - To return to a site, select **Fixed position** and choose a saved site.
-  Review its coordinates, WGS84 ellipsoid height, and accuracy. In the toolbar drawer, select **Show saved position** to see these values.
+  Review its coordinates, WGS84 ellipsoid height, antenna height, and accuracy. In the toolbar drawer, select **Show saved position** to see these values.
   The panel shows whether they match the configured fixed position. Selecting a name alone leaves the settings unchanged.
   If the values differ, disconnect the receiver and select **Use Site** to apply them for the next connection.
 - To remove a site, choose **Delete Site**, then **Confirm Delete**.
@@ -152,6 +174,14 @@ If it exceeds 50 m (about 164 ft), the toolbar shows **RTK!**.
 Corrections still use the configured position.
 Verify the selected site, coordinate signs, and WGS84 ellipsoid height before relying on the corrections.
 The check can catch a wrong site or a typing mistake. A nearby fix does not establish survey accuracy.
+
+QGroundControl also compares the antenna position configured for this connection with the position the local fixed base sends in RTCM 1005 or 1006.
+When station IDs are interleaved, the check follows the station supplying the observations. It waits for that station's coordinates after a handover.
+A difference greater than 10 cm shows **Check site** and **RTK!**. Check the site and antenna height. Forwarding continues.
+The warning separates horizontal distance from height difference. A negative height difference means the receiver reports an antenna below the configured position.
+This comparison uses the antenna reference point directly. The separate height in RTCM 1006 is already accounted for.
+A match confirms what the base sends, even if no independent fix was available. It cannot establish that the site is correct.
+The comparison clears when the base disconnects, after five seconds without corrections, or after 60 seconds without another valid station position.
 
 ### Passive Receiver {#passive}
 

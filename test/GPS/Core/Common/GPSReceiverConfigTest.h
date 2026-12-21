@@ -13,6 +13,7 @@ private slots:
     void _baseValidation();
     void _baseDiagnostic_data();
     void _baseDiagnostic();
+    void _correctionConstellations();
     void _capabilities_data();
     void _capabilities();
     void _receiverValidation_data();

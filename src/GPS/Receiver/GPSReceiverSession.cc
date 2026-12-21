@@ -1,13 +1,20 @@
 #include "GPSReceiverSession.h"
 
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 #include <utility>
 
 #include "GPSCorrectionManager.h"
+#include "GPSCorrectionSelector.h"
+#include "GPSProtocolMath.h"
 #include "GPSReceiverDescriptor.h"
+#include "MonotonicClock.h"
 #include "PositionManager.h"
+#include "QGCGeo.h"
 #include "QGCLoggingCategory.h"
+#include "RuntimeScheduler.h"
 
 QGC_LOGGING_CATEGORY(GPSReceiverSessionLog, "GPS.Receiver.GPSReceiverSession")
 
@@ -37,7 +44,11 @@ GPSReceiverConfig gpsReceiverConfigFor(const GPSBaseStationConfig& base, GPSType
     if (type != GPSType::passive) {
         config.base = base;
         // The option is hidden for receivers that cannot send MSM4, so it never blocks their connection.
-        config.base.compactObservations = base.compactObservations && gpsReceiverCapabilities(type).compactObservations;
+        const auto capabilities = gpsReceiverCapabilities(type);
+        config.base.compactObservations = base.compactObservations && capabilities.compactObservations;
+        if (!capabilities.correctionConstellations) {
+            config.base.correctionConstellations = GPS_ALL_CORRECTION_CONSTELLATIONS;
+        }
     }
     QString diagnostic = gpsReceiverConfigError(type, config);
     if (error) {
@@ -64,10 +75,11 @@ GPSBaseStationState gpsBaseStationStateFor(GPSType type, const GPSReceiverConfig
     return state;
 }
 
-GPSReceiverSession::GPSReceiverSession(quint64 id, Connection connection, QObject* parent)
+GPSReceiverSession::GPSReceiverSession(quint64 id, Connection connection, RuntimeScheduler* scheduler, QObject* parent)
     : QObject(parent)
     , _sessionId(id)
     , _connection(std::move(connection))
+    , _scheduler(scheduler)
     , _base(gpsBaseStationStateFor(_connection.type, _connection.config))
 {
     qCDebug(GPSReceiverSessionLog) << this;
@@ -223,9 +235,91 @@ void GPSReceiverSession::_onDetected(GPSType type)
     emit receiverDetected(type);
 }
 
+std::optional<GPSFixedBaseOffset> GPSReceiverSession::rtcmOffset() const
+{
+    if (!_rtcmOutput.station() || !std::holds_alternative<GPSBaseStationConfig::Fixed>(_connection.config.base.mode)) {
+        return std::nullopt;
+    }
+    using namespace std::chrono;
+    const milliseconds now{_scheduler->nowMs()};
+    const auto frameAge = MonotonicClock::age(milliseconds(_lastFrameMs), now);
+    const auto stationAge = MonotonicClock::age(milliseconds(_rtcmOutput.positionAtMs()), now);
+    if (!frameAge || *frameAge >= GPSCorrectionSelector::FRESHNESS_TIMEOUT || !stationAge || *stationAge >= RTCMStreamContent::POSITION_TIMEOUT) {
+        return std::nullopt;
+    }
+    return _stationOffset;
+}
+
+QStringList GPSReceiverSession::unexpectedConstellations() const
+{
+    if (!_lastFrameMs || family() == GPSType::automatic || _connection.config.base.correctionConstellations == GPS_ALL_CORRECTION_CONSTELLATIONS) {
+        return {};
+    }
+    const auto disabled = gpsReceiverCapabilities(family()).correctionConstellations & ~_connection.config.base.correctionConstellations;
+    const auto now = _scheduler->nowMs();
+    QStringList names;
+    const auto check = [&](GPSCorrectionConstellation setting, GPSConstellation system) {
+        if (disabled.testFlag(setting) && _rtcmOutput.repeatedObservations(system, now, GPSCorrectionSelector::FRESHNESS_TIMEOUT)) {
+            names.append(GPSCorrectionManager::constellationName(system));
+        }
+    };
+    check(GPSCorrectionConstellation::GLONASS, GPSConstellation::GLONASS);
+    check(GPSCorrectionConstellation::Galileo, GPSConstellation::Galileo);
+    check(GPSCorrectionConstellation::BeiDou, GPSConstellation::BeiDou);
+    check(GPSCorrectionConstellation::QZSS, GPSConstellation::QZSS);
+    return names;
+}
+
+bool GPSReceiverSession::unexpectedMsmFormat() const
+{
+    if (family() == GPSType::automatic || !gpsReceiverCapabilities(family()).compactObservations) {
+        return false;
+    }
+    // Only the four systems whose MSM rates the receiver configuration controls.
+    constexpr std::array systems{GPSConstellation::GPS, GPSConstellation::GLONASS, GPSConstellation::Galileo, GPSConstellation::BeiDou};
+    const auto now = _scheduler->nowMs();
+    const uint8_t unexpected = compactObservations() ? 7 : 4;
+    return std::ranges::any_of(systems, [&](GPSConstellation system) { return _rtcmOutput.repeatedMsm(system, unexpected, now, GPSCorrectionSelector::FRESHNESS_TIMEOUT); });
+}
+
 void GPSReceiverSession::_forwardCorrection(const QByteArray& data, qint64 receivedAtMs)
 {
     if (_correction) {
         _correction->submit(data, receivedAtMs);
     }
+    // Inspect this session's output even when the user routes another source to the vehicles.
+    const auto* fixed = std::get_if<GPSBaseStationConfig::Fixed>(&_connection.config.base.mode);
+    if (_retired || role() != RTKSettings::ConfiguredBase || receivedAtMs < _lastFrameMs) {
+        return;
+    }
+    if (!fixed && _connection.config.base.correctionConstellations == GPS_ALL_CORRECTION_CONSTELLATIONS && !gpsReceiverCapabilities(family()).compactObservations) {
+        return;
+    }
+    using namespace std::chrono;
+    const auto age = MonotonicClock::age(milliseconds(receivedAtMs), milliseconds(_scheduler->nowMs()));
+    if (!age || *age >= GPSCorrectionSelector::FRESHNESS_TIMEOUT) {
+        return;
+    }
+    const auto previous = _rtcmOutput.station();
+    const auto previousAtMs = _rtcmOutput.positionAtMs();
+    if (milliseconds(receivedAtMs - _lastFrameMs) >= GPSCorrectionSelector::FRESHNESS_TIMEOUT) {
+        _rtcmOutput.clear();
+    }
+    _lastFrameMs = receivedAtMs;
+    _rtcmOutput.record(data, receivedAtMs);
+    const auto& station = _rtcmOutput.station();
+    if (!fixed || (station == previous && _rtcmOutput.positionAtMs() == previousAtMs)) {
+        return;
+    }
+    if (station) {
+        // Both points already refer to the antenna. The separate height in 1006 is above the monument.
+        const auto& configured = fixed->position;
+        const auto& reported = station->position;
+        _stationOffset = {
+            .distanceMeters = GPSProtocolMath::distance(GPSProtocolMath::toEcef(configured), GPSProtocolMath::toEcef(reported)),
+            .horizontalMeters = QGCGeo::geodesicDistance({configured.latitudeDegrees, configured.longitudeDegrees}, {reported.latitudeDegrees, reported.longitudeDegrees}),
+            .verticalMeters = reported.altitudeMeters - configured.altitudeMeters,
+        };
+    }
+    emit rtcmPositionUpdated();
 }

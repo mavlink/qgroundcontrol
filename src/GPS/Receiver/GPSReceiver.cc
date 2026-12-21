@@ -11,8 +11,10 @@
 #include "PositionManager.h"
 #include "QGCLoggingCategory.h"
 #include "RuntimeScheduler.h"
+#include "SettingsManager.h"
 #include "TCPGPSTransport.h"
 #include "UDPGPSTransport.h"
+#include "UnitsSettings.h"
 
 #ifndef QGC_NO_SERIAL_LINK
 #include "SerialGPSTransport.h"
@@ -125,8 +127,9 @@ GPSReceiver::GPSReceiver(QObject* parent, RuntimeScheduler* scheduler, const Dep
     });
     _connection = std::make_unique<GPSReceiverConnectionPolicy>(static_cast<GPSReceiverConnector&>(*this), _configuration, _scheduler);
     _facts = new GPSReceiverFactGroup(this);
-    // The fixed-position distance uses the same display units as survey accuracy.
-    connect(_facts->currentAccuracy(), &Fact::cookedValuesChanged, this, &GPSReceiver::_emitChanges);
+    auto* const units = SettingsManager::instance()->unitsSettings();
+    connect(units->horizontalDistanceUnits(), &Fact::rawValueChanged, this, &GPSReceiver::_emitChanges);
+    connect(units->verticalDistanceUnits(), &Fact::rawValueChanged, this, &GPSReceiver::_emitChanges);
     _notified.receiver = _receiverState();
 #ifndef QGC_NO_SERIAL_LINK
     _serialTransportFactory = [](const QString& device, GPSCancelToken cancelToken) { return std::make_unique<SerialGPSTransport>(device, std::move(cancelToken)); };
@@ -240,7 +243,8 @@ GPSReceiver::ReceiverState GPSReceiver::_receiverState() const
             .presentation = activePresentation(),
             .role = activeRole(),
             .forwardingCorrections = forwardingCorrections(),
-            .fixedBaseMismatch = fixedBaseMismatch()};
+            .fixedBaseMismatch = fixedBaseMismatch(),
+            .correctionOutputWarning = correctionOutputWarning()};
 }
 
 void GPSReceiver::_emitChanges()
@@ -784,7 +788,7 @@ bool GPSReceiver::_connectReceiver(GPSType type, GPSReceiverWorker::TransportFac
          .serialDevice = serialDevice,
          .endpoint = endpoint,
          .sourceInstance = sourceInstance},
-        this);
+        _scheduler, this);
     session->setSerialAlias(serialAlias);
     session->registerCorrections(_correctionManager);
     _session = session;
@@ -793,6 +797,7 @@ bool GPSReceiver::_connectReceiver(GPSType type, GPSReceiverWorker::TransportFac
     connect(session, &GPSReceiverSession::surveyInStatusUpdated, this, &GPSReceiver::_onGPSSurveyReport);
     connect(session, &GPSReceiverSession::receiverReady, this, &GPSReceiver::_onGPSConnect);
     connect(session, &GPSReceiverSession::baudProgressChanged, this, &GPSReceiver::_emitChanges);
+    connect(session, &GPSReceiverSession::rtcmPositionUpdated, this, &GPSReceiver::_emitChanges);
     connect(session, &GPSReceiverSession::receiverDetected, this, &GPSReceiver::_onReceiverDetected);
     connect(session, &GPSReceiverSession::inputProblem, this, &GPSReceiver::_onInputProblem);
     connect(session, &GPSReceiverSession::ended, this, [this](GPSConnectionError error, const QString& detail) {
@@ -903,8 +908,29 @@ bool GPSReceiver::surveyOverdue() const
 
 bool GPSReceiver::fixedBaseMismatch() const
 {
-    const auto check = _session ? _session->fixedCheck() : std::nullopt;
-    return check && check->result == GPSFixedBaseCheck::Result::Implausible;
+    if (!_session) {
+        return false;
+    }
+    const auto check = _session->fixedCheck();
+    return (check && check->result == GPSFixedBaseCheck::Result::Implausible) || GPSReceiverMessages::rtcmPositionMismatch(_session->rtcmOffset());
+}
+
+QString GPSReceiver::correctionOutputWarning() const
+{
+    if (!_session || !_facts->telemetryAvailable() || _session->role() != RTKSettings::ConfiguredBase) {
+        return {};
+    }
+    QStringList warnings;
+    const auto names = _session->unexpectedConstellations();
+    if (!names.isEmpty()) {
+        //: %1 lists the satellite constellations disabled in the base's RTCM output settings.
+        warnings << tr("The base is still sending observations for %1 despite the correction settings.").arg(names.join(QStringLiteral(", ")));
+    }
+    if (_session->unexpectedMsmFormat()) {
+        warnings << (_session->compactObservations() ? tr("The base is still sending MSM7 observations with MSM4 selected.")
+                                                     : tr("The base is still sending MSM4 observations with MSM7 selected."));
+    }
+    return warnings.join(QLatin1Char('\n'));
 }
 
 QString GPSReceiver::statusText() const
@@ -922,6 +948,7 @@ QString GPSReceiver::statusText() const
          .baseMode = activeBaseMode(),
          .family = _session ? _session->family() : GPSType::automatic,
          .fixedCheck = _session ? _session->fixedCheck() : std::nullopt,
+         .rtcmOffset = _session ? _session->rtcmOffset() : std::nullopt,
          .survey = surveyState(*_facts),
          .correctionsWithheld = _correctionsWithheld()});
 }

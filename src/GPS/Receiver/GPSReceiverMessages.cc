@@ -2,24 +2,26 @@
 
 #include <cmath>
 
+#include <QtCore/QStringList>
+
 #include "FactMetaData.h"
+#include "GPSProtocolMath.h"
 #include "GPSReceiver.h"
 #include "GPSReceiverDescriptor.h"
 
 namespace {
 
-QString fixedBaseDistance(const GPSFixedBaseCheck& check)
+QString fixedBaseDistance(double distanceMeters, double limit)
 {
-    constexpr double limit = GPSFixedBaseCheck::PLAUSIBLE_DISTANCE_METERS;
-    const int decimals = std::abs(check.distanceMeters - limit) <= 0.05 ? 2 : 1;
+    const int decimals = std::abs(distanceMeters - limit) <= 0.05 ? 2 : 1;
     const auto format = [decimals](double meters) {
         return QStringLiteral("%L1 %2")
             .arg(FactMetaData::metersToAppSettingsHorizontalDistanceUnits(meters).toDouble(), 0, 'f', decimals)
             .arg(FactMetaData::appSettingsHorizontalDistanceUnitsString());
     };
-    const QString distance = format(check.distanceMeters);
+    const QString distance = format(distanceMeters);
     // Even two decimal places can round a mismatch back to the displayed limit.
-    if (check.result == GPSFixedBaseCheck::Result::Implausible && distance == format(limit)) {
+    if (GPSProtocolMath::exceedsDistanceLimit(distanceMeters, limit) && distance == format(limit)) {
         return GPSReceiver::tr("over %1", "Distance just above the fixed base warning threshold").arg(distance);
     }
     return distance;
@@ -50,6 +52,11 @@ QString reconnectingMessage(GPSConnectionError error, const QString& detail)
 }  // namespace
 
 namespace GPSReceiverMessages {
+
+bool rtcmPositionMismatch(const std::optional<GPSFixedBaseOffset>& offset)
+{
+    return offset && GPSProtocolMath::exceedsDistanceLimit(offset->distanceMeters, RTCM_POSITION_TOLERANCE_METERS);
+}
 
 QString sessionEnded(GPSReceiverSessionOutcome outcome, GPSConnectionError error, const QString& detail, bool portRemoved)
 {
@@ -228,22 +235,41 @@ QString receiverStatus(const ReceiverStatus& status)
         return GPSReceiver::tr("Receiver-managed averaging — no accuracy guarantee");
     }
     if (status.baseMode == static_cast<int>(Mode::BaseFixed)) {
+        QStringList messages;
         if (status.fixedCheck) {
             const auto& check = *status.fixedCheck;
             switch (check.result) {
             case GPSFixedBaseCheck::Result::Implausible:
-                return GPSReceiver::tr(
-                           "The fixed base is %1 from the receiver's measured position. Check the site, coordinates and height. Corrections still use the fixed position.")
-                    .arg(fixedBaseDistance(check));
+                messages << GPSReceiver::tr("The fixed base is %1 from the receiver's measured position. Check the site, coordinates and height.")
+                                .arg(fixedBaseDistance(check.distanceMeters, GPSFixedBaseCheck::PLAUSIBLE_DISTANCE_METERS));
+                break;
             case GPSFixedBaseCheck::Result::Plausible:
-                return GPSReceiver::tr("Fixed position is %1 from the receiver's measured position.").arg(fixedBaseDistance(check));
+                messages << GPSReceiver::tr("Fixed position is %1 from the receiver's measured position.")
+                                .arg(fixedBaseDistance(check.distanceMeters, GPSFixedBaseCheck::PLAUSIBLE_DISTANCE_METERS));
+                break;
             case GPSFixedBaseCheck::Result::Unchecked:
-                return GPSReceiver::tr("Using the fixed position. No independent fix was available to check it.");
+                messages << GPSReceiver::tr("No independent fix was available to check the fixed position.");
+                break;
             case GPSFixedBaseCheck::Result::Waiting:
                 break;
             }
         }
-        return GPSReceiver::tr("Fixed position");
+        if (const auto rtcm = status.rtcmOffset) {
+            if (rtcmPositionMismatch(rtcm)) {
+                const double height = FactMetaData::metersToAppSettingsVerticalDistanceUnits(rtcm->verticalMeters).toDouble();
+                const auto horizontal = QStringLiteral("%L1 %2")
+                                            .arg(FactMetaData::metersToAppSettingsHorizontalDistanceUnits(rtcm->horizontalMeters).toDouble(), 0, 'f', 2)
+                                            .arg(FactMetaData::appSettingsHorizontalDistanceUnitsString());
+                const auto vertical = QStringLiteral("%L1 %2").arg(std::abs(height) < 0.005 ? 0. : height, 0, 'f', 2).arg(FactMetaData::appSettingsVerticalDistanceUnitsString());
+                messages << GPSReceiver::tr(
+                                "The receiver's RTCM position differs from the configured antenna position by %1. "
+                                "Horizontal offset %2. Height difference %3 (reported minus configured). Check the coordinates and antenna height.")
+                                .arg(fixedBaseDistance(rtcm->distanceMeters, RTCM_POSITION_TOLERANCE_METERS), horizontal, vertical);
+            } else {
+                messages << GPSReceiver::tr("RTCM position matches the configured antenna position.");
+            }
+        }
+        return messages.isEmpty() ? GPSReceiver::tr("Fixed position") : messages.join(QLatin1Char('\n'));
     }
     return surveying ? GPSReceiver::tr("Survey-In active") : GPSReceiver::tr("Receiver connected");
 }

@@ -142,6 +142,26 @@ void GPSReceiverConfigTest::_baseValidation()
     QCOMPARE(gpsValidateBaseStationConfig(config), expected);
 }
 
+void GPSReceiverConfigTest::_correctionConstellations()
+{
+    const auto msm = GPSCorrectionConstellation::GLONASS | GPSCorrectionConstellation::Galileo | GPSCorrectionConstellation::BeiDou;
+    QCOMPARE(GPSBaseStationConfig{}.correctionConstellations, GPS_ALL_CORRECTION_CONSTELLATIONS);
+    for (const auto type : {GPSType::trimble, GPSType::ublox, GPSType::unicore, GPSType::femto, GPSType::septentrio, GPSType::quectel, GPSType::automatic}) {
+        const auto supported = type == GPSType::trimble || type == GPSType::automatic ? GPS_ALL_CORRECTION_CONSTELLATIONS
+            : type == GPSType::ublox || type == GPSType::unicore
+            ? msm
+            : GPSCorrectionConstellations{};
+        QCOMPARE(gpsReceiverCapabilities(type).correctionConstellations, supported);
+        QCOMPARE(gpsReceiverPresentation(gpsReceiverManufacturerForType(type)).correctionConstellations, supported.toInt());
+        GPSReceiverConfig config{.base = VALID_FIXED};
+        config.base.correctionConstellations = GPSCorrectionConstellation::Galileo;
+        QCOMPARE(gpsValidateReceiverConfig(type, config), supported ? Error::None : Error::UnsupportedCorrectionConstellations);
+        const auto fitted = gpsReceiverConfigForDetected(type, config);
+        QCOMPARE(fitted.base.correctionConstellations, supported ? config.base.correctionConstellations : GPS_ALL_CORRECTION_CONSTELLATIONS);
+        QCOMPARE(gpsValidateReceiverConfig(type, fitted), Error::None);
+    }
+}
+
 void GPSReceiverConfigTest::_capabilities_data()
 {
     QTest::addColumn<GPSType>("type");

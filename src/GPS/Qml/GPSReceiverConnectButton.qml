@@ -10,6 +10,7 @@ QGCButton {
     id: root
 
     required property GPSReceiver receiver
+    property bool pendingEdits: false
     readonly property bool _active: receiver.hasReceiver || receiver.reconnecting
 
     Layout.fillWidth: true
@@ -17,7 +18,7 @@ QGCButton {
     wrapMode: Text.Wrap
     focusPolicy: Qt.StrongFocus
     text: root._active ? qsTr("Disconnect") : qsTr("Connect")
-    enabled: root._active || root.receiver.canConnect
+    enabled: root._active || (!root.pendingEdits && root.receiver.canConnect)
     onClicked: {
         if (root._active) {
             root.receiver.disconnectReceiver()

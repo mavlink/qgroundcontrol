@@ -82,20 +82,11 @@ ColumnLayout {
             onVisibleChanged: if (!visible) checked = false
         }
 
-        GPSNoteLabel {
+        GPSBasePositionPreview {
             objectName: "rtkBaseSitePreview"
             visible: !root.collapsePosition || showPosition.checked
-            text: {
-                if (!visible) {
-                    return ""
-                }
-                const site = root._selected
-                const units = QGroundControl.unitsConversion
-                return qsTr("Latitude %1\nLongitude %2\nEllipsoid height (WGS84) %3 %4\nAccuracy %5 %6")
-                       .arg(site.latitude.toFixed(9)).arg(site.longitude.toFixed(9))
-                       .arg(units.metersToAppSettingsVerticalDistanceUnits(site.altitude).toFixed(2)).arg(units.appSettingsVerticalDistanceUnitsString)
-                       .arg(units.metersToAppSettingsHorizontalDistanceUnits(site.accuracy).toFixed(2)).arg(units.appSettingsHorizontalDistanceUnitsString)
-            }
+            site: root._selected
+            showAccuracy: true
         }
 
         RowLayout {

@@ -311,10 +311,15 @@ QString describeRequest(GPSType type, const GPSReceiverConfig& config)
             }
         },
         config.base.mode);
-    return QStringLiteral("type=%1 role=%2 mode=%3 compact=%4 persistent=%5 baud=%6")
-        .arg(typeName(type), type == GPSType::passive ? QStringLiteral("passive") : QStringLiteral("rtk-base"), mode, flag(config.base.compactObservations),
-             flag(config.allowPersistentChanges))
-        .arg(config.baudRate);
+    QString request =
+        QStringLiteral("type=%1 role=%2 mode=%3 compact=%4 persistent=%5 baud=%6")
+            .arg(typeName(type), type == GPSType::passive ? QStringLiteral("passive") : QStringLiteral("rtk-base"), mode, flag(config.base.compactObservations),
+                 flag(config.allowPersistentChanges))
+            .arg(config.baudRate);
+    if (config.base.correctionConstellations != GPS_ALL_CORRECTION_CONSTELLATIONS) {
+        request += QStringLiteral(" correctionMask=%1").arg(config.base.correctionConstellations.toInt());
+    }
+    return request;
 }
 
 namespace {

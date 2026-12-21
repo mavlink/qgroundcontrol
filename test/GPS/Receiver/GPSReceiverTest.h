@@ -12,6 +12,15 @@ private slots:
     void _delayedEpochKeepsPositionReceipt();
     void _lateSatelliteCount();
     void _fixedBaseCheck();
+    void _fixedBaseOutput_data();
+    void _fixedBaseOutput();
+    void _fixedBaseStationHandover();
+    void _fixedBaseOutputComponents();
+    void _fixedBaseOutputExpiry();
+    void _unexpectedConstellations_data();
+    void _unexpectedConstellations();
+    void _unexpectedMsmFormat_data();
+    void _unexpectedMsmFormat();
     void _fixedBaseDistance_data();
     void _fixedBaseDistance();
     void _fixedBasePositionIsGcsPosition();

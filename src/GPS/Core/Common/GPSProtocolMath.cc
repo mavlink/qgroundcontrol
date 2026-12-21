@@ -40,15 +40,13 @@ GPSFixedBaseCheck checkFixedBase(const GPSEllipsoidPosition& fixed, const GPSEll
     if (!std::isfinite(meters)) {
         return {.result = Result::Unchecked};
     }
-    // Subtracting two Earth-centered positions can introduce nanometer-scale error at the threshold.
-    constexpr double toleranceMeters = 1e-8;
-    return {.result = meters <= GPSFixedBaseCheck::PLAUSIBLE_DISTANCE_METERS + toleranceMeters ? Result::Plausible : Result::Implausible, .distanceMeters = meters};
+    return {.result = exceedsDistanceLimit(meters, GPSFixedBaseCheck::PLAUSIBLE_DISTANCE_METERS) ? Result::Implausible : Result::Plausible, .distanceMeters = meters};
 }
 
 bool nearEarthSurface(const Ecef& position)
 {
     const double radius = std::hypot(position.x, position.y, position.z);
-    return radius >= 6000000 && radius <= 7000000;
+    return radius >= 6000000 && radius <= EARTH_SURFACE_MAX_RADIUS_METERS;
 }
 
 uint64_t utcMicroseconds(int year, int month, int day, int hour, int minute, int second, int32_t nsec)

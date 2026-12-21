@@ -13,6 +13,8 @@ target_sources(
         GPSReceiverMessages.h
         GPSReceiverSession.cc
         GPSReceiverSession.h
+        GPSFixedBaseEcef.cc
+        GPSFixedBaseEcef.h
 )
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 

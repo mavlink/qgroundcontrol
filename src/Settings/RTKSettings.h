@@ -40,6 +40,9 @@ struct RTKBaseSite
     Q_PROPERTY(double longitude MEMBER longitude FINAL)
     Q_PROPERTY(double altitude MEMBER altitude FINAL)
     Q_PROPERTY(double accuracy MEMBER accuracy FINAL)
+    Q_PROPERTY(double antennaHeight MEMBER antennaHeight FINAL)
+    Q_PROPERTY(double antennaAltitude READ antennaAltitude FINAL)
+    Q_PROPERTY(bool unusualHeight READ unusualHeight FINAL)
     // clang-format on
 
 public:
@@ -48,6 +51,11 @@ public:
     double longitude = 0.;
     double altitude = 0.;
     double accuracy = 0.;
+    double antennaHeight = 0.;
+
+    /// Ellipsoid height of the antenna reference point sent to the receiver.
+    double antennaAltitude() const { return altitude + antennaHeight; }
+    bool unusualHeight() const;
 
     bool operator==(const RTKBaseSite&) const = default;
     Q_INVOKABLE bool matchesPosition(const RTKBaseSite& other) const;
@@ -85,6 +93,13 @@ public:
     };
     Q_ENUM(ConnectionType)
 
+    enum FixedBasePositionFormat : quint8
+    {
+        Geodetic = 0,
+        Ecef = 1,
+    };
+    Q_ENUM(FixedBasePositionFormat)
+
     enum BaseSiteLimit : int
     {
         MaxBaseSites = 50,
@@ -96,6 +111,18 @@ public:
 
     QStringList baseSiteNames() const;
     RTKBaseSite fixedBasePosition();
+
+    /// Let the receiver binding watch exactly the Facts that make up a site.
+    template <typename Reader>
+    RTKBaseSite readFixedBasePosition(Reader&& read)
+    {
+        return {.name = {},
+                .latitude = read(fixedBasePositionLatitude()).toDouble(),
+                .longitude = read(fixedBasePositionLongitude()).toDouble(),
+                .altitude = read(fixedBasePositionAltitude()).toDouble(),
+                .accuracy = read(fixedBasePositionAccuracy()).toDouble(),
+                .antennaHeight = read(fixedBaseAntennaHeight()).toDouble()};
+    }
 
     /// Apply the position to the next connection and optionally keep a named copy.
     bool setFixedBasePosition(RTKBaseSite site);
@@ -120,10 +147,13 @@ public:
     DEFINE_SETTINGFACT(serialDevice)
     DEFINE_SETTINGFACT(serialBaudRate)
     DEFINE_SETTINGFACT(useFixedBasePosition)
+    DEFINE_SETTINGFACT(fixedBasePositionFormat)
+    DEFINE_SETTINGFACT(fixedBaseAntennaHeight)
     DEFINE_SETTINGFACT(fixedBasePositionLatitude)
     DEFINE_SETTINGFACT(fixedBasePositionLongitude)
     DEFINE_SETTINGFACT(fixedBasePositionAltitude)
     DEFINE_SETTINGFACT(fixedBasePositionAccuracy)
+    DEFINE_SETTINGFACT(baseCorrectionConstellations)
     DEFINE_SETTINGFACT(compactRtcmCorrections)
     DEFINE_SETTINGFACT(savedBaseSites)
 

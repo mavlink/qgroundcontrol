@@ -102,6 +102,7 @@ class GPSReceiver : public QObject, private GPSReceiverConnector
     Q_PROPERTY(QString                     statusText               READ statusText                                                 NOTIFY statusTextChanged               FINAL)
     Q_PROPERTY(bool                        surveyOverdue            READ surveyOverdue                                              NOTIFY statusTextChanged               FINAL)
     Q_PROPERTY(bool                        fixedBaseMismatch        READ fixedBaseMismatch                                          NOTIFY receiverChanged                 FINAL)
+    Q_PROPERTY(QString                     correctionOutputWarning  READ correctionOutputWarning                                    NOTIFY receiverChanged                 FINAL)
     /// The configured receiver supports the selected base mode; a passive receiver has none to support.
     Q_PROPERTY(bool                        baseModeSupported        READ baseModeSupported                                          NOTIFY configurationChanged            FINAL)
     /// Connect may start the configured receiver: a selected receiver type, base mode and connection it supports.
@@ -196,6 +197,7 @@ public:
     /// The active survey still exceeds its position accuracy limit after the minimum duration and grace period.
     bool surveyOverdue() const;
     bool fixedBaseMismatch() const;
+    QString correctionOutputWarning() const;
 
     /// The saved receiver is being connected automatically, at startup or after its connection was lost.
     bool reconnecting() const;
@@ -258,6 +260,7 @@ private:
         RTKSettings::ReceiverRole role = RTKSettings::ConfiguredBase;
         bool forwardingCorrections = false;
         bool fixedBaseMismatch = false;
+        QString correctionOutputWarning;
         bool operator==(const ReceiverState&) const = default;
     };
 

@@ -15,6 +15,12 @@ private slots:
     void _baseSitePicker();
     void _baseSiteSelectionOnOpen();
     void _baseSiteSelectionAcrossPanels();
+    void _fixedBaseEcef();
+    void _typingEcef();
+    void _pasteEcef_data();
+    void _pasteEcef();
+    void _ecefPreview_data();
+    void _ecefPreview();
     void _baseSitePreviewAndReplacement();
     void _cancelSiteConfirmation_data();
     void _cancelSiteConfirmation();
@@ -35,6 +41,8 @@ private slots:
     void _roleSelectsFields();
     void _automaticManufacturer();
     void _automaticOffersQuectelConsent();
+    void _correctionConstellations();
+    void _correctionOutputWarning();
     void _compactCorrectionsToggle();
     void _consentIsOneUse();
     void _warningWidth_data();

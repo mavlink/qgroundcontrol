@@ -11,11 +11,15 @@
 
 #include "Fact.h"
 #include "Fixtures/RAIIFixtures.h"
+#include "GPSFixedBaseEcef.h"
 #include "GPSManager.h"
+#include "GPSProtocolMath.h"
 #include "GPSReceiver.h"
 #include "GPSReceiverFactGroup.h"
 #include "GPSSettingsBindings.h"
+#include "ManualScheduler.h"
 #include "Qml/Support/GPSPanelFixtures.h"
+#include "RTCM/Support/RTCMTestFrames.h"
 #include "RTKSettings.h"
 #include "Receiver/Support/GPSReceiverTestSupport.h"
 #include "Receiver/Support/ScriptedReceiverWorker.h"
@@ -145,7 +149,7 @@ void GPSReceiverSettingsTest::_surveySaveWorkflow()
     QVERIFY(GPSManager::instance()->saveCurrentBasePosition());
     QCOMPARE(settings->fixedBasePositionLatitude()->rawValue().toDouble(), kSurveyedPosition.latitudeDegrees);
     QCOMPARE(settings->fixedBasePositionLongitude()->rawValue().toDouble(), kSurveyedPosition.longitudeDegrees);
-    QCOMPARE(settings->fixedBasePositionAltitude()->rawValue().toFloat(), kSurveyedPosition.altitudeMeters);
+    QCOMPARE(settings->fixedBasePositionAltitude()->rawValue().toDouble(), kSurveyedPosition.altitudeMeters);
     QCOMPARE(settings->fixedBasePositionAccuracy()->rawValue().toDouble(), 0.75);
     QCOMPARE(settings->useFixedBasePosition()->rawValue().toInt(), 0);
 
@@ -459,6 +463,194 @@ void GPSReceiverSettingsTest::_baseSiteSelectionAcrossPanels()
     QVERIFY(settings->fixedBasePosition().matchesPosition(chosen));
 }
 
+void GPSReceiverSettingsTest::_fixedBaseEcef()
+{
+    Panel panel(gpsReceiverManufacturerForType(GPSType::ublox));
+    auto* const settings = panel.settings.settings;
+    settings->useFixedBasePosition()->setRawValue(static_cast<int>(BaseModeDefinition::Mode::BaseFixed));
+    settings->fixedBaseAntennaHeight()->setRawValue(1.25);
+    QVERIFY2(panel.create(), qPrintable(panel.engine.lastError()));
+    auto* const ecef = panel.item->findChild<GPSFixedBaseEcef*>();
+    auto* const latitude = panel.find("rtkFixedBaseLatitude");
+    auto* const x = panel.find("rtkFixedBaseEcefX");
+    auto* const apply = panel.find("rtkEcefApply");
+    auto* const reset = panel.find("rtkEcefReset");
+    auto* const preview = panel.find("rtkEcefPreview");
+    auto* const notice = panel.find("rtkEcefNotice");
+    auto* const connectButton = panel.find("rtkConnectButton");
+    const BaseSiteControls sites{panel};
+    QVERIFY(ecef && latitude && x && apply && reset && preview && notice && connectButton && sites.complete());
+    QVERIFY(latitude->isVisible() && !x->isVisible());
+    settings->fixedBasePositionFormat()->setRawValue(RTKSettings::Ecef);
+    QVERIFY(!latitude->isVisible() && x->isVisible());
+    QCOMPARE(ecef->x()->rawValue().toDouble(), 6378137.);
+    const auto original = settings->fixedBasePosition();
+    ecef->x()->setRawValue(0.);
+    QVERIFY(!apply->isEnabled() && !sites.save->isEnabled() && !connectButton->isEnabled());
+    QVERIFY(!preview->isVisible() && notice->property("warning").toBool());
+    QVERIFY(!ecef->apply());
+    QVERIFY(ecef->dirty());
+    QCOMPARE(settings->fixedBasePosition(), original);
+    QVERIFY(QMetaObject::invokeMethod(reset, "click"));
+    QVERIFY(!ecef->dirty());
+    QCOMPARE(ecef->x()->rawValue().toDouble(), 6378137.);
+
+    const auto xyz = GPSProtocolMath::toEcef({-33.5, 148.25, 123.75});
+    ecef->x()->setRawValue(xyz.x);
+    ecef->y()->setRawValue(xyz.y);
+    ecef->z()->setRawValue(xyz.z);
+    QCOMPARE(settings->fixedBasePosition(), original);
+    QVERIFY(preview->isVisible() && apply->isEnabled() && !connectButton->isEnabled());
+    const QString text = preview->property("text").toString();
+    QVERIFY(text.contains(QStringLiteral("-33.500000000")) && text.contains(QStringLiteral("148.250000000")));
+    QVERIFY(qAbs(ecef->preview().antennaAltitude() - 125.) < 1e-8);
+    QVERIFY(QMetaObject::invokeMethod(apply, "click"));
+    QVERIFY(!preview->isVisible() && preview->property("text").toString().isEmpty());
+    QVERIFY(!ecef->dirty());
+    const auto applied = settings->fixedBasePosition();
+    QCOMPARE(applied.latitude, -33.5);
+    QCOMPARE(applied.longitude, 148.25);
+    QVERIFY(qAbs(applied.altitude - 123.75) < 1e-8);
+    QCOMPARE(applied.antennaHeight, 1.25);
+    settings->fixedBasePositionFormat()->setRawValue(RTKSettings::Geodetic);
+    QCOMPARE(settings->fixedBasePosition(), applied);
+    QVERIFY(settings->setFixedBasePosition(original));
+    QCOMPARE(ecef->x()->rawValue().toDouble(), 6378137.);
+    QCOMPARE(ecef->z()->rawValue().toDouble(), 0.);
+}
+
+void GPSReceiverSettingsTest::_typingEcef()
+{
+    GPSTest::QmlWindowFixture window;
+    Panel panel(gpsReceiverManufacturerForType(GPSType::ublox));
+    auto* settings = panel.settings.settings;
+    settings->useFixedBasePosition()->setRawValue(static_cast<int>(BaseModeDefinition::Mode::BaseFixed));
+    settings->fixedBasePositionFormat()->setRawValue(RTKSettings::Ecef);
+    QVERIFY2(panel.create(), qPrintable(panel.engine.lastError()));
+    QVERIFY(window.showActive(qobject_cast<QQuickItem*>(panel.item.get())));
+    auto* input = panel.find("rtkFixedBaseEcefXInput");
+    auto* apply = panel.find("rtkEcefApply");
+    auto* reset = panel.find("rtkEcefReset");
+    auto* preview = panel.find("rtkEcefPreview");
+    auto* connectButton = panel.find("rtkConnectButton");
+    QVERIFY(input && apply && reset && preview && connectButton);
+    input->forceActiveFocus();
+    QVERIFY(input->hasActiveFocus());
+    QVERIFY(QMetaObject::invokeMethod(input, "selectAll"));
+    for (const char key : QByteArrayLiteral("6378138.5")) {
+        QTest::keyClick(window.window(), key);
+    }
+    QCOMPARE(input->property("text").toString(), QStringLiteral("6378138.5"));
+    QVERIFY(input->hasActiveFocus() && preview->isVisible() && apply->isEnabled());
+    QCOMPARE(settings->fixedBasePosition().altitude, 0.);
+    QTest::keyClick(window.window(), Qt::Key_Period);
+    QVERIFY(!preview->isVisible() && !apply->isEnabled() && !connectButton->isEnabled());
+    QTest::keyClick(window.window(), Qt::Key_Backspace);
+    QVERIFY(preview->isVisible() && apply->isEnabled());
+    QVERIFY(QMetaObject::invokeMethod(apply, "click"));
+    QVERIFY(qAbs(settings->fixedBasePosition().altitude - 1.5) < 1e-8);
+
+    input->forceActiveFocus();
+    QVERIFY(QMetaObject::invokeMethod(input, "selectAll"));
+    QTest::keyClick(window.window(), Qt::Key_Minus);
+    QVERIFY(!apply->isEnabled() && reset->isEnabled());
+    QVERIFY(QMetaObject::invokeMethod(reset, "click"));
+    QCOMPARE(input->property("text").toString(), QStringLiteral("6378138.500000"));
+    QVERIFY(!reset->isEnabled());
+}
+
+void GPSReceiverSettingsTest::_pasteEcef_data()
+{
+    QTest::addColumn<QString>("text");
+    QTest::addColumn<bool>("accepted");
+    QTest::newRow("csv") << QStringLiteral("  -6379462.123456, 0, 0\r\n") << true;
+    QTest::newRow("spreadsheet") << QStringLiteral("-6379462.123456\t0\t0") << true;
+    QTest::newRow("lines") << QStringLiteral("-6379462.123456\n0\n0") << true;
+    QTest::newRow("missing") << QStringLiteral("6378137, , 0") << false;
+    QTest::newRow("extra") << QStringLiteral("6378137,0,0,1") << false;
+    QTest::newRow("invalid") << QStringLiteral("6378137 none 0") << false;
+    QTest::newRow("infinite") << QStringLiteral("6378137 inf 0") << false;
+    QTest::newRow("not-ecef") << QStringLiteral("47.5, 8.25, 512.5") << false;
+    QTest::newRow("oversized") << QString(300, QLatin1Char(' ')) + QStringLiteral("6378137 0 0") << false;
+}
+
+void GPSReceiverSettingsTest::_pasteEcef()
+{
+    QFETCH(QString, text);
+    QFETCH(bool, accepted);
+    RTKSettings settings;
+    auto original = sampleBaseSite({});
+    original.antennaHeight = 1.25;
+    QVERIFY(settings.setFixedBasePosition(original));
+    GPSFixedBaseEcef editor;
+    editor.setSettings(&settings);
+    editor.x()->setRawValue(editor.x()->rawValue().toDouble() + 1.);
+    const auto previous = editor.preview();
+    QSignalSpy changes(&editor, &GPSFixedBaseEcef::previewChanged);
+    QCOMPARE(editor.stageCoordinates(text), accepted);
+    QCOMPARE(changes.count(), accepted ? 1 : 0);
+    QCOMPARE(settings.fixedBasePosition(), original);
+    QVERIFY(editor.dirty());
+    if (!accepted) {
+        QCOMPARE(editor.preview(), previous);
+        return;
+    }
+    QCOMPARE(editor.x()->rawValue().toDouble(), -6379462.123456);
+    QCOMPARE(editor.y()->rawValue().toDouble(), 0.);
+    QCOMPARE(editor.z()->rawValue().toDouble(), 0.);
+    QVERIFY(editor.apply());
+    const auto applied = settings.fixedBasePosition();
+    QVERIFY(qAbs(applied.altitude - 1325.123456) < 1e-8);
+    QCOMPARE(applied.antennaHeight, original.antennaHeight);
+    QCOMPARE(applied.accuracy, original.accuracy);
+}
+
+void GPSReceiverSettingsTest::_ecefPreview_data()
+{
+    QTest::addColumn<GPSEllipsoidPosition>("position");
+    QTest::addColumn<bool>("warning");
+    QTest::newRow("north-pole") << GPSEllipsoidPosition{90., 0., 50.} << false;
+    QTest::newRow("near-south-pole") << GPSEllipsoidPosition{-89.99999, 45., 120.} << false;
+    QTest::newRow("antimeridian") << GPSEllipsoidPosition{0., 180., -30.} << false;
+    QTest::newRow("west-antimeridian") << GPSEllipsoidPosition{35., -179.999999, 25.} << false;
+    QTest::newRow("lower-limit") << GPSEllipsoidPosition{0., 0., -1000.} << false;
+    QTest::newRow("too-low") << GPSEllipsoidPosition{0., 0., -1001.} << true;
+    QTest::newRow("upper-limit-with-offset") << GPSEllipsoidPosition{0., 0., 9999.} << false;
+    QTest::newRow("too-high-with-offset") << GPSEllipsoidPosition{0., 0., 10000.} << true;
+    QTest::newRow("submillimeter-height") << GPSEllipsoidPosition{45., 12., 1325.123456} << false;
+}
+
+void GPSReceiverSettingsTest::_ecefPreview()
+{
+    QFETCH(GPSEllipsoidPosition, position);
+    QFETCH(bool, warning);
+    Panel panel(gpsReceiverManufacturerForType(GPSType::ublox));
+    auto* settings = panel.settings.settings;
+    settings->useFixedBasePosition()->setRawValue(static_cast<int>(BaseModeDefinition::Mode::BaseFixed));
+    settings->fixedBasePositionFormat()->setRawValue(RTKSettings::Ecef);
+    settings->fixedBaseAntennaHeight()->setRawValue(1.);
+    QVERIFY2(panel.create(), qPrintable(panel.engine.lastError()));
+    auto* editor = panel.item->findChild<GPSFixedBaseEcef*>();
+    auto* preview = panel.find("rtkEcefPreview");
+    auto* effective = panel.find("rtkAntennaAltitude");
+    QVERIFY(editor && preview && effective);
+    const auto xyz = GPSProtocolMath::toEcef(position);
+    editor->x()->setRawValue(xyz.x);
+    editor->y()->setRawValue(xyz.y);
+    editor->z()->setRawValue(xyz.z);
+    QVERIFY(preview->isVisible() && !effective->isVisible());
+    QCOMPARE(preview->property("warning").toBool(), warning);
+    const auto site = editor->preview();
+    QVERIFY(qAbs(site.latitude - position.latitudeDegrees) < 1e-8);
+    QVERIFY(qAbs(site.longitude - position.longitudeDegrees) < 1e-8);
+    QVERIFY(qAbs(site.altitude - position.altitudeMeters) < 1e-8);
+    QCOMPARE(site.antennaAltitude(), site.altitude + 1.);
+    QVERIFY(editor->apply());
+    QCOMPARE(settings->fixedBasePosition(), site);
+    QVERIFY(effective->isVisible());
+    QCOMPARE(effective->property("warning").toBool(), warning);
+}
+
 void GPSReceiverSettingsTest::_baseSitePreviewAndReplacement()
 {
     Panel panel(gpsReceiverManufacturerForType(GPSType::ublox));
@@ -467,7 +659,7 @@ void GPSReceiverSettingsTest::_baseSitePreviewAndReplacement()
     panel.settings.saved.setFactValue(units->horizontalDistanceUnits(), UnitsSettings::HorizontalDistanceUnitsMeters);
     panel.settings.saved.setFactValue(units->verticalDistanceUnits(), UnitsSettings::VerticalDistanceUnitsFeet);
     settings->useFixedBasePosition()->setRawValue(static_cast<int>(BaseModeDefinition::Mode::BaseFixed));
-    RTKBaseSite site{.name = QStringLiteral("North"), .latitude = 47.123456789, .longitude = -8.987654321, .altitude = 123.456, .accuracy = 0.3};
+    RTKBaseSite site{.name = QStringLiteral("North"), .latitude = 47.123456789, .longitude = -8.987654321, .altitude = 123.456, .accuracy = 0.3, .antennaHeight = 1.524};
     QVERIFY(settings->saveBaseSite(site));
     QVERIFY(settings->saveBaseSite({.name = QStringLiteral("South"), .latitude = -33.5, .longitude = 8.25}));
     QVERIFY2(panel.create(), qPrintable(panel.engine.lastError()));
@@ -476,15 +668,24 @@ void GPSReceiverSettingsTest::_baseSitePreviewAndReplacement()
     QVERIFY(sites.preview->isVisible() && sites.use->isEnabled());
     const QString text = sites.preview->property("text").toString();
     QVERIFY(text.contains(QStringLiteral("47.123456789")) && text.contains(QStringLiteral("-8.987654321")));
-    QVERIFY(text.contains(QStringLiteral("405.04 ft")) && text.contains(QStringLiteral("0.30 m")));
+    QVERIFY(text.contains(QStringLiteral("405.0394 ft")) && text.contains(QStringLiteral("0.30 m")));
+    QVERIFY(text.contains(QStringLiteral("5.0000 ft")));
+    QVERIFY(text.contains(QStringLiteral("410.0394 ft")));
     units->verticalDistanceUnits()->setRawValue(UnitsSettings::VerticalDistanceUnitsMeters);
     units->horizontalDistanceUnits()->setRawValue(UnitsSettings::HorizontalDistanceUnitsFeet);
-    QVERIFY(sites.preview->property("text").toString().contains(QStringLiteral("123.46 m")));
+    QVERIFY(sites.preview->property("text").toString().contains(QStringLiteral("123.4560 m")));
+    QVERIFY(sites.preview->property("text").toString().contains(QStringLiteral("124.9800 m")));
+    QVERIFY(sites.preview->property("text").toString().contains(QStringLiteral("1.5240 m")));
     QVERIFY(sites.preview->property("text").toString().contains(QStringLiteral("0.98 ft")));
     QCOMPARE(settings->fixedBasePosition().latitude, 0.);
     QVERIFY(QMetaObject::invokeMethod(sites.use, "click"));
     QVERIFY(!sites.use->isEnabled());
     QVERIFY(sites.match->property("text").toString().contains(QStringLiteral("matches")));
+    QCOMPARE(settings->fixedBasePosition().antennaHeight, site.antennaHeight);
+    settings->fixedBaseAntennaHeight()->setRawValue(0.);
+    QVERIFY(sites.use->isEnabled());
+    QVERIFY(QMetaObject::invokeMethod(sites.use, "click"));
+    QVERIFY(!sites.use->isEnabled());
     settings->fixedBasePositionLongitude()->setRawValue(site.longitude + 0.000000001);
     QVERIFY(sites.use->isEnabled());
     QVERIFY(sites.match->property("text").toString().contains(QStringLiteral("differs")));
@@ -533,9 +734,7 @@ void GPSReceiverSettingsTest::_cancelSiteConfirmation()
     QVERIFY(settings->saveBaseSite(original));
     QVERIFY2(panel.create(), qPrintable(panel.engine.lastError()));
     auto* root = qobject_cast<QQuickItem*>(panel.item.get());
-    QVERIFY(root && window.show(root));
-    window.window()->requestActivate();
-    QVERIFY(QTest::qWaitForWindowActive(window.window(), TestTimeout::mediumMs()));
+    QVERIFY(window.showActive(root));
     const BaseSiteControls sites{panel};
     QVERIFY(sites.complete());
     QVERIFY(sites.name->setProperty("text", original.name));
@@ -831,9 +1030,11 @@ void GPSReceiverSettingsTest::_surveyCompletePrompt()
     QVERIFY(!otherPrompt->property("warning").toBool());
     QVERIFY(save->property("visible").toBool());
     base.survey(0.75);
+    settings.settings->fixedBaseAntennaHeight()->setRawValue(1.25);
     QVERIFY(QMetaObject::invokeMethod(save, "click"));
     QCOMPARE(settings.settings->fixedBasePositionLatitude()->rawValue().toDouble(), kSurveyedPosition.latitudeDegrees);
     QCOMPARE(settings.settings->fixedBasePositionAccuracy()->rawValue().toDouble(), 0.75);
+    QCOMPARE(settings.settings->fixedBaseAntennaHeight()->rawValue().toDouble(), 0.);
     QVERIFY(!save->property("visible").toBool());
     QVERIFY(!prompt->property("warning").toBool());
     QVERIFY(prompt->property("text").toString().contains(QStringLiteral("saved")));
@@ -874,7 +1075,7 @@ void GPSReceiverSettingsTest::_surveyPositionReplaced()
             QVERIFY(position);
             QCOMPARE(settings.settings->fixedBasePositionLatitude()->rawValue().toDouble(), position->position.latitudeDegrees);
             QCOMPARE(settings.settings->fixedBasePositionLongitude()->rawValue().toDouble(), position->position.longitudeDegrees);
-            QCOMPARE(settings.settings->fixedBasePositionAltitude()->rawValue().toFloat(), static_cast<float>(position->position.altitudeMeters));
+            QCOMPARE(settings.settings->fixedBasePositionAltitude()->rawValue().toDouble(), position->position.altitudeMeters);
             QCOMPARE(settings.settings->fixedBasePositionAccuracy()->rawValue().toFloat(), position->accuracyMeters);
         }
     });
@@ -1212,6 +1413,83 @@ void GPSReceiverSettingsTest::_automaticOffersQuectelConsent()
     settings->baseReceiverManufacturers()->setRawValue(gpsReceiverManufacturerForType(GPSType::quectel));
     QVERIFY(consent->isVisible());
     QCOMPARE(consent->property("text").toString(), QStringLiteral("Allow flash save and restart"));
+}
+
+void GPSReceiverSettingsTest::_correctionConstellations()
+{
+    Panel panel(gpsReceiverManufacturerForType(GPSType::ublox));
+    QVERIFY2(panel.create(), qPrintable(panel.engine.lastError()));
+    auto* const settings = panel.settings.settings;
+    auto* const field = panel.find("rtkCorrectionConstellations");
+    auto* const options = panel.find("rtkConstellationOptions");
+    QVERIFY(field && options && field->isVisible());
+    const auto box = [options](const QString& name) -> QQuickItem* {
+        for (auto* item : options->childItems()) {
+            if (item->property("text").toString() == name) {
+                return item;
+            }
+        }
+        return nullptr;
+    };
+    auto* const gps = box(QStringLiteral("GPS"));
+    auto* const qzss = box(QStringLiteral("QZSS"));
+    QVERIFY(gps && qzss);
+    QVERIFY(!gps->isEnabled() && gps->property("checked").toBool());
+    QVERIFY(!qzss->isVisible());
+    settings->baseReceiverManufacturers()->setRawValue(gpsReceiverManufacturerForType(GPSType::trimble));
+    QVERIFY(qzss->isVisible());
+    for (const auto& name : {QStringLiteral("GLONASS"), QStringLiteral("BeiDou"), QStringLiteral("QZSS")}) {
+        auto* item = box(name);
+        QVERIFY(item && item->isVisible() && item->property("checked").toBool());
+        QVERIFY(QMetaObject::invokeMethod(item, "click"));
+    }
+    QCOMPARE(settings->baseCorrectionConstellations()->rawValue().toInt(), static_cast<int>(GPSCorrectionConstellation::Galileo));
+    settings->baseReceiverManufacturers()->setRawValue(gpsReceiverManufacturerForType(GPSType::septentrio));
+    QVERIFY(!field->isVisible());
+    QVERIFY(panel.receiver.gps.connectReceiver());
+    QCOMPARE(panel.receiver.worker()->capturedConfig().base.correctionConstellations, GPS_ALL_CORRECTION_CONSTELLATIONS);
+    panel.receiver.gps.disconnectReceiver();
+    panel.receiver.workers.finishRetired();
+    settings->baseReceiverManufacturers()->setRawValue(gpsReceiverManufacturerForType(GPSType::ublox));
+    QVERIFY(field->isVisible());
+    QVERIFY(panel.receiver.gps.connectReceiver());
+    QCOMPARE(panel.receiver.worker()->capturedConfig().base.correctionConstellations, GPSCorrectionConstellations(GPSCorrectionConstellation::Galileo));
+    QVERIFY(!field->isEnabled());
+}
+
+void GPSReceiverSettingsTest::_correctionOutputWarning()
+{
+    using namespace std::chrono_literals;
+    ManualScheduler scheduler;
+    ScriptedGPSReceiver harness(&scheduler);
+    auto config = receiverConfiguration();
+    config.base.correctionConstellations = GPSCorrectionConstellation::Galileo;
+    config.base.compactObservations = true;
+    QVERIFY(connectOverTcp(harness.receiver, config));
+    auto* worker = harness.workers.current();
+    worker->ready();
+    worker->survey({.valid = true});
+    GPSTest::QmlEngine engine;
+    auto status = createReceiverStatus(engine, &harness.receiver);
+    QVERIFY2(status, qPrintable(engine.lastError()));
+    auto* warning = status->findChild<QQuickItem*>(QStringLiteral("rtkCorrectionOutputWarning"));
+    QVERIFY(warning && !warning->isVisible());
+    for (uint32_t epoch : {1000U, 2000U}) {
+        QVERIFY(scheduler.advanceBy(1s));
+        for (uint16_t message : {1087, 1097, 1127}) {
+            worker->rtcm(rtcmMsmFrame(message, 2, epoch), scheduler.nowMs());
+        }
+        harness.receiver.tick();
+        QCOMPARE(warning->isVisible(), epoch == 2000);
+    }
+    const QString text = warning->property("text").toString();
+    QVERIFY(warning->property("warning").toBool());
+    QVERIFY(text.contains(QStringLiteral("GLONASS")) && text.contains(QStringLiteral("BeiDou")));
+    QVERIFY(!text.contains(QStringLiteral("Galileo")));
+    QVERIFY(text.contains(QStringLiteral("MSM7 observations with MSM4 selected")));
+    QVERIFY(scheduler.advanceBy(5s));
+    harness.receiver.tick();
+    QVERIFY(!warning->isVisible());
 }
 
 void GPSReceiverSettingsTest::_compactCorrectionsToggle()

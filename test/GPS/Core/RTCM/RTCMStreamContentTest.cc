@@ -129,6 +129,57 @@ void RTCMStreamContentTest::_legacyObservations()
     QCOMPARE(content.observed(START), QList<Observed>({{system, 17}}));
 }
 
+void RTCMStreamContentTest::_repeatedObservations()
+{
+    using namespace GPSTest;
+    using namespace std::chrono_literals;
+    RTCMStreamContent content;
+    const auto repeated = [&](qint64 now) { return content.repeatedObservations(GPSConstellation::GLONASS, now, 5s); };
+    content.record(rtcmMsmFrame(1087, {.satelliteMask = 1, .epochTime = 100, .moreMessages = true}), START);
+    content.record(rtcmMsmFrame(1087, {.satelliteMask = 2, .epochTime = 100}), START + 1);
+    content.record(rtcmMsmFrame(1084, {.satelliteMask = 1, .epochTime = 200, .cellMask = 0}), START + 2);
+    QVERIFY(!repeated(START + 2));
+    content.record(rtcmMsmFrame(1084, 2, 300), START + 1000);
+    QVERIFY(repeated(START + 1000));
+    QVERIFY(!repeated(START + 6000));
+    content.record(rtcmMsmFrame(1084, 2, 400), START + 6000);
+    QVERIFY(!repeated(START + 6000));
+    content.record(rtcmLegacyObservation(1012), START + 7000);
+    QVERIFY(repeated(START + 7000));
+    content.record(rtcmMsmFrame(1087, {.satelliteMask = 1, .stationId = 2}), START + 8000);
+    QVERIFY(!repeated(START + 8000));
+    content.clear();
+    content.record(rtcmLegacyObservation(1012), START + 9000);
+    content.record(rtcmLegacyObservation(1012), START + 10000);
+    QVERIFY(repeated(START + 10000));
+}
+
+void RTCMStreamContentTest::_repeatedMsm()
+{
+    using namespace GPSTest;
+    using namespace std::chrono_literals;
+    RTCMStreamContent content;
+    const auto repeated = [&](uint8_t type, qint64 now) { return content.repeatedMsm(GPSConstellation::GPS, type, START + now, 5s); };
+    content.record(rtcmMsmFrame(1074, {.satelliteMask = 1, .epochTime = 100, .moreMessages = true}), START);
+    content.record(rtcmMsmFrame(1074, 2, 100), START + 1);
+    content.record(rtcmMsmFrame(1074, {.satelliteMask = 1, .epochTime = 200, .cellMask = 0}), START + 2);
+    content.record(rtcmMsmFrame(1084, 2, 200), START + 3);
+    content.record(rtcmLegacyObservation(1004), START + 4);
+    content.record(rtcmMsmFrame(1077, 2, 300), START + 5);
+    QVERIFY(!repeated(4, 5));
+    QVERIFY(!repeated(7, 5));
+    content.record(rtcmMsmFrame(1074, 2, 400), START + 1000);
+    QVERIFY(repeated(4, 1000));
+    QVERIFY(!repeated(7, 1000));
+    content.record(rtcmMsmFrame(1077, 2, 400), START + 1001);
+    QVERIFY(repeated(7, 1001));
+    content.record(rtcmMsmFrame(1074, 2, 400), START + 2000);
+    QVERIFY(!repeated(4, 6000));
+    QVERIFY(repeated(7, 6000));
+    content.record(rtcmMsmFrame(1077, {.satelliteMask = 1, .epochTime = 500, .stationId = 2}), START + 6000);
+    QVERIFY(!repeated(7, 6000));
+}
+
 void RTCMStreamContentTest::_stationHandover()
 {
     using namespace GPSTest;
