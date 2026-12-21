@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <chrono>
 
+#include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QMetaProperty>
 #include <QtCore/QRegularExpression>
@@ -367,6 +368,68 @@ void GPSReceiverSettingsBindingTest::_positionReceiverKeepsActiveSerialDevice()
 }
 
 #if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
+void GPSReceiverSettingsBindingTest::_baseReceiverFollowsUsbLink_data()
+{
+    QTest::addColumn<bool>("unique");
+    QTest::newRow("serial-number") << true;
+    QTest::newRow("socket") << false;
+}
+
+void GPSReceiverSettingsBindingTest::_baseReceiverFollowsUsbLink()
+{
+    QFETCH(bool, unique);
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const auto first = directory.filePath(QStringLiteral("ttyACM0"));
+    const auto second = directory.filePath(QStringLiteral("ttyACM1"));
+    const auto byId = directory.filePath(QStringLiteral("by-id"));
+    const auto byPath = directory.filePath(QStringLiteral("by-path"));
+    const auto device = byId + QStringLiteral("/receiver");
+    const auto socket = byPath + QStringLiteral("/socket");
+    QVERIFY(QDir().mkdir(byId));
+    QVERIFY(QDir().mkdir(byPath));
+    QVERIFY(QFile(first).open(QIODevice::WriteOnly));
+    QVERIFY(QFile(second).open(QIODevice::WriteOnly));
+    QVERIFY(QFile::link(first, device));
+    QVERIFY(QFile::link(first, socket));
+
+    RTKSettings settings;
+    TestFixtures::SettingsFixture fixture;
+    fixture.setFactValue(settings.receiverRole(), RTKSettings::ConfiguredBase);
+    fixture.setFactValue(settings.baseReceiverManufacturers(), GPS_AUTOMATIC_MANUFACTURER);
+    fixture.setFactValue(settings.connectionType(), RTKSettings::Serial);
+    fixture.setFactValue(settings.serialDevice(), first);
+    fixture.setFactValue(settings.autoConnect(), true);
+    auto port = rtkPort(first);
+    if (unique) {
+        port.physicalDeviceId = QStringLiteral("1546:01a9:123");
+    }
+    TestSerialPorts ports({port, rtkPort(second)});
+    ScriptedGPSReceiver harness(nullptr, {.serialPorts = &ports.manager});
+    GPSReceiver& receiver = harness.receiver;
+    GPSSettingsBindings::bindReceiver(&settings, &receiver);
+    receiver.tick();
+    QCOMPARE(receiver.activeEndpoint(), first);
+    receiver._usePersistentSerialDevice(byPath, byId);
+    QCOMPARE(settings.serialDevice()->rawValue().toString(), first);
+    harness.workers.current()->detected(GPSType::ublox);
+    harness.workers.current()->ready();
+    receiver._usePersistentSerialDevice(byPath, byId);
+    const auto link = unique ? device : socket;
+    QCOMPARE(settings.serialDevice()->rawValue().toString(), link);
+
+    // A different device has already taken the original tty when the next scan runs.
+    QVERIFY(QFile::remove(link));
+    QVERIFY(QFile::link(second, link));
+    auto moved = rtkPort(second);
+    moved.physicalDeviceId = port.physicalDeviceId;
+    ports.plug({rtkPort(first), moved});
+    QVERIFY(!receiver.hasReceiver());
+    harness.workers.finishRetired();
+    receiver.tick();
+    QCOMPARE(receiver.activeEndpoint(), second);
+}
+
 void GPSReceiverSettingsBindingTest::_positionReceiverFollowsUsbSocket()
 {
     QTemporaryDir directory;

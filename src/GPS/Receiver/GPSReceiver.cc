@@ -435,7 +435,7 @@ void GPSReceiver::_onSerialPortsEnumerated(const QStringList& devices)
     if (_session && !_session->serialDevice().isEmpty()) {
         const QString& location = _session->serialDevice();
         // Another device can take the old tty between scans while the saved USB path moves to a new one.
-        const bool moved = _positionOnly && !_serialPorts->isSamePort(_session->serialAlias(), location);
+        const bool moved = !_serialPorts->isSamePort(_session->serialAlias(), location);
         const auto identity = _serialIdentity(location);
         // Android can first expose a stable name when the user grants USB access during opening.
         if (_surveyDeviceId.isEmpty()) {
@@ -482,7 +482,7 @@ QString GPSReceiver::_serialLocation(const QString& device) const
     return port ? port->systemLocation : device.trimmed();
 }
 
-void GPSReceiver::_usePersistentSerialDevice(const QString& usbPathDirectory)
+void GPSReceiver::_usePersistentSerialDevice(const QString& usbPathDirectory, const QString& usbIdDirectory)
 {
     // Only once the receiver has answered on the port: the system location that an older build saved may be
     // another device's by now. On Android the user has then let QGC open the device, if only after it was saved,
@@ -496,9 +496,13 @@ void GPSReceiver::_usePersistentSerialDevice(const QString& usbPathDirectory)
         return;
     }
     QString persistent = _serialPorts->persistentName(saved);
-    if (_positionOnly && persistent == _session->serialDevice()) {
-        // Identical receivers without serial numbers share a Linux by-id link. A by-path link follows the USB socket.
-        const auto links = _serialPorts->portLinks(usbPathDirectory);
+    if (persistent == _session->serialDevice()) {
+        // A shared by-id link can switch receivers. Prefer a unique device, otherwise follow the USB socket.
+        QStringList links;
+        if (_serialPorts->hasUniqueSerialNumber(persistent)) {
+            links = _serialPorts->portLinks(usbIdDirectory);
+        }
+        links.append(_serialPorts->portLinks(usbPathDirectory));
         for (const auto& link : links) {
             if (_serialPorts->isSamePort(link, persistent)) {
                 persistent = link;

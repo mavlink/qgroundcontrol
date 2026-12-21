@@ -48,6 +48,8 @@ The settings are:
     Set a bridge to 115200 baud for a configured base or to the existing rate for a passive receiver.
   - **Receiver UDP port:** The local port the receiver's output arrives on. The first sender is used until it stops sending.
   - **Serial device:** The receiver's port. The list names each port by its USB description, such as _u-blox GNSS receiver – /dev/ttyACM0_, and marks ports another connection, such as a vehicle link, uses as _(in use)_.
+    On Linux, after connecting to a selected port, QGC saves a persistent USB link when available so it can follow a change in port number.
+    It prefers a link tied to a unique serial number. Otherwise it follows the USB socket, so keep the receiver plugged into the same socket.
     For a configured base with **Connect automatically** on, _Any RTK receiver on USB_ connects to the first receiver whose USB adapter is a known RTK receiver.
     On Android, where you allow each USB device separately, it passes over a receiver that you have not allowed while you have allowed another.
   - Set **Baud rate** to _Auto_ to probe a configured base or listen for data from a passive receiver.
@@ -250,8 +252,8 @@ The second receiver also works when the main receiver is disconnected.
    The **Using** field shows _Position receiver_ once QGC is using its fix.
 
 QGC reconnects the saved position receiver at startup and after a connection loss.
-On Linux, QGC saves the USB socket path when available after connecting.
-Use the same USB socket so QGC can find the receiver even if the serial port number changes.
+On Linux, QGC follows the same USB links as the main receiver.
+Use the same socket if the receiver lacks a unique USB serial number.
 **Disconnect** pauses reconnection and lets you edit the connection.
 The toolbar GPS dropdown shows both receivers and lets you reconnect the position receiver independently.
 

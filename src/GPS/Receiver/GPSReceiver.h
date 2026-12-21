@@ -307,7 +307,7 @@ private:
     QString _serialLocation(const QString& device) const;
     /// Asks the settings to save the port by its persistent name, if the receiver is connected on the saved device
     /// and that names the port by another.
-    void _usePersistentSerialDevice(const QString& usbPathDirectory = QStringLiteral("/dev/serial/by-path"));
+    void _usePersistentSerialDevice(const QString& usbPathDirectory = QStringLiteral("/dev/serial/by-path"), const QString& usbIdDirectory = QStringLiteral("/dev/serial/by-id"));
     void _scanSerialPorts();
     QString _serialIdentity(const QString& location) const;
 #endif

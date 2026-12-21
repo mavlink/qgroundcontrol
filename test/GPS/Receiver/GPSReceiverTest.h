@@ -56,6 +56,7 @@ private slots:
     void _serialPortEntryValue_data();
     void _serialPortEntryValue();
     void _stableNamedPortsInUse();
+    void _serialReservationSurvivesDelayedStop_data();
     void _serialReservationSurvivesDelayedStop();
     void _passiveSerialBaud_data();
     void _passiveSerialBaud();
