@@ -90,9 +90,8 @@ public:
     /// Whether QGC may open the device. Only a USB device on Android can be one that it may not: the user has not
     /// allowed it.
     virtual bool serialPortAllowed(const QString& device) const = 0;
-    /// Free devices whose USB identity is a known RTK receiver adapter, one per physical device, which discovery may
-    /// connect with the saved manufacturer.
-    virtual QStringList rtkReceiverPorts() const = 0;
+    /// Eligible RTK ports. Keep a pending retry eligible while its port is temporarily reserved.
+    virtual QStringList rtkReceiverPorts(const QString& pending = {}) const = 0;
     /// Claims the device until the last copy is released; empty when it is in use.
     virtual GPSSerialClaim claimSerialPort(const QString& device) = 0;
 #endif

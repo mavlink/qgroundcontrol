@@ -174,11 +174,12 @@ bool GPSReceiverConnectionPolicy::_discoveryEnabled() const
 
 void GPSReceiverConnectionPolicy::_updateSaved()
 {
+#ifndef QGC_NO_SERIAL_LINK
     if (_configuration.effectiveConnectionType() == RTKSettings::Serial) {
         const QString device = _configuration.serialDevice.trimmed();
-        if (!_serialDeviceAvailable(device)) {
+        if (!_receiver.serialPortAvailable(device)) {
             if (!std::exchange(_waitingForPort, true)) {
-                const QString label = _serialDeviceLabel(device);
+                const QString label = _receiver.serialPortLabel(device);
                 if (label.isEmpty()) {
                     _receiver.setConnectionError(tr("Waiting for the receiver on USB."));
                 } else {
@@ -194,6 +195,7 @@ void GPSReceiverConnectionPolicy::_updateSaved()
             return;
         }
     }
+#endif
     if (!_retryDeadlineUs || _scheduler->nowUs() >= *_retryDeadlineUs) {
         _attemptSaved();
     }
@@ -203,27 +205,9 @@ void GPSReceiverConnectionPolicy::_attemptSaved()
 {
     _retryDeadlineUs.reset();
     // Automatic attempts never inherit permission to save to flash or replace a survey.
-    if (!_connectConfigured({})) {
+    if (!_connectConfigured({}) && _keepConnected) {
         _scheduleRetry();
     }
-}
-
-bool GPSReceiverConnectionPolicy::_serialDeviceAvailable([[maybe_unused]] const QString& device) const
-{
-#ifdef QGC_NO_SERIAL_LINK
-    return false;
-#else
-    return _receiver.serialPortAvailable(device);
-#endif
-}
-
-QString GPSReceiverConnectionPolicy::_serialDeviceLabel(const QString& device) const
-{
-#ifdef QGC_NO_SERIAL_LINK
-    return device;
-#else
-    return _receiver.serialPortLabel(device);
-#endif
 }
 
 bool GPSReceiverConnectionPolicy::_connectConfigured(GPSReceiverConnectionOptions options)
@@ -258,7 +242,7 @@ bool GPSReceiverConnectionPolicy::_connectConfigured(GPSReceiverConnectionOption
     }
 #ifndef QGC_NO_SERIAL_LINK
     const QString device = _configuration.serialDevice.trimmed();
-    if (!_serialDeviceAvailable(device)) {
+    if (!_receiver.serialPortAvailable(device)) {
         _receiver.setConnectionError(tr("Select an available serial device that is not a bootloader."));
         return false;
     }
@@ -281,7 +265,7 @@ bool GPSReceiverConnectionPolicy::_connectConfigured(GPSReceiverConnectionOption
 void GPSReceiverConnectionPolicy::_updateDiscovery()
 {
 #ifndef QGC_NO_SERIAL_LINK
-    const QStringList receivers = _receiver.rtkReceiverPorts();
+    const QStringList receivers = _receiver.rtkReceiverPorts(_autoPort);
     // On Android the user allows each USB device by itself, and may never allow the first receiver listed. One
     // that QGC may not open is passed over while it may open another.
     QStringList allowed;
@@ -292,7 +276,8 @@ void GPSReceiverConnectionPolicy::_updateDiscovery()
     }
     if (_owner == Owner::Discovered) {
         const bool passedOver = !allowed.isEmpty() && !_receiver.serialPortAllowed(_autoPort);
-        if (_serialDeviceAvailable(_autoPort) && !passedOver) {
+        // A different device can reuse the tty between a failed attempt and its retry.
+        if (receivers.contains(_autoPort) && !passedOver) {
             if (!_retryDeadlineUs || _scheduler->nowUs() >= *_retryDeadlineUs) {
                 _connectDiscovered(_autoPort);
             }

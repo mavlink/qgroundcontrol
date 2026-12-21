@@ -1,6 +1,13 @@
 #pragma once
 
+#include "GPSConnectionErrors.h"
 #include "UnitTest.h"
+
+namespace GPSTest {
+
+class ScriptedReceiverWorker;
+
+}
 
 class GPSReceiver;
 
@@ -33,6 +40,8 @@ private slots:
     void _surveyAfterUsbReconnect_data();
     void _surveyAfterUsbReconnect();
     void _discoveryWaitsAndReconnects();
+    void _recycledPort_data();
+    void _recycledPort();
     void _savedReceiverReplacesDiscovery_data();
     void _savedReceiverReplacesDiscovery();
     void _excludedPorts_data();
@@ -58,5 +67,6 @@ private slots:
 #endif
 
 private:
+    void _failSession(GPSTest::ScriptedReceiverWorker* worker, GPSConnectionError error, const QString& log = QStringLiteral("session ended"), const QString& detail = {});
     static bool _retryPending(const GPSReceiver& receiver);
 };

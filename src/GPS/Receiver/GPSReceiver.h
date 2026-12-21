@@ -296,7 +296,7 @@ private:
     bool serialPortAvailable(const QString& device) const override;
     QString serialPortLabel(const QString& device) const override;
     bool serialPortAllowed(const QString& device) const override;
-    QStringList rtkReceiverPorts() const override;
+    QStringList rtkReceiverPorts(const QString& pending = {}) const override;
     GPSSerialClaim claimSerialPort(const QString& device) override;
     /// Ends a serial session whose device the scan no longer lists, then updates the picker entries and the name
     /// that the device is saved by.
@@ -310,6 +310,8 @@ private:
     void _usePersistentSerialDevice(const QString& usbPathDirectory = QStringLiteral("/dev/serial/by-path"), const QString& usbIdDirectory = QStringLiteral("/dev/serial/by-id"));
     void _scanSerialPorts();
     QString _serialIdentity(const QString& location) const;
+    bool _ambiguousUsbLink(const QString& device) const;
+    void _pauseForSharedUsbLink();
 #endif
 
     QString _detectionKey(bool passive, const QString& sourceInstance, const QString& serialDevice) const;

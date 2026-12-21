@@ -435,12 +435,29 @@ QString GPSReceiver::_serialIdentity(const QString& location) const
     return port->physicalDeviceId.isEmpty() ? port->stableName : port->physicalDeviceId;
 }
 
+bool GPSReceiver::_ambiguousUsbLink(const QString& device) const
+{
+    // Linux can retarget a by-id symlink when another receiver reports the same serial number.
+    return _serialPorts && device.contains(QStringLiteral("/by-id/")) && _serialPorts->port(device) && !_serialPorts->hasUniqueSerialNumber(device);
+}
+
+void GPSReceiver::_pauseForSharedUsbLink()
+{
+    _connection->pause();
+    _surveyEndpoint.clear();
+    _setError(tr("USB serial number is shared. Select the receiver's USB port and connect again."));
+}
+
 void GPSReceiver::_onSerialPortsEnumerated(const QStringList& devices)
 {
     if (_destroying) {
         return;
     }
-    if (surveyDecisionRequired() && effectiveConnectionType() == RTKSettings::Serial) {
+    if (effectiveConnectionType() == RTKSettings::Serial && (surveyDecisionRequired() || reconnecting()) && _ambiguousUsbLink(_configuration.serialDevice)) {
+        // The duplicate may already be gone by the time a pending retry runs.
+        _pauseForSharedUsbLink();
+        _emitChanges();
+    } else if (surveyDecisionRequired() && effectiveConnectionType() == RTKSettings::Serial) {
         if (!devices.contains(_surveyEndpoint) || _serialIdentity(_surveyEndpoint) != _surveyDeviceId) {
             _surveyEndpoint.clear();
             _setError(tr("Receiver changed or unplugged. Connect again to check the survey."));
@@ -458,8 +475,17 @@ void GPSReceiver::_onSerialPortsEnumerated(const QStringList& devices)
             _surveyDeviceId = identity;
         }
         const bool replaced = activeRole() == RTKSettings::ConfiguredBase && identity != _surveyDeviceId;
-        if (moved || replaced || !devices.contains(location)) {
+        const bool removed = moved || replaced || !devices.contains(location);
+        const bool ambiguous = _ambiguousUsbLink(_session->serialAlias());
+        if (removed) {
             _endSession(GPSConnectionError::DeviceError, {}, true);
+        }
+        // Keep an unmoved descriptor, but never reopen the link on whichever twin remains.
+        // Ending the old session can already have started a new one.
+        if (ambiguous && (!removed || !_session)) {
+            _pauseForSharedUsbLink();
+        }
+        if (removed || ambiguous) {
             _emitChanges();
         }
     }
@@ -474,8 +500,7 @@ bool GPSReceiver::serialPortAvailable(const QString& device) const
     }
     (void) _serialPorts->availablePorts();
     const std::optional<SerialPortManager::Port> port = _serialPorts->port(device);
-    // A pending discovery retry can outlive a change of the position receiver's device.
-    return port && !port->bootloader && (!_configuration.serialDevice.trimmed().isEmpty() || !_otherReceiverUses(device));
+    return port && !port->bootloader;
 }
 
 QString GPSReceiver::serialPortLabel(const QString& device) const
@@ -532,7 +557,7 @@ void GPSReceiver::_usePersistentSerialDevice(const QString& usbPathDirectory, co
     }
 }
 
-QStringList GPSReceiver::rtkReceiverPorts() const
+QStringList GPSReceiver::rtkReceiverPorts(const QString& pending) const
 {
     QStringList receivers;
     if (!_serialPorts) {
@@ -545,7 +570,7 @@ QStringList GPSReceiver::rtkReceiverPorts() const
         }
         // A labelled NMEA interface remains a receiver candidate on composite GPS devices.
         const bool primary = SerialPortManager::isPrimaryInterface(port, seenDevices);
-        if ((primary || port.description.contains(QStringLiteral("NMEA"))) && _serialPorts->canReservePort(port.systemLocation)) {
+        if ((primary || port.description.contains(QStringLiteral("NMEA"))) && (port.systemLocation == pending || _serialPorts->canReservePort(port.systemLocation))) {
             receivers.append(port.systemLocation);
         }
     }
@@ -570,6 +595,7 @@ void GPSReceiver::_updateSerialPortEntries()
 {
     // Just after a scan the manager returns that inventory without scanning again.
     const QList<SerialPortManager::Port> available = _serialPorts->availablePorts();
+    const bool ambiguous = _ambiguousUsbLink(_configuration.serialDevice);
     QList<GPSSerialPortEntry> entries;
     entries.reserve(available.size());
     for (const auto& port : available) {
@@ -577,13 +603,16 @@ void GPSReceiver::_updateSerialPortEntries()
         const QString name = port.description.trimmed().isEmpty() ? port.boardName : port.description.trimmed();
         //: %1 is a serial device's name, such as u-blox GNSS receiver; %2 its path, such as /dev/ttyACM0 or COM3
         QString label = name.isEmpty() ? port.systemLocation : tr("%1 – %2").arg(name, port.systemLocation);
+        if (port.physicalDeviceId.startsWith(QStringLiteral("/sys/"))) {
+            label = tr("%1 (USB %2)").arg(label, port.physicalDeviceId.section(u'/', -1));
+        }
         if (_serialPorts->isPortReserved(port.systemLocation) && _serialClaims.value(port.systemLocation).expired()) {
             //: %1 is a serial device that another QGroundControl connection, such as a vehicle link, uses
             label = tr("%1 (in use)").arg(label);
         }
         // The port that the saved device names by another name than the one to save it by takes the latter only
         // once the receiver has connected on it. Until then the picker finds its selection by the saved name.
-        const bool savedPort = _serialPorts->isSamePort(_configuration.serialDevice, port.systemLocation);
+        const bool savedPort = !ambiguous && _serialPorts->isSamePort(_configuration.serialDevice, port.systemLocation);
         entries.append({.value = savedPort ? _configuration.serialDevice : _serialPorts->persistentName(port.systemLocation), .label = label});
     }
     if (entries != _serialPortEntries) {
@@ -594,6 +623,18 @@ void GPSReceiver::_updateSerialPortEntries()
 
 bool GPSReceiver::connectSerial(const QString& device, GPSType type, uint32_t baudRate, GPSReceiverConnectionOptions options, GPSSerialClaim claim)
 {
+    if (_ambiguousUsbLink(device)) {
+        _pauseForSharedUsbLink();
+        return false;
+    }
+    if (_connection->reconnecting() && type != GPSType::passive && _serialPorts) {
+        const auto port = _serialPorts->port(device);
+        if (port && port->boardType != QGCSerialPortInfo::BoardTypeUnknown && port->boardType != QGCSerialPortInfo::BoardTypeRTKGPS) {
+            _connection->pause();
+            _setError(tr("Another device is using the saved GPS port. Select the receiver and connect again."));
+            return false;
+        }
+    }
     const QString endpoint = _serialLocation(device);
     const QString identity = _serialIdentity(endpoint);
     if (options.surveyAction != GPSSurveyAction::Protect && identity != _surveyDeviceId) {

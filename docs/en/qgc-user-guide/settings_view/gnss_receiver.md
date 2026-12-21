@@ -53,6 +53,8 @@ The settings are:
   - **Serial device:** The receiver's port. The list names each port by its USB description, such as _u-blox GNSS receiver – /dev/ttyACM0_, and marks ports another connection, such as a vehicle link, uses as _(in use)_.
     On Linux, after connecting to a selected port, QGC saves a persistent USB link when available so it can follow a change in port number.
     It prefers a link tied to a unique serial number. Otherwise it follows the USB socket, so keep the receiver plugged into the same socket.
+    For devices without serial numbers, the USB socket label (for example, _USB 3-9.3_) helps distinguish identical receivers.
+    If another device starts sharing the saved serial number, automatic reconnection pauses. Select the receiver's port and choose **Connect**.
     For a configured base with **Connect automatically** on, _Any RTK receiver on USB_ connects to the first receiver whose USB adapter is a known RTK receiver.
     On Android, where you allow each USB device separately, it passes over a receiver that you have not allowed while you have allowed another.
   - Set **Baud rate** to _Auto_ to probe a configured base or listen for data from a passive receiver.
@@ -88,6 +90,7 @@ The settings are:
 - **Allow flash save and restart** (Quectel): For the next connection only, lets QGroundControl save base settings to the receiver's flash and restart it.
 - **Connect automatically:** On by default. QGroundControl connects the saved receiver when it starts, reconnects it with increasing delays when the connection is lost, and reconnects a serial receiver as soon as it is plugged back in.
   With _Any RTK receiver on USB_ selected, it connects to an RTK receiver detected on USB instead.
+  QGC checks the device again before retrying. If a flight controller or radio takes the saved base port, select the correct receiver and reconnect.
   **Disconnect** pauses automatic connection until you select **Connect** again or turn the setting back on.
   When off, the receiver connects only when you select **Connect**, and a lost connection is only reported.
   Automatic connections never save settings to the receiver's flash.

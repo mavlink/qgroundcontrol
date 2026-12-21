@@ -368,16 +368,33 @@ void GPSReceiverSettingsBindingTest::_positionReceiverKeepsActiveSerialDevice()
 }
 
 #if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
+namespace {
+
+enum class UsbLinkCase
+{
+    Unique,
+    Socket,
+    SharedOnMove,
+    SharedBeforeMove,
+    SharedDuringRetry,
+};
+
+}  // namespace
+
 void GPSReceiverSettingsBindingTest::_baseReceiverFollowsUsbLink_data()
 {
-    QTest::addColumn<bool>("unique");
-    QTest::newRow("serial-number") << true;
-    QTest::newRow("socket") << false;
+    QTest::addColumn<UsbLinkCase>("scenario");
+    QTest::newRow("serial-number") << UsbLinkCase::Unique;
+    QTest::newRow("socket") << UsbLinkCase::Socket;
+    QTest::newRow("shared-on-move") << UsbLinkCase::SharedOnMove;
+    QTest::newRow("shared-before-move") << UsbLinkCase::SharedBeforeMove;
+    QTest::newRow("shared-during-retry") << UsbLinkCase::SharedDuringRetry;
 }
 
 void GPSReceiverSettingsBindingTest::_baseReceiverFollowsUsbLink()
 {
-    QFETCH(bool, unique);
+    QFETCH(UsbLinkCase, scenario);
+    const bool unique = scenario != UsbLinkCase::Socket;
     QTemporaryDir directory;
     QVERIFY(directory.isValid());
     const auto first = directory.filePath(QStringLiteral("ttyACM0"));
@@ -418,15 +435,42 @@ void GPSReceiverSettingsBindingTest::_baseReceiverFollowsUsbLink()
     const auto link = unique ? device : socket;
     QCOMPARE(settings.serialDevice()->rawValue().toString(), link);
 
+    auto moved = rtkPort(second);
+    moved.physicalDeviceId = port.physicalDeviceId;
+    if (scenario == UsbLinkCase::SharedDuringRetry) {
+        expectLogMessage("GPS.Receiver.GPSReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("session ended")));
+        harness.workers.current()->fail(GPSConnectionError::DeviceError);
+        verifyExpectedLogMessage();
+        harness.workers.finishRetired();
+        QVERIFY(receiver.reconnecting());
+    }
+    if (scenario == UsbLinkCase::SharedBeforeMove || scenario == UsbLinkCase::SharedDuringRetry) {
+        ports.plug({port, moved});
+        QCOMPARE(receiver.hasReceiver(), scenario == UsbLinkCase::SharedBeforeMove);
+        QVERIFY(!receiver.reconnecting());
+        QVERIFY(receiver.errorMessage().contains(QStringLiteral("serial number is shared")));
+    }
     // A different device has already taken the original tty when the next scan runs.
     QVERIFY(QFile::remove(link));
     QVERIFY(QFile::link(second, link));
-    auto moved = rtkPort(second);
-    moved.physicalDeviceId = port.physicalDeviceId;
-    ports.plug({rtkPort(first), moved});
+    ports.plug({scenario == UsbLinkCase::SharedOnMove ? port : rtkPort(first), moved});
     QVERIFY(!receiver.hasReceiver());
     harness.workers.finishRetired();
     receiver.tick();
+    if (scenario == UsbLinkCase::SharedOnMove) {
+        QVERIFY(!receiver.hasReceiver());
+        QVERIFY(!receiver.connectReceiver());
+        QVERIFY(receiver.errorMessage().contains(QStringLiteral("serial number is shared")));
+        QCOMPARE(receiver.serialPortEntries().at(1).value, second);
+        ports.plug({moved});
+        receiver.tick();
+        QVERIFY(!receiver.hasReceiver());
+    }
+    if (scenario != UsbLinkCase::Unique && scenario != UsbLinkCase::Socket) {
+        QVERIFY(!receiver.hasReceiver());
+        settings.serialDevice()->setRawValue(second);
+        QVERIFY(receiver.connectReceiver());
+    }
     QCOMPARE(receiver.activeEndpoint(), second);
 }
 

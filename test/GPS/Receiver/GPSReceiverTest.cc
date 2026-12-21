@@ -1461,6 +1461,7 @@ void GPSReceiverTest::_serialPortEntries()
          .portName = QStringLiteral("ttyACM0"),
          .boardType = QGCSerialPortInfo::BoardTypeRTKGPS,
          .boardName = QStringLiteral("U-blox RTK GPS"),
+         .physicalDeviceId = QStringLiteral("/sys/devices/pci0000:00/usb3/3-9.3"),
          .description = QStringLiteral("u-blox GNSS receiver")},
         {.systemLocation = QStringLiteral("/dev/ttyACM1"),
          .portName = QStringLiteral("ttyACM1"),
@@ -1496,7 +1497,7 @@ void GPSReceiverTest::_serialPortEntries()
     // The picker shows the device's name and path, and stores the path.
     QCOMPARE(entries(&GPSSerialPortEntry::label),
              (QStringList{
-                 QStringLiteral("u-blox GNSS receiver – /dev/ttyACM0"),
+                 QStringLiteral("u-blox GNSS receiver – /dev/ttyACM0 (USB 3-9.3)"),
                  QStringLiteral("CubeOrange+ – /dev/ttyACM1 (in use)"),
                  QStringLiteral("STLINK-V3 – /dev/ttyACM2"),
                  QStringLiteral("SiK Radio – /dev/ttyUSB0"),
@@ -1511,7 +1512,7 @@ void GPSReceiverTest::_serialPortEntries()
     serial.manager.rescan();
     QCOMPARE(entries(&GPSSerialPortEntry::label).at(1), QStringLiteral("CubeOrange+ – /dev/ttyACM1"));
     QVERIFY(serial.manager.isPortReserved(QStringLiteral("/dev/ttyACM0")));
-    QCOMPARE(entries(&GPSSerialPortEntry::label).first(), QStringLiteral("u-blox GNSS receiver – /dev/ttyACM0"));
+    QCOMPARE(entries(&GPSSerialPortEntry::label).first(), QStringLiteral("u-blox GNSS receiver – /dev/ttyACM0 (USB 3-9.3)"));
     harness.workers.finishRetired();
     QVERIFY(!serial.manager.isPortReserved(QStringLiteral("/dev/ttyACM0")));
 }
