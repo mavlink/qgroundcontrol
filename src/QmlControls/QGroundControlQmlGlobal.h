@@ -105,6 +105,8 @@ public:
     /// Starts a MockLink whose MockConfiguration properties are set from the map (e.g. { name: "PX4", firmware: 12 })
     Q_INVOKABLE void startMockLink(const QVariantMap& properties);
     Q_INVOKABLE void stopOneMockLink(void);
+    /// ArduPilot releases a MockLink of the vehicle type can be started at, newest first
+    Q_INVOKABLE QStringList mockLinkApmFirmwareVersions(int vehicleType) const;
 
     Q_INVOKABLE bool linesIntersect(QPointF xLine1, QPointF yLine1, QPointF xLine2, QPointF yLine2);
 

@@ -861,6 +861,7 @@ QString MockLinkFTP::_generateParamPck(bool withDefaults)
 
     const auto& values = valueMap[compId];
     const auto& types = typeMap[compId];
+    const QMap<QString, QVariant> defaults = _mockLink->_mapParamName2Default.value(compId);
 
     // Sort parameter names alphabetically (matching ArduPilot behavior)
     QStringList paramNames = values.keys();
@@ -945,14 +946,14 @@ QString MockLinkFTP::_generateParamPck(bool withDefaults)
         }
 
         // For ArduPilot, calibration-indicator parameters have a firmware default of 0
-        // (uncalibrated). All other parameters use their current value as the default,
-        // since MockLink params are loaded from a snapshot and we have no separate
-        // defaults file.
+        // (uncalibrated); SITL, which the parameter sets come from, starts calibrated. Other
+        // parameters use the set's default, else their current value.
         // clang-format off
         const bool useZeroDefault = withDefaults &&
                                     (_mockLink->getFirmwareType() == MAV_AUTOPILOT_ARDUPILOTMEGA) &&
                                     MockLink::kAPMCalOffsetParams.contains(name);
         // clang-format on
+        const QVariant defaultValue = useZeroDefault ? QVariant(0) : defaults.value(name, value);
         const bool addDefault = withDefaults;
         const quint8 flags = addDefault ? 0x01 : 0x00;
         const int packedLen = 2 + nameLen + valueSize + (addDefault ? valueSize : 0);
@@ -988,7 +989,7 @@ QString MockLinkFTP::_generateParamPck(bool withDefaults)
             const qint8 v = static_cast<qint8>(value.toInt());
             stream << v;
             if (addDefault) {
-                stream << (useZeroDefault ? qint8(0) : v);
+                stream << static_cast<qint8>(defaultValue.toInt());
             }
             break;
         }
@@ -996,7 +997,7 @@ QString MockLinkFTP::_generateParamPck(bool withDefaults)
             const qint16 v = static_cast<qint16>(value.toInt());
             stream << v;
             if (addDefault) {
-                stream << (useZeroDefault ? qint16(0) : v);
+                stream << static_cast<qint16>(defaultValue.toInt());
             }
             break;
         }
@@ -1004,7 +1005,7 @@ QString MockLinkFTP::_generateParamPck(bool withDefaults)
             const qint32 v = value.toInt();
             stream << v;
             if (addDefault) {
-                stream << (useZeroDefault ? qint32(0) : v);
+                stream << static_cast<qint32>(defaultValue.toInt());
             }
             break;
         }
@@ -1014,11 +1015,10 @@ QString MockLinkFTP::_generateParamPck(bool withDefaults)
             memcpy(&raw, &f, sizeof(raw));
             stream << raw;
             if (addDefault) {
-                if (useZeroDefault) {
-                    stream << qint32(0);
-                } else {
-                    stream << raw;
-                }
+                const float defaultFloat = defaultValue.toFloat();
+                qint32 defaultRaw;
+                memcpy(&defaultRaw, &defaultFloat, sizeof(defaultRaw));
+                stream << defaultRaw;
             }
             break;
         }

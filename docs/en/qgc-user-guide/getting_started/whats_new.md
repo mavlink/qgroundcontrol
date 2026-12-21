@@ -30,7 +30,7 @@ See [Flight Status Badges](../fly_view/fly_view_toolbar.md#flight-status-badges)
 
 ## Minimum Supported Firmware Versions
 
-QGroundControl now supports PX4 1.14, ArduCopter, ArduPlane and ArduRover 4.2, ArduSub 4.1, and newer versions of each.
+QGroundControl now supports PX4 1.14 and ArduPilot 4.5 (ArduCopter, ArduPlane, ArduRover and ArduSub), and newer versions of each.
 A vehicle with older firmware still connects, but a warning that its version is unsupported and untested is shown.
 Workarounds for older versions are removed, so some setup pages and commands may no longer work correctly with them.
 See [Supported Firmware Versions](supported_firmware.md) for details.

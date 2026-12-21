@@ -5,10 +5,10 @@ QGroundControl supports the following firmware versions and newer:
 | Firmware   | Minimum version |
 | ---------- | --------------- |
 | PX4        | 1.14            |
-| ArduCopter | 4.2             |
-| ArduPlane  | 4.2             |
-| ArduRover  | 4.2             |
-| ArduSub    | 4.1             |
+| ArduCopter | 4.5             |
+| ArduPlane  | 4.5             |
+| ArduRover  | 4.5             |
+| ArduSub    | 4.5             |
 
 These versions are fixed for a QGroundControl release. They are only raised in a new release, and the change is listed in [What's New](whats_new.md).
 

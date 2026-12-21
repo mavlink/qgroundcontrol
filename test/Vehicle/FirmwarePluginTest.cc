@@ -45,13 +45,13 @@ void FirmwarePluginTest::_minimumSupportedVersionWarning_data()
     QTest::newRow("px4 below") << MAV_AUTOPILOT_PX4 << MAV_TYPE_QUADROTOR << QVersionNumber(1, 13, 3) << unsupported.arg("1.13.3", "1.14.0");
     QTest::newRow("px4 minimum") << MAV_AUTOPILOT_PX4 << MAV_TYPE_QUADROTOR << QVersionNumber(1, 14, 0) << QString();
     QTest::newRow("px4 unknown") << MAV_AUTOPILOT_PX4 << MAV_TYPE_QUADROTOR << notSet << unknown;
-    QTest::newRow("copter below") << MAV_AUTOPILOT_ARDUPILOTMEGA << MAV_TYPE_QUADROTOR << QVersionNumber(4, 1, 5) << unsupported.arg("4.1.5", "4.2.0");
-    QTest::newRow("copter minimum") << MAV_AUTOPILOT_ARDUPILOTMEGA << MAV_TYPE_QUADROTOR << QVersionNumber(4, 2, 0) << QString();
+    QTest::newRow("copter below") << MAV_AUTOPILOT_ARDUPILOTMEGA << MAV_TYPE_QUADROTOR << QVersionNumber(4, 4, 4) << unsupported.arg("4.4.4", "4.5.0");
+    QTest::newRow("copter minimum") << MAV_AUTOPILOT_ARDUPILOTMEGA << MAV_TYPE_QUADROTOR << QVersionNumber(4, 5, 0) << QString();
     QTest::newRow("copter unknown") << MAV_AUTOPILOT_ARDUPILOTMEGA << MAV_TYPE_QUADROTOR << notSet << unknown;
-    QTest::newRow("plane below") << MAV_AUTOPILOT_ARDUPILOTMEGA << MAV_TYPE_FIXED_WING << QVersionNumber(4, 1, 7) << unsupported.arg("4.1.7", "4.2.0");
-    QTest::newRow("rover below") << MAV_AUTOPILOT_ARDUPILOTMEGA << MAV_TYPE_GROUND_ROVER << QVersionNumber(4, 1, 5) << unsupported.arg("4.1.5", "4.2.0");
-    QTest::newRow("sub below") << MAV_AUTOPILOT_ARDUPILOTMEGA << MAV_TYPE_SUBMARINE << QVersionNumber(4, 0, 3) << unsupported.arg("4.0.3", "4.1.0");
-    QTest::newRow("sub minimum") << MAV_AUTOPILOT_ARDUPILOTMEGA << MAV_TYPE_SUBMARINE << QVersionNumber(4, 1, 0) << QString();
+    QTest::newRow("plane below") << MAV_AUTOPILOT_ARDUPILOTMEGA << MAV_TYPE_FIXED_WING << QVersionNumber(4, 4, 4) << unsupported.arg("4.4.4", "4.5.0");
+    QTest::newRow("rover below") << MAV_AUTOPILOT_ARDUPILOTMEGA << MAV_TYPE_GROUND_ROVER << QVersionNumber(4, 4, 0) << unsupported.arg("4.4.0", "4.5.0");
+    QTest::newRow("sub below") << MAV_AUTOPILOT_ARDUPILOTMEGA << MAV_TYPE_SUBMARINE << QVersionNumber(4, 1, 2) << unsupported.arg("4.1.2", "4.5.0");
+    QTest::newRow("sub minimum") << MAV_AUTOPILOT_ARDUPILOTMEGA << MAV_TYPE_SUBMARINE << QVersionNumber(4, 5, 0) << QString();
     QTest::newRow("generic has no minimum") << MAV_AUTOPILOT_GENERIC << MAV_TYPE_QUADROTOR << notSet << QString();
 }
 

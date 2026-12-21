@@ -74,13 +74,6 @@ ArduPlaneFirmwarePlugin::ArduPlaneFirmwarePlugin(QObject* parent)
     updateAvailableFlightModes(availableFlightModes);
 
     if (!_remapParamNameIntialized) {
-        FirmwarePlugin::remapParamNameMap_t& remapV4_5 = _remapParamName[4][5];
-
-        remapV4_5["AIRSPEED_MIN"] = QStringLiteral("ARSPD_FBW_MIN");
-        remapV4_5["AIRSPEED_MAX"] = QStringLiteral("ARSPD_FBW_MAX");
-        remapV4_5["RTL_ALTITUDE"] = QStringLiteral("ALT_HOLD_RTL");
-        // LAND_SPEED is only used in a Copter component
-
         // ArduPilot 4.7: QuadPlane parameter renames and SI unit conversion
         FirmwarePlugin::remapParamNameMap_t& remapV4_7 = _remapParamName[4][7];
 

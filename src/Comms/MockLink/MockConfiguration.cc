@@ -133,6 +133,7 @@ void MockConfiguration::loadSettings(QSettings& settings, const QString& root)
     setVideoStreamType(settings.value(_videoStreamTypeKey, static_cast<int>(VideoStreamNone)).toInt());
     setCameraThermalStream(settings.value(_cameraThermalStreamKey, static_cast<int>(CameraThermalStreamNone)).toInt());
     setHomeLocation(settings.value(_homeLocationKey, static_cast<int>(HomeLocationPX4SITL)).toInt());
+    setFirmwareVersionString(settings.value(_firmwareVersionKey).toString());
     setGimbalHasRollAxis(settings.value(_gimbalHasRollAxisKey, true).toBool());
     setGimbalHasPitchAxis(settings.value(_gimbalHasPitchAxisKey, true).toBool());
     setGimbalHasYawAxis(settings.value(_gimbalHasYawAxisKey, true).toBool());
@@ -171,6 +172,7 @@ void MockConfiguration::saveSettings(QSettings& settings, const QString& root) c
     settings.setValue(_videoStreamTypeKey, videoStreamType());
     settings.setValue(_cameraThermalStreamKey, cameraThermalStream());
     settings.setValue(_homeLocationKey, homeLocation());
+    settings.setValue(_firmwareVersionKey, firmwareVersionString());
     settings.setValue(_gimbalHasRollAxisKey, gimbalHasRollAxis());
     settings.setValue(_gimbalHasPitchAxisKey, gimbalHasPitchAxis());
     settings.setValue(_gimbalHasYawAxisKey, gimbalHasYawAxis());

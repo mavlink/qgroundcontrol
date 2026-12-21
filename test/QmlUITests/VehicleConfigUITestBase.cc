@@ -96,8 +96,8 @@ void VehicleConfigUITestBase::resetAPMParamsToUncalibrated(Vehicle* vehicle)
     Fact* compassOfs = mgr->getParameter(ParameterManager::defaultComponentId, QStringLiteral("COMPASS_OFS_X"));
     QVERIFY2(compassOfs, "COMPASS_OFS_X fact not found");
 
-    // Sends MAV_CMD_PREFLIGHT_STORAGE param1=2 which MockLink's APM branch zeroes
-    // the compass and accel offset parameters.
+    // Sends MAV_CMD_PREFLIGHT_STORAGE param1=2 which MockLink's APM branch handles by resetting
+    // its parameters to the firmware defaults, with the compass and accel offsets at 0.
     mgr->resetAllParametersToDefaults();
     mgr->refreshAllParameters();
 

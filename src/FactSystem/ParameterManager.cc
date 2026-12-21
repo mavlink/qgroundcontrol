@@ -1588,8 +1588,9 @@ void ParameterManager::_loadOfflineEditingParams()
             continue;
         }
 
+        // A sixth column, the firmware default, is not used offline
         const QStringList paramData = line.split("\t");
-        if (paramData.count() != 5) {
+        if ((paramData.count() != 5) && (paramData.count() != 6)) {
             qCWarning(ParameterManagerLog) << "Skipping malformed offline editing param line" << line;
             continue;
         }

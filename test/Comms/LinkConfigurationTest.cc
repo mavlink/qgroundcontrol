@@ -474,15 +474,18 @@ void LinkConfigurationTest::_testMockConfigurationCopiedAndPersisted()
     QVERIFY(!original.enableADSB());
     original.setHomeLocation(MockConfiguration::HomeLocationArduPilotSITL);
     original.setEnableADSB(true);
+    original.setFirmwareVersion(QVersionNumber(4, 5, 7));
 
     const MockConfiguration copy(&original);
     QCOMPARE(copy.homeLocationEnum(), MockConfiguration::HomeLocationArduPilotSITL);
     QVERIFY(copy.enableADSB());
+    QCOMPARE(copy.firmwareVersion(), QVersionNumber(4, 5, 7));
 
     MockConfiguration dest(QStringLiteral("MockDest"));
     dest.copyFrom(&original);
     QCOMPARE(dest.homeLocationEnum(), MockConfiguration::HomeLocationArduPilotSITL);
     QVERIFY(dest.enableADSB());
+    QCOMPARE(dest.firmwareVersion(), QVersionNumber(4, 5, 7));
 
     TestFixtures::TempDirFixture tmpDir;
     QVERIFY(tmpDir.isValid());
@@ -494,6 +497,12 @@ void LinkConfigurationTest::_testMockConfigurationCopiedAndPersisted()
     loaded.loadSettings(settings, root);
     QCOMPARE(loaded.homeLocationEnum(), MockConfiguration::HomeLocationArduPilotSITL);
     QVERIFY(loaded.enableADSB());
+    QCOMPARE(loaded.firmwareVersion(), QVersionNumber(4, 5, 7));
+
+    MockConfiguration defaultVersion(QStringLiteral("MockDefaultVersion"));
+    defaultVersion.saveSettings(settings, root);
+    loaded.loadSettings(settings, root);
+    QVERIFY(loaded.firmwareVersion().isNull());
 }
 
 void LinkConfigurationTest::_testMockHomeLocationOutOfRangeFallsBackToPX4SITL()

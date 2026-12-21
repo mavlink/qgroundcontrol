@@ -86,6 +86,13 @@ Rectangle {
                 readonly property bool apmSelected: selectedEntry.firmware === MAVLinkEnums.MAV_AUTOPILOT_ARDUPILOTMEGA
             }
             LabelledComboBox {
+                id:                 apmFirmwareVersionCombo
+                label:              qsTr("Firmware Version")
+                Layout.fillWidth:   true
+                visible:            vehicleTypeCombo.apmSelected
+                model:              vehicleTypeCombo.apmSelected ? QGroundControl.mockLinkApmFirmwareVersions(vehicleTypeCombo.selectedEntry.vehicle) : []
+            }
+            LabelledComboBox {
                 id:                 homeLocationCombo
                 label:              qsTr("Home Location")
                 Layout.fillWidth:   true
@@ -118,6 +125,7 @@ Rectangle {
                         name:                   entry.linkName,
                         firmware:               entry.firmware,
                         vehicle:                entry.vehicle,
+                        firmwareVersion:        vehicleTypeCombo.apmSelected ? apmFirmwareVersionCombo.currentText : "",
                         sendStatus:             sendStatusText.checked,
                         enableCamera:           enableCamera.checked,
                         enableGimbal:           enableGimbal.checked,

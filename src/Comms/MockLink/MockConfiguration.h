@@ -40,6 +40,7 @@ class MockConfiguration : public LinkConfiguration
     Q_PROPERTY(int  videoStreamType                  READ videoStreamType                  WRITE setVideoStreamType                  NOTIFY videoStreamTypeChanged)
     Q_PROPERTY(int  cameraThermalStream              READ cameraThermalStream              WRITE setCameraThermalStream              NOTIFY cameraThermalStreamChanged)
     Q_PROPERTY(int  homeLocation                     READ homeLocation                     WRITE setHomeLocation                     NOTIFY homeLocationChanged)
+    Q_PROPERTY(QString firmwareVersion               READ firmwareVersionString            WRITE setFirmwareVersionString            NOTIFY firmwareVersionChanged)
     // clang-format on
 
 public:
@@ -138,9 +139,19 @@ public:
         _boardVendorId = vendorId;
         _boardProductId = productId;
     }
-    /// Firmware version reported in AUTOPILOT_VERSION. Null: the default for the firmware type, 0.0.0: version not known.
+    /// Firmware version reported in AUTOPILOT_VERSION, which also picks an ArduPilot vehicle's parameter set.
+    /// Null: the default for the firmware type, 0.0.0: version not known.
     QVersionNumber firmwareVersion() const { return _firmwareVersion; }
-    void setFirmwareVersion(const QVersionNumber& firmwareVersion) { _firmwareVersion = firmwareVersion; }
+    void setFirmwareVersion(const QVersionNumber& firmwareVersion)
+    {
+        if (firmwareVersion != _firmwareVersion) {
+            _firmwareVersion = firmwareVersion;
+            emit firmwareVersionChanged();
+        }
+    }
+    /// The firmware version as text for QML and settings; empty for the firmware type's default
+    QString firmwareVersionString() const { return _firmwareVersion.toString(); }
+    void setFirmwareVersionString(const QString& firmwareVersion) { setFirmwareVersion(QVersionNumber::fromString(firmwareVersion)); }
     MAV_TYPE vehicleType() const { return _vehicleType; }
     void setVehicleType(MAV_TYPE vehicleType)
     {
@@ -422,6 +433,7 @@ signals:
     void videoStreamTypeChanged();
     void cameraThermalStreamChanged();
     void homeLocationChanged();
+    void firmwareVersionChanged();
 
 private:
     MAV_AUTOPILOT _firmwareType = MAV_AUTOPILOT_PX4;
@@ -499,6 +511,7 @@ private:
     static constexpr const char* _videoStreamTypeKey = "VideoStreamType";
     static constexpr const char* _cameraThermalStreamKey = "CameraThermalStream";
     static constexpr const char* _homeLocationKey = "HomeLocation";
+    static constexpr const char* _firmwareVersionKey = "FirmwareVersion";
 };
 
 Q_DECLARE_OPERATORS_FOR_FLAGS(MockConfiguration::Options)

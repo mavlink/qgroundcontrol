@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <cstring>
+#include <span>
 
 #include <QtCore/QFile>
 #include <QtCore/QJsonArray>
@@ -10,6 +11,7 @@
 #include <QtCore/QLatin1StringView>
 #include <QtCore/QMutexLocker>
 #include <QtCore/QRandomGenerator>
+#include <QtCore/QRegularExpression>
 #include <QtCore/QSet>
 #include <QtCore/QTemporaryFile>
 #include <QtCore/QThread>
@@ -54,6 +56,83 @@ constexpr std::pair<const char*, int32_t> kPX4UnusedParams[] = {
 
 // Use the reserved (deleted RTGS) AUTO sub-mode so QGC has no name for it.
 constexpr uint32_t kUnavailablePX4CustomMode = static_cast<uint32_t>(PX4_CUSTOM_MAIN_MODE_AUTO << 16 | (PX4_CUSTOM_SUB_MODE_AUTO_RESERVED_DO_NOT_USE << 24));
+
+struct MockLinkAPMParamSet
+{
+    int majorVersion;
+    int minorVersion;
+    int patchVersion;
+    const char* fileName;
+};
+
+// Oldest first. Each is an ArduPilot SITL release's parameters, from tools/simulation/generate_ardupilot_mock_params.py.
+// The newest are also the firmware plugins' offline editing parameters.
+// clang-format off
+constexpr MockLinkAPMParamSet kMockLinkCopterParamSets[] = {
+    {4, 5, 7, ":/MockLink/APM/Copter.4.5.params"},
+    {4, 6, 3, ":/MockLink/APM/Copter.4.6.params"},
+    {4, 7, 3, ":/FirmwarePlugin/APM/Copter.OfflineEditing.params"},
+};
+constexpr MockLinkAPMParamSet kMockLinkPlaneParamSets[] = {
+    {4, 5, 7, ":/MockLink/APM/Plane.4.5.params"},
+    {4, 6, 3, ":/MockLink/APM/Plane.4.6.params"},
+    {4, 7, 3, ":/FirmwarePlugin/APM/Plane.OfflineEditing.params"},
+};
+constexpr MockLinkAPMParamSet kMockLinkRoverParamSets[] = {
+    {4, 5, 7, ":/MockLink/APM/Rover.4.5.params"},
+    {4, 6, 3, ":/MockLink/APM/Rover.4.6.params"},
+    {4, 7, 3, ":/FirmwarePlugin/APM/Rover.OfflineEditing.params"},
+};
+constexpr MockLinkAPMParamSet kMockLinkSubParamSets[] = {
+    {4, 5, 7, ":/MockLink/APM/Sub.4.5.params"},
+    {4, 7, 3, ":/FirmwarePlugin/APM/Sub.OfflineEditing.params"},
+};
+// clang-format on
+
+std::span<const MockLinkAPMParamSet> apmParamSets(MAV_TYPE vehicleType)
+{
+    if (vehicleType == MAV_TYPE_FIXED_WING) {
+        return kMockLinkPlaneParamSets;
+    }
+    if (vehicleType == MAV_TYPE_SUBMARINE) {
+        return kMockLinkSubParamSets;
+    }
+    if (vehicleType == MAV_TYPE_GROUND_ROVER) {
+        return kMockLinkRoverParamSets;
+    }
+    return kMockLinkCopterParamSets;
+}
+
+/// ArduPilot parameters a reset to defaults leaves alone: the sensor ids the firmware fills in from the hardware it
+/// detects at boot, and SITL's simulated hardware
+bool apmParamKeptOnReset(const QString& paramName)
+{
+    static const QRegularExpression detectedAtBoot(QStringLiteral("^(SIM_.*|COMPASS_DEV_ID\\d?|COMPASS_PRIO\\d_ID|COMPASS_EXTERNAL|INS_(ACC|GYR)\\d?_ID|BARO\\d_DEVID)$"));
+    return detectedAtBoot.match(paramName).hasMatch();
+}
+
+/// @p value converted to the storage type of @p paramType, or an invalid QVariant for an unknown type
+QVariant typedParamValue(const QVariant& value, MAV_PARAM_TYPE paramType)
+{
+    switch (paramType) {
+    case MAV_PARAM_TYPE_REAL32:
+        return QVariant(value.toFloat());
+    case MAV_PARAM_TYPE_UINT32:
+        return QVariant(value.toUInt());
+    case MAV_PARAM_TYPE_INT32:
+        return QVariant(value.toInt());
+    case MAV_PARAM_TYPE_UINT16:
+        return QVariant(static_cast<quint16>(value.toUInt()));
+    case MAV_PARAM_TYPE_INT16:
+        return QVariant(static_cast<qint16>(value.toInt()));
+    case MAV_PARAM_TYPE_UINT8:
+        return QVariant(static_cast<quint8>(value.toUInt()));
+    case MAV_PARAM_TYPE_INT8:
+        return QVariant(static_cast<qint8>(value.toInt()));
+    default:
+        return QVariant();
+    }
+}
 
 }  // namespace
 
@@ -648,19 +727,38 @@ bool MockLink::_outgoingMavlinkChannelIsSet() const
     return (LinkManager::invalidMavlinkChannel() != _outgoingMavlinkChannel);
 }
 
+QString MockLink::apmParamFile(MAV_TYPE vehicleType, const QVersionNumber& firmwareVersion)
+{
+    const std::span<const MockLinkAPMParamSet> sets = apmParamSets(vehicleType);
+
+    if (firmwareVersion.isNull() || firmwareVersion == QVersionNumber(0, 0, 0)) {
+        return QString::fromLatin1(sets.back().fileName);
+    }
+
+    const QVersionNumber requested(firmwareVersion.majorVersion(), firmwareVersion.minorVersion());
+    const MockLinkAPMParamSet* chosen = &sets.front();
+    for (const MockLinkAPMParamSet& set : sets) {
+        if (QVersionNumber(set.majorVersion, set.minorVersion) <= requested) {
+            chosen = &set;
+        }
+    }
+    return QString::fromLatin1(chosen->fileName);
+}
+
+QStringList MockLink::apmParamSetVersions(MAV_TYPE vehicleType)
+{
+    QStringList versions;
+    for (const MockLinkAPMParamSet& set : apmParamSets(vehicleType)) {
+        versions.prepend(QVersionNumber(set.majorVersion, set.minorVersion, set.patchVersion).toString());
+    }
+    return versions;
+}
+
 void MockLink::_loadParams()
 {
     QFile paramFile;
     if (_firmwareType == MAV_AUTOPILOT_ARDUPILOTMEGA) {
-        if (_vehicleType == MAV_TYPE_FIXED_WING) {
-            paramFile.setFileName(":/FirmwarePlugin/APM/Plane.OfflineEditing.params");
-        } else if (_vehicleType == MAV_TYPE_SUBMARINE) {
-            paramFile.setFileName(":/FirmwarePlugin/APM/Sub.OfflineEditing.params");
-        } else if (_vehicleType == MAV_TYPE_GROUND_ROVER) {
-            paramFile.setFileName(":/FirmwarePlugin/APM/Rover.OfflineEditing.params");
-        } else {
-            paramFile.setFileName(":/FirmwarePlugin/APM/Copter.OfflineEditing.params");
-        }
+        paramFile.setFileName(apmParamFile(_vehicleType, _firmwareVersion));
     } else if (_firmwareType == MAV_AUTOPILOT_GENERIC) {
         paramFile.setFileName(":/MockLink/GenericMockLink.params");
     } else if (_firmwareType == MAV_AUTOPILOT_BETAFLIGHT) {
@@ -674,6 +772,15 @@ void MockLink::_loadParams()
         return;
     }
 
+    const auto toValue = [](const QString& valStr, uint paramType) -> QVariant {
+        const QVariant value = typedParamValue(valStr, static_cast<MAV_PARAM_TYPE>(paramType));
+        if (!value.isValid()) {
+            qCCritical(MockLinkVerboseLog) << "Unknown type" << paramType;
+            return QVariant(valStr.toInt());
+        }
+        return value;
+    };
+
     QTextStream paramStream(&paramFile);
     while (!paramStream.atEnd()) {
         const QString line = paramStream.readLine();
@@ -682,52 +789,28 @@ void MockLink::_loadParams()
             continue;
         }
 
+        // An optional sixth column holds the firmware default
         const QStringList paramData = line.split("\t");
-        if (paramData.size() != 5) {
+        if ((paramData.size() != 5) && (paramData.size() != 6)) {
             qCWarning(MockLinkLog) << "Invalid mock parameter row in" << paramFile.fileName();
             _mapParamName2Value.clear();
             _mapParamName2MavParamType.clear();
+            _mapParamName2Default.clear();
             return;
         }
 
         const int compId = paramData.at(1).toInt();
         const QString paramName = paramData.at(2);
-        const QString valStr = paramData.at(3);
         const uint paramType = paramData.at(4).toUInt();
-
-        QVariant paramValue;
-        switch (paramType) {
-        case MAV_PARAM_TYPE_REAL32:
-            paramValue = QVariant(valStr.toFloat());
-            break;
-        case MAV_PARAM_TYPE_UINT32:
-            paramValue = QVariant(valStr.toUInt());
-            break;
-        case MAV_PARAM_TYPE_INT32:
-            paramValue = QVariant(valStr.toInt());
-            break;
-        case MAV_PARAM_TYPE_UINT16:
-            paramValue = QVariant((quint16) valStr.toUInt());
-            break;
-        case MAV_PARAM_TYPE_INT16:
-            paramValue = QVariant((qint16) valStr.toInt());
-            break;
-        case MAV_PARAM_TYPE_UINT8:
-            paramValue = QVariant((quint8) valStr.toUInt());
-            break;
-        case MAV_PARAM_TYPE_INT8:
-            paramValue = QVariant((qint8) valStr.toUInt());
-            break;
-        default:
-            qCCritical(MockLinkVerboseLog) << "Unknown type" << paramType;
-            paramValue = QVariant(valStr.toInt());
-            break;
-        }
+        const QVariant paramValue = toValue(paramData.at(3), paramType);
 
         qCDebug(MockLinkVerboseLog) << "Loading param" << paramName << paramValue;
 
         _mapParamName2Value[compId][paramName] = paramValue;
         _mapParamName2MavParamType[compId][paramName] = static_cast<MAV_PARAM_TYPE>(paramType);
+        if (paramData.size() == 6) {
+            _mapParamName2Default[compId][paramName] = toValue(paramData.at(5), paramType);
+        }
     }
 
     if (_hasNonDefaultParamComponent()) {
@@ -772,20 +855,22 @@ void MockLink::_loadParams()
 /// For PX4: resets all parameters to the values from Parameter.MetaData.json.
 /// SYS_AUTOSTART is preserved unless setResetSysAutostartOnParamReset has been called.
 ///
-/// For ArduPilot: resets only the calibration-indicator parameters (compass offsets and
-/// accelerometer offsets) to 0.0, which is the ArduPilot firmware default for an
-/// uncalibrated vehicle. This allows QGC to detect that sensor setup is required after
-/// a reset, matching real ArduPilot behavior.
+/// For ArduPilot: resets parameters to the parameter set's defaults, and the calibration-indicator
+/// parameters (compass and accelerometer offsets) to 0.0, the firmware default for an uncalibrated
+/// vehicle. The sets' defaults are SITL's, which include its defaults files: they calibrate the
+/// sensors, and also select an airframe and calibrate the radio, so unlike a real vehicle those
+/// stay configured. The sensor ids are kept, since a vehicle detects its sensors again when it
+/// boots after a reset. QGC then reports that sensor setup is required, as on a real vehicle.
 void MockLink::_resetParamsToDefaults()
 {
     if (_firmwareType == MAV_AUTOPILOT_ARDUPILOTMEGA) {
-        // ArduPilot firmware default for calibration-indicator parameters is 0 (uncalibrated).
-        // Resetting these causes QGC's APMSensorsComponent::setupComplete() to return false,
-        // which is the correct post-reset state on a real vehicle.
         for (auto compIt = _mapParamName2Value.begin(); compIt != _mapParamName2Value.end(); ++compIt) {
+            const QMap<QString, QVariant> defaults = _mapParamName2Default.value(compIt.key());
             for (auto paramIt = compIt.value().begin(); paramIt != compIt.value().end(); ++paramIt) {
                 if (kAPMCalOffsetParams.contains(paramIt.key())) {
                     paramIt.value() = QVariant(0.0f);
+                } else if (!apmParamKeptOnReset(paramIt.key())) {
+                    paramIt.value() = defaults.value(paramIt.key(), paramIt.value());
                 }
             }
         }
@@ -830,32 +915,12 @@ void MockLink::_resetParamsToDefaults()
             if (defaultIt == defaults.constEnd()) {
                 continue;
             }
-            switch (_mapParamName2MavParamType[compId][paramName]) {
-            case MAV_PARAM_TYPE_REAL32:
-                paramIt.value() = QVariant(defaultIt->toFloat());
-                break;
-            case MAV_PARAM_TYPE_UINT32:
-                paramIt.value() = QVariant(defaultIt->toUInt());
-                break;
-            case MAV_PARAM_TYPE_INT32:
-                paramIt.value() = QVariant(defaultIt->toInt());
-                break;
-            case MAV_PARAM_TYPE_UINT16:
-                paramIt.value() = QVariant(static_cast<quint16>(defaultIt->toUInt()));
-                break;
-            case MAV_PARAM_TYPE_INT16:
-                paramIt.value() = QVariant(static_cast<qint16>(defaultIt->toInt()));
-                break;
-            case MAV_PARAM_TYPE_UINT8:
-                paramIt.value() = QVariant(static_cast<quint8>(defaultIt->toUInt()));
-                break;
-            case MAV_PARAM_TYPE_INT8:
-                paramIt.value() = QVariant(static_cast<qint8>(defaultIt->toInt()));
-                break;
-            default:
+            const QVariant value = typedParamValue(*defaultIt, _mapParamName2MavParamType[compId][paramName]);
+            if (!value.isValid()) {
                 qCWarning(MockLinkLog) << "Param reset skipped unhandled type" << _mapParamName2MavParamType[compId][paramName] << paramName;
-                break;
+                continue;
             }
+            paramIt.value() = value;
         }
     }
 }
@@ -865,7 +930,7 @@ void MockLink::_resetParamsToDefaults()
 /// then report "Setup required" until the user walks through the normal configuration steps.
 void MockLink::_applyAPMFreshFlashState()
 {
-    // Compass and accel offsets to 0 (uncalibrated)
+    // Firmware defaults, with the compass and accel offsets at 0 (uncalibrated)
     _resetParamsToDefaults();
 
     auto& paramMap = _mapParamName2Value[MAV_COMP_ID_AUTOPILOT1];

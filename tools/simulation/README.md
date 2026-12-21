@@ -9,6 +9,7 @@ Tools for testing QGroundControl without physical hardware. Run them from the re
 | `mock_vehicle.py` | UI testing, quick checks | `uv run --frozen --project tools python tools/setup/install_python.py simulation` (pymavlink), then activate `tools/.venv` |
 | `run_arducopter_sitl.py` | Full simulation, mission testing | Docker, or an ArduPilot SITL build with `--native` |
 | `fly_plan.py` | Fly a QGC `.plan` in ArduPilot or PX4 SITL and record the track and images | `uv run --frozen --project tools python tools/setup/install_python.py simulation` (pymavlink), then activate `tools/.venv` |
+| `generate_ardupilot_mock_params.py` | MockLink parameter sets from an ArduPilot release | An ArduPilot checkout and its build prerequisites, plus pymavlink |
 | `rc_transmitter.py` | RC transmitter for PX4 SITL: flight modes, switches, RC loss | `uv run --frozen --project tools python tools/setup/install_python.py simulation` (pymavlink), then activate `tools/.venv` |
 | `mock_ntrip_caster.py` | NTRIP/RTK client testing | Python standard library only |
 
@@ -112,6 +113,58 @@ ArduPilot SITL exits when the process that started it does, so the launcher stay
 foreground. Each run starts in a new temporary directory, which holds the log and the vehicle's
 parameters. SITL listens on all interfaces: QGC connects on TCP 5760, and TCP 5762 and 5763 are
 spare MAVLink ports for other tools such as `fly_plan.py`. `--with-latency` needs Docker.
+
+## ArduPilot Parameters for MockLink
+
+`generate_ardupilot_mock_params.py` saves an ArduPilot release's SITL parameters in the format
+MockLink loads. MockLink serves an ArduPilot vehicle the newest set that is no newer than the
+firmware version it reports (`MockLink::apmParamFile()`), so tests can check version-specific
+parameter names against the parameters a real vehicle has.
+
+```bash
+uv run --project tools --group simulation python tools/simulation/generate_ardupilot_mock_params.py \
+    Copter-4.5.7 --ardupilot ~/ardupilot --output src/Comms/MockLink/APM/Copter.4.5.params
+```
+
+The script clones the tag from the local checkout, so fetch the release tags there first
+(`git fetch --tags`). It builds the vehicle's SITL and starts it with the defaults
+`sim_vehicle.py` uses for the vehicle's default frame. Once SITL has run for a few seconds, it
+downloads `@PARAM/param.pck?withdefaults=1` over MAVLink FTP, as QGC does, until two downloads
+in a row have the same parameters.
+
+ArduPilot includes each parameter's default in that file, and the set gets a sixth column with
+it. Releases before 4.3 ignore the option, so the script writes five columns for them, but
+MockLink only has sets for the releases QGC supports, which all have defaults. SITL's defaults
+include its defaults files, which calibrate the sensors, so MockLink still gives the calibration
+offsets a default of 0, as real firmware has.
+
+Old releases need some help to build and run here. The build runs on Python 3.10 in a virtual
+environment uv creates. A `g++` wrapper includes `<cstdint>` in every C++ source and turns
+warnings off, because the SITL board makes some of them errors after any `CXXFLAGS`. SITL starts
+with `SIM_FLOAT_EXCEPT 0`, since some old vehicles built with a newer GCC trap a floating point
+exception soon after a client connects. `--workdir` keeps the clone and build for the next run,
+which skips the clone and rebuilds only what changed. SITL runs as instance 9 (TCP 5850), so a
+SITL already running on the default ports is not disturbed.
+
+| Set | Release |
+| --- | --- |
+| `src/Comms/MockLink/APM/Copter.4.5.params` | `Copter-4.5.7` |
+| `src/Comms/MockLink/APM/Copter.4.6.params` | `Copter-4.6.3` |
+| `src/Comms/MockLink/APM/Plane.4.5.params` | `Plane-4.5.7` |
+| `src/Comms/MockLink/APM/Plane.4.6.params` | `Plane-4.6.3` |
+| `src/Comms/MockLink/APM/Rover.4.5.params` | `Rover-4.5.7` |
+| `src/Comms/MockLink/APM/Rover.4.6.params` | `Rover-4.6.3` |
+| `src/Comms/MockLink/APM/Sub.4.5.params` | `ArduSub-4.5.7` |
+| `src/FirmwarePlugin/APM/Copter.OfflineEditing.params` | `Copter-4.7.3` |
+| `src/FirmwarePlugin/APM/Plane.OfflineEditing.params` | `Plane-4.7.3` |
+| `src/FirmwarePlugin/APM/Rover.OfflineEditing.params` | `Rover-4.7.3` |
+| `src/FirmwarePlugin/APM/Sub.OfflineEditing.params` | `Sub-4.7.3` |
+
+The newest sets are also the offline editing parameters. To add a set, generate it, add it to the
+`mocklink_resources` in `src/Comms/MockLink/CMakeLists.txt` and to the vehicle's table in
+`MockLink.cc` with its release version, and add a row for it to `MockLinkTest`. The MockLink
+screens list each table's releases in their Firmware Version drop-down, and the selected
+release is the version MockLink reports.
 
 ## PX4 SITL (SIH)
 
