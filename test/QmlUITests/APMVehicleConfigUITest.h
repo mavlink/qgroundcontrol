@@ -19,11 +19,13 @@ protected slots:
     void init() override;
 
 private slots:
+    void _testArduCopter_data();
     void _testArduCopter();
     void _testArduPlane();
     void _testArduSub();
     void _testArduRover();
     void _testArduSubMotorSlidersEnabledWhenArmed();
+    void _testArduCopterTuningSliderSetsLinkedGains();
 
 private:
     /// Shared implementation: connect a MockLink via \a factory, navigate to

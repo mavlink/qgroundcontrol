@@ -56,6 +56,8 @@ qt_add_qml_module(
         ConfigRowsPanel.qml
         ConfigSegmentBar.qml
         ConfigSelectableCard.qml
+        ConfigSeverityDot.qml
+        ConfigSeverityLegend.qml
         ESP8266Component.qml
         ESP8266ComponentSummary.qml
         ScriptingComponent.qml

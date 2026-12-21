@@ -1531,11 +1531,6 @@ void ParameterManager::_paramRequestListTimeout()
 
 QString ParameterManager::_remapParamNameToVersion(const QString& paramName) const
 {
-    static const QString noRemapPrefix = QStringLiteral("noremap.");
-    if (paramName.startsWith(noRemapPrefix)) {
-        return paramName.mid(noRemapPrefix.length());
-    }
-
     const int majorVersion = _vehicle->firmwareMajorVersion();
     const int minorVersion = _vehicle->firmwareMinorVersion();
 
