@@ -54,6 +54,8 @@ public:
 
     /// The constellations with observations in the WINDOW before @a nowMs, in GPSConstellation order.
     QList<Observed> observed(qint64 nowMs) const;
+    /// Two successive observations within @a freshness, with the latest still fresh. Split MSM epochs count once.
+    bool repeatedObservations(GPSConstellation system, qint64 nowMs, std::chrono::milliseconds freshness) const;
     /// What the stream lacks at @a nowMs. None while it is younger than WINDOW.
     Problem problem(qint64 nowMs) const;
     /// Whether the stream has GLONASS observations and never sent their code-phase biases (message 1230), without
@@ -71,6 +73,7 @@ private:
     struct Constellation
     {
         std::optional<qint64> observedAtMs;
+        std::optional<qint64> previousAtMs;
         int satellites = 0;
         /// Of its MSM messages: when the latest arrived, its epoch, and the satellites of that epoch's messages.
         std::optional<qint64> msmAtMs;

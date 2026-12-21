@@ -42,6 +42,13 @@ QGCGroupBox {
         text: root.receiver.statusText || root.disconnectedText
     }
 
+    GPSNoteLabel {
+        objectName: "rtkConstellationWarning"
+        visible: text.length > 0
+        warning: true
+        text: root.receiver.constellationWarning
+    }
+
     LabelledLabel {
         objectName: "rtkDetectedReceiver"
         visible: root.receiver.hasReceiver && root.receiver.detectedReceiver.length > 0

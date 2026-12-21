@@ -17,7 +17,9 @@
 #include "GPSReceiver.h"
 #include "GPSReceiverFactGroup.h"
 #include "GPSSettingsBindings.h"
+#include "ManualScheduler.h"
 #include "Qml/Support/GPSPanelFixtures.h"
+#include "RTCM/Support/RTCMTestFrames.h"
 #include "RTKSettings.h"
 #include "Receiver/Support/GPSReceiverTestSupport.h"
 #include "Receiver/Support/ScriptedReceiverWorker.h"
@@ -1312,6 +1314,39 @@ void GPSReceiverSettingsTest::_correctionConstellations()
     QVERIFY(panel.receiver.gps.connectReceiver());
     QCOMPARE(panel.receiver.worker()->capturedConfig().base.correctionConstellations, GPSCorrectionConstellations(GPSCorrectionConstellation::Galileo));
     QVERIFY(!field->isEnabled());
+}
+
+void GPSReceiverSettingsTest::_constellationWarning()
+{
+    using namespace std::chrono_literals;
+    ManualScheduler scheduler;
+    ScriptedGPSReceiver harness(&scheduler);
+    auto config = receiverConfiguration();
+    config.base.correctionConstellations = GPSCorrectionConstellation::Galileo;
+    QVERIFY(connectOverTcp(harness.receiver, config));
+    auto* worker = harness.workers.current();
+    worker->ready();
+    worker->survey({.valid = true});
+    GPSTest::QmlEngine engine;
+    auto status = createReceiverStatus(engine, &harness.receiver);
+    QVERIFY2(status, qPrintable(engine.lastError()));
+    auto* warning = status->findChild<QQuickItem*>(QStringLiteral("rtkConstellationWarning"));
+    QVERIFY(warning && !warning->isVisible());
+    for (uint32_t epoch : {1000U, 2000U}) {
+        QVERIFY(scheduler.advanceBy(1s));
+        for (uint16_t message : {1087, 1097, 1127}) {
+            worker->rtcm(rtcmMsmFrame(message, 2, epoch), scheduler.nowMs());
+        }
+        harness.receiver.tick();
+        QCOMPARE(warning->isVisible(), epoch == 2000);
+    }
+    const QString text = warning->property("text").toString();
+    QVERIFY(warning->property("warning").toBool());
+    QVERIFY(text.contains(QStringLiteral("GLONASS")) && text.contains(QStringLiteral("BeiDou")));
+    QVERIFY(!text.contains(QStringLiteral("Galileo")));
+    QVERIFY(scheduler.advanceBy(5s));
+    harness.receiver.tick();
+    QVERIFY(!warning->isVisible());
 }
 
 void GPSReceiverSettingsTest::_compactCorrectionsToggle()

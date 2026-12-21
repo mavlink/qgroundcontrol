@@ -247,6 +247,26 @@ std::optional<double> GPSReceiverSession::rtcmOffsetMeters() const
     return _stationOffsetMeters;
 }
 
+QStringList GPSReceiverSession::unexpectedConstellations() const
+{
+    if (!_lastFrameMs || family() == GPSType::automatic || _connection.config.base.correctionConstellations == GPS_ALL_CORRECTION_CONSTELLATIONS) {
+        return {};
+    }
+    const auto disabled = gpsReceiverCapabilities(family()).correctionConstellations & ~_connection.config.base.correctionConstellations;
+    const auto now = _scheduler->nowMs();
+    QStringList names;
+    const auto check = [&](GPSCorrectionConstellation setting, GPSConstellation system) {
+        if (disabled.testFlag(setting) && _rtcmOutput.repeatedObservations(system, now, GPSCorrectionSelector::FRESHNESS_TIMEOUT)) {
+            names.append(GPSCorrectionManager::constellationName(system));
+        }
+    };
+    check(GPSCorrectionConstellation::GLONASS, GPSConstellation::GLONASS);
+    check(GPSCorrectionConstellation::Galileo, GPSConstellation::Galileo);
+    check(GPSCorrectionConstellation::BeiDou, GPSConstellation::BeiDou);
+    check(GPSCorrectionConstellation::QZSS, GPSConstellation::QZSS);
+    return names;
+}
+
 void GPSReceiverSession::_forwardCorrection(const QByteArray& data, qint64 receivedAtMs)
 {
     if (_correction) {
@@ -254,7 +274,7 @@ void GPSReceiverSession::_forwardCorrection(const QByteArray& data, qint64 recei
     }
     // Inspect this session's output even when the user routes another source to the vehicles.
     const auto* fixed = std::get_if<GPSBaseStationConfig::Fixed>(&_connection.config.base.mode);
-    if (_retired || !fixed || receivedAtMs < _lastFrameMs) {
+    if (_retired || receivedAtMs < _lastFrameMs || (!fixed && _connection.config.base.correctionConstellations == GPS_ALL_CORRECTION_CONSTELLATIONS)) {
         return;
     }
     using namespace std::chrono;
@@ -270,7 +290,7 @@ void GPSReceiverSession::_forwardCorrection(const QByteArray& data, qint64 recei
     _lastFrameMs = receivedAtMs;
     _rtcmOutput.record(data, receivedAtMs);
     const auto& station = _rtcmOutput.station();
-    if (station == previous && _rtcmOutput.positionAtMs() == previousAtMs) {
+    if (!fixed || (station == previous && _rtcmOutput.positionAtMs() == previousAtMs)) {
         return;
     }
     if (station) {

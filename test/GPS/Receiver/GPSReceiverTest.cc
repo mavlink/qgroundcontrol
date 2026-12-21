@@ -736,6 +736,64 @@ void GPSReceiverTest::_fixedBaseOutputExpiry()
     QVERIFY(receiver.statusText().contains(QStringLiteral("matches")));
 }
 
+void GPSReceiverTest::_unexpectedConstellations_data()
+{
+    QTest::addColumn<GPSType>("family");
+    QTest::addColumn<int>("message");
+    QTest::addColumn<QString>("expected");
+    QTest::newRow("glonass") << GPSType::ublox << 1087 << QStringLiteral("GLONASS");
+    QTest::newRow("galileo") << GPSType::unicore << 1094 << QStringLiteral("Galileo");
+    QTest::newRow("beidou") << GPSType::ublox << 1124 << QStringLiteral("BeiDou");
+    QTest::newRow("qzss") << GPSType::trimble << 1114 << QStringLiteral("QZSS");
+    QTest::newRow("no-qzss-control") << GPSType::ublox << 1114 << QString();
+    QTest::newRow("standard-output") << GPSType::septentrio << 1087 << QString();
+    QTest::newRow("always-gps") << GPSType::ublox << 1074 << QString();
+}
+
+void GPSReceiverTest::_unexpectedConstellations()
+{
+    QFETCH(GPSType, family);
+    QFETCH(int, message);
+    QFETCH(QString, expected);
+    ManualScheduler scheduler;
+    ScriptedGPSReceiver harness(&scheduler);
+    auto& receiver = harness.receiver;
+    auto config = receiverConfiguration(GPS_AUTOMATIC_MANUFACTURER);
+    config.base.mode = GPSBaseStationConfig::Fixed{.position = kSurveyedPosition};
+    config.base.correctionConstellations = {};
+    QVERIFY(connectOverTcp(receiver, config));
+    auto* worker = harness.workers.current();
+    worker->detected(family);
+    worker->ready();
+    worker->survey({.valid = true});
+    const auto observations = [&](uint32_t epoch) { worker->rtcm(rtcmMsmFrame(message, 3, epoch), scheduler.nowMs()); };
+    observations(1000);
+    QVERIFY(receiver.constellationWarning().isEmpty());
+    QVERIFY(scheduler.advanceBy(1s));
+    observations(2000);
+    receiver.tick();
+    QCOMPARE(receiver.constellationWarning().isEmpty(), expected.isEmpty());
+    QVERIFY(receiver.constellationWarning().contains(expected));
+    QVERIFY(!receiver.fixedBaseMismatch());
+    QVERIFY(receiver.errorMessage().isEmpty());
+    const QString warning = receiver.constellationWarning();
+    config.base.correctionConstellations = GPS_ALL_CORRECTION_CONSTELLATIONS;
+    useTcp(config);
+    receiver.setConfiguration(config);
+    QCOMPARE(receiver.constellationWarning(), warning);
+    receiver.disconnectReceiver();
+    QVERIFY(receiver.constellationWarning().isEmpty());
+    QVERIFY(connectOverTcp(receiver, config));
+    worker = harness.workers.current();
+    worker->detected(family);
+    worker->ready();
+    worker->survey({.valid = true});
+    observations(3000);
+    QVERIFY(scheduler.advanceBy(1s));
+    observations(4000);
+    QVERIFY(receiver.constellationWarning().isEmpty());
+}
+
 void GPSReceiverTest::_fixedBaseDistance_data()
 {
     using Result = GPSFixedBaseCheck::Result;

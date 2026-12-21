@@ -240,7 +240,8 @@ GPSReceiver::ReceiverState GPSReceiver::_receiverState() const
             .presentation = activePresentation(),
             .role = activeRole(),
             .forwardingCorrections = forwardingCorrections(),
-            .fixedBaseMismatch = fixedBaseMismatch()};
+            .fixedBaseMismatch = fixedBaseMismatch(),
+            .constellationWarning = constellationWarning()};
 }
 
 void GPSReceiver::_emitChanges()
@@ -909,6 +910,16 @@ bool GPSReceiver::fixedBaseMismatch() const
     }
     const auto check = _session->fixedCheck();
     return (check && check->result == GPSFixedBaseCheck::Result::Implausible) || GPSReceiverMessages::rtcmPositionMismatch(_session->rtcmOffsetMeters());
+}
+
+QString GPSReceiver::constellationWarning() const
+{
+    if (!_session || !_facts->telemetryAvailable() || _session->role() != RTKSettings::ConfiguredBase) {
+        return {};
+    }
+    const auto names = _session->unexpectedConstellations();
+    //: %1 lists the satellite constellations disabled in the base's RTCM output settings.
+    return names.isEmpty() ? QString() : tr("The base is still sending observations for %1 despite the correction settings.").arg(names.join(QStringLiteral(", ")));
 }
 
 QString GPSReceiver::statusText() const

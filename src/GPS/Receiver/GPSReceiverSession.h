@@ -7,6 +7,7 @@
 #include <QtCore/QObject>
 #include <QtCore/QPointer>
 #include <QtCore/QString>
+#include <QtCore/QStringList>
 
 #include "GPSObservation.h"
 #include "GPSReceiverConfig.h"
@@ -108,6 +109,8 @@ public:
 
     /// Separation of the active fixed antenna position and the receiver's own recent RTCM 1005/1006 report.
     std::optional<double> rtcmOffsetMeters() const;
+    /// Disabled observation systems still sent by this base, independent of the vehicle correction source.
+    QStringList unexpectedConstellations() const;
 
     /// BaseModeDefinition::Mode of a configured base, or -1 for a passive receiver.
     int baseMode() const { return _base.mode ? static_cast<int>(*_base.mode) : -1; }

@@ -173,6 +173,10 @@ void RTCMStreamContent::record(QByteArrayView frame, qint64 receivedAtMs)
     if (constellation.observedAtMs && receivedAtMs < *constellation.observedAtMs) {
         return;
     }
+    const bool sameEpoch = header && _within(constellation.msmAtMs, receivedAtMs) && constellation.epochTime == header->epochTime;
+    if (!sameEpoch && (header || receivedAtMs != constellation.observedAtMs)) {
+        constellation.previousAtMs = constellation.observedAtMs;
+    }
     constellation.observedAtMs = receivedAtMs;
     if (!header) {
         // Prefer the combined MSM epoch when both formats arrive together.
@@ -182,7 +186,6 @@ void RTCMStreamContent::record(QByteArrayView frame, qint64 receivedAtMs)
         return;
     }
     // Combine the signal cells of split messages from the same observation epoch.
-    const bool sameEpoch = _within(constellation.msmAtMs, receivedAtMs) && constellation.epochTime == header->epochTime;
     constellation.satelliteMask = header->observedMask | (sameEpoch ? constellation.satelliteMask : 0);
     constellation.satellites = std::popcount(constellation.satelliteMask);
     constellation.epochTime = header->epochTime;
@@ -217,6 +220,17 @@ QList<RTCMStreamContent::Observed> RTCMStreamContent::observed(qint64 nowMs) con
         observed.append({static_cast<GPSConstellation>(index), constellation.satellites});
     }
     return observed;
+}
+
+bool RTCMStreamContent::repeatedObservations(GPSConstellation system, qint64 nowMs, std::chrono::milliseconds freshness) const
+{
+    const auto index = static_cast<size_t>(system);
+    if (index >= _constellations.size()) {
+        return false;
+    }
+    const auto& value = _constellations[index];
+    return value.previousAtMs && value.observedAtMs && nowMs >= *value.observedAtMs && nowMs - *value.observedAtMs < freshness.count() &&
+        *value.observedAtMs - *value.previousAtMs < freshness.count();
 }
 
 RTCMStreamContent::Problem RTCMStreamContent::problem(qint64 nowMs) const
