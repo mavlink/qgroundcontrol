@@ -44,9 +44,8 @@ private slots:
     void _testImportLeavesOutTerrainOfUnknownVersion();
     void _testMergeThatOnlyLeavesOutTerrainIsNotAnError();
     void _testMergeOfAFileWithNoTilesNamesTheElevationSetItLeavesOut();
-    void _testReplaceImportThatCannotDropUnknownTerrainLeavesNoTiles();
-    void _testReplaceImportThatCannotBeResetIsDiscarded();
-    void _testReplaceImportThatCannotRestoreItsVersionsIsDiscarded();
+    void _testFailedReplaceImportKeepsTheCache_data();
+    void _testFailedReplaceImportKeepsTheCache();
     void _testImportSetsMergeDeduplicatesName();
     void _testGetTileDownloadListBatch();
     void _testSaveTileLinksToDifferentSet();

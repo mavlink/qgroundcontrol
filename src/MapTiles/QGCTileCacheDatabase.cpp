@@ -6,6 +6,7 @@
 #include <QtCore/QDateTime>
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
+#include <QtCore/QScopeGuard>
 #include <QtCore/QSettings>
 #include <QtCore/QUuid>
 #include <QtSql/QSqlDatabase>
@@ -983,68 +984,102 @@ SetTotalsResult QGCTileCacheDatabase::computeSetTotals(quint64 setID, bool isDef
     return result;
 }
 
+void QGCTileCacheDatabase::_removeDatabaseFiles(const QString& path)
+{
+    for (const char* const suffix : {"", "-wal", "-shm"}) {
+        (void) QFile::remove(path + QLatin1String(suffix));
+    }
+}
+
+bool QGCTileCacheDatabase::_canReplaceCache(const QString& path)
+{
+    const QGCSqlHelper::ScopedConnection file(path, /*readOnly=*/true, QStringLiteral("QGeoTileImportSession"));
+    if (!file.isValid()) {
+        return false;
+    }
+    QSqlDatabase db = file.database();
+    QSqlQuery query(db);
+    return (QGCSqlHelper::userVersion(db) == kSchemaVersion) && query.prepare(QStringLiteral("SELECT 1 FROM Tiles, TileSets, SetTiles"));
+}
+
 DatabaseResult QGCTileCacheDatabase::importSetsReplace(const QString& path, ProgressCallback progressCb)
 {
     DatabaseResult result;
-    if (QFileInfo(path).canonicalFilePath() == QFileInfo(_databasePath).canonicalFilePath()) {
-        result.errorString = "Import path must differ from the active database";
-        return result;
-    }
-    const QHash<int, QString> ownDataVersions = _recordedDataVersions(_database());
-    _defaultSet = kInvalidTileSet;
-    disconnectDB();
     const QString backupPath = _databasePath + QStringLiteral(".bak");
-    (void) QFile::remove(backupPath);
-    const bool hasBackup = QFile::rename(_databasePath, backupPath);
-    if (!hasBackup) {
-        (void) QFile::remove(_databasePath);
-    }
-    if (!QFile::copy(path, _databasePath)) {
-        if (hasBackup) {
-            (void) QFile::rename(backupPath, _databasePath);
+    const QString copyPath = _databasePath + QStringLiteral(".import");
+    const QString importPath = QFileInfo(path).canonicalFilePath();
+    for (const QString& ownPath : {_databasePath, backupPath, copyPath}) {
+        if (!importPath.isEmpty() && (importPath == QFileInfo(ownPath).canonicalFilePath())) {
+            result.errorString = "Import path must differ from the active database";
+            return result;
         }
+    }
+    // Copied next to the cache first: an unreadable file or a full disk then leaves the cache untouched
+    _removeDatabaseFiles(copyPath);
+    const auto removeCopy = qScopeGuard([&copyPath] { _removeDatabaseFiles(copyPath); });
+    if (!QFile::copy(path, copyPath)) {
         result.errorString = "Failed to copy import database";
-        _valid = false;
-        _failed = true;
         return result;
     }
-    (void) QFile::remove(backupPath);
+    // The copy has the permissions of the file, which can be read-only
+    (void) QFile::setPermissions(copyPath, QFile::permissions(copyPath) | QFile::ReadOwner | QFile::WriteOwner);
+    // init() would discard the tiles of a file of another schema version, and make an empty cache of any other database.
+    // The copy is checked, because opening a database can leave a write-ahead log next to it.
+    if (!_canReplaceCache(copyPath)) {
+        result.errorString = "The file is not a tile cache that this version of QGroundControl can read";
+        return result;
+    }
     if (progressCb) {
         progressCb(25);
     }
-    init();
-    if (!_valid) {
-        result.errorString = QStringLiteral("Failed to initialize tile cache database after import");
+
+    const QHash<int, QString> ownDataVersions = _recordedDataVersions(_database());
+    _defaultSet = kInvalidTileSet;
+    disconnectDB();
+    _removeDatabaseFiles(backupPath);
+    const bool hasBackup = QFile::rename(_databasePath, backupPath);
+    const bool cacheMovedAway = hasBackup || !QFile::exists(_databasePath);
+    if (!cacheMovedAway) {
+        result.errorString = "Failed to back up the tile cache database";
+    } else if (!QFile::rename(copyPath, _databasePath)) {
+        result.errorString = "Failed to copy import database";
+    } else if (!init()) {
+        result.errorString = "Failed to initialize tile cache database after import";
+    } else if (!connectDB()) {
+        result.errorString = "Failed to connect to tile cache database after import";
     } else {
         if (progressCb) {
             progressCb(50);
         }
-        connectDB();
-        if (!_valid) {
-            result.errorString = QStringLiteral("Failed to connect to tile cache database after import");
-        } else if (QStringList setsLeftOut; const std::optional<quint64> tilesDeleted = _deleteImportedTilesOfOtherDataVersions(ownDataVersions, &setsLeftOut)) {
+        const std::optional<quint64> tilesDeleted = _deleteImportedTilesOfOtherDataVersions(ownDataVersions, &result.setsLeftOut);
+        if (tilesDeleted) {
             result.tilesLeftOut = *tilesDeleted;
-            result.setsLeftOut = setsLeftOut;
         } else {
-            // Left in place, terrain of unknown version would pass for current at the next
-            // version check: better no tiles at all
-            result.errorString = QStringLiteral("Failed to remove imported tiles of unknown data version");
-            // The reset keeps the versions the import recorded, which are not this cache's
-            if (!resetDatabase() || !_restoreDataVersions(ownDataVersions)) {
-                // Whatever kept the tiles from being deleted keeps the tables too, or the emptied
-                // cache records versions that terrain saved from here on is not of: without the
-                // file, the next start begins an empty cache
-                _valid = false;
-                _failed = true;
-                disconnectDB();
-                (void) QFile::remove(_databasePath);
-            }
+            // Left in place, terrain of unknown version would pass for current at the next version check
+            result.errorString = "Failed to remove imported tiles of unknown data version";
+            result.setsLeftOut.clear();
+        }
+    }
+
+    result.success = result.errorString.isEmpty();
+    if (result.success) {
+        _removeDatabaseFiles(backupPath);
+    } else {
+        _defaultSet = kInvalidTileSet;
+        disconnectDB();
+        if (cacheMovedAway) {
+            _removeDatabaseFiles(_databasePath);
+        }
+        if (hasBackup && !QFile::rename(backupPath, _databasePath)) {
+            qCWarning(QGCTileCacheDatabaseLog) << "Failed to restore the tile cache from" << backupPath;
+        }
+        if (init()) {
+            (void) connectDB();
         }
     }
     if (progressCb) {
         progressCb(100);
     }
-    result.success = _valid && result.errorString.isEmpty();
     return result;
 }
 
@@ -1575,26 +1610,6 @@ std::optional<quint64> QGCTileCacheDatabase::_deleteImportedTilesOfOtherDataVers
         }
     }
     return tilesDeleted;
-}
-
-bool QGCTileCacheDatabase::_restoreDataVersions(const QHash<int, QString>& versions)
-{
-    QGCSqlHelper::Transaction txn(_database());
-    QSqlQuery query(_database());
-    bool restored = txn.ok() && query.exec(QStringLiteral("DELETE FROM DataVersions"));
-    for (auto it = versions.cbegin(); restored && (it != versions.cend()); ++it) {
-        restored = query.prepare(QStringLiteral("INSERT INTO DataVersions(provider, version) VALUES(?, ?)"));
-        if (restored) {
-            query.addBindValue(UrlFactory::providerTypeFromCacheId(it.key()));
-            query.addBindValue(it.value());
-            restored = query.exec();
-        }
-    }
-    restored = restored && txn.commit();
-    if (!restored) {
-        qCWarning(QGCTileCacheDatabaseLog) << "Failed to restore the data versions:" << query.lastError().text();
-    }
-    return restored;
 }
 
 std::optional<quint64> QGCTileCacheDatabase::_deleteTilesAndTheirTileSets(int cacheId, QList<DeletedTileSet>* deletedSets)

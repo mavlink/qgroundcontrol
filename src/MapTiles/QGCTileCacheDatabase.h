@@ -72,6 +72,7 @@ public:
     SetTotalsResult computeSetTotals(quint64 setID, bool isDefault, quint32 totalTileCount, const QString& type);
 
     // Import/Export
+    /// The cache is replaced as a whole or, if anything fails, stays as it was
     DatabaseResult importSetsReplace(const QString& path, ProgressCallback progressCb);
     DatabaseResult importSetsMerge(const QString& path, ProgressCallback progressCb);
     DatabaseResult exportSets(const QList<TileSetRecord>& sets, const QString& path, ProgressCallback progressCb);
@@ -85,6 +86,10 @@ private:
     bool _ensureConnected() const;
     QSqlDatabase _database() const;
     bool _checkSchemaVersion();
+    /// Whether the file is a tile cache of the current schema version
+    static bool _canReplaceCache(const QString& path);
+    /// Deletes a database along with its write-ahead log, which SQLite would apply to the next file of that name
+    static void _removeDatabaseFiles(const QString& path);
     bool _createDB(QSqlDatabase db, bool createDefault = true);
     /// Nothing can use the cached tiles of a provider that was removed, and nothing else would
     /// ever delete those that are in no user tile set. Its offline tile sets go with them: they
@@ -104,9 +109,6 @@ private:
     /// @param setsLeftOut if set, receives the names of the deleted tile sets
     /// @return how many tiles were deleted, nullopt if deleting failed
     std::optional<quint64> _deleteImportedTilesOfOtherDataVersions(const QHash<int, QString>& ownVersions, QStringList* setsLeftOut = nullptr);
-    /// Records @a versions, by cache id, in place of the data versions the cache records.
-    /// @return false if the cache may record other versions than those
-    [[nodiscard]] bool _restoreDataVersions(const QHash<int, QString>& versions);
     /// Deletes the cached tiles of a provider and the provider's offline tile sets: nothing
     /// downloads the tiles again, and a set left without them would look complete.
     /// The caller provides the transaction.
