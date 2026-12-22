@@ -62,7 +62,7 @@ tools/
 ├── setup/                   # Environment setup scripts
 ├── simulation/              # Vehicle simulators
 ├── terrain/                 # Terrain tile generation package (see terrain_tiles.py)
-├── tests/                   # pytest suite for tools/ (CI script and contract tests in tests/ci/)
+├── tests/                   # pytest suite, in folders that mirror tools/ (plus ci/contracts/ and deploy/)
 └── translations/            # Translation tools (lupdate, JSON extraction, pseudo-localization)
 ```
 

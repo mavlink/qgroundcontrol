@@ -112,6 +112,6 @@ and what it would not cover.
   `just update-gstreamer <version>` writes a GStreamer version and checksums.
 
 Ubuntu base images take digest updates only, because each variant is named for its release; a
-base-image bump also updates the build args in `tools/tests/ci/test_plan_docker_builds.py`.
+base-image bump also updates the build args in `tools/tests/ci/planning/test_plan_docker_builds.py`.
 `test_build_tools_contract.py::test_schema_requires_the_pins_and_renovate_tracks_them` keeps the
 tracked `build-config.json` set in sync.

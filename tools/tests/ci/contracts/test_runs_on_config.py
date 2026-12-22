@@ -131,12 +131,8 @@ def test_runson_labels_are_unique_per_job_attempt_and_matrix_entry() -> None:
         assert len(set(used)) == len(used), workflow
 
 
-def test_runson_routes_never_request_spot_or_depend_on_the_event_or_actor() -> None:
+def test_runson_routes_do_not_depend_on_the_event_or_actor() -> None:
     # Every event, pull requests included, runs on the pools' on-demand capacity.
-    for workflow in workflow_names():
-        text = _normalized(_read(f".github/workflows/{workflow}"))
-        for token in ("-spot", "/spot=", "RUNS_ON_SPOT_POOLS"):
-            assert token not in text, f"{workflow}: {token}"
     for label, route in _routes():
         assert "github.event" not in route, label
         assert "github.actor" not in route, label

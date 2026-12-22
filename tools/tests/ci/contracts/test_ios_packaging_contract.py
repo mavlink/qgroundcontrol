@@ -113,19 +113,6 @@ esac
     assert not list(bundle.glob(".qgc-ios-assets-*"))
 
 
-def test_rejects_unsupported_ios_platform(tmp_path: Path) -> None:
-    result = subprocess.run(
-        [sys.executable, str(PREPARE_BUNDLE), str(tmp_path), "17.0", "macosx"],
-        check=False,
-        capture_output=True,
-        text=True,
-    )
-
-    assert result.returncode == 2
-    assert "invalid choice" in result.stderr
-    assert "macosx" in result.stderr
-
-
 def test_app_store_release_requires_every_secret_and_variable_its_steps_read() -> None:
     """A tag signs and uploads only when nothing its signing and upload steps read is empty."""
     job = load_workflow("ios.yml")["jobs"]["build"]

@@ -80,7 +80,7 @@ enforces the lists.
 - Posts bug-class findings (errors, `bugprone-*`, `clang-analyzer-*`) on lines the PR adds, as one
   `COMMENT` review. A finding is never repeated, even after its line moves.
 - At most 10 comments per PR over all reviews
-  (`tools/tests/ci/test_analysis_review.py::test_a_pull_request_gets_ten_finding_comments_over_all_its_reviews`);
+  (`tools/tests/ci/reporting/test_analysis_review.py::test_a_pull_request_gets_ten_finding_comments_over_all_its_reviews`);
   errors are posted past that, at most 25 per review.
 - Other warnings (`performance-*`, Clazy) appear only in the comment.
 - Files the merge with the base branch changed are skipped, since line numbers can differ.

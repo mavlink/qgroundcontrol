@@ -33,7 +33,7 @@
       "managerFilePatterns": [
         "/^deploy/docker/variants\\.json$/",
         "/^deploy/docker/docker-compose\\.yml$/",
-        "/^tools/tests/ci/test_plan_docker_builds\\.py$/"
+        "/^tools/tests/ci/planning/test_plan_docker_builds\\.py$/"
       ],
       "matchStrings": [
         "BASE_REF(?:\"?: \"|=)(?<depName>[^:\"]+):(?<currentValue>[^@\"]+)@(?<currentDigest>sha256:[a-f0-9]{64})\""
