@@ -176,9 +176,6 @@ endfunction()
 #   LABELS label...     - Test labels for filtering (Unit, Integration, Slow, etc.)
 #   TIMEOUT seconds     - Override default timeout
 #   RESOURCE_LOCK res.. - Resources that prevent parallel execution
-#   SERIAL              - Run this test alone (CTest RUN_SERIAL) in sanitizer and coverage builds, whose CPU
-#                         starvation delays these timing-sensitive tests past their timeouts; elsewhere it
-#                         reserves two CTest processors instead
 #   SHARDS count        - Split the test functions across count CTest entries
 #                         (<test_name>.1 .. <test_name>.<count>) that can run in parallel
 #
@@ -191,11 +188,11 @@ endfunction()
 #   NoSanitizer - Tests incompatible with ASan/UBSan (excluded from sanitizer CI)
 #
 # Example:
-#   add_qgc_test(ParameterManagerTest LABELS Integration Vehicle SERIAL)
+#   add_qgc_test(ParameterManagerTest LABELS Integration Vehicle SHARDS 3)
 function(add_qgc_test test_name)
     # Argument validation and per-shard registration keep this public entry point long.
     # cmake-lint: disable=R0912,R0915
-    cmake_parse_arguments(PARSE_ARGV 1 ARG "SERIAL" "TIMEOUT;SHARDS" "LABELS;RESOURCE_LOCK;SKIP_REGEX;ENV_MODIFICATION")
+    cmake_parse_arguments(PARSE_ARGV 1 ARG "" "TIMEOUT;SHARDS" "LABELS;RESOURCE_LOCK;SKIP_REGEX;ENV_MODIFICATION")
 
     if(NOT test_name)
         message(FATAL_ERROR "add_qgc_test: test name is required")
@@ -208,9 +205,6 @@ function(add_qgc_test test_name)
     endif()
     if(ARG_UNPARSED_ARGUMENTS)
         message(FATAL_ERROR "add_qgc_test(${test_name}): unknown arguments: ${ARG_UNPARSED_ARGUMENTS}")
-    endif()
-    if(ARG_SERIAL AND ARG_RESOURCE_LOCK)
-        message(FATAL_ERROR "add_qgc_test(${test_name}): SERIAL and RESOURCE_LOCK are mutually exclusive")
     endif()
     if(DEFINED ARG_TIMEOUT AND NOT ARG_TIMEOUT MATCHES "^[0-9]+$")
         message(FATAL_ERROR "add_qgc_test(${test_name}): TIMEOUT must be a non-negative integer")
@@ -300,18 +294,7 @@ function(add_qgc_test test_name)
         endif()
 
         # Resource locking for tests that can't run in parallel
-        if(ARG_SERIAL)
-            if(QGC_ENABLE_ASAN
-               OR QGC_ENABLE_UBSAN
-               OR QGC_ENABLE_TSAN
-               OR QGC_ENABLE_MSAN
-               OR QGC_ENABLE_COVERAGE
-            )
-                set_tests_properties(${_ctest_name} PROPERTIES RUN_SERIAL TRUE)
-            else()
-                set_tests_properties(${_ctest_name} PROPERTIES PROCESSORS 2)
-            endif()
-        elseif(ARG_RESOURCE_LOCK)
+        if(ARG_RESOURCE_LOCK)
             set_tests_properties(${_ctest_name} PROPERTIES RESOURCE_LOCK "${ARG_RESOURCE_LOCK}")
         endif()
     endforeach()
