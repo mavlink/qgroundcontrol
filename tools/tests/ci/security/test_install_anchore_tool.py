@@ -142,6 +142,22 @@ def test_incomplete_cache_is_repaired_and_cli_exports_exact_version(
     assert digests == [SYFT.sha256["linux-x86_64"]]
 
 
+def test_grype_brings_its_database_and_retries_the_download(tmp_path, monkeypatch):
+    commands = []
+
+    def run(command, **kwargs):
+        commands.append(command)
+        if len(commands) == 1:
+            raise subprocess.CalledProcessError(1, command, stderr="connection reset by peer")
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr(installer, "install", lambda tool, pin, cache: cache / tool)
+    monkeypatch.setattr("common.proc.time.sleep", lambda seconds: None)
+    monkeypatch.setattr("common.proc.subprocess.run", run)
+    assert installer.main(["grype", "--tool-cache", str(tmp_path)]) == 0
+    assert commands == [[str(tmp_path / "grype"), "db", "update"]] * 2
+
+
 @pytest.mark.parametrize(
     ("load", "syft_steps", "grype_steps"),
     [

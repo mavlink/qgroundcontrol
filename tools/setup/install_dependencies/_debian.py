@@ -66,7 +66,7 @@ def install_debian(dry_run: bool = False, category: str | None = None) -> bool:
     # The full set includes universe packages; categories need only main.
     if not category and not enable_universe(dry_run):
         return False
-    if not _c.run_command(_c.get_apt_update_command(), dry_run, sudo=True):
+    if not _c.run_apt_update_with_retry(dry_run, sudo=True):
         return False
 
     packages = drop_unavailable_optional(packages, dry_run)

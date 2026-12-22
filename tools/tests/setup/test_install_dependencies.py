@@ -85,6 +85,20 @@ def test_install_debian_android_installs_core_and_jdk_with_build_tools() -> None
     build_tools.assert_called_once_with(False)
 
 
+@pytest.mark.parametrize(("results", "installs"), [([False, True], True), ([False, False], False)])
+def test_install_debian_waits_out_a_mirror_mid_sync(results: list[bool], installs: bool) -> None:
+    with (
+        patch.object(_debian._c, "run_command", side_effect=results) as run_command,
+        patch.object(_debian._c.time, "sleep") as sleep,
+        patch.object(_debian._c, "run_apt_install_with_retry", return_value=True) as apt,
+        patch.object(_debian._c, "install_build_tools", return_value=True),
+    ):
+        assert _debian.install_debian(category="android") is installs
+    assert [call.args[0] for call in run_command.call_args_list] == [get_apt_update_command()] * 2
+    sleep.assert_called_once_with(60)
+    assert apt.called is installs
+
+
 def test_install_debian_enables_universe_then_updates_once_and_cleans() -> None:
     events: list[object] = []
     with (

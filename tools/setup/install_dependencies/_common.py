@@ -12,6 +12,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 from common.build_config import get_build_config_value  # re-exported for submodules
@@ -97,6 +98,18 @@ def get_apt_update_command() -> list[str]:
         "-y",
         "-qq",
     ]
+
+
+def run_apt_update_with_retry(dry_run: bool = False, sudo: bool = False) -> bool:
+    """Refresh the package lists, trying again a minute after a failure.
+
+    apt's own Acquire::Retries re-reads a mirror that is mid-sync at once and gets the same mismatch.
+    """
+    if run_command(get_apt_update_command(), dry_run, sudo=sudo):
+        return True
+    print("  apt update failed; retrying in 60s")
+    time.sleep(60)
+    return run_command(get_apt_update_command(), dry_run, sudo=sudo)
 
 
 def _install_with_retry(
@@ -366,6 +379,7 @@ __all__ = [
     "log_info",
     "log_warn",
     "run_apt_install_with_retry",
+    "run_apt_update_with_retry",
     "run_captured",
     "run_command",
     "run_dnf_install_with_retry",

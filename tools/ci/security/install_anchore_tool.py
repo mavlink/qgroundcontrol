@@ -2,6 +2,7 @@
 """Install a pinned, verified Grype or Syft where Anchore's scan and SBOM actions look for it.
 
 Both actions use a copy in the runner tool cache; otherwise they download one without retrying.
+Grype's vulnerability database is downloaded here too, because the scan does not retry it either.
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ from common.build_config import PinnedRelease, pinned_release
 from common.gh_actions import write_github_output
 from common.net import fetch_release_member
 from common.platform import host_arch, is_macos, is_windows
+from common.proc import run_with_retry
 
 
 def install(tool: str, pin: PinnedRelease, tool_cache: Path) -> Path:
@@ -67,6 +69,11 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--tool-cache or RUNNER_TOOL_CACHE is required")
     pin = pinned_release(args.tool)
     binary = install(args.tool, pin, args.tool_cache)
+    if args.tool == "grype":
+        # Two attempts fit the workflow steps' five minutes.
+        run_with_retry(
+            [str(binary), "db", "update"], max_attempts=2, retry_backoff_seconds=10, timeout=120
+        )
     write_github_output({"version": pin.version, "cmd": str(binary)})
     return 0
 
