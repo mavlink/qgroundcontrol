@@ -49,9 +49,9 @@ VideoOutput {
         root.stream.registerVideoOutput(root)
     }
 
-    // The rotation the camera reports for the stream (VIDEO_STREAM_INFORMATION.rotation), or the rotation and the
-    // mirroring set for the USB camera. VideoOutput applies them on top of each frame's own rotation and mirroring: for
-    // a stream that says itself how it is turned, the rotation is 0.
+    // The rotation the camera reports for the stream (VIDEO_STREAM_INFORMATION.rotation) and the one set for it, or the
+    // rotation and the mirroring set for the USB camera. VideoOutput applies them on top of each frame's own rotation
+    // and mirroring: for a stream that says itself how it is turned, the camera's is left out.
     orientation: root.stream.rotation
     mirrored: root.stream.mirrored
     endOfStreamPolicy: VideoOutput.KeepLastFrame

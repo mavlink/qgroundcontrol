@@ -53,12 +53,13 @@ VideoStreamController::VideoStreamController(Role role, VideoSettings* videoSett
     , _videoSettings(videoSettings)
     , _idle(role == Role::Thermal)
 {
-    _updateForcedAspectRatio();
     (void) connect(_videoSettings->forcedAspectRatio(), &Fact::rawValueChanged, this, [this] {
         _updateForcedAspectRatio();
         // The sink of a stretched picture is built without the scaling to square pixels.
         scheduleApply();
     });
+    _updateConfiguredRotation();
+    (void) connect(_videoSettings->videoRotation(), &Fact::rawValueChanged, this, &VideoStreamController::_updateConfiguredRotation);
     _idleTimer.setSingleShot(true);
     _idleTimer.setInterval(kIdleGrace);
     (void) connect(&_idleTimer, &QTimer::timeout, this, &VideoStreamController::_onIdleTimeout);
@@ -77,7 +78,7 @@ void VideoStreamController::setRole(Role role)
     }
     _role = role;
     emit roleChanged();
-    _updateForcedAspectRatio();
+    _updateConfiguredRotation();
     scheduleApply();
 }
 
@@ -250,6 +251,7 @@ void VideoStreamController::_onStreamInfoChanged()
     emit streamInfoChanged();
     const int previous = rotation();
     _rotation = shownRotation(_streamInfo);
+    _configuredRotation = VideoStreamResolver::rotation(VideoStreamResolver::snapshot(_videoSettings), _streamInfo, _role);
     if (rotation() != previous) {
         qCDebug(VideoStreamControllerLog) << name() << "rotation" << rotation();
         emit rotationChanged();
@@ -318,6 +320,20 @@ void VideoStreamController::_updateForcedAspectRatio()
         _forcedAspectRatio = ratio;
         emit forcedAspectRatioChanged();
     }
+}
+
+void VideoStreamController::_updateConfiguredRotation()
+{
+    const int rotation = VideoStreamResolver::rotation(VideoStreamResolver::snapshot(_videoSettings), _streamInfo, _role);
+    if (rotation != _configuredRotation) {
+        _configuredRotation = rotation;
+        emit rotationChanged();
+        emit orientationChanged();
+        emit videoSizeChanged();
+        emit aspectRatioChanged();
+    }
+    // A picture on its side has its forced ratio on its side too.
+    _updateForcedAspectRatio();
 }
 
 void VideoStreamController::scheduleApply()
@@ -575,12 +591,19 @@ bool VideoStreamController::recording() const
 
 int VideoStreamController::rotation() const
 {
-    return (_receiver && _receiver->pictureOriented()) ? 0 : _rotation;
+    const int reported = (_receiver && _receiver->pictureOriented()) ? 0 : _rotation;
+    return (reported + _configuredRotation) % 360;
 }
 
 int VideoStreamController::pictureRotation() const
 {
-    return (_receiver && _receiver->pictureOriented()) ? static_cast<int>(_receiver->pictureOrientation().rotation) : _rotation;
+    if (!_receiver || !_receiver->pictureOriented()) {
+        return rotation();
+    }
+    const PictureOrientation orientation = _receiver->pictureOrientation();
+    // The outputs turn a picture the stream has mirrored already, which is mirroring it after the opposite turn.
+    const int configured = orientation.mirrored ? (360 - _configuredRotation) : _configuredRotation;
+    return (static_cast<int>(orientation.rotation) + configured) % 360;
 }
 
 bool VideoStreamController::pictureMirrored() const

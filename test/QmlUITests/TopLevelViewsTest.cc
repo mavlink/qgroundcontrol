@@ -454,18 +454,20 @@ void TopLevelViewsTest::_testDiscoveredCameraReceiverSettingsVisible()
     QTRY_VERIFY((tileCameraControl = findVisibleFactControl(sourceGroup, videoSettings->uvcTileCamera())));
     QVERIFY(tileCameraControl->isEnabled());
     QTRY_VERIFY(!findVisibleItem(_rootItem, QStringLiteral("settingsGroup_Connection"), 0));
-    // A camera says what its stream is: there is no ratio to force on it.
+    // A camera says what its stream is: there is no ratio to force on it, and no rotation to set.
     QTRY_VERIFY(!findVisibleFactControl(videoPage, videoSettings->forcedAspectRatio()));
+    QTRY_VERIFY(!findVisibleFactControl(videoPage, videoSettings->videoRotation()));
 
     QTRY_VERIFY(findVisibleItem(_rootItem, QStringLiteral("settingsCheckBox_disableWhenDisarmed"), 0));
     QTRY_VERIFY(findVisibleItem(_rootItem, QStringLiteral("settingsCheckBox_lowLatencyMode"), 0));
     QTRY_VERIFY(findVisibleItem(_rootItem, QStringLiteral("settingsTextField_rtpJitterLatencyMs"), 0));
     QTRY_VERIFY(findVisibleItem(_rootItem, QStringLiteral("settingsCheckBox_rtspAutoReconnect"), 0));
 
-    // A stream configured here can be stretched to one.
+    // A stream configured here can be stretched and turned.
     setVideoSource(VideoSettings::videoSourceRTSP);
     QVERIFY(videoPage->setProperty("autoStreamConfig", false));
     QTRY_VERIFY(findVisibleFactControl(videoPage, videoSettings->forcedAspectRatio()));
+    QTRY_VERIFY(findVisibleFactControl(videoPage, videoSettings->videoRotation()));
 
     stopUI();
 #endif

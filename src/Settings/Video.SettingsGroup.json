@@ -41,13 +41,24 @@
         {
             "name": "forcedAspectRatio",
             "shortDesc": "Shows the video with this aspect ratio instead of its own.",
-            "longDesc": "Auto shows the video with the aspect ratio of its frames. For a camera whose video looks squeezed or stretched, choose the ratio of its picture: the video, and the photos taken of it, are then stretched to that ratio. It applies to the video source set here, not to streams a vehicle's camera announces nor to USB cameras. Changing between Auto and a ratio restarts the video stream.",
+            "longDesc": "Auto shows the video with the aspect ratio of its frames. For a camera whose video looks squeezed or stretched, choose the ratio of its picture: the video, and the photos taken of it, are then stretched to that ratio, before Rotation turns them. It applies to the video source set here, not to streams a vehicle's camera announces nor to USB cameras. Changing between Auto and a ratio restarts the video stream.",
             "type": "uint32",
             "enumStrings": "Auto,16:9,4:3,5:4,3:2,1:1",
             "enumValues": "0,1,2,3,4,5",
             "default": 0,
             "label": "Aspect Ratio",
             "keywords": "aspect ratio,squeezed,stretched,anamorphic,16:9,4:3"
+        },
+        {
+            "name": "videoRotation",
+            "shortDesc": "Rotates the video clockwise, for a camera mounted on its side or upside down.",
+            "longDesc": "Rotates the video clockwise on screen and in screenshots, for a camera mounted on its side or upside down. It applies to the video source set here, not to streams a vehicle's camera announces nor to USB cameras. Recordings keep the stream's own orientation.",
+            "type": "uint32",
+            "enumStrings": "0°,90°,180°,270°",
+            "enumValues": "0,90,180,270",
+            "default": 0,
+            "label": "Rotation",
+            "keywords": "rotate,rotation,orientation,portrait,sideways,upside down"
         },
         {
             "name": "gridLines",

@@ -97,7 +97,7 @@
         },
         {
             "heading": "Settings",
-            "keywords": ["aspect ratio", "low latency", "decoder", "hardware decode", "disable when disarmed", "gpu", "zero-copy", "backend", "gstreamer", "qt multimedia", "ffmpeg", "tiles", "audio", "sound", "rtsps", "certificate"],
+            "keywords": ["aspect ratio", "rotation", "low latency", "decoder", "hardware decode", "disable when disarmed", "gpu", "zero-copy", "backend", "gstreamer", "qt multimedia", "ffmpeg", "tiles", "audio", "sound", "rtsps", "certificate"],
             "showWhen": "!sourceDisabled && isStreamSource",
             "controls": [
                 {
@@ -106,6 +106,11 @@
                 },
                 {
                     "setting": "videoSettings.forcedAspectRatio",
+                    "control": "combobox",
+                    "showWhen": "!autoStreamConfig"
+                },
+                {
+                    "setting": "videoSettings.videoRotation",
                     "control": "combobox",
                     "showWhen": "!autoStreamConfig"
                 },

@@ -181,10 +181,11 @@ public:
 
     bool recording() const;
 
-    /// The clockwise rotation, in degrees, the camera reports for the stream (VIDEO_STREAM_INFORMATION.rotation), which
-    /// the outputs showing it turn its frames by: 0, 90, 180 or 270. 0 for any other angle, without a camera's stream,
-    /// and for a stream that says itself how it is turned (VideoReceiver::pictureOriented()): the camera means the same
-    /// rotation, and the frames have it already. The local camera's is the one setTransform() gave.
+    /// The clockwise rotation, in degrees, the outputs showing the stream turn its frames by: 0, 90, 180 or 270. The one
+    /// the camera reports for it (VIDEO_STREAM_INFORMATION.rotation), plus VideoSettings::videoRotation for the manually
+    /// configured stream. The camera's is left out when it isn't a right angle, and for a stream that says itself how it
+    /// is turned (VideoReceiver::pictureOriented()): the camera means the same rotation, and the frames have it already.
+    /// The local camera's is the one setTransform() gave.
     int rotation() const;
 
     /// Whether the outputs mirror the picture after turning it: the local camera's, as setTransform() said.
@@ -243,6 +244,7 @@ private:
     std::optional<VideoReceiver::Config> _resolvedConfig() const;
     VideoReceiver::DisplayConfig _resolvedDisplayConfig() const;
     void _updateForcedAspectRatio();
+    void _updateConfiguredRotation();
     void _apply();
     void _onStreamInfoChanged();
     /// Takes the receiver's output away once no output is registered.
@@ -280,8 +282,10 @@ private:
     bool _applyPending = false;
     bool _decoded = false;
     bool _reconnecting = false;
-    /// rotation() of a stream that doesn't say itself how it is turned.
+    /// The rotation the camera reports or setTransform() gave: not used for a stream that says itself how it is turned.
     int _rotation = 0;
+    /// The turn the user set for the manually configured stream (VideoSettings::videoRotation), on top of any other.
+    int _configuredRotation = 0;
     bool _mirrored = false;
     double _forcedAspectRatio = 0;
 };

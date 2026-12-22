@@ -138,6 +138,7 @@ void VideoSettings::_offerChoices(FactMetaData* metaData, Fact* fact, QVariantLi
     }
 }
 
+DECLARE_SETTINGSFACT(VideoSettings, videoRotation)
 DECLARE_SETTINGSFACT(VideoSettings, videoFit)
 DECLARE_SETTINGSFACT(VideoSettings, gridLines)
 DECLARE_SETTINGSFACT(VideoSettings, showTelemetryOverlay)

@@ -207,7 +207,7 @@ void VideoManager::_connectSettings()
         }
     });
 
-    // How a change to a video setting reaches the sources. Not listed: forcedAspectRatio, which each
+    // How a change to a video setting reaches the sources. Not listed: forcedAspectRatio and videoRotation, which each
     // VideoStreamController follows itself; videoFit and gridLines, read by QML; showTelemetryOverlay, read by
     // VideoTelemetryOverlay; recordingFormat, uvcRecordingCodec and uvcRecordingQuality, read when a recording starts;
     // enableStorageLimit and maxVideoSize, read when one starts and each minute while it runs; uvcCameraFormat,
