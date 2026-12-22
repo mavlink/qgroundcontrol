@@ -191,6 +191,22 @@ bool stageDisplayQueue(GstVideoReceiver* receiver, const std::shared_ptr<Display
     return staged && QTest::qWaitFor([&scenario]() { return scenario->gateOpen.load(); }, TestTimeout::mediumMs());
 }
 
+/// Marks a buffer twice a second as the display queue does after it leaked a frame, as on a host too busy to keep up.
+GstPadProbeReturn leakingQueueProbe(GstPad* pad, GstPadProbeInfo* info, gpointer data)
+{
+    constexpr int kBuffersPerLeak = GstReceiverTest::kFrameRate / 2;
+    if ((++*static_cast<int*>(data) % kBuffersPerLeak) != 0) {
+        return GST_PAD_PROBE_OK;
+    }
+    // The tee shares its buffer with the recording branch.
+    GstBuffer* const buffer = gst_buffer_make_writable(GST_PAD_PROBE_INFO_BUFFER(info));
+    GST_PAD_PROBE_INFO_DATA(info) = buffer;
+    GST_BUFFER_FLAG_SET(buffer, GST_BUFFER_FLAG_DISCONT);
+    const GStreamer::GstElementPtr queue = GStreamer::adoptElement(gst_pad_get_parent_element(pad));
+    g_signal_emit_by_name(queue.get(), "overrun");
+    return GST_PAD_PROBE_OK;
+}
+
 /// Buffer probe that fails the push with not-negotiated and posts nothing, as qtmux does for a caps change it refuses
 /// and a decoder for an output format it can't negotiate.
 GstPadProbeReturn refuseBufferSilently([[maybe_unused]] GstPad* pad, GstPadProbeInfo* info, [[maybe_unused]] gpointer data)
@@ -650,8 +666,19 @@ void GstVideoReceiverPipelineTest::_testFailingHardwareDecoderGivesWayToTheNext(
     QVERIFY(stream.errorSpy.isEmpty());
 }
 
+void GstVideoReceiverPipelineTest::_testSilentHardwareDecoderGivesWayAfterOneStall_data()
+{
+    QTest::addColumn<bool>("leaking");
+
+    QTest::newRow("steady stream") << false;
+    // Each leak keeps the stream from the decoder until the next keyframe, which must not give it all its time again.
+    QTest::newRow("display queue leaks frames") << true;
+}
+
 void GstVideoReceiverPipelineTest::_testSilentHardwareDecoderGivesWayAfterOneStall()
 {
+    QFETCH(bool, leaking);
+
     GSTTEST_SKIP_UNLESS_FACTORIES("avdec_h264");
     // Without the host's hardware decoders, so the decoder ranked after the silent one is the same everywhere.
     const GstTest::DecoderRankSnapshot decoderRanks;
@@ -668,6 +695,13 @@ void GstVideoReceiverPipelineTest::_testSilentHardwareDecoderGivesWayAfterOneSta
     stream.window.show();
     stream.receiver->setVideoOutput(stream.output);
     QVERIFY(stream.startStreaming());
+    if (leaking) {
+        QVERIFY(GstVideoReceiverTestBase::runOnPipeline(stream.receiver.get(), [](GstElement* pipeline) {
+            const GStreamer::GstElementPtr queue = branchHead(pipeline, GStreamer::PipelineBranch::Decoding, "queue");
+            const GStreamer::GstPadPtr sink = GStreamer::adoptPad(gst_element_get_static_pad(queue.get(), "sink"));
+            (void) gst_pad_add_probe(sink.get(), GST_PAD_PROBE_TYPE_BUFFER, leakingQueueProbe, new int(0), [](gpointer data) { delete static_cast<int*>(data); });
+        }));
+    }
     QVERIFY_TRUE_WAIT(stream.receiver->decoding(), TestTimeout::longMs());
     verifyExpectedLogMessage();
     // Statistics that name the decoder which decodes were measured after the last replacement.
