@@ -187,7 +187,7 @@ void PlanGeoMapUITest::_testGeoMapWaypointMarkerShowsMissionGimbalYaw()
         }
         return nullptr;
     };
-    QVERIFY2(waitForCondition([&] { return gimbalYawIndicator() != nullptr; }, TestTimeout::mediumMs(), QStringLiteral("marker loaded")),
+    QVERIFY2(waitForCondition([&] { return gimbalYawIndicator() && isItemLoaded(gimbalYawIndicator()); }, TestTimeout::mediumMs(), QStringLiteral("marker loaded")),
              "The waypoint marker has no gimbal yaw indicator");
     QVERIFY(qIsNaN(waypoint->missionGimbalYaw()));
     QVERIFY2(!gimbalYawIndicator()->isVisible(), "A waypoint without a gimbal yaw shows one");
@@ -319,9 +319,12 @@ void PlanGeoMapUITest::_testGeoMapMarkerDragMovesOnlyTheCurrentItem()
         return projected ? map->mapToScene(screenPoint.toPointF()).toPoint() : QPoint(-1, -1);
     };
 
-    // A home altitude that no terrain answer gives, to tell a drag that keeps it from one that resets it
+    // A home altitude that no terrain answer gives, to tell a drag that keeps it from one that resets it. The answer for
+    // the home position just set comes first: it would replace this altitude, which the other altitudes build on.
     constexpr double homeAltitudeBefore = 123.0;
-    auto* const homeAltitudeFact = controller->visualItems()->value<VisualMissionItem*>(0)->property("plannedHomePositionAltitude").value<Fact*>();
+    auto* const homeItem = controller->visualItems()->value<VisualMissionItem*>(0);
+    QVERIFY(waitForCondition([&] { return !qIsNaN(homeItem->terrainAltitude()); }, TestTimeout::mediumMs(), QStringLiteral("terrain altitude of home")));
+    auto* const homeAltitudeFact = homeItem->property("plannedHomePositionAltitude").value<Fact*>();
     QVERIFY(homeAltitudeFact);
     homeAltitudeFact->setRawValue(homeAltitudeBefore);
     QCOMPARE(controller->plannedHomePosition().altitude(), homeAltitudeBefore);
