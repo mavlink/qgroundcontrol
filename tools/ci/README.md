@@ -1,33 +1,26 @@
 # CI Scripts
 
-`tools/ci/` contains the Python entrypoints that GitHub Actions workflows and composite actions run
-by file path (`python3 "${GITHUB_WORKSPACE}/tools/ci/<package>/<script>.py"`). Each subpackage
-groups one CI concern; put reusable helpers with multiple consumers in
-[`tools/common/`](../common/README.md) or [`tools/qgc_tools/`](../qgc_tools/README.md). What CI
-runs and how to change it is in the [CI overview](../../.github/ci-overview.md); the composite
-actions are indexed in [`.github/actions/README.md`](../../.github/actions/README.md).
+Python entry points that workflows and composite actions run by path
+(`python3 "${GITHUB_WORKSPACE}/tools/ci/<package>/<script>.py"`). Put helpers with several consumers in
+[`tools/common/`](../common/README.md) or [`tools/qgc_tools/`](../qgc_tools/README.md). What CI runs and how
+to change it is in the [CI overview](../../.github/ci-overview.md); composite actions are indexed in
+[`.github/actions/README.md`](../../.github/actions/README.md).
 
 ## Script Index
 
-One section per package and one row per script, generated from the module docstrings: a package's
-scope is the first paragraph of its `__init__.py` docstring, and a script's purpose the first
-paragraph of its own. "Used by" lists the workflows, local actions (`actions/<name>`), and hook
-and recipe files that name the script's path, then the CI scripts that import it. A script's full
-docstring describes its options and behavior; design notes are in
-[`.github/ci-notes/`](../../.github/ci-notes/).
-
-After adding, moving, or redescribing a script, or changing what runs it, regenerate the index:
+Generated from module docstrings; a script's full docstring describes its options and behavior, and design
+notes are in [`.github/ci-notes/`](../../.github/ci-notes/). After adding, moving, or redescribing a script,
+or changing what runs it, regenerate:
 
 ```bash
 uv run --frozen --project tools python tools/ci_script_index.py
 ```
 
-[`test_scripts_docs.py`](../tests/ci/contracts/test_scripts_docs.py) fails when the committed
-index is out of date (`tools/ci_script_index.py --check`), when a script or package has no module
-docstring, and when a script and its test do not pair one to one.
+[`test_scripts_docs.py`](../tests/ci/contracts/test_scripts_docs.py) fails when the index is out of date,
+when a script or package has no module docstring, or when scripts and tests don't pair one to one.
 
-Subpackage names avoid `build*` and `release`: `.gitignore` ignores directories with those names,
-and Ruff skips `build` directories.
+Subpackage names avoid `build*` and `release`: `.gitignore` ignores such directories, and Ruff skips `build`
+directories.
 
 <!-- ci-script-index:start -->
 
@@ -178,90 +171,57 @@ Dependency SBOM generation and vulnerability-scanner installation.
 
 ## Shared Code and Bootstrapping
 
-Entrypoints bootstrap like `tools/setup/` scripts: insert the `tools/` directory into `sys.path`
-with one bare statement, import `_bootstrap` for the CI debug hooks, then import from the module
-that owns the symbol ([details](../common/README.md#bootstrapping-imports)). Scripts import each
-other as package modules:
+- Entry points bootstrap as in [Bootstrapping Imports](../common/README.md#bootstrapping-imports), and import
+  each other as package modules (`from ci.planning.detect_changes import detect_builds`).
+- `ci` is the top import-linter layer: no other `tools/` package may import it. Its subpackages are
+  independent (only `publish/attest_helper.py` reuses `security/generate_cpm_sbom.py`); move shared code to
+  `common` or `qgc_tools`. Keep `__init__.py` files import-free.
+- `cache/cache_backend.py`, `runner/apt_install_retry.py`, `runner/enable_kvm.py`,
+  `runner/install_multipass.py`, `runner/runner_image.py`, `packaging/validate_native_package.py`, and
+  `ios/ios_boot_test.py` are standalone: standard library only, no bootstrap.
 
-```python
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+**Sparse checkouts** take directories, not single scripts, with `sparse-checkout-cone-mode: false`:
+`tools/_bootstrap.py`, `tools/ci`, `tools/common`, and `tools/qgc_tools`. Jobs using `setup-python` add
+`.github/actions`, `tools/setup`, `tools/.python-version`, `tools/pyproject.toml`, and `tools/uv.lock`.
+[`test_bootstrap_sparse_checkout.py`](../tests/ci/test_bootstrap_sparse_checkout.py) checks scripts, imports,
+and actions, but not data files read at run time (`.github/build-config.json`,
+`deploy/docker/variants.json`): list those by hand.
 
-import _bootstrap as _bootstrap
-from common.gh_actions import write_github_output
-from qgc_tools.release_tag_check import check_release_tag
-
-from ci.planning.detect_changes import detect_builds
-```
-
-`ci` is the top import-linter layer: it may import the other `tools/` packages, and none of them may
-import it. Its subpackages are independent of each other (only `publish/attest_helper.py` reuses
-`security/generate_cpm_sbom.py`); move code that several of them need into `common` or `qgc_tools`.
-Keep package `__init__.py` files import-free.
-
-Sparse-checkout jobs check out directories, not single scripts: `tools/_bootstrap.py`, `tools/ci`,
-`tools/common`, and `tools/qgc_tools`, plus `.github/actions`, `tools/setup`, and the Python
-environment files (`tools/.python-version`, `tools/pyproject.toml`, `tools/uv.lock`) where a job
-uses `setup-python`, always with `sparse-checkout-cone-mode: false`.
-[`test_bootstrap_sparse_checkout.py`](../tests/ci/test_bootstrap_sparse_checkout.py) fails when a
-script a job runs, a module it imports, a local action, or a file that action names is outside the
-checkout, and when a workflow or action names a script that does not exist. It does not see data
-files a script reads at run time (`.github/build-config.json`, `deploy/docker/variants.json`), so
-list those by hand.
-
-`cache/cache_backend.py`, `runner/apt_install_retry.py`, `runner/enable_kvm.py`,
-`runner/install_multipass.py`, `runner/runner_image.py`, `packaging/validate_native_package.py`,
-and `ios/ios_boot_test.py` are standalone: they import only the standard library and skip the
-bootstrap.
-
-Scripts that run before `setup-python`, or in jobs without it, use the runner's system interpreter
-and must import only the standard library and stdlib-only `tools/` modules (`tools/common`,
-`tools/qgc_tools`, and shared `ci` library modules such as `reporting/workflow_runs.py`).
-`PRE_SETUP_PYTHON_SCRIPTS` in [`tools/tests/test_stdlib_only.py`](../tests/test_stdlib_only.py)
-lists them; the test imports each one under `python -I -S`, and every module of the packages in
-`STDLIB_ONLY_PACKAGES`, and fails when a job without `setup-python` runs a script missing from the
-list. The runner images' interpreter versions are in
-[runners.md](../../.github/ci-notes/runners.md#the-runners-python).
-
-`setup-python` puts `tools/.venv` first on `PATH`; on Windows `install_python.py` also copies
-the venv's `python.exe` to `python3.exe`, so later `python3` steps run in the venv on every OS.
-As a fallback for a runner whose `PATH` still prefers its own interpreter, the test also holds every
-script that a composite action runs as `python3` to the same rule; `_VENV_ACTION_SCRIPTS` exempts
-the few that need third-party packages.
+**System Python:** scripts that run before `setup-python`, or in jobs without it, may import only the standard
+library and stdlib-only `tools/` modules. List them in `PRE_SETUP_PYTHON_SCRIPTS` in
+[`test_stdlib_only.py`](../tests/test_stdlib_only.py), which imports each under `python -I -S`. The same rule
+applies to scripts a composite action runs as `python3`, in case a runner's `PATH` prefers its own
+interpreter over the venv; `_VENV_ACTION_SCRIPTS` exempts those needing third-party packages. Runner
+interpreter versions are in [runners.md](../../.github/ci-notes/runners.md#the-runners-python).
 
 ## Tests
 
-Add `tools/tests/ci/test_<script>.py` with every new production script; every test there must match a script. Entry
-scripts define `main(argv: list[str] | None = None) -> int` (checked by `tools/tests/test_bootstrap.py`), so tests call
-`main([...])` instead of patching `sys.argv`.
+Run CI's suite with `just test-python`; it installs CI's dependency groups, so nothing skips for lack of them.
 
-Run CI's suite with `just test-python`, which installs the same dependency groups as CI (`test`, `terrain`, `simulation`,
-`release`), so no tests skip for want of them.
+- Every production script needs `tools/tests/ci/test_<script>.py`, and every test there must match a script.
+  Entry scripts define `main(argv)` so tests call it instead of patching `sys.argv`.
+- **Contract tests** (workflows, actions, presets, deploy files) go in `tools/tests/ci/contracts/`. One must
+  state a cross-file invariant, sweep every workflow or action, or run code; restating one workflow's steps,
+  names, or conditions is not accepted. Match actions by name, never by version
+  (`uses_action(step, "actions/checkout")`). Sweep helpers are in [`_workflows.py`](../tests/ci/_workflows.py);
+  invariants are tabulated in the [CI overview](../../.github/ci-overview.md#invariants).
 
-**Contract tests** (workflows, composite actions, presets, deploy files) go in `tools/tests/ci/contracts/`. One must
-state a cross-file invariant, sweep every workflow or action, or run code; restating one workflow's steps, names, or
-conditions is not accepted. Match actions by name, never by version (`uses_action(step, "actions/checkout")`). The sweep
-helpers are in [`_workflows.py`](../tests/ci/_workflows.py); common invariants are tabulated with their tests in the
-[CI overview](../../.github/ci-overview.md#invariants).
+**Helpers** ([`_helpers.py`](../tests/_helpers.py) and its fixtures):
 
-**Helpers** ([`tools/tests/_helpers.py`](../tests/_helpers.py) and its fixtures):
-
-- Load repository YAML with `load_workflow()`, `load_action()` or `load_yaml()` (workflow triggers are under `"on"`).
-- Make temporary git repositories with the `git_repo` fixture, `git()` and `commit_files()`, which ignore user and system
-  git configuration.
-- Capture step output with the `gh_output`, `gh_env`, `gh_path` and `gh_summary` fixtures and `read_github_file()`;
-  `workflow_run_event()` fakes a `workflow_run` payload.
-- Import scripts outside the `tools/` packages with `load_script()`.
-- Fake command sequences with pytest-subprocess's `fp` fixture rather than patching `subprocess.run`. Hypothesis and
-  syrupy (`snapshot`; refresh with `--snapshot-update` and review the diff) are available.
+- YAML: `load_workflow()`, `load_action()`, `load_yaml()` (triggers are under `"on"`).
+- Git repositories isolated from your configuration: `git_repo`, `git()`, `commit_files()`.
+- Step output: `gh_output`, `gh_env`, `gh_path`, `gh_summary`, `read_github_file()`, `workflow_run_event()`.
+- Scripts outside the `tools/` packages: `load_script()`.
+- Fake commands with pytest-subprocess's `fp` fixture, not by patching `subprocess.run`. Hypothesis and syrupy
+  are available (`--snapshot-update`, then review the diff).
 
 **Gotchas:**
 
-- Read the repository files a test checks directly, without skipping when missing. `ci-scripts.yml` uses sparse
-  checkouts, and `empty_parameter_set_mark = "fail_at_collect"` fails a test that parametrizes over files it finds none
-  of: add such inputs to both checkouts and to the workflow's `paths` (a contract test checks the latter).
-- Tests run in parallel and in random order, so none may depend on another's side effects. Replay an order with
-  `just test-python -n 0 --randomly-seed=N`.
-- `conftest.py` removes the runner's environment (`CI`, `GITHUB_*`, `RUNNER_*`, ...); a test that needs a variable sets
-  it. Each test times out after 60 s.
-- Mark the tests of scripts that `windows.yml` runs on Windows, and of Windows-only code paths, with
+- Don't skip when a checked repository file is missing. `ci-scripts.yml` uses sparse checkouts, and
+  `empty_parameter_set_mark = "fail_at_collect"` fails a parametrization that finds no files: add inputs to
+  both checkouts and to the workflow's `paths`.
+- Tests run in parallel in random order. Replay one with `just test-python -n 0 --randomly-seed=N`.
+- `conftest.py` removes the runner's environment (`CI`, `GITHUB_*`, `RUNNER_*`, ...); set what a test needs.
+  Each test times out after 60 s.
+- Mark tests of Windows-only paths, and of scripts `windows.yml` runs, with
   `pytestmark = pytest.mark.windows`.
