@@ -453,6 +453,28 @@ def _index_add(path: Path, mkey: str) -> None:
             _atomic_write(path, "\n".join(_index_read(path)) + "\n")
 
 
+def _split_args(args: list[str]) -> tuple[list[str], list[str]]:
+    """Separate the content hashes of force-included files from the other arguments."""
+    rest: list[str] = []
+    predefs: list[str] = []
+    for i, arg in enumerate(args):
+        (predefs if i and args[i - 1] == "--include" else rest).append(arg)
+    return rest, predefs
+
+
+def _describe_args_change(old: list[str], new: list[str]) -> str:
+    """The arguments that went and came; one inserted argument does not implicate those after it."""
+    from collections import Counter
+
+    gone = " ".join((Counter(old) - Counter(new)).elements())
+    came = " ".join((Counter(new) - Counter(old)).elements())
+    if gone and came:
+        return f"{gone} -> {came}"
+    if gone or came:
+        return f"+{came}" if came else f"-{gone}"
+    return "same arguments in another order"
+
+
 def _diff_key_parts(old: list[str], new: list[str]) -> tuple[str, str]:
     """Classify how a previous key differs from the current one.
 
@@ -467,33 +489,30 @@ def _diff_key_parts(old: list[str], new: list[str]) -> tuple[str, str]:
         return "miss-header-changed", ""
     if old[-1] != new[-1]:
         return "miss-output-depth-differs", f"{old[-1]} -> {new[-1]}"
-    old_args, new_args = old[1:-2], new[1:-2]
-    for i, (a, b) in enumerate(zip(old_args, new_args, strict=False)):
-        if a != b:
-            if i > 0 and old_args[i - 1] == "--include":
-                return "miss-predefs-changed", ""
-            return "miss-args-changed", f"{a} -> {b}"
-    if len(old_args) != len(new_args):
-        extra = (
-            new_args[len(old_args) :]
-            if len(new_args) > len(old_args)
-            else old_args[len(new_args) :]
-        )
-        sign = "+" if len(new_args) > len(old_args) else "-"
-        return "miss-args-changed", sign + " ".join(extra)
-    return "miss-args-changed", "identical key parts"  # should not happen: same key would have hit
+    old_args, old_predefs = _split_args(old[1:-2])
+    new_args, new_predefs = _split_args(new[1:-2])
+    if old_args == new_args and old_predefs != new_predefs:
+        return "miss-predefs-changed", ""
+    return "miss-args-changed", _describe_args_change(old_args, new_args)
 
 
 def _explain_key_miss(
     cache_dir: Path, index: Path, mkey: str, key_parts: list[str]
 ) -> tuple[str, str]:
-    """Reason for finding no entry at mkey, using the input's previous keys."""
+    """Reason for finding no entry at mkey, using the closest of the input's previous keys.
+
+    A key with the same header content is always closer than one without: the header did not cause
+    this miss, however many arguments changed.
+    """
+    from collections import Counter
+
     previous = _index_read(index)
     if not previous:
         return "miss-first-seen", ""
     if mkey in previous:
         return "miss-cache-evicted", ""
-    best: tuple[int, str, str] | None = None
+    best: tuple[tuple[bool, int], str, str] | None = None
+    new_parts = Counter(key_parts)
     for old_key in reversed(previous):
         try:
             old_parts = (
@@ -504,11 +523,10 @@ def _explain_key_miss(
         except (OSError, UnicodeDecodeError):
             continue
         kind, detail = _diff_key_parts(old_parts, key_parts)
-        ndiff = sum(1 for a, b in zip(old_parts, key_parts, strict=False) if a != b) + abs(
-            len(old_parts) - len(key_parts)
-        )
-        if best is None or ndiff < best[0]:
-            best = (ndiff, kind, detail)
+        differing = (Counter(old_parts) - new_parts) + (new_parts - Counter(old_parts))
+        distance = (old_parts[-2:-1] != key_parts[-2:-1], differing.total())
+        if best is None or distance < best[0]:
+            best = (distance, kind, detail)
     if best is None:
         return "miss-history-evicted", "previous entries evicted"
     return best[1], best[2]

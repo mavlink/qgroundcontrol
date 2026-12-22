@@ -960,6 +960,33 @@ class TestMissReasons:
         assert kind == "miss-args-changed"
         assert "-DEXTRA=1" in detail
 
+    def test_unchanged_header_is_never_reported_as_changed(self, harness: Harness) -> None:
+        # Another branch's build, with these defines, once saw an older version of the header. That
+        # key has more arguments in common with the last run than the latest key of this header.
+        tree = harness.make_tree("build")
+        added = ("-DA=1", "-DB=1", "-DC=1")
+        current = harness.input.read_text()
+        harness.input.write_text("class Foo { int old; };\n")
+        harness.run(tree, extra_args=added)
+        harness.input.write_text(current)
+        harness.run(tree, extra_args=("-DLAST",))
+        harness.run(tree, extra_args=(*added, "-DLAST"))
+        assert harness.stats_detailed()[-1] == ("miss-args-changed", "+-DA=1 -DB=1 -DC=1")
+
+    @pytest.mark.parametrize(
+        ("old", "new", "detail"),
+        [
+            pytest.param("-DX=1 -DY", "-DX=2 -DY", "-DX=1 -> -DX=2", id="changed"),
+            pytest.param("-DX -DY", "-DY", "--DX", id="removed"),
+            pytest.param("-DX -DY", "-DY -DX", "same arguments in another order", id="reordered"),
+        ],
+    )
+    def test_args_detail_names_only_what_differs(self, old: str, new: str, detail: str) -> None:
+        def parts(args: str) -> list[str]:
+            return ["moc 1", *args.split(), "--include", "predefs", "sha", "../Foo.h"]
+
+        assert core._diff_key_parts(parts(old), parts(new)) == ("miss-args-changed", detail)
+
     def test_changed_predefs_is_miss_predefs(self, harness: Harness) -> None:
         tree = harness.make_tree("build")
         harness.run(tree)

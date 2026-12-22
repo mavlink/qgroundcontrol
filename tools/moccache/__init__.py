@@ -55,7 +55,7 @@ kind's count with the explanation from stats._KIND_DESCRIPTIONS; in short:
     expected      miss-first-seen, miss-header-changed, miss-include-changed
                   (detail = the include), miss-predefs-changed (after a
                   compiler-flag change), miss-moc-version-changed (Qt upgrade)
-    investigate   miss-args-changed (detail = first differing arg; -I/-D churn
+    investigate   miss-args-changed (detail = the args that differ; -I/-D churn
                   between build trees defeats sharing), miss-output-depth-differs
     cache size    miss-cache-evicted, miss-history-evicted -> raise MOCCACHE_MAX_SIZE
     other         miss-uncacheable (moc gave no dep file), miss-cache-unreadable

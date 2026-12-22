@@ -353,7 +353,7 @@ expected misses from cache problems: `miss-first-seen`, `miss-header-changed`,
 `miss-include-changed` and `miss-predefs-changed` are expected; `miss-cache-evicted` means the
 cache is too small (raise `MOCCACHE_MAX_SIZE`); `miss-args-changed` and
 `miss-output-depth-differs` mean build trees differ in a way that defeats sharing and are worth
-investigating (`--verbose` shows the first differing argument per miss). See the docstring in
+investigating (`--verbose` shows the differing arguments per miss). See the docstring in
 `tools/moccache/__init__.py` for the full list. `--markdown` prints the same report as tables, with
 the cache size; CI build jobs add it to the job summary.
 
