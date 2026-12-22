@@ -55,6 +55,12 @@ protected slots:
         UnitTest::cleanup();
     }
 
+    void cleanupTestCase() override
+    {
+        _destroyUIEngine();
+        UnitTest::cleanupTestCase();
+    }
+
 protected:
     /// Boot the full QML UI (MainWindow). Initialises subsystems, suppresses
     /// first-run prompts, registers image providers, and waits for the window
@@ -63,20 +69,14 @@ protected:
     void startUI();
 
     /// Makes the next startUI() load \a replacement wherever the UI loads \a original, so a test can stand in
-    /// for a QML file which custom builds override. Overrides are cleared after each test.
+    /// for a QML file which custom builds override. Such a test gets its own engine. Overrides are cleared after each test.
     void overrideQmlFile(const QUrl& original, const QUrl& replacement);
 
     /// Sets the map heading the views share, as an earlier run would have left it. Call before startUI().
     void setSavedSharedMapHeading(double heading);
 
-    /// Close the QML window and wait for it to settle.
-    void closeUIWindow();
-
-    /// Delete the QML engine and reset all pointers.
-    /// Must be called after closeUIWindow() (or via stopUI()).
-    void destroyUIEngine();
-
-    /// Convenience: closeUIWindow() followed by destroyUIEngine().
+    /// Close and delete the window. The suite's next startUI() creates a new one in the same QML engine, which has
+    /// the QML files loaded already.
     /// When a MockLink is active, call mockLink->disconnect() first so the
     /// window tears down with a null vehicle — this intentionally exposes
     /// null-reference bugs in QML bindings.
@@ -212,14 +212,14 @@ protected:
 
     /// Convenience wrapper: boots the UI, connects a MockLink, runs \a body
     /// with the active MockLink and Vehicle, then tears down in the correct
-    /// order (disconnect → closeUIWindow → destroyUIEngine).
+    /// order (disconnect → stopUI).
     ///
     /// \a body may use QVERIFY2/QFAIL; on failure the lambda returns early and
     /// teardown still runs via the scope guard.
     void runWithMockLink(const std::function<MockLink*()>& factory, const std::function<void(QPointer<MockLink>, Vehicle*)>& body);
 
     /// Disconnect a MockLink and wait for the active vehicle to clear.
-    /// Safe to call with a null pointer. Always call before closeUIWindow() so
+    /// Safe to call with a null pointer. Always call before stopUI() so
     /// QML handles a null vehicle while the window is still open, exposing
     /// binding bugs.
     void disconnectMockLink(QPointer<MockLink> mockLink);
@@ -230,8 +230,7 @@ protected:
     ///
     /// Returns null and marks the test failed on any error — check the return
     /// value before proceeding. The caller owns teardown: call
-    /// mockLink->disconnect(), closeUIWindow(), and destroyUIEngine() in that
-    /// order — disconnecting first forces QML to handle a null vehicle while
+    /// disconnectMockLink(), then stopUI() — disconnecting first forces QML to handle a null vehicle while
     /// the window is still open, exposing binding bugs.
     QPointer<MockLink> connectMockLinkAndWaitReady(const std::function<MockLink*()>& factory, Vehicle*& vehicleOut);
 
@@ -244,6 +243,10 @@ protected:
 private:
     QHash<QUrl, QUrl> _qmlUrlOverrides;
     std::unique_ptr<QQmlAbstractUrlInterceptor> _qmlUrlInterceptor;
+
+    /// Creates the engine unless the suite already has one that can be used
+    void _createUIEngine();
+    void _destroyUIEngine();
 
     void _resetGeoMapCameraViews();
 
