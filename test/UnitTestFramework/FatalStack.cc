@@ -2,6 +2,30 @@
 
 #include <QtCore/QtGlobal>
 
+#if __has_include(<execinfo.h>) && !defined(Q_OS_ANDROID)
+#include <array>
+#include <cstdlib>
+#include <execinfo.h>
+#include <memory>
+
+QString currentStack()
+{
+    std::array<void*, 40> addresses{};
+    const int count = backtrace(addresses.data(), int(addresses.size()));
+    const std::unique_ptr<char*, decltype(&std::free)> symbols(backtrace_symbols(addresses.data(), count), &std::free);
+    QString stack;
+    for (int i = 1; symbols && (i < count); ++i) {
+        stack += QStringLiteral("    ") + QString::fromLocal8Bit(symbols.get()[i]).simplified() + QLatin1Char('\n');
+    }
+    return stack;
+}
+#else
+QString currentStack()
+{
+    return {};
+}
+#endif
+
 #ifdef Q_OS_WIN
 
 #include <intrin.h>

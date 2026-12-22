@@ -392,6 +392,12 @@ int UnitTest::run(QStringView singleTest, const QString& outputFile, const QStri
 
 static std::atomic<QtMessageHandler> s_qtestHandler{nullptr};
 
+/// Where each critical message of the running test function first came from. GLib's, which GStreamer logs for a call
+/// with a bad argument, don't name the caller.
+static QBasicMutex s_criticalStacksMutex;
+using CriticalStacks = QHash<QString, QString>;
+Q_GLOBAL_STATIC(CriticalStacks, s_criticalStacks)
+
 /// The offscreen and software backends of the UI tests give these for every window and frame. Printed, they made up
 /// nearly all of a UI suite's output and used up its warning limit.
 static bool isOffscreenNoise(const QString& msg)
@@ -408,6 +414,12 @@ static void testCaptureHandler(QtMsgType type, const QMessageLogContext& context
 {
     // Capture for unit‑test introspection
     LogManager::captureIfEnabled(type, context, msg);
+    if (type == QtCriticalMsg) {
+        const QMutexLocker locker(&s_criticalStacksMutex);
+        if (!s_criticalStacks->contains(msg)) {
+            s_criticalStacks->insert(msg, currentStack());
+        }
+    }
 
 #ifdef Q_OS_MACOS
     if (type == QtFatalMsg) {
@@ -678,6 +690,10 @@ void UnitTest::_failOnLeftovers()
 void UnitTest::startLogCapture()
 {
     LogManager::clearCapturedMessages();
+    {
+        const QMutexLocker locker(&s_criticalStacksMutex);
+        s_criticalStacks->clear();
+    }
     LogManager::setCaptureEnabled(true);
 }
 
@@ -707,8 +723,12 @@ QList<TestLogMessage> UnitTest::capturedLogMessages() const
     const QList<LogEntry> entries = LogManager::capturedMessages();
     QList<TestLogMessage> messages;
     messages.reserve(entries.size());
+    const QMutexLocker locker(&s_criticalStacksMutex);
     for (const LogEntry& entry : entries) {
-        messages.append({.type = toMsgType(entry.level), .category = entry.category, .message = entry.message});
+        messages.append({.type = toMsgType(entry.level),
+                         .category = entry.category,
+                         .message = entry.message,
+                         .stack = (entry.level == LogEntry::Critical) ? s_criticalStacks->value(entry.message) : QString()});
     }
     return messages;
 }

@@ -117,6 +117,7 @@ struct TestLogMessage
     QtMsgType type = QtDebugMsg;
     QString category = {};
     QString message = {};
+    QString stack = {};  ///< Where a critical message came from, if known
 };
 
 /// Base of both test harnesses. Each test function runs with strict log checking: cleanup() fails it on a log

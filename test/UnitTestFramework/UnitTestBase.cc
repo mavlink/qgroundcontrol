@@ -369,7 +369,7 @@ void UnitTestBase::cleanup()
             : (m.type == QtCriticalMsg)
             ? "critical"
             : "other";
-        strictDetails += QStringLiteral("  [%1][%2] %3\n").arg(QLatin1String(lvl), m.category, m.message);
+        strictDetails += QStringLiteral("  [%1][%2] %3\n").arg(QLatin1String(lvl), m.category, m.message) + m.stack;
     }
 
     if (!strictDetails.isEmpty()) {
