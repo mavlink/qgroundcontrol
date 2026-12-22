@@ -292,6 +292,8 @@ jobs:
 
       - name: Emulator Boot Test
         if: ${{ matrix.emulator }}
+        # Takes about 2 minutes, but the emulator does not always exit when told to
+        timeout-minutes: 15
         uses: ./.github/actions/android-emulator-test
         with:
           apk-path: ${{ runner.temp }}/build/${{ env.PACKAGE }}.apk
