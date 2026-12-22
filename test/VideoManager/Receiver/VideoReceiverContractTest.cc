@@ -55,15 +55,24 @@ constexpr std::chrono::seconds kContractTimeout{1};
 // A window that shows a reconnect would have started: the first one follows a failure after a second.
 constexpr int kContractNoReconnectWindowMs = 1200;
 
+QList<std::pair<const char*, ContractBackend>> contractBackends()
+{
+    return {
+        {"GStreamer", ContractBackend::GStreamer},
+        {"Qt Multimedia", ContractBackend::QtMultimedia},
+#ifdef QGC_FFMPEG_VIDEO
+        {"FFmpeg", ContractBackend::FFmpeg},
+#endif
+    };
+}
+
 void addBackendRows()
 {
     QTest::addColumn<int>("backend");
 
-    QTest::newRow("GStreamer") << int(ContractBackend::GStreamer);
-    QTest::newRow("Qt Multimedia") << int(ContractBackend::QtMultimedia);
-#ifdef QGC_FFMPEG_VIDEO
-    QTest::newRow("FFmpeg") << int(ContractBackend::FFmpeg);
-#endif
+    for (const auto& [name, backend] : contractBackends()) {
+        QTest::newRow(name) << int(backend);
+    }
 }
 
 std::unique_ptr<VideoReceiver> createContractReceiver(ContractBackend backend)
@@ -643,6 +652,66 @@ void VideoReceiverContractTest::_testStreamLossRestartPolicy()
     stream.stateSpy.clear();
     QVERIFY_NO_SIGNAL_WAIT(stream.stateSpy, kContractNoReconnectWindowMs);
     QCOMPARE(stream.errorSpy.count(), 1);
+}
+
+void VideoReceiverContractTest::_testLostPacketsDontFreezePicture_data()
+{
+    QTest::addColumn<int>("backend");
+    QTest::addColumn<QString>("scheme");
+    QTest::addColumn<QString>("resource");
+
+    for (const auto& [name, backend] : contractBackends()) {
+        QTest::addRow("%s, H.264", name) << int(backend) << QStringLiteral("udp") << QString::fromLatin1(GstTest::kH264Stream);
+        QTest::addRow("%s, H.265", name) << int(backend) << QStringLiteral("udp265") << QString::fromLatin1(GstTest::kH265Stream);
+    }
+}
+
+void VideoReceiverContractTest::_testLostPacketsDontFreezePicture()
+{
+    QFETCH(int, backend);
+    QFETCH(QString, scheme);
+    QFETCH(QString, resource);
+    _ignoreBackendLogs();
+    // A decoder that is slow to start has the display queue drop frames, and the keyframe this asks for is held here.
+    ignoreLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^No keyframe within")));
+
+    ContractStream stream(static_cast<ContractBackend>(backend), /*autoReconnect=*/false, resource);
+    QVERIFY2(stream.sender.error().isEmpty(), qPrintable(stream.sender.error()));
+    VideoReceiver::Config config = stream.receiver->config();
+    config.uri = QStringLiteral("%1://127.0.0.1:%2").arg(scheme).arg(stream.port);
+    // Longer than a frozen picture is watched below, which is not to end the stream as a stall.
+    config.timeout = std::chrono::ceil<std::chrono::seconds>(3 * TestTimeout::mediumDuration());
+    stream.receiver->setConfig(config);
+    QVERIFY(stream.startStreaming());
+
+    const auto waitForSentFrames = [&stream](int count) {
+        const int framesSent = stream.sender.frames();
+        return UnitTest::waitForCondition([&stream, framesSent, count] { return stream.sender.frames() >= (framesSent + count); }, TestTimeout::mediumDuration(), u"frames sent");
+    };
+    stream.sender.holdKeyframes(true);
+    stream.sender.dropPackets(3);
+    QVERIFY(waitForSentFrames(10));
+    stream.sender.dropPackets(0);
+    // What was on its way to the output before the losses is shown by then.
+    QVERIFY(waitForSentFrames(2 * GstTest::kStreamFrameRate));
+
+    // The picture goes on without a keyframe to mend it.
+    QSignalSpy shown(stream.output->videoSink(), &QVideoSink::videoFrameChanged);
+    if (resource == QLatin1StringView(GstTest::kH265Stream)) {
+        if (static_cast<ContractBackend>(backend) == ContractBackend::QtMultimedia) {
+            QEXPECT_FAIL("", "Qt defect, seen in Qt 6.12.1: no H.265 picture that refers to a lost one is shown", Continue);
+        } else if (stream.receiver->stats().decoder.startsWith(QLatin1StringView("vtdec"))) {
+            QEXPECT_FAIL("", "Apple's VideoToolbox drops every H.265 picture that refers to a lost one", Continue);
+        }
+    }
+    // Not a QTRY macro, which checks twice: QEXPECT_FAIL covers the first check only.
+    QVERIFY(QTest::qWaitFor([&shown] { return shown.count() >= 10; }, TestTimeout::mediumMs()));
+
+    // A keyframe mends it.
+    stream.sender.holdKeyframes(false);
+    shown.clear();
+    QVERIFY_TRUE_WAIT(shown.count() >= 10, TestTimeout::mediumMs());
+    QVERIFY(stream.errorSpy.isEmpty());
 }
 
 void VideoReceiverContractTest::_testRestartReopensPort_data()

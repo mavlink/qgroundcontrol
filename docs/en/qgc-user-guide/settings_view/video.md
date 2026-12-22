@@ -63,7 +63,9 @@ Connection settings vary by source type:
   a stream by encoding the video on display anew, as it does a USB camera, so only while the video is shown, and with
   the [Recording Codec and Recording Quality](#local-video-storage) settings; it doesn't
   measure a stream's bitrate or packet loss, and the decoder, CPU video path and RTP jitter latency settings don't
-  apply to it, so they are hidden. Changing it restarts the video stream. Builds without GStreamer always
+  apply to it, so they are hidden. After a lost packet, it freezes an H.265 stream until the next keyframe, where the
+  other backends go on with a damaged picture. On macOS, GStreamer freezes it as well while Apple's VideoToolbox
+  decodes: set **Force video decoder priority** to **Software** to avoid that. Changing it restarts the video stream. Builds without GStreamer always
   use Qt Multimedia and don't show the setting. On Android, Qt Multimedia decodes streams in software, as it can't record
   them otherwise, which takes more of the processor than GStreamer's hardware decoding. When GStreamer fails to start, QGroundControl says so in a message and
   plays the streams with Qt Multimedia, whatever this setting.

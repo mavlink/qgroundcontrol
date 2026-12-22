@@ -26,6 +26,8 @@ private slots:
     void _testFollowsDisplayOrientation();
     void _testStreamLossRestartPolicy_data();
     void _testStreamLossRestartPolicy();
+    void _testLostPacketsDontFreezePicture_data();
+    void _testLostPacketsDontFreezePicture();
     void _testRestartReopensPort_data();
     void _testRestartReopensPort();
     void _testDeactivateEndsRecording_data();

@@ -76,6 +76,7 @@ decoder threads and the RTP jitter latency for it as for GStreamer, in a build w
   (`FFmpegStreamRecorder::completeParameters()`), and give each frame some milliseconds after its packet: the session
   waits for it for up to half the time between packets (`FFmpegStreamSession::_awaitFrame()`), and hands it over with
   the next packet otherwise. A stream MediaCodec refuses, such as 10-bit 4:4:4 H.264, is decoded in software.
+- Shows the pictures after a lost one, damaged as they are, rather than wait for the next keyframe.
 - Turns and mirrors the picture as the display orientation in an H.264 or H.265 stream says.
 - Reconnects as the Qt Multimedia receiver does: a stream that fails, or sends nothing, or shows no picture, for the
   config's timeout. A UDP port nobody sends to yet is listened on for as long as it takes.

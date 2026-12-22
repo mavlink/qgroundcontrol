@@ -554,6 +554,10 @@ std::optional<QString> FFmpegStreamSession::_openDecoder(const AVPacket& keyfram
         if (_settings.lowLatency) {
             context->flags |= AV_CODEC_FLAG_LOW_DELAY;
         }
+        if (received.codec_id == AV_CODEC_ID_HEVC) {
+            // FFmpeg would keep back every picture after a lost one, up to the next keyframe; its H.264 decoder doesn't.
+            context->flags |= AV_CODEC_FLAG_OUTPUT_CORRUPT;
+        }
         FFmpegQtInternals::chooseFormatsAsQt(*context);
         if (avcodec_open2(context.get(), codec, nullptr) < 0) {
             return {};
