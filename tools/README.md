@@ -130,13 +130,8 @@ versions from `.github/build-config.json` ([Centralized Configuration](#centrali
 | `just coverage`                 | Build with coverage instrumentation, run tests, generate report                                           |
 | `just check`                    | `lint` + `test-python` + `test` — run before declaring a task done                                        |
 
-Override `test` label filters via environment variables or positional args:
-
-```bash
-just test                              # LABELS=Unit|Integration EXCLUDE=Flaky|Network (defaults)
-LABELS="Slow" just test                # override via env var
-just test "Slow" "Network"             # override via positional args (labels, exclude)
-```
+`just test` takes its label filters from `LABELS`/`EXCLUDE` or positional arguments (`just test "Slow" "Network"`); see
+[Running Tests](../test/README.md#running-tests).
 
 ### Run & Deploy
 
@@ -352,38 +347,24 @@ covers the cache key, environment variables, and stats commands. Tests:
 
 ### coverage_report.py
 
-Generate code coverage reports through the CMake coverage targets. Underlies `just coverage`.
-Configures the `Linux-coverage` preset's `build/Linux-coverage/` directory (override the directory
-with `-b`/`--build-dir`). Requires `gcovr` (`coverage` group, included in `dev`).
-Coverage compiles pass `-fprofile-update=atomic`, which ccache caches only from 4.10; an older
-distro ccache (Ubuntu 24.04 ships 4.9.1) gets no cache hits in coverage builds.
-Reports are Cobertura `coverage.xml` (uploaded to Codecov), gcovr's JSON `coverage-summary.json`
-(read by the step summary, `verify_coverage_thresholds.py`, and the PR build-results comment), and
-HTML `coverage.html`. Reporting fails when the build directory holds no `.gcda` counters, so tests
-that wrote no coverage data cannot publish a zero-coverage report.
+Generates coverage reports (`just coverage`) in the `Linux-coverage` preset's `build/Linux-coverage/` (`-b`/`--build-dir`
+overrides). Requires `gcovr` (`coverage` group, included in `dev`). It runs CI's two phases, Unit then Integration,
+excluding `Flaky` and `Network`, each at one process per CPU.
 
 ```bash
-python tools/coverage_report.py              # Build with coverage, run tests like CI, generate XML, JSON + HTML
-python tools/coverage_report.py --report     # Generate report only from existing data (CI adds --step-summary)
+python tools/coverage_report.py              # Build with coverage, run tests, generate XML, JSON + HTML
+python tools/coverage_report.py --report     # Report from existing data only (CI adds --step-summary)
 python tools/coverage_report.py --open       # Full run, then open the HTML report
 python tools/coverage_report.py --clean      # Delete the coverage build directory
 ```
 
-**Direct CMake usage:**
+Outputs are Cobertura `coverage.xml` (Codecov), gcovr's `coverage-summary.json` (step summary, threshold check, PR
+comment) and `coverage.html`. Reporting fails when there are no `.gcda` counters, so it can't publish zero coverage.
+Coverage compiles use `-fprofile-update=atomic`, which ccache caches only from 4.10 (Ubuntu 24.04 ships 4.9.1, so no
+cache hits there).
 
-```bash
-cmake -B build -DQGC_ENABLE_COVERAGE=ON -DCMAKE_BUILD_TYPE=Debug
-cmake --build build
-ctest --test-dir build
-cmake --build build --target coverage-report  # XML, JSON summary + HTML from existing data
-cmake --build build --target coverage         # Run Unit tests + generate XML, JSON summary + HTML
-cmake --build build --target coverage-clean   # Remove coverage data and reports
-```
-
-`coverage_report.py` runs CI's two test phases through the `Linux-coverage` test preset, which
-excludes `Flaky` and `Network`: Unit tests at one process per CPU, then Integration tests at `-j2`,
-because instrumented integration tests time out at full parallelism. The CMake `coverage` target
-runs only the Unit tests.
+In a build configured with `-DQGC_ENABLE_COVERAGE=ON`, the CMake targets `coverage` (runs only the `Unit` tests, then
+reports), `coverage-report` (existing data) and `coverage-clean` are also available.
 
 ### check_deps.py
 

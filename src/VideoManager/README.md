@@ -191,18 +191,14 @@ the GStreamer and FFmpeg receivers.
 
 ## Tests
 
-`test/VideoManager` has the same folders: the tests of `Receiver/` are in `test/VideoManager/Receiver/`, those of
-`GStreamer/Source/` in `test/VideoManager/GStreamer/Source/`. Those of `Qml/` are in `test/VideoManager/Qml/`:
-`VideoQmlTest` shows the views, the tiles, the overlays and the Video indicator's groups with a `VideoManager`, and
-`VideoStreamOutputRenderTest` reads back what Qt Quick draws of a `VideoStreamOutput`. `VideoManagerTest` tests the
-manager and its sources; it and `VideoQmlTest` share their fixture, `VideoManagerTestBase`.
-[GStreamer/README.md](GStreamer/README.md#automated-tests) lists the GStreamer classes and says how to run them.
+`test/VideoManager` mirrors the folders here (tests of `Receiver/` are in `test/VideoManager/Receiver/`, and so on).
 
-`VideoReceiverContractTest` (`test/VideoManager/Receiver/`) holds the receivers to what they have in common: each of
-its cases runs against the GStreamer and the Qt Multimedia receiver, and the experimental FFmpeg receiver where it is
-built, with the same H.264 RTP stream. What a backend does
-on its own stays in its tests. The Qt Multimedia receiver's are `QtMultimediaVideoReceiverTest`, which needs neither a
-stream nor GStreamer, and `QtMultimediaVideoReceiverStreamTest`, which plays the streams of `MockVideoStreamServer`.
-That class and the contract test are built only with GStreamer, which sends their streams. So are the classes in
-`test/VideoManager/FFmpeg/`, which are built with `QGC_ENABLE_FFMPEG_VIDEO` as well
-([FFmpeg/README.md](FFmpeg/README.md#tests)).
+- `VideoManagerTest` tests the manager and its sources, `Qml/VideoQmlTest` the views, tiles, overlays and Video
+  indicator; they share `VideoManagerTestBase`. `Qml/VideoStreamOutputRenderTest` reads back what Qt Quick draws of a
+  `VideoStreamOutput`.
+- `Receiver/VideoReceiverContractTest` runs each case against the GStreamer and Qt Multimedia receivers (and FFmpeg where
+  built) on the same H.264 RTP stream; backend-specific behavior is tested per backend.
+- Tests that need streams from `MockVideoStreamServer` need GStreamer: the contract test,
+  `QtMultimediaVideoReceiverStreamTest` (`QtMultimediaVideoReceiverTest` doesn't), and `test/VideoManager/FFmpeg/`, which
+  also needs `QGC_ENABLE_FFMPEG_VIDEO` ([FFmpeg/README.md](FFmpeg/README.md#tests)).
+- [GStreamer/README.md](GStreamer/README.md#automated-tests) lists the GStreamer classes and how to run them.

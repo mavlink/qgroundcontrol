@@ -230,74 +230,38 @@ the few that need third-party packages.
 
 ## Tests
 
-Add `tools/tests/ci/test_<script>.py` with every new production script; every test there must match
-a script. Entry scripts define `main(argv: list[str] | None = None) -> int`
-(`tools/tests/test_bootstrap.py` checks the signature), so tests call `main([...])` instead of
-patching `sys.argv`.
+Add `tools/tests/ci/test_<script>.py` with every new production script; every test there must match a script. Entry
+scripts define `main(argv: list[str] | None = None) -> int` (checked by `tools/tests/test_bootstrap.py`), so tests call
+`main([...])` instead of patching `sys.argv`.
 
-Tests of workflows, composite actions, presets, and deploy files go in
-`tools/tests/ci/contracts/`. A contract test must state a cross-file invariant, sweep every
-workflow or action, or run code; a test that restates one workflow's steps, names, or conditions
-only breaks when that workflow is edited on purpose, and is not accepted. Match actions by name,
-never by version (`uses_action(step, "actions/checkout")`), so a version bump changes no test. The
-helpers for sweeps are in [`tools/tests/ci/_workflows.py`](../tests/ci/_workflows.py):
-`step_groups()` yields the steps of every workflow job and local action, `expanded_steps()`
-follows a job's steps into the local actions they run, `uses_action()` and
-`local_action()` identify a step's action, `uses_references()` yields each file's `uses:` values
-with the comment after them (the version of an action pinned to a commit SHA, which YAML parsing
-drops), and `path_filter_covers()` tests a trigger's `paths` against a file. The invariants
-contributors most often meet are tabulated with their tests in the
+Run CI's suite with `just test-python`, which installs the same dependency groups as CI (`test`, `terrain`, `simulation`,
+`release`), so no tests skip for want of them.
+
+**Contract tests** (workflows, composite actions, presets, deploy files) go in `tools/tests/ci/contracts/`. One must
+state a cross-file invariant, sweep every workflow or action, or run code; restating one workflow's steps, names, or
+conditions is not accepted. Match actions by name, never by version (`uses_action(step, "actions/checkout")`). The sweep
+helpers are in [`_workflows.py`](../tests/ci/_workflows.py); common invariants are tabulated with their tests in the
 [CI overview](../../.github/ci-overview.md#invariants).
 
-Load repository YAML through `tools/tests/_helpers.py`
-(`load_workflow()`, `load_action()`, `load_yaml()`, `get_steps()`, `get_step()`): it parses each
-file once with libyaml, keys workflow triggers under `"on"`, and returns a private copy;
-`workflow_names()` and `action_names()` enumerate them. Build temporary git repositories with the
-`git_repo` fixture, `_helpers.git()` and `commit_files()`, which ignore user and system git
-configuration. Point `GITHUB_OUTPUT`, `GITHUB_ENV`, `GITHUB_PATH` and `GITHUB_STEP_SUMMARY` at
-empty temporary files with the `gh_output`, `gh_env`, `gh_path` and `gh_summary` fixtures, and
-parse what a script wrote with `read_github_file()`, which also reads `name<<DELIMITER` blocks.
-`workflow_run_event(**fields)` points `GITHUB_EVENT_PATH` at a `workflow_run` payload.
-Import scripts outside the `tools/` packages with `load_script()`. A test reads the repository files
-it checks directly, without skipping when they are missing: a file absent from a CI sparse checkout
-fails the test. Mark the tests of each script that `windows.yml` runs on Windows, and of other
-Windows-specific code paths, with `pytestmark = pytest.mark.windows`; the Windows CI job runs
-`pytest -q -rs -n 2 --durations=15 -m windows tools/tests` (two xdist workers are a trial; revert to
-serial if CI shows it slower).
+**Helpers** ([`tools/tests/_helpers.py`](../tests/_helpers.py) and its fixtures):
 
-Run the same suite as CI (`pytest -q -rs -n auto tools/tests`):
+- Load repository YAML with `load_workflow()`, `load_action()` or `load_yaml()` (workflow triggers are under `"on"`).
+- Make temporary git repositories with the `git_repo` fixture, `git()` and `commit_files()`, which ignore user and system
+  git configuration.
+- Capture step output with the `gh_output`, `gh_env`, `gh_path` and `gh_summary` fixtures and `read_github_file()`;
+  `workflow_run_event()` fakes a `workflow_run` payload.
+- Import scripts outside the `tools/` packages with `load_script()`.
+- Fake command sequences with pytest-subprocess's `fp` fixture rather than patching `subprocess.run`. Hypothesis and
+  syrupy (`snapshot`; refresh with `--snapshot-update` and review the diff) are available.
 
-```bash
-just test-python
-```
+**Gotchas:**
 
-The recipe installs the dependency groups CI's Python test job installs: `test`, `terrain`,
-`simulation`, and `release` (git-cliff), so the terrain pipeline, mock vehicle, and release-notes
-tests run instead of skipping. `test` includes the `cmake` package, whose presets schema
-`test_validate_cmake_presets.py` checks the presets against. The `dev` profile has all of them
-but `terrain`, which uv adds when the recipe runs; its rasterio needs a wheel for the platform or
-GDAL to build from source.
-`ci-scripts.yml` runs the suite on Linux on changes to `.github/`,
-`tools/`, `deploy/`, CMake files, and other tooling configuration. Its test jobs use sparse
-checkouts, and `empty_parameter_set_mark = "fail_at_collect"` in `tools/pyproject.toml` makes a
-test that parametrizes over repository files (such as the `*.VehicleConfig.json` pages) fail
-collection when it finds none, so add such inputs to both checkouts and to the workflow's `paths`
-(a contract test fails when a checked-out file does not trigger the workflow).
-
-Tests run in parallel (pytest-xdist) and in random order (pytest-randomly, which also reseeds
-`random`), so a test must not depend on another test's side effects. The run ends with
-`Reproduce the test order with --randomly-seed=N`; replay that order serially with
-`just test-python -n 0 --randomly-seed=N`, or run in file order with `-p no:randomly`.
-`tools/tests/conftest.py` restores `os.environ` after each test, and for the whole session removes
-the runner's context (`CI`, `GITHUB_*`, `RUNNER_*`, `ACTIONS_*`, `RUNS_ON_*`, `QGC_CI_DEBUG`,
-`QGC_ACTIONS_CACHE_BACKEND`), so tests behave the same in CI as locally and never write to the
-job's real output or summary files; a test that needs one of these variables sets it.
-pytest-timeout fails any test that runs longer than 60 s. The `test` group also provides:
-
-- pytest-subprocess's `fp` fixture for sequences of faked commands (`fp.register()`); prefer it
-  over patching `subprocess.run` when the code under test runs real commands.
-- Hypothesis for property tests (`@given`); `conftest.py` disables its per-example deadline.
-  Hypothesis keeps failing examples in `.cache/hypothesis/` (set in `conftest.py`) and replays them
-  first on the next run.
-- syrupy's `snapshot` fixture for rendered output; snapshots live in `__snapshots__/*.ambr` next
-  to the test. After an intended change, refresh them with `--snapshot-update` and review the diff.
+- Read the repository files a test checks directly, without skipping when missing. `ci-scripts.yml` uses sparse
+  checkouts, and `empty_parameter_set_mark = "fail_at_collect"` fails a test that parametrizes over files it finds none
+  of: add such inputs to both checkouts and to the workflow's `paths` (a contract test checks the latter).
+- Tests run in parallel and in random order, so none may depend on another's side effects. Replay an order with
+  `just test-python -n 0 --randomly-seed=N`.
+- `conftest.py` removes the runner's environment (`CI`, `GITHUB_*`, `RUNNER_*`, ...); a test that needs a variable sets
+  it. Each test times out after 60 s.
+- Mark the tests of scripts that `windows.yml` runs on Windows, and of Windows-only code paths, with
+  `pytestmark = pytest.mark.windows`.
