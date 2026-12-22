@@ -1,19 +1,13 @@
 #pragma once
 
 #include <chrono>
-#include <memory>
 
 #include <QtCore/QList>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QString>
-#include <QtQml/QQmlEngine>
-#include <QtQuick/QQuickItem>
-#include <QtTest/QSignalSpy>
 
 #include "QtMultimediaVideoReceiver.h"
 #include "QtMultimediaVideoReceiverTest.h"
-#include "UnitTest.h"
-#include "VideoStreamStats.h"
 #include "VideoTestHelpers.h"
 
 /// What the tests that run a QtMultimediaVideoReceiver share, and the log lines every test of a QtVideoRecorder lets
@@ -49,42 +43,14 @@ inline QList<IgnoredLog> encoderFallbackLogs()
     };
 }
 
-/// A QtMultimediaVideoReceiver playing @p uri into a VideoOutput, with spies on its signals.
-struct ReceiverUnderTest
+/// A QtMultimediaVideoReceiver playing @p uri into a VideoOutput, sampled often.
+struct ReceiverUnderTest : VideoTestHelpers::PlayingReceiver<QtMultimediaVideoReceiver>
 {
     explicit ReceiverUnderTest(const QString& uri, bool autoReconnect = false, std::chrono::seconds timeout = std::chrono::seconds(2))
-        : output(VideoTestHelpers::createVideoOutput(engine))
-        , receiver(std::make_unique<QtMultimediaVideoReceiver>())
-        , stateSpy(receiver.get(), &VideoReceiver::stateChanged)
-        , errorSpy(receiver.get(), &VideoReceiver::errorOccurred)
+        : PlayingReceiver(uri, autoReconnect, timeout)
     {
         QtMultimediaVideoReceiverTest::sampleOften(*receiver);
-        receiver->setName(QStringLiteral("test"));
-        receiver->setConfig({.uri = uri, .timeout = timeout, .lowLatency = true, .autoReconnect = autoReconnect});
-        receiver->setVideoOutput(output.get());
     }
-
-    [[nodiscard]] bool waitForState(VideoReceiver::State state, std::chrono::milliseconds timeout = TestTimeout::longDuration()) const
-    {
-        return UnitTest::waitForCondition([this, state] { return receiver->state() == state; }, timeout, u"receiver state");
-    }
-
-    /// Frames reach the output and the stats measure them: a sample this short can be one without a frame.
-    [[nodiscard]] bool waitForDisplay() const
-    {
-        return UnitTest::waitForCondition(
-            [this] {
-                const VideoStreamStats stats = receiver->stats();
-                return receiver->decoding() && receiver->videoSize().isValid() && stats.valid && (stats.fps > 0);
-            },
-            TestTimeout::longDuration(), u"display");
-    }
-
-    QQmlEngine engine;
-    std::unique_ptr<QQuickItem> output;
-    std::unique_ptr<QtMultimediaVideoReceiver> receiver;
-    QSignalSpy stateSpy;
-    QSignalSpy errorSpy;
 };
 
 }  // namespace QtMultimediaTest

@@ -109,47 +109,28 @@ int silentPortWindowMs(ContractBackend backend)
 
 /// A receiver of one backend that listens on a free UDP port of loopback, with spies on its signals, a VideoOutput in
 /// a shown window, and a sender of the test stream.
-struct ContractStream
+struct ContractStream : VideoTestHelpers::SpiedReceiver<>
 {
     ContractStream(ContractBackend backend, bool autoReconnect, const QString& resource = QString::fromLatin1(GstTest::kH264Stream))
-        : output(new QQuickVideoOutput(window.contentItem()))
-        , receiver(createContractReceiver(backend))
-        , stateSpy(receiver.get(), &VideoReceiver::stateChanged)
-        , errorSpy(receiver.get(), &VideoReceiver::errorOccurred)
-        , recordingStartedSpy(receiver.get(), &VideoReceiver::recordingStarted)
-        , recordingFinishedSpy(receiver.get(), &VideoReceiver::recordingFinished)
+        : SpiedReceiver(createContractReceiver(backend))
+        , output(new QQuickVideoOutput(window.contentItem()))
         , port(VideoTestHelpers::freeUdpPort())
         , sender(resource)
     {
         window.resize(kContractFrameSize);
         output->setSize(QSizeF(kContractFrameSize));
         window.show();
-        receiver->setName(QStringLiteral("test"));
         receiver->setConfig({.uri = QStringLiteral("udp://127.0.0.1:%1").arg(port), .timeout = kContractTimeout, .lowLatency = true, .autoReconnect = autoReconnect});
         receiver->setVideoOutput(output);
     }
 
-    ContractStream(const ContractStream&) = delete;
-    ContractStream& operator=(const ContractStream&) = delete;
-
-    [[nodiscard]] bool waitForState(VideoReceiver::State state) const
-    {
-        return UnitTest::waitForCondition([this, state] { return receiver->state() == state; }, TestTimeout::longDuration(), u"receiver state");
-    }
+    ~ContractStream() { receiver.reset(); }
 
     /// The receiver has been in @p state since the spy was cleared.
     bool passedThrough(VideoReceiver::State state) const { return stateSpy.contains(QVariantList{QVariant::fromValue(state)}); }
 
     /// Frames of the stream reach the output and the statistics measure them.
-    [[nodiscard]] bool waitForDisplay() const
-    {
-        return UnitTest::waitForCondition(
-            [this] {
-                const VideoStreamStats stats = receiver->stats();
-                return receiver->streaming() && receiver->decoding() && (receiver->videoSize() == kContractFrameSize) && stats.valid && (stats.fps > 0);
-            },
-            TestTimeout::longDuration(), u"display");
-    }
+    [[nodiscard]] bool waitForDisplay() const { return SpiedReceiver::waitForDisplay(kContractFrameSize); }
 
     /// Sends the stream to the receiver once it listens, until it is displayed.
     [[nodiscard]] bool sendUntilDisplayed() { return waitForState(VideoReceiver::State::Connecting) && sender.start(port) && waitForDisplay(); }
@@ -162,11 +143,6 @@ struct ContractStream
 
     QQuickWindow window;
     QQuickVideoOutput* const output;
-    std::unique_ptr<VideoReceiver> receiver;
-    QSignalSpy stateSpy;
-    QSignalSpy errorSpy;
-    QSignalSpy recordingStartedSpy;
-    QSignalSpy recordingFinishedSpy;
     const quint16 port;
     GstTest::FixtureRtpSender sender;
 };

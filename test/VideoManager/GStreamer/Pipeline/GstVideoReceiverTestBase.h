@@ -22,6 +22,7 @@
 #include "GstVideoReceiver.h"
 #include "RecordingBranch.h"
 #include "VideoReceiver.h"
+#include "VideoTestHelpers.h"
 
 namespace GstReceiverTest {
 
@@ -147,7 +148,7 @@ inline bool holdAtSink(GstElement* element, const std::shared_ptr<Gate>& gate)
 
 /// A GstVideoReceiver receiving @p uri, with spies on its signals, a VideoOutput in a shown window, and a sender of the
 /// test stream @p stream for its UDP port. Its worker looks at the stream more often than the app's, so that tests wait less.
-struct Receiver
+struct Receiver : VideoTestHelpers::SpiedReceiver<GstVideoReceiver>
 {
     explicit Receiver(const QString& uri = udpListenUri(), bool autoReconnect = false, std::chrono::seconds timeout = kWatchdogTimeout,
                       const QString& stream = QString::fromLatin1(GstTest::kH264Stream))
@@ -157,34 +158,21 @@ struct Receiver
     /// With @p timings in place of the app's, for a test that would have to wait one of them out.
     explicit Receiver(const GstReceiverTimings& timings, const QString& uri = udpListenUri(), bool autoReconnect = false, std::chrono::seconds timeout = kWatchdogTimeout,
                       const QString& stream = QString::fromLatin1(GstTest::kH264Stream))
-        : output(new QQuickVideoOutput(window.contentItem()))
-        , receiver(new GstVideoReceiver(nullptr, timings))
-        , stateSpy(receiver.get(), &VideoReceiver::stateChanged)
+        : SpiedReceiver(std::make_unique<GstVideoReceiver>(nullptr, timings))
+        , output(new QQuickVideoOutput(window.contentItem()))
         , decodingSpy(receiver.get(), &VideoReceiver::decodingChanged)
         , recordingSpy(receiver.get(), &VideoReceiver::recordingChanged)
-        , recordingStartedSpy(receiver.get(), &VideoReceiver::recordingStarted)
-        , recordingFinishedSpy(receiver.get(), &VideoReceiver::recordingFinished)
         , sizeSpy(receiver.get(), &VideoReceiver::videoSizeChanged)
-        , errorSpy(receiver.get(), &VideoReceiver::errorOccurred)
         , sender(stream)
     {
         window.resize(kFrameWidth, kFrameHeight);
         output->setSize(QSizeF(kFrameWidth, kFrameHeight));
-        receiver->setName(QStringLiteral("test"));
         receiver->setConfig({.uri = uri, .timeout = timeout, .autoReconnect = autoReconnect});
         // The CPU display path needs no GPU on the test host.
         receiver->setDisplayConfig({.conversionElement = {}, .disablePixelAspectRatio = false, .gpuZeroCopy = false});
     }
 
     ~Receiver() { receiver.reset(); }
-
-    Receiver(const Receiver&) = delete;
-    Receiver& operator=(const Receiver&) = delete;
-
-    [[nodiscard]] bool waitForState(State state) const
-    {
-        return UnitTest::waitForCondition([this, state] { return receiver->state() == state; }, TestTimeout::mediumDuration(), u"receiver state");
-    }
 
     /// The UDP port the receiver's source listens on, 0 without one.
     quint16 udpPort() const
@@ -293,14 +281,9 @@ struct Receiver
 
     QQuickWindow window;
     QQuickVideoOutput* const output;
-    std::unique_ptr<GstVideoReceiver> receiver;
-    QSignalSpy stateSpy;
     QSignalSpy decodingSpy;
     QSignalSpy recordingSpy;
-    QSignalSpy recordingStartedSpy;
-    QSignalSpy recordingFinishedSpy;
     QSignalSpy sizeSpy;
-    QSignalSpy errorSpy;
     GstTest::FixtureRtpSender sender;
 };
 

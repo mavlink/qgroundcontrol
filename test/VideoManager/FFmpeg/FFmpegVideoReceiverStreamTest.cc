@@ -85,45 +85,7 @@ RecordedVideo readRecording(const QString& file)
     return video;
 }
 
-/// An FFmpegVideoReceiver playing @p uri into a VideoOutput, with spies on its signals.
-struct FFmpegReceiverUnderTest
-{
-    explicit FFmpegReceiverUnderTest(const QString& uri, bool autoReconnect = false, std::chrono::seconds timeout = std::chrono::seconds(2), bool softwareDecoding = false)
-        : output(VideoTestHelpers::createVideoOutput(engine))
-        , receiver(std::make_unique<FFmpegVideoReceiver>())
-        , stateSpy(receiver.get(), &VideoReceiver::stateChanged)
-        , errorSpy(receiver.get(), &VideoReceiver::errorOccurred)
-    {
-        receiver->setName(QStringLiteral("test"));
-        receiver->setConfig({.uri = uri, .timeout = timeout, .lowLatency = true, .autoReconnect = autoReconnect});
-        VideoReceiver::DisplayConfig display;
-        display.gpuZeroCopy = !softwareDecoding;
-        receiver->setDisplayConfig(display);
-        receiver->setVideoOutput(output.get());
-    }
-
-    [[nodiscard]] bool waitForState(VideoReceiver::State state, std::chrono::milliseconds timeout = TestTimeout::longDuration()) const
-    {
-        return UnitTest::waitForCondition([this, state] { return receiver->state() == state; }, timeout, u"receiver state");
-    }
-
-    /// Frames reach the output and the stats measure them: a sample this short can be one without a frame.
-    [[nodiscard]] bool waitForDisplay() const
-    {
-        return UnitTest::waitForCondition(
-            [this] {
-                const VideoStreamStats stats = receiver->stats();
-                return receiver->decoding() && receiver->videoSize().isValid() && stats.valid && (stats.fps > 0);
-            },
-            TestTimeout::longDuration(), u"display");
-    }
-
-    QQmlEngine engine;
-    std::unique_ptr<QQuickItem> output;
-    std::unique_ptr<FFmpegVideoReceiver> receiver;
-    QSignalSpy stateSpy;
-    QSignalSpy errorSpy;
-};
+using FFmpegReceiverUnderTest = VideoTestHelpers::PlayingReceiver<FFmpegVideoReceiver>;
 
 }  // namespace
 
@@ -194,7 +156,10 @@ void FFmpegVideoReceiverStreamTest::_testPlaysMockStreams()
     }
 
     _ignoreRtspServerLogs();
-    FFmpegReceiverUnderTest stream(uri.toString(), false, std::chrono::seconds(2), softwareDecoding);
+    FFmpegReceiverUnderTest stream(uri.toString());
+    VideoReceiver::DisplayConfig display;
+    display.gpuZeroCopy = !softwareDecoding;
+    stream.receiver->setDisplayConfig(display);
     sampleOften(*stream.receiver);
     stream.receiver->setActive(true);
     QVERIFY(stream.waitForDisplay());
