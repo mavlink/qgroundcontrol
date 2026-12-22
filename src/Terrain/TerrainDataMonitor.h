@@ -77,6 +77,7 @@ private:
     void _finishCheck(bool versionChecked);
     void _tellUser(const TerrainDataInfo& info, const TerrainCacheUpdate& update);
 
+    /// Created on first use (see the constructor note in the .cc file)
     QNetworkAccessManager* _networkManager = nullptr;
     bool _checking = false;
     bool _versionChecked = false;
