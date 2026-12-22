@@ -103,8 +103,7 @@ void AppCloseWarningUITest::_testCloseWarningMatrix()
         if (!appClosed) {
             disconnectMockLink(mockLink);
         }
-        closeUIWindow();
-        destroyUIEngine();
+        stopUI();
     });
 
     if (connection) {
@@ -308,8 +307,7 @@ void AppCloseWarningUITest::_testCloseNeedsConfirmation()
     QPointer<MockLink> mockLink;
     const auto guard = qScopeGuard([&] {
         disconnectMockLink(mockLink);
-        closeUIWindow();
-        destroyUIEngine();
+        stopUI();
     });
 
     if (connection) {

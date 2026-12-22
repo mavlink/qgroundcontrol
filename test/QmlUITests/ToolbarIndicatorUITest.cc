@@ -517,8 +517,7 @@ void ToolbarIndicatorUITest::_testDisarmReachableWithoutParameters()
     QPointer<MockLink> mockLink = MockLink::startMockLink(mockConfig);
     const auto cleanup = qScopeGuard([&] {
         disconnectMockLink(mockLink);
-        closeUIWindow();
-        destroyUIEngine();
+        stopUI();
     });
     QVERIFY(mockLink);
 
@@ -834,8 +833,7 @@ bool ToolbarIndicatorUITest::_startChecklistUI(QPointer<MockLink>& mockLink, Veh
 void ToolbarIndicatorUITest::_stopChecklistUI(QPointer<MockLink>& mockLink)
 {
     disconnectMockLink(mockLink);
-    closeUIWindow();
-    destroyUIEngine();
+    stopUI();
 }
 
 void ToolbarIndicatorUITest::_testChecklistProgressPersistsAcrossDropdownCloseAndReconnect()
@@ -1043,8 +1041,7 @@ void ToolbarIndicatorUITest::_testPreVehicleChecklistSurvivesConnectAndDisconnec
         if (mockLink) {
             disconnectMockLink(mockLink);
         }
-        closeUIWindow();
-        destroyUIEngine();
+        stopUI();
     });
 
     // Disconnected: only the pre-vehicle checks exist
@@ -1124,8 +1121,7 @@ void ToolbarIndicatorUITest::_testPreVehicleChecklistResetsAfterFlight()
         if (mockLink) {
             disconnectMockLink(mockLink);
         }
-        closeUIWindow();
-        destroyUIEngine();
+        stopUI();
     });
 
     QVERIFY2(_openChecklistTab(), "Checklist tab not shown while disconnected");

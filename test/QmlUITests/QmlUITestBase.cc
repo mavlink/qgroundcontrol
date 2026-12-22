@@ -174,7 +174,7 @@ void QmlUITestBase::startUI()
     // Async QML incubation rides QQuickWindow's render-loop controller, which never pumps in
     // offscreen mode, so a component still incubating at engine teardown logs this.
     ignoreLogMessage("default", QtInfoMsg, QRegularExpression(QStringLiteral("Object or context destroyed during incubation")));
-    // The offscreen incubation drain in destroyUIEngine is best-effort.
+    // The offscreen incubation drain in stopUI is best-effort.
     ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("in the process of being created at engine destruction")));
 
 #ifdef QT_DEBUG
@@ -183,19 +183,10 @@ void QmlUITestBase::startUI()
     ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("Access to camera not granted")));
 #endif
 
-    _engine = QGCCorePlugin::instance()->createQmlApplicationEngine(this);
-    QVERIFY(_engine);
-
-    if (!_qmlUrlOverrides.isEmpty()) {
-        _qmlUrlInterceptor = std::make_unique<QmlFileOverrideInterceptor>(_qmlUrlOverrides);
-        _engine->addUrlInterceptor(_qmlUrlInterceptor.get());
-    }
-
-    _engine->addImageProvider(QStringLiteral("QGCImages"), new QGCImageProvider());
-    _engine->addImageProvider(QLatin1String(ColoredSvgImageProvider::ProviderId), new ColoredSvgImageProvider());
+    QVERIFY_NO_FAILURE(_createUIEngine());
 
     _engine->load(QUrl(QStringLiteral("qrc:/qml/QGroundControl/MainWindow.qml")));
-    QVERIFY(!_engine->rootObjects().isEmpty());
+    QCOMPARE(_engine->rootObjects().size(), 1);
 
     // Register the engine with the app so showAppMessage() reaches this MainWindow
     // and app message dialogs are shown for real during UI tests.
@@ -213,7 +204,28 @@ void QmlUITestBase::startUI()
     _rootItem = _window->contentItem();
 }
 
-void QmlUITestBase::closeUIWindow()
+void QmlUITestBase::_createUIEngine()
+{
+    if (!_qmlUrlOverrides.isEmpty()) {
+        _destroyUIEngine();  // It has already loaded the files that are overridden
+    }
+    if (_engine) {
+        return;
+    }
+
+    _engine = QGCCorePlugin::instance()->createQmlApplicationEngine(this);
+    QVERIFY(_engine);
+
+    if (!_qmlUrlOverrides.isEmpty()) {
+        _qmlUrlInterceptor = std::make_unique<QmlFileOverrideInterceptor>(_qmlUrlOverrides);
+        _engine->addUrlInterceptor(_qmlUrlInterceptor.get());
+    }
+
+    _engine->addImageProvider(QStringLiteral("QGCImages"), new QGCImageProvider());
+    _engine->addImageProvider(QLatin1String(ColoredSvgImageProvider::ProviderId), new ColoredSvgImageProvider());
+}
+
+void QmlUITestBase::stopUI()
 {
     if (_window) {
         if (!_window->close()) {
@@ -223,18 +235,13 @@ void QmlUITestBase::closeUIWindow()
         (void) QTest::qWaitFor([this] { return !_window->isVisible(); }, TestTimeout::shortMs());
         // No observable post-close condition: this is a bounded render/deferred-delete settle
         // drain (offscreen render loop never self-pumps). Drain real-time so queued
-        // deleteLater()/timer events fire before the engine is torn down.
+        // deleteLater()/timer events fire before the window is deleted.
         QElapsedTimer settle;
         settle.start();
         while (settle.elapsed() < kSettleDrainMs) {
             QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
         }
-    }
-}
 
-void QmlUITestBase::destroyUIEngine()
-{
-    if (_engine) {
         // Async incubation rides QQuickWindow's render-loop controller, which never
         // pumps in offscreen mode, so pending incubators stall mid-creation and the
         // engine warns "items still being created at engine destruction". Pump the
@@ -248,48 +255,49 @@ void QmlUITestBase::destroyUIEngine()
             }
         }
 
-        // Give asynchronous QML item creation/destruction a brief drain window
-        // before engine teardown to avoid strict-mode warnings at shutdown.
-        // No observable condition: bounded GC/event settle drain so the engine releases
-        // references to C++ singletons before teardown (see comment above).
-        QElapsedTimer gcSettle;
-        gcSettle.start();
-        while (gcSettle.elapsed() < kSettleDrainMs) {
-            _engine->collectGarbage();
-            QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
-        }
-
-        // Force GC and event processing so QML releases references to C++ singletons
-        // (e.g. SettingsFacts) before the engine is destroyed.  Without this,
-        // QQmlData attached to those objects fires stale binding updates during
-        // Q_APPLICATION_STATIC teardown and crashes.
-        _engine->collectGarbage();
-        QCoreApplication::processEvents();
-        _engine->clearComponentCache();
-        QCoreApplication::processEvents();
-
-        // Destroy the root window while the engine/context are still alive so a Loader
-        // stuck mid-incubation is cancelled here instead of crashing engine teardown.
+        // Deleting the window while the engine is alive cancels a Loader that is stuck mid-incubation
         delete _window;
-        _window = nullptr;
-        QCoreApplication::processEvents();
     }
+    _window = nullptr;
+    _rootItem = nullptr;
     qgcApp()->setQmlAppEngine(nullptr);
-    if (_engine && _qmlUrlInterceptor) {
+
+    if (_qmlUrlInterceptor) {
+        _destroyUIEngine();  // Later tests load the original files
+    } else if (_engine) {
+        // The next window gets new QML singletons
+        _engine->clearSingletons();
+        _engine->collectGarbage();
+    }
+    QCoreApplication::processEvents();
+}
+
+void QmlUITestBase::_destroyUIEngine()
+{
+    if (!_engine) {
+        return;
+    }
+
+    // Force GC and event processing so QML releases references to C++ singletons
+    // (e.g. SettingsFacts) before the engine is destroyed.  Without this,
+    // QQmlData attached to those objects fires stale binding updates during
+    // Q_APPLICATION_STATIC teardown and crashes. No observable condition: bounded settle drain.
+    QElapsedTimer gcSettle;
+    gcSettle.start();
+    while (gcSettle.elapsed() < kSettleDrainMs) {
+        _engine->collectGarbage();
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
+    }
+    _engine->clearComponentCache();
+    QCoreApplication::processEvents();
+
+    if (_qmlUrlInterceptor) {
         _engine->removeUrlInterceptor(_qmlUrlInterceptor.get());
     }
     QGCCorePlugin::instance()->destroyQmlApplicationEngine(_engine);
     _qmlUrlInterceptor.reset();
     _engine = nullptr;
-    _window = nullptr;
-    _rootItem = nullptr;
     QCoreApplication::processEvents();
-}
-
-void QmlUITestBase::stopUI()
-{
-    closeUIWindow();
-    destroyUIEngine();
 }
 
 void QmlUITestBase::_verifyFileDialogTestHookConsumed()
@@ -748,8 +756,7 @@ void QmlUITestBase::runWithMockLink(const std::function<MockLink*()>& factory, c
 
     const auto cleanup = qScopeGuard([&] {
         disconnectMockLink(mockLink);
-        closeUIWindow();
-        destroyUIEngine();
+        stopUI();
     });
 
     body(mockLink, vehicle);
