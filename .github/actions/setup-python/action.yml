@@ -21,6 +21,7 @@ runs:
     - name: Setup uv
       uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       with:
+        # Not cached on GitHub's backend, whose 10 GB the compiler caches need more (#14474).
         # These inputs are evaluated again during nested post-job cleanup.
         enable-cache: ${{ env.QGC_ACTIONS_CACHE_BACKEND == 's3' }}
         cache-python: ${{ env.QGC_ACTIONS_CACHE_BACKEND == 's3' }}

@@ -210,6 +210,7 @@ runs:
         log-accepted-android-sdk-licenses: false
 
     # Installs build-config.json's NDK, platform, and build-tools versions.
+    # Not cached: the compiler caches need the space in GitHub's 10 GB more (#14474).
     - name: Install Android SDK / NDK / Tools
       id: android-sdk
       if: inputs.mode == 'android'

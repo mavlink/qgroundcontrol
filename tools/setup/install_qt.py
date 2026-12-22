@@ -55,8 +55,8 @@ INSTALLERS = ("qgc", "aqt")
 
 DEFAULT_INSTALLER = "qgc"
 
-# Always installed, never cached: an iOS kit downloads as fast as its cache restores, and the two
-# kits took almost half of GitHub's 10 GB, which evicted caches that do save time.
+# Always installed, never cached: an iOS kit installs as fast as its cache restores (1-2 minutes),
+# and the two kits took 4.5 of GitHub's 10 GB, which evicted caches that do save time.
 UNCACHED_TARGETS = ("ios",)
 
 

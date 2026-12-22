@@ -61,6 +61,7 @@ jobs:
           qt-host: linux
           qt-arch: linux_gcc_64
           build-type: Debug
+          # This job only configures, so it has no compiler or moc cache worth saving.
           save-cache: 'false'
           python-groups: dev
 

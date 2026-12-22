@@ -58,6 +58,7 @@ jobs:
           qt-host: linux
           qt-arch: linux_gcc_64
           build-type: ${{ inputs.build_type }}
+          # The build runs without a compiler cache, to time every compile, so it has none to save.
           save-cache: 'false'
 
       - name: Install Dependencies

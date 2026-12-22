@@ -139,9 +139,17 @@ return to ccache.
 | Docker application builds | The shared `cache` action with keys per image variant and compiler. The workspace mount exposes `.cache/{ccache,moccache,CPM}`; only cache budgets, the eviction age, statistics settings, and release-tag disables are forwarded from the host |
 | Code Analysis results | Saved by `master` pushes, restored read-only elsewhere. Keys cover tool, arguments, config, compile commands, and dependency contents. Failures are never stored; entries unused for 14 days or beyond 256 MiB are pruned. To force a recompute, bump `analysis-results-v1` |
 
-Not cached: Android emulator AVDs, Flatpak, uv/Python on GitHub-hosted backends, and the iOS Qt
-kits (`UNCACHED_TARGETS` in `install_qt.py`). Those install in the 1-2 minutes their restore took,
-and held 4.5 of GitHub's 10 GB, which evicted master's macOS GStreamer and Android CPM caches.
+Not cached on purpose. When GitHub's 10 GB is full, every new cache evicts another, so one there
+must save more time than the caches it pushes out (#14474):
+
+| Not cached | Why |
+| --- | --- |
+| iOS Qt kits (`UNCACHED_TARGETS` in `install_qt.py`) | They install in the 1-2 minutes their restore took, and held 4.5 GB, which evicted master's macOS GStreamer and Android CPM caches |
+| uv/Python and Gradle on GitHub's backend | They evict compiler caches; S3 has room for them |
+| Android SDK and NDK, npm packages | Dropped in #14474 to leave room for the compiler caches |
+| Android emulator AVD | Quick to create, and a saved snapshot can fail to load on another CPU type |
+| Flatpak, the Windows debug shell | Manual runs only, so a cache would usually be evicted before its next use |
+| Compiler and moc caches of a release tag | [Release tags](#release-tags) build everything from source |
 
 ## Cleanup
 
