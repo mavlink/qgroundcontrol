@@ -111,6 +111,7 @@ add_subdirectory(Utilities)
 add_subdirectory(Viewer3D)
 add_subdirectory(Vehicle)
 add_subdirectory(QmlUITests)
+qgc_track_test_moc_sources(QGCUnitTests)
 
 # ----------------------------------------------------------------------------
 # Test Target Dependencies
