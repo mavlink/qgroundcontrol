@@ -85,6 +85,7 @@ Rectangle {
 
                 //-- Video Mode
                 Rectangle {
+                    objectName: "photoVideoControl_videoModeButton"
                     anchors.verticalCenter: parent.verticalCenter
                     width: parent.height
                     height: parent.height
@@ -102,17 +103,18 @@ Rectangle {
                         fillMode: Image.PreserveAspectFit
                         sourceSize.height: height
                         color: _cameraInVideoMode ? qgcPal.colorGreen : qgcPal.textPrimary
+                    }
 
-                        MouseArea {
-                            anchors.fill: parent
-                            enabled: _cameraInPhotoMode ? _photoCaptureIdle : true
-                            onClicked: _camera.setCameraModeVideo()
-                        }
+                    MouseArea {
+                        anchors.fill: parent
+                        enabled: _cameraInPhotoMode ? _photoCaptureIdle : true
+                        onClicked: _camera.setCameraModeVideo()
                     }
                 }
 
                 //-- Photo Mode
                 Rectangle {
+                    objectName: "photoVideoControl_photoModeButton"
                     anchors.verticalCenter: parent.verticalCenter
                     width: parent.height
                     height: parent.height
@@ -130,12 +132,12 @@ Rectangle {
                         fillMode: Image.PreserveAspectFit
                         sourceSize.height: height
                         color: _cameraInPhotoMode ? qgcPal.colorGreen : qgcPal.textPrimary
+                    }
 
-                        MouseArea {
-                            anchors.fill: parent
-                            enabled: _cameraInVideoMode ? _videoCaptureIdle : true
-                            onClicked: _camera.setCameraModePhoto()
-                        }
+                    MouseArea {
+                        anchors.fill: parent
+                        enabled: _cameraInVideoMode ? _videoCaptureIdle : true
+                        onClicked: _camera.setCameraModePhoto()
                     }
                 }
             }
@@ -332,6 +334,7 @@ Rectangle {
                 visible: _camera.hasTracking
 
                 Rectangle {
+                    objectName: "photoVideoControl_trackingButton"
                     Layout.alignment: Qt.AlignHCenter
                     color: _camera.trackingEnabled ? qgcPal.colorRed : qgcPal.windowCard
                     Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 6
@@ -347,14 +350,14 @@ Rectangle {
                         fillMode: Image.PreserveAspectFit
                         sourceSize.height: height
                         color: qgcPal.textPrimary
+                    }
 
-                        MouseArea {
-                            anchors.fill: parent
-                            onClicked: {
-                                _camera.trackingEnabled = !_camera.trackingEnabled;
-                                if (!_camera.trackingEnabled) {
-                                    _camera.stopTracking()
-                                }
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: {
+                            _camera.trackingEnabled = !_camera.trackingEnabled;
+                            if (!_camera.trackingEnabled) {
+                                _camera.stopTracking()
                             }
                         }
                     }

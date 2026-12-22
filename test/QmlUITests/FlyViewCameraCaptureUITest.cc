@@ -34,7 +34,8 @@ void FlyViewCameraCaptureUITest::_testTimelapseShutterStopsCapture()
                         QCOMPARE(cameraManager->currentCameraInstance(), camera);
 
                         // Mock camera 1 starts in video mode; the shutter button is only shown in photo mode
-                        camera->setCameraModePhoto();
+                        // The mode button takes a click beside its icon as well.
+                        QVERIFY(clickItemFraction(QStringLiteral("photoVideoControl_photoModeButton"), 0.5, 0.1));
                         QVERIFY_TRUE_WAIT(camera->cameraMode() == MavlinkCameraControlInterface::CAM_MODE_PHOTO, TestTimeout::mediumMs());
 
                         camera->setPhotoCaptureMode(MavlinkCameraControlInterface::PHOTO_CAPTURE_TIMELAPSE);
