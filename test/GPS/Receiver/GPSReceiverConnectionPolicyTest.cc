@@ -8,6 +8,7 @@
 
 #include "GPSReceiver.h"
 #include "GPSReceiverConnectionPolicy.h"
+#include "GPSReceiverMemory.h"
 #include "GPSReceiverSerialPorts.h"
 #include "GPSTransport.h"
 #include "ManualScheduler.h"
@@ -218,7 +219,7 @@ void GPSReceiverConnectionPolicyTest::_expiredDetectionHistory()
     configuration.tcpHost = QStringLiteral("expire.test");
     PolicyHarness harness(configuration);
     auto& receiver = harness.receiver;
-    const auto key = receiver._detectionKey(false, QStringLiteral("tcp:expire.test:2101"), {});
+    const auto key = GPSReceiverMemory(QStringLiteral("tcp:expire.test:2101"), false).detectionKey();
     const auto cleanup = qScopeGuard([&key] { QSettings().remove(key); });
     const auto success = [&] {
         QVERIFY(receiver.connectReceiver());

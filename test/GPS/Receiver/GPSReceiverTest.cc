@@ -21,6 +21,7 @@
 #include "GPSCorrectionManager.h"
 #include "GPSReceiver.h"
 #include "GPSReceiverFactGroup.h"
+#include "GPSReceiverMemory.h"
 #include "GPSReceiverMessages.h"
 #include "GPSReceiverWorker.h"
 #include "GPSSettingsBindings.h"
@@ -1749,7 +1750,7 @@ void GPSReceiverTest::_passiveSerialBaud()
     state->replyAt = baud ? 0U : 9600U;
     QStringList progress;
     GPSReceiver receiver(nullptr, nullptr, {.serialPorts = &serial.manager});
-    const QString key = receiver._detectionKey(true, {}, device);
+    const QString key = receiver._memory(true, {}, device).detectionKey();
     const auto cleanup = qScopeGuard([&key] { QSettings().remove(key); });
     connect(&receiver, &GPSReceiver::statusTextChanged, &receiver, [&] {
         if (receiver.statusText().contains(QStringLiteral("baud"))) {

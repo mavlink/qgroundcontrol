@@ -8,7 +8,6 @@
 
 #include <QtCore/QDeadlineTimer>
 #include <QtCore/QScopedValueRollback>
-#include <QtCore/QSettings>
 #include <QtNetwork/QHostAddress>
 
 #include "GPSCorrectionManager.h"
@@ -16,12 +15,12 @@
 #include "GPSReceiverConnectionPolicy.h"
 #include "GPSReceiverDescriptor.h"
 #include "GPSReceiverFactGroup.h"
+#include "GPSReceiverMemory.h"
 #include "GPSReceiverMessages.h"
 #include "GPSReceiverSerialPorts.h"
 #include "GPSReceiverSession.h"
 #include "GPSSourceHealth.h"
 #include "PositionManager.h"
-#include "QGCFileHelper.h"
 #include "QGCLoggingCategory.h"
 #include "RuntimeScheduler.h"
 #include "SettingsManager.h"
@@ -46,70 +45,6 @@ QString tcpReceiverSource(const QString& host, uint32_t port)
         name = (ipv4 ? QHostAddress(value) : address).toString();
     }
     return QStringLiteral("tcp:%1:%2").arg(name, QString::number(port));
-}
-
-struct DetectionHistory
-{
-    static constexpr unsigned MAX_MISSES = 3;
-    GPSReceiverHint hint;
-    unsigned misses = 0;
-};
-
-DetectionHistory previousDetection(const QString& key, GPSType type)
-{
-    const auto values = QSettings().value(key).toStringList();
-    if (values.size() != 2 && values.size() != 3) {
-        return {};
-    }
-    const auto family = gpsReceiverTypeForManufacturer(values[0].toInt());
-    const unsigned baud = values[1].toUInt();
-    if (!family || *family == GPSType::automatic || !gpsValidExplicitBaudRate(baud)) {
-        return {};
-    }
-    if (type == GPSType::automatic ? *family == GPSType::passive : *family != type) {
-        return {};
-    }
-    bool valid = false;
-    const unsigned misses = values.value(2).toUInt(&valid);
-    if (values.size() == 3 && (!valid || misses >= DetectionHistory::MAX_MISSES)) {
-        return {};
-    }
-    return {{*family, baud}, misses};
-}
-
-void saveDetection(const QString& key, GPSReceiverHint hint, unsigned misses = 0)
-{
-    if (key.isEmpty() || hint.family == GPSType::automatic || !gpsValidExplicitBaudRate(hint.baud)) {
-        return;
-    }
-    if (misses >= DetectionHistory::MAX_MISSES) {
-        QSettings().remove(key);
-        return;
-    }
-    QStringList values{QString::number(gpsReceiverManufacturerForType(hint.family)), QString::number(hint.baud)};
-    if (misses) {
-        values.append(QString::number(misses));
-    }
-    QSettings().setValue(key, values);
-}
-
-/// The base last configured under @a key, for a connection to @a type; accepts any receiver when none is saved.
-GPSKnownReceiver savedBase(const QString& key, GPSType type)
-{
-    const auto values = QSettings().value(key).toStringList();
-    if (values.size() != 2) {
-        return {};
-    }
-    const auto family = gpsReceiverTypeForManufacturer(values[0].toInt());
-    if (!family || (type != GPSType::automatic && *family != type)) {
-        return {};
-    }
-    return {*family, values[1]};
-}
-
-void saveBase(const QString& key, const GPSKnownReceiver& base)
-{
-    QSettings().setValue(key, QStringList{QString::number(gpsReceiverManufacturerForType(base.family)), base.identity});
 }
 
 GPSReceiverMessages::SurveyState surveyState(GPSReceiverFactGroup& facts)
@@ -870,18 +805,10 @@ bool GPSReceiver::_otherReceiverUses(const QString& serialDevice, const QString&
     return (reserved || discovering) && _serial->sameDevice(other.serialDevice, serialDevice);
 }
 
-QString GPSReceiver::_connectionKey(const QString& group, const QString& sourceInstance, const QString& serialDevice) const
+GPSReceiverMemory GPSReceiver::_memory(bool passive, const QString& sourceInstance, const QString& serialDevice) const
 {
-    QString source = serialDevice.isEmpty() ? QString() : _serial->detectionSource(serialDevice);
-    if (source.isEmpty()) {
-        source = sourceInstance;
-    }
-    return group + QGCFileHelper::computeHash(source.toUtf8());
-}
-
-QString GPSReceiver::_detectionKey(bool passive, const QString& sourceInstance, const QString& serialDevice) const
-{
-    return _connectionKey(passive ? QStringLiteral("GPS/Detection/Passive/") : QStringLiteral("GPS/Detection/Base/"), sourceInstance, serialDevice);
+    const QString source = serialDevice.isEmpty() ? QString() : _serial->detectionSource(serialDevice);
+    return {source.isEmpty() ? sourceInstance : source, passive};
 }
 
 bool GPSReceiver::_connectReceiver(GPSType type, GPSReceiverWorker::TransportFactory transportFactory, const QString& sourceInstance, uint32_t baudRate,
@@ -910,15 +837,12 @@ bool GPSReceiver::_connectReceiver(GPSType type, GPSReceiverWorker::TransportFac
     }
     // Bind the hint to the endpoint being opened, even if settings change before the worker finishes.
     const bool passive = type == GPSType::passive;
-    // Fixed-rate passive links can open without receiving a single frame.
-    const QString diagnosticKey = _detectionKey(passive, sourceInstance, serialAlias);
-    const QString key = passive && baudRate ? QString() : diagnosticKey;
-    const auto previous = type == GPSType::automatic || !baudRate ? previousDetection(key, type) : DetectionHistory{};
+    const GPSReceiverMemory memory = _memory(passive, sourceInstance, serialAlias);
+    const auto previous = type == GPSType::automatic || !baudRate ? memory.detection(type) : GPSReceiverMemory::Detection{};
     config.preferred = previous.hint;
-    const QString baseKey = passive ? QString() : _connectionKey(QStringLiteral("GPS/BaseReceiver/"), sourceInstance, serialAlias);
     if (!passive && _connection->reconnecting()) {
         // A receiver without a serial number is only known by its USB port, where another one may be plugged in now.
-        config.expected = savedBase(baseKey, type);
+        config.expected = memory.base(type);
     }
     _retireSession();
     _setError();
@@ -937,7 +861,7 @@ bool GPSReceiver::_connectReceiver(GPSType type, GPSReceiverWorker::TransportFac
     session->setSerialAlias(serialAlias);
     session->registerCorrections(_correctionManager);
     _session = session;
-    if (std::exchange(_diagnosticKey, diagnosticKey) != diagnosticKey) {
+    if (std::exchange(_diagnosticKey, memory.detectionKey()) != memory.detectionKey()) {
         _history = {};
     }
     _history.start(_scheduler->nowMs(), type);
@@ -945,10 +869,13 @@ bool GPSReceiver::_connectReceiver(GPSType type, GPSReceiverWorker::TransportFac
     connect(session, &GPSReceiverSession::satelliteInfoUpdated, this, &GPSReceiver::_onSatelliteInfoUpdated);
     connect(session, &GPSReceiverSession::positionUpdated, this, &GPSReceiver::_onPositionUpdated);
     connect(session, &GPSReceiverSession::surveyInStatusUpdated, this, &GPSReceiver::_onGPSSurveyReport);
-    connect(session, &GPSReceiverSession::receiverReady, this, [this, session, key, baseKey](unsigned baud) {
-        saveDetection(key, {session->family(), baud});
-        if (!baseKey.isEmpty()) {
-            saveBase(baseKey, {session->family(), session->identity()});
+    connect(session, &GPSReceiverSession::receiverReady, this, [this, session, memory, passive, baudRate](unsigned baud) {
+        // Fixed-rate passive links can open without receiving a single frame.
+        if (!passive || !baudRate) {
+            memory.saveDetection({session->family(), baud});
+        }
+        if (!passive) {
+            memory.saveBase({session->family(), session->identity()});
         }
         _onGPSConnect();
     });
@@ -957,9 +884,9 @@ bool GPSReceiver::_connectReceiver(GPSType type, GPSReceiverWorker::TransportFac
     connect(session, &GPSReceiverSession::rtcmPositionUpdated, this, &GPSReceiver::_emitChanges);
     connect(session, &GPSReceiverSession::receiverDetected, this, &GPSReceiver::_onReceiverDetected);
     connect(session, &GPSReceiverSession::inputProblem, this, &GPSReceiver::_onInputProblem);
-    connect(session, &GPSReceiverSession::ended, this, [this, key, previous](GPSConnectionError error, const QString& detail) {
+    connect(session, &GPSReceiverSession::ended, this, [this, memory, previous](GPSConnectionError error, const QString& detail) {
         if (error == GPSConnectionError::DetectionFailed) {
-            saveDetection(key, previous.hint, previous.misses + 1);
+            memory.detectionMissed(previous);
         }
         _endSession(error, detail, false);
         _emitChanges();

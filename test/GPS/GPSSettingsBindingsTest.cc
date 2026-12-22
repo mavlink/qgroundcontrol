@@ -19,6 +19,7 @@
 #include "GPSReceiver.h"
 #include "GPSReceiverDescriptor.h"
 #include "GPSReceiverFactGroup.h"
+#include "GPSReceiverMemory.h"
 #include "GPSSettingsBindings.h"
 #include "GPSTransport.h"
 #include "ManualScheduler.h"
@@ -560,8 +561,8 @@ void GPSSettingsBindingsTest::_sharedSerialHistoryFollowsSocket()
     ScriptedGPSReceiver harness(nullptr, {.serialPorts = &ports.manager});
     GPSReceiver& receiver = harness.receiver;
     receiver._serial->setUsbLinkDirectory(directory.path());
-    const auto leftKey = receiver._detectionKey(true, {}, first);
-    const auto rightKey = receiver._detectionKey(true, {}, second);
+    const auto leftKey = receiver._memory(true, {}, first).detectionKey();
+    const auto rightKey = receiver._memory(true, {}, second).detectionKey();
     const auto cleanup = qScopeGuard([&] {
         QSettings().remove(leftKey);
         QSettings().remove(rightKey);
