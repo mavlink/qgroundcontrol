@@ -1,7 +1,13 @@
 #include "GstH26xSetup.h"
 
+#include <atomic>
+#include <memory>
+
+#include <gst/video/video-event.h>
+
 #include "GStreamerHelpers.h"
 #include "GstScoped.h"
+#include "GstSourceFactory.h"
 #include "H26xNal.h"
 
 namespace GStreamer::SourceFactory {
@@ -131,6 +137,61 @@ GstPadProbeReturn holdUntilParameterSets(GstPad* pad, GstPadProbeInfo* info, gpo
     return GST_PAD_PROBE_REMOVE;
 }
 
+constexpr GstClockTime kKeyframeRequestInterval = GST_SECOND;
+constexpr int kKeyframeRequestRepeats = 3;
+
+/// The keyframe request a depayloader's stream hasn't answered yet.
+struct KeyframeRequest
+{
+    /// One passed since the last packet. Any thread; the others are the streaming thread's.
+    std::atomic<bool> asked{false};
+    /// When the last one was sent, in the packets' timestamps; none while no keyframe is awaited.
+    GstClockTime sent = GST_CLOCK_TIME_NONE;
+    int repeats = 0;
+};
+
+GstPadProbeReturn noteKeyframeRequest([[maybe_unused]] GstPad* pad, GstPadProbeInfo* info, gpointer data)
+{
+    if (gst_video_event_is_force_key_unit(GST_PAD_PROBE_INFO_EVENT(info))) {
+        (*static_cast<std::shared_ptr<KeyframeRequest>*>(data))->asked.store(true);
+    }
+    return GST_PAD_PROBE_OK;
+}
+
+GstPadProbeReturn repeatOverdueKeyframeRequest(GstPad* pad, GstPadProbeInfo* info, gpointer data)
+{
+    KeyframeRequest& request = **static_cast<std::shared_ptr<KeyframeRequest>*>(data);
+    const GstClockTime now = GST_BUFFER_PTS(GST_PAD_PROBE_INFO_BUFFER(info));
+    if (!GST_CLOCK_TIME_IS_VALID(now)) {
+        return GST_PAD_PROBE_OK;
+    }
+    if (request.asked.exchange(false)) {
+        request.sent = now;
+        request.repeats = 0;
+    } else if (GST_CLOCK_TIME_IS_VALID(request.sent) && (now >= (request.sent + kKeyframeRequestInterval))) {
+        if (request.repeats == kKeyframeRequestRepeats) {
+            request.sent = GST_CLOCK_TIME_NONE;
+            return GST_PAD_PROBE_OK;
+        }
+        request.sent = now;
+        ++request.repeats;
+        qCDebug(GstSourceFactoryLog) << "No keyframe since it was asked for: asking again," << request.repeats << "of" << kKeyframeRequestRepeats;
+        requestKeyframe(pad);
+        // It passed noteKeyframeRequest() too.
+        request.asked.store(false);
+    }
+    return GST_PAD_PROBE_OK;
+}
+
+GstPadProbeReturn noteKeyframe([[maybe_unused]] GstPad* pad, GstPadProbeInfo* info, gpointer data)
+{
+    // Not KeyframeRequest::asked: after packet loss the depayloader asks before it puts out what it has of a keyframe.
+    if (!GST_BUFFER_FLAG_IS_SET(GST_PAD_PROBE_INFO_BUFFER(info), GST_BUFFER_FLAG_DELTA_UNIT)) {
+        (*static_cast<std::shared_ptr<KeyframeRequest>*>(data))->sent = GST_CLOCK_TIME_NONE;
+    }
+    return GST_PAD_PROBE_OK;
+}
+
 }  // namespace
 
 bool startsAccessUnit(GstBuffer* buffer, bool h265)
@@ -185,6 +246,27 @@ void configureH26xRtpDepayloader(GstElement* element, bool requestKeyframes)
     if (const GstPadPtr srcPad = adoptPad(gst_element_get_static_pad(element, "src"))) {
         gateOnParameterSets(srcPad.get(), g_strcmp0(factoryName, "rtph265depay") == 0);
     }
+    // After the gate, which drops a keyframe that can't be decoded.
+    if (requestKeyframes) {
+        repeatKeyframeRequests(element);
+    }
+}
+
+void repeatKeyframeRequests(GstElement* depayloader)
+{
+    const GstPadPtr sinkPad = adoptPad(gst_element_get_static_pad(depayloader, "sink"));
+    const GstPadPtr srcPad = adoptPad(gst_element_get_static_pad(depayloader, "src"));
+    if (!sinkPad || !srcPad) {
+        return;
+    }
+    const auto request = std::make_shared<KeyframeRequest>();
+    const auto addProbe = [&request](const GstPadPtr& pad, GstPadProbeType type, GstPadProbeCallback callback) {
+        (void) gst_pad_add_probe(
+            pad.get(), type, callback, new std::shared_ptr<KeyframeRequest>(request), [](gpointer data) { delete static_cast<std::shared_ptr<KeyframeRequest>*>(data); });
+    };
+    addProbe(sinkPad, GST_PAD_PROBE_TYPE_EVENT_UPSTREAM, noteKeyframeRequest);
+    addProbe(sinkPad, GST_PAD_PROBE_TYPE_BUFFER, repeatOverdueKeyframeRequest);
+    addProbe(srcPad, GST_PAD_PROBE_TYPE_BUFFER, noteKeyframe);
 }
 
 void gateOnParameterSets(GstPad* depayloaderSrc, bool h265)
