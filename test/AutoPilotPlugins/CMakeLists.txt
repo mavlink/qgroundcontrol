@@ -5,6 +5,7 @@
 target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/PX4)
 
 add_qgc_test_suites(
+    APM/APMMotorLayoutTest
     PX4/AirframeComponentAirframesTest
     PX4/FailureInjectionTest
     PX4/PX4FlightModeConfigTest

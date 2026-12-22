@@ -2,7 +2,7 @@
 
 #include "BaseClasses/VehicleTest.h"
 
-/// ArduPilot motor identification routine, layouts and SERVOn_FUNCTION remapping against an ArduCopter MockLink
+/// ArduPilot motor identification routine against an ArduCopter MockLink
 class APMMotorIdentificationControllerTest : public VehicleTestAPM
 {
     Q_OBJECT
@@ -15,12 +15,6 @@ public:
     }
 
 private slots:
-    void _loadLayout_data();
-    void _loadLayout();
-    void _allLayoutsValid();
-    void _motorFunction();
-    void _remapServoFunctions_data();
-    void _remapServoFunctions();
     void _noLayoutWithoutFrame();
     void _triSkipsTailServo();
     void _minPositionGap_data();

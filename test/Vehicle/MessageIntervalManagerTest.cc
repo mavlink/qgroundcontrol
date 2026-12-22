@@ -329,6 +329,7 @@ void MessageIntervalManagerTest::_componentsQueuedSeparately()
 
     // MockLink ignores commands to other components, so the first request stays in flight until it times out.
     // The request to the autopilot doesn't wait for it.
+    const TestFixtures::MavCommandAckTimeoutFixture shortAckTimeout;
     expectLogMessage("Vehicle.MavCommandQueue", QtWarningMsg,
                      QRegularExpression("Giving up sending command after max retries: MAV_CMD_SET_MESSAGE_INTERVAL "
                                         "message: VFR_HUD"));

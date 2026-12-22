@@ -87,14 +87,16 @@ void RemoteIDManagerTest::_operatorIDBroadcastGating()
     settings->operatorIDEU()->setRawValue(QString());
     QVERIFY(!SettingsManager::instance()->remoteIDSettings()->operatorIDValidForRegion());
 
-    // Wait one SYSTEM tick to drain any in-flight send, then verify OPERATOR_ID stops
-    // while SYSTEM (always sent) keeps ticking
-    int systemCount = mockLink()->receivedMavlinkMessageCount(MAVLINK_MSG_ID_OPEN_DRONE_ID_SYSTEM);
-    QTRY_VERIFY_WITH_TIMEOUT(mockLink()->receivedMavlinkMessageCount(MAVLINK_MSG_ID_OPEN_DRONE_ID_SYSTEM) >= systemCount + 1, 5000);
+    // Send once to drain any in-flight send, then verify OPERATOR_ID stops while SYSTEM (always sent) goes on
+    const auto sendAndWaitForSystem = [this] {
+        const int systemCount = mockLink()->receivedMavlinkMessageCount(MAVLINK_MSG_ID_OPEN_DRONE_ID_SYSTEM);
+        QVERIFY(QMetaObject::invokeMethod(vehicle()->remoteIDManager(), "_sendMessages", Qt::DirectConnection));
+        QTRY_VERIFY_WITH_TIMEOUT(mockLink()->receivedMavlinkMessageCount(MAVLINK_MSG_ID_OPEN_DRONE_ID_SYSTEM) >= systemCount + 1, 5000);
+    };
+    QVERIFY_NO_FAILURE(sendAndWaitForSystem());
 
     const int operatorIDCount = mockLink()->receivedMavlinkMessageCount(MAVLINK_MSG_ID_OPEN_DRONE_ID_OPERATOR_ID);
-    systemCount = mockLink()->receivedMavlinkMessageCount(MAVLINK_MSG_ID_OPEN_DRONE_ID_SYSTEM);
-    QTRY_VERIFY_WITH_TIMEOUT(mockLink()->receivedMavlinkMessageCount(MAVLINK_MSG_ID_OPEN_DRONE_ID_SYSTEM) >= systemCount + 2, 5000);
+    QVERIFY_NO_FAILURE(sendAndWaitForSystem());
     QCOMPARE(mockLink()->receivedMavlinkMessageCount(MAVLINK_MSG_ID_OPEN_DRONE_ID_OPERATOR_ID), operatorIDCount);
 }
 

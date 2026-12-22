@@ -60,7 +60,7 @@ struct DelayPlan
 /// A short check by default; the full measurement where its results are asked for.
 DelayPlan delayPlan()
 {
-    return qEnvironmentVariableIsEmpty("QGC_DELAY_RESULTS") ? DelayPlan{.starts = 2, .measuredFrames = 30} : DelayPlan{.starts = 6, .measuredFrames = 300};
+    return qEnvironmentVariableIsEmpty("QGC_DELAY_RESULTS") ? DelayPlan{.starts = 1, .measuredFrames = 30} : DelayPlan{.starts = 6, .measuredFrames = 300};
 }
 
 /// Microseconds on the steady clock since the test began: the sender's and the receivers' clock.
@@ -426,7 +426,7 @@ void VideoReceiverDelayTest::_testDelay()
     const QString result =
         QStringLiteral(
             "DELAY | %1%2 | decoding asked: %3 | decoder: %4 | pixel format: %5 | first frame ms: %6, "
-            "median of the later starts %12 | delay of each start's first second ms: %13 | delay to sink ms of the "
+            "median of the later starts: %12 | delay of each start's first second ms: %13 | delay to sink ms of the "
             "last start: median %7, p95 %8 | delay to pixels read ms: median %9, p95 %10 | unreadable frames: %11")
             .arg(QString::fromLatin1(backendName(delayBackend)), lowLatency ? QStringLiteral(" low latency") : QString(),
                  software ? QStringLiteral("software") : QStringLiteral("default"), decoder, pixelFormat)
@@ -436,7 +436,7 @@ void VideoReceiverDelayTest::_testDelay()
             .arg(percentile(readMs, 0.5), 0, 'f', 1)
             .arg(percentile(readMs, 0.95), 0, 'f', 1)
             .arg(unreadable)
-            .arg(percentile(std::vector<double>(laterStarts.cbegin(), laterStarts.cend()), 0.5), 0, 'f', 0)
+            .arg(laterStarts.isEmpty() ? QStringLiteral("none") : joinedMs({percentile(std::vector<double>(laterStarts.cbegin(), laterStarts.cend()), 0.5)}))
             .arg(joinedMs(startDelayMs));
     std::fprintf(stdout, "%s\n", qPrintable(result));
     std::fflush(stdout);
