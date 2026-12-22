@@ -571,7 +571,7 @@ void RequestMetaDataTypeStateMachine::_ftpDownloadProgress(float progress)
     }
 
     const qint64 elapsedMs = _downloadStartTime.elapsed();
-    const double totalDownloadTime = (elapsedMs / 1000.0) / progress;
+    const double totalDownloadTime = (static_cast<double>(elapsedMs) / 1000.0) / progress;
 
     // Abort download if it's too slow (e.g. over telemetry link) and use the fallback. This sits in front of
     // parameter load, so decide as soon as the projection is trustworthy rather than after a fixed 10s.
