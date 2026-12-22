@@ -35,6 +35,7 @@ tools/
 ├── coverage_report.py       # Code coverage reports
 ├── moccache_launcher.py     # moccache entry point: the CMake AUTOMOC launcher and the stats/trim CLI
 ├── pre_commit.py            # Pre-commit runner with CI summaries
+├── stress_test.py           # Run many isolated copies of a test at once to surface races (Linux)
 ├── terrain_tiles.py         # Terrarium elevation tiles from Copernicus GLO-30 (GeoMap)
 ├── update_gstreamer.py      # Pin a GStreamer SDK release (versions and package checksums) in build-config.json
 ├── update_px4_metadata.py   # Refresh the bundled PX4 airframe and parameter metadata
@@ -94,6 +95,7 @@ cores), and `QT_DIR` override the build recipes.
 | Recipe                          | Description                                                              |
 | ------------------------------- | ------------------------------------------------------------------------ |
 | `just test`                     | CTest, labels `Unit`/`Integration`, excluding `Flaky`/`Network`          |
+| `just stress NAME [ARGS]`       | Many isolated copies of one CTest suite at once, to find races (Linux)   |
 | `just test-python [ARGS]`       | Python tooling tests with CI's dependency groups, parallel, random order |
 | `just lint [ARGS]`              | prek hooks on all files; `ARGS` select hooks or stages                   |
 | `just lint-docs [ARGS]`         | Docs hooks on English pages; `--changed` for branch changes only         |

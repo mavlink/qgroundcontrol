@@ -43,11 +43,11 @@ the job. One that passes the second time does not, but is reported as passed on 
 warning, the pull request's Build Results comment, and a `<flakyFailure>` element in the `test-results-*` JUnit report.
 Nothing is rerun when a failure contains a sanitizer report or more than five tests failed. Local runs never retry.
 
-A test that passed on retry still has a bug, usually a timing assumption. Reproduce it under load
-(`ctest --test-dir build -R MyTest --repeat until-fail:20` while `ctest --test-dir build --parallel 16` runs in another
-terminal) and fix the cause. Add the `Flaky` label only to a test that fails often enough to fail twice in a row and
-cannot be fixed yet: it removes the test from every pull request and push run. Only manual dispatches of the Linux
-workflow (coverage job) still run `Flaky` and `Network` tests.
+A test that passed on retry still has a bug, usually a timing assumption. On Linux, reproduce it with
+`just stress MyTest`, which runs more copies at once than there are CPUs, each with its own settings and cache, and fix
+the cause. Add the `Flaky` label only to a test that fails often enough to fail twice in a row and cannot be fixed yet:
+it removes the test from every pull request and push run. Only manual dispatches of the Linux workflow (coverage job)
+still run `Flaky` and `Network` tests.
 
 ## Writing Tests
 
