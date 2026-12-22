@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstring>
 #include <functional>
+#include <string>
 #include <vector>
 
 #include <ulog_cpp/messages.hpp>
@@ -16,6 +17,7 @@
 #include <QtCore/QThreadPool>
 #include <QtCore/QTimeZone>
 #include <QtCore/QVariantList>
+#include <QtPositioning/QGeoCoordinate>
 #include <QtTest/QSignalSpy>
 
 #include "DataFlashTestLog.h"
@@ -62,6 +64,23 @@ bool writeTempFile(QTemporaryFile& tmp, const QByteArray& bytes)
     return ok;
 }
 
+void verifyGpsPath(const QVariantList& path, const QList<QGeoCoordinate>& expected)
+{
+    QCOMPARE(path.size(), expected.size());
+    for (int i = 0; i < path.size(); i++) {
+        const QGeoCoordinate coordinate = path[i].value<QGeoCoordinate>();
+        QVERIFY(qAbs(coordinate.latitude() - expected[i].latitude()) < 1e-6);
+        QVERIFY(qAbs(coordinate.longitude() - expected[i].longitude()) < 1e-6);
+    }
+}
+
+/// Parses \a bytes from a temporary log file with \a suffix
+bool parseLog(LogFileParser& parser, const QByteArray& bytes, const char* suffix)
+{
+    QTemporaryFile file(QDir::tempPath() + QStringLiteral("/logtest_XXXXXX.%1").arg(QLatin1String(suffix)));
+    return writeTempFile(file, bytes) && parser.parseFile(file.fileName()) && parser.parseComplete() && parser.parseError().isEmpty();
+}
+
 std::vector<uint8_t> makePayload64Float(uint64_t ts, float value)
 {
     std::vector<uint8_t> buf(12);
@@ -97,14 +116,8 @@ void LogFileParserTest::_parseULogNumericTopicTest()
             w.data(ulog_cpp::Data{1, makePayload64Float(1000000ULL, 0.2f)});
         });
 
-    QTemporaryFile tmp;
-    tmp.setFileTemplate(QDir::tempPath() + QStringLiteral("/logtest_XXXXXX.ulg"));
-    QVERIFY(writeTempFile(tmp, bytes));
-
     LogFileParser parser;
-    QVERIFY(parser.parseFile(tmp.fileName()));
-    QVERIFY(parser.parseComplete());
-    QCOMPARE(parser.parseError(), QString());
+    QVERIFY2(parseLog(parser, bytes, "ulg"), qPrintable(parser.parseError()));
 
     // Field should appear in both available and plottable lists
     QVERIFY(parser.availableFields().contains(QStringLiteral("sensor_combined.gyro_rad_x")));
@@ -142,13 +155,8 @@ void LogFileParserTest::_parseULogArrayFieldTest()
             w.data(ulog_cpp::Data{1, makePayload(1000000ULL, 0.4f, 0.5f, 0.6f)});
         });
 
-    QTemporaryFile tmp;
-    tmp.setFileTemplate(QDir::tempPath() + QStringLiteral("/logtest_XXXXXX.ulg"));
-    QVERIFY(writeTempFile(tmp, bytes));
-
     LogFileParser parser;
-    QVERIFY(parser.parseFile(tmp.fileName()));
-    QVERIFY(parser.parseComplete());
+    QVERIFY2(parseLog(parser, bytes, "ulg"), qPrintable(parser.parseError()));
 
     const QStringList expectedFields = {
         QStringLiteral("actuator_motors.control[0]"),
@@ -197,13 +205,8 @@ void LogFileParserTest::_parseULogNestedArrayFieldTest()
             w.data(ulog_cpp::Data{1, makePayload(1000000ULL, 2000, 14.9f, 2100, 14.8f)});
         });
 
-    QTemporaryFile tmp;
-    tmp.setFileTemplate(QDir::tempPath() + QStringLiteral("/logtest_XXXXXX.ulg"));
-    QVERIFY(writeTempFile(tmp, bytes));
-
     LogFileParser parser;
-    QVERIFY(parser.parseFile(tmp.fileName()));
-    QVERIFY(parser.parseComplete());
+    QVERIFY2(parseLog(parser, bytes, "ulg"), qPrintable(parser.parseError()));
 
     const QStringList expectedFields = {
         QStringLiteral("esc_status.esc[0].esc_rpm"),     QStringLiteral("esc_status.esc[0].esc_voltage"), QStringLiteral("esc_status.esc[1].esc_rpm"),
@@ -236,13 +239,8 @@ void LogFileParserTest::_parseULogParameterTest()
             w.data(ulog_cpp::Data{1, makePayload64Float(500000ULL, 0.0f)});
         });
 
-    QTemporaryFile tmp;
-    tmp.setFileTemplate(QDir::tempPath() + QStringLiteral("/logtest_XXXXXX.ulg"));
-    QVERIFY(writeTempFile(tmp, bytes));
-
     LogFileParser parser;
-    QVERIFY(parser.parseFile(tmp.fileName()));
-    QVERIFY(parser.parseComplete());
+    QVERIFY2(parseLog(parser, bytes, "ulg"), qPrintable(parser.parseError()));
 
     QCOMPARE(parser.parameters().count(), 1);
     const QVariantMap param = parser.parameters().first().toMap();
@@ -426,13 +424,8 @@ void LogFileParserTest::_parseDataFlashRegressionTest()
     appendMsg(bytes, 128, makeFmt(150, 23, "PARM", "Nf", "Name,Value"));
     appendMsg(bytes, 150, makeParam("ARMING_CHECK", 1.0f));
 
-    QTemporaryFile tmp;
-    tmp.setFileTemplate(QDir::tempPath() + QStringLiteral("/logtest_XXXXXX.bin"));
-    QVERIFY(writeTempFile(tmp, bytes));
-
     LogFileParser parser;
-    QVERIFY(parser.parseFile(tmp.fileName()));
-    QVERIFY(parser.parseComplete());
+    QVERIFY2(parseLog(parser, bytes, "bin"), qPrintable(parser.parseError()));
     QCOMPARE(parser.parameters().count(), 1);
 }
 
@@ -685,160 +678,59 @@ std::vector<uint8_t> makePayloadTimestampNested(uint64_t ts, const std::vector<u
 
 }  // anonymous namespace
 
-void LogFileParserTest::_gpsPathULogVehicleGlobalPositionTest()
+void LogFileParserTest::_gpsPathULogTest_data()
 {
-    // Build a ULog with vehicle_global_position containing lat/lon as double (degrees).
-    // Three samples at known coordinates.
-    struct Sample
-    {
-        double lat;
-        double lon;
-    };
-    static const Sample samples[] = {
-        {47.397742, 8.545594},
-        {47.397800, 8.545700},
-        {47.397900, 8.545800},
-    };
+    QTest::addColumn<QString>("topic");
+    QTest::addColumn<QString>("latitudeField");
+    QTest::addColumn<QString>("longitudeField");
+    QTest::addColumn<bool>("nested");
 
-    const QByteArray bytes = buildULog(
-        [](ulog_cpp::Writer& w) {
-            w.messageFormat(
-                ulog_cpp::MessageFormat{"vehicle_global_position", {ulog_cpp::Field{"uint64_t", "timestamp"}, ulog_cpp::Field{"double", "lat"}, ulog_cpp::Field{"double", "lon"}}});
-        },
-        [](ulog_cpp::Writer& w) {
-            w.addLoggedMessage(ulog_cpp::AddLoggedMessage{0, 1, "vehicle_global_position"});
-            uint64_t ts = 500000ULL;
-            for (const auto& s : samples) {
-                w.data(ulog_cpp::Data{1, makePayload64DoubleDouble(ts, s.lat, s.lon)});
-                ts += 500000ULL;
-            }
-        });
-
-    QTemporaryFile tmp;
-    tmp.setFileTemplate(QDir::tempPath() + QStringLiteral("/logtest_XXXXXX.ulg"));
-    QVERIFY(writeTempFile(tmp, bytes));
-
-    LogFileParser parser;
-    QVERIFY(parser.parseFile(tmp.fileName()));
-    QVERIFY(parser.parseComplete());
-
-    const QVariantList path = parser.gpsPath();
-    QCOMPARE(path.size(), static_cast<int>(std::size(samples)));
-
-    for (int i = 0; i < path.size(); i++) {
-        const QGeoCoordinate coord = path[i].value<QGeoCoordinate>();
-        QVERIFY(qAbs(coord.latitude() - samples[i].lat) < 1e-6);
-        QVERIFY(qAbs(coord.longitude() - samples[i].lon) < 1e-6);
-    }
+    // The later topics are fallbacks for a log without vehicle_global_position
+    QTest::newRow("vehicle_global_position") << QStringLiteral("vehicle_global_position") << QStringLiteral("lat") << QStringLiteral("lon") << false;
+    QTest::newRow("vehicle_gps_position in degrees") << QStringLiteral("vehicle_gps_position") << QStringLiteral("latitude_deg") << QStringLiteral("longitude_deg") << false;
+    // The selected receiver's sensor_gnss sample is nested under 'receiver'
+    QTest::newRow("vehicle_gnss") << QStringLiteral("vehicle_gnss") << QStringLiteral("latitude") << QStringLiteral("longitude") << true;
 }
 
-void LogFileParserTest::_gpsPathULogVehicleGpsPositionLatDegTest()
+void LogFileParserTest::_gpsPathULogTest()
 {
-    // Simulates newer PX4 firmware that logs vehicle_gps_position with
-    // latitude_deg/longitude_deg (double, degrees) instead of lat/lon.
-    // vehicle_global_position is intentionally absent to confirm fallback.
-    struct Sample
-    {
-        double lat;
-        double lon;
-    };
-    static const Sample samples[] = {
-        {47.397742, 8.545594},
-        {47.397800, 8.545700},
-        {47.397900, 8.545800},
-    };
+    QFETCH(QString, topic);
+    QFETCH(QString, latitudeField);
+    QFETCH(QString, longitudeField);
+    QFETCH(bool, nested);
 
+    const QList<QGeoCoordinate> expected = {{47.397742, 8.545594}, {47.397800, 8.545700}, {47.397900, 8.545800}};
+
+    const std::string topicName = topic.toStdString();
     const QByteArray bytes = buildULog(
-        [](ulog_cpp::Writer& w) {
+        [&](ulog_cpp::Writer& w) {
             w.messageFormat(ulog_cpp::MessageFormat{
-                "vehicle_gps_position", {ulog_cpp::Field{"uint64_t", "timestamp"}, ulog_cpp::Field{"double", "latitude_deg"}, ulog_cpp::Field{"double", "longitude_deg"}}});
+                nested ? "sensor_gnss" : topicName,
+                {ulog_cpp::Field{"uint64_t", "timestamp"}, ulog_cpp::Field{"double", latitudeField.toStdString()}, ulog_cpp::Field{"double", longitudeField.toStdString()}}});
+            if (nested) {
+                w.messageFormat(ulog_cpp::MessageFormat{topicName, {ulog_cpp::Field{"uint64_t", "timestamp"}, ulog_cpp::Field{"sensor_gnss", "receiver"}}});
+            }
         },
-        [](ulog_cpp::Writer& w) {
-            w.addLoggedMessage(ulog_cpp::AddLoggedMessage{0, 1, "vehicle_gps_position"});
+        [&](ulog_cpp::Writer& w) {
+            w.addLoggedMessage(ulog_cpp::AddLoggedMessage{0, 1, topicName});
             uint64_t ts = 500000ULL;
-            for (const auto& s : samples) {
-                w.data(ulog_cpp::Data{1, makePayload64DoubleDouble(ts, s.lat, s.lon)});
+            for (const QGeoCoordinate& coordinate : expected) {
+                const std::vector<uint8_t> sample = makePayload64DoubleDouble(ts, coordinate.latitude(), coordinate.longitude());
+                w.data(ulog_cpp::Data{1, nested ? makePayloadTimestampNested(ts, sample) : sample});
                 ts += 500000ULL;
             }
         });
 
-    QTemporaryFile tmp;
-    tmp.setFileTemplate(QDir::tempPath() + QStringLiteral("/logtest_XXXXXX.ulg"));
-    QVERIFY(writeTempFile(tmp, bytes));
-
     LogFileParser parser;
-    QVERIFY(parser.parseFile(tmp.fileName()));
-    QVERIFY(parser.parseComplete());
-
-    const QVariantList path = parser.gpsPath();
-    QCOMPARE(path.size(), static_cast<int>(std::size(samples)));
-
-    for (int i = 0; i < path.size(); i++) {
-        const QGeoCoordinate coord = path[i].value<QGeoCoordinate>();
-        QVERIFY(qAbs(coord.latitude() - samples[i].lat) < 1e-6);
-        QVERIFY(qAbs(coord.longitude() - samples[i].lon) < 1e-6);
-    }
-}
-
-void LogFileParserTest::_gpsPathULogVehicleGnssTest()
-{
-    // PX4 logs vehicle_gnss with the selected receiver's sensor_gnss sample nested under 'receiver'.
-    // vehicle_global_position is intentionally absent to confirm fallback.
-    struct Sample
-    {
-        double lat;
-        double lon;
-    };
-
-    static const Sample samples[] = {
-        {47.397742, 8.545594},
-        {47.397800, 8.545700},
-        {47.397900, 8.545800},
-    };
-
-    const QByteArray bytes = buildULog(
-        [](ulog_cpp::Writer& w) {
-            w.messageFormat(
-                ulog_cpp::MessageFormat{"sensor_gnss", {ulog_cpp::Field{"uint64_t", "timestamp"}, ulog_cpp::Field{"double", "latitude"}, ulog_cpp::Field{"double", "longitude"}}});
-            w.messageFormat(ulog_cpp::MessageFormat{"vehicle_gnss", {ulog_cpp::Field{"uint64_t", "timestamp"}, ulog_cpp::Field{"sensor_gnss", "receiver"}}});
-        },
-        [](ulog_cpp::Writer& w) {
-            w.addLoggedMessage(ulog_cpp::AddLoggedMessage{0, 1, "vehicle_gnss"});
-            uint64_t ts = 500000ULL;
-            for (const auto& s : samples) {
-                w.data(ulog_cpp::Data{1, makePayloadTimestampNested(ts, makePayload64DoubleDouble(ts, s.lat, s.lon))});
-                ts += 500000ULL;
-            }
-        });
-
-    QTemporaryFile tmp;
-    tmp.setFileTemplate(QDir::tempPath() + QStringLiteral("/logtest_XXXXXX.ulg"));
-    QVERIFY(writeTempFile(tmp, bytes));
-
-    LogFileParser parser;
-    QVERIFY(parser.parseFile(tmp.fileName()));
-    QVERIFY(parser.parseComplete());
-
-    const QVariantList path = parser.gpsPath();
-    QCOMPARE(path.size(), static_cast<int>(std::size(samples)));
-
-    for (int i = 0; i < path.size(); i++) {
-        const QGeoCoordinate coord = path[i].value<QGeoCoordinate>();
-        QVERIFY(qAbs(coord.latitude() - samples[i].lat) < 1e-6);
-        QVERIFY(qAbs(coord.longitude() - samples[i].lon) < 1e-6);
-    }
+    QVERIFY2(parseLog(parser, bytes, "ulg"), qPrintable(parser.parseError()));
+    QVERIFY_NO_FAILURE(verifyGpsPath(parser.gpsPath(), expected));
 }
 
 void LogFileParserTest::_gpsPathAPMDataFlashPOSTest()
 {
     // Build a minimal DataFlash .bin with a POS message (format QLL).
     // 'L' type: int32 stored, value = raw / 1e7 (degrees).
-    struct Sample
-    {
-        double lat;
-        double lon;
-    };
-    static const Sample samples[] = {
+    const QList<QGeoCoordinate> expected = {
         {-35.363261, 149.165230},
         {-35.363100, 149.165400},
         {-35.362900, 149.165600},
@@ -849,28 +741,16 @@ void LogFileParserTest::_gpsPathAPMDataFlashPOSTest()
     appendBinMessage(bytes, 128, makeFmtPayloadStr(155, 19, "POS", "QLL", "TimeUS,Lat,Lng"));
 
     uint64_t ts = 1000000ULL;
-    for (const auto& s : samples) {
-        appendBinMessage(bytes, 155, makePOSPayload(ts, s.lat, s.lon));
+    for (const QGeoCoordinate& coordinate : expected) {
+        appendBinMessage(bytes, 155, makePOSPayload(ts, coordinate.latitude(), coordinate.longitude()));
         ts += 1000000ULL;
     }
 
-    QTemporaryFile tmp;
-    tmp.setFileTemplate(QDir::tempPath() + QStringLiteral("/logtest_XXXXXX.bin"));
-    QVERIFY(writeTempFile(tmp, bytes));
-
     LogFileParser parser;
-    QVERIFY(parser.parseFile(tmp.fileName()));
-    QVERIFY(parser.parseComplete());
+    QVERIFY2(parseLog(parser, bytes, "bin"), qPrintable(parser.parseError()));
 
-    const QVariantList path = parser.gpsPath();
-    QCOMPARE(path.size(), static_cast<int>(std::size(samples)));
-
-    for (int i = 0; i < path.size(); i++) {
-        const QGeoCoordinate coord = path[i].value<QGeoCoordinate>();
-        // 'L' precision is 1e-7 degrees; allow a small rounding tolerance
-        QVERIFY(qAbs(coord.latitude() - samples[i].lat) < 1e-6);
-        QVERIFY(qAbs(coord.longitude() - samples[i].lon) < 1e-6);
-    }
+    // 'L' precision is 1e-7 degrees
+    QVERIFY_NO_FAILURE(verifyGpsPath(parser.gpsPath(), expected));
 }
 
 void LogFileParserTest::_gpsPathAPMDataFlashMultiInstanceTest()
@@ -885,13 +765,8 @@ void LogFileParserTest::_gpsPathAPMDataFlashMultiInstanceTest()
         DataFlashTestLog::appendGps(bytes, timeUs, 1, 3, QGeoCoordinate(-35.0 + (i * 0.001), 149.0, 584.0 + i));
     }
 
-    QTemporaryFile tmp;
-    tmp.setFileTemplate(QDir::tempPath() + QStringLiteral("/logtest_XXXXXX.bin"));
-    QVERIFY(writeTempFile(tmp, bytes));
-
     LogFileParser parser;
-    QVERIFY(parser.parseFile(tmp.fileName()));
-    QVERIFY(parser.parseComplete());
+    QVERIFY2(parseLog(parser, bytes, "bin"), qPrintable(parser.parseError()));
 
     const QVariantList path = parser.gpsPath();
     QCOMPARE(path.size(), 3);
@@ -1147,13 +1022,8 @@ void LogFileParserTest::_parseDataFlashMultiInstanceTest()
         appendBinMessage(bytes, 151, makeRecord(i, 0, 3.0f));
     }
 
-    QTemporaryFile tmp;
-    tmp.setFileTemplate(QDir::tempPath() + QStringLiteral("/logtest_XXXXXX.bin"));
-    QVERIFY(writeTempFile(tmp, bytes));
-
     LogFileParser parser;
-    QVERIFY(parser.parseFile(tmp.fileName()));
-    QVERIFY(parser.parseComplete());
+    QVERIFY2(parseLog(parser, bytes, "bin"), qPrintable(parser.parseError()));
 
     QVERIFY(parser.availableFields().contains(QStringLiteral("IMU[0].GyrX")));
     QVERIFY(parser.availableFields().contains(QStringLiteral("IMU[1].GyrX")));

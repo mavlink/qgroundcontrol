@@ -20,9 +20,6 @@
 #include "SettingsManager.h"
 #include "UDPLink.h"
 #if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
-#include <fcntl.h>
-#include <unistd.h>
-
 #include "Transport/Support/PseudoTerminal.h"
 #endif
 
@@ -955,14 +952,9 @@ void LinkManagerTest::_testOccupiedSerialAutoConnectRecovers()
 {
 #if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
     linkManager()->init();
-    const int master = ::posix_openpt(O_RDWR | O_NOCTTY);
-    QVERIFY(master >= 0);
-    const auto closeMaster = qScopeGuard([master] { ::close(master); });
-    QCOMPARE(::grantpt(master), 0);
-    QCOMPARE(::unlockpt(master), 0);
-    const char* name = ::ptsname(master);
-    QVERIFY(name);
-    const QString location = QString::fromLocal8Bit(name);
+    const GPSTest::PseudoTerminal terminal;
+    QVERIFY(terminal.isValid());
+    const QString location = terminal.slavePath();
     QSerialPort occupied(location);
     QVERIFY(occupied.open(QIODevice::ReadWrite));
     const QList<SerialPortManager::Port> ports = {{location, location, QGCSerialPortInfo::BoardTypePixhawk, QStringLiteral("Test")}};
