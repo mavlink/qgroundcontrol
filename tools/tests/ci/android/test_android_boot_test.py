@@ -139,9 +139,13 @@ def test_defaults_are_the_emulator_actions_settings(monkeypatch: pytest.MonkeyPa
     # The former `timeout 180s adb wait-for-device` plus --adb-ready-timeout 180.
     assert args.adb_ready_timeout == 360
     action = get_step(get_steps(load_action("android-emulator-test")), "Emulator Boot Test")
-    assert action["with"]["script"] == (
-        'python3 tools/ci/android/android_boot_test.py --apk "$APK_PATH" --package "$APP_PACKAGE"'
+    script = action["with"]["script"]
+    assert script.startswith(
+        'python3 tools/ci/android/android_boot_test.py --apk "$APK_PATH" --package "$APP_PACKAGE"; status=$?;'
     )
+    # The action runs each line in a shell of its own.
+    assert "\n" not in script
+    assert script.endswith("; exit $status")
 
 
 def test_failure_report_tolerates_a_hung_logcat(capsys: pytest.CaptureFixture[str]) -> None:
