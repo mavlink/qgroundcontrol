@@ -48,7 +48,7 @@ runs:
         emulator-boot-timeout: 420
         disable-animations: true
         disable-spellchecker: true
-        emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot-save
+        emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
         script: >-
           python3 tools/ci/android/android_boot_test.py --apk "$APK_PATH" --package "$APP_PACKAGE"; status=$?;
           pkill -KILL "^(qemu-system|crashpad_handle|netsimd)"; exit $status
