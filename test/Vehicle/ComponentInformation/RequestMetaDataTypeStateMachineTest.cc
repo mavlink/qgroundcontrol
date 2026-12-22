@@ -34,6 +34,7 @@
 #include "RequestMetaDataTypeStateMachine.h"
 #include "UnitTest.h"
 #include "Vehicle.h"
+#include "VehicleLinkManager.h"
 
 namespace {
 
@@ -43,6 +44,23 @@ bool systemLocaleIsEnglish()
 }
 
 }  // namespace
+
+/// A vehicle that disconnects during the request is no metadata failure to warn of, which strict mode would report.
+void RequestMetaDataTypeStateMachineTest::_disconnectDuringRequestIsNoFailure()
+{
+    Vehicle* const leaving = vehicle();
+    auto* const general = leaving->compInfoManager()->compInfoGeneral(MAV_COMP_ID_AUTOPILOT1);
+    QVERIFY(general);
+    // As before the vehicle has answered, so that no cached file satisfies the request
+    general->setUriMetaData(QString(), 0);
+
+    RequestMetaDataTypeStateMachine requestMachine(leaving->compInfoManager(), this);
+    QSignalSpy completeSpy(&requestMachine, &RequestMetaDataTypeStateMachine::requestComplete);
+    _mockLink->disconnect();
+    QVERIFY(leaving->vehicleLinkManager()->primaryLink().expired());
+    requestMachine.request(general);
+    QVERIFY(UnitTest::waitForSignalCount(completeSpy, 1, TestTimeout::mediumMs(), u"requestComplete"));
+}
 
 void RequestMetaDataTypeStateMachineTest::_typeToStringReflectsRequestedType()
 {
