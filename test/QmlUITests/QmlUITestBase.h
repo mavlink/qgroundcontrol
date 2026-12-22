@@ -11,6 +11,7 @@
 
 #include "UnitTest.h"
 
+class GeoMapCamera;
 class MockLink;
 class QQmlApplicationEngine;
 class QQuickItem;
@@ -91,6 +92,23 @@ protected:
     /// next dialog anywhere — possibly in a later test. Clears the hook so the
     /// failure stays in the offending test.
     void _verifyFileDialogTestHookConsumed();
+
+    struct FlyViewGeoMap
+    {
+        QQuickItem* viewport = nullptr;
+        QQuickItem* map = nullptr;
+        GeoMapCamera* camera = nullptr;
+    };
+
+    struct PlanViewGeoMap
+    {
+        QQuickItem* map = nullptr;
+        GeoMapCamera* camera = nullptr;
+    };
+
+    /// The GeoMap of the Fly or Plan view once it shows. Fails the test if it doesn't: call QVERIFY_NO_FAILURE().
+    FlyViewGeoMap flyViewGeoMap();
+    PlanViewGeoMap planViewGeoMap();
 
     /// Finds a visible QQuickItem by objectName in the visual tree, polling with
     /// 50ms intervals up to timeoutMs. Returns nullptr if not found within the timeout.

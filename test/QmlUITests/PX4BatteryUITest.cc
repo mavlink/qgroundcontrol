@@ -19,12 +19,6 @@ void PX4BatteryUITest::_setBattery1Source(Vehicle* vehicle, int source)
     QVERIFY2(acceptDialog(), "Reboot-required notice never shown");
 }
 
-void PX4BatteryUITest::_openBatteryPage()
-{
-    QVERIFY_NO_FAILURE(navigateToConfigureView());
-    QVERIFY(clickSidebarButton(QStringLiteral("vehicleConfig_comp_Battery")));
-}
-
 // Battery 2 is not in PX4's initial download. The page requests it, shows it once it arrives, and only picks the
 // In Use filter then, so a vehicle whose only battery arrives late still opens on what is in use.
 void PX4BatteryUITest::_lateParamShownAndFilterChosenOnceLoaded()
@@ -34,7 +28,7 @@ void PX4BatteryUITest::_lateParamShownAndFilterChosenOnceLoaded()
                         ParameterManager* const parameterManager = vehicle->parameterManager();
                         QVERIFY(!parameterManager->parameterExists(ParameterManager::defaultComponentId, QStringLiteral("BAT2_SOURCE")));
                         QVERIFY_NO_FAILURE(_setBattery1Source(vehicle, -1));
-                        QVERIFY_NO_FAILURE(_openBatteryPage());
+                        QVERIFY(openComponentPage(QStringLiteral("vehicleConfig_comp_Battery")));
 
                         QVERIFY(findVisibleItem(_rootItem, QStringLiteral("battery_row_battery2")));
                         QTRY_VERIFY_WITH_TIMEOUT(!findVisibleItem(_rootItem, QStringLiteral("battery_loading"), 0), TestTimeout::mediumMs());
@@ -51,7 +45,7 @@ void PX4BatteryUITest::_filterTogglesUnusedBattery()
         [] { return MockLink::startPX4MockLink(); },
         [&](QPointer<MockLink> /*mockLink*/, Vehicle* vehicle) {
             QVERIFY_NO_FAILURE(_setBattery1Source(vehicle, -1));
-            QVERIFY_NO_FAILURE(_openBatteryPage());
+            QVERIFY(openComponentPage(QStringLiteral("vehicleConfig_comp_Battery")));
 
             QQuickItem* const filterBar = findVisibleItem(_rootItem, QStringLiteral("battery_filter"));
             QVERIFY(filterBar);
@@ -85,7 +79,7 @@ void PX4BatteryUITest::_unclaimedBatteryNoteDoesNotWidenPage()
             // An External battery cannot be matched to the telemetry it reports, so that telemetry is listed under
             // Other Reported Batteries
             QVERIFY_NO_FAILURE(_setBattery1Source(vehicle, 1));
-            QVERIFY_NO_FAILURE(_openBatteryPage());
+            QVERIFY(openComponentPage(QStringLiteral("vehicleConfig_comp_Battery")));
             QTRY_VERIFY_WITH_TIMEOUT(!findVisibleItem(_rootItem, QStringLiteral("battery_loading"), 0), TestTimeout::mediumMs());
             QTRY_VERIFY_WITH_TIMEOUT(countRows(QStringLiteral("battery_other_")).second > 0, TestTimeout::mediumMs());
 
@@ -103,7 +97,7 @@ void PX4BatteryUITest::_rowSeparatorsFollowTheShownRows()
     runWithMockLink([] { return MockLink::startPX4MockLink(); },
                     [&](QPointer<MockLink> /*mockLink*/, Vehicle* vehicle) {
                         QVERIFY_NO_FAILURE(_setBattery1Source(vehicle, -1));
-                        QVERIFY_NO_FAILURE(_openBatteryPage());
+                        QVERIFY(openComponentPage(QStringLiteral("vehicleConfig_comp_Battery")));
 
                         // In Use hides the disabled battery 1, so battery 2 is the first battery row shown
                         const QString separatorName = QStringLiteral("configRowSeparator");
@@ -133,7 +127,7 @@ void PX4BatteryUITest::_reportedBatteryDotFollowsTheReportedVoltage()
     runWithMockLink([] { return MockLink::startPX4MockLink(); },
                     [&](QPointer<MockLink> /*mockLink*/, Vehicle* vehicle) {
                         QVERIFY_NO_FAILURE(_setBattery1Source(vehicle, 1));
-                        QVERIFY_NO_FAILURE(_openBatteryPage());
+                        QVERIFY(openComponentPage(QStringLiteral("vehicleConfig_comp_Battery")));
                         QTRY_VERIFY_WITH_TIMEOUT(!findVisibleItem(_rootItem, QStringLiteral("battery_loading"), 0), TestTimeout::mediumMs());
 
                         QQuickItem* const withValues = findVisibleItem(_rootItem, QStringLiteral("battery_other_1"));

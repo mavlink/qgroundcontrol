@@ -18,7 +18,4 @@ private slots:
 private:
     /// Sets BAT1_SOURCE and accepts the reboot notice that follows. Call through QVERIFY_NO_FAILURE().
     void _setBattery1Source(Vehicle* vehicle, int source);
-
-    /// Opens the Battery page from the Fly view. Call through QVERIFY_NO_FAILURE().
-    void _openBatteryPage();
 };

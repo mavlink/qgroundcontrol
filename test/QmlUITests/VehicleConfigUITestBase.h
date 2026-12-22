@@ -30,6 +30,9 @@ protected:
     /// if it cannot be found.
     QQuickItem* clickSidebarButton(const QString& objectName);
 
+    /// navigateToConfigureView() followed by clickSidebarButton(). Returns null after recording a test failure.
+    QQuickItem* openComponentPage(const QString& buttonObjectName);
+
     /// Reset the MockLink parameters to the firmware defaults from the parameter
     /// metadata and refresh them so the test starts from a known state.
     /// \a sentinelParamName must be a parameter that is non-default in

@@ -13,12 +13,6 @@
 
 UT_REGISTER_TEST(PX4FailsafesUITest)
 
-void PX4FailsafesUITest::_navigateToFailsafes()
-{
-    QVERIFY_NO_FAILURE(navigateToConfigureView());
-    (void) clickSidebarButton(QStringLiteral("vehicleConfig_comp_Failsafes"));
-}
-
 void PX4FailsafesUITest::_setFactAndWait(Fact* fact, const QVariant& rawValue)
 {
     QSignalSpy ackSpy(fact, &Fact::vehicleUpdated);
@@ -39,7 +33,7 @@ void PX4FailsafesUITest::_testRebootChip()
                         QVERIFY(detection->vehicleRebootRequired());
                         const QVariant initialValue = detection->rawValue();
 
-                        QVERIFY_NO_FAILURE(_navigateToFailsafes());
+                        QVERIFY(openComponentPage(QStringLiteral("vehicleConfig_comp_Failsafes")));
 
                         QQuickItem* const chip = findVisibleItem(_rootItem, QStringLiteral("failsafes_rebootChip_FD_ACT_EN"));
                         QVERIFY(chip);
@@ -65,7 +59,7 @@ void PX4FailsafesUITest::_testBitmaskSlider()
                         QVERIFY_TRUE_WAIT(!vehicle->parameterManager()->pendingWrites(), TestTimeout::mediumMs());
                         QCOMPARE(exceptions->rawValue().toInt() & bit, 0);
 
-                        QVERIFY_NO_FAILURE(_navigateToFailsafes());
+                        QVERIFY(openComponentPage(QStringLiteral("vehicleConfig_comp_Failsafes")));
 
                         const QString sliderName = QStringLiteral("failsafes_bit_COM_RCL_EXCEPT_0");
                         QQuickItem* const slider = findVisibleItemScrolled(sliderName, QStringLiteral("setupPage_flickable"));
@@ -90,7 +84,7 @@ void PX4FailsafesUITest::_activeFilterHidesInactiveFailsafes()
 {
     runWithMockLink([] { return MockLink::startPX4MockLink(); },
                     [&](QPointer<MockLink> /*mockLink*/, Vehicle* vehicle) {
-                        QVERIFY_NO_FAILURE(_navigateToFailsafes());
+                        QVERIFY(openComponentPage(QStringLiteral("vehicleConfig_comp_Failsafes")));
 
                         QQuickItem* const filterBar = findVisibleItem(_rootItem, QStringLiteral("failsafes_filter"));
                         QVERIFY(filterBar);

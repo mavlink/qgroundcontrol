@@ -16,9 +16,6 @@ private slots:
     void _releasedModeButtonKeepsSlot();
 
 private:
-    /// Navigates from the Fly view to the Flight Modes page of the Configure view
-    void _navigateToFlightModes();
-
     /// Sends RC_CHANNELS with channel 7 at \a pwm and the other channels at rest
     static void _sendChannel7(MockLink* mockLink, uint16_t pwm);
 };

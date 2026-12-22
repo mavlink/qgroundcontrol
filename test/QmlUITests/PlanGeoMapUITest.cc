@@ -172,10 +172,8 @@ void PlanGeoMapUITest::_testGeoMapWaypointMarkerShowsMissionGimbalYaw()
 
     MissionController* const controller = _missionController();
     QVERIFY(controller);
-    QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
-    QVERIFY(map);
-    auto* const camera = map->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
-    QVERIFY2(camera, "GeoMapCamera not found");
+    const auto [map, camera] = planViewGeoMap();
+    QVERIFY_NO_FAILURE();
     auto* const waypoint = controller->visualItems()->value<SimpleMissionItem*>(controller->visualItems()->count() - 1);
     QVERIFY(waypoint);
 
@@ -1145,10 +1143,8 @@ void PlanGeoMapUITest::_testGeoMapDimsMissionOutsideTheMissionLayer()
 
     QVERIFY_NO_FAILURE(_buildMission(1));
 
-    QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
-    QVERIFY(map);
-    auto* const camera = map->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
-    QVERIFY2(camera, "GeoMapCamera not found");
+    const auto [map, camera] = planViewGeoMap();
+    QVERIFY_NO_FAILURE();
     QQuickItem* const missionPath = findVisibleItem(_rootItem, QStringLiteral("geoMapMissionPath"));
     QVERIFY(missionPath);
 
@@ -1190,10 +1186,8 @@ void PlanGeoMapUITest::_testGeoMapControlsReceiveClicksOverMissionMarkers()
     VisualMissionItem* const target = controller->visualItems()->value<VisualMissionItem*>(1);
     QVERIFY(target && target != current);
 
-    QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
-    QVERIFY(map);
-    auto* const camera = map->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
-    QVERIFY2(camera, "GeoMapCamera not found");
+    const auto [map, camera] = planViewGeoMap();
+    QVERIFY_NO_FAILURE();
     QQuickItem* const button = findVisibleItem(_rootItem, QStringLiteral("geoMapModeButton"));
     QVERIFY(button);
 
@@ -1227,10 +1221,8 @@ void PlanGeoMapUITest::_testGeoMapDoesNotRecenterOnOffscreenVehicleInPlanView()
                     [this](QPointer<MockLink>, Vehicle* vehicle) {
                         QVERIFY_NO_FAILURE(_openPlanView());
 
-                        QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
-                        QVERIFY(map);
-                        auto* const camera = map->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
-                        QVERIFY2(camera, "GeoMapCamera not found");
+                        const auto [map, camera] = planViewGeoMap();
+                        QVERIFY_NO_FAILURE();
                         QObject* const tracker = map->property("positionTracker").value<QObject*>();
                         QVERIFY(tracker);
                         QVERIFY2(waitForCondition(
@@ -1291,10 +1283,8 @@ void PlanGeoMapUITest::_testGeoMapDimsLandingPatternOutsideTheMissionLayer()
     QVERIFY(
         controller->insertComplexMissionItem(QStringLiteral("Fixed Wing Landing"), controller->visualItems()->value<VisualMissionItem*>(itemCount - 1)->coordinate(), itemCount));
 
-    QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
-    QVERIFY(map);
-    auto* const camera = map->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
-    QVERIFY2(camera, "GeoMapCamera not found");
+    const auto [map, camera] = planViewGeoMap();
+    QVERIFY_NO_FAILURE();
     camera->setMode(GeoMapCamera::Mode::Mode3D);
     QVERIFY2(waitForCondition([&] { return qFuzzyCompare(camera->tilt(), GeoMapCamera::kDefault3DTilt); }, TestTimeout::mediumMs(), QStringLiteral("3D transition")),
              "The camera did not finish the transition to 3D");
@@ -1323,10 +1313,8 @@ void PlanGeoMapUITest::_testGeoMapModeButtonTogglesCameraMode()
 {
     QVERIFY_NO_FAILURE(_startPlanPanel());
 
-    QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
-    QVERIFY(map);
-    auto* const camera = map->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
-    QVERIFY2(camera, "GeoMapCamera not found");
+    const auto [map, camera] = planViewGeoMap();
+    QVERIFY_NO_FAILURE();
     QCOMPARE(camera->mode(), GeoMapCamera::Mode::Mode2D);
 
     const QString modeButton = QStringLiteral("geoMapModeButton");
@@ -1361,10 +1349,8 @@ void PlanGeoMapUITest::_testGeoMapCameraModeAndTiltRestoredAtStartup()
 
     QVERIFY_NO_FAILURE(_startPlanPanel());
 
-    QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
-    QVERIFY(map);
-    auto* const camera = map->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
-    QVERIFY2(camera, "GeoMapCamera not found");
+    const auto [map, camera] = planViewGeoMap();
+    QVERIFY_NO_FAILURE();
 
     // A mode transition left running would land on the mode's default tilt here
     QVERIFY(QMetaObject::invokeMethod(map, "completeCameraAnimations"));
@@ -1376,10 +1362,8 @@ void PlanGeoMapUITest::_testGeoMapCameraModeAndTiltSavedOnceSettled()
 {
     QVERIFY_NO_FAILURE(_startPlanPanel());
 
-    QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
-    QVERIFY(map);
-    auto* const camera = map->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
-    QVERIFY2(camera, "GeoMapCamera not found");
+    const auto [map, camera] = planViewGeoMap();
+    QVERIFY_NO_FAILURE();
     Fact* const modeFact = planViewSettings()->geoMapCameraMode();
     Fact* const tiltFact = planViewSettings()->geoMapCameraTilt();
     constexpr int kMode3D = static_cast<int>(GeoMapCamera::Mode::Mode3D);

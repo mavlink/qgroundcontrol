@@ -272,10 +272,8 @@ void PlanPanelUITest::_testDisabledTabsDoNotPassClicksToTheMap()
     QVERIFY2(!controller->homePositionSet(), "Clicking between two tabs set home");
 
     // The other buttons stay on the tab bar too: a right drag on the map would orbit the camera
-    QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
-    QVERIFY(map);
-    auto* const camera = map->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
-    QVERIFY2(camera, "GeoMapCamera not found");
+    const auto [map, camera] = planViewGeoMap();
+    QVERIFY_NO_FAILURE();
     const double headingBefore = camera->heading();
     const QPoint start = fenceTab->mapToScene(QPointF(fenceTab->width() / 2, fenceTab->height() / 2)).toPoint();
     QTest::mousePress(_window, Qt::RightButton, Qt::NoModifier, start);

@@ -24,11 +24,8 @@ void FlyViewOccluderUITest::_testVehicleUnderWidgetRecenters()
 {
     runWithMockLink([] { return MockLink::startPX4MockLink(); },
                     [this](QPointer<MockLink>, Vehicle*) {
-                        QQuickItem* const mapItem = findVisibleItem(_rootItem, QStringLiteral("geoMapViewport"), TestTimeout::longMs());
-                        QVERIFY2(mapItem, "GeoMap 3D viewport not visible");
-                        QQuickItem* const geoMap = mapItem->parentItem();
-                        auto* const cam = geoMap->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
-                        QVERIFY2(cam, "GeoMapCamera not found");
+                        const auto [mapItem, geoMap, cam] = flyViewGeoMap();
+                        QVERIFY_NO_FAILURE();
                         auto* const scene = geoMap->findChild<GeoScene*>(QStringLiteral("geoMapScene"));
                         QVERIFY2(scene, "GeoScene not found");
                         auto* const positionTracker = geoMap->findChild<MapPositionTracker*>();

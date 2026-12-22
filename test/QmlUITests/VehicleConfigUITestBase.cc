@@ -70,6 +70,12 @@ QQuickItem* VehicleConfigUITestBase::clickSidebarButton(const QString& objectNam
     return btn;
 }
 
+QQuickItem* VehicleConfigUITestBase::openComponentPage(const QString& buttonObjectName)
+{
+    navigateToConfigureView();
+    return QTest::currentTestFailed() ? nullptr : clickSidebarButton(buttonObjectName);
+}
+
 void VehicleConfigUITestBase::resetParamsToFirmwareDefaults(Vehicle* vehicle, const QString& sentinelParamName)
 {
     ParameterManager* mgr = vehicle->parameterManager();
