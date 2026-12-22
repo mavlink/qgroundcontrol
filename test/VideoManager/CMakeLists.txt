@@ -59,11 +59,8 @@ add_qgc_test_suites(Telemetry/VideoTelemetryOverlayTest LABELS Integration Vehic
 # whichever backend the receiver is.
 if(QGC_ENABLE_GST_VIDEOSTREAMING)
     add_subdirectory(GStreamer)
-    add_qgc_test_suites(
-        QtMultimedia/QtMultimediaVideoReceiverStreamTest
-        Receiver/VideoReceiverContractTest
-        LABELS Integration
-    )
+    add_qgc_test_suites(QtMultimedia/QtMultimediaVideoReceiverStreamTest LABELS Integration)
+    add_qgc_test_suites(Receiver/VideoReceiverContractTest LABELS Integration SHARDS 3)
 endif()
 
 # The experimental FFmpeg receiver's streams are sent by GStreamer too.
@@ -81,6 +78,6 @@ if(_qgc_ffmpeg_video_built AND QGC_ENABLE_GST_VIDEOSTREAMING)
     if(QGC_ENABLE_ASAN)
         set(_ffmpeg_receiver_env_mod ENV_MODIFICATION "LSAN_OPTIONS=set:suppressions=${CMAKE_BINARY_DIR}/asan_suppressions_own_ffmpeg.txt")
     endif()
-    add_qgc_test_suites(FFmpeg/FFmpegVideoReceiverStreamTest LABELS Integration ${_ffmpeg_receiver_env_mod})
+    add_qgc_test_suites(FFmpeg/FFmpegVideoReceiverStreamTest LABELS Integration SHARDS 3 ${_ffmpeg_receiver_env_mod})
     add_qgc_test_suites(FFmpeg/VideoReceiverDelayTest LABELS Integration Slow)
 endif()
