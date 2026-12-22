@@ -93,13 +93,13 @@ REPO_ROOT = find_repo_root(Path(__file__))
 
 
 def detect_jobs(requested: str = "auto") -> int:
-    """Detect number of parallel jobs for the current platform."""
+    """Return the CTest slots to run tests in: a test that keeps a CPU busy takes two (cmake/QGCTest.cmake)."""
     if requested != "auto":
         if not re.match(r"^[1-9]\d*$", requested):
             raise ValueError(f"Invalid parallel job count: {requested}")
         return int(requested)
 
-    return os.cpu_count() or 2
+    return 2 * (os.cpu_count() or 2)
 
 
 def multi_config_build_type() -> str:
@@ -768,7 +768,7 @@ def main(argv: list[str] | None = None) -> int:
     p_ctest.add_argument(
         "--jobs",
         default=env_default("INPUT_PARALLEL", "auto"),
-        help="Parallel CTest jobs, or 'auto' for one per CPU",
+        help="CTest slots, or 'auto' for two per CPU",
     )
     p_ctest.add_argument("--include-labels", default=env_default("INPUT_INCLUDE_LABELS"))
     p_ctest.add_argument("--exclude-labels", default=env_default("INPUT_EXCLUDE_LABELS"))

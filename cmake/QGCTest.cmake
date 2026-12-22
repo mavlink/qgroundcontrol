@@ -22,9 +22,10 @@ cmake_host_system_information(RESULT _num_cores QUERY NUMBER_OF_LOGICAL_CORES)
 if(NOT _num_cores MATCHES "^[1-9][0-9]*$")
     set(_num_cores 1)
 endif()
+math(EXPR _num_slots "2 * ${_num_cores}")
 set(QGC_TEST_PARALLEL_LEVEL
-    ${_num_cores}
-    CACHE STRING "Number of parallel test jobs"
+    ${_num_slots}
+    CACHE STRING "CTest slots of the check targets; see PROCESSORS of add_qgc_test()"
 )
 
 set(QGC_TEST_TIMEOUT_UNIT
@@ -187,6 +188,8 @@ endfunction()
 #   LABELS label...     - Test labels for filtering (Unit, Integration, Slow, etc.)
 #   TIMEOUT seconds     - Override default timeout
 #   RESOURCE_LOCK res.. - Resources that prevent parallel execution
+#   PROCESSORS count    - CTest slots the test takes, of which CI and `just test` have two per CPU (default 1, for the
+#                         many tests that mostly wait; QGC_TEST_PROCESSORS sets a directory's default)
 #   SHARDS count        - Split the test functions across count CTest entries
 #                         (<test_name>.1 .. <test_name>.<count>) that can run in parallel
 #
@@ -203,7 +206,7 @@ endfunction()
 function(add_qgc_test test_name)
     # Argument validation and per-shard registration keep this public entry point long.
     # cmake-lint: disable=R0912,R0915
-    cmake_parse_arguments(PARSE_ARGV 1 ARG "" "TIMEOUT;SHARDS" "LABELS;RESOURCE_LOCK;SKIP_REGEX;ENV_MODIFICATION")
+    cmake_parse_arguments(PARSE_ARGV 1 ARG "" "TIMEOUT;SHARDS;PROCESSORS" "LABELS;RESOURCE_LOCK;SKIP_REGEX;ENV_MODIFICATION")
 
     if(NOT test_name)
         message(FATAL_ERROR "add_qgc_test: test name is required")
@@ -222,6 +225,16 @@ function(add_qgc_test test_name)
     endif()
     if(DEFINED ARG_SHARDS AND (NOT ARG_SHARDS MATCHES "^[0-9]+$" OR ARG_SHARDS LESS 2))
         message(FATAL_ERROR "add_qgc_test(${test_name}): SHARDS must be an integer greater than 1")
+    endif()
+
+    if(NOT DEFINED ARG_PROCESSORS)
+        set(ARG_PROCESSORS 1)
+        if(DEFINED QGC_TEST_PROCESSORS)
+            set(ARG_PROCESSORS ${QGC_TEST_PROCESSORS})
+        endif()
+    endif()
+    if(NOT ARG_PROCESSORS MATCHES "^[1-9][0-9]*$")
+        message(FATAL_ERROR "add_qgc_test(${test_name}): PROCESSORS must be a positive integer")
     endif()
 
     list(TRANSFORM ARG_LABELS REPLACE "(.+)" "QStringLiteral(\"\\1\")" OUTPUT_VARIABLE _label_literals)
@@ -292,6 +305,7 @@ function(add_qgc_test test_name)
             ${_ctest_name}
             PROPERTIES
                 TIMEOUT ${_timeout}
+                PROCESSORS ${ARG_PROCESSORS}
                 ENVIRONMENT "${_test_env}"
                 FAIL_REGULAR_EXPRESSION "FAIL!;Segmentation fault"
         )

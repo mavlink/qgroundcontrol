@@ -27,7 +27,7 @@ inputs:
     required: false
     default: ''
   parallel:
-    description: Number of parallel CTest jobs, or 'auto' (one per CPU)
+    description: CTest slots, or 'auto' (two per CPU; a test that keeps a CPU busy takes both)
     required: false
     default: auto
   report-name:

@@ -61,7 +61,7 @@ problem.
 
 ## Action Notes
 
-- **`test-phase`**: gate it on a successful build. Tests run one CTest process per CPU. It warns about
+- **`test-phase`**: gate it on a successful build. CTest gets two slots per CPU, as in `just test`. It warns about
   tests slower than 60 s.
 - **`run-unit-tests`**: select by labels and `tests-regex`. A test that passes on its single rerun
   no longer fails the step ([retry rules](../../test/README.md#ci-retries-and-the-flaky-label)).

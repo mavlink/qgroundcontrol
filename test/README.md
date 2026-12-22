@@ -16,9 +16,10 @@ ctest --test-dir build --rerun-failed
 ```
 
 `just test` uses the `default` test preset, which tests `build/` only; for a preset with its own build directory, run
-`ctest --preset <name>`. CI runs `Unit` and `Integration` as separate CTest runs; Linux CI uses one process per CPU for
-both. Settings, cache and temporary directories are isolated per test and local network fixtures use ephemeral ports;
-preserve this when adding integration tests.
+`ctest --preset <name>`. CI runs `Unit` and `Integration` as separate CTest runs. CI and `just test` give CTest two
+slots per CPU: most tests mostly wait and take one, UI tests take both (`PROCESSORS`). Settings, cache and temporary
+directories are isolated per test and local network fixtures use ephemeral ports; preserve this when adding integration
+tests.
 
 The binary (`build/Debug/QGroundControl` on Linux) also runs tests directly:
 
@@ -124,6 +125,7 @@ add_qgc_test_suites(MyUITest LABELS Integration Vehicle SHARDS 3)
 | `TIMEOUT <seconds>`              | Overrides the label timeout; long tests usually use `${QGC_TEST_TIMEOUT_EXTENDED}`               |
 | `RESOURCE_LOCK <name>`           | Tests sharing hardware or a fixed resource (e.g. `Joystick`)                                     |
 | `SHARDS <n>`                     | Splits the test functions across entries `MyTest.1` .. `MyTest.n` that can run in parallel       |
+| `PROCESSORS <n>`                 | CTest slots, of two per CPU: 2 for a test that keeps a CPU busy, otherwise 1 (the default)       |
 | `ENV_MODIFICATION`, `SKIP_REGEX` | CTest `ENVIRONMENT_MODIFICATION`, `SKIP_REGULAR_EXPRESSION`                                      |
 
 - A shard gets every n-th function in declaration order (data rows stay together). A shard that selects none fails, so
@@ -276,8 +278,8 @@ just coverage                                # build/Linux-coverage, Unit then I
 ```
 
 `Linux-sanitizers` excludes `NoSanitizer` and turns on leak detection (`QGC_TEST_DETECT_LEAKS`, otherwise `OFF` because
-LSan needs `ptrace` permission, which containers and Yama often deny). Coverage runs both phases at one process per CPU,
-with the raised timeouts; flags are in [tools/README.md](../tools/README.md#coverage_reportpy).
+LSan needs `ptrace` permission, which containers and Yama often deny). Coverage runs both phases with the
+raised timeouts; flags are in [tools/README.md](../tools/README.md#coverage_reportpy).
 
 CTest sets the enabled sanitizers' `*SAN_OPTIONS` (`halt_on_error=1` plus the generated suppression files) on every test,
 replacing any in your shell; run the test binary directly to try other options.

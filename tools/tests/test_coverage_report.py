@@ -140,7 +140,7 @@ def test_run_tests_runs_unit_then_integration_like_ci(tmp_path) -> None:
         assert command[command.index("--test-dir") + 1] == str(tmp_path / "build")
         assert "--label-exclude" not in command
         assert call.kwargs["cwd"] == tmp_path
-        assert command[command.index("--parallel") + 1] == "7"
+        assert command[command.index("--parallel") + 1] == "14"
         labels.append(command[command.index("--label-regex") + 1])
     assert labels == ["Unit", "Integration"]
 

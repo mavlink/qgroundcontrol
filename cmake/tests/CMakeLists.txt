@@ -33,6 +33,7 @@ qgc_add_cmake_contract_test(QmlCodegenConfigureValid qml-codegen-configure-valid
 qgc_add_cmake_contract_test(QmlCodegenConfigureListOutputs qml-codegen-configure-list-outputs)
 qgc_add_cmake_contract_test(QGCTestTimeoutZero qgc-test-timeout-zero)
 qgc_add_cmake_contract_test(QGCTestShards qgc-test-shards)
+qgc_add_cmake_contract_test(QGCTestProcessors qgc-test-processors)
 qgc_add_cmake_contract_test(QGCTestSuites qgc-test-suites)
 
 # Coverage and sanitizers need GCC or Clang

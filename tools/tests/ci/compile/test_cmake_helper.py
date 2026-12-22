@@ -50,7 +50,7 @@ pytestmark = pytest.mark.windows
 class TestDetectJobs:
     def test_auto_fallback_none(self) -> None:
         with patch("os.cpu_count", return_value=None):
-            assert detect_jobs("auto") == 2
+            assert detect_jobs("auto") == 4
 
 
 def _run_configure(
@@ -347,7 +347,7 @@ def test_ctest_resolves_auto_jobs_and_forwards_selection(monkeypatch: pytest.Mon
         "--test-output-size-passed",
         "16384",
         "--parallel",
-        "6",
+        "12",
         "-C",
         "Release",
         "--no-tests=error",

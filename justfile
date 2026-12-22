@@ -27,6 +27,8 @@ build_dir := "build"
 build_preset := if build_type == "Debug" { "default" } else if build_type == "Release" { "default-release" } else if build_type == "RelWithDebInfo" { "default-relwithdebinfo" } else { "default-minsizerel" }
 # Use all cores by default; override with JOBS=N.
 jobs := env_var_or_default("JOBS", num_cpus())
+# A test that keeps a CPU busy takes two CTest slots, the others one.
+test_slots := env_var_or_default("JOBS", shell(python + " -c \"import os; print(2 * os.cpu_count())\""))
 app_path := if host_os == "windows" { build_dir / build_type / "QGroundControl.exe" } else if host_os == "macos" { build_dir / build_type / "QGroundControl.app" / "Contents" / "MacOS" / "QGroundControl" } else { build_dir / build_type / "QGroundControl" }
 
 # Default: show available commands
@@ -83,7 +85,7 @@ setup: deps qt configure build
 
 # Run application tests (matches CI label filters; override with `LABELS=... EXCLUDE=... JOBS=N just test`)
 test labels=env_var_or_default("LABELS", "Unit|Integration") exclude=env_var_or_default("EXCLUDE", "Flaky|Network"):
-    {{ build_tool }} ctest --preset default --build-config {{ build_type }} --parallel {{ jobs }} --no-tests=error -L "{{ labels }}" -LE "{{ exclude }}"
+    {{ build_tool }} ctest --preset default --build-config {{ build_type }} --parallel {{ test_slots }} --no-tests=error -L "{{ labels }}" -LE "{{ exclude }}"
 
 # Run many copies of one test suite at once to surface races (e.g. `just stress PlanGeoMapUITest --rounds 8`)
 stress NAME *ARGS:
