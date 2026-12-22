@@ -66,22 +66,13 @@ MavlinkCameraControlInterface* VideoManagerVehicleTest::_camera(int compId) cons
 
 bool VideoManagerVehicleTest::_connectThermalCameras(MockConfiguration::CameraThermalStream thermalStream)
 {
-    QSignalSpy vehicleSpy(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged);
     auto* const mockConfig = new MockConfiguration(QStringLiteral("Thermal Camera MockLink"));
     mockConfig->setFirmwareType(MAV_AUTOPILOT_PX4);
     mockConfig->setVehicleType(MAV_TYPE_QUADROTOR);
     mockConfig->setEnableCamera(true);
     mockConfig->setCameraThermalStream(thermalStream);
-    _mockLink = MockLink::startMockLink(mockConfig);
-    if (!_mockLink) {
-        return false;
-    }
-    (void) connect(_mockLink, &QObject::destroyed, this, [this] { _mockLink = nullptr; });
-    if (!waitForSignal(vehicleSpy, TestTimeout::longMs(), u"activeVehicleChanged")) {
-        return false;
-    }
-    _vehicle = MultiVehicleManager::instance()->activeVehicle();
-    QGCCameraManager* const cameraManager = (_vehicle && waitForInitialConnect()) ? _vehicle->cameraManager() : nullptr;
+    _connectMockLink([mockConfig] { return MockLink::startMockLink(mockConfig); });
+    QGCCameraManager* const cameraManager = _vehicle ? _vehicle->cameraManager() : nullptr;
     if (!cameraManager || !waitForCondition([cameraManager] { return cameraManager->cameras()->count() >= 2; }, TestTimeout::longMs(), u"two cameras discovered")) {
         return false;
     }

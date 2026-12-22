@@ -815,6 +815,7 @@ void QmlUITestBase::runWithMockLink(const std::function<MockLink*()>& factory, c
 
 void QmlUITestBase::disconnectMockLink(QPointer<MockLink> mockLink)
 {
+    disconnectAdditionalVehicles();
     if (!mockLink) {
         return;
     }

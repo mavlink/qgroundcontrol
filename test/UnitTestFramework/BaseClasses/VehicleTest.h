@@ -1,5 +1,7 @@
 #pragma once
 
+#include <functional>
+
 #include "MAVLinkMessageType.h"
 #include "MockConfiguration.h"
 #include "UnitTest.h"
@@ -115,6 +117,19 @@ protected:
     /// @param options Optional MockConfiguration options
     void _connectMockLink(MAV_AUTOPILOT autopilot = MAV_AUTOPILOT_PX4, MockConfiguration::FailureMode_t failureMode = MockConfiguration::FailNone,
                           MockConfiguration::Options options = MockConfiguration::OptionNone);
+
+    /// What _connectMockLink() waits for
+    enum class WaitFor
+    {
+        Vehicle,
+        InitialConnect,
+        Parameters,  ///< The initial connect and the parameters
+    };
+
+    /// Connects the MockLink that @a start returns: one of the MockLink::start...() functions, or startMockLink() with a
+    /// configuration of its own. @a start can also prepare the link, whose vehicle sends nothing until it returns to
+    /// the event loop.
+    void _connectMockLink(const std::function<MockLink*()>& start, WaitFor waitFor = WaitFor::InitialConnect);
 
     /// Connects MockLink without waiting for initial connect sequence
     void _connectMockLinkNoInitialConnectSequence(MockConfiguration::Options options = MockConfiguration::OptionNone)

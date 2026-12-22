@@ -179,22 +179,8 @@ void FollowMeTest::_fallbackAltitudePerVehicle()
     SettingsManager::instance()->appSettings()->followTarget()->setRawValue(0);
     _connectMockLink();
     QVERIFY(vehicle());
-    auto* const vehicles = MultiVehicleManager::instance();
-    expectAppMessage(QRegularExpression(QStringLiteral("Connected to Vehicle [0-9]+")));
-    const QPointer<MockLink> secondLink = MockLink::startPX4MockLink();
-    QVERIFY(secondLink);
-    const auto secondId = secondLink->vehicleId();
-    const auto disconnectSecond = qScopeGuard([secondLink, secondId, vehicles] {
-        if (secondLink) {
-            secondLink->disconnect();
-        }
-        (void) QTest::qWaitFor([vehicles, secondId] { return !vehicles->getVehicleById(secondId); }, TestTimeout::mediumMs());
-    });
-    QTRY_VERIFY_WITH_TIMEOUT(vehicles->getVehicleById(secondId), TestTimeout::longMs());
-    verifyExpectedLogMessage();
-    Vehicle* const second = vehicles->getVehicleById(secondId);
-    QVERIFY(second && second != vehicle());
-    QTRY_VERIFY_WITH_TIMEOUT(second->isInitialConnectComplete(), TestTimeout::longMs());
+    const auto [second, secondLink] = connectAdditionalVehicle([] { return MockLink::startPX4MockLink(); });
+    QVERIFY(second);
 
     auto* const positioning = GPSManager::instance()->positionManager();
     GPSTest::PositionSource source;

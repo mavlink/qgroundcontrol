@@ -96,6 +96,12 @@ Use `UT_REGISTER_TEST_LIGHTWEIGHT` for suites that need only `QCoreApplication` 
 or tile cache; `qgcApp()` is null). CTest and `--unittest:<name>` runs then skip GUI, settings and map engine startup, if
 **every** named suite opts in and `--onscreen` isn't given.
 
+Write files with `writeTempFile()` or to `tempFilePath()`: the folder is new for each test function and data row, and
+removed after it.
+
+`_connectMockLink()` also takes a function that starts the link, for a vehicle that needs its own `MockConfiguration`;
+`connectAdditionalVehicle()` adds one beside it. Both are disconnected after the test.
+
 After each test, `UnitTest` gives every app setting its earlier value, so set facts directly and don't restore them. It
 fails a test that leaves a vehicle or link behind. A UI test that fails saves a picture of the window under
 `failure-screenshots/` in its `TMPDIR`, which CI uploads with the test results.

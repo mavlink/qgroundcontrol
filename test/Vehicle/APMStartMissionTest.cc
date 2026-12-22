@@ -23,19 +23,7 @@ void APMStartMissionTest::init()
 
 void APMStartMissionTest::_connectAPMVehicle(bool plane)
 {
-    QSignalSpy spyVehicle(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged);
-
-    _mockLink = plane ? MockLink::startAPMArduPlaneMockLink() : MockLink::startAPMArduCopterMockLink();
-    QVERIFY2(_mockLink, "Failed to start MockLink");
-    (void) connect(_mockLink, &QObject::destroyed, this, [this]() { _mockLink = nullptr; });
-
-    QVERIFY2(UnitTest::waitForSignal(spyVehicle, TestTimeout::longMs(), QStringLiteral("activeVehicleChanged")), "Timeout waiting for vehicle connection");
-    _vehicle = MultiVehicleManager::instance()->activeVehicle();
-    QVERIFY2(_vehicle, "Vehicle should not be null after connection");
-
-    QSignalSpy spyConnect(_vehicle, &Vehicle::initialConnectComplete);
-    QVERIFY2(UnitTest::waitForSignal(spyConnect, TestTimeout::longMs(), QStringLiteral("initialConnectComplete")), "Timeout waiting for initial connect");
-
+    QVERIFY_NO_FAILURE(_connectMockLink([plane] { return plane ? MockLink::startAPMArduPlaneMockLink() : MockLink::startAPMArduCopterMockLink(); }));
     mockLink()->clearReceivedMavCommandCounts();
 }
 

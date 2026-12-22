@@ -1511,18 +1511,8 @@ void FlyViewGeoUITest::_testVehicleMarkerLabelsWithSeveralVehicles()
                         QVERIFY2(!findVisibleItem(_rootItem, labelName, 0), "Vehicle label visible with a single vehicle");
 
                         MultiVehicleManager* const vehicleManager = MultiVehicleManager::instance();
-                        expectAppMessage(QRegularExpression(QStringLiteral("Connected to Vehicle [0-9]+")));
-                        const QPointer<MockLink> secondLink = MockLink::startPX4MockLink();
-                        QVERIFY(secondLink);
-                        // runWithMockLink only waits for its own vehicle to go
-                        const auto secondLinkGuard = qScopeGuard([secondLink, vehicleManager] {
-                            if (secondLink) {
-                                secondLink->disconnect();
-                            }
-                            (void) QTest::qWaitFor([vehicleManager] { return vehicleManager->vehicles()->count() <= 1; }, TestTimeout::mediumMs());
-                        });
-                        QTRY_COMPARE_WITH_TIMEOUT(vehicleManager->vehicles()->count(), 2, TestTimeout::longMs());
-                        verifyExpectedLogMessage();
+                        QVERIFY(connectAdditionalVehicle([] { return MockLink::startPX4MockLink(); }).first);
+                        QCOMPARE(vehicleManager->vehicles()->count(), 2);
 
                         QStringList expectedLabels;
                         for (int i = 0; i < vehicleManager->vehicles()->count(); i++) {
