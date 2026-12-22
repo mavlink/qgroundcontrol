@@ -97,14 +97,12 @@ jobs:
       - name: CMake configure
         uses: ./.github/actions/cmake-configure
         with:
-          preset: ${{ matrix.build_type == 'Debug' && 'macOS-debug' || 'macOS' }}
-          # Unity builds of QGC targets halve Debug compile CPU; the shipped Release build stays per-file.
+          preset: ${{ matrix.build_type == 'Debug' && 'macOS-ci-debug' || 'macOS' }}
           # Only the shipped Release build is universal; the Debug test leg builds for the arm64 runner.
           extra-args: >-
             -DQGC_BUILD_PORTABLE_TESTS=${{ matrix.build_type == 'Release' && 'ON' || 'OFF' }}
             -DQGC_MACOS_SIGN_WITH_IDENTITY=${{ env.MACOS_SIGN == 'true' && 'ON' || 'OFF' }}
             -DQGC_MACOS_UNIVERSAL_BUILD=${{ matrix.build_type == 'Release' && 'ON' || 'OFF' }}
-            -DQGC_UNITY_BUILD=${{ matrix.build_type == 'Debug' && 'ON' || 'OFF' }}
 
       - name: Build
         id: build

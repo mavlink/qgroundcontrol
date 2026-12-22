@@ -6,8 +6,7 @@ import json
 from typing import TYPE_CHECKING, Any
 
 import pytest
-from ci.planning import detect_changes
-from ci.planning.android_matrix import build_matrix
+from ci.planning import android_matrix, detect_changes, windows_matrix
 from ci.planning.plan_docker_builds import load_variants
 from ci.planning.plan_platform import PLATFORMS, main
 from qgc_tools import release_tag_check
@@ -16,6 +15,7 @@ from ..._helpers import commit_files, git, load_workflow, read_github_file
 
 if TYPE_CHECKING:
     from pathlib import Path
+    from types import ModuleType
 
 UPSTREAM = "mavlink/qgroundcontrol"
 GHCR = "ghcr.io/mavlink/qgroundcontrol"
@@ -59,7 +59,7 @@ def test_workflow_runs_the_planner_for_the_callers_platform() -> None:
         assert workflow["jobs"]["changes"]["with"] == {"platform": platform}
 
 
-@pytest.mark.parametrize("platform", ["linux", "windows", "macos", "ios"])
+@pytest.mark.parametrize("platform", ["linux", "macos", "ios"])
 @pytest.mark.parametrize(
     ("changed", "should_build"), [("src/Vehicle.cc", "true"), ("docs/a.md", "false")]
 )
@@ -124,30 +124,28 @@ def test_tags_build_only_stable_releases(
         assert matrix == []
 
 
-# --- Android -------------------------------------------------------------------------------------
+# --- Android and Windows -------------------------------------------------------------------------
 
 
-def test_android_pull_request_drops_the_windows_leg(
-    event: pytest.MonkeyPatch, gh_output: Path
+@pytest.mark.parametrize("planner", [android_matrix, windows_matrix])
+@pytest.mark.parametrize("event_name", ["pull_request", "push", "merge_group", "workflow_dispatch"])
+def test_pull_requests_build_fewer_legs(
+    event: pytest.MonkeyPatch, gh_output: Path, planner: ModuleType, event_name: str
 ) -> None:
-    event.setenv("EVENT_NAME", "pull_request")
-    assert _plan(gh_output, "android") == ("true", build_matrix(is_pr=True))
-
-
-@pytest.mark.parametrize("event_name", ["push", "merge_group", "workflow_dispatch"])
-def test_android_other_events_include_windows(
-    event: pytest.MonkeyPatch, gh_output: Path, event_name: str
-) -> None:
+    platform = planner.__name__.rpartition(".")[2].removesuffix("_matrix")
+    is_pr = event_name == "pull_request"
     event.setenv("EVENT_NAME", event_name)
-    assert _plan(gh_output, "android") == ("true", build_matrix(is_pr=False))
+    assert _plan(gh_output, platform) == ("true", planner.build_matrix(is_pr))
+    assert len(planner.build_matrix(is_pr=True)) < len(planner.build_matrix(is_pr=False))
 
 
-def test_android_skips_pull_requests_without_android_changes(
-    event: pytest.MonkeyPatch, gh_output: Path
+@pytest.mark.parametrize("platform", ["android", "windows"])
+def test_pull_requests_without_relevant_changes_plan_no_legs(
+    event: pytest.MonkeyPatch, gh_output: Path, platform: str
 ) -> None:
     event.setenv("EVENT_NAME", "pull_request")
     event.setattr(detect_changes, "get_changed_files", lambda: ["docs/index.md"])
-    assert _plan(gh_output, "android") == ("false", [])
+    assert _plan(gh_output, platform) == ("false", [])
 
 
 # --- Docker --------------------------------------------------------------------------------------

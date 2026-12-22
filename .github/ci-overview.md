@@ -57,7 +57,7 @@ manual = `workflow_dispatch`, all = those five; "(paths)" = path filter. Package
 | Workflow | Triggers | Purpose | Publishes |
 | --- | --- | --- | --- |
 | `linux.yml` | all | AppImages, coverage and sanitizer test legs, custom plugin, compile check of the video build without GPU paths, translation extraction check | Packages; coverage to Codecov |
-| `windows.yml` | all | Installers, portable and GStreamer tests | Packages |
+| `windows.yml` | all | Installers, portable tests, Debug test leg | Packages |
 | `macos.yml` | all | Universal DMG (signed and notarized outside PRs), Debug test leg | Packages |
 | `android.yml` | all | APKs, emulator boot test, Android Lint, Java unit tests | Packages; Play Store: beta on `master`, 20% production rollout on tags |
 | `ios.yml` | all | Device IPA, simulator boot test | TestFlight on tags |

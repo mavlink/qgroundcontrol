@@ -280,7 +280,7 @@ def test_android_preset_resolves_minimum_sdk_before_loading_toolchain(tmp_path: 
 def test_windows_qt_architectures_use_one_msvc_generation() -> None:
     sources = (
         REPO_ROOT / "tools/ci/planning/android_matrix.py",
-        REPO_ROOT / ".github/workflows/windows.yml",
+        REPO_ROOT / "tools/ci/planning/windows_matrix.py",
     )
     generations = {
         generation

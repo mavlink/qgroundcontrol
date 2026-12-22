@@ -104,6 +104,7 @@ Change detection and build-matrix planners.
 | `planning/detect_changes.py` | Decide which platforms the current GitHub event builds, for plan_platform.py. | `planning/plan_docker_builds.py`, `planning/plan_platform.py` |
 | `planning/plan_docker_builds.py` | Select the Docker workflow's build legs for plan_platform.py. | `planning/plan_platform.py` |
 | `planning/plan_platform.py` | Plan a platform workflow's builds for the current GitHub event. | `_detect-changes.yml` |
+| `planning/windows_matrix.py` | The Windows workflow's package legs, for plan_platform.py. | `planning/plan_platform.py` |
 
 ### `publish/`
 

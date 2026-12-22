@@ -61,8 +61,8 @@ problem.
 
 ## Action Notes
 
-- **`test-phase`**: gate it on a successful build. Unit tests run one CTest process per CPU;
-  Integration defaults to two (`integration-parallel`). It warns about tests slower than 60 s.
+- **`test-phase`**: gate it on a successful build. Tests run one CTest process per CPU. It warns about
+  tests slower than 60 s.
 - **`run-unit-tests`**: select by labels and `tests-regex`. A test that passes on its single rerun
   no longer fails the step ([retry rules](../../test/README.md#ci-retries-and-the-flaky-label)).
   `upload-codecov` needs `id-token: write`.
