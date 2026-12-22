@@ -25,14 +25,17 @@ from common.proc import output_text, run_bytes, wait_until
 
 # Bounds each readiness probe, so an unresponsive adb server or device cannot outlast the deadline.
 ADB_PROBE_TIMEOUT_SECONDS = 20
-# Covers both waits of the former shell guards: 180 s for the device, then 180 s for boot.
-ADB_READY_TIMEOUT_SECONDS = 360
+# The emulator action has already waited for boot. Keep the limits below short enough that a slow boot
+# (its 420 s limit) and a frozen emulator still end inside android.yml's 15-minute step, so that the
+# error and the adb diagnostics are not lost.
+ADB_READY_TIMEOUT_SECONDS = 60
 # Failure reports read logcat even when the device never became ready.
 LOGCAT_TIMEOUT_SECONDS = 60
 # Bounds every other command, so a frozen emulator fails the test before the workflow step times out.
 ADB_COMMAND_TIMEOUT_SECONDS = 60
 # Installing the APK takes about 40 s in CI.
-ADB_INSTALL_TIMEOUT_SECONDS = 120
+ADB_INSTALL_TIMEOUT_SECONDS = 90
+MAX_HUNG_INSTALLS = 2
 BOOT_TEST_COMPLETED = "Simple boot test completed"
 BOOT_TEST_FAILED = "Simple boot test failed"
 # QGC logs what failed its boot test, like the findings of its GStreamer and USB serial self-tests,
@@ -99,6 +102,7 @@ def wait_for_adb_ready(timeout: int) -> bool:
 
 
 def install_with_retries(apk_path: Path, retries: int, retry_delay: int) -> bool:
+    hung = 0
     for attempt in range(1, retries + 1):
         try:
             result = run_command(
@@ -106,6 +110,7 @@ def install_with_retries(apk_path: Path, retries: int, retry_delay: int) -> bool
             )
         except subprocess.TimeoutExpired as error:
             detail = adb_timeout_message(error)
+            hung += 1
         else:
             if result.returncode == 0:
                 return True
@@ -113,6 +118,8 @@ def install_with_retries(apk_path: Path, retries: int, retry_delay: int) -> bool
             stderr = output_text(result.stderr).strip()
             detail = f"stdout={stdout!r} stderr={stderr!r}"
         gh_warning(f"adb install attempt {attempt}/{retries} failed. {detail}")
+        if hung == MAX_HUNG_INSTALLS:
+            return False
         if attempt < retries:
             time.sleep(retry_delay)
     return False
@@ -570,7 +577,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if not install_with_retries(args.apk, args.install_retries, args.install_retry_delay):
         return emit_failure(
-            f"adb install failed after {args.install_retries} attempts",
+            "adb install failed",
             args.log_output,
             app_log_pattern,
         )

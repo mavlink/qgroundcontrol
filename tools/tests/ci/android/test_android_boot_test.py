@@ -136,8 +136,7 @@ def test_defaults_are_the_emulator_actions_settings(monkeypatch: pytest.MonkeyPa
     assert args.log_output == Path("/runner/temp/qgc_emulator_boot.log")
     assert (args.timeout, args.launch_retries, args.exit_timeout) == (120, 2, 30)
     assert (args.install_retries, args.install_retry_delay) == (4, 5)
-    # The former `timeout 180s adb wait-for-device` plus --adb-ready-timeout 180.
-    assert args.adb_ready_timeout == 360
+    assert args.adb_ready_timeout == 60
     action = get_step(get_steps(load_action("android-emulator-test")), "Emulator Boot Test")
     script = action["with"]["script"]
     assert script.startswith(
@@ -169,17 +168,24 @@ def test_every_command_is_bounded() -> None:
     ]
 
 
-def test_a_hung_install_is_retried(capsys: pytest.CaptureFixture[str]) -> None:
+def test_a_hung_install_is_retried_once(capsys: pytest.CaptureFixture[str]) -> None:
     hung = subprocess.TimeoutExpired(["adb", "install"], mod.ADB_INSTALL_TIMEOUT_SECONDS)
-    with (
-        patch.object(mod, "run_command", side_effect=[hung, _cp(b"Success")]),
-        patch.object(mod.time, "sleep", lambda *_: None),
-    ):
-        assert mod.install_with_retries(Path("qgc.apk"), retries=2, retry_delay=5) is True
+    failed = _cp(b"", returncode=1)
+
+    def install(*results: object) -> tuple[bool, int]:
+        with (
+            patch.object(mod, "run_command", side_effect=results) as run,
+            patch.object(mod.time, "sleep", lambda *_: None),
+        ):
+            return mod.install_with_retries(Path("qgc.apk"), 4, 5), run.call_count
+
+    assert install(hung, _cp(b"Success")) == (True, 2)
     assert (
-        "::warning::adb install attempt 1/2 failed. adb did not respond within 120s: adb install"
+        "::warning::adb install attempt 1/4 failed. adb did not respond within 90s: adb install"
         in capsys.readouterr().out
     )
+    assert install(hung, hung) == (False, 2)
+    assert install(failed, failed, failed, failed) == (False, 4)
 
 
 def test_a_frozen_emulator_fails_with_the_command_that_hung(
