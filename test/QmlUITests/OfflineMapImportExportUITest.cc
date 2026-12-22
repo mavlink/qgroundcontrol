@@ -33,7 +33,7 @@ void OfflineMapImportExportUITest::_exportedSetRoundTripsThroughImport()
     QVERIFY(clickButton(QStringLiteral("offlineMaps_exportCheckbox_") + spec.name));
     QGCFileDialogController::setTestNextFileForAccept(exportPath);
     QVERIFY(acceptDialog());
-    QTRY_COMPARE_WITH_TIMEOUT(manager->importAction(), QGCMapEngineManager::ImportAction::ActionDone, kActionTimeoutMs);
+    QTRY_COMPARE_WITH_TIMEOUT(manager->importAction(), QGCMapEngineManager::ImportAction::ActionDone, TestTimeout::longMs());
     QVERIFY2(QFile::exists(exportPath), "exported file not written");
     QVERIFY2(manager->errorMessage().isEmpty(), qPrintable(manager->errorMessage()));
 
@@ -42,19 +42,19 @@ void OfflineMapImportExportUITest::_exportedSetRoundTripsThroughImport()
     QVERIFY(listed);
     manager->deleteTileSet(listed);
     untrackSet(setID);
-    QTRY_VERIFY2_WITH_TIMEOUT(!listedSetByName(spec.name), "deleted set still listed", kSettleTimeoutMs);
+    QTRY_VERIFY2_WITH_TIMEOUT(!listedSetByName(spec.name), "deleted set still listed", TestTimeout::mediumMs());
 
     QVERIFY(clickButtonScrolled(QStringLiteral("offlineMaps_importButton"), QStringLiteral("settingsPageFlickable")));
     QVERIFY(waitForDialog(QStringLiteral("Import TileSets")));
     QVERIFY(clickButton(QStringLiteral("offlineMaps_importReplaceRadio")));
-    QTRY_COMPARE_WITH_TIMEOUT(manager->property("importReplace").toBool(), true, kSettleTimeoutMs);
+    QTRY_COMPARE_WITH_TIMEOUT(manager->property("importReplace").toBool(), true, TestTimeout::mediumMs());
     QGCFileDialogController::setTestNextFileForAccept(exportPath);
     QVERIFY(acceptDialog());
-    QTRY_COMPARE_WITH_TIMEOUT(manager->importAction(), QGCMapEngineManager::ImportAction::ActionDone, kActionTimeoutMs);
+    QTRY_COMPARE_WITH_TIMEOUT(manager->importAction(), QGCMapEngineManager::ImportAction::ActionDone, TestTimeout::longMs());
     QVERIFY2(manager->errorMessage().isEmpty(), qPrintable(manager->errorMessage()));
 
     QGCCachedTileSet* imported = nullptr;
-    QTRY_VERIFY2_WITH_TIMEOUT((imported = listedSetByName(spec.name)) != nullptr, "imported set not listed", kSettleTimeoutMs);
+    QTRY_VERIFY2_WITH_TIMEOUT((imported = listedSetByName(spec.name)) != nullptr, "imported set not listed", TestTimeout::mediumMs());
     trackSetForCleanup(imported->id());
     QVERIFY(findVisibleItemScrolled(QStringLiteral("offlineMaps_setRow_") + spec.name, QStringLiteral("settingsPageFlickable")));
 

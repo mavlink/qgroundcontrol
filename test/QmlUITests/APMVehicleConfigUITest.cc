@@ -76,12 +76,12 @@ void APMVehicleConfigUITest::_testArduSubMotorSlidersEnabledWhenArmed()
                         QVERIFY_NO_FAILURE(navigateToConfigureView());
                         QVERIFY_NO_FAILURE(clickSidebarButton(QStringLiteral("vehicleConfig_comp_Motors")));
 
-                        QQuickItem* sliders = findVisibleItem(_rootItem, QStringLiteral("apmSubMotor_sliders"), 3000);
+                        QQuickItem* sliders = findVisibleItem(_rootItem, QStringLiteral("apmSubMotor_sliders"));
                         QVERIFY2(sliders, "ArduSub motor sliders not found");
                         QVERIFY(!sliders->isEnabled());
 
                         vehicle->setArmed(true, false /* showError */);
-                        QTRY_VERIFY_WITH_TIMEOUT(vehicle->armed(), 10000);
-                        QTRY_VERIFY_WITH_TIMEOUT(sliders->isEnabled(), 5000);
+                        QTRY_VERIFY_WITH_TIMEOUT(vehicle->armed(), TestTimeout::longMs());
+                        QTRY_VERIFY_WITH_TIMEOUT(sliders->isEnabled(), TestTimeout::mediumMs());
                     });
 }

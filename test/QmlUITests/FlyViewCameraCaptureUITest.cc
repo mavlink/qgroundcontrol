@@ -42,7 +42,7 @@ void FlyViewCameraCaptureUITest::_testTimelapseShutterStopsCapture()
                         camera->setPhotoLapseCount(0);
 
                         const QString buttonName = QStringLiteral("photoVideoControl_photoCaptureButton");
-                        QVERIFY2(findVisibleItem(_rootItem, buttonName, TestTimeout::mediumMs()), "Photo capture button never became visible");
+                        QVERIFY2(findVisibleItem(_rootItem, buttonName), "Photo capture button never became visible");
 
                         auto startCount = [&mockLink] { return mockLink->receivedMavCommandCount(MAV_CMD_IMAGE_START_CAPTURE, MAV_COMP_ID_CAMERA); };
                         auto stopCount = [&mockLink] { return mockLink->receivedMavCommandCount(MAV_CMD_IMAGE_STOP_CAPTURE, MAV_COMP_ID_CAMERA); };

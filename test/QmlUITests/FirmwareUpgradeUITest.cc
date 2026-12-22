@@ -53,7 +53,7 @@ void FirmwareUpgradeUITest::_runOnPage(const std::function<void(FirmwareUpgradeC
                     [&](QPointer<MockLink> /*mockLink*/, Vehicle* /*vehicle*/) {
                         QVERIFY_NO_FAILURE(navigateToConfigureView());
                         QVERIFY(clickSidebarButton(QStringLiteral("vehicleConfig_firmwareButton")));
-                        QVERIFY(findVisibleItem(_rootItem, kPrimary, 3000));
+                        QVERIFY(findVisibleItem(_rootItem, kPrimary));
                         auto* const controller = _window->findChild<FirmwareUpgradeController*>(QStringLiteral("firmware_controller"));
                         QVERIFY(controller);
                         // The serial ports of this computer must not get into the test

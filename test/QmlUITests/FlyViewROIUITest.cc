@@ -77,7 +77,7 @@ void FlyViewROIUITestBase::_runROIFromMapClick(bool apmFirmware)
 
             // Confirm by emitting the delay button's activated signal directly instead of
             // simulating the press-and-hold gesture
-            QQuickItem* const confirmButton = findVisibleItem(_rootItem, QStringLiteral("guidedActionConfirmButton"), 3000);
+            QQuickItem* const confirmButton = findVisibleItem(_rootItem, QStringLiteral("guidedActionConfirmButton"));
             QVERIFY2(confirmButton, "Guided action confirm button never became visible");
             QVERIFY(QMetaObject::invokeMethod(confirmButton, "activated"));
 

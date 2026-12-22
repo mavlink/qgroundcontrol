@@ -268,7 +268,7 @@ void FactTest::_enumIndexUnknownValueNoSyncSignal_test()
     QCOMPARE(spy.count(), 0);
 
     // Signal must still arrive once the event loop runs
-    QTRY_COMPARE_WITH_TIMEOUT(spy.count(), 1, 1000);
+    QTRY_COMPARE_WITH_TIMEOUT(spy.count(), 1, TestTimeout::mediumMs());
 }
 
 void FactTest::_valueChangedSignal_test()

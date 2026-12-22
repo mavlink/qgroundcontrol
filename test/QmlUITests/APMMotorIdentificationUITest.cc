@@ -28,7 +28,7 @@ void APMMotorIdentificationUITest::_openMotorsPage()
     (void) clickSidebarButton(QStringLiteral("vehicleConfig_comp_Motors"));
     QVERIFY_NO_FAILURE();
 
-    QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("motorSetup_safetySwitch"), 5000), "Motors page safety switch not found");
+    QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("motorSetup_safetySwitch")), "Motors page safety switch not found");
 }
 
 bool APMMotorIdentificationUITest::_clickOnPage(const QString& objectName)

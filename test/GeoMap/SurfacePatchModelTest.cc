@@ -67,7 +67,7 @@ void SurfacePatchModelTest::_populatesFromCamera()
 
     QCOMPARE_GT(model.rowCount(), 0);
     QCOMPARE(model.rowCount(), model.patchCount());
-    QTRY_COMPARE_WITH_TIMEOUT(model.pendingCount(), 0, 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(model.pendingCount(), 0, TestTimeout::mediumMs());
 
     // Scene origin anchors at the camera center
     const QPointF expectedOrigin = TileMath::geoToWorld(kCenter);
@@ -81,7 +81,7 @@ void SurfacePatchModelTest::_rolesValid()
     SurfacePatchModel model;
     setupCamera(camera);
     attach(model, scene, camera);
-    QTRY_COMPARE_WITH_TIMEOUT(model.pendingCount(), 0, 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(model.pendingCount(), 0, TestTimeout::mediumMs());
 
     const int expectedHeights = (model.gridSize() + 1) * (model.gridSize() + 1);
     bool nearOriginPatchSeen = false;
@@ -115,7 +115,7 @@ void SurfacePatchModelTest::_incrementalUpdatesOnMove()
     SurfacePatchModel model;
     setupCamera(camera);
     attach(model, scene, camera);
-    QTRY_COMPARE_WITH_TIMEOUT(model.pendingCount(), 0, 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(model.pendingCount(), 0, TestTimeout::mediumMs());
 
     QSignalSpy resetSpy(&model, &QAbstractItemModel::modelReset);
     QSignalSpy insertSpy(&model, &QAbstractItemModel::rowsInserted);
@@ -149,7 +149,7 @@ void SurfacePatchModelTest::_reanchorsOnLargeMove()
     QCOMPARE_LT(std::hypot(scene.sceneOrigin().x() - expectedOrigin.x(), scene.sceneOrigin().y() - expectedOrigin.y()), 1.0);
 
     // Scene positions stay small after the re-anchor
-    QTRY_COMPARE_WITH_TIMEOUT(model.pendingCount(), 0, 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(model.pendingCount(), 0, TestTimeout::mediumMs());
     for (int row = 0; row < model.rowCount(); row++) {
         const QModelIndex idx = model.index(row);
         const double span = model.data(idx, SurfacePatchModel::SpanRole).toDouble();
@@ -190,7 +190,7 @@ void SurfacePatchModelTest::_debugHillsSwitchResets()
     SurfacePatchModel model;
     setupCamera(camera);
     attach(model, scene, camera);
-    QTRY_COMPARE_WITH_TIMEOUT(model.pendingCount(), 0, 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(model.pendingCount(), 0, TestTimeout::mediumMs());
 
     QSignalSpy resetSpy(&model, &QAbstractItemModel::modelReset);
     model.setDebugHills(true);
@@ -211,7 +211,7 @@ void SurfacePatchModelTest::_debugHillsSwitchResets()
         }
         return false;
     };
-    QTRY_VERIFY_WITH_TIMEOUT(nonZeroSeen(), 5000);
+    QTRY_VERIFY_WITH_TIMEOUT(nonZeroSeen(), TestTimeout::mediumMs());
 }
 
 void SurfacePatchModelTest::_rowsAlwaysMeshedDuringLodChurn()
@@ -313,7 +313,7 @@ void SurfacePatchModelTest::_tileKeyAndHeightFieldExposedToDelegates()
     }
 
     // The exposed field is the live one: model heights come from it
-    QTRY_COMPARE_WITH_TIMEOUT(model.pendingCount(), 0, 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(model.pendingCount(), 0, TestTimeout::mediumMs());
     const QModelIndex first = model.index(0);
     const TileMath::TileKey firstKey{
         model.data(first, SurfacePatchModel::TileXRole).toInt(), model.data(first, SurfacePatchModel::TileYRole).toInt(), model.data(first, SurfacePatchModel::ZoomRole).toInt()};

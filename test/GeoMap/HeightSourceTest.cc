@@ -79,7 +79,7 @@ void HeightSourceTest::_debugDeterministic()
 
     source.requestPatchHeights(kKey, kGridSize);
     source.requestPatchHeights(kKey, kGridSize);
-    QTRY_COMPARE_WITH_TIMEOUT(readySpy.count(), 2, 1000);
+    QTRY_COMPARE_WITH_TIMEOUT(readySpy.count(), 2, TestTimeout::mediumMs());
 
     const auto first = readySpy.at(0).at(1).value<QList<float>>();
     const auto second = readySpy.at(1).at(1).value<QList<float>>();

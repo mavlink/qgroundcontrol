@@ -163,7 +163,7 @@ void TileImageSourceTest::_tileDelivered()
     QCOMPARE_GT(requestId, 0);
     QCOMPARE(source.pendingCount(), 1);
 
-    QTRY_COMPARE_WITH_TIMEOUT(readySpy.count(), 1, 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(readySpy.count(), 1, TestTimeout::mediumMs());
     QCOMPARE(failedSpy.count(), 0);
     QCOMPARE(source.pendingCount(), 0);
 
@@ -189,7 +189,7 @@ void TileImageSourceTest::_cancelledRequestSilent()
     // The cache worker runs tasks in order: once this later request delivers,
     // the cancelled one has already run its course without signalling
     const int sentinelId = source.requestTileImage(TileMath::TileKey{kKey.x + 1, kKey.y, kKey.zoom});
-    QTRY_COMPARE_WITH_TIMEOUT(readySpy.count(), 1, 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(readySpy.count(), 1, TestTimeout::mediumMs());
     QCOMPARE(readySpy.first().at(0).toInt(), sentinelId);
     QCOMPARE(failedSpy.count(), 0);
 }
@@ -206,7 +206,7 @@ void TileImageSourceTest::_multipleRequestsIndependent()
     const int second = source.requestTileImage(TileMath::TileKey{kKey.x + 1, kKey.y, kKey.zoom});
     QCOMPARE_NE(first, second);
 
-    QTRY_COMPARE_WITH_TIMEOUT(readySpy.count(), 2, 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(readySpy.count(), 2, TestTimeout::mediumMs());
 
     QSet<int> deliveredIds;
     for (const QList<QVariant>& args : readySpy) {
@@ -231,7 +231,7 @@ void TileImageSourceTest::_unknownProviderFails()
     QCOMPARE_GT(requestId, 0);
     QCOMPARE(source.pendingCount(), 1);  // failure is still delivered asynchronously
 
-    QTRY_COMPARE_WITH_TIMEOUT(failedSpy.count(), 1, 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(failedSpy.count(), 1, TestTimeout::mediumMs());
     QCOMPARE(failedSpy.first().at(0).toInt(), requestId);
     QCOMPARE(readySpy.count(), 0);
     QCOMPARE(source.pendingCount(), 0);
@@ -257,12 +257,12 @@ void TileImageSourceTest::_networkFallbackDeliversAndCaches()
     const auto guard = qScopeGuard([] { UnitTestTileGenerator::setForcedMissCount(0); });
 
     source.requestTileImage(key);
-    QTRY_COMPARE_WITH_TIMEOUT(readySpy.count(), 1, 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(readySpy.count(), 1, TestTimeout::mediumMs());
     QCOMPARE(nam.requestCount, 1);
     QVERIFY(!readySpy.first().at(1).value<QImage>().isNull());
 
     source.requestTileImage(key);
-    QTRY_COMPARE_WITH_TIMEOUT(readySpy.count(), 2, 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(readySpy.count(), 2, TestTimeout::mediumMs());
     QCOMPARE(nam.requestCount, 1);  // cached by write-back: no second network fetch
     QVERIFY(failedSpy.isEmpty());
 }
@@ -285,7 +285,7 @@ void TileImageSourceTest::_networkErrorFails()
     // Fetch failures must be visible without logging configuration
     expectLogMessage("GeoMap.TileImageSource", QtWarningMsg, QRegularExpression(QStringLiteral("network error")));
     const int requestId = source.requestTileImage(key);
-    QTRY_COMPARE_WITH_TIMEOUT(failedSpy.count(), 1, 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(failedSpy.count(), 1, TestTimeout::mediumMs());
     verifyExpectedLogMessage();
     QCOMPARE(failedSpy.first().at(0).toInt(), requestId);
     QCOMPARE(nam.requestCount, 1);
@@ -308,7 +308,7 @@ void TileImageSourceTest::_networkEmptyBodyFails()
 
     expectLogMessage("GeoMap.TileImageSource", QtWarningMsg, QRegularExpression(QStringLiteral("empty body")));
     const int requestId = source.requestTileImage(key);
-    QTRY_COMPARE_WITH_TIMEOUT(failedSpy.count(), 1, 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(failedSpy.count(), 1, TestTimeout::mediumMs());
     verifyExpectedLogMessage();
     QCOMPARE(failedSpy.first().at(0).toInt(), requestId);
     QVERIFY(readySpy.isEmpty());
@@ -334,7 +334,7 @@ void TileImageSourceTest::_networkGarbageBodyFailsAndNotCached()
 
     expectLogMessage("GeoMap.TileImageSource", QtWarningMsg, QRegularExpression(QStringLiteral("failed to decode")));
     source.requestTileImage(key);
-    QTRY_COMPARE_WITH_TIMEOUT(failedSpy.count(), 1, 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(failedSpy.count(), 1, TestTimeout::mediumMs());
     verifyExpectedLogMessage();
     QCOMPARE(nam.requestCount, 1);
 
@@ -342,7 +342,7 @@ void TileImageSourceTest::_networkGarbageBodyFailsAndNotCached()
     // time getting a valid image
     nam.body = pngBody();
     source.requestTileImage(key);
-    QTRY_COMPARE_WITH_TIMEOUT(readySpy.count(), 1, 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(readySpy.count(), 1, TestTimeout::mediumMs());
     QCOMPARE(nam.requestCount, 2);
 }
 
@@ -380,7 +380,7 @@ void TileImageSourceTest::_tileWithoutImageryShowsCoarserTile()
 
     if (coarserImagery) {
         const int requestId = source.requestTileImage(key);
-        QTRY_COMPARE_WITH_TIMEOUT(readySpy.count(), 1, 5000);
+        QTRY_COMPARE_WITH_TIMEOUT(readySpy.count(), 1, TestTimeout::mediumMs());
         QCOMPARE(readySpy.first().at(0).toInt(), requestId);
         QCOMPARE(nam.requestCount, 2);
         // The part of the coarser tile that the tile covers
@@ -392,21 +392,21 @@ void TileImageSourceTest::_tileWithoutImageryShowsCoarserTile()
 
         // The tile is known to have no imagery: asked for again, only the coarser one is fetched
         source.requestTileImage(key);
-        QTRY_COMPARE_WITH_TIMEOUT(readySpy.count(), 2, 5000);
+        QTRY_COMPARE_WITH_TIMEOUT(readySpy.count(), 2, TestTimeout::mediumMs());
         QCOMPARE(nam.requestCount, 2);  // the coarser tile was cached
         return;
     }
 
     expectLogMessage("GeoMap.TileImageSource", QtWarningMsg, QRegularExpression(QStringLiteral("no imagery")));
     source.requestTileImage(key);
-    QTRY_COMPARE_WITH_TIMEOUT(failedSpy.count(), 1, 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(failedSpy.count(), 1, TestTimeout::mediumMs());
     verifyExpectedLogMessage();
     QCOMPARE(nam.requestCount, TileImageSource::kMaxCoarserTileLevels + 1);
     QVERIFY(readySpy.isEmpty());
 
     // All of them are known to have no imagery: asked for again, the tile fails without another fetch
     source.requestTileImage(key);
-    QTRY_COMPARE_WITH_TIMEOUT(failedSpy.count(), 2, 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(failedSpy.count(), 2, TestTimeout::mediumMs());
     QCOMPARE(nam.requestCount, TileImageSource::kMaxCoarserTileLevels + 1);
     QVERIFY(readySpy.isEmpty());
 }
@@ -452,18 +452,18 @@ void TileImageSourceTest::_tilesWithoutImageryAreForgottenBeyondLimit()
 
     for (qsizetype i = 0; i < keys.size(); i++) {
         source.requestTileImage(keys[i]);
-        QTRY_COMPARE_WITH_TIMEOUT(readySpy.count(), i + 1, 5000);
+        QTRY_COMPARE_WITH_TIMEOUT(readySpy.count(), i + 1, TestTimeout::mediumMs());
     }
     QCOMPARE(nam.requestCount, 6);
 
     // The last tile is remembered: only its coarser tile is looked up, and that one was cached
     source.requestTileImage(keys.last());
-    QTRY_COMPARE_WITH_TIMEOUT(readySpy.count(), 4, 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(readySpy.count(), 4, TestTimeout::mediumMs());
     QCOMPARE(nam.requestCount, 6);
 
     // The third tile was one more than are remembered, which forgot the first: it is asked for once more
     source.requestTileImage(keys.first());
-    QTRY_COMPARE_WITH_TIMEOUT(readySpy.count(), 5, 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(readySpy.count(), 5, TestTimeout::mediumMs());
     QCOMPARE(nam.requestCount, 7);
     QVERIFY(failedSpy.isEmpty());
 }
@@ -491,18 +491,18 @@ void TileImageSourceTest::_tilesWithinOneCoarserTileShareItsFetch()
     for (const TileMath::TileKey& key : keys) {
         requestIds.append(source.requestTileImage(key));
     }
-    QTRY_COMPARE_WITH_TIMEOUT(nam.replies.count(), 4, 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(nam.replies.count(), 4, TestTimeout::mediumMs());
     for (int i = 0; i < 4; i++) {
         nam.replies.at(i)->finishNow();
     }
-    QTRY_COMPARE_GE_WITH_TIMEOUT(nam.replies.count(), 5, 5000);
+    QTRY_COMPARE_GE_WITH_TIMEOUT(nam.replies.count(), 5, TestTimeout::mediumMs());
 
     // One of them is no longer wanted: the fetch goes on for the others
     source.cancelRequest(requestIds.last());
 
     // The one fetch of the coarser tile answers all of them, each with its own quarter
     nam.replies.at(4)->finishNow();
-    QTRY_COMPARE_WITH_TIMEOUT(readySpy.count(), 3, 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(readySpy.count(), 3, TestTimeout::mediumMs());
     for (const QList<QVariant>& ready : readySpy) {
         const qsizetype index = requestIds.indexOf(ready.at(0).toInt());
         QVERIFY(index >= 0 && index < 3);
@@ -532,7 +532,7 @@ void TileImageSourceTest::_cachedUnusableTileFallsBackToNetwork()
     QSignalSpy failedSpy(&source, &TileImageSource::tileImageFailed);
 
     const int requestId = source.requestTileImage(key);
-    QTRY_COMPARE_WITH_TIMEOUT(readySpy.count(), 1, 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(readySpy.count(), 1, TestTimeout::mediumMs());
     QCOMPARE(readySpy.first().at(0).toInt(), requestId);
     QCOMPARE(nam.requestCount, 1);  // cache hit rejected, recovered from the network
     QVERIFY(failedSpy.isEmpty());
@@ -540,7 +540,7 @@ void TileImageSourceTest::_cachedUnusableTileFallsBackToNetwork()
     // Write-back replaces the bad entry (the tile cache saves an upsert), so a
     // repeat request is served from the cache without another network fetch
     source.requestTileImage(key);
-    QTRY_COMPARE_WITH_TIMEOUT(readySpy.count(), 2, 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(readySpy.count(), 2, TestTimeout::mediumMs());
     QCOMPARE(nam.requestCount, 1);
     QVERIFY(failedSpy.isEmpty());
 }
@@ -562,7 +562,7 @@ void TileImageSourceTest::_cancelAbortsNetworkFetch()
     const auto guard = qScopeGuard([] { UnitTestTileGenerator::setForcedMissCount(0); });
 
     const int requestId = source.requestTileImage(key);
-    QTRY_COMPARE_WITH_TIMEOUT(nam.requestCount, 1, 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(nam.requestCount, 1, TestTimeout::mediumMs());
 
     source.cancelRequest(requestId);
     QCOMPARE(source.pendingCount(), 0);

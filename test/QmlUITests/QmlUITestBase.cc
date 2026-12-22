@@ -309,41 +309,56 @@ bool QmlUITestBase::clickButton(const QString& objectName)
     return _clickItemAt(btn, 0.5, 0.5, objectName);
 }
 
-bool QmlUITestBase::_clickItemAt(QQuickItem* item, qreal fractionX, qreal fractionY, const QString& objectName)
+bool QmlUITestBase::isItemLoaded(const QQuickItem* item)
 {
-    const QPointer<QQuickItem> guarded(item);
-
-    // A freshly-visible item can report a stale position: positioners lay out
-    // their children in a polish pass that has not necessarily run yet (e.g. layer
-    // switcher choices fading in inside a RightToLeft Row report the Row origin
-    // until polished). Clicking a stale position silently lands on the wrong item.
-    // Flush pending polish up the ancestor chain, then require the mapped scene
-    // position to be identical across two consecutive event-loop passes so
-    // animated reflows have finished too.
-    const auto scenePoint = [&]() -> QPointF {
-        for (QQuickItem* ancestor = guarded; ancestor; ancestor = ancestor->parentItem()) {
-            ancestor->ensurePolished();
+    for (const QQuickItem* parent = item->parentItem(); parent; parent = parent->parentItem()) {
+        // A Loader adds its content to the scene while it creates it, and sets its item once that is done
+        if (parent->inherits("QQuickLoader") && !parent->property("item").value<QObject*>()) {
+            return false;
         }
-        return guarded->mapToScene(QPointF(guarded->width() * fractionX, guarded->height() * fractionY));
-    };
+    }
+    return true;
+}
+
+// Scene position of a point in an item, given as fractions of its size. Positioners lay out their children in a polish
+// pass that has not necessarily run yet (e.g. layer switcher choices fading in inside a RightToLeft Row report the Row
+// origin until polished), so flush pending polish up the ancestor chain first.
+static QPointF _polishedScenePoint(QQuickItem* item, qreal fractionX, qreal fractionY)
+{
+    for (QQuickItem* ancestor = item; ancestor; ancestor = ancestor->parentItem()) {
+        ancestor->ensurePolished();
+    }
+    return item->mapToScene(QPointF(item->width() * fractionX, item->height() * fractionY));
+}
+
+bool QmlUITestBase::waitForItemReady(QQuickItem* item, const QString& objectName)
+{
+    // Input at a stale position silently lands on the wrong item, so require the position to be identical across two
+    // consecutive event-loop passes: animated reflows have finished then too.
+    const QPointer<QQuickItem> guarded(item);
     QPointF lastPos(qQNaN(), qQNaN());
-    const bool settled = waitForCondition(
+    const bool ready = waitForCondition(
         [&] {
             if (!guarded) {
-                return false;
+                return true;  // Reported below
             }
-            const QPointF pos = scenePoint();
+            const QPointF pos = _polishedScenePoint(guarded, 0.5, 0.5);
             const bool stable = (pos == lastPos);
             lastPos = pos;
-            return stable;
+            return stable && isItemLoaded(guarded);
         },
-        TestTimeout::shortMs(), QStringLiteral("%1 position settled").arg(objectName));
+        TestTimeout::mediumMs(), QStringLiteral("%1 ready for input").arg(objectName));
     if (!guarded) {
-        QTest::qFail(qPrintable(QStringLiteral("%1 destroyed while waiting to click it").arg(objectName)), __FILE__, __LINE__);
+        QTest::qFail(qPrintable(QStringLiteral("%1 destroyed while waiting until it is ready for input").arg(objectName)), __FILE__, __LINE__);
         return false;
     }
-    if (!settled) {
-        return false;  // waitForCondition already logged the timeout
+    return ready;  // waitForCondition has logged a timeout
+}
+
+bool QmlUITestBase::_clickItemAt(QQuickItem* item, qreal fractionX, qreal fractionY, const QString& objectName)
+{
+    if (!waitForItemReady(item, objectName)) {
+        return false;
     }
 
     // QTest::mouseClick warns and drops clicks outside the window (valid range is
@@ -352,7 +367,7 @@ bool QmlUITestBase::_clickItemAt(QQuickItem* item, qreal fractionX, qreal fracti
     // unrelated failure (or silent no-op) later in the test. Validate in
     // floating-point space and convert by truncation: rounding could push an
     // in-window position like x=799.6 in an 800px window to the invalid x=800.
-    const QPointF scenePos = scenePoint();
+    const QPointF scenePos = _polishedScenePoint(item, fractionX, fractionY);
     if (scenePos.x() < 0 || scenePos.x() >= _window->width() || scenePos.y() < 0 || scenePos.y() >= _window->height()) {
         QTest::qFail(qPrintable(QStringLiteral("%1 click point (%2, %3) is outside the window (%4x%5)")
                                     .arg(objectName)
@@ -553,7 +568,7 @@ bool QmlUITestBase::_verifyItemProperty(const QString& objectName, const char* p
     // Item discovery is as asynchronous as state propagation (view transitions,
     // Loaders); poll for the item with the same ceiling as the state check.
     // findVisibleItem returns immediately once the item exists.
-    QQuickItem* item = findVisibleItem(_rootItem, objectName, 2000);
+    QQuickItem* item = findVisibleItem(_rootItem, objectName);
     if (!item) {
         QTest::qFail(qPrintable(QStringLiteral("%1: item not found: %2").arg(context, objectName)), __FILE__, __LINE__);
         return false;
@@ -570,8 +585,8 @@ bool QmlUITestBase::_verifyItemProperty(const QString& objectName, const char* p
     const QPointer<QQuickItem> guardedItem(item);
 
     // State changes propagate through bindings; allow them to settle
-    const bool matched = waitForCondition([guardedItem, propertyName, expectedValue] { return guardedItem && (guardedItem->property(propertyName) == expectedValue); }, 2000,
-                                          QStringLiteral("%1 %2 == %3").arg(objectName, QLatin1String(propertyName), _displayValue(expectedValue)));
+    const bool matched = waitForCondition([guardedItem, propertyName, expectedValue] { return guardedItem && (guardedItem->property(propertyName) == expectedValue); },
+                                          TestTimeout::mediumMs(), QStringLiteral("%1 %2 == %3").arg(objectName, QLatin1String(propertyName), _displayValue(expectedValue)));
     if (!matched) {
         QTest::qFail(qPrintable(QStringLiteral("%1: %2 expected %3=%4 but was %5")
                                     .arg(context, objectName, QLatin1String(propertyName), _displayValue(expectedValue),
@@ -594,8 +609,8 @@ bool QmlUITestBase::verifyProperty(const QString& objectName, const char* proper
 
 bool QmlUITestBase::verifyVisibility(const QString& objectName, bool expectedVisible, const QString& context)
 {
-    const bool result = waitForCondition([this, objectName, expectedVisible] { return (findVisibleItem(_rootItem, objectName, 0) != nullptr) == expectedVisible; }, 2000,
-                                         QStringLiteral("%1 %2").arg(objectName, expectedVisible ? QStringLiteral("visible") : QStringLiteral("absent")));
+    const bool result = waitForCondition([this, objectName, expectedVisible] { return (findVisibleItem(_rootItem, objectName, 0) != nullptr) == expectedVisible; },
+                                         TestTimeout::mediumMs(), QStringLiteral("%1 %2").arg(objectName, expectedVisible ? QStringLiteral("visible") : QStringLiteral("absent")));
     if (!result) {
         QTest::qFail(
             qPrintable(QStringLiteral("%1: %2 expected %3").arg(context, objectName, expectedVisible ? QStringLiteral("visible") : QStringLiteral("absent"))), __FILE__, __LINE__);

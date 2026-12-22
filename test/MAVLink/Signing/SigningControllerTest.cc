@@ -584,7 +584,7 @@ void SigningControllerTest::_testWallClockTimerRefreshesAfterEnable()
     const uint64_t stale = MAVLinkSigning::currentSigningTimestampTicks() - kThreeMinutesTicks;
     signing->timestamp = stale;
 
-    QTRY_VERIFY_WITH_TIMEOUT(signing->timestamp > stale, 3000);
+    QTRY_VERIFY_WITH_TIMEOUT(signing->timestamp > stale, TestTimeout::mediumMs());
     QVERIFY(signing->timestamp >= MAVLinkSigning::currentSigningTimestampTicks() - (2ULL * 100'000));
 
     QVERIFY(ctrl.clearSigning());

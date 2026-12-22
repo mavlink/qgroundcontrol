@@ -71,7 +71,7 @@ void FlyViewCameraZoomUITest::_testZoomSliderTracksCameraWithoutEcho()
             QVERIFY_NO_FAILURE(_selectZoomCamera(vehicle, camera));
 
             const QString sliderName = QStringLiteral("photoVideoControl_zoomSlider");
-            QVERIFY2(findVisibleItem(_rootItem, sliderName, TestTimeout::mediumMs()), "Zoom slider never became visible");
+            QVERIFY2(findVisibleItem(_rootItem, sliderName), "Zoom slider never became visible");
             QVERIFY(verifyProperty(sliderName, "value", 1.0, QStringLiteral("initial zoom")));
 
             auto zoomCommandCount = [&mockLink] { return mockLink->receivedMavCommandCount(MAV_CMD_SET_CAMERA_ZOOM, MAV_COMP_ID_CAMERA); };
@@ -118,7 +118,7 @@ void FlyViewCameraZoomUITest::_testPinchOnFullSizeVideoStepsZoom()
 
                         // The video's mouse area handles presses only while the video has the full view
                         const QString pipName = QStringLiteral("flyViewPipView");
-                        QQuickItem* const pipView = findVisibleItem(_rootItem, pipName, TestTimeout::mediumMs());
+                        QQuickItem* const pipView = findVisibleItem(_rootItem, pipName);
                         QVERIFY2(pipView, "PiP view not visible");
                         QVERIFY(_clickItemAt(pipView, 0.5, 0.5, pipName));
                         QQuickItem* const mouseArea = findItem(_rootItem, QStringLiteral("videoViewMouseArea"));

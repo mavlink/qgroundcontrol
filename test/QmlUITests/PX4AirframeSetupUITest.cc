@@ -15,34 +15,34 @@ void PX4AirframeSetupUITest::_navigateToAirframePanel()
 {
     QVERIFY_NO_FAILURE(navigateToConfigureView());
 
-    QQuickItem* airframeBtn = findVisibleItem(_rootItem, QStringLiteral("vehicleConfig_comp_Airframe"), 2000);
+    QQuickItem* airframeBtn = findVisibleItem(_rootItem, QStringLiteral("vehicleConfig_comp_Airframe"));
     QVERIFY2(airframeBtn, "vehicleConfig_comp_Airframe button not found");
 
     // SYS_AUTOSTART was reset to 0 so AirframeComponent::setupComplete is false:
     // the button must show the config-required indicator
-    (void) QTest::qWaitFor([&] { return !airframeBtn->property("setupComplete").toBool(); }, 3000);
+    (void) QTest::qWaitFor([&] { return !airframeBtn->property("setupComplete").toBool(); }, TestTimeout::mediumMs());
     QVERIFY2(!airframeBtn->property("setupComplete").toBool(), "Airframe button does not show config required after SYS_AUTOSTART reset");
 
     QVERIFY_NO_FAILURE(clickSidebarButton(QStringLiteral("vehicleConfig_comp_Airframe")));
 
-    QVERIFY2(QTest::qWaitFor([&] { return airframeBtn->property("checked").toBool(); }, 3000), "Airframe button not selected after clicking it");
+    QVERIFY2(QTest::qWaitFor([&] { return airframeBtn->property("checked").toBool(); }, TestTimeout::mediumMs()), "Airframe button not selected after clicking it");
 
     // SYS_AUTOSTART is 0 (no airframe set) which is a standard metadata value, so
     // the normal airframe-selection page shows rather than the custom config panel
-    QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("airframe_filter"), 3000), "Airframe selection page not found after opening Airframe page");
+    QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("airframe_filter")), "Airframe selection page not found after opening Airframe page");
 
     // No airframe has been selected yet so Apply and Restart must not show
     QVERIFY2(!findVisibleItem(_rootItem, QStringLiteral("airframeSetup_applyButton"), 0), "Apply and Restart button shown before an airframe is selected");
 
     // The standard airframes show first so users don't have to scroll past the
     // exotic frames to find a regular quad
-    QQuickItem* firstTypeBox = findVisibleItem(_rootItem, QStringLiteral("airframeTypeBox_0"), 3000);
+    QQuickItem* firstTypeBox = findVisibleItem(_rootItem, QStringLiteral("airframeTypeBox_0"));
     QVERIFY2(firstTypeBox, "First airframe type box not found");
     QCOMPARE(firstTypeBox->property("airframeTypeName").toString(), QStringLiteral("Quadrotor x"));
 
     // No airframe is configured (SYS_AUTOSTART is 0) so the category filter
     // starts on All
-    QQuickItem* filterBar = findVisibleItem(_rootItem, QStringLiteral("airframe_filter"), 3000);
+    QQuickItem* filterBar = findVisibleItem(_rootItem, QStringLiteral("airframe_filter"));
     QVERIFY2(filterBar, "Airframe category filter not found");
     QCOMPARE(filterBar->property("filterIndex").toInt(), 0);
 
@@ -77,16 +77,16 @@ void PX4AirframeSetupUITest::_verifyAirframePrereq(const QString& compObjectName
     // Components with children must expand on click even when the prerequisite
     // is not met
     if (compBtn->property("expandable").toBool()) {
-        QVERIFY2(QTest::qWaitFor([&] { return compBtn->property("expanded").toBool(); }, 3000),
+        QVERIFY2(QTest::qWaitFor([&] { return compBtn->property("expanded").toBool(); }, TestTimeout::mediumMs()),
                  qPrintable(QStringLiteral("Component tree did not expand after click: %1").arg(compObjectName)));
     }
 
     // Components which auto-select their first section on root click must do so
     // even when the prerequisite is not met
     if (!checkedSectionObjectName.isEmpty()) {
-        QQuickItem* sectionBtn = findVisibleItem(_rootItem, checkedSectionObjectName, 3000);
+        QQuickItem* sectionBtn = findVisibleItem(_rootItem, checkedSectionObjectName);
         QVERIFY2(sectionBtn, qPrintable(QStringLiteral("Section button not found: %1").arg(checkedSectionObjectName)));
-        QVERIFY2(QTest::qWaitFor([&] { return sectionBtn->property("sectionChecked").toBool(); }, 3000),
+        QVERIFY2(QTest::qWaitFor([&] { return sectionBtn->property("sectionChecked").toBool(); }, TestTimeout::mediumMs()),
                  qPrintable(QStringLiteral("First child section not selected after clicking %1: %2").arg(compObjectName, checkedSectionObjectName)));
     }
 }
@@ -114,11 +114,11 @@ void PX4AirframeSetupUITest::_testCurrentAirframeCategorySelected()
 
                         // The MockLink keeps its default SYS_AUTOSTART, a Quadrotor x, so the
                         // page opens on the Copter tab with that frame type selected
-                        QQuickItem* filterBar = findVisibleItem(_rootItem, QStringLiteral("airframe_filter"), 3000);
+                        QQuickItem* filterBar = findVisibleItem(_rootItem, QStringLiteral("airframe_filter"));
                         QVERIFY2(filterBar, "Airframe category filter not found");
                         QCOMPARE(filterBar->property("filterIndex").toInt(), 1);
 
-                        QQuickItem* typeBox = findVisibleItem(_rootItem, QStringLiteral("airframeTypeBox_0"), 3000);
+                        QQuickItem* typeBox = findVisibleItem(_rootItem, QStringLiteral("airframeTypeBox_0"));
                         QVERIFY2(typeBox, "airframeTypeBox_0 not found");
                         QCOMPARE(typeBox->property("airframeTypeName").toString(), QStringLiteral("Quadrotor x"));
                         QVERIFY2(typeBox->property("selected").toBool(), "Current airframe type not selected");
@@ -141,7 +141,7 @@ void PX4AirframeSetupUITest::_testPendingAirframeDiscarded()
                                     return !!findVisibleItem(_rootItem, QStringLiteral("airframeSetup_applyButton"), 0) == shown &&
                                         !!findVisibleItem(_rootItem, QStringLiteral("airframeSetup_discardButton"), 0) == shown;
                                 },
-                                3000);
+                                TestTimeout::mediumMs());
                         };
 
                         QVERIFY2(clickButtonScrolled(QStringLiteral("airframeTypeBox_0"), flickable), "Failed to click first type box");
@@ -214,25 +214,25 @@ void PX4AirframeSetupUITest::_testApplyAirframe()
             QVERIFY_NO_FAILURE(_navigateToAirframePanel());
 
             // Select the Quadrotor x airframe type box
-            QQuickItem* typeBox = findVisibleItem(_rootItem, QStringLiteral("airframeTypeBox_0"), 3000);
+            QQuickItem* typeBox = findVisibleItem(_rootItem, QStringLiteral("airframeTypeBox_0"));
             QVERIFY2(typeBox, "airframeTypeBox_0 not found");
             const QPointF boxCenter = typeBox->mapToScene(QPointF(typeBox->width() / 2, typeBox->height() / 2));
             QTest::mouseClick(_window, Qt::LeftButton, Qt::NoModifier, boxCenter.toPoint());
             QTest::qWait(_pageDelay);
 
             // The clicked airframe type box must now show as selected
-            QVERIFY2(QTest::qWaitFor([&] { return typeBox->property("selected").toBool(); }, 3000), "Quadrotor x type box not selected after clicking it");
+            QVERIFY2(QTest::qWaitFor([&] { return typeBox->property("selected").toBool(); }, TestTimeout::mediumMs()), "Quadrotor x type box not selected after clicking it");
 
             // Choosing an airframe of the selected type shows Apply and Restart. The
             // expected autostart id comes from the option itself so the test doesn't
             // hardcode airframe metadata values.
-            QQuickItem* firstOption = findVisibleItem(_rootItem, QStringLiteral("airframeOption_0"), 3000);
+            QQuickItem* firstOption = findVisibleItem(_rootItem, QStringLiteral("airframeOption_0"));
             QVERIFY2(firstOption, "First airframe option not found for the selected type");
             const int expectedAutostartId = firstOption->property("autostartId").toInt();
             QVERIFY2(expectedAutostartId != 0, "First Quadrotor x airframe has no autostart id");
             QVERIFY2(clickButtonScrolled(QStringLiteral("airframeOption_0"), QStringLiteral("setupPage_flickable")), "Failed to click first airframe option");
 
-            QQuickItem* applyButton = findVisibleItem(_rootItem, QStringLiteral("airframeSetup_applyButton"), 3000);
+            QQuickItem* applyButton = findVisibleItem(_rootItem, QStringLiteral("airframeSetup_applyButton"));
             QVERIFY2(applyButton, "Apply and Restart button not shown after selecting an airframe");
 
             // Apply and confirm the restart dialog. The reboot command, its ack and the
@@ -247,15 +247,16 @@ void PX4AirframeSetupUITest::_testApplyAirframe()
             expectAppMessage(QRegularExpression(QStringLiteral("Vehicle reboot required for changes to take effect")));
 
             QVERIFY2(clickButtonScrolled(QStringLiteral("airframeSetup_applyButton"), QStringLiteral("setupPage_flickable")), "Failed to click Apply and Restart");
-            QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("popupDialog_acceptButton"), 3000), "Apply confirmation dialog not shown");
+            QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("popupDialog_acceptButton")), "Apply confirmation dialog not shown");
             QVERIFY2(clickButton(QStringLiteral("popupDialog_acceptButton")), "Failed to confirm Apply dialog");
 
             // Both params must arrive at the simulated firmware via PARAM_SET
+            QVERIFY2(QTest::qWaitFor([&] { return mockLink && mockLink->paramValue(MAV_COMP_ID_AUTOPILOT1, QStringLiteral("SYS_AUTOSTART")).toInt() == expectedAutostartId; },
+                                     TestTimeout::longMs()),
+                     "SYS_AUTOSTART never reached the expected autostart id on MockLink");
             QVERIFY2(
-                QTest::qWaitFor([&] { return mockLink && mockLink->paramValue(MAV_COMP_ID_AUTOPILOT1, QStringLiteral("SYS_AUTOSTART")).toInt() == expectedAutostartId; }, 10000),
-                "SYS_AUTOSTART never reached the expected autostart id on MockLink");
-            QVERIFY2(QTest::qWaitFor([&] { return mockLink && mockLink->paramValue(MAV_COMP_ID_AUTOPILOT1, QStringLiteral("SYS_AUTOCONFIG")).toInt() == 1; }, 10000),
-                     "SYS_AUTOCONFIG never set to 1 on MockLink");
+                QTest::qWaitFor([&] { return mockLink && mockLink->paramValue(MAV_COMP_ID_AUTOPILOT1, QStringLiteral("SYS_AUTOCONFIG")).toInt() == 1; }, TestTimeout::longMs()),
+                "SYS_AUTOCONFIG never set to 1 on MockLink");
 
             // The controller then reboots the vehicle: MockLink must ack
             // MAV_CMD_PREFLIGHT_REBOOT_SHUTDOWN with MAV_RESULT_ACCEPTED
@@ -267,14 +268,15 @@ void PX4AirframeSetupUITest::_testApplyAirframe()
                 }
                 return false;
             };
-            QVERIFY2(QTest::qWaitFor(rebootAccepted, 10000), "MAV_CMD_PREFLIGHT_REBOOT_SHUTDOWN never accepted by MockLink");
+            QVERIFY2(QTest::qWaitFor(rebootAccepted, TestTimeout::longMs()), "MAV_CMD_PREFLIGHT_REBOOT_SHUTDOWN never accepted by MockLink");
 
             // The restart flow disconnects the link, dropping the active vehicle
-            QVERIFY2(QTest::qWaitFor([&] { return MultiVehicleManager::instance()->activeVehicle() == nullptr; }, 10000), "Vehicle never disconnected after Apply and Restart");
+            QVERIFY2(QTest::qWaitFor([&] { return MultiVehicleManager::instance()->activeVehicle() == nullptr; }, TestTimeout::longMs()),
+                     "Vehicle never disconnected after Apply and Restart");
 
             // By now the SYS_AUTOSTART write has happened, so the reboot-required
             // notice must have been shown — dismiss and verify it.
-            QVERIFY2(acceptDialog(5000), "Vehicle reboot-required notice never shown");
+            QVERIFY2(acceptDialog(), "Vehicle reboot-required notice never shown");
             verifyExpectedLogMessage();
         });
 }

@@ -91,7 +91,16 @@ protected:
 
     /// Finds a visible QQuickItem by objectName in the visual tree, polling with
     /// 50ms intervals up to timeoutMs. Returns nullptr if not found within the timeout.
-    static QQuickItem* findVisibleItem(QQuickItem* root, const QString& objectName, int timeoutMs = 1000);
+    static QQuickItem* findVisibleItem(QQuickItem* root, const QString& objectName, int timeoutMs = TestTimeout::mediumMs());
+
+    /// Whether every Loader that holds \a item has finished. An asynchronous Loader shows its content while bindings
+    /// are still being evaluated and before its onLoaded handler has run.
+    static bool isItemLoaded(const QQuickItem* item);
+
+    /// Wait until \a item can take mouse input: it is loaded, and its scene position has settled (positioners and
+    /// animations may still move an item that has just become visible). clickButton() and clickItemFraction() do this
+    /// themselves; call it before a dragMouse() that starts on an item. Fails the test if the item is destroyed.
+    bool waitForItemReady(QQuickItem* item, const QString& objectName);
 
     /// Click the visible QQuickItem with \a objectName in the current window.
     /// Waits for the item's scene position to settle before clicking and fails
@@ -118,7 +127,7 @@ protected:
     /// objectName \a viewObjectName (e.g. "toolbar_viewPlan", "toolbar_viewClose").
     /// Clicks the Q logo, waits up to \a timeoutMs for the entry to appear, then
     /// clicks it. Returns false (after recording a test failure) if any step fails.
-    bool clickToolSelectDropdownButton(const QString& viewObjectName, int timeoutMs = 2000);
+    bool clickToolSelectDropdownButton(const QString& viewObjectName, int timeoutMs = TestTimeout::mediumMs());
 
     /// Open Settings and click the page button titled \a pageName (e.g. "Maps",
     /// "RTK Corrections"), then wait for that page to show. Returns false (after
@@ -131,7 +140,7 @@ protected:
     /// Wait up to \a timeoutMs for a QGCPopupDialog whose title contains
     /// \a titleSubstring to become visible. Matches against the dialog title
     /// label (objectName "popupDialog_title"). Returns true once found.
-    bool waitForDialog(const QString& titleSubstring, int timeoutMs = 3000);
+    bool waitForDialog(const QString& titleSubstring, int timeoutMs = TestTimeout::mediumMs());
 
     /// Returns true if a QGCPopupDialog whose title contains \a titleSubstring
     /// is currently visible. Does not wait — use to assert a dialog is absent.
@@ -139,14 +148,14 @@ protected:
 
     /// Wait up to \a timeoutMs for the popup dialog accept button to become
     /// visible, then click it. Returns false if the button never appears.
-    bool acceptDialog(int timeoutMs = 3000);
+    bool acceptDialog(int timeoutMs = TestTimeout::mediumMs());
 
     /// Wait up to \a timeoutMs for the popup dialog reject button to become
     /// visible, then click it. Returns false if the button never appears.
-    bool rejectDialog(int timeoutMs = 3000);
+    bool rejectDialog(int timeoutMs = TestTimeout::mediumMs());
 
     /// Verify the enabled state of a visible item found by \a objectName,
-    /// waiting up to 2 seconds for bindings to settle. Returns false (after
+    /// waiting up to TestTimeout::mediumMs() for bindings to settle. Returns false (after
     /// recording a test failure) if the item is missing or the enabled state
     /// does not match. \a context is prepended to failure messages.
     bool verifyEnabled(const QString& objectName, bool expectedEnabled, const QString& context);
@@ -163,13 +172,13 @@ protected:
     bool verifyText(const QString& objectName, const QString& expectedText, const QString& context);
 
     /// Verify an arbitrary property of a visible item found by \a objectName,
-    /// waiting up to 2 seconds for bindings to settle. Fails the test if the
+    /// waiting up to TestTimeout::mediumMs() for bindings to settle. Fails the test if the
     /// item is missing, the property does not exist, or the value never matches.
     bool verifyProperty(const QString& objectName, const char* propertyName, const QVariant& expectedValue, const QString& context);
 
     /// Verify that an item found by \a objectName is present-and-visible
     /// (\a expectedVisible true) or absent/hidden (false), waiting up to
-    /// 2 seconds. Fails the test on mismatch.
+    /// TestTimeout::mediumMs(). Fails the test on mismatch.
     bool verifyVisibility(const QString& objectName, bool expectedVisible, const QString& context);
 
     /// Qt Quick 3D requires an RHI-based scene graph backend. Where the test
@@ -196,9 +205,8 @@ protected:
     /// the flickable cannot be found.
     bool scrollIntoView(QQuickItem* item, const QString& flickableObjectName);
 
-    /// Shared click implementation: waits for the item's mapped scene position to
-    /// settle (positioners/animations may still be moving a freshly-visible item),
-    /// verifies the click point is inside the window, then clicks. Fails the test
+    /// Shared click implementation: waits until the item is ready, verifies the
+    /// click point is inside the window, then clicks. Fails the test
     /// and returns false if the point never lands inside the window.
     bool _clickItemAt(QQuickItem* item, qreal fractionX, qreal fractionY, const QString& objectName);
 
@@ -242,7 +250,7 @@ private:
     /// Shared implementation for the verify* helpers: find the visible item,
     /// guard against the property not existing (an invalid QVariant silently
     /// converts to false/"" which would make false/empty expectations pass
-    /// vacuously), then wait up to 2 seconds for the property to match.
+    /// vacuously), then wait up to TestTimeout::mediumMs() for the property to match.
     /// Exposed publicly as verifyProperty().
     bool _verifyItemProperty(const QString& objectName, const char* propertyName, const QVariant& expectedValue, const QString& context);
 };

@@ -101,7 +101,8 @@ void PlanPanelUITest::_testEmptyPlanStartsOnPlanTab()
     QVERIFY_NO_FAILURE(_startPlanPanel());
 
     QCOMPARE(_currentTab(), QStringLiteral("plan"));
-    QVERIFY2(waitForCondition([&] { return _editingLayer() == kPanelLayerPlan; }, 2000, QStringLiteral("plan layer")), "Empty plan did not start on the plan editing layer");
+    QVERIFY2(waitForCondition([&] { return _editingLayer() == kPanelLayerPlan; }, TestTimeout::mediumMs(), QStringLiteral("plan layer")),
+             "Empty plan did not start on the plan editing layer");
     verifyVisibility(QString::fromLatin1(kTakeoffButton), false, QStringLiteral("tool strip hidden off the Mission tab"));
     for (const QString& tab : {QStringLiteral("plan"), QStringLiteral("mission"), QStringLiteral("fence"), QStringLiteral("rally")}) {
         verifyVisibility(QStringLiteral("planPanel_tabBadge_") + tab, false, QStringLiteral("no warning badge on %1 for an empty plan").arg(tab));
@@ -118,7 +119,7 @@ void PlanPanelUITest::_testEmptyPlanStartsOnPlanTab()
                      MissionController* const controller = _missionController();
                      return controller && controller->homePositionSet();
                  },
-                 2000, QStringLiteral("home position set")),
+                 TestTimeout::mediumMs(), QStringLiteral("home position set")),
              "Map click on the Plan tab did not set home");
     verifyEnabled(QLatin1String(kTemplatesColumn), true, QStringLiteral("templates after home"));
     QVERIFY2(waitForCondition(
@@ -126,7 +127,7 @@ void PlanPanelUITest::_testEmptyPlanStartsOnPlanTab()
                      QQuickItem* const status = findVisibleItem(_rootItem, QLatin1String(kHomeStatus), 0);
                      return status && status->property("text").toString().startsWith(QStringLiteral("Set"));
                  },
-                 2000, QStringLiteral("home status")),
+                 TestTimeout::mediumMs(), QStringLiteral("home status")),
              "Plan tab did not report the home position as set");
 
     // A failed terrain lookup leaves the planned home altitude for the user to enter
@@ -171,7 +172,8 @@ void PlanPanelUITest::_testEmptyPlanStartsOnPlanTab()
 
     // Choosing no template starts manual mission editing
     QVERIFY2(clickButton(QStringLiteral("planCreator_No Template")), "Failed to click No Template");
-    QVERIFY2(waitForCondition([&] { return _currentTab() == QStringLiteral("mission"); }, 2000, QStringLiteral("mission")), "No Template did not open the Mission tab");
+    QVERIFY2(waitForCondition([&] { return _currentTab() == QStringLiteral("mission"); }, TestTimeout::mediumMs(), QStringLiteral("mission")),
+             "No Template did not open the Mission tab");
     QCOMPARE(_editingLayer(), kPanelLayerMission);
 }
 
@@ -226,7 +228,7 @@ void PlanPanelUITest::_testTabSelectionDrivesEditingLayer()
         const QString tab = QLatin1String(state.tab);
         QVERIFY2(_selectTab(tab), qPrintable(QStringLiteral("Failed to select the %1 tab").arg(tab)));
 
-        QVERIFY2(waitForCondition([&] { return _editingLayer() == state.layer; }, 2000, QStringLiteral("editing layer")),
+        QVERIFY2(waitForCondition([&] { return _editingLayer() == state.layer; }, TestTimeout::mediumMs(), QStringLiteral("editing layer")),
                  qPrintable(QStringLiteral("%1 tab: expected editing layer %2 but found %3").arg(tab).arg(state.layer).arg(_editingLayer())));
         verifyProperty(tabObjectName(tab), "current", true, tab);
         verifyVisibility(pageObjectName(tab), true, tab);
@@ -295,7 +297,8 @@ void PlanPanelUITest::_testDefaultAltitudeChipOpensPlanTab()
 
     QVERIFY_NO_FAILURE(_setHomeAndOpenMission());
     QVERIFY2(clickButton(QStringLiteral("planPanel_defaultAltitudeChip")), "Failed to click the default altitude chip");
-    QVERIFY2(waitForCondition([&] { return _currentTab() == QStringLiteral("plan"); }, 2000, QStringLiteral("chip to plan")), "Default altitude chip did not open the Plan tab");
+    QVERIFY2(waitForCondition([&] { return _currentTab() == QStringLiteral("plan"); }, TestTimeout::mediumMs(), QStringLiteral("chip to plan")),
+             "Default altitude chip did not open the Plan tab");
 }
 
 void PlanPanelUITest::_testMissionListFollowsItemsAndSelection()
@@ -310,31 +313,33 @@ void PlanPanelUITest::_testMissionListFollowsItemsAndSelection()
 
     // Settings item, takeoff and two waypoints each get a row
     for (int seq = 0; seq < 4; seq++) {
-        QVERIFY2(findVisibleItem(_rootItem, rowObjectName(seq), 2000), qPrintable(QStringLiteral("Row %1 missing from the mission list").arg(seq)));
+        QVERIFY2(findVisibleItem(_rootItem, rowObjectName(seq)), qPrintable(QStringLiteral("Row %1 missing from the mission list").arg(seq)));
     }
     QVERIFY_NO_FAILURE();
 
     // The newest item is current; its inspector title follows it
-    QVERIFY2(waitForCondition([&] { return controller->currentPlanViewSeqNum() == 3; }, 2000, QStringLiteral("newest item current")),
+    QVERIFY2(waitForCondition([&] { return controller->currentPlanViewSeqNum() == 3; }, TestTimeout::mediumMs(), QStringLiteral("newest item current")),
              qPrintable(QStringLiteral("Newest item is not current (current is %1)").arg(controller->currentPlanViewSeqNum())));
     verifyProperty(rowObjectName(3), "_current", true, QStringLiteral("newest row current"));
     QVERIFY_NO_FAILURE(verifyText(QString::fromLatin1(kInspectorTitle), controller->currentPlanViewItem()->commandName(), QStringLiteral("inspector title")));
 
     QVERIFY2(clickButton(rowObjectName(1)), "Failed to click row 1");
-    QVERIFY2(waitForCondition([&] { return controller->currentPlanViewSeqNum() == 1; }, 2000, QStringLiteral("row selects item")), "Clicking a row did not select its item");
+    QVERIFY2(waitForCondition([&] { return controller->currentPlanViewSeqNum() == 1; }, TestTimeout::mediumMs(), QStringLiteral("row selects item")),
+             "Clicking a row did not select its item");
     verifyProperty(rowObjectName(1), "_current", true, QStringLiteral("clicked row current"));
     verifyProperty(rowObjectName(3), "_current", false, QStringLiteral("old row no longer current"));
     QVERIFY_NO_FAILURE(verifyText(QString::fromLatin1(kInspectorTitle), controller->currentPlanViewItem()->commandName(), QStringLiteral("inspector title after click")));
 
     // The mission settings item cannot be deleted
     QVERIFY2(clickButton(rowObjectName(0)), "Failed to click row 0");
-    QVERIFY2(
-        waitForCondition([&] { return controller->currentPlanViewSeqNum() == 0; }, 2000, QStringLiteral("settings row selected")), "Clicking the settings row did not select it");
+    QVERIFY2(waitForCondition([&] { return controller->currentPlanViewSeqNum() == 0; }, TestTimeout::mediumMs(), QStringLiteral("settings row selected")),
+             "Clicking the settings row did not select it");
     verifyVisibility(QLatin1String(kInspectorDelete), false, QStringLiteral("delete hidden for the settings item"));
     QVERIFY_NO_FAILURE(verifyVisibility(QLatin1String(kInspectorMenu), false, QStringLiteral("menu hidden for the settings item")));
 
     QVERIFY2(clickButton(rowObjectName(3)), "Failed to click row 3");
-    QVERIFY2(waitForCondition([&] { return controller->currentPlanViewSeqNum() == 3; }, 2000, QStringLiteral("row 3 selected")), "Clicking row 3 did not select it");
+    QVERIFY2(
+        waitForCondition([&] { return controller->currentPlanViewSeqNum() == 3; }, TestTimeout::mediumMs(), QStringLiteral("row 3 selected")), "Clicking row 3 did not select it");
 
     // An invalid field in the editor blocks deleting the item until it is corrected
     QQuickItem* editorField = nullptr;
@@ -343,7 +348,7 @@ void PlanPanelUITest::_testMissionListFollowsItemsAndSelection()
                      editorField = findFactTextField(findVisibleItem(_rootItem, QStringLiteral("planPanel_inspectorEditor"), 0));
                      return editorField != nullptr;
                  },
-                 2000, QStringLiteral("editor field")),
+                 TestTimeout::mediumMs(), QStringLiteral("editor field")),
              "The item editor shows no Fact text field");
     const QVariant validValue = editorField->property("fact").value<QObject*>()->property("valueString");
     QVERIFY2(enterInvalidValue(editorField), "Non-numeric value was accepted");
@@ -356,8 +361,10 @@ void PlanPanelUITest::_testMissionListFollowsItemsAndSelection()
     QVERIFY(restoreValidValue(editorField, validValue));
 
     QVERIFY2(clickButton(QLatin1String(kInspectorDelete)), "Failed to click the inspector delete button");
-    QVERIFY2(waitForCondition([&] { return controller->visualItems()->count() == 3; }, 2000, QStringLiteral("item deleted")), "Inspector delete did not remove the item");
-    QVERIFY2(waitForCondition([&] { return !findVisibleItem(_rootItem, rowObjectName(3), 0); }, 2000, QStringLiteral("row removed")), "Deleted item still has a row");
+    QVERIFY2(waitForCondition([&] { return controller->visualItems()->count() == 3; }, TestTimeout::mediumMs(), QStringLiteral("item deleted")),
+             "Inspector delete did not remove the item");
+    QVERIFY2(
+        waitForCondition([&] { return !findVisibleItem(_rootItem, rowObjectName(3), 0); }, TestTimeout::mediumMs(), QStringLiteral("row removed")), "Deleted item still has a row");
 }
 
 void PlanPanelUITest::_testItemsAddedOnPlanTabSwitchToMission()
@@ -367,17 +374,17 @@ void PlanPanelUITest::_testItemsAddedOnPlanTabSwitchToMission()
     QVERIFY_NO_FAILURE(_clickMap(0.4, 0.5));
     MissionController* const controller = _missionController();
     QVERIFY(controller);
-    QVERIFY2(waitForCondition([&] { return controller->homePositionSet(); }, 2000, QStringLiteral("home set")), "Home was not set");
+    QVERIFY2(waitForCondition([&] { return controller->homePositionSet(); }, TestTimeout::mediumMs(), QStringLiteral("home set")), "Home was not set");
     QCOMPARE(_currentTab(), QStringLiteral("plan"));
 
     controller->insertSimpleMissionItem(QGeoCoordinate(47.3979, 8.5459), controller->visualItems()->count(), true /* makeCurrentItem */);
-    QVERIFY2(waitForCondition([&] { return _currentTab() == QStringLiteral("mission"); }, 2000, QStringLiteral("switch to mission")),
+    QVERIFY2(waitForCondition([&] { return _currentTab() == QStringLiteral("mission"); }, TestTimeout::mediumMs(), QStringLiteral("switch to mission")),
              "Adding an item while on the Plan tab did not open the Mission tab");
 
     // Items added while already on another tab leave the tab alone
     QVERIFY2(_selectTab(QStringLiteral("fence")), "Failed to open the Fence tab");
     controller->insertSimpleMissionItem(QGeoCoordinate(47.3981, 8.5461), controller->visualItems()->count(), true /* makeCurrentItem */);
-    QVERIFY2(waitForCondition([&] { return controller->visualItems()->count() == 3; }, 2000, QStringLiteral("second item")), "Second item was not inserted");
+    QVERIFY2(waitForCondition([&] { return controller->visualItems()->count() == 3; }, TestTimeout::mediumMs(), QStringLiteral("second item")), "Second item was not inserted");
     QCOMPARE(_currentTab(), QStringLiteral("fence"));
 
     // Clearing the plan returns to the Plan tab, even when rally points are cleared after the mission
@@ -388,7 +395,8 @@ void PlanPanelUITest::_testItemsAddedOnPlanTabSwitchToMission()
     masterController->rallyPointController()->addPoint(QGeoCoordinate(47.3983, 8.5463));
     QVERIFY(masterController->rallyPointController()->containsItems());
     masterController->removeAll();
-    QVERIFY2(waitForCondition([&] { return _currentTab() == QStringLiteral("plan"); }, 2000, QStringLiteral("cleared plan")), "Clearing the plan did not return to the Plan tab");
+    QVERIFY2(waitForCondition([&] { return _currentTab() == QStringLiteral("plan"); }, TestTimeout::mediumMs(), QStringLiteral("cleared plan")),
+             "Clearing the plan did not return to the Plan tab");
 }
 
 void PlanPanelUITest::_testIncompleteItemsAreFlagged()
@@ -409,14 +417,14 @@ void PlanPanelUITest::_testIncompleteItemsAreFlagged()
     QVERIFY2(complexItem->readyForSaveState() != VisualMissionItem::ReadyForSave, "Pattern item without an area should be incomplete");
 
     const int sequenceNumber = complexItem->sequenceNumber();
-    QVERIFY2(findVisibleItem(_rootItem, rowObjectName(sequenceNumber), 2000), "Row for the pattern item missing");
+    QVERIFY2(findVisibleItem(_rootItem, rowObjectName(sequenceNumber)), "Row for the pattern item missing");
     verifyProperty(QStringLiteral("planPanel_missionRowIndex_") + QString::number(sequenceNumber), "text", QStringLiteral("?"), QStringLiteral("incomplete row marker"));
     QVERIFY2(waitForCondition(
                  [&] {
                      QQuickItem* const summary = findVisibleItem(_rootItem, QStringLiteral("planPanel_missionSummary"), 0);
                      return summary && summary->property("text").toString().contains(QStringLiteral("1"));
                  },
-                 2000, QStringLiteral("summary counts incomplete")),
+                 TestTimeout::mediumMs(), QStringLiteral("summary counts incomplete")),
              "Mission summary does not report the incomplete item");
     QVERIFY_NO_FAILURE(verifyVisibility(QStringLiteral("planPanel_tabBadge_mission"), true, QStringLiteral("mission tab warning badge")));
 
@@ -452,7 +460,8 @@ void PlanPanelUITest::_testDrillInShowsListOrInspector()
     QQuickItem* const listInspector = findVisibleItem(_rootItem, QLatin1String(kListInspector));
     QVERIFY(listInspector);
     listInspector->setProperty("layoutModeOverride", QStringLiteral("drillIn"));
-    QVERIFY2(waitForCondition([&] { return _layoutMode() == QStringLiteral("drillIn"); }, 2000, QStringLiteral("drill-in layout")), "Layout override did not apply");
+    QVERIFY2(
+        waitForCondition([&] { return _layoutMode() == QStringLiteral("drillIn"); }, TestTimeout::mediumMs(), QStringLiteral("drill-in layout")), "Layout override did not apply");
 
     // Drill-in starts on the list even though an item is current
     verifyVisibility(QLatin1String(kMissionList), true, QStringLiteral("drill-in list"));
@@ -467,13 +476,15 @@ void PlanPanelUITest::_testDrillInShowsListOrInspector()
 
     // Stepping moves the selection without returning to the list
     QVERIFY2(clickButton(QLatin1String(kInspectorNext)), "Failed to click Next");
-    QVERIFY2(waitForCondition([&] { return controller->currentPlanViewSeqNum() == 3; }, 2000, QStringLiteral("next item")), "Next did not select the following item");
+    QVERIFY2(
+        waitForCondition([&] { return controller->currentPlanViewSeqNum() == 3; }, TestTimeout::mediumMs(), QStringLiteral("next item")), "Next did not select the following item");
     verifyEnabled(QLatin1String(kInspectorNext), false, QStringLiteral("next disabled on the last item"));
     verifyEnabled(QLatin1String(kInspectorPrevious), true, QStringLiteral("previous enabled"));
     QVERIFY_NO_FAILURE(verifyVisibility(QLatin1String(kMissionList), false, QStringLiteral("list stays hidden while stepping")));
 
     QVERIFY2(clickButton(QLatin1String(kInspectorPrevious)), "Failed to click Previous");
-    QVERIFY2(waitForCondition([&] { return controller->currentPlanViewSeqNum() == 2; }, 2000, QStringLiteral("previous item")), "Previous did not select the preceding item");
+    QVERIFY2(waitForCondition([&] { return controller->currentPlanViewSeqNum() == 2; }, TestTimeout::mediumMs(), QStringLiteral("previous item")),
+             "Previous did not select the preceding item");
 
     QVERIFY2(clickButton(QLatin1String(kInspectorBack)), "Failed to click Back");
     verifyVisibility(QLatin1String(kMissionList), true, QStringLiteral("list after back"));
@@ -497,13 +508,13 @@ void PlanPanelUITest::_testMapItemSelectionOpensClosedPanel()
     // The mission stats panel shares the bottom edge of the map with the toggle and must leave it clickable
     QCOMPARE(_currentTab(), QStringLiteral("mission"));
     QVERIFY2(clickButton(QStringLiteral("planView_rightPanelToggle")), "Failed to click the panel toggle");
-    QVERIFY2(waitForCondition([&] { return !panelOnScreen(); }, 2000, QStringLiteral("panel closed")), "The toggle did not close the panel");
+    QVERIFY2(waitForCondition([&] { return !panelOnScreen(); }, TestTimeout::mediumMs(), QStringLiteral("panel closed")), "The toggle did not close the panel");
 
     QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
     QVERIFY(map);
     QVERIFY(QMetaObject::invokeMethod(map, "itemSelected", Q_ARG(int, 2)));
     QCOMPARE(controller->currentPlanViewSeqNum(), 2);
-    QVERIFY2(waitForCondition(panelOnScreen, 2000, QStringLiteral("panel reopened")), "Selecting a mission item on the map did not reopen the closed panel");
+    QVERIFY2(waitForCondition(panelOnScreen, TestTimeout::mediumMs(), QStringLiteral("panel reopened")), "Selecting a mission item on the map did not reopen the closed panel");
     verifyVisibility(QLatin1String(kInspectorLoader), true, QStringLiteral("inspector of the selected item"));
 }
 
@@ -519,14 +530,15 @@ void PlanPanelUITest::_testPanelHeightSelectsLayout()
     QCOMPARE(_tabStyle(), QStringLiteral("text"));
 
     _window->resize(originalSize.width(), qRound(originalSize.height() * 0.2));
-    QVERIFY2(waitForCondition([&] { return _layoutMode() == QStringLiteral("drillIn"); }, 3000, QStringLiteral("short window drill-in")),
+    QVERIFY2(waitForCondition([&] { return _layoutMode() == QStringLiteral("drillIn"); }, TestTimeout::mediumMs(), QStringLiteral("short window drill-in")),
              qPrintable(QStringLiteral("A %1x%2 window kept the split layout").arg(_window->width()).arg(_window->height())));
-    QVERIFY2(waitForCondition([&] { return _tabStyle() == QStringLiteral("icon"); }, 3000, QStringLiteral("short window icon tabs")), "A short window kept the text tabs");
+    QVERIFY2(waitForCondition([&] { return _tabStyle() == QStringLiteral("icon"); }, TestTimeout::mediumMs(), QStringLiteral("short window icon tabs")),
+             "A short window kept the text tabs");
 
     _window->resize(originalSize);
-    QVERIFY2(waitForCondition([&] { return _layoutMode() == QStringLiteral("split"); }, 3000, QStringLiteral("restored window split")),
+    QVERIFY2(waitForCondition([&] { return _layoutMode() == QStringLiteral("split"); }, TestTimeout::mediumMs(), QStringLiteral("restored window split")),
              "Restoring the window height did not restore the split layout");
-    QVERIFY2(waitForCondition([&] { return _tabStyle() == QStringLiteral("text"); }, 3000, QStringLiteral("restored window text tabs")),
+    QVERIFY2(waitForCondition([&] { return _tabStyle() == QStringLiteral("text"); }, TestTimeout::mediumMs(), QStringLiteral("restored window text tabs")),
              "Restoring the window height did not restore the text tabs");
 }
 
@@ -541,7 +553,7 @@ void PlanPanelUITest::_testDividerResizesListAndInspector()
     QCOMPARE(_layoutMode(), QStringLiteral("split"));
 
     const auto dividerCenter = [&]() {
-        QQuickItem* const divider = findVisibleItem(_rootItem, QStringLiteral("planPanel_listInspectorDivider"), 2000);
+        QQuickItem* const divider = findVisibleItem(_rootItem, QStringLiteral("planPanel_listInspectorDivider"));
         return divider ? divider->mapToScene(QPointF(divider->width() / 2, divider->height() / 2)).toPoint() : QPoint(-1, -1);
     };
     const auto drag = [&](int deltaY) {
@@ -558,28 +570,28 @@ void PlanPanelUITest::_testDividerResizesListAndInspector()
     QVERIFY2(listInspector->property("userListHeight").toReal() < 0, "List height should start automatic");
 
     drag(30);
-    QVERIFY2(waitForCondition([&] { return qAbs(listHeight() - (initialHeight + 30)) < 2; }, 2000, QStringLiteral("drag down")),
+    QVERIFY2(waitForCondition([&] { return qAbs(listHeight() - (initialHeight + 30)) < 2; }, TestTimeout::mediumMs(), QStringLiteral("drag down")),
              qPrintable(QStringLiteral("Dragging down 30 moved the list from %1 to %2").arg(initialHeight).arg(listHeight())));
     QVERIFY2(listInspector->property("userListHeight").toReal() >= 0, "Dragging did not set a user list height");
 
     drag(-15);
-    QVERIFY2(waitForCondition([&] { return qAbs(listHeight() - (initialHeight + 15)) < 2; }, 2000, QStringLiteral("drag up")),
+    QVERIFY2(waitForCondition([&] { return qAbs(listHeight() - (initialHeight + 15)) < 2; }, TestTimeout::mediumMs(), QStringLiteral("drag up")),
              qPrintable(QStringLiteral("Dragging up 15 left the list at %1").arg(listHeight())));
 
     // Neither side can be dragged below its minimum height
     const qreal minList = listInspector->property("_minListHeight").toReal();
     const qreal maxList = listInspector->height() - listInspector->property("_dividerHeight").toReal() - listInspector->property("_minInspectorHeight").toReal();
     drag(5 - dividerCenter().y());
-    QVERIFY2(waitForCondition([&] { return qAbs(listHeight() - minList) < 2; }, 2000, QStringLiteral("minimum list height")),
+    QVERIFY2(waitForCondition([&] { return qAbs(listHeight() - minList) < 2; }, TestTimeout::mediumMs(), QStringLiteral("minimum list height")),
              qPrintable(QStringLiteral("Dragging to the top left the list at %1, minimum is %2").arg(listHeight()).arg(minList)));
     drag(_window->height() - 5 - dividerCenter().y());
-    QVERIFY2(waitForCondition([&] { return qAbs(listHeight() - maxList) < 2; }, 2000, QStringLiteral("minimum inspector height")),
+    QVERIFY2(waitForCondition([&] { return qAbs(listHeight() - maxList) < 2; }, TestTimeout::mediumMs(), QStringLiteral("minimum inspector height")),
              qPrintable(QStringLiteral("Dragging to the bottom left the list at %1, maximum is %2").arg(listHeight()).arg(maxList)));
 
     // Double click returns to the height of the list content
     const QPoint center = dividerCenter();
     QTest::mouseDClick(_window, Qt::LeftButton, Qt::NoModifier, center);
-    QVERIFY2(waitForCondition([&] { return qAbs(listHeight() - initialHeight) < 2; }, 2000, QStringLiteral("reset")),
+    QVERIFY2(waitForCondition([&] { return qAbs(listHeight() - initialHeight) < 2; }, TestTimeout::mediumMs(), QStringLiteral("reset")),
              qPrintable(QStringLiteral("Double click left the list at %1, expected %2").arg(listHeight()).arg(initialHeight)));
 }
 
@@ -600,14 +612,14 @@ void PlanPanelUITest::_testItemMenuActsOnInspectedItem()
     QVERIFY2(item->coordinate().distanceTo(previousCoordinate) > 1.0, "The inspected item must start away from the previous item");
 
     QVERIFY2(clickButton(QLatin1String(kInspectorMenu)), "Failed to click the inspector menu button");
-    QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("missionItemMenu_editPosition"), 2000), "Item menu did not open");
+    QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("missionItemMenu_editPosition")), "Item menu did not open");
     verifyEnabled(QStringLiteral("missionItemMenu_editPosition"), true, QStringLiteral("edit position"));
     // Offline there is no vehicle position to move to
     verifyEnabled(QStringLiteral("missionItemMenu_moveToVehicle"), false, QStringLiteral("move to vehicle"));
     QVERIFY_NO_FAILURE(verifyEnabled(QStringLiteral("missionItemMenu_moveToPrevious"), true, QStringLiteral("move to previous")));
 
     QVERIFY2(clickButton(QStringLiteral("missionItemMenu_moveToPrevious")), "Failed to click Move to previous");
-    QVERIFY2(waitForCondition([&] { return item->coordinate().distanceTo(previousCoordinate) < 1.0; }, 2000, QStringLiteral("item moved")),
+    QVERIFY2(waitForCondition([&] { return item->coordinate().distanceTo(previousCoordinate) < 1.0; }, TestTimeout::mediumMs(), QStringLiteral("item moved")),
              "Move to previous did not move the inspected item");
 }
 
@@ -635,7 +647,7 @@ void PlanPanelUITest::_testVehicleClassComboChangesToolStrip()
 
     QVERIFY_NO_FAILURE(_startPlanPanel());
 
-    QQuickItem* const combo = findVisibleItem(_rootItem, QStringLiteral("planPanel_vehicleTypeCombo"), 2000);
+    QQuickItem* const combo = findVisibleItem(_rootItem, QStringLiteral("planPanel_vehicleTypeCombo"));
     QVERIFY2(combo, "Vehicle type combo not shown for an empty offline plan");
     int chosenIndex = -1;
     const QVariantList enumValues = vehicleClass->enumValues();
@@ -646,7 +658,7 @@ void PlanPanelUITest::_testVehicleClassComboChangesToolStrip()
     }
     QVERIFY2(chosenIndex >= 0, "Chosen vehicle class is not offered by the combo");
     QVERIFY(QMetaObject::invokeMethod(combo, "activated", Q_ARG(int, chosenIndex)));
-    QVERIFY2(waitForCondition([&] { return vehicleClass->rawValue().toInt() == chosenClass; }, 2000, QStringLiteral("vehicle class")),
+    QVERIFY2(waitForCondition([&] { return vehicleClass->rawValue().toInt() == chosenClass; }, TestTimeout::mediumMs(), QStringLiteral("vehicle class")),
              "Choosing a vehicle type did not change the offline vehicle class");
 
     QVERIFY_NO_FAILURE(_setHomeAndOpenMission());
@@ -696,29 +708,33 @@ void PlanPanelUITest::_testComplexItemEditorFitsInspector()
     QVERIFY_NO_FAILURE(_clickMap(0.4, 0.5));
     MissionController* const controller = _missionController();
     QVERIFY(controller);
-    QVERIFY2(waitForCondition([&] { return controller->homePositionSet(); }, 2000, QStringLiteral("home set")), "Home was not set");
+    QVERIFY2(waitForCondition([&] { return controller->homePositionSet(); }, TestTimeout::mediumMs(), QStringLiteral("home set")), "Home was not set");
 
     // The Survey template inserts settings, takeoff, the survey and land
     QVERIFY2(clickButton(QStringLiteral("planCreator_Survey")), "Failed to click the Survey template");
-    QVERIFY2(waitForCondition([&] { return controller->visualItems()->count() == 4; }, 3000, QStringLiteral("survey template")), "Survey template did not create the plan");
-    QVERIFY2(waitForCondition([&] { return _currentTab() == QStringLiteral("mission"); }, 2000, QStringLiteral("mission tab")), "Survey template did not open the Mission tab");
+    QVERIFY2(waitForCondition([&] { return controller->visualItems()->count() == 4; }, TestTimeout::mediumMs(), QStringLiteral("survey template")),
+             "Survey template did not create the plan");
+    QVERIFY2(waitForCondition([&] { return _currentTab() == QStringLiteral("mission"); }, TestTimeout::mediumMs(), QStringLiteral("mission tab")),
+             "Survey template did not open the Mission tab");
     VisualMissionItem* const survey = controller->visualItems()->value<VisualMissionItem*>(2);
     QVERIFY(survey);
     QVERIFY(survey->isSurveyItem());
     const int surveySeq = survey->sequenceNumber();
     QVERIFY2(clickButton(rowObjectName(surveySeq)), "Failed to click the survey row");
-    QVERIFY2(waitForCondition([&] { return controller->currentPlanViewItem() == survey; }, 2000, QStringLiteral("survey selected")), "Clicking the survey row did not select it");
+    QVERIFY2(waitForCondition([&] { return controller->currentPlanViewItem() == survey; }, TestTimeout::mediumMs(), QStringLiteral("survey selected")),
+             "Clicking the survey row did not select it");
 
     verifyText(QString::fromLatin1(kInspectorTitle), survey->commandName(), QStringLiteral("survey inspector title"));
-    QQuickItem* const editorLoader = findVisibleItem(_rootItem, QStringLiteral("planPanel_inspectorEditor"), 2000);
-    QQuickItem* const flickable = findVisibleItem(_rootItem, QStringLiteral("planPanel_inspectorFlickable"), 2000);
+    QQuickItem* const editorLoader = findVisibleItem(_rootItem, QStringLiteral("planPanel_inspectorEditor"));
+    QQuickItem* const flickable = findVisibleItem(_rootItem, QStringLiteral("planPanel_inspectorFlickable"));
     QVERIFY(editorLoader);
     QVERIFY(flickable);
-    QVERIFY2(waitForCondition([&] { return editorLoader->property("item").value<QQuickItem*>() != nullptr; }, 2000, QStringLiteral("survey editor loaded")),
+    QVERIFY2(waitForCondition([&] { return editorLoader->property("item").value<QQuickItem*>() != nullptr; }, TestTimeout::mediumMs(), QStringLiteral("survey editor loaded")),
              "Survey editor did not load in the inspector");
     QQuickItem* const editor = editorLoader->property("item").value<QQuickItem*>();
-    QVERIFY2(waitForCondition([&] { return editor->width() > 0 && editor->width() <= flickable->width(); }, 2000, QStringLiteral("survey editor fits inspector")),
-             qPrintable(QStringLiteral("Survey editor is %1 wide in a %2 wide inspector").arg(editor->width()).arg(flickable->width())));
+    QVERIFY2(
+        waitForCondition([&] { return editor->width() > 0 && editor->width() <= flickable->width(); }, TestTimeout::mediumMs(), QStringLiteral("survey editor fits inspector")),
+        qPrintable(QStringLiteral("Survey editor is %1 wide in a %2 wide inspector").arg(editor->width()).arg(flickable->width())));
     QVERIFY2(flickable->property("contentHeight").toReal() > 0, "Survey editor has no content height");
 }
 
@@ -735,20 +751,21 @@ void PlanPanelUITest::_testOpenedPlanShowsMissionTab()
     QVERIFY(masterController->saveToFile(planFile));
 
     masterController->removeAll();
-    QVERIFY2(waitForCondition([&] { return _currentTab() == QStringLiteral("plan"); }, 2000, QStringLiteral("cleared plan")), "Clearing the plan did not return to the Plan tab");
+    QVERIFY2(waitForCondition([&] { return _currentTab() == QStringLiteral("plan"); }, TestTimeout::mediumMs(), QStringLiteral("cleared plan")),
+             "Clearing the plan did not return to the Plan tab");
     MissionController* const controller = _missionController();
     QVERIFY(controller);
     QCOMPARE(controller->visualItems()->count(), 1);
 
     QGCFileDialogController::setTestNextFileForAccept(planFile);
     QVERIFY2(clickButton(QStringLiteral("planToolbar_openButton")), "Failed to click Open");
-    QVERIFY2(
-        waitForCondition([] { return !QGCFileDialogController::testHookArmed(); }, 5000, QStringLiteral("file dialog shim consumed")), "Open: file dialog shim was not consumed");
-    QVERIFY2(waitForCondition([&] { return controller->visualItems()->count() == 3; }, 3000, QStringLiteral("plan loaded")), "Open did not load the saved plan");
-    QVERIFY2(waitForCondition([&] { return _currentTab() == QStringLiteral("mission"); }, 2000, QStringLiteral("mission tab")),
+    QVERIFY2(waitForCondition([] { return !QGCFileDialogController::testHookArmed(); }, TestTimeout::mediumMs(), QStringLiteral("file dialog shim consumed")),
+             "Open: file dialog shim was not consumed");
+    QVERIFY2(waitForCondition([&] { return controller->visualItems()->count() == 3; }, TestTimeout::mediumMs(), QStringLiteral("plan loaded")), "Open did not load the saved plan");
+    QVERIFY2(waitForCondition([&] { return _currentTab() == QStringLiteral("mission"); }, TestTimeout::mediumMs(), QStringLiteral("mission tab")),
              "Opening a plan with items did not show the Mission tab");
     const int lastSeq = controller->visualItems()->value<VisualMissionItem*>(controller->visualItems()->count() - 1)->sequenceNumber();
-    QVERIFY2(findVisibleItem(_rootItem, rowObjectName(lastSeq), 2000), "Loaded plan has no row for its last item");
+    QVERIFY2(findVisibleItem(_rootItem, rowObjectName(lastSeq)), "Loaded plan has no row for its last item");
 }
 
 void PlanPanelUITest::_testOpenedPlanFitsTheFreeMapArea()
@@ -760,7 +777,7 @@ void PlanPanelUITest::_testOpenedPlanFitsTheFreeMapArea()
     QVERIFY2(clickButton(QLatin1String(kWaypointButton)), "Failed to arm the Waypoint tool");
     _clickMap(0.4, 0.2);
     QVERIFY_NO_FAILURE(_clickMap(0.42, 0.7));
-    QVERIFY2(waitForCondition([&] { return _missionController() && _missionController()->visualItems()->count() == 4; }, 3000, QStringLiteral("mission built")),
+    QVERIFY2(waitForCondition([&] { return _missionController() && _missionController()->visualItems()->count() == 4; }, TestTimeout::mediumMs(), QStringLiteral("mission built")),
              "Mission items were not inserted");
     PlanMasterController* const masterController = _planMasterController();
     QVERIFY(masterController);
@@ -772,7 +789,8 @@ void PlanPanelUITest::_testOpenedPlanFitsTheFreeMapArea()
     // Opened from the Plan tab, where the map has no mission status over its bottom edge: it comes with the Mission
     // tab the opened plan switches to
     masterController->removeAll();
-    QVERIFY2(waitForCondition([&] { return _currentTab() == QStringLiteral("plan"); }, 2000, QStringLiteral("cleared plan")), "Clearing the plan did not return to the Plan tab");
+    QVERIFY2(waitForCondition([&] { return _currentTab() == QStringLiteral("plan"); }, TestTimeout::mediumMs(), QStringLiteral("cleared plan")),
+             "Clearing the plan did not return to the Plan tab");
     QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
     QVERIFY(map);
     const double planTabViewportHeight = map->property("centerViewport").toRectF().height();
@@ -781,8 +799,9 @@ void PlanPanelUITest::_testOpenedPlanFitsTheFreeMapArea()
     QVERIFY2(clickButton(QStringLiteral("planToolbar_openButton")), "Failed to click Open");
     MissionController* const controller = _missionController();
     QVERIFY(controller);
-    QVERIFY2(waitForCondition([&] { return controller->visualItems()->count() == 4; }, 5000, QStringLiteral("plan loaded")), "Open did not load the saved plan");
-    QVERIFY2(waitForCondition([&] { return map->property("centerViewport").toRectF().height() < planTabViewportHeight - 10; }, 3000, QStringLiteral("mission status shown")),
+    QVERIFY2(waitForCondition([&] { return controller->visualItems()->count() == 4; }, TestTimeout::mediumMs(), QStringLiteral("plan loaded")), "Open did not load the saved plan");
+    QVERIFY2(waitForCondition(
+                 [&] { return map->property("centerViewport").toRectF().height() < planTabViewportHeight - 10; }, TestTimeout::mediumMs(), QStringLiteral("mission status shown")),
              "The mission status did not take its part of the map");
 
     // Every item is in the part of the map that the tools leave free
@@ -807,7 +826,7 @@ void PlanPanelUITest::_testOpenedPlanFitsTheFreeMapArea()
         }
         return true;
     };
-    QVERIFY2(waitForCondition(itemsInFreeArea, 3000, QStringLiteral("plan fit to the free map area")), qPrintable(outside));
+    QVERIFY2(waitForCondition(itemsInFreeArea, TestTimeout::mediumMs(), QStringLiteral("plan fit to the free map area")), qPrintable(outside));
 }
 
 void PlanPanelUITest::_testConnectedVehicleFixesVehicleChoiceAndEnablesVehicleActions()
@@ -837,14 +856,15 @@ void PlanPanelUITest::_testConnectedVehicleFixesVehicleChoiceAndEnablesVehicleAc
             QVERIFY(controller);
             VisualMissionItem* const item = controller->currentPlanViewItem();
             QVERIFY(item);
-            QVERIFY2(waitForCondition([&] { return vehicle->coordinate().isValid(); }, 5000, QStringLiteral("vehicle position")), "MockLink vehicle never reported a position");
+            QVERIFY2(waitForCondition([&] { return vehicle->coordinate().isValid(); }, TestTimeout::mediumMs(), QStringLiteral("vehicle position")),
+                     "MockLink vehicle never reported a position");
             QVERIFY2(item->coordinate().distanceTo(vehicle->coordinate()) > 1.0, "Item must start away from the vehicle");
 
             QVERIFY2(clickButton(QLatin1String(kInspectorMenu)), "Failed to click the inspector menu button");
-            QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("missionItemMenu_moveToVehicle"), 2000), "Item menu did not open");
+            QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("missionItemMenu_moveToVehicle")), "Item menu did not open");
             QVERIFY_NO_FAILURE(verifyEnabled(QStringLiteral("missionItemMenu_moveToVehicle"), true, QStringLiteral("move to vehicle")));
             QVERIFY2(clickButton(QStringLiteral("missionItemMenu_moveToVehicle")), "Failed to click Move to vehicle");
-            QVERIFY2(waitForCondition([&] { return item->coordinate().distanceTo(vehicle->coordinate()) < 1.0; }, 2000, QStringLiteral("item moved")),
+            QVERIFY2(waitForCondition([&] { return item->coordinate().distanceTo(vehicle->coordinate()) < 1.0; }, TestTimeout::mediumMs(), QStringLiteral("item moved")),
                      "Move to vehicle did not move the inspected item");
         });
 }
@@ -873,14 +893,14 @@ void PlanPanelUITest::_testVehicleConnectionKeepsPlanUntilDownload()
 
     const auto openDownload = [this] { return clickButton(QStringLiteral("planToolbar_hamburgerButton")) && clickButton(QStringLiteral("planToolbar_downloadButton")); };
     QVERIFY(openDownload());
-    QVERIFY(waitForDialog(QStringLiteral("Download"), TestTimeout::mediumMs()));
+    QVERIFY(waitForDialog(QStringLiteral("Download")));
     QVERIFY(rejectDialog());
     QCOMPARE(mission->visualItems()->count(), originalCount);
     QCOMPARE(mission->visualItems()->value<VisualMissionItem*>(originalCount - 1)->coordinate(), originalWaypoint);
     QVERIFY(plan->dirtyForSave());
 
     QVERIFY(openDownload());
-    QVERIFY(waitForDialog(QStringLiteral("Download"), TestTimeout::mediumMs()));
+    QVERIFY(waitForDialog(QStringLiteral("Download")));
     QVERIFY(acceptDialog());
     QTRY_VERIFY_WITH_TIMEOUT(!plan->syncInProgress() && !plan->dirtyForSave(), TestTimeout::longMs());
     QCOMPARE(mission->visualItems()->count(), 4);

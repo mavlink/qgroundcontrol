@@ -41,7 +41,6 @@ UT_REGISTER_TEST(PlanComplexItemUITest, TestLabel::Integration, TestLabel::Missi
 namespace {
 
 using PlanPanelUI::findGeoMapItems;
-using PlanPanelUI::geoMapVisualsLoaded;
 using PlanPanelUI::itemWindowCenter;
 using PlanPanelUI::kWaypointButton;
 using PlanPanelUI::setSquareArea;
@@ -88,7 +87,7 @@ void PlanComplexItemUITest::_addGeoMapComplexItem(const QString& itemName, Visua
     QVERIFY2(waitForCondition(
                  [&] {
                      const auto visuals = findGeoMapItems(map, visualsObjectName);
-                     return !visuals.isEmpty() && geoMapVisualsLoaded(visuals.first());
+                     return !visuals.isEmpty() && isItemLoaded(visuals.first());
                  },
                  TestTimeout::mediumMs(), QStringLiteral("item visuals")),
              qPrintable(QStringLiteral("The %1 has no visuals on the GeoMap").arg(itemName)));
@@ -130,15 +129,17 @@ void PlanComplexItemUITest::_testGeoMapItemPolygonIsEditedOnlyWhileCurrent()
 
     // A new item has no polygon: the polygon tools are what gives it one
     QCOMPARE(polygon->count(), 0);
-    QVERIFY2(findVisibleItem(_rootItem, QLatin1String(kPolygonToolbar), 2000), "The current item has no polygon tools");
+    QVERIFY2(findVisibleItem(_rootItem, QLatin1String(kPolygonToolbar)), "The current item has no polygon tools");
 
     setSquareArea(polygon, map->property("center").value<QGeoCoordinate>(), 200);
-    QVERIFY2(waitForCondition([&] { return vertexHandles() == 4; }, 2000, QStringLiteral("vertex handles")), "The polygon of the current item has no vertex handles");
+    QVERIFY2(
+        waitForCondition([&] { return vertexHandles() == 4; }, TestTimeout::mediumMs(), QStringLiteral("vertex handles")), "The polygon of the current item has no vertex handles");
 
     // Another item is edited
     controller->setCurrentPlanViewSeqNum(item->sequenceNumber() - 1, true /* force */);
     QVERIFY(!item->isCurrentItem());
-    QVERIFY2(waitForCondition([&] { return vertexHandles() == 0; }, 2000, QStringLiteral("vertex handles hidden")), "The polygon of an item that is not current can be edited");
+    QVERIFY2(waitForCondition([&] { return vertexHandles() == 0; }, TestTimeout::mediumMs(), QStringLiteral("vertex handles hidden")),
+             "The polygon of an item that is not current can be edited");
     QVERIFY_NO_FAILURE(verifyVisibility(QLatin1String(kPolygonToolbar), false, QStringLiteral("polygon tools of an item not current")));
 
     // Its entry marker selects the item, as a waypoint marker does
@@ -149,15 +150,18 @@ void PlanComplexItemUITest::_testGeoMapItemPolygonIsEditedOnlyWhileCurrent()
                      entryMarker = visibleGeoMapMissionLabel(map, item->sequenceNumber());
                      return entryMarker != nullptr;
                  },
-                 3000, QStringLiteral("entry marker")),
+                 TestTimeout::mediumMs(), QStringLiteral("entry marker")),
              "The item has no entry marker");
     QTest::mouseClick(_window, Qt::LeftButton, Qt::NoModifier, itemWindowCenter(entryMarker));
-    QVERIFY2(waitForCondition([&] { return item->isCurrentItem(); }, 2000, QStringLiteral("item selected")), "Clicking the entry marker did not select the item");
-    QVERIFY2(waitForCondition([&] { return vertexHandles() == 4; }, 2000, QStringLiteral("vertex handles again")), "The polygon of the item selected again has no vertex handles");
+    QVERIFY2(
+        waitForCondition([&] { return item->isCurrentItem(); }, TestTimeout::mediumMs(), QStringLiteral("item selected")), "Clicking the entry marker did not select the item");
+    QVERIFY2(waitForCondition([&] { return vertexHandles() == 4; }, TestTimeout::mediumMs(), QStringLiteral("vertex handles again")),
+             "The polygon of the item selected again has no vertex handles");
 
     // Off the Mission tab no mission item is edited
     QVERIFY2(_selectTab(QStringLiteral("fence")), "Failed to open the Fence tab");
-    QVERIFY2(waitForCondition([&] { return vertexHandles() == 0; }, 2000, QStringLiteral("vertex handles hidden")), "The polygon can be edited outside the mission layer");
+    QVERIFY2(waitForCondition([&] { return vertexHandles() == 0; }, TestTimeout::mediumMs(), QStringLiteral("vertex handles hidden")),
+             "The polygon can be edited outside the mission layer");
     verifyVisibility(QLatin1String(kPolygonToolbar), false, QStringLiteral("polygon tools off the Mission tab"));
 }
 
@@ -187,22 +191,24 @@ void PlanComplexItemUITest::_testGeoMapSurveyShowsAllTransectsOnlyWhileCurrent()
     survey->turnAroundDistance()->setRawValue(10);
     setSquareArea(survey->surveyAreaPolygon(), map->property("center").value<QGeoCoordinate>(), 400);
     // Four transects, each with its turnarounds: enough for every direction arrow
-    QVERIFY2(
-        waitForCondition([&] { return survey->visualTransectPoints().count() >= 4 * 4; }, 3000, QStringLiteral("transects built")), "The survey area did not get enough transects");
+    QVERIFY2(waitForCondition([&] { return survey->visualTransectPoints().count() >= 4 * 4; }, TestTimeout::mediumMs(), QStringLiteral("transects built")),
+             "The survey area did not get enough transects");
     const int pointCount = survey->visualTransectPoints().count();
-    QVERIFY2(waitForCondition([&] { return drawnPoints() == pointCount; }, 3000, QStringLiteral("all transects")),
+    QVERIFY2(waitForCondition([&] { return drawnPoints() == pointCount; }, TestTimeout::mediumMs(), QStringLiteral("all transects")),
              qPrintable(QStringLiteral("%1 of the %2 transect points of the current survey are drawn").arg(drawnPoints()).arg(pointCount)));
-    QVERIFY2(waitForCondition([&] { return arrows() == 4; }, 2000, QStringLiteral("direction arrows")), "The transects of the current survey have no direction arrows");
+    QVERIFY2(waitForCondition([&] { return arrows() == 4; }, TestTimeout::mediumMs(), QStringLiteral("direction arrows")),
+             "The transects of the current survey have no direction arrows");
 
     // A survey that is not current only shows how it is entered and left
     controller->setCurrentPlanViewSeqNum(survey->sequenceNumber() - 1, true /* force */);
-    QVERIFY2(waitForCondition([&] { return drawnPoints() == 4; }, 3000, QStringLiteral("entry and exit transects")),
+    QVERIFY2(waitForCondition([&] { return drawnPoints() == 4; }, TestTimeout::mediumMs(), QStringLiteral("entry and exit transects")),
              qPrintable(QStringLiteral("%1 transect points of a survey that is not current are drawn").arg(drawnPoints())));
     QCOMPARE(arrows(), 0);
 
     // Without turnarounds the mission path already enters and leaves at the area
     survey->turnAroundDistance()->setRawValue(0);
-    QVERIFY2(waitForCondition([&] { return drawnPoints() == 0; }, 3000, QStringLiteral("no transects")), "A survey without turnarounds that is not current draws transects");
+    QVERIFY2(waitForCondition([&] { return drawnPoints() == 0; }, TestTimeout::mediumMs(), QStringLiteral("no transects")),
+             "A survey without turnarounds that is not current draws transects");
 }
 
 void PlanComplexItemUITest::_testGeoMapSurveyTransectsFollowTheTerrainTheVehicleDoes()
@@ -222,14 +228,15 @@ void PlanComplexItemUITest::_testGeoMapSurveyTransectsFollowTheTerrainTheVehicle
     QVERIFY2(transects, "The survey visuals draw no transects");
 
     setSquareArea(survey->surveyAreaPolygon(), map->property("center").value<QGeoCoordinate>(), 1000);
-    QVERIFY2(waitForCondition([&] { return survey->visualTransectPoints().count() >= 4; }, 3000, QStringLiteral("transects built")), "The survey area did not get transects");
+    QVERIFY2(waitForCondition([&] { return survey->visualTransectPoints().count() >= 4; }, TestTimeout::mediumMs(), QStringLiteral("transects built")),
+             "The survey area did not get transects");
     const int pointCount = survey->visualTransectPoints().count();
-    QVERIFY2(waitForCondition([&] { return transects->coordinates().count() == pointCount; }, 3000, QStringLiteral("level transects")),
+    QVERIFY2(waitForCondition([&] { return transects->coordinates().count() == pointCount; }, TestTimeout::mediumMs(), QStringLiteral("level transects")),
              "A level survey is not drawn straight through its transect points");
 
     // The vehicle follows the terrain between the ends of a transect, which is all the plan has
     survey->cameraCalc()->setDistanceMode(QGroundControlQmlGlobal::AltitudeFrameTerrain);
-    QVERIFY2(waitForCondition([&] { return transects->coordinates().count() > (pointCount * 4); }, 3000, QStringLiteral("transects over the terrain")),
+    QVERIFY2(waitForCondition([&] { return transects->coordinates().count() > (pointCount * 4); }, TestTimeout::mediumMs(), QStringLiteral("transects over the terrain")),
              "A terrain frame survey is drawn straight between its transect points");
     const double distanceToSurface = survey->cameraCalc()->distanceToSurface()->rawValue().toDouble();
     // Highest above lowest drawn point, or -1 when a point is not at the survey's height over the terrain under it
@@ -248,7 +255,7 @@ void PlanComplexItemUITest::_testGeoMapSurveyTransectsFollowTheTerrainTheVehicle
         return highest - lowest;
     };
     // The terrain data arrives after the survey is drawn
-    QVERIFY2(waitForCondition([&] { return climb() > 5.0; }, 5000, QStringLiteral("transects over the hills")),
+    QVERIFY2(waitForCondition([&] { return climb() > 5.0; }, TestTimeout::mediumMs(), QStringLiteral("transects over the hills")),
              qPrintable(QStringLiteral("The transects climb %1 m over the hills (-1: not at the survey's height)").arg(climb())));
 
     // A direction arrow is on a leg of the line as it is drawn over the hills, not on the straight line between the
@@ -274,12 +281,12 @@ void PlanComplexItemUITest::_testGeoMapSurveyTransectsFollowTheTerrainTheVehicle
         }
         return arrows;
     };
-    QVERIFY2(waitForCondition([&] { return arrowsOnDrawnLegs() > 0; }, 3000, QStringLiteral("arrows on the transects")),
+    QVERIFY2(waitForCondition([&] { return arrowsOnDrawnLegs() > 0; }, TestTimeout::mediumMs(), QStringLiteral("arrows on the transects")),
              qPrintable(QStringLiteral("%1 direction arrows are on the drawn transects (-1: one is off them)").arg(arrowsOnDrawnLegs())));
 
     // The mission path arrives at the survey in the air where its first transect starts, not at the survey's height
     // above the terrain taken as an altitude
-    QQuickItem* const missionPath = findVisibleItem(_rootItem, QStringLiteral("geoMapMissionPath"), 3000);
+    QQuickItem* const missionPath = findVisibleItem(_rootItem, QStringLiteral("geoMapMissionPath"));
     QVERIFY(missionPath);
     const QGeoCoordinate entry = survey->entryCoordinate();
     const auto entryHeightAboveTerrain = [&] {
@@ -293,7 +300,7 @@ void PlanComplexItemUITest::_testGeoMapSurveyTransectsFollowTheTerrainTheVehicle
         return qQNaN();
     };
     QCOMPARE_GT(surface->terrainDataHeightAt(entry), distanceToSurface);
-    QVERIFY2(waitForCondition([&] { return qAbs(entryHeightAboveTerrain() - distanceToSurface) < 0.01; }, 3000, QStringLiteral("path to the survey entry")),
+    QVERIFY2(waitForCondition([&] { return qAbs(entryHeightAboveTerrain() - distanceToSurface) < 0.01; }, TestTimeout::mediumMs(), QStringLiteral("path to the survey entry")),
              qPrintable(QStringLiteral("The mission path reaches the survey %1 m above the terrain").arg(entryHeightAboveTerrain())));
 }
 
@@ -305,9 +312,10 @@ void PlanComplexItemUITest::_testGeoMapMissionPathIsNotDrawnAcrossAComplexItem()
     QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
     QVERIFY(map);
     setSquareArea(survey->surveyAreaPolygon(), map->property("center").value<QGeoCoordinate>(), 400);
-    QVERIFY2(waitForCondition([&] { return survey->visualTransectPoints().count() >= 4; }, 3000, QStringLiteral("transects built")), "The survey area did not get transects");
+    QVERIFY2(waitForCondition([&] { return survey->visualTransectPoints().count() >= 4; }, TestTimeout::mediumMs(), QStringLiteral("transects built")),
+             "The survey area did not get transects");
 
-    QQuickItem* const missionPath = findVisibleItem(_rootItem, QStringLiteral("geoMapMissionPath"), 3000);
+    QQuickItem* const missionPath = findVisibleItem(_rootItem, QStringLiteral("geoMapMissionPath"));
     QVERIFY(missionPath);
     auto* const geometry = qobject_cast<FlightPathGeometry*>(missionPath->property("_geometry").value<QObject*>());
     QVERIFY(geometry);
@@ -337,7 +345,7 @@ void PlanComplexItemUITest::_testGeoMapMissionPathIsNotDrawnAcrossAComplexItem()
                      const int points = pointsDrawnAroundTheBreak();
                      return (points > 0) && (geometry->pointCount() == points);
                  },
-                 3000, QStringLiteral("path broken at the survey")),
+                 TestTimeout::mediumMs(), QStringLiteral("path broken at the survey")),
              "The mission path is drawn from the entry of the survey to its exit");
 }
 
@@ -382,11 +390,11 @@ void PlanComplexItemUITest::_testGeoMapTraceClicksOnlyAddVerticesOfTheTracedShap
     }
 
     QVERIFY2(clickButton(traceButton), "Failed to click Trace");
-    QVERIFY2(waitForCondition(tracing, 2000, QStringLiteral("tracing")), "Trace did not start tracing the shape");
+    QVERIFY2(waitForCondition(tracing, TestTimeout::mediumMs(), QStringLiteral("tracing")), "Trace did not start tracing the shape");
     const QList<QPointF> fractions = {QPointF(0.45, 0.45), QPointF(0.55, 0.45), QPointF(0.5, 0.55)};
     for (int i = 0; i < fractions.count(); i++) {
         _clickMap(fractions[i].x(), fractions[i].y());
-        QVERIFY2(waitForCondition([&] { return vertexCount() == i + 1; }, 2000, QStringLiteral("traced")), "A map click did not add a vertex to the shape");
+        QVERIFY2(waitForCondition([&] { return vertexCount() == i + 1; }, TestTimeout::mediumMs(), QStringLiteral("traced")), "A map click did not add a vertex to the shape");
     }
     QCOMPARE(controller->visualItems()->count(), itemCount);
     QVERIFY2(item->isCurrentItem(), "Tracing moved the selection off the item");
@@ -400,32 +408,32 @@ void PlanComplexItemUITest::_testGeoMapTraceClicksOnlyAddVerticesOfTheTracedShap
                      marker = visibleGeoMapMissionLabel(map, item->sequenceNumber());
                      return marker != nullptr;
                  },
-                 3000, QStringLiteral("item marker")),
+                 TestTimeout::mediumMs(), QStringLiteral("item marker")),
              "The traced item has no marker");
     QTest::mouseClick(_window, Qt::LeftButton, Qt::NoModifier, itemWindowCenter(marker));
-    QVERIFY2(waitForCondition([&] { return vertexCount() == fractions.count() + 1; }, 2000, QStringLiteral("traced on marker")),
+    QVERIFY2(waitForCondition([&] { return vertexCount() == fractions.count() + 1; }, TestTimeout::mediumMs(), QStringLiteral("traced on marker")),
              "A click on a marker of the item did not add a vertex to the shape");
     // Nor the home marker, or the split button of the leg that now arrives at the item
     QQuickItem* const homeMarker = findVisibleItem(_rootItem, QStringLiteral("planView_homeMarker"));
     QVERIFY(homeMarker);
     const int tracedCount = fractions.count() + 2;
     QTest::mouseClick(_window, Qt::LeftButton, Qt::NoModifier, itemWindowCenter(homeMarker));
-    QVERIFY2(
-        waitForCondition([&] { return vertexCount() == tracedCount; }, 2000, QStringLiteral("traced on home")), "A click on the home marker did not add a vertex to the shape");
+    QVERIFY2(waitForCondition([&] { return vertexCount() == tracedCount; }, TestTimeout::mediumMs(), QStringLiteral("traced on home")),
+             "A click on the home marker did not add a vertex to the shape");
     const QString splitIndicatorName = QStringLiteral("geoMapMissionSplitIndicator");
     QCOMPARE(visibleGeoMapItemCount(map, splitIndicatorName), 0);
     QCOMPARE(controller->visualItems()->count(), itemCount);
     QVERIFY2(item->isCurrentItem(), "Tracing over the markers moved the selection off the item");
 
     QVERIFY2(clickButton(traceButton), "Failed to click Done Tracing");
-    QVERIFY2(waitForCondition([&] { return !tracing(); }, 2000, QStringLiteral("tracing done")), "Done Tracing did not end tracing");
+    QVERIFY2(waitForCondition([&] { return !tracing(); }, TestTimeout::mediumMs(), QStringLiteral("tracing done")), "Done Tracing did not end tracing");
     QCOMPARE(vertexCount(), tracedCount);
-    QVERIFY2(waitForCondition([&] { return visibleGeoMapItemCount(map, splitIndicatorName) == 1; }, 3000, QStringLiteral("split indicator")),
+    QVERIFY2(waitForCondition([&] { return visibleGeoMapItemCount(map, splitIndicatorName) == 1; }, TestTimeout::mediumMs(), QStringLiteral("split indicator")),
              "The leg to the traced item has no split button once the trace is done");
 
     // The Waypoint tool takes the map clicks again
     _clickMap(0.6, 0.65);
-    QVERIFY2(waitForCondition([&] { return controller->visualItems()->count() == itemCount + 1; }, 2000, QStringLiteral("waypoint added")),
+    QVERIFY2(waitForCondition([&] { return controller->visualItems()->count() == itemCount + 1; }, TestTimeout::mediumMs(), QStringLiteral("waypoint added")),
              "A map click after tracing did not add a waypoint");
     QCOMPARE(vertexCount(), tracedCount);
 }
@@ -452,33 +460,36 @@ void PlanComplexItemUITest::_testGeoMapCorridorCenterlineIsEditedOnlyWhileCurren
     // A new corridor has no centerline: the polyline tools are what gives it one, and the area polygon that follows
     // the centerline brings no polygon tools of its own
     QCOMPARE(centerline->count(), 0);
-    QVERIFY2(findVisibleItem(_rootItem, QLatin1String(kPolylineToolbar), 2000), "The current corridor has no polyline tools");
+    QVERIFY2(findVisibleItem(_rootItem, QLatin1String(kPolylineToolbar)), "The current corridor has no polyline tools");
     QVERIFY_NO_FAILURE(verifyVisibility(QLatin1String(kPolygonToolbar), false, QStringLiteral("polygon tools of a corridor")));
 
     const QGeoCoordinate center = map->property("center").value<QGeoCoordinate>();
     centerline->appendVertices({center.atDistanceAndAzimuth(100, 180), center.atDistanceAndAzimuth(100, 0)});
-    QVERIFY2(waitForCondition([&] { return vertexHandles() == 2; }, 2000, QStringLiteral("vertex handles")), "The centerline of the current corridor has no vertex handles");
-    QVERIFY2(waitForCondition([&] { return corridor->corridorBoundaries().count() > 0; }, 2000, QStringLiteral("boundaries")), "The centerline got no corridor boundaries");
+    QVERIFY2(waitForCondition([&] { return vertexHandles() == 2; }, TestTimeout::mediumMs(), QStringLiteral("vertex handles")),
+             "The centerline of the current corridor has no vertex handles");
+    QVERIFY2(waitForCondition([&] { return corridor->corridorBoundaries().count() > 0; }, TestTimeout::mediumMs(), QStringLiteral("boundaries")),
+             "The centerline got no corridor boundaries");
 
     // The split handle halfway along the only segment inserts a vertex there
     const auto splitHandles = [&] { return findGeoMapItems(map, QStringLiteral("geoMapPolylineSplitHandle")); };
-    QVERIFY2(waitForCondition([&] { return splitHandles().count() == 1; }, 2000, QStringLiteral("split handle")),
+    QVERIFY2(waitForCondition([&] { return splitHandles().count() == 1; }, TestTimeout::mediumMs(), QStringLiteral("split handle")),
              qPrintable(QStringLiteral("%1 split handles for 1 segment").arg(splitHandles().count())));
     QQuickItem* const handle = splitHandles().first();
     const QGeoCoordinate midpoint = handle->property("coordinate").value<QGeoCoordinate>();
     QTest::mouseClick(_window, Qt::LeftButton, Qt::NoModifier, handle->mapToScene(handle->property("anchorPoint").toPointF()).toPoint());
-    QVERIFY2(waitForCondition([&] { return centerline->count() == 3; }, 2000, QStringLiteral("vertex inserted")), "Clicking the split handle did not insert a vertex");
+    QVERIFY2(waitForCondition([&] { return centerline->count() == 3; }, TestTimeout::mediumMs(), QStringLiteral("vertex inserted")),
+             "Clicking the split handle did not insert a vertex");
     QVERIFY2(centerline->vertexCoordinate(1).distanceTo(midpoint) < 1.0, "The vertex was not inserted at the split handle");
 
     // Another item is edited
     controller->setCurrentPlanViewSeqNum(corridor->sequenceNumber() - 1, true /* force */);
     QVERIFY(!corridor->isCurrentItem());
-    QVERIFY2(
-        waitForCondition([&] { return vertexHandles() == 0; }, 2000, QStringLiteral("vertex handles hidden")), "The centerline of a corridor that is not current can be edited");
+    QVERIFY2(waitForCondition([&] { return vertexHandles() == 0; }, TestTimeout::mediumMs(), QStringLiteral("vertex handles hidden")),
+             "The centerline of a corridor that is not current can be edited");
     QVERIFY_NO_FAILURE(verifyVisibility(QLatin1String(kPolylineToolbar), false, QStringLiteral("polyline tools of a corridor not current")));
 
     controller->setCurrentPlanViewSeqNum(corridor->sequenceNumber(), true /* force */);
-    QVERIFY2(waitForCondition([&] { return vertexHandles() == 3; }, 2000, QStringLiteral("vertex handles again")),
+    QVERIFY2(waitForCondition([&] { return vertexHandles() == 3; }, TestTimeout::mediumMs(), QStringLiteral("vertex handles again")),
              "The centerline of the corridor selected again has no vertex handles");
 }
 
@@ -516,7 +527,7 @@ void PlanComplexItemUITest::_testGeoMapCorridorAreaIsDrawnAroundItsHoles()
         centerline.append(centerline.first());
     }
     corridor->corridorPolyline()->appendVertices(centerline);
-    QVERIFY2(waitForCondition([&] { return corridor->corridorBoundaries().count() == holeCount + 1; }, 3000, QStringLiteral("corridor boundaries")),
+    QVERIFY2(waitForCondition([&] { return corridor->corridorBoundaries().count() == holeCount + 1; }, TestTimeout::mediumMs(), QStringLiteral("corridor boundaries")),
              qPrintable(QStringLiteral("The corridor has %1 boundaries").arg(corridor->corridorBoundaries().count())));
 
     if (!areaFromBoundaries) {
@@ -534,7 +545,7 @@ void PlanComplexItemUITest::_testGeoMapCorridorAreaIsDrawnAroundItsHoles()
                      area = areas.isEmpty() ? nullptr : areas.first();
                      return area && area->isVisible() && (area->property("coordinates").toList().count() == corridor->corridorBoundaries().first().toList().count());
                  },
-                 3000, QStringLiteral("corridor area")),
+                 TestTimeout::mediumMs(), QStringLiteral("corridor area")),
              "The corridor area is not drawn from its outer boundary");
     QCOMPARE(area->property("holes").toList().count(), holeCount);
 
@@ -550,8 +561,9 @@ void PlanComplexItemUITest::_testGeoMapCorridorAreaIsDrawnAroundItsHoles()
         }
         return nullptr;
     };
-    QVERIFY2(waitForCondition([&] { return areaGeometry() && (areaGeometry()->holes().count() == holeCount); }, 3000, QStringLiteral("holes of the draped area")),
-             "The holes of the corridor area did not reach its draped geometry");
+    QVERIFY2(
+        waitForCondition([&] { return areaGeometry() && (areaGeometry()->holes().count() == holeCount); }, TestTimeout::mediumMs(), QStringLiteral("holes of the draped area")),
+        "The holes of the corridor area did not reach its draped geometry");
     const QVariantList holes = areaGeometry()->holes();
     for (const QVariant& hole : holes) {
         QCOMPARE_GT(hole.toList().count(), 3);
@@ -576,13 +588,14 @@ void PlanComplexItemUITest::_testGeoMapCorridorPolylineToolsReshapeTheCenterline
     QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
     QVERIFY(map);
     QGCMapPolyline* const centerline = corridor->corridorPolyline();
-    QVERIFY2(findVisibleItem(_rootItem, QLatin1String(kPolylineToolbar), 2000), "No polyline tools toolbar");
+    QVERIFY2(findVisibleItem(_rootItem, QLatin1String(kPolylineToolbar)), "No polyline tools toolbar");
 
     if (tool == QStringLiteral("basic")) {
         // Basic is what gives a new corridor its centerline: a line in the part of the map that is in view
         QCOMPARE(centerline->count(), 0);
         QVERIFY2(clickButton(QStringLiteral("geoMapPolylineBasic")), "Failed to click Basic");
-        QVERIFY2(waitForCondition([&] { return centerline->count() == 2; }, 2000, QStringLiteral("new centerline")), "Basic did not start over with a line of two vertices");
+        QVERIFY2(waitForCondition([&] { return centerline->count() == 2; }, TestTimeout::mediumMs(), QStringLiteral("new centerline")),
+                 "Basic did not start over with a line of two vertices");
         QCOMPARE_GT(centerline->vertexCoordinate(0).distanceTo(centerline->vertexCoordinate(1)), 10.0);
         const QRectF viewport = map->property("centerViewport").toRectF();
         for (int i = 0; i < centerline->count(); i++) {
@@ -591,7 +604,8 @@ void PlanComplexItemUITest::_testGeoMapCorridorPolylineToolsReshapeTheCenterline
                 map, "fromCoordinate", Q_RETURN_ARG(QVariant, point), Q_ARG(QVariant, QVariant::fromValue(centerline->vertexCoordinate(i))), Q_ARG(QVariant, false));
             QVERIFY2(viewport.contains(point.toPointF()), qPrintable(QStringLiteral("Vertex %1 of the new centerline is out of view").arg(i)));
         }
-        QVERIFY2(waitForCondition([&] { return !corridor->visualTransectPoints().isEmpty(); }, 3000, QStringLiteral("transects built")), "The new centerline got no transects");
+        QVERIFY2(waitForCondition([&] { return !corridor->visualTransectPoints().isEmpty(); }, TestTimeout::mediumMs(), QStringLiteral("transects built")),
+                 "The new centerline got no transects");
         return;
     }
 
@@ -601,7 +615,8 @@ void PlanComplexItemUITest::_testGeoMapCorridorPolylineToolsReshapeTheCenterline
     QCOMPARE(visuals.count(), 1);
     auto* const transects = visuals.first()->findChild<GeoMapProjectedPath*>(QStringLiteral("geoMapTransects"));
     QVERIFY2(transects, "The corridor visuals draw no transects");
-    QVERIFY2(waitForCondition([&] { return !transects->coordinates().isEmpty(); }, 3000, QStringLiteral("transects")), "The transects of the current corridor are not drawn");
+    QVERIFY2(waitForCondition([&] { return !transects->coordinates().isEmpty(); }, TestTimeout::mediumMs(), QStringLiteral("transects")),
+             "The transects of the current corridor are not drawn");
     // Looked up each time: nothing here keeps a handle alive across a change to the centerline
     const auto firstVertexHandle = [&]() -> QQuickItem* {
         for (QQuickItem* const item : findGeoMapItems(map, QLatin1String(kPolylineVertexHandle))) {
@@ -611,7 +626,8 @@ void PlanComplexItemUITest::_testGeoMapCorridorPolylineToolsReshapeTheCenterline
         }
         return nullptr;
     };
-    QVERIFY2(waitForCondition([&] { return firstVertexHandle() != nullptr; }, 2000, QStringLiteral("vertex handle")), "The first vertex of the centerline has no handle");
+    QVERIFY2(waitForCondition([&] { return firstVertexHandle() != nullptr; }, TestTimeout::mediumMs(), QStringLiteral("vertex handle")),
+             "The first vertex of the centerline has no handle");
     const auto segmentLengths = [&] { return visibleGeoMapItemCount(map, QStringLiteral("geoMapPolylineSegmentLength")); };
     const QGeoCoordinate original = centerline->vertexCoordinate(0);
 
@@ -624,22 +640,24 @@ void PlanComplexItemUITest::_testGeoMapCorridorPolylineToolsReshapeTheCenterline
     }
     // The corridor is only rebuilt when the drag ends: until then the length of the segments shows instead of the
     // transects of the centerline as it was
-    QVERIFY2(waitForCondition([&] { return centerline->vertexDrag() && segmentLengths() == 1; }, 2000, QStringLiteral("segment length while dragging")),
+    QVERIFY2(waitForCondition([&] { return centerline->vertexDrag() && segmentLengths() == 1; }, TestTimeout::mediumMs(), QStringLiteral("segment length while dragging")),
              qPrintable(QStringLiteral("%1 segment lengths show while dragging").arg(segmentLengths())));
-    QVERIFY2(waitForCondition([&] { return transects->coordinates().isEmpty(); }, 2000, QStringLiteral("transects hidden")),
+    QVERIFY2(waitForCondition([&] { return transects->coordinates().isEmpty(); }, TestTimeout::mediumMs(), QStringLiteral("transects hidden")),
              "The transects of the centerline as it was show during the drag");
     QTest::mouseRelease(_window, Qt::LeftButton, Qt::NoModifier, start + delta);
 
-    QVERIFY2(waitForCondition([&] { return !centerline->vertexDrag() && segmentLengths() == 0; }, 2000, QStringLiteral("drag ended")), "The centerline was left in its drag state");
+    QVERIFY2(waitForCondition([&] { return !centerline->vertexDrag() && segmentLengths() == 0; }, TestTimeout::mediumMs(), QStringLiteral("drag ended")),
+             "The centerline was left in its drag state");
     QCOMPARE_GT(centerline->vertexCoordinate(0).distanceTo(original), 5.0);
     QVERIFY2(waitForCondition(
                  [&] {
                      const QQuickItem* const handle = firstVertexHandle();
                      return handle && ((itemWindowCenter(handle) - (start + delta)).manhattanLength() <= 4);
                  },
-                 2000, QStringLiteral("handle dragged")),
+                 TestTimeout::mediumMs(), QStringLiteral("handle dragged")),
              "The dragged vertex did not end up under the cursor");
-    QVERIFY2(waitForCondition([&] { return !transects->coordinates().isEmpty(); }, 3000, QStringLiteral("transects rebuilt")), "The transects were not drawn again after the drag");
+    QVERIFY2(waitForCondition([&] { return !transects->coordinates().isEmpty(); }, TestTimeout::mediumMs(), QStringLiteral("transects rebuilt")),
+             "The transects were not drawn again after the drag");
 }
 
 void PlanComplexItemUITest::_addGeoMapStructureScan(StructureScanComplexItem*& structureScan)
@@ -655,7 +673,8 @@ void PlanComplexItemUITest::_setSquareStructurePolygon(StructureScanComplexItem*
     QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
     QVERIFY(map);
     setSquareArea(structureScan->structurePolygon(), map->property("center").value<QGeoCoordinate>(), 200);
-    QVERIFY2(waitForCondition([&] { return structureScan->flightPolygon()->count() >= 4; }, 2000, QStringLiteral("flight polygon")), "The structure polygon got no flight polygon");
+    QVERIFY2(waitForCondition([&] { return structureScan->flightPolygon()->count() >= 4; }, TestTimeout::mediumMs(), QStringLiteral("flight polygon")),
+             "The structure polygon got no flight polygon");
 }
 
 void PlanComplexItemUITest::_testGeoMapStructureScanIsDrawnAtTheAltitudesFlown_data()
@@ -717,7 +736,7 @@ void PlanComplexItemUITest::_testGeoMapStructureScanIsDrawnAtTheAltitudesFlown()
                      marker = visibleGeoMapMissionLabel(map, structureScan->sequenceNumber());
                      return marker != nullptr;
                  },
-                 3000, QStringLiteral("marker")),
+                 TestTimeout::mediumMs(), QStringLiteral("marker")),
              "The structure scan has no marker");
     const auto homeAltitude = [&] { return marker->property("coordinate").value<QGeoCoordinate>().altitude() - structureScan->entranceAlt()->rawValue().toDouble(); };
 
@@ -741,7 +760,7 @@ void PlanComplexItemUITest::_testGeoMapStructureScanIsDrawnAtTheAltitudesFlown()
         }
         return points;
     };
-    QVERIFY2(waitForCondition([&] { return drawnAltitudes().count() == flownAltitudes.count(); }, 3000, QStringLiteral("layers drawn")),
+    QVERIFY2(waitForCondition([&] { return drawnAltitudes().count() == flownAltitudes.count(); }, TestTimeout::mediumMs(), QStringLiteral("layers drawn")),
              qPrintable(QStringLiteral("Lines are drawn at %1 altitudes for the entrance and %2 layers").arg(drawnAltitudes().count()).arg(layers)));
     const QMap<int, int> drawn = drawnAltitudes();
     const int ringPoints = structureScan->flightPolygon()->count() + 1;
@@ -755,7 +774,7 @@ void PlanComplexItemUITest::_testGeoMapStructureScanIsDrawnAtTheAltitudesFlown()
     // PR 15546 review: the lines are in the scene like the mission path, where the terrain hides what is behind it
     const auto* const geometry = qobject_cast<FlightPathGeometry*>(flightPath->property("_geometry").value<QObject*>());
     QVERIFY2(geometry, "The flight path is not drawn in the scene");
-    QVERIFY2(waitForCondition([&] { return geometry->pointCount() == drawnPointCount(); }, 2000, QStringLiteral("path in the scene")),
+    QVERIFY2(waitForCondition([&] { return geometry->pointCount() == drawnPointCount(); }, TestTimeout::mediumMs(), QStringLiteral("path in the scene")),
              qPrintable(QStringLiteral("%1 of the %2 points of the flight path are in the scene").arg(geometry->pointCount()).arg(drawnPointCount())));
 }
 
@@ -792,19 +811,19 @@ void PlanComplexItemUITest::_testGeoMapDimmedStructureScanIsOneOutlineFromAbove(
     const int ringPoints = structureScan->flightPolygon()->count() + 1;
     // Every layer and the two ends of the way up or down to them
     const int allPoints = (layers * ringPoints) + 2;
-    QVERIFY2(waitForCondition([&] { return drawnPoints() == allPoints; }, 3000, QStringLiteral("layers drawn")),
+    QVERIFY2(waitForCondition([&] { return drawnPoints() == allPoints; }, TestTimeout::mediumMs(), QStringLiteral("layers drawn")),
              qPrintable(QStringLiteral("%1 points are drawn for %2 layers").arg(drawnPoints()).arg(layers)));
 
     // The tabs are rebuilt when the mission stops being incomplete
     QVERIFY_NO_FAILURE(verifyVisibility(QStringLiteral("planPanel_tabBadge_mission"), false, QStringLiteral("mission tab warning badge")));
     // PR 15546 review: blended on each other, the layers of a dimmed scan would not look dimmed
     QVERIFY2(_selectTab(QStringLiteral("fence")), "Failed to open the Fence tab");
-    QVERIFY2(waitForCondition([&] { return drawnPoints() == ringPoints; }, 3000, QStringLiteral("one outline")),
+    QVERIFY2(waitForCondition([&] { return drawnPoints() == ringPoints; }, TestTimeout::mediumMs(), QStringLiteral("one outline")),
              qPrintable(QStringLiteral("%1 points are drawn for the %2 of the outline of a dimmed scan in 2D").arg(drawnPoints()).arg(ringPoints)));
 
     // Tilted, the layers are apart again
     camera->setMode(GeoMapCamera::Mode::Mode3D);
-    QVERIFY2(waitForCondition([&] { return drawnPoints() == allPoints; }, 3000, QStringLiteral("layers drawn in 3D")),
+    QVERIFY2(waitForCondition([&] { return drawnPoints() == allPoints; }, TestTimeout::mediumMs(), QStringLiteral("layers drawn in 3D")),
              qPrintable(QStringLiteral("%1 points are drawn for %2 layers of a dimmed scan in 3D").arg(drawnPoints()).arg(layers)));
 }
 
@@ -840,7 +859,7 @@ void PlanComplexItemUITest::_testGeoMapStructureScanShowsItsDirectionOnlyWhileCu
     QCOMPARE_GT(structureScan->layers()->rawValue().toInt(), 1);
 
     // One arrow where the first layer is entered and one where the last layer is left
-    QVERIFY2(waitForCondition([&] { return visibleArrows().count() == 2; }, 3000, QStringLiteral("direction arrows")),
+    QVERIFY2(waitForCondition([&] { return visibleArrows().count() == 2; }, TestTimeout::mediumMs(), QStringLiteral("direction arrows")),
              qPrintable(QStringLiteral("%1 direction arrows on the current structure scan").arg(visibleArrows().count())));
     const QGeoCoordinate entry = structureScan->coordinate();
     // The arrows are told apart by the leg they are on, not by the order they are found in
@@ -878,7 +897,8 @@ void PlanComplexItemUITest::_testGeoMapStructureScanShowsItsDirectionOnlyWhileCu
 
     // Another item is edited
     controller->setCurrentPlanViewSeqNum(structureScan->sequenceNumber() - 1, true /* force */);
-    QVERIFY2(waitForCondition([&] { return visibleArrows().isEmpty(); }, 2000, QStringLiteral("arrows hidden")), "A structure scan that is not current shows direction arrows");
+    QVERIFY2(waitForCondition([&] { return visibleArrows().isEmpty(); }, TestTimeout::mediumMs(), QStringLiteral("arrows hidden")),
+             "A structure scan that is not current shows direction arrows");
 }
 
 void PlanComplexItemUITest::_testGeoMapStructureScanArrowsAreHiddenBehindTerrain()
@@ -912,9 +932,9 @@ void PlanComplexItemUITest::_testGeoMapStructureScanArrowsAreHiddenBehindTerrain
     const double terrainHeight = surface->terrainHeightAt(structureScan->coordinate());
     homeAltitudeFact->setRawValue(terrainHeight);
     camera->setMode(GeoMapCamera::Mode::Mode3D);
-    QVERIFY2(waitForCondition([&] { return qFuzzyCompare(camera->tilt(), GeoMapCamera::kDefault3DTilt); }, 3000, QStringLiteral("3D transition")),
+    QVERIFY2(waitForCondition([&] { return qFuzzyCompare(camera->tilt(), GeoMapCamera::kDefault3DTilt); }, TestTimeout::mediumMs(), QStringLiteral("3D transition")),
              "The camera did not finish the transition to 3D");
-    QVERIFY2(waitForCondition([&] { return shownChevrons() == 2; }, 3000, QStringLiteral("direction arrows")),
+    QVERIFY2(waitForCondition([&] { return shownChevrons() == 2; }, TestTimeout::mediumMs(), QStringLiteral("direction arrows")),
              qPrintable(QStringLiteral("%1 direction arrows on a scan above the terrain").arg(shownChevrons())));
 
     // PR 15546 review: a chevron is at the point of its leg that is checked against the terrain. Seen tilted, that
@@ -938,7 +958,7 @@ void PlanComplexItemUITest::_testGeoMapStructureScanArrowsAreHiddenBehindTerrain
     // Close enough for a leg to be seen in perspective
     camera->setDistance(1000.0);
     for (const QQuickItem* const arrow : findGeoMapItems(map, QStringLiteral("geoMapStructureScanArrow"))) {
-        QVERIFY2(waitForCondition([&] { return chevronOffItsLegPoint(arrow) < 0.5; }, 3000, QStringLiteral("chevron on its leg point")),
+        QVERIFY2(waitForCondition([&] { return chevronOffItsLegPoint(arrow) < 0.5; }, TestTimeout::mediumMs(), QStringLiteral("chevron on its leg point")),
                  qPrintable(QStringLiteral("A chevron is %1 px off the point of its leg that the terrain is checked at").arg(chevronOffItsLegPoint(arrow))));
     }
 
@@ -948,21 +968,21 @@ void PlanComplexItemUITest::_testGeoMapStructureScanArrowsAreHiddenBehindTerrain
     structureScan->structureHeight()->setRawValue(1);
     structureScan->scanBottomAlt()->setRawValue(-99);
     QCOMPARE_GT(structureScan->layers()->rawValue().toInt(), 1);
-    QVERIFY2(waitForCondition([&] { return shownChevrons() == 0; }, 3000, QStringLiteral("arrows hidden")),
+    QVERIFY2(waitForCondition([&] { return shownChevrons() == 0; }, TestTimeout::mediumMs(), QStringLiteral("arrows hidden")),
              qPrintable(QStringLiteral("%1 direction arrows on a scan under the terrain").arg(shownChevrons())));
 
     // PR 15546 review: the terrain is not looked up for arrows that are off the map, which are then not hidden
     const QGeoCoordinate center = camera->center();
     camera->setCenter(center.atDistanceAndAzimuth(camera->distance() * 5.0, 90));
-    QVERIFY2(waitForCondition([&] { return shownChevrons() == 2; }, 3000, QStringLiteral("arrows off the map")),
+    QVERIFY2(waitForCondition([&] { return shownChevrons() == 2; }, TestTimeout::mediumMs(), QStringLiteral("arrows off the map")),
              qPrintable(QStringLiteral("%1 direction arrows left unchecked off the map").arg(shownChevrons())));
     camera->setCenter(center);
-    QVERIFY2(waitForCondition([&] { return shownChevrons() == 0; }, 3000, QStringLiteral("arrows hidden again")),
+    QVERIFY2(waitForCondition([&] { return shownChevrons() == 0; }, TestTimeout::mediumMs(), QStringLiteral("arrows hidden again")),
              qPrintable(QStringLiteral("%1 direction arrows on a scan under the terrain, back on the map").arg(shownChevrons())));
 
     // Flat, the map has nothing in front of anything
     camera->setMode(GeoMapCamera::Mode::Mode2D);
-    QVERIFY2(waitForCondition([&] { return shownChevrons() == 2; }, 3000, QStringLiteral("arrows in 2D")),
+    QVERIFY2(waitForCondition([&] { return shownChevrons() == 2; }, TestTimeout::mediumMs(), QStringLiteral("arrows in 2D")),
              qPrintable(QStringLiteral("%1 direction arrows on the scan in 2D").arg(shownChevrons())));
 }
 
@@ -1004,7 +1024,7 @@ void PlanComplexItemUITest::_testGeoMapMissionPathMeetsTheStructureScanMarker()
         controller->setHomePosition(QGeoCoordinate(home.latitude(), home.longitude()));
     }
 
-    QQuickItem* const missionPath = findVisibleItem(_rootItem, QStringLiteral("geoMapMissionPath"), 3000);
+    QQuickItem* const missionPath = findVisibleItem(_rootItem, QStringLiteral("geoMapMissionPath"));
     QVERIFY(missionPath);
     const QGeoCoordinate entry = structureScan->coordinate();
     const auto pathAltitudeAtEntry = [&] {
@@ -1021,7 +1041,7 @@ void PlanComplexItemUITest::_testGeoMapMissionPathMeetsTheStructureScanMarker()
         const QQuickItem* const marker = visibleGeoMapMissionLabel(map, structureScan->sequenceNumber());
         return marker ? marker->property("coordinate").value<QGeoCoordinate>().altitude() : qQNaN();
     };
-    QVERIFY2(waitForCondition([&] { return qAbs(pathAltitudeAtEntry() - markerAltitude()) < 0.01; }, 3000, QStringLiteral("path at the marker")),
+    QVERIFY2(waitForCondition([&] { return qAbs(pathAltitudeAtEntry() - markerAltitude()) < 0.01; }, TestTimeout::mediumMs(), QStringLiteral("path at the marker")),
              qPrintable(QStringLiteral("The mission path arrives at %1 m and the marker is at %2 m").arg(pathAltitudeAtEntry()).arg(markerAltitude())));
     QCOMPARE(qIsNaN(structureScan->amslEntryAlt()), !homeAltitudeKnown);
     if (homeAltitudeKnown) {

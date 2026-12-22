@@ -27,7 +27,7 @@ void OnboardLogUITest::_navigateToOnboardLogsPage()
 void OnboardLogUITest::_downloadFirstLogAndVerify(const QString& downloadDir)
 {
     // The page refreshes automatically when loaded; wait for the first log entry row
-    QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("onboardLogCheckbox_0"), 15000), "log entry row never appeared");
+    QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("onboardLogCheckbox_0"), TestTimeout::longMs()), "log entry row never appeared");
 
     // Select the first log
     QVERIFY(clickButton(QStringLiteral("onboardLogCheckbox_0")));
@@ -37,9 +37,9 @@ void OnboardLogUITest::_downloadFirstLogAndVerify(const QString& downloadDir)
     QVERIFY(clickButton(QStringLiteral("onboardLog_downloadButton")));
 
     // Wait for the download to complete
-    QQuickItem* const statusLabel = findVisibleItem(_rootItem, QStringLiteral("onboardLogStatus_0"), 2000);
+    QQuickItem* const statusLabel = findVisibleItem(_rootItem, QStringLiteral("onboardLogStatus_0"));
     QVERIFY2(statusLabel, "status label not found");
-    QTRY_COMPARE_WITH_TIMEOUT(statusLabel->property("text").toString(), QStringLiteral("Downloaded"), 30000);
+    QTRY_COMPARE_WITH_TIMEOUT(statusLabel->property("text").toString(), QStringLiteral("Downloaded"), TestTimeout::longMs());
 }
 
 void OnboardLogUITest::_messagesDownloadUITest()
@@ -62,9 +62,9 @@ void OnboardLogUITest::_messagesDownloadUITest()
 
 void OnboardLogUITest::_verifyButtonEnabled(const QString& objectName, bool expected)
 {
-    QQuickItem* const item = findVisibleItem(_rootItem, objectName, 2000);
+    QQuickItem* const item = findVisibleItem(_rootItem, objectName);
     QVERIFY2(item, qPrintable(objectName));
-    QTRY_COMPARE_WITH_TIMEOUT(item->property("enabled").toBool(), expected, 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(item->property("enabled").toBool(), expected, TestTimeout::mediumMs());
 }
 
 // Verifies the enabled state of the selection-gated buttons: Download always,
@@ -97,7 +97,7 @@ void OnboardLogUITest::_verifyIdleButtonStates(int logCount)
 // (when more than one log).
 void OnboardLogUITest::_fullPageStateChecks(int logCount)
 {
-    QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("onboardLogCheckbox_0"), 15000), "log entry rows never appeared");
+    QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("onboardLogCheckbox_0"), TestTimeout::longMs()), "log entry rows never appeared");
 
     QVERIFY_NO_FAILURE(_verifyIdleButtonStates(logCount));
 
@@ -110,9 +110,9 @@ void OnboardLogUITest::_fullPageStateChecks(int logCount)
     for (int i = 0; i < logCount; i++) {
         QQuickItem* const checkbox = findVisibleItem(_rootItem, QStringLiteral("onboardLogCheckbox_%1").arg(i));
         QVERIFY(checkbox);
-        QTRY_VERIFY_WITH_TIMEOUT(checkbox->property("checked").toBool(), 5000);
+        QTRY_VERIFY_WITH_TIMEOUT(checkbox->property("checked").toBool(), TestTimeout::mediumMs());
     }
-    QTRY_COMPARE_WITH_TIMEOUT(selectAllButton->property("text").toString(), QStringLiteral("Deselect All"), 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(selectAllButton->property("text").toString(), QStringLiteral("Deselect All"), TestTimeout::mediumMs());
 
     // Download / Erase Selected become available once something is selected
     QVERIFY_NO_FAILURE(_verifySelectionButtonStates(true));
@@ -121,9 +121,9 @@ void OnboardLogUITest::_fullPageStateChecks(int logCount)
     for (int i = 0; i < logCount; i++) {
         QQuickItem* const checkbox = findVisibleItem(_rootItem, QStringLiteral("onboardLogCheckbox_%1").arg(i));
         QVERIFY(checkbox);
-        QTRY_VERIFY_WITH_TIMEOUT(!checkbox->property("checked").toBool(), 5000);
+        QTRY_VERIFY_WITH_TIMEOUT(!checkbox->property("checked").toBool(), TestTimeout::mediumMs());
     }
-    QTRY_COMPARE_WITH_TIMEOUT(selectAllButton->property("text").toString(), QStringLiteral("Select All"), 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(selectAllButton->property("text").toString(), QStringLiteral("Select All"), TestTimeout::mediumMs());
 
     // ... and unavailable again with nothing selected
     QVERIFY_NO_FAILURE(_verifySelectionButtonStates(false));
@@ -143,19 +143,19 @@ void OnboardLogUITest::_fullPageStateChecks(int logCount)
         QVERIFY(date0 != date1);
 
         QVERIFY(clickButton(QStringLiteral("onboardLog_sortButton")));
-        QTRY_COMPARE_WITH_TIMEOUT(sortButton->property("text").toString(), QStringLiteral("Sort Descending"), 5000);
+        QTRY_COMPARE_WITH_TIMEOUT(sortButton->property("text").toString(), QStringLiteral("Sort Descending"), TestTimeout::mediumMs());
 
         // The Repeater re-instantiates delegates after the sort, re-find the labels
-        QQuickItem* const dateLabel0Sorted = findVisibleItem(_rootItem, QStringLiteral("onboardLogDate_0"), 5000);
-        QQuickItem* const dateLabel1Sorted = findVisibleItem(_rootItem, QStringLiteral("onboardLogDate_1"), 5000);
+        QQuickItem* const dateLabel0Sorted = findVisibleItem(_rootItem, QStringLiteral("onboardLogDate_0"));
+        QQuickItem* const dateLabel1Sorted = findVisibleItem(_rootItem, QStringLiteral("onboardLogDate_1"));
         QVERIFY(dateLabel0Sorted);
         QVERIFY(dateLabel1Sorted);
-        QTRY_COMPARE_WITH_TIMEOUT(dateLabel0Sorted->property("text").toString(), date1, 5000);
+        QTRY_COMPARE_WITH_TIMEOUT(dateLabel0Sorted->property("text").toString(), date1, TestTimeout::mediumMs());
         QCOMPARE(dateLabel1Sorted->property("text").toString(), date0);
 
         // Toggle back to the default descending order
         QVERIFY(clickButton(QStringLiteral("onboardLog_sortButton")));
-        QTRY_COMPARE_WITH_TIMEOUT(sortButton->property("text").toString(), QStringLiteral("Sort Ascending"), 5000);
+        QTRY_COMPARE_WITH_TIMEOUT(sortButton->property("text").toString(), QStringLiteral("Sort Ascending"), TestTimeout::mediumMs());
     }
 }
 
@@ -166,14 +166,14 @@ void OnboardLogUITest::_eraseAllAndVerifyEmpty()
     QVERIFY(clickButton(QStringLiteral("onboardLog_eraseAllButton")));
     QVERIFY(waitForDialog(QStringLiteral("Delete All Onboard Log Files")));
     QVERIFY(rejectDialog());
-    QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("onboardLogCheckbox_0"), 2000), "logs must remain after rejecting the erase confirmation");
+    QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("onboardLogCheckbox_0")), "logs must remain after rejecting the erase confirmation");
 
     QVERIFY(clickButton(QStringLiteral("onboardLog_eraseAllButton")));
     QVERIFY(waitForDialog(QStringLiteral("Delete All Onboard Log Files")));
     QVERIFY(acceptDialog());
 
     // eraseAll auto-refreshes: the rows must disappear
-    QTRY_VERIFY_WITH_TIMEOUT(findVisibleItem(_rootItem, QStringLiteral("onboardLogCheckbox_0"), 50) == nullptr, 15000);
+    QTRY_VERIFY_WITH_TIMEOUT(findVisibleItem(_rootItem, QStringLiteral("onboardLogCheckbox_0"), 50) == nullptr, TestTimeout::longMs());
 
     _verifyIdleButtonStates(0);
 }
@@ -230,9 +230,9 @@ void OnboardLogUITest::_ftpFullPageUITest()
 
             // Cancel the download mid-transfer
             QVERIFY(clickButton(QStringLiteral("onboardLog_cancelButton")));
-            QQuickItem* const statusLabel = findVisibleItem(_rootItem, QStringLiteral("onboardLogStatus_0"), 2000);
+            QQuickItem* const statusLabel = findVisibleItem(_rootItem, QStringLiteral("onboardLogStatus_0"));
             QVERIFY(statusLabel);
-            QTRY_COMPARE_WITH_TIMEOUT(statusLabel->property("text").toString(), QStringLiteral("Canceled"), 10000);
+            QTRY_COMPARE_WITH_TIMEOUT(statusLabel->property("text").toString(), QStringLiteral("Canceled"), TestTimeout::longMs());
             QVERIFY_NO_FAILURE(_verifyIdleButtonStates(2));
 
             // Multi-log download via Select All: the second log shows Waiting
@@ -246,9 +246,9 @@ void OnboardLogUITest::_ftpFullPageUITest()
             QVERIFY(clickButton(QStringLiteral("onboardLog_downloadButton")));
 
             // Row 0 (log_new, 150KB) downloads first while row 1 queues as Waiting
-            QQuickItem* const statusLabel1 = findVisibleItem(_rootItem, QStringLiteral("onboardLogStatus_1"), 2000);
+            QQuickItem* const statusLabel1 = findVisibleItem(_rootItem, QStringLiteral("onboardLogStatus_1"));
             QVERIFY(statusLabel1);
-            QTRY_COMPARE_WITH_TIMEOUT(statusLabel1->property("text").toString(), QStringLiteral("Waiting"), 10000);
+            QTRY_COMPARE_WITH_TIMEOUT(statusLabel1->property("text").toString(), QStringLiteral("Waiting"), TestTimeout::longMs());
 
             // In-progress status shows "<size> (<rate>/s)" while downloading.
             // Poll every event-loop pass since the progress text can be brief.
@@ -266,7 +266,7 @@ void OnboardLogUITest::_ftpFullPageUITest()
             const bool sawProgressStatus = std::any_of(observedStatuses.cbegin(), observedStatuses.cend(), [](const QString& s) { return s.contains(QStringLiteral("/s)")); });
             QVERIFY2(sawProgressStatus, qPrintable(QStringLiteral("statuses seen: ") + observedStatuses.join(QStringLiteral(", "))));
 
-            QTRY_COMPARE_WITH_TIMEOUT(statusLabel1->property("text").toString(), QStringLiteral("Downloaded"), 30000);
+            QTRY_COMPARE_WITH_TIMEOUT(statusLabel1->property("text").toString(), QStringLiteral("Downloaded"), TestTimeout::longMs());
             QVERIFY_NO_FAILURE(_verifyIdleButtonStates(2));
 
             // Both files saved under their remote names with correct contents
@@ -283,7 +283,7 @@ void OnboardLogUITest::_ftpFullPageUITest()
             updatedLogFiles.append({QStringLiteral("log_extra.ulg"), 3000, 1700172800});
             mockLink->mockLinkFTP()->setLogFiles(updatedLogFiles);
             QVERIFY(clickButton(QStringLiteral("onboardLog_refreshButton")));
-            QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("onboardLogCheckbox_2"), 15000), "third log never appeared after refresh");
+            QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("onboardLogCheckbox_2"), TestTimeout::longMs()), "third log never appeared after refresh");
             QVERIFY_NO_FAILURE(_verifyIdleButtonStates(3));
 
             // Selective erase with a single row selected
@@ -294,14 +294,14 @@ void OnboardLogUITest::_ftpFullPageUITest()
             QVERIFY(clickButton(QStringLiteral("onboardLog_eraseSelectedButton")));
             QVERIFY(waitForDialog(QStringLiteral("Delete Selected Onboard Log Files")));
             QVERIFY(rejectDialog());
-            QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("onboardLogCheckbox_2"), 2000), "logs must remain after rejecting the selective erase confirmation");
+            QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("onboardLogCheckbox_2")), "logs must remain after rejecting the selective erase confirmation");
 
             // Accepting erases only the selected log (row 0 = log_extra) and auto-refreshes
             QVERIFY(clickButton(QStringLiteral("onboardLog_eraseSelectedButton")));
             QVERIFY(waitForDialog(QStringLiteral("Delete Selected Onboard Log Files")));
             QVERIFY(acceptDialog());
-            QTRY_VERIFY_WITH_TIMEOUT(findVisibleItem(_rootItem, QStringLiteral("onboardLogCheckbox_2"), 50) == nullptr, 15000);
-            QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("onboardLogCheckbox_1"), 2000), "two logs must remain after selective erase");
+            QTRY_VERIFY_WITH_TIMEOUT(findVisibleItem(_rootItem, QStringLiteral("onboardLogCheckbox_2"), 50) == nullptr, TestTimeout::longMs());
+            QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("onboardLogCheckbox_1")), "two logs must remain after selective erase");
             QVERIFY_NO_FAILURE(_verifyIdleButtonStates(2));
 
             _eraseAllAndVerifyEmpty();
@@ -322,13 +322,13 @@ void OnboardLogUITest::_ftpDownloadUITest()
                         QVERIFY_NO_FAILURE(_navigateToOnboardLogsPage());
 
                         // Entries without a valid timestamp sort last and must show "Date Unknown", not a blank cell
-                        QQuickItem* const knownDateLabel = findVisibleItem(_rootItem, QStringLiteral("onboardLogDate_0"), 15000);
+                        QQuickItem* const knownDateLabel = findVisibleItem(_rootItem, QStringLiteral("onboardLogDate_0"), TestTimeout::longMs());
                         QVERIFY(knownDateLabel);
-                        QTRY_VERIFY_WITH_TIMEOUT(!knownDateLabel->property("text").toString().isEmpty(), 5000);
+                        QTRY_VERIFY_WITH_TIMEOUT(!knownDateLabel->property("text").toString().isEmpty(), TestTimeout::mediumMs());
                         QVERIFY(knownDateLabel->property("text").toString() != QStringLiteral("Date Unknown"));
-                        QQuickItem* const unknownDateLabel = findVisibleItem(_rootItem, QStringLiteral("onboardLogDate_1"), 2000);
+                        QQuickItem* const unknownDateLabel = findVisibleItem(_rootItem, QStringLiteral("onboardLogDate_1"));
                         QVERIFY(unknownDateLabel);
-                        QTRY_COMPARE_WITH_TIMEOUT(unknownDateLabel->property("text").toString(), QStringLiteral("Date Unknown"), 5000);
+                        QTRY_COMPARE_WITH_TIMEOUT(unknownDateLabel->property("text").toString(), QStringLiteral("Date Unknown"), TestTimeout::mediumMs());
 
                         QTemporaryDir tempDir;
                         QVERIFY(tempDir.isValid());
@@ -352,7 +352,7 @@ void OnboardLogUITest::_armedDisablesPageUITest()
         [] { return MockLink::startPX4MockLink(); },
         [&](QPointer<MockLink> /*mockLink*/, Vehicle* vehicle) {
             vehicle->setArmed(true, false /* showError */);
-            QTRY_VERIFY_WITH_TIMEOUT(vehicle->armed(), 10000);
+            QTRY_VERIFY_WITH_TIMEOUT(vehicle->armed(), TestTimeout::longMs());
 
             QVERIFY_NO_FAILURE(_navigateToOnboardLogsPage());
 
@@ -371,22 +371,22 @@ void OnboardLogUITest::_armedDisablesPageUITest()
             _verifyButtonEnabled(QStringLiteral("onboardLog_cancelButton"), false);
             QVERIFY(findVisibleItem(_rootItem, QStringLiteral("onboardLogCheckbox_0"), 0) == nullptr);
 
-            QQuickItem* const armedWarning = findVisibleItem(_rootItem, QStringLiteral("onboardLog_armedWarning"), 2000);
+            QQuickItem* const armedWarning = findVisibleItem(_rootItem, QStringLiteral("onboardLog_armedWarning"));
             QVERIFY2(armedWarning, "armed warning label not shown");
-            QTRY_VERIFY_WITH_TIMEOUT(armedWarning->width() > 0 && armedWarning->height() > 0, 5000);
+            QTRY_VERIFY_WITH_TIMEOUT(armedWarning->width() > 0 && armedWarning->height() > 0, TestTimeout::mediumMs());
             QQuickItem* const refreshButton = findVisibleItem(_rootItem, QStringLiteral("onboardLog_refreshButton"), 0);
             QVERIFY(refreshButton);
             // The label must wrap to the button column width rather than widen the column
-            QTRY_VERIFY_WITH_TIMEOUT(refreshButton->width() < armedWarning->implicitWidth(), 5000);
+            QTRY_VERIFY_WITH_TIMEOUT(refreshButton->width() < armedWarning->implicitWidth(), TestTimeout::mediumMs());
             QVERIFY_NO_FAILURE();
 
             vehicle->setArmed(false, false /* showError */);
-            QTRY_VERIFY_WITH_TIMEOUT(!vehicle->armed(), 10000);
+            QTRY_VERIFY_WITH_TIMEOUT(!vehicle->armed(), TestTimeout::longMs());
             _verifyButtonEnabled(QStringLiteral("onboardLog_refreshButton"), true);
             QVERIFY(!armedWarning->isVisible());
             QVERIFY_NO_FAILURE();
 
             QVERIFY(clickButton(QStringLiteral("onboardLog_refreshButton")));
-            QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("onboardLogCheckbox_0"), 15000), "log entry row never appeared after disarm and refresh");
+            QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("onboardLogCheckbox_0"), TestTimeout::longMs()), "log entry row never appeared after disarm and refresh");
         });
 }
