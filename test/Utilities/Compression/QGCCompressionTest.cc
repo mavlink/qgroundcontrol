@@ -16,14 +16,12 @@
 #include <QtCore/QFileInfo>
 #include <QtCore/QMutex>
 #include <QtCore/QRegularExpression>
-#include <QtCore/QScopeGuard>
-#include <QtCore/QSemaphore>
 #include <QtCore/QTemporaryDir>
 #include <QtCore/QThread>
-#include <QtCore/QThreadPool>
 #include <QtCore/QWaitCondition>
 #include <QtTest/QSignalSpy>
 
+#include "ProcessFixtures.h"
 #include "QGCCompression.h"
 #include "QGCCompressionJob.h"
 
@@ -986,16 +984,8 @@ void QGCCompressionTest::_testCompressionJobCancel()
     const QString outputDir = tempDir.filePath(QStringLiteral("job_cancel"));
 
     // Occupy every worker so that the job is still waiting to run when it is cancelled
-    QThreadPool* const pool = QThreadPool::globalInstance();
-    const int workerCount = pool->maxThreadCount();
-    QSemaphore releaseWorkers;
-    for (int i = 0; i < workerCount; ++i) {
-        pool->start([&releaseWorkers]() { releaseWorkers.acquire(); });
-    }
-    auto freeWorkers = qScopeGuard([&]() {
-        releaseWorkers.release(workerCount);
-        pool->waitForDone();
-    });
+    TestFixtures::ThreadPoolBlocker workers;
+    QVERIFY(workers.isBlocking());
 
     QGCCompressionJob job;
     QSignalSpy finishedSpy(&job, &QGCCompressionJob::finished);
@@ -1003,9 +993,7 @@ void QGCCompressionTest::_testCompressionJobCancel()
     job.extractArchive(QStringLiteral(":/unittest/manifest.json.zip"), outputDir);
     QVERIFY(job.isRunning());
     job.cancel();
-    freeWorkers.dismiss();
-    releaseWorkers.release(workerCount);
-    pool->waitForDone();
+    workers.release();
 
     QVERIFY_SIGNAL_COUNT_WAIT(finishedSpy, 1, TestTimeout::mediumMs());
     QVERIFY(!finishedSpy.at(0).at(0).toBool());

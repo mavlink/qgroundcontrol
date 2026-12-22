@@ -1,6 +1,5 @@
 #include "FirmwareCatalogTest.h"
 
-#include <QtCore/QFile>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
@@ -8,6 +7,7 @@
 #include <QtTest/QSignalSpy>
 
 #include "Bootloader.h"
+#include "FileFixtures.h"
 #include "FirmwareCatalog.h"
 
 namespace {
@@ -18,11 +18,8 @@ constexpr const char* kCatalogLog = "Vehicle.VehicleSetup.FirmwareCatalog";
 
 QString writeCatalogFile(const QTemporaryDir& dir, const QByteArray& contents)
 {
-    QFile file(dir.filePath(QStringLiteral("catalog.json")));
-    if (file.open(QIODevice::WriteOnly)) {
-        file.write(contents);
-    }
-    return file.fileName();
+    const QString path = dir.filePath(QStringLiteral("catalog.json"));
+    return TestFixtures::writeFile(path, contents) ? path : QString();
 }
 
 QJsonObject manifestFirmware(int boardId, const QString& platform, const QString& type, const QString& version, const QString& commit)

@@ -10,6 +10,7 @@
 
 #include "ExifParser.h"
 #include "ExifUtility.h"
+#include "FileFixtures.h"
 #include "GeoTagController.h"
 #include "GeoTagImageModel.h"
 #include "ULogTestGenerator.h"
@@ -190,10 +191,8 @@ void GeoTagControllerTest::_fullGeotaggingTest()
     QVERIFY(ULogTestGenerator::generateULog(ulogPath, events));
 
     // Load template image
-    QFile templateFile(":/unittest/DSCN0010.jpg");
-    QVERIFY(templateFile.open(QIODevice::ReadOnly));
-    const QByteArray templateBuffer = templateFile.readAll();
-    templateFile.close();
+    const QByteArray templateBuffer = TestFixtures::readFile(QStringLiteral(":/unittest/DSCN0010.jpg"));
+    QVERIFY(!templateBuffer.isEmpty());
 
     // Create images with timestamps matching the ULog triggers
     const uint64_t lastTriggerUs = events.last().timestamp_us;
@@ -243,10 +242,8 @@ void GeoTagControllerTest::_fullGeotaggingTest()
     QCOMPARE(taggedFiles.count(), controller->taggedCount());
 
     if (!taggedFiles.isEmpty()) {
-        QFile taggedFile(taggedDirPath + "/" + taggedFiles.first());
-        QVERIFY(taggedFile.open(QIODevice::ReadOnly));
-        const QByteArray taggedBuffer = taggedFile.readAll();
-        taggedFile.close();
+        const QByteArray taggedBuffer = TestFixtures::readFile(taggedDirPath + "/" + taggedFiles.first());
+        QVERIFY(!taggedBuffer.isEmpty());
 
         ExifData* verifyData = ExifUtility::loadFromBuffer(taggedBuffer);
         QVERIFY(verifyData != nullptr);
@@ -282,10 +279,8 @@ void GeoTagControllerTest::_previewModeTest()
     // Don't create tagged directory - preview mode shouldn't need it
 
     // Load template image
-    QFile templateFile(":/unittest/DSCN0010.jpg");
-    QVERIFY(templateFile.open(QIODevice::ReadOnly));
-    const QByteArray templateBuffer = templateFile.readAll();
-    templateFile.close();
+    const QByteArray templateBuffer = TestFixtures::readFile(QStringLiteral(":/unittest/DSCN0010.jpg"));
+    QVERIFY(!templateBuffer.isEmpty());
 
     // Create images with timestamps matching the ULog triggers
     const uint64_t lastTriggerUs = events.last().timestamp_us;

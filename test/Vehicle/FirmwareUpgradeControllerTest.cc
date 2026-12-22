@@ -15,6 +15,7 @@
 
 #include "Bootloader.h"
 #include "Fact.h"
+#include "FileFixtures.h"
 #include "FirmwareCatalog.h"
 #include "FirmwareImage.h"
 #include "FirmwareUpgradeController.h"
@@ -30,11 +31,8 @@ constexpr int kTestBoardId = 53;
 
 QString writeFirmwareFile(const QTemporaryDir& dir, const QString& name, const QByteArray& contents)
 {
-    QFile file(dir.filePath(name));
-    if (file.open(QIODevice::WriteOnly)) {
-        file.write(contents);
-    }
-    return file.fileName();
+    const QString path = dir.filePath(name);
+    return TestFixtures::writeFile(path, contents) ? path : QString();
 }
 
 QByteArray px4FirmwareFile(int boardId, const QByteArray& image, const QString& identity)
