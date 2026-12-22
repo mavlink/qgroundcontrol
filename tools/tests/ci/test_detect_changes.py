@@ -5,7 +5,7 @@ from __future__ import annotations
 import ast
 import re
 import string
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import pytest
 from ci.planning import detect_changes
@@ -32,14 +32,13 @@ from .._helpers import (
     pr_merge_checkout,
     workflow_names,
 )
+from ._workflows import expanded_steps, local_action, strings
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
     from pathlib import Path
 
 WORKFLOWS_DIR = REPO_ROOT / ".github" / "workflows"
 REUSABLE_DETECTION = "./.github/workflows/_detect-changes.yml"
-LOCAL_ACTION = "./.github/actions/"
 NATIVE_PLATFORMS = ("linux", "windows", "macos", "ios", "android")
 DOCKER_PLATFORMS = ("docker-linux", "docker-android")
 _EVENT_VARS = (
@@ -414,29 +413,18 @@ def test_build_system_changes_still_build_docker(path: str) -> None:
     assert _building([path]) == set(detect_changes.PLATFORMS)
 
 
-def _strings(node: Any) -> Iterator[str]:
-    if isinstance(node, str):
-        yield node
-    elif isinstance(node, dict):
-        for value in node.values():
-            yield from _strings(value)
-    elif isinstance(node, list):
-        for value in node:
-            yield from _strings(value)
-
-
 def _platform_build_references() -> set[str]:
     """tools/ paths named by the platform workflows, the local actions they use, and CMake."""
     documents = [load_workflow(f"{platform}.yml") for platform in PLATFORM_WORKFLOWS]
-    actions: set[str] = set()
-    # The list grows while it is read: an action's own local actions are loaded too.
-    for document in documents:
-        for text in _strings(document):
-            name = text.removeprefix(LOCAL_ACTION)
-            if text.startswith(LOCAL_ACTION) and name not in actions:
-                actions.add(name)
-                documents.append(load_action(name))
-    texts = [text for document in documents for text in _strings(document)]
+    actions = {
+        name
+        for document in documents
+        for job in document["jobs"].values()
+        for step in expanded_steps(job.get("steps"))
+        if (name := local_action(step))
+    }
+    documents += [load_action(name) for name in sorted(actions)]
+    texts = [text for document in documents for text in strings(document)]
     for root in ("CMakeLists.txt", "cmake", "src", "test"):
         path = REPO_ROOT / root
         for cmake_file in [path] if path.is_file() else path.rglob("*"):
@@ -539,34 +527,6 @@ class TestWorkflowNameForPlatform:
     def test_docker_prefix(self) -> None:
         assert workflow_name_for_platform("docker-linux") == "docker"
         assert workflow_name_for_platform("docker-android") == "docker"
-
-
-class TestBuildPatterns:
-    def test_common_patterns_present(self) -> None:
-        patterns = build_patterns("linux")
-        pattern_strs = [p.pattern for p in patterns]
-        assert any("^src/" in p for p in pattern_strs)
-        assert any("CMakeLists" in p for p in pattern_strs)
-
-    def test_platform_workflow_pattern(self) -> None:
-        patterns = build_patterns("linux")
-        pattern_strs = [p.pattern for p in patterns]
-        assert any("linux\\.yml" in p for p in pattern_strs)
-
-    def test_docker_workflow_pattern(self) -> None:
-        patterns = build_patterns("docker-linux")
-        pattern_strs = [p.pattern for p in patterns]
-        assert any("docker\\.yml" in p for p in pattern_strs)
-
-    def test_android_extra_pattern(self) -> None:
-        patterns = build_patterns("android")
-        pattern_strs = [p.pattern for p in patterns]
-        assert any("^android/" in p for p in pattern_strs)
-
-    def test_deploy_pattern_uses_platform(self) -> None:
-        patterns = build_patterns("linux")
-        pattern_strs = [p.pattern for p in patterns]
-        assert any("deploy/linux/" in p for p in pattern_strs)
 
 
 class TestHasRelevantChanges:

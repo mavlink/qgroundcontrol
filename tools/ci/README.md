@@ -241,7 +241,8 @@ workflow or action, or run code; a test that restates one workflow's steps, name
 only breaks when that workflow is edited on purpose, and is not accepted. Match actions by name,
 never by version (`uses_action(step, "actions/checkout")`), so a version bump changes no test. The
 helpers for sweeps are in [`tools/tests/ci/_workflows.py`](../tests/ci/_workflows.py):
-`step_groups()` yields the steps of every workflow job and local action, `uses_action()` and
+`step_groups()` yields the steps of every workflow job and local action, `expanded_steps()`
+follows a job's steps into the local actions they run, `uses_action()` and
 `local_action()` identify a step's action, `uses_references()` yields each file's `uses:` values
 with the comment after them (the version of an action pinned to a commit SHA, which YAML parsing
 drops), and `path_filter_covers()` tests a trigger's `paths` against a file. The invariants

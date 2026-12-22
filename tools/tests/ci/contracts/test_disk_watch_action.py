@@ -8,13 +8,13 @@ import re
 import shutil
 import signal
 import subprocess
-import time
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
+from common.proc import wait_until
 
-from ..._helpers import REPO_ROOT, load_action
+from ..._helpers import REPO_ROOT, load_action, process_alive
 from .._workflows import local_action, step_groups
 
 if TYPE_CHECKING:
@@ -35,23 +35,6 @@ def _node() -> str:
     if (major, minor) < (18, 15):
         pytest.skip("fs.statfsSync needs Node 18.15 or later")
     return node
-
-
-def _alive(pid: int) -> bool:
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    return True
-
-
-def _wait_for(condition, timeout: float = 10.0) -> bool:
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        if condition():
-            return True
-        time.sleep(0.05)
-    return condition()
 
 
 @pytest.fixture
@@ -80,7 +63,7 @@ def samplers() -> Iterator[list[int]]:
     pids: list[int] = []
     yield pids
     for pid in pids:
-        if _alive(pid):
+        if process_alive(pid):
             os.kill(pid, signal.SIGTERM)
 
 
@@ -111,7 +94,7 @@ def test_post_reports_a_peak_reached_between_steps_and_stops_the_sampler(
     pid = int(saved["pid"])
     samplers.append(pid)
     state_path = saved["state"]
-    assert _alive(pid)
+    assert process_alive(pid)
 
     def samples() -> int:
         try:
@@ -126,11 +109,11 @@ def test_post_reports_a_peak_reached_between_steps_and_stops_the_sampler(
         handle.write(b"\0" * 64 * MIB)
         handle.flush()
         os.fsync(handle.fileno())
-    assert _wait_for(lambda: samples() >= first + 3)
+    wait_until(lambda: samples() >= first + 3, timeout=10, interval=0.05)
     os.remove(blob)
 
     reported = _run(node, "post.mjs", {**runner, "STATE_pid": str(pid), "STATE_state": state_path})
-    assert _wait_for(lambda: not _alive(pid))
+    wait_until(lambda: not process_alive(pid), timeout=10, interval=0.05)
 
     state = json.loads(Path(state_path).read_text(encoding="utf-8"))
     assert state["peak"]["used"] - state["start"]["used"] >= 32 * MIB

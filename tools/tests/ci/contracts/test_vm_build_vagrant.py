@@ -10,8 +10,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
+from common.proc import wait_until
 
-from ..._helpers import REPO_ROOT, load_script
+from ..._helpers import REPO_ROOT, load_script, process_alive
 
 if TYPE_CHECKING:
     from types import ModuleType
@@ -287,15 +288,6 @@ def test_vagrant_failure_raises_with_exit_code(
     assert error.value.returncode == 4
 
 
-def _alive(pid: int) -> bool:
-    try:
-        stat = Path(f"/proc/{pid}/stat").read_text()
-    # A process that exits between the open and the read raises ESRCH instead.
-    except (FileNotFoundError, ProcessLookupError):
-        return False
-    return stat.rsplit(")", 1)[1].split()[0] != "Z"
-
-
 @pytest.mark.skipif(not Path("/proc").is_dir(), reason="needs /proc to inspect descendants")
 def test_vagrant_timeout_stops_every_descendant(
     script: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
@@ -311,10 +303,7 @@ def test_vagrant_timeout_stops_every_descendant(
     # SIGTERM to the whole group ends sg's shell at once rather than after the grace period.
     assert time.monotonic() - started < 1 + script.KILL_GRACE
     descendant = int(pid_file.read_text())
-    deadline = time.monotonic() + 5
-    while _alive(descendant) and time.monotonic() < deadline:
-        time.sleep(0.05)
-    assert not _alive(descendant)
+    wait_until(lambda: not process_alive(descendant), timeout=5, interval=0.05)
 
 
 @pytest.fixture
