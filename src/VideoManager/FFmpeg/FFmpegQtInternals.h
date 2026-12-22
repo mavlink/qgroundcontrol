@@ -6,7 +6,7 @@
 
 /// What the FFmpeg receiver takes from Qt's FFmpeg media plugin, whose implementation Qt ships as the static library
 /// Qt6::FFmpegMediaPluginImplPrivate: Qt-internal, with no compatibility promise between Qt releases, and validated
-/// with Qt 6.12.0 only (FFmpegQtInternals.cc refuses to compile with another). No other file of the receiver uses it.
+/// with Qt 6.12.1 only (FFmpegQtInternals.cc refuses to compile with another). No other file of the receiver uses it.
 ///
 /// Threading: call from any thread; Qt's own player calls both from its decoding and rendering threads.
 namespace FFmpegQtInternals {

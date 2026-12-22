@@ -52,9 +52,10 @@ namespace {
 
 using GstHw::kMaxPlanes;
 
-// Set when an import fails in a way no later frame avoids: EGL_BAD_MATCH from a broken EGL/VA-API combination
-// (QTBUG-112312), or a driver rejecting the stream's layout frame after frame. Qt's importer warns on every failed
-// frame, so the latch also bounds that log. Short-circuits importTextures() and validatePlaneHandles().
+// Set when an import fails in a way no later frame avoids: one Qt's importer calls unrecoverable, as EGL_BAD_MATCH from
+// a broken EGL/VA-API combination (QTBUG-112312), or a driver rejecting the stream's layout frame after frame. Qt's
+// importer warns on every failed frame, so the latch also bounds that log. Short-circuits importTextures() and
+// validatePlaneHandles().
 std::atomic<bool> s_importDisabled{false};
 
 /// What decides whether a frame imports; the frames of one stream share it.
@@ -138,7 +139,7 @@ void noteLayoutImportOutcome(const ImportLayout& layout, bool tiled, GstDmaBufVi
         s_importFailures.noteSuccess(layout);
         return;
     case ImportOutcome::Unrecoverable:
-        disableImport(GstHwPathTelemetry::HwFallbackReason::EglBadMatch, "Qt's DMABuf importer hit EGL_BAD_MATCH (broken EGL/driver combination)");
+        disableImport(GstHwPathTelemetry::HwFallbackReason::EglBadMatch, "Qt's DMABuf importer gave up on the EGL driver (EGL_BAD_MATCH or EGL_BAD_PARAMETER)");
         return;
     case ImportOutcome::Rejected:
         GstHwPathTelemetry::recordFallbackReason(HwVideoBufferPath::DmaBuf, GstHwPathTelemetry::HwFallbackReason::MapFailed);

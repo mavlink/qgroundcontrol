@@ -53,14 +53,14 @@ void GstHwBuffersIOSurfaceTest::_testIOSurfaceFrameToImage()
     HwVideoBufferContext context;
     context.gpuEnabled = true;
     HwVideoBufferPath path = HwVideoBufferPath::None;
-    std::unique_ptr<QHwVideoBuffer> buffer = makeHwVideoBuffer(gst_sample_get_buffer(sample), gst_sample_get_caps(sample), info, format, context, path);
+    std::unique_ptr<GstHwVideoBuffer> buffer = makeHwVideoBuffer(gst_sample_get_buffer(sample), gst_sample_get_caps(sample), info, format, context, path);
     if (!buffer) {
         QSKIP("vtdec's frame is not IOSurface-backed on this runner");
     }
     QCOMPARE(path, HwVideoBufferPath::IOSurface);
 
     // The same CVPixelBuffer read through the CPU is the reference.
-    const QImage actual = QVideoFrame(std::make_unique<GstTest::RhiBoundVideoBuffer>(std::move(buffer), rhi.get())).toImage();
+    const QImage actual = GstTest::rhiBoundFrame(std::move(buffer), rhi.get()).toImage();
     const QImage expected = GstTest::cpuImage(mapCpuFrame(gst_sample_get_buffer(sample), info, format));
     const QString mismatch = GstTest::firstImageMismatch(actual, expected, /*tolerance=*/8);
     QVERIFY2(mismatch.isEmpty(), qPrintable(mismatch));

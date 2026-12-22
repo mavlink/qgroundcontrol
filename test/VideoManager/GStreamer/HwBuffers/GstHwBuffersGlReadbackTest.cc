@@ -311,7 +311,7 @@ void GstHwBuffersGlReadbackTest::_testNv12PlanesReadBack()
                                static_cast<EGLDisplay>(QGCRhiCapture::qtEglDisplay()));
     sample.reset();
     QVERIFY(frame.validatePlaneHandles());
-    QCOMPARE(frame.format().viewport(), QRect(QPoint(0, 0), capsSize));
+    QCOMPARE(frame.surfaceFormat().viewport(), QRect(QPoint(0, 0), capsSize));
 
     QVideoFrameTexturesUPtr none;
     const QVideoFrameTexturesUPtr textures = frame.mapTextures(*rhi, none);
@@ -577,12 +577,12 @@ void GstHwBuffersGlReadbackTest::_testGlMemoryFrameToImage()
     HwVideoBufferContext context;
     context.gpuEnabled = true;
     HwVideoBufferPath path = HwVideoBufferPath::None;
-    std::unique_ptr<QHwVideoBuffer> buffer = makeHwVideoBuffer(gst_sample_get_buffer(gpuSample.get()), gst_sample_get_caps(gpuSample.get()), capsInfo, gpuFormat, context, path);
+    std::unique_ptr<GstHwVideoBuffer> buffer = makeHwVideoBuffer(gst_sample_get_buffer(gpuSample.get()), gst_sample_get_caps(gpuSample.get()), capsInfo, gpuFormat, context, path);
     QVERIFY2(buffer, "the GLMemory sample did not create a hardware video buffer");
     QCOMPARE(path, HwVideoBufferPath::GlMemory);
 
     // toImage() converts the whole frame; the viewport is the picture.
-    const QImage actual = QVideoFrame(std::make_unique<GstTest::RhiBoundVideoBuffer>(std::move(buffer), rhi)).toImage().copy(gpuFormat.viewport());
+    const QImage actual = GstTest::rhiBoundFrame(std::move(buffer), rhi).toImage().copy(gpuFormat.viewport());
     const QImage expected = mapCpuFrame(gst_sample_get_buffer(cpuSample.get()), info, format).toImage().copy(QRect(QPoint(0, 0), capsSize));
     const QString mismatch = GstTest::firstImageMismatch(actual, expected, /*tolerance=*/2);
     QVERIFY2(mismatch.isEmpty(), qPrintable(mismatch));
@@ -714,7 +714,7 @@ void GstHwBuffersGlReadbackTest::_testUnsharedGlMemoryTakesCpuPath()
     HwVideoBufferPath path = HwVideoBufferPath::GlMemory;
     // Warned once per process.
     ignoreLogMessage("Video.GStreamer.HwBuffers.GstGlBuf", QtWarningMsg, QRegularExpression(QStringLiteral("doesn't share with Qt's")));
-    const std::unique_ptr<QHwVideoBuffer> buffer = makeHwVideoBuffer(
+    const std::unique_ptr<GstHwVideoBuffer> buffer = makeHwVideoBuffer(
         gst_sample_get_buffer(sample.get()), gst_sample_get_caps(sample.get()), info, QVideoFrameFormat(QSize(64, 48), QVideoFrameFormat::Format_RGBA8888), context, path);
     QVERIFY2(!buffer, "Qt's context can't sample a texture of a GL context outside its share group");
     QCOMPARE(path, HwVideoBufferPath::None);

@@ -17,8 +17,8 @@ extern "C" {
 // calls in that release's qtmultimedia/src/plugins/multimedia/ffmpeg: QFFmpegVideoBuffer, QFFmpeg::getFormat() and
 // QFFmpeg::VideoRenderer::renderInternal(), which this file follows (on Android with
 // QFFmpeg::HWAccel::createFramesContext()), and QVideoFramePrivate::createFrame().
-static_assert(QT_VERSION == QT_VERSION_CHECK(6, 12, 0),
-              "The FFmpeg receiver's use of Qt's FFmpeg plugin implementation was validated with Qt 6.12.0 only; "
+static_assert(QT_VERSION == QT_VERSION_CHECK(6, 12, 1),
+              "The FFmpeg receiver's use of Qt's FFmpeg plugin implementation was validated with Qt 6.12.1 only; "
               "check it against this Qt version as src/VideoManager/FFmpeg/FFmpegQtInternals.cc describes");
 
 namespace FFmpegQtInternals {

@@ -795,7 +795,7 @@ void VideoManagerTest::_testScreenshotsComeFromStreamsOnDisplay()
     _primary->setState(VideoReceiver::State::Streaming);
 
     // Qt Multimedia converts on the CPU when the platform (offscreen here) has no RHI, and says so.
-    ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("No RHI backend")));
+    ignoreLogMessage("qt.multimedia.threadlocalrhi", QtWarningMsg, QRegularExpression(QStringLiteral("No RHI backend")));
 
     // The thermal output holds a frame but isn't streaming: only the primary stream is saved. Files are written off
     // the GUI thread.
@@ -858,7 +858,7 @@ void VideoManagerTest::_testScreenshotFailuresReachUser()
         showFrame(output.get(), frame);
         _primary->setState(VideoReceiver::State::Streaming);
     }
-    ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("No RHI backend")));
+    ignoreLogMessage("qt.multimedia.threadlocalrhi", QtWarningMsg, QRegularExpression(QStringLiteral("No RHI backend")));
     QSignalSpy errorSpy(_videoManager->primaryStream(), &VideoStreamController::errorOccurred);
 
     const bool written = onDisplay && !file.isEmpty();
@@ -928,7 +928,7 @@ void VideoManagerTest::_testScreenshotFollowsForcedAspectRatio()
     // A frame of 64 × 48 is saved as wide as the output shows it, with every row it has.
     showFrame(output, VideoTestHelpers::redTopLeftQuadrant());
     _primary->setState(VideoReceiver::State::Streaming);
-    ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("No RHI backend")));
+    ignoreLogMessage("qt.multimedia.threadlocalrhi", QtWarningMsg, QRegularExpression(QStringLiteral("No RHI backend")));
     const QString shot = tempDir.filePath(QStringLiteral("shot.png"));
     _videoManager->grabImage(shot);
     QTRY_COMPARE_WITH_TIMEOUT(QImage(shot).size(), QSize(85, 48), TestTimeout::mediumMs());
@@ -987,7 +987,7 @@ void VideoManagerTest::_testAdvertisedRotationTurnsVideo()
     showFrame(output, VideoTestHelpers::redTopLeftQuadrant());
     QTRY_COMPARE_WITH_TIMEOUT(output->property("aspectRatio").toReal(), static_cast<qreal>(videoSize.width()) / videoSize.height(), TestTimeout::shortMs());
     _primary->setState(VideoReceiver::State::Streaming);
-    ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("No RHI backend")));
+    ignoreLogMessage("qt.multimedia.threadlocalrhi", QtWarningMsg, QRegularExpression(QStringLiteral("No RHI backend")));
     const QString shot = tempDir.filePath(QStringLiteral("shot.png"));
     _videoManager->grabImage(shot);
     QTRY_COMPARE_WITH_TIMEOUT(QImage(shot).size(), videoSize, TestTimeout::mediumMs());
@@ -1036,7 +1036,7 @@ void VideoManagerTest::_testCameraTransformTurnsItsPicture()
 
     // Screenshots save it as displayed: turned clockwise, which puts the red quadrant top right, and mirrored, which
     // brings it back to the top left.
-    ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("No RHI backend")));
+    ignoreLogMessage("qt.multimedia.threadlocalrhi", QtWarningMsg, QRegularExpression(QStringLiteral("No RHI backend")));
     QVERIFY(camera->takeScreenshot(shot));
     QTRY_COMPARE_WITH_TIMEOUT(QImage(shot).size(), QSize(48, 64), TestTimeout::mediumMs());
     QCOMPARE(VideoTestHelpers::redCorner(QImage(shot)), std::optional<Qt::Corner>(Qt::TopLeftCorner));

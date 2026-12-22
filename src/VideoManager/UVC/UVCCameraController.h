@@ -101,11 +101,11 @@ public:
     /// The camera's zoom range; both 1 for a camera that doesn't zoom, or without a camera.
     qreal minimumZoom() const;
     qreal maximumZoom() const;
-    /// Whether the camera's exposure compensation can be set. Never on Linux, where Qt's V4L2 camera reads the focus
-    /// range into the exposure compensation range.
+    /// Whether the camera's exposure compensation can be set. Never on Linux, where Qt's V4L2 camera sets
+    /// a wrong value.
     bool exposureAdjustable() const;
     /// Whether the camera can focus at infinity, one of the fixed focus modes. Never on Linux, where Qt's V4L2 camera
-    /// doesn't read the focus range, so it can't set a focus distance.
+    /// focuses at the nearest instead.
     bool focusAdjustable() const;
 
     /// Turns the camera's photos clockwise by @p rotation and then mirrors them when @p mirrored, as the output

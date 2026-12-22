@@ -52,14 +52,15 @@ enum class ImportOutcome
     Imported,
     NotImportable,  ///< Stopped before the driver was asked: by the QRhi mapping it, or by the frame's layout.
     Rejected,       ///< The driver refused the frame.
-    Unrecoverable,  ///< The driver refused it in a way no later frame avoids (EGL_BAD_MATCH).
+    Unrecoverable,  ///< The driver refused it in a way no later frame avoids, as Qt judges it.
     FdDupFailed,    ///< A plane's dma-buf fd could not be duplicated (EMFILE, EBADF): no fault of the driver's.
 };
 
 struct ImportResult
 {
     QVideoFrameTexturesUPtr textures;
-    /// The driver rejected the import in a way no later frame can avoid (EGL_BAD_MATCH, QTBUG-112312).
+    /// The driver rejected the import in a way no later frame can avoid, as Qt judges it: EGL_BAD_MATCH (QTBUG-112312),
+    /// or EGL_BAD_PARAMETER for a plane without a modifier or with one the display does list (Qt 6.12.1).
     bool unrecoverable = false;
 };
 

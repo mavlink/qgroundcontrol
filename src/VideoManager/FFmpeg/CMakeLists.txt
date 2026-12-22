@@ -45,13 +45,13 @@ if(_ffmpeg_missing)
     return()
 endif()
 
-# The FFmpeg release Qt 6.12.0's kit ships.
+# The FFmpeg release Qt 6.12.1's kit ships.
 set(QGC_FFMPEG_TAG
-    "n9.0.1"
+    "n9.0.2"
     CACHE STRING "FFmpeg release whose headers the FFmpeg video receiver compiles against"
 )
 set(QGC_FFMPEG_SOURCE_SHA256
-    "195d54bebe1a27f84d77f4b989d193466f305b355da92292766a69f16880b18a"
+    "6e374ed621e48faa40639307dff48ba6fe574a509977956d2cce9669b7cc27e9"
     CACHE STRING "SHA-256 of the source archive of QGC_FFMPEG_TAG"
 )
 

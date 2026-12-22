@@ -35,10 +35,10 @@ constexpr bool kStillPhotos = true;
 constexpr bool kStillPhotos = false;
 #endif
 
-// Qt defect, seen in Qt 6.12.0: QV4L2Camera::initV4L2Controls() reads the focus range into the exposure compensation
-// range and never sets its focus range (qtmultimedia/src/plugins/multimedia/ffmpeg/qv4l2camera.cpp), so neither
-// control does what it is asked. Fixed after 6.12.0 by qtmultimedia b7f6f39957 (6.12 branch): remove this constant and
-// its two uses once the minimum Qt has that fix.
+// Qt defect, seen in Qt 6.12.1: QV4L2Camera (qtmultimedia/src/plugins/multimedia/ffmpeg/qv4l2camera.cpp) focuses at
+// infinity by setting the largest V4L2_CID_FOCUS_ABSOLUTE, which V4L2 defines as the nearest, and sets
+// V4L2_CID_AUTO_EXPOSURE_BIAS, an index into a menu, to thousandths of an EV. Remove this constant and its two uses once
+// the minimum Qt sets both as V4L2 defines them.
 #if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
 constexpr bool kExposureAndFocusControls = false;
 #else

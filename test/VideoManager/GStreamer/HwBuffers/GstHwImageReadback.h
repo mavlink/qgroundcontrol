@@ -11,9 +11,11 @@
 #include <QtGui/QImage>
 #include <QtMultimedia/QVideoFrame>
 #include <QtMultimedia/private/qhwvideobuffer_p.h>
+#include <QtMultimedia/private/qvideoframe_p.h>
 #include <QtMultimedia/private/qvideoframeconverter_p.h>
 
 #include "GStreamerTestHelpers.h"
+#include "GstHwVideoBuffer.h"
 #include "GstScoped.h"
 
 #if defined(QGC_HAS_GST_DMABUF_GPU_PATH)
@@ -42,8 +44,6 @@ public:
 
     QRhi* associatedCurrentThreadRhi() const override { return _rhi; }
 
-    QVideoFrameFormat format() const override { return _buffer->format(); }
-
     MapData map(QVideoFrame::MapMode mode) override { return _buffer->map(mode); }
 
     void unmap() override { _buffer->unmap(); }
@@ -58,6 +58,13 @@ private:
     std::unique_ptr<QHwVideoBuffer> _buffer;
     QRhi* _rhi = nullptr;
 };
+
+/// The frame of @p buffer, bound to @p rhi.
+inline QVideoFrame rhiBoundFrame(std::unique_ptr<GstHwVideoBuffer> buffer, QRhi* rhi)
+{
+    const QVideoFrameFormat format = buffer->surfaceFormat();
+    return QVideoFramePrivate::createFrame(std::make_unique<RhiBoundVideoBuffer>(std::move(buffer), rhi), format);
+}
 
 /// @p frame converted on the CPU, the reference for a GPU conversion. QVideoFrame::toImage() would first probe for a
 /// thread-local QRhi, which fails with a warning on the offscreen platform tests run on.

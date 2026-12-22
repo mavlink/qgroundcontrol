@@ -16,7 +16,7 @@
 #include <private/qvideotexturehelper_p.h>
 #include <rhi/qrhi.h>
 
-static_assert(GstQtDmaBufImport::kImplicitModifier == QtMultimediaPrivate::DmaBufFormatModifierInvalid);
+static_assert(GstQtDmaBufImport::kImplicitModifier == static_cast<quint64>(QtMultimediaPrivate::DmaBufFormatModifierInvalid));
 
 namespace GstQtDmaBufImport {
 
@@ -78,7 +78,7 @@ ImportResult importTextures(QRhi& rhi, std::span<const Plane> planes, QVideoFram
                        .offset = planes[i].offset,
                        .pitch = planes[i].pitch,
                        .drmFormat = static_cast<QtMultimediaPrivate::DRMFormat>(planes[i].drmFourcc),
-                       .modifier = planes[i].modifier};
+                       .modifier = static_cast<QtMultimediaPrivate::DRMModifier>(planes[i].modifier)};
     }
     auto handles = QtMultimediaPrivate::importDmaBufTextures(rhi, context, QSpan(qtPlanes.data(), planes.size()), pixelFormat, frameSize, std::move(keepAlive));
     if (!handles) {

@@ -19,7 +19,7 @@
 #include "common/GstHwVideoInfo.h"      // GstHw::dmaDrmAwareVideoInfo()
 #include "dmabuf/GstDmaDrmCaps.h"       // the DMA_DRM sink caps, with the DMABuf path only
 
-class QHwVideoBuffer;
+class GstHwVideoBuffer;
 class QQuickWindow;
 
 /// Per-stream GPU path cache, keyed to a caps epoch. Once a sample validated on a path, makeHwVideoBuffer() tries that
@@ -32,10 +32,10 @@ struct HwResolvedPathCache
     bool validationFailureLogged = false;       // one warning per epoch for buffers that fail plane-handle validation
 };
 
-/// Selects the zero-copy QHwVideoBuffer for @p buffer; returns nullptr when no GPU path matches (CPU fallback). The
+/// Selects the zero-copy video buffer for @p buffer; returns nullptr when no GPU path matches (CPU fallback). The
 /// GstSample the buffer holds is only created once a path matches. Defined only in builds with a GPU path.
-std::unique_ptr<QHwVideoBuffer> makeHwVideoBuffer(GstBuffer* buffer, GstCaps* caps, const GstVideoInfo& info, QVideoFrameFormat format, const HwVideoBufferContext& context,
-                                                  HwVideoBufferPath& matchedPath, HwResolvedPathCache* cache = nullptr);
+std::unique_ptr<GstHwVideoBuffer> makeHwVideoBuffer(GstBuffer* buffer, GstCaps* caps, const GstVideoInfo& info, QVideoFrameFormat format, const HwVideoBufferContext& context,
+                                                    HwVideoBufferPath& matchedPath, HwResolvedPathCache* cache = nullptr);
 
 namespace HwBuffers {
 

@@ -19,7 +19,7 @@ just build
 ```
 
 The Qt kit has FFmpeg's libraries but not its headers. `CMakeLists.txt` here downloads the source of the FFmpeg
-release the kit's libraries are (`QGC_FFMPEG_TAG`, `n9.0.1` for Qt 6.12.0, pinned by `QGC_FFMPEG_SOURCE_SHA256`)
+release the kit's libraries are (`QGC_FFMPEG_TAG`, `n9.0.2` for Qt 6.12.1, pinned by `QGC_FFMPEG_SOURCE_SHA256`)
 into the CPM cache, and generates the headers into `build/ffmpeg-<tag>` with FFmpeg's `configure` and
 `make install-headers`, which compile nothing: configure needs the network once, `sh`, `make` and a C compiler. For
 Android, FFmpeg's `configure` is told the target and the NDK's compiler, so it runs nothing of what it compiles.
@@ -99,7 +99,7 @@ whose API is internal to Qt and may change in any release, and `Qt6::MultimediaP
 `QFFmpegVideoBuffer`, which turns a decoded `AVFrame`, a hardware one included, into a `QVideoFrame`;
 `QFFmpeg::getFormat()`, the decoder's format choice that Qt's texture converters need; and
 `QVideoFramePrivate::createFrame()`. On Android it also gives MediaCodec's frames a hardware frames context as Qt's
-player does, with FFmpeg's own functions. It compiles with Qt 6.12.0 only (`static_assert`). The application then
+player does, with FFmpeg's own functions. It compiles with Qt 6.12.1 only (`static_assert`). The application then
 holds a second copy of the plugin's code beside the plugin itself; its symbols are not exported.
 
 A new Qt version therefore needs the receiver looked at again before it builds: `QGC_FFMPEG_TAG` and its hash follow

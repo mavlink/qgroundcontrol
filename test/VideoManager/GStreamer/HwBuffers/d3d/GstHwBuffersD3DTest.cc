@@ -261,11 +261,11 @@ void testD3DFrameToImage(QRhi& rhi, const char* inputCaps, const char* uploadEle
     context.gpuEnabled = true;
     HwVideoBufferPath path = HwVideoBufferPath::None;
     const QVideoFrameFormat format(QSize(GST_VIDEO_INFO_WIDTH(&gpu.info), GST_VIDEO_INFO_HEIGHT(&gpu.info)), pixelFormat);
-    std::unique_ptr<QHwVideoBuffer> buffer = makeHwVideoBuffer(gst_sample_get_buffer(gpu.sample), gst_sample_get_caps(gpu.sample), gpu.info, format, context, path);
+    std::unique_ptr<GstHwVideoBuffer> buffer = makeHwVideoBuffer(gst_sample_get_buffer(gpu.sample), gst_sample_get_caps(gpu.sample), gpu.info, format, context, path);
     QVERIFY2(buffer, "D3D memory sample did not create a hardware video buffer");
     QCOMPARE(path, expectedPath);
 
-    const QImage actual = QVideoFrame(std::make_unique<GstTest::RhiBoundVideoBuffer>(std::move(buffer), &rhi)).toImage();
+    const QImage actual = GstTest::rhiBoundFrame(std::move(buffer), &rhi).toImage();
     const QImage expected = GstTest::cpuImage(mapCpuFrame(gst_sample_get_buffer(cpu.sample), cpu.info, format));
     const int chromaEdgeRadius = subsampledInput ? 2 : 0;
     const QString mismatch = GstTest::firstImageMismatch(actual, expected, /*tolerance=*/8, chromaEdgeRadius);
@@ -442,7 +442,7 @@ void GstHwBuffersD3DTest::_testWindowsGpuSinkPreservesSoftwarePixels()
 {
     GSTTEST_SKIP_UNLESS_FACTORIES("videotestsrc");
     // Mapping the center pixel converts on the CPU when Qt Multimedia finds no RHI for this thread, and says so.
-    ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("No RHI backend")));
+    ignoreLogMessage("qt.multimedia.threadlocalrhi", QtWarningMsg, QRegularExpression(QStringLiteral("No RHI backend")));
     QVideoSink videoSink;
     const auto result = GstQgcTest::runPipelineThroughQVideoSink(
         videoSink, "video/x-raw,format=BGRA,width=320,height=240,framerate=30/1",

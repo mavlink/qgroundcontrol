@@ -43,8 +43,8 @@ inline QList<IgnoredLog> encoderFallbackLogs()
 {
     return {
         {"qt.multimedia.ffmpeg.encoder", QtInfoMsg, QRegularExpression(QStringLiteral("^Recording new media"))},
-        {"default", QtWarningMsg, QRegularExpression(QStringLiteral("^(Cannot find software target format|Could not find target format)"))},
-        {"qt.multimedia.ffmpeg.videoencoder", QtWarningMsg, QRegularExpression(QStringLiteral("^No valid video codecs found"))},
+        {"default", QtWarningMsg, QRegularExpression(QStringLiteral("^Could not find target format"))},
+        {"qt.multimedia.ffmpeg.videoencoder", QtWarningMsg, QRegularExpression(QStringLiteral("^(No valid video codecs found|Couldn't open video encoder)"))},
         {"Video.QtVideoRecorder", QtWarningMsg, QRegularExpression(QStringLiteral("^Recording error: .* \"Could not initialize encoder\"$"))},
     };
 }
