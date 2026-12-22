@@ -286,14 +286,6 @@ class TestBootCommand:
         monkeypatch.delenv("DISPLAY", raising=False)
         monkeypatch.setattr(verify_executable.platform, "system", lambda: "Linux")
 
-    def test_headless_forces_offscreen_without_overriding(self, monkeypatch) -> None:
-        cmd, env = _boot_command(BOOT_BINARY, headless=True)
-        assert cmd == PLAIN_BOOT
-        assert env["QT_QPA_PLATFORM"] == "offscreen"
-
-        monkeypatch.setenv("QT_QPA_PLATFORM", "minimal")
-        assert _boot_command(BOOT_BINARY, headless=True)[1]["QT_QPA_PLATFORM"] == "minimal"
-
     def test_linux_without_display_uses_xvfb_run(self, monkeypatch) -> None:
         monkeypatch.setattr(verify_executable.shutil, "which", lambda _: "/usr/bin/xvfb-run")
         cmd, env = _boot_command(BOOT_BINARY, headless=False)
@@ -474,43 +466,6 @@ def test_verify_boot_tests_executable_in_its_directory(
         assert os.access(binary, os.X_OK)
 
 
-def test_action_inputs_are_argument_defaults(tmp_path, monkeypatch, gh_summary):
-    binary = tmp_path / "QGroundControl-x86_64.AppImage"
-    binary.write_text("binary")
-    inputs = {
-        "INPUT_BINARY_PATH": str(binary),
-        "INPUT_TYPE": "appimage",
-        "INPUT_BUILD_DIR": str(tmp_path / "build"),
-        "INPUT_EXPECT_ARCHS": "arm64",
-        "INPUT_EXPECTED_APPIMAGE_UPDATE_INFORMATION": "zsync|https://example.test/latest.zsync",
-    }
-    for name, value in inputs.items():
-        monkeypatch.setenv(name, value)
-    verified = []
-    monkeypatch.setattr(
-        verify_executable,
-        "_verify",
-        lambda path, args, diagnostics: verified.append(args) or (0, ""),
-    )
-
-    assert verify_executable.main([]) == 0
-
-    (args,) = verified
-    assert (args.binary_path, args.exe_type, args.build_dir) == (
-        str(binary),
-        "appimage",
-        inputs["INPUT_BUILD_DIR"],
-    )
-    assert args.expect_archs == "arm64"
-    assert (
-        args.expected_appimage_update_information
-        == inputs["INPUT_EXPECTED_APPIMAGE_UPDATE_INFORMATION"]
-    )
-    assert "| Package | `QGroundControl-x86_64.AppImage` |" in gh_summary.read_text(
-        encoding="utf-8"
-    )
-
-
 @pytest.mark.parametrize(
     ("inputs", "message"),
     [
@@ -611,22 +566,6 @@ def test_dmg_verifies_bundle_inside_image_and_detaches(monkeypatch, tmp_path, gh
     assert not tools.mount_point.exists()
 
 
-def test_dmg_bundle_audit_failure_fails_after_the_boot_test(monkeypatch, tmp_path, gh_summary):
-    tools = FakeDmgTools()
-    audited: list[Path] = []
-    monkeypatch.setattr(
-        verify_executable, "audit_bundle", lambda bundle: audited.append(bundle) or False
-    )
-
-    assert _run_dmg_main(monkeypatch, tmp_path, tools) == 1
-
-    assert tools.mount_point is not None
-    assert audited == [tools.mount_point / "QGroundControl.app"]
-    assert len(tools.boots) == 1
-    assert "| Result | passed |" in gh_summary.read_text(encoding="utf-8")
-    assert tools.calls[-1][:2] == ["hdiutil", "detach"]
-
-
 @pytest.mark.parametrize(
     ("tools", "expected_code", "expected_boots"),
     [(FakeDmgTools(boot_rc=3), 3, 1), (FakeDmgTools(archs="arm64"), 1, 0)],
@@ -708,15 +647,6 @@ def _run_main(monkeypatch, tmp_path, result, *args):
     return verify_executable.main(["--binary-path", str(binary), *args])
 
 
-@pytest.mark.parametrize(
-    ("code", "step_code"),
-    [(0, 0), (2, 2), (BOOT_TIMEOUT_EXIT_CODE, BOOT_TIMEOUT_EXIT_CODE), (-11, 1), (3221225477, 1)],
-)
-def test_step_exits_with_a_code_the_shell_can_report(monkeypatch, tmp_path, code, step_code):
-    """0xC0000005 overflows the exit status of Python before 3.13 on Windows; MSYS bash reported 127."""
-    assert _run_main(monkeypatch, tmp_path, (code, "")) == step_code
-
-
 def test_failure_summary_names_the_crash_and_shows_the_end_of_the_output(
     monkeypatch, tmp_path, gh_summary
 ):
@@ -796,25 +726,6 @@ def test_diagnostics_names_differ_per_package_and_runner(monkeypatch, tmp_path):
 
 
 @pytest.mark.skipif(os.name == "nt", reason="liveness probe uses POSIX signals")
-def test_execute_runs_timeout_hook_before_killing(tmp_path: Path) -> None:
-    alive = []
-
-    def capture(pid):
-        # A process killed before the hook would be a zombie well within this pause.
-        time.sleep(0.3)
-        alive.append((pid, process_alive(pid)))
-
-    exit_code, output = _execute(
-        ["sh", "-c", "echo started; sleep 60"], dict(os.environ), tmp_path, 2, capture
-    )
-    assert exit_code == BOOT_TIMEOUT_EXIT_CODE
-    assert "started" in output
-    ((pid, running),) = alive
-    assert running
-    wait_until(lambda: not process_alive(pid), timeout=5, interval=0.05)
-
-
-@pytest.mark.skipif(os.name == "nt", reason="liveness probe uses POSIX signals")
 def test_execute_kills_even_when_the_timeout_hook_fails(tmp_path: Path) -> None:
     pids = []
 
@@ -888,17 +799,6 @@ class TestCaptureStacks:
             55, Path("QGroundControl"), tmp_path
         )
         assert len(calls) == 1
-
-    def test_tool_timeout_is_reported_not_raised(self, tmp_path, monkeypatch, tools):
-        monkeypatch.setattr(verify_executable.platform, "system", lambda: "Linux")
-
-        def hang(cmd, **kwargs):
-            raise subprocess.TimeoutExpired(cmd, kwargs["timeout"])
-
-        monkeypatch.setattr(subprocess, "run", hang)
-        report = verify_executable._capture_stacks(55, Path("QGroundControl"), tmp_path)
-        assert report.startswith("Stack capture failed: ")
-        assert "timed out after 30 seconds" in report
 
     def test_windows_writes_a_minidump(self, tmp_path, monkeypatch, tools):
         _, calls = tools

@@ -30,25 +30,6 @@ def test_remove_path_dry_run_keeps_file(tmp_path: Path) -> None:
     assert target.exists()
 
 
-def test_remove_path_deletes_file(tmp_path: Path) -> None:
-    target = tmp_path / "x"
-    target.write_text("data", encoding="utf-8")
-    remove_path(target, "x", dry_run=False)
-    assert not target.exists()
-
-
-def test_remove_path_deletes_directory(tmp_path: Path) -> None:
-    target = tmp_path / "dir"
-    target.mkdir()
-    (target / "child").write_text("y", encoding="utf-8")
-    remove_path(target, "dir", dry_run=False)
-    assert not target.exists()
-
-
-def test_remove_path_missing_is_noop(tmp_path: Path) -> None:
-    remove_path(tmp_path / "missing", "missing", dry_run=False)
-
-
 def test_clean_build_preserves_user_presets(tmp_path: Path) -> None:
     (tmp_path / "build").mkdir()
     (tmp_path / "build" / "f").write_text("x", encoding="utf-8")

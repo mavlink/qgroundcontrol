@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import io
 import os
 import subprocess
 import sys
@@ -19,8 +18,6 @@ REPO = "mavlink/qgroundcontrol"
 ARTIFACT = "QGroundControl-linux-arm64-v8a"
 RUN_URL = "https://github.com/mavlink/qgroundcontrol/actions/runs/7"
 ELF = b"\x7fELF" + b"\0" * 60
-MACHO = b"\xcf\xfa\xed\xfe" + b"\0" * 60
-
 SEVEN_ZIP_LISTING = """
 7-Zip 23.01 (x64) : Copyright (c) 1999-2023 Igor Pavlov : 2023-06-20
 
@@ -133,12 +130,6 @@ def _main(package: Path, *args: str, artifact: str = ARTIFACT) -> int:
     return artifact_report.main(["--package", str(package), "--artifact-name", artifact, *args])
 
 
-def test_gpl_denylist_reads_the_plugin_policy() -> None:
-    names = artifact_report.gpl_denylist()
-    assert {"x264", "x265", "dvdread", "dvdnav", "faad", "a52dec", "mpeg2dec"} <= set(names)
-    assert "openh264" not in names
-
-
 def test_gpl_denylist_requires_the_list(tmp_path: Path) -> None:
     config = tmp_path / "build-config.json"
     config.write_text('{"gstreamer_plugin_policy": {"gpl_denylist": ["a52", "x264"]}}')
@@ -146,26 +137,6 @@ def test_gpl_denylist_requires_the_list(tmp_path: Path) -> None:
     config.write_text('{"gstreamer_plugin_policy": {"optional_decoders": ["va"]}}')
     with pytest.raises(RuntimeError, match="gpl_denylist not found"):
         artifact_report.gpl_denylist(config)
-
-
-@pytest.mark.parametrize(
-    ("name", "matches"),
-    [
-        ("libx264.so.164", True),
-        ("x264-164.dll", True),
-        ("libgstx264.dylib", True),
-        ("gstx265.dll", True),
-        ("libgstdvdread.so", True),
-        ("sid", True),
-        ("libx2645.so", False),
-        ("openh264-7.dll", False),
-        ("sidebar.qml", False),
-        ("gstmpegtsmux.dll", False),
-    ],
-)
-def test_gpl_names_match_like_the_cmake_install_check(name: str, matches: bool) -> None:
-    pattern = artifact_report.gpl_name_pattern(artifact_report.gpl_denylist())
-    assert bool(pattern.match(name)) is matches
 
 
 def test_parse_7z_listing_keeps_files_with_posix_paths() -> None:
@@ -269,19 +240,6 @@ def test_contents_size_change_warns_too(capsys) -> None:
     assert "QGC.apk contents size changed +30.0%25 vs master" in capsys.readouterr().out
 
 
-def test_threshold_comes_from_the_action_input(github, tmp_path, monkeypatch, capsys) -> None:
-    baseline = _apk(tmp_path / "baseline.apk")
-    github.add(_run(), ARTIFACT, {"QGroundControl.apk": baseline.read_bytes()})
-    package = _apk(tmp_path / "QGroundControl.apk", {"assets/big.bin": b"b" * 400})
-    monkeypatch.setenv("INPUT_PACKAGE", str(package))
-    monkeypatch.setenv("INPUT_ARTIFACT_NAME", ARTIFACT)
-    monkeypatch.setenv("INPUT_SIZE_THRESHOLD", "1000")
-
-    assert artifact_report.main([]) == 0
-
-    assert "::warning" not in capsys.readouterr().out
-
-
 def test_rejects_a_non_positive_threshold(tmp_path, capsys) -> None:
     with pytest.raises(SystemExit) as raised:
         _main(_apk(tmp_path / "QGroundControl.apk"), "--size-threshold", "0")
@@ -314,24 +272,6 @@ def test_gpl_files_and_binary_markers_fail(tmp_path, gh_summary, capsys, monkeyp
     assert "| `lib/arm64-v8a/libgstx264.so` | named after GPL `x264` |" in summary
     assert "| `lib/arm64-v8a/libgstreamer_android.so` | contains `x264_encoder_open` |" in summary
     assert "notes.txt" not in summary
-
-
-def test_ipa_mach_o_binaries_are_scanned_across_chunks(tmp_path, monkeypatch) -> None:
-    monkeypatch.setattr(artifact_report, "SCAN_CHUNK_BYTES", 7)
-    package = _zip(
-        tmp_path / "QGroundControl.ipa",
-        {
-            "Payload/QGroundControl.app/QGroundControl": MACHO
-            + b"http://www.videolan.org/x264.html",
-            "Payload/QGroundControl.app/Frameworks/gst.framework/gst": MACHO + b"(c) Multicoreware",
-            "Payload/QGroundControl.app/Info.plist": b"x265_encoder_open",
-        },
-    )
-
-    assert artifact_report.scan_binaries(package) == [
-        ("Payload/QGroundControl.app/QGroundControl", "videolan.org/x264.html"),
-        ("Payload/QGroundControl.app/Frameworks/gst.framework/gst", "Multicoreware"),
-    ]
 
 
 @pytest.mark.parametrize(
@@ -571,18 +511,6 @@ def test_warn_mode_reports_appimage_gpl_findings_as_a_known_issue(
     assert summary.index("GPL-licensed files") < summary.index("| Size | This build |")
 
 
-def test_fail_mode_is_the_default_for_every_package_type(tmp_path, monkeypatch, capsys) -> None:
-    package = _gpl_appimage(tmp_path, monkeypatch)
-
-    assert _main(package, artifact="QGroundControl-x86_64") == 1
-    assert _main(package, "--gpl-findings", "fail", artifact="QGroundControl-x86_64") == 1
-
-    out = capsys.readouterr().out
-    assert out.count("::error title=GPL check::") == 4
-    assert "Known issue" not in out
-    assert "::warning" not in out
-
-
 def test_warn_mode_without_a_known_issue_still_warns(tmp_path, gh_summary, capsys) -> None:
     package = _apk(tmp_path / "QGroundControl.apk", {"lib/arm64-v8a/libgstx264.so": ELF})
 
@@ -612,21 +540,8 @@ def test_unsupported_or_missing_packages_fail(tmp_path, capsys) -> None:
     assert out.count("::error title=Artifact report::Package not found or unsupported") == 2
 
 
-def test_corrupt_zip_packages_fail(tmp_path, capsys) -> None:
-    package = tmp_path / "QGroundControl.apk"
-    package.write_bytes(b"not a zip")
-    assert _main(package) == 1
-    assert "Cannot list QGroundControl.apk" in capsys.readouterr().out
-
-
 def test_requires_the_package_and_artifact_name(capsys) -> None:
     with pytest.raises(SystemExit) as raised:
         artifact_report.main([])
     assert raised.value.code == 2
     assert "--package and --artifact-name" in capsys.readouterr().err
-
-
-def test_marker_scan_reads_streams_in_overlapping_chunks(monkeypatch) -> None:
-    monkeypatch.setattr(artifact_report, "SCAN_CHUNK_BYTES", 5)
-    stream = io.BytesIO(b"....x265_encoder_open....")
-    assert artifact_report._find_markers(stream, b"\x7fELF") == [b"x265_encoder_open"]

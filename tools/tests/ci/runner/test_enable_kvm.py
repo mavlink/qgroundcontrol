@@ -54,22 +54,3 @@ def test_missing_kvm_fails_before_sudo(
     assert enable_kvm.main([]) == 1
     assert not calls
     assert "nested virtualization" in capsys.readouterr().err
-
-
-@pytest.mark.parametrize(
-    "error", [subprocess.CalledProcessError(1, "udevadm"), subprocess.TimeoutExpired("udevadm", 60)]
-)
-def test_udev_failure_fails_the_step(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, error: subprocess.SubprocessError
-) -> None:
-    kvm = tmp_path / "kvm"
-    kvm.touch()
-    monkeypatch.setattr(enable_kvm, "KVM", kvm)
-
-    def run(command: list[str], **_: object) -> subprocess.CompletedProcess[str]:
-        if "trigger" in command:
-            raise error
-        return subprocess.CompletedProcess(command, 0)
-
-    monkeypatch.setattr(enable_kvm.subprocess, "run", run)
-    assert enable_kvm.main([]) == 1

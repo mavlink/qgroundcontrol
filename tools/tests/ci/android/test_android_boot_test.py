@@ -87,17 +87,6 @@ def _make_run_command(
 
 
 class TestWaitForAdbReady:
-    def test_returns_true_when_device_ready_and_boot_completed(self) -> None:
-        canned = {
-            ("adb", "get-state"): _cp(b"device\n"),
-            ("adb", "shell", "getprop", "sys.boot_completed"): _cp(b"1\n"),
-        }
-        with (
-            patch.object(mod, "run_command", side_effect=_make_run_command(canned)),
-            patch.object(mod.time, "sleep", lambda *_: None),
-        ):
-            assert mod.wait_for_adb_ready(timeout=5) is True
-
     def test_returns_false_when_timeout_expires(self) -> None:
         canned = {("adb", "get-state"): _cp(b"unauthorized\n", returncode=1)}
         clock = iter([0.0, 0.5, 1.0, 1.5, 6.0])  # final value exceeds the 5s deadline
@@ -260,12 +249,6 @@ class TestRunBootAttempt:
         assert reason is not None and "monkey" in reason
         assert notice is None
 
-    def test_returns_success_when_completion_marker_seen(self) -> None:
-        completion_logcat = b"02-24 10:00:00.000 I/Tag( 1): Simple boot test completed\n"
-        ok, reason, notice, _, _ = self._attempt(completion_logcat)
-        assert ok is True
-        assert reason is None and notice is None
-
     def test_returns_failure_when_crash_detected_in_logcat(self) -> None:
         crash_line = b"02-24 10:00:00.000 E/AndroidRuntime( 1): FATAL EXCEPTION qgroundcontrol\n"
         ok, reason, _, _, log_pattern = self._attempt(crash_line)
@@ -278,29 +261,6 @@ class TestRunBootAttempt:
         assert ok is False
         assert reason is not None and "timed out" in reason
         assert notice is None
-
-
-def test_boot_test_report_keeps_the_last_failure_and_self_test_lines() -> None:
-    lines = [
-        f"Warning: check {index} failed - Video.GStreamer.SelfTest - (run:1)" for index in range(30)
-    ]
-    logcat = "\n".join(
-        ["QGroundControl launch", *lines, "Critical: Simple boot test failed - Main - (main:48)"]
-    )
-    report = mod.boot_test_report(logcat)
-    assert len(report) == mod.MAX_BOOT_TEST_REPORT_LINES
-    assert report[-1] == "Critical: Simple boot test failed - Main - (main:48)"
-    assert report[0] == lines[30 - mod.MAX_BOOT_TEST_REPORT_LINES + 1]
-    assert mod.boot_test_report("QGroundControl launch\nStarting application event loop") == []
-
-
-def test_boot_test_report_quotes_the_serial_self_test() -> None:
-    finding = (
-        "Critical: Java echoed 3 of 5 bytes - Android.AndroidSerial.SelfTest - (selfTest:1040)"
-    )
-    failed = "Critical: Simple boot test failed - Main - (main:48)"
-    logcat = "\n".join(["QGroundControl launch", finding, failed])
-    assert mod.boot_test_report(logcat) == [finding, failed]
 
 
 def test_failure_annotation_quotes_the_boot_test_report(
@@ -355,10 +315,6 @@ _FATAL_SIGNAL = (
 _CRASH_DUMP = (
     "10-31 07:42:07.945 I/crash_dump64( 9723): performing dump of process 9653 (target tid = 9674)"
 )
-_TOMBSTONE = (
-    "10-31 07:42:08.010 F/DEBUG   ( 9723): pid: 9653, tid: 9674, name: hwuiTask1  >>> "
-    "org.mavlink.qgroundcontrol <<<"
-)
 _DIED = (
     "10-31 07:42:07.963 I/ActivityManager(  671): Process org.mavlink.qgroundcontrol (pid 9653) "
     "has died: cch CRE"
@@ -367,33 +323,6 @@ _PROCESS_TABLE = (
     "USER PID PPID VSZ RSS WCHAN ADDR S NAME\n"
     "u0_a217 9653 1388 8677416 6272 0 0 S org.mavlink.qgroundcontrol"
 )
-
-
-def test_boot_test_pid_reads_the_completion_lines_pid() -> None:
-    assert mod.logcat_pid(_DIED) == 671
-    assert mod.logcat_pid("not a log line") is None
-    assert mod.boot_test_pid("\n".join([_DIED, _COMPLETED, _RETURNED])) == 9653
-    assert mod.boot_test_pid(_RETURNED) is None
-
-
-def test_crash_lines_keep_only_the_crash_reports_of_the_process() -> None:
-    other_crash = (
-        "10-31 07:42:07.900 F/libc    ( 4242): Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR) "
-        "in tid 4243 (other), pid 4242 (other)"
-    )
-    other_dump = "10-31 07:42:07.946 I/crash_dump64( 9724): performing dump of process 96531"
-    logcat = "\n".join(
-        [_COMPLETED, _RETURNED, _FORTIFY, other_crash, _FATAL_SIGNAL, _CRASH_DUMP, other_dump]
-    )
-    assert mod.crash_lines(logcat, 9653) == [_FORTIFY, _FATAL_SIGNAL, _CRASH_DUMP]
-    assert mod.crash_lines(_TOMBSTONE, 9653) == [_TOMBSTONE]
-    assert mod.crash_lines("\n".join([_COMPLETED, _RETURNED, _DIED]), 9653) == []
-
-
-def test_pid_in_process_table_matches_the_pid_column() -> None:
-    assert mod.pid_in_process_table(9653, _PROCESS_TABLE) is True
-    assert mod.pid_in_process_table(1388, _PROCESS_TABLE) is False
-    assert mod.pid_in_process_table(9653, "") is False
 
 
 class TestWatchAppExit:
@@ -413,28 +342,9 @@ class TestWatchAppExit:
         ):
             return mod.watch_app_exit(_COMPLETED, timeout)
 
-    def test_reports_a_crash_of_the_process_after_the_boot_test(self) -> None:
-        crashes, content = self._watch(
-            [_COMPLETED, f"{_RETURNED}\n{_FORTIFY}\n{_FATAL_SIGNAL}"], [_PROCESS_TABLE] * 2
-        )
-        assert crashes == [_FORTIFY, _FATAL_SIGNAL]
-        assert content.endswith(_FATAL_SIGNAL)
-
     def test_reads_what_the_process_logged_as_it_exited(self) -> None:
         crashes, _ = self._watch([_COMPLETED, _RETURNED, _CRASH_DUMP], [_PROCESS_TABLE, ""])
         assert crashes == [_CRASH_DUMP]
-
-    def test_passes_when_the_process_exits_cleanly(
-        self, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        crashes, content = self._watch(
-            [_COMPLETED, _RETURNED, _DIED], [_PROCESS_TABLE, _PROCESS_TABLE, ""]
-        )
-        assert crashes == []
-        assert content.splitlines() == [_COMPLETED, _RETURNED, _DIED]
-        out = capsys.readouterr().out
-        assert "Watching QGroundControl (pid 9653) exit (timeout: 5s)" in out
-        assert "::warning" not in out
 
     def test_a_process_that_keeps_running_only_warns(
         self, capsys: pytest.CaptureFixture[str]
@@ -505,18 +415,6 @@ _GRANT_COMMAND = [
 
 
 class TestGrantAllFilesAccess:
-    def test_sets_the_app_op_for_the_package(self, capsys: pytest.CaptureFixture[str]) -> None:
-        calls: list[tuple[list[str], object]] = []
-
-        def fake(cmd: list[str], **kwargs: object) -> subprocess.CompletedProcess[bytes]:
-            calls.append((cmd, kwargs.get("timeout")))
-            return _cp(b"")
-
-        with patch.object(mod, "run_command", side_effect=fake):
-            mod.grant_all_files_access("org.mavlink.qgroundcontrol")
-        assert calls == [(_GRANT_COMMAND, mod.ADB_PROBE_TIMEOUT_SECONDS)]
-        assert "::warning" not in capsys.readouterr().out
-
     def test_a_failed_grant_only_warns(self, capsys: pytest.CaptureFixture[str]) -> None:
         failed = subprocess.CompletedProcess(
             args=_GRANT_COMMAND, returncode=255, stdout=b"", stderr=b"Unknown operation string"

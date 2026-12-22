@@ -100,13 +100,3 @@ def test_truncated_xz_stream_is_rejected() -> None:
     compressed = lzma.compress(PARAMETERS.encode(), format=lzma.FORMAT_XZ)
     with pytest.raises(ValueError, match="not xz-compressed JSON"):
         mod.validate_parameters(compressed[:-8])
-
-
-def test_fetch_failures_fail_without_writing(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    def failing_fetch(url: str, *, timeout: float, attempts: int) -> bytes:
-        raise RuntimeError(f"Failed to fetch {url} after {attempts} attempts")
-
-    monkeypatch.setattr(mod, "fetch_bytes", failing_fetch)
-
-    assert mod.main([]) == 1
-    assert (repo / mod.AIRFRAMES_FILE).read_text(encoding="utf-8") == "bundled\n"

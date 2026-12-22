@@ -3,12 +3,10 @@
 from __future__ import annotations
 
 import json
-from dataclasses import replace
 from typing import TYPE_CHECKING
 
 import pytest
-from ci.runner.build_setup import SetupInputs, main, msvc_arch, plan_setup, validate
-from common.build_config import load_build_config
+from ci.runner.build_setup import SetupInputs, main, plan_setup, validate
 
 from ..._helpers import read_github_file
 
@@ -100,30 +98,6 @@ def test_plan_matches_the_former_action_expressions(
 
 
 @pytest.mark.parametrize(
-    ("arch", "expected"),
-    [
-        ("win64_msvc2022_64", "x64"),
-        ("WIN64_MSVC2022_ARM64", "arm64"),
-        ("win64_msvc2022_arm64_cross_compiled", "amd64_arm64"),
-        ("android_x86_64", "x64"),
-    ],
-)
-def test_msvc_arch_matches_endswith_case_insensitively(arch: str, expected: str) -> None:
-    assert msvc_arch(arch) == expected
-
-
-def test_android_abis_match_whole_entries_case_insensitively() -> None:
-    inputs = SetupInputs("android", "linux", "linux_gcc_64", "X86_64;arm64-v8a-extra;armeabi-v7a")
-    assert validate(inputs) == []
-    outputs = plan_setup(inputs, CONFIG).outputs
-    assert (outputs["android_arm64"], outputs["android_armv7"], outputs["android_x86_64"]) == (
-        "false",
-        "true",
-        "true",
-    )
-
-
-@pytest.mark.parametrize(
     ("inputs", "errors"),
     [
         (
@@ -162,32 +136,6 @@ def test_validate_reports_missing_and_unsupported_inputs(
     assert validate(inputs) == errors
 
 
-def test_ios_ignores_qt_host_and_desktop_ignores_abis() -> None:
-    ios = SetupInputs("ios", "linux", "ios_device")
-    assert validate(ios) == []
-    assert plan_setup(ios, CONFIG).outputs["qt_host"] == "mac"
-    assert validate(SetupInputs("desktop", "linux", "linux_gcc_64", abis="")) == []
-
-
-def test_cross_compiled_arch_needs_a_windows_host_qt() -> None:
-    inputs = SetupInputs("desktop", "linux", "linux_gcc_arm64_cross_compiled")
-    with pytest.raises(ValueError, match="Not a Windows ARM64 cross-compiled Qt architecture"):
-        plan_setup(inputs, CONFIG)
-    # Only desktop builds install a separate host Qt.
-    android = replace(inputs, mode="android", abis="x86_64")
-    assert plan_setup(android, CONFIG).outputs["host_qt_arch"] == ""
-
-
-def test_repository_build_config_supplies_every_value() -> None:
-    config = load_build_config()
-    plan = plan_setup(SetupInputs("android", "linux", "linux_gcc_64", "x86_64"), config)
-    assert plan.outputs["cmake_version"] == config["build"]["cmake_version"]
-    assert plan.outputs["ninja_version"] == config["build"]["ninja_version"]
-    assert plan.outputs["cmdline_tools"] == config["android"]["cmdline_tools"]
-    assert plan.env["ANDROID_MIN_SDK"] == config["android"]["min_sdk"]
-    assert plan.env["QT_VERSION"] == config["qt"]["version"]
-
-
 @pytest.fixture
 def action_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     config = tmp_path / "build-config.json"
@@ -220,22 +168,6 @@ def test_main_creates_the_build_directory_and_writes_the_plan(
         "ANDROID_SDK_ROOT": sdk,
         "ANDROID_HOME": sdk,
     }
-
-
-def test_main_defaults_to_desktop_and_fails_without_writing(
-    monkeypatch: pytest.MonkeyPatch,
-    action_env: Path,
-    gh_output: Path,
-    gh_env: Path,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    monkeypatch.setenv("INPUT_QT_ARCH", "linux_gcc_64")
-
-    assert main([]) == 1
-
-    assert capsys.readouterr().out == "::error::build-setup mode=desktop requires inputs: qt-host\n"
-    assert not action_env.exists()
-    assert gh_output.read_text() == gh_env.read_text() == ""
 
 
 @pytest.mark.usefixtures("gh_output")

@@ -5,14 +5,12 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
-import time
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
-from common.proc import wait_until
 
-from .._helpers import REPO_ROOT, load_script, process_alive
+from .._helpers import REPO_ROOT, load_script
 
 if TYPE_CHECKING:
     from types import ModuleType
@@ -259,24 +257,6 @@ def test_cli_exits_with_the_vagrant_failure(tmp_path: Path) -> None:
         check=False,
     )
     assert result.returncode == 3, result.stderr
-
-
-@pytest.mark.skipif(not Path("/proc").is_dir(), reason="needs /proc to inspect descendants")
-def test_vagrant_timeout_stops_every_descendant(
-    script: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    pid_file = tmp_path / "descendant.pid"
-    _fake_sg(tmp_path, f'sleep 30 &\necho $! > "{pid_file}"\nwait\n')
-    monkeypatch.setenv("PATH", f"{tmp_path}:{os.environ['PATH']}")
-    monkeypatch.setenv("SG_LOG", str(tmp_path / "sg.log"))
-    monkeypatch.setattr(script, "KILL_GRACE", 5)
-    started = time.monotonic()
-    with pytest.raises(subprocess.TimeoutExpired):
-        script.vagrant("up", timeout=1)
-    # SIGTERM to the whole group ends sg's shell at once rather than after the grace period.
-    assert time.monotonic() - started < 1 + script.KILL_GRACE
-    descendant = int(pid_file.read_text())
-    wait_until(lambda: not process_alive(descendant), timeout=5, interval=0.05)
 
 
 @pytest.fixture

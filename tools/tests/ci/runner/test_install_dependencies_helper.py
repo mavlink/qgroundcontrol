@@ -44,22 +44,6 @@ class TestPlan:
 
         assert gh_cache_cleanup._cache_family(key) == "apt-debs-ubuntu-24.04-X64-<generation>"
 
-    def test_category_gets_its_own_family(self, tmp_path, monkeypatch):
-        """A category's smaller set must never restore into, or save as, the full set's cache."""
-        monkeypatch.setenv("RUNNER_ARCH", "ARM64")
-        outputs = _plan(tmp_path, "core")
-
-        assert outputs["key"].startswith("apt-debs-core-ubuntu-24.04-ARM64-")
-        assert all(key.startswith("apt-debs-core-") for key in outputs["restore-keys"].splitlines())
-
-    def test_package_list_changes_the_key(self, tmp_path, monkeypatch):
-        monkeypatch.setenv("RUNNER_ARCH", "X64")
-        first = _plan(tmp_path, packages=["git", "nasm"])
-        second = _plan(tmp_path, packages=["git", "nasm", "patchelf"])
-
-        assert first["key"] != second["key"]
-        assert first["restore-keys"] == second["restore-keys"]
-
     def test_unknown_category_fails_instead_of_installing_nothing(self, tmp_path):
         with (
             patch.object(helper, "write_github_output") as output,

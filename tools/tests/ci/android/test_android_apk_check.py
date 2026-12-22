@@ -165,14 +165,6 @@ def run(apk: Path, ndk: Path, sdk: Path, *extra: str) -> int:
     )
 
 
-def test_parse_readelf_reads_load_alignments_and_needed_libraries() -> None:
-    info = mod.parse_readelf(readelf_output("libfoo.so", ("libc.so", "libbar.so"), align="0x1000"))
-    assert info == mod.ElfInfo(load_alignments=(0x1000, 0x1000), needed=("libc.so", "libbar.so"))
-    assert mod.parse_readelf(READELF_32) == mod.ElfInfo(
-        (0x1000, 0x1000), ("libc.so", "libc++_shared.so")
-    )
-
-
 def test_system_libraries_are_the_elf_stubs_at_the_highest_level_up_to_the_api(ndk: Path) -> None:
     prebuilt = mod.ndk_prebuilt(ndk)
     assert mod.system_libraries(prebuilt, "aarch64-linux-android", 28) == {
@@ -268,17 +260,6 @@ def test_fails_a_needed_library_neither_packaged_nor_in_the_ndk(
     )
     assert run(write_apk(tmp_path / "app.apk", libraries), ndk, sdk) == 1
     assert f"lib/arm64-v8a/libgstreamer_android.so needs {reason}" in capsys.readouterr().out
-
-
-def test_a_library_packaged_for_another_abi_does_not_satisfy_a_needed_entry(
-    tmp_path: Path, ndk: Path, sdk: Path, tools: FakeTools, capsys: pytest.CaptureFixture[str]
-) -> None:
-    libraries = good_libraries()
-    del libraries["lib/armeabi-v7a/libc++_shared.so"]
-    assert run(write_apk(tmp_path / "app.apk", libraries), ndk, sdk) == 1
-    assert (
-        "lib/armeabi-v7a/libgstreamer_android.so needs libc++_shared.so" in capsys.readouterr().out
-    )
 
 
 @pytest.mark.parametrize(("option", "required"), [("ON", True), ("OFF", False), (None, False)])

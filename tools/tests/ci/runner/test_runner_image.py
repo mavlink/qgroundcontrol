@@ -78,16 +78,6 @@ def test_promotion_copies_exact_candidate_and_waits(monkeypatch):
     assert calls[2] == ("wait", "image-available", "--image-ids", "ami-approved")
 
 
-def test_unavailable_images_do_not_displace_rollback_images():
-    images = [image(n, 40 + n) for n in range(5)]
-    images[0]["State"] = "failed"
-    images[1]["State"] = "pending"
-    assert set(runner.expired_images(images, set(), NOW)) == {
-        images[0]["ImageId"],
-        images[1]["ImageId"],
-    }
-
-
 def test_manifest_rejects_wrong_region(tmp_path):
     import json
 

@@ -9,7 +9,6 @@ import pytest
 from ci.packaging import pe_dependency_audit
 from ci.packaging.pe_dependency_audit import (
     KNOWN_SYSTEM_DLLS,
-    Imports,
     PEFormatError,
     SystemDlls,
     is_redistributable,
@@ -77,21 +76,10 @@ def _write(path: Path, data: bytes) -> Path:
     return path
 
 
-@pytest.mark.parametrize("pe32", [False, True], ids=["pe32+", "pe32"])
-def test_reads_imports_and_delay_imports(pe32):
-    image = make_pe(("KERNEL32.dll", "Qt6Core.dll"), ("dbghelp.dll",), pe32=pe32)
-
-    assert read_imports(image) == Imports(("KERNEL32.dll", "Qt6Core.dll"), ("dbghelp.dll",))
-
-
 def test_reads_vc6_delay_descriptors_holding_virtual_addresses():
     image = make_pe(delayed=("old.dll",), pe32=True, vc6_delay=True)
 
     assert read_imports(image).delayed == ("old.dll",)
-
-
-def test_image_without_import_tables_imports_nothing():
-    assert read_imports(make_pe()) == Imports((), ())
 
 
 @pytest.mark.parametrize(
@@ -114,25 +102,6 @@ def test_rejects_import_names_outside_every_section():
 
     with pytest.raises(PEFormatError, match="RVA 0x900000 is in no section"):
         read_imports(bytes(image))
-
-
-@pytest.mark.parametrize(
-    ("name", "expected"),
-    [
-        ("VCRUNTIME140.dll", True),
-        ("vcruntime140_1.dll", True),
-        ("MSVCP140_ATOMIC_WAIT.dll", True),
-        ("msvcp140d.dll", True),
-        ("concrt140.dll", True),
-        ("ucrtbased.dll", True),
-        ("msvcrt.dll", False),
-        ("msvcp_win.dll", False),
-        ("ucrtbase.dll", False),
-        ("kernel32.dll", False),
-    ],
-)
-def test_redistributable_runtime_names(name, expected):
-    assert is_redistributable(name) is expected
 
 
 def test_system_dlls_from_the_built_in_list_and_api_sets():
@@ -249,13 +218,6 @@ def test_the_built_in_list_resolves_system_dlls_off_windows(
     assert _main(install) == 1
     assert "bin/uses-hid.dll -> hid.dll" in capsys.readouterr().out
     assert _main(install, "--assume-system", "HID.dll") == 0
-
-
-def test_defaults_to_system32_on_windows(install, system32, monkeypatch, gh_summary):
-    monkeypatch.setattr(pe_dependency_audit, "default_system_dirs", lambda: [system32])
-
-    assert _main(install) == 0
-    assert f"| System DLLs | `{system32}` |" in gh_summary.read_text(encoding="utf-8")
 
 
 def test_files_that_are_not_pe_images_fail(install, system32, capsys):

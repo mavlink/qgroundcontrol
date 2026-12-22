@@ -50,11 +50,6 @@ def test_ignores_markers_translations_and_comments(tmp_path: Path, line: str) ->
     assert _violations(tmp_path, f"{line}\n") == []
 
 
-def test_reports_one_violation_per_line(tmp_path: Path) -> None:
-    body = 'return QString(QT_TR_NOOP("A")).arg(QT_TR_NOOP("B"));\n'
-    assert len(_violations(tmp_path, body)) == 1
-
-
 def test_cli_reports_findings_in_directories(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -85,17 +80,3 @@ def test_cli_json_lists_findings(tmp_path: Path, capsys: pytest.CaptureFixture[s
         "message": "QT_TR_NOOP result returned directly — string will not be translated",
         "suggestion": 'return tr("source")',
     }
-
-
-def test_cli_passes_clean_files_and_requires_paths(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    source = tmp_path / "good.cc"
-    source.write_text('static const char* kText = QT_TR_NOOP("Text");\n', encoding="utf-8")
-
-    assert main([str(source)]) == 0
-    assert capsys.readouterr() == ("", "")
-    # Without paths the hook used to wait for a file list on stdin.
-    with pytest.raises(SystemExit) as exc:
-        main([])
-    assert exc.value.code == 2

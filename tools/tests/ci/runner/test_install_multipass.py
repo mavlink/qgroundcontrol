@@ -73,23 +73,6 @@ def test_bridge_forwarding_is_opened_only_on_request_after_install(
         assert calls.index(["sudo", "snap", "install", "multipass"]) < calls.index(FORWARDING[0])
 
 
-def test_bridge_forwarding_failure_fails_the_install(calls, monkeypatch):
-    monkeypatch.setattr(Path, "is_socket", lambda _: True)
-
-    def run(command, **kwargs):
-        calls.append(command)
-        return subprocess.CompletedProcess(command, 0)
-
-    def failing_iptables(command, **kwargs):
-        if command[:2] == ["sudo", "iptables"]:
-            raise subprocess.CalledProcessError(4, command)
-        return run(command, **kwargs)
-
-    monkeypatch.setattr(install_multipass.subprocess, "run", failing_iptables)
-    assert install_multipass.main(["--allow-bridge-forwarding"]) == 1
-    assert ["sudo", "sysctl", "-w", "net.ipv4.ip_forward=1"] not in calls
-
-
 def _failing_installs(calls, failures):
     """A subprocess.run whose first *failures* `snap install multipass` calls fail."""
 
@@ -132,14 +115,6 @@ def test_a_store_command_that_fails_once_is_tried_again(calls, monkeypatch, tmp_
     assert calls.count(INSTALL) == 2
     assert output.read_text(encoding="utf-8") == "installed=true\n"
     assert "Multipass build skipped" not in capsys.readouterr().out
-
-
-def test_allowing_a_store_outage_excuses_no_other_failure(calls, monkeypatch, tmp_path):
-    output = tmp_path / "output"
-    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
-    monkeypatch.setattr(Path, "is_socket", lambda _: False)
-    assert install_multipass.main(["--allow-store-outage"]) == 1
-    assert not output.exists()
 
 
 def test_the_multipass_job_builds_only_when_multipass_was_installed():

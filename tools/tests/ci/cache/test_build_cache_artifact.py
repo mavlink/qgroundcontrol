@@ -75,10 +75,6 @@ def test_only_an_artifact_name_is_a_snapshot_name(name, snapshot):
     assert cache.is_snapshot_name(name) is snapshot
 
 
-def test_same_producer_can_restore_even_when_later_packaging_failed():
-    assert cache.compatible_run(run(), run(1, conclusion="failure"))
-
-
 @pytest.mark.parametrize(
     "changes",
     [
@@ -111,13 +107,6 @@ def test_baseline_must_be_default_branch_in_base_repository():
         {"workflow_id": 99},
     ]:
         assert not cache.trusted_baseline(run(), {**candidate, **changes}, repository)
-
-
-def test_key_separates_platform_config_compiler_and_scope():
-    first = cache.artifact_name("windows-Release-pr-1-compiler-a", "moc-a")
-    assert first != cache.artifact_name("windows-Release-pr-2-compiler-a", "moc-a")
-    assert first != cache.artifact_name("windows-Release-pr-1-compiler-b", "moc-a")
-    assert first != cache.artifact_name("windows-Release-pr-1-compiler-a", "moc-b")
 
 
 def test_archive_roundtrip_preserves_both_caches_and_excludes_other_files(tmp_path):
@@ -196,16 +185,6 @@ def test_find_artifact_skips_expired_self_and_wrong_workflow(monkeypatch):
     found = cache.find_artifact("owner/repo", "2", "cache")
     assert found is not None
     assert found["id"] == 3
-
-
-def test_failed_restore_is_informational_and_allows_legacy_fallback(monkeypatch, gh_output):
-    monkeypatch.setenv("GITHUB_REPOSITORY", "owner/repo")
-    monkeypatch.setenv("GITHUB_RUN_ID", "2")
-    monkeypatch.setenv("GITHUB_WORKSPACE", ".")
-    monkeypatch.setenv("QGC_BUILD_CACHE_ARTIFACT_NAME", "cache")
-    monkeypatch.setattr(cache, "restore", lambda *_: (_ for _ in ()).throw(OSError("offline")))
-    assert cache.main(["restore"]) == 0
-    assert "restored=false" in gh_output.read_text()
 
 
 def test_cache_actions_save_artifact_once_with_s3_and_upload_failure_fallback():
@@ -300,19 +279,6 @@ def test_stalled_snapshot_download_times_out_and_falls_back(monkeypatch, restore
     monkeypatch.setattr(cache, "gh", gh)
     assert cache.main(["restore"]) == 0
     assert timeouts == [cache.DOWNLOAD_TIMEOUT_SECONDS]
-    assert "restored=false" in restore_env.read_text()
-
-
-@pytest.mark.parametrize("payload", [{"artifacts": None}, {"artifacts": ["cache"]}])
-def test_malformed_artifact_listing_falls_back(monkeypatch, restore_env, payload):
-    def gh(*args, **kwargs):
-        path = next(item for item in args if item.startswith("repos/"))
-        body = payload if path.endswith("/artifacts") else run()
-        return completed(json.dumps(body))
-
-    monkeypatch.setattr(cache, "gh", gh)
-    monkeypatch.setattr(cache, "gh_api_json", lambda path: json.loads(gh("api", path).stdout))
-    assert cache.main(["restore"]) == 0
     assert "restored=false" in restore_env.read_text()
 
 

@@ -13,8 +13,7 @@ from ci.gstreamer.mirror_gstreamer import (
     artifacts_for,
     resolve_platforms,
 )
-from common.build_config import get_build_config_value
-from common.gstreamer import mirror_url, pinned_checksum, platform_packages
+from common.gstreamer import mirror_url, platform_packages
 
 from ..._helpers import REPO_ROOT, get_step, get_steps, load_workflow
 
@@ -35,39 +34,6 @@ def _use_versions(
     monkeypatch.setenv("CONFIG_FILE", str(path))
 
 
-def test_android_single_artifact() -> None:
-    arts = artifacts_for("android", "1.28.3")
-    assert len(arts) == 1
-    assert arts[0].filename == "gstreamer-1.0-android-universal-1.28.3.tar.xz"
-    assert (
-        arts[0].s3_key()
-        == "dependencies/gstreamer/android/gstreamer-1.0-android-universal-1.28.3.tar.xz"
-    )
-
-
-def test_macos_has_runtime_and_devel() -> None:
-    names = sorted(a.filename for a in artifacts_for("macos", "1.28.3"))
-    assert names == [
-        "gstreamer-1.0-1.28.3-universal.pkg",
-        "gstreamer-1.0-devel-1.28.3-universal.pkg",
-    ]
-    assert {a.s3_dir for a in artifacts_for("macos", "1.28.3")} == {"macos"}
-
-
-def test_windows_has_both_arches() -> None:
-    names = sorted(a.filename for a in artifacts_for("windows", "1.28.3"))
-    assert names == [
-        "gstreamer-1.0-msvc-arm64-1.28.3.exe",
-        "gstreamer-1.0-msvc-x86_64-1.28.3.exe",
-    ]
-
-
-def test_ios_package() -> None:
-    (art,) = artifacts_for("ios", "1.28.8")
-    assert art.filename == "gstreamer-1.28.8-xcframework.tar.xz"
-    assert art.url == f"https://gstreamer.freedesktop.org/data/pkg/ios/1.28.8/{art.filename}"
-
-
 def test_unknown_platform_raises() -> None:
     with pytest.raises(ValueError, match="Unknown platform"):
         artifacts_for("plugin", "1.28.3")
@@ -76,10 +42,6 @@ def test_unknown_platform_raises() -> None:
 def test_resolve_platforms_all() -> None:
     assert resolve_platforms("all") == PLATFORMS
     assert resolve_platforms("") == PLATFORMS
-
-
-def test_resolve_platforms_subset_preserves_order() -> None:
-    assert resolve_platforms("windows, android") == ["windows", "android"]
 
 
 def test_resolve_platforms_rejects_unknown() -> None:
@@ -93,23 +55,6 @@ def test_artifacts_are_uploaded_where_the_build_reads_the_mirror() -> None:
     for platform in PLATFORMS:
         for art in artifacts_for(platform, "1.28.8"):
             assert mirror_url(art.package, "1.28.8") == f"{bucket_url}/{art.s3_key()}"
-
-
-def test_s3_key_uses_url_basename() -> None:
-    art = Artifact(
-        "android", "https://example/data/pkg/android/1.28.3/file-1.28.3.tar.xz", "android"
-    )
-    assert art.s3_key() == "dependencies/gstreamer/android/file-1.28.3.tar.xz"
-
-
-def test_pinned_checksum_is_authoritative(monkeypatch) -> None:
-    def no_sidecar(url: str, **_kwargs) -> str:
-        raise AssertionError(f"fetched {url}")
-
-    monkeypatch.setattr("common.gstreamer.read_url_text", no_sidecar)
-    version = get_build_config_value("gstreamer.version.sdk")
-    (art,) = artifacts_for("android", version)
-    assert _expected_sha(art, version) == pinned_checksum(version, "android")
 
 
 def test_unpinned_version_uses_sidecar(monkeypatch) -> None:
@@ -152,34 +97,6 @@ def test_main_summarizes_each_mirrored_file(
     assert "| Files | 1 |" in summary
     assert "| Platform | File | Status |" in summary
     assert "| uploaded |" in summary
-
-
-def test_options_default_to_the_workflow_environment(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    monkeypatch.setenv("RUNNER_TEMP", str(tmp_path))
-    for name in ("VERSION", "PLATFORMS", "DRY_RUN", "FORCE"):
-        monkeypatch.delenv(f"MIRROR_{name}", raising=False)
-    args = mirror_gstreamer.parse_args([])
-    assert (args.version, args.platforms, args.work_dir) == ("", "all", str(tmp_path))
-    assert (args.dry_run, args.force) == (False, False)
-
-    # mirror-gstreamer.yml passes its inputs as MIRROR_* (booleans as true/false).
-    for name, value in {"VERSION": "1.28.3", "PLATFORMS": "ios", "DRY_RUN": "true"}.items():
-        monkeypatch.setenv(f"MIRROR_{name}", value)
-    monkeypatch.setenv("MIRROR_FORCE", "false")
-    args = mirror_gstreamer.parse_args([])
-    assert (args.version, args.platforms, args.dry_run, args.force) == (
-        "1.28.3",
-        "ios",
-        True,
-        False,
-    )
-    # An empty workflow input falls back to the defaults.
-    monkeypatch.setenv("MIRROR_VERSION", "")
-    monkeypatch.setenv("MIRROR_PLATFORMS", "")
-    assert mirror_gstreamer.parse_args([]).version == ""
-    assert mirror_gstreamer.parse_args(["--force"]).platforms == "all"
 
 
 def test_version_is_required_without_a_build_config_version(

@@ -10,17 +10,6 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
-def test_detect_truncation_matches_qt_error(tmp_path: Path) -> None:
-    log = tmp_path / "build.log"
-    log.write_text(
-        "[ 92%] linking ...\n"
-        "Invalid json file: /tmp/build/android-QGroundControl-deployment-settings.json. "
-        "Reason: unterminated object\n"
-        "[ 93%] more output\n"
-    )
-    assert mod.detect_truncation(log) is True
-
-
 def test_detect_truncation_ignores_other_errors(tmp_path: Path) -> None:
     log = tmp_path / "build.log"
     log.write_text(

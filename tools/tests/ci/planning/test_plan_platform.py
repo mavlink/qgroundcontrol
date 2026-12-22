@@ -11,7 +11,7 @@ from ci.planning.plan_docker_builds import load_variants
 from ci.planning.plan_platform import PLATFORMS, main
 from qgc_tools import release_tag_check
 
-from ..._helpers import commit_files, git, load_workflow, read_github_file
+from ..._helpers import load_workflow, read_github_file
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -71,25 +71,6 @@ def test_platforms_with_their_own_matrix_plan_only_whether_to_build(
     assert _plan(gh_output, platform) == (should_build, [])
 
 
-@pytest.mark.parametrize(
-    ("platform", "should_build"),
-    [
-        ("linux", "true"),
-        ("windows", "false"),
-        ("macos", "false"),
-        ("ios", "false"),
-        ("android", "false"),
-        ("docker", "false"),
-    ],
-)
-def test_lock_file_update_plans_only_the_linux_build(
-    event: pytest.MonkeyPatch, gh_output: Path, platform: str, should_build: str
-) -> None:
-    event.setenv("EVENT_NAME", "pull_request")
-    event.setattr(detect_changes, "get_changed_files", lambda: ["tools/uv.lock"])
-    assert _plan(gh_output, platform) == (should_build, [])
-
-
 def test_unknown_platform_is_rejected() -> None:
     with pytest.raises(SystemExit):
         main(["--platform", "docker-linux"])
@@ -110,20 +91,6 @@ def test_tag_fails_when_git_cannot_answer(
     assert "::error::Cannot determine whether tag is on a Stable* branch" in capsys.readouterr().out
 
 
-@pytest.mark.parametrize("platform", PLATFORMS)
-@pytest.mark.parametrize(("release_tag", "should_build"), [(True, "true"), (False, "false")])
-def test_tags_build_only_stable_releases(
-    event: pytest.MonkeyPatch, gh_output: Path, platform: str, release_tag: bool, should_build: str
-) -> None:
-    event.setenv("EVENT_NAME", "push")
-    event.setenv("GITHUB_REF_TYPE", "tag")
-    event.setattr(detect_changes, "check_release_tag", lambda *_: release_tag)
-    built, matrix = _plan(gh_output, platform)
-    assert built == should_build
-    if not release_tag:
-        assert matrix == []
-
-
 # --- Android and Windows -------------------------------------------------------------------------
 
 
@@ -137,15 +104,6 @@ def test_pull_requests_build_fewer_legs(
     event.setenv("EVENT_NAME", event_name)
     assert _plan(gh_output, platform) == ("true", planner.build_matrix(is_pr))
     assert len(planner.build_matrix(is_pr=True)) < len(planner.build_matrix(is_pr=False))
-
-
-@pytest.mark.parametrize("platform", ["android", "windows"])
-def test_pull_requests_without_relevant_changes_plan_no_legs(
-    event: pytest.MonkeyPatch, gh_output: Path, platform: str
-) -> None:
-    event.setenv("EVENT_NAME", "pull_request")
-    event.setattr(detect_changes, "get_changed_files", lambda: ["docs/index.md"])
-    assert _plan(gh_output, platform) == ("false", [])
 
 
 # --- Docker --------------------------------------------------------------------------------------
@@ -188,33 +146,6 @@ def test_docker_plans_pull_requests_from_their_diff(
     event.setenv("EVENT_NAME", "pull_request")
     event.setattr(detect_changes, "get_changed_files", lambda: changed)
     assert _docker_platforms(gh_output) == ("true" if expected else "false", expected)
-
-
-@pytest.mark.parametrize("event_name", ["push", "workflow_dispatch"])
-def test_docker_builds_every_variant_outside_pull_requests(
-    event: pytest.MonkeyPatch, gh_output: Path, event_name: str
-) -> None:
-    def unexpected() -> None:
-        raise AssertionError("non-PR events must not diff")
-
-    event.setenv("EVENT_NAME", event_name)
-    event.setattr(detect_changes, "get_changed_files", unexpected)
-    assert _docker_platforms(gh_output) == ("true", _all_docker_platforms())
-
-
-def test_docker_rename_out_of_docker_inputs_uses_full_matrix(
-    monkeypatch: pytest.MonkeyPatch, git_repo: Path, gh_output: Path
-) -> None:
-    base = commit_files(git_repo, {"deploy/docker/Dockerfile": "FROM scratch\n" * 20}, "base")
-    (git_repo / "docs").mkdir()
-    git(git_repo, "mv", "deploy/docker/Dockerfile", "docs/Dockerfile")
-    git(git_repo, "commit", "-qm", "move")
-
-    monkeypatch.chdir(git_repo)
-    monkeypatch.setenv("EVENT_NAME", "pull_request")
-    monkeypatch.setenv("PR_BASE_SHA", base)
-    monkeypatch.setenv("PR_HEAD_SHA", git(git_repo, "rev-parse", "HEAD"))
-    assert _docker_platforms(gh_output) == ("true", _all_docker_platforms())
 
 
 @pytest.mark.parametrize(

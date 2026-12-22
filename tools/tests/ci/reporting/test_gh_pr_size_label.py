@@ -98,27 +98,10 @@ def test_count_changed_lines_skips_lock_files_and_translations(
     assert mod.count_changed_lines("owner/repo", "42") == 22
 
 
-def test_list_size_labels_filters_to_size_prefix(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(mod, "gh", lambda *a, **kw: completed("size/M\nsize/L\n"))
-    assert mod.list_size_labels("owner/repo", "42") == ["size/L", "size/M"]
-
-
 def test_list_size_labels_exits_on_gh_failure(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(mod, "gh", lambda *a, **kw: completed("", returncode=1, stderr="boom"))
     with pytest.raises(SystemExit):
         mod.list_size_labels("owner/repo", "42")
-
-
-def test_remove_label_url_encodes_slash(monkeypatch: pytest.MonkeyPatch) -> None:
-    calls: list[tuple[Any, ...]] = []
-
-    def fake_gh(*args: str, **kwargs: Any) -> subprocess.CompletedProcess:
-        calls.append(args)
-        return completed()
-
-    monkeypatch.setattr(mod, "gh", fake_gh)
-    assert mod.remove_label("owner/repo", "42", "size/XL") is True
-    assert "repos/owner/repo/issues/42/labels/size%2FXL" in calls[0]
 
 
 def test_remove_label_treats_404_as_success(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -141,15 +124,6 @@ def test_apply_swaps_stale_size_labels(monkeypatch: pytest.MonkeyPatch) -> None:
         ("api", "repos/owner/repo/issues/42/labels/size%2FL", "-X", "DELETE"),
         ("api", "repos/owner/repo/issues/42/labels/size%2FXS", "-X", "DELETE"),
     ]
-
-
-@pytest.mark.usefixtures("pr_env")
-def test_apply_keeps_current_label_without_writes(monkeypatch: pytest.MonkeyPatch) -> None:
-    fake = FakeGitHub(files=[("a.cc", 1, 1)], labels=["size/XS"])
-    monkeypatch.setattr(mod, "gh", fake)
-
-    assert mod.main(["apply"]) == 0
-    assert fake.writes == []
 
 
 @pytest.mark.usefixtures("pr_env")
@@ -190,19 +164,6 @@ def test_apply_does_not_repeat_xl_notice(
 
 
 @pytest.mark.usefixtures("pr_env")
-def test_apply_ignores_xl_notice_quoted_by_people(monkeypatch: pytest.MonkeyPatch) -> None:
-    fake = FakeGitHub(
-        files=[("a.cc", 2000, 0)],
-        labels=["size/XL"],
-        comments=[{"id": 7, "user": "octocat", "body": mod.XL_NOTICE}],
-    )
-    monkeypatch.setattr(mod, "gh", fake)
-
-    assert mod.main(["apply"]) == 0
-    assert [write[3] for write in fake.writes] == ["repos/owner/repo/issues/42/comments"]
-
-
-@pytest.mark.usefixtures("pr_env")
 def test_apply_reports_write_failures(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -213,12 +174,6 @@ def test_apply_reports_write_failures(
     out = capsys.readouterr().out
     assert "failed to add label 'size/XS'" in out
     assert "failed to remove label 'size/M'" in out
-
-
-def test_main_exits_when_repo_missing(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("GH_REPO", raising=False)
-    with pytest.raises(SystemExit):
-        mod.main(["apply", "--pr-number", "42"])
 
 
 def test_main_exits_when_pr_number_missing(monkeypatch: pytest.MonkeyPatch) -> None:

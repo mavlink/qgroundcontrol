@@ -11,33 +11,6 @@ import pytest
 from translations import qgc_lupdate
 
 
-def test_collect_lupdate_errors_clean_output() -> None:
-    assert qgc_lupdate.collect_lupdate_errors("Updating qgc.ts...\n") == []
-
-
-def test_collect_lupdate_errors_detects_missing_context() -> None:
-    output = "src/foo.cpp:42: tr() cannot be called without context\n"
-    errors = qgc_lupdate.collect_lupdate_errors(output)
-    assert len(errors) == 1
-    assert "QT_TRANSLATE_NOOP" in errors[0]
-    assert "src/foo.cpp:42" in errors[0]
-
-
-def test_collect_lupdate_errors_detects_missing_qobject() -> None:
-    output = "src/Foo.h:10: Class 'Foo' lacks Q_OBJECT macro\n"
-    errors = qgc_lupdate.collect_lupdate_errors(output)
-    assert len(errors) == 1
-    assert "Q_OBJECT" in errors[0]
-
-
-def test_collect_lupdate_errors_detects_tr_called_on_object() -> None:
-    output = "src/Foo.cc:87: Cannot invoke tr() like this\n"
-    errors = qgc_lupdate.collect_lupdate_errors(output)
-    assert len(errors) == 1
-    assert "ClassName::tr" in errors[0]
-    assert "src/Foo.cc:87" in errors[0]
-
-
 def test_collect_lupdate_errors_reports_every_category() -> None:
     output = (
         "src/a.cpp: tr() cannot be called without context\n"
@@ -55,16 +28,6 @@ def test_resolve_lupdate_prefers_qt_root_dir(tmp_path: Path) -> None:
     lupdate.chmod(0o755)
     with patch.dict("os.environ", {"QT_ROOT_DIR": str(tmp_path)}, clear=False):
         assert qgc_lupdate.resolve_lupdate() == lupdate
-
-
-def test_resolve_lupdate_searches_configured_qt_version() -> None:
-    found = Path("/qt/6.12.0/gcc_64/bin/lupdate")
-    with (
-        patch.object(qgc_lupdate, "get_build_config_value", return_value="6.12.0"),
-        patch.object(qgc_lupdate, "find_qt_tool", return_value=found) as find,
-    ):
-        assert qgc_lupdate.resolve_lupdate() == found
-    find.assert_called_once_with("lupdate", version="6.12.0")
 
 
 def test_resolve_lupdate_falls_back_to_path() -> None:

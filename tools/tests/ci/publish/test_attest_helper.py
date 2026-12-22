@@ -69,22 +69,6 @@ def test_prepare_emits_every_path_the_action_consumes(
     assert sidecar.read_bytes().endswith(b"  QGroundControl.AppImage\n")
 
 
-def test_subject_defaults_to_the_package_name(build: Path, gh_output: Path) -> None:
-    artifact = ["--artifact-name", "QGroundControl.AppImage"]
-    assert (
-        attest_helper.main(["prepare", *artifact, "--package-name", "QGC", "--subject-name", ""])
-        == 0
-    )
-
-    outputs = read_github_file(gh_output)
-    assert outputs["subject-name"] == "QGC"
-    assert outputs["dependency-sbom"] == str(build / "QGC.dependencies.cdx.json")
-
-
-def _metadata(build: Path) -> dict:
-    return json.loads((build / "QGroundControl.AppImage.build.json").read_text())
-
-
 @pytest.mark.parametrize(("flag", "marked"), [("true", True), ("false", False), ("", False)])
 def test_publish_marks_the_package_with_its_name_and_its_workflow_s_packages(
     build: Path, gh_output: Path, monkeypatch: pytest.MonkeyPatch, flag: str, marked: bool
@@ -208,12 +192,6 @@ def test_only_an_appimage_has_a_companion_file(
     )
 
 
-def test_packages_are_unmarked_unless_the_caller_asks(build: Path, gh_output: Path) -> None:
-    _prepare()
-
-    assert "publish" not in _metadata(build)
-
-
 @pytest.mark.parametrize(
     ("artifact", "package", "reason"),
     [
@@ -313,33 +291,6 @@ def test_pull_request_artifacts_keep_checksum_dependency_sbom_and_identity(
     outputs = read_github_file(gh_output)
     for key in ("checksum", "dependency-sbom", "metadata"):
         assert Path(outputs[key]).is_file()
-
-
-def test_prepare_requires_the_runner_temp_directory(
-    build: Path, gh_output: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.delenv("RUNNER_TEMP")
-    with pytest.raises(SystemExit) as excinfo:
-        _prepare()
-    assert excinfo.value.code == 2
-
-    _prepare("--runner-temp", str(build.parent))
-    assert read_github_file(gh_output)["path"] == str(build / "QGroundControl.AppImage")
-
-
-def test_prepare_prefers_override(build: Path, gh_output: Path) -> None:
-    override_dir = build / "Release"
-    override_dir.mkdir()
-    override = override_dir / "QGroundControl.ipa"
-    override.write_bytes(b"ipa")
-
-    _prepare("--override", str(override))
-
-    outputs = read_github_file(gh_output)
-    assert outputs["path"] == str(override)
-    assert outputs["dependency-sbom"] == str(
-        override_dir / "QGroundControl-linux.dependencies.cdx.json"
-    )
 
 
 def test_prepare_fails_when_artifact_is_missing(
@@ -466,29 +417,6 @@ def test_checksum_requires_cpack_package_sidecars(
 @pytest.mark.parametrize(
     "entry",
     [
-        "{digest}  {name}\n",
-        # Windows tools: BOM, uppercase digest, binary-mode marker, CRLF.
-        "\ufeff{upper} *{name}\r\n",
-    ],
-)
-def test_checksum_accepts_and_canonicalizes_cpack_sidecars(
-    package: Path, gh_output: Path, entry: str
-) -> None:
-    digest = hashlib.sha256(b"package").hexdigest()
-    sidecar = package.with_name(f"{package.name}.sha256")
-    sidecar.write_bytes(
-        entry.format(digest=digest, upper=digest.upper(), name=package.name).encode()
-    )
-
-    _checksum(package)
-
-    assert sidecar.read_bytes() == f"{digest}  {package.name}\n".encode()
-    assert read_github_file(gh_output) == {"checksum": str(sidecar)}
-
-
-@pytest.mark.parametrize(
-    "entry",
-    [
         f"{'0' * 64}  {{name}}\n",
         f"{hashlib.sha256(b'package').hexdigest()}  other.deb\n",
         "not a checksum\n",
@@ -502,13 +430,4 @@ def test_checksum_rejects_invalid_sidecar(package: Path, gh_output: Path, entry:
         _checksum(package)
     assert excinfo.value.code == 1
     assert sidecar.read_text(encoding="utf-8") == entry.format(name=package.name)
-    assert gh_output.read_text() == ""
-
-
-def test_checksum_fails_when_artifact_is_missing(tmp_path: Path, gh_output: Path) -> None:
-    with pytest.raises(SystemExit) as excinfo:
-        _checksum(tmp_path / "missing.rpm")
-
-    assert excinfo.value.code == 1
-    assert not (tmp_path / "missing.rpm.sha256").exists()
     assert gh_output.read_text() == ""

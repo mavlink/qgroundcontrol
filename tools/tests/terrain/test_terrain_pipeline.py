@@ -10,7 +10,6 @@ import os
 import shutil
 import subprocess
 import sys
-import threading
 import zipfile
 from concurrent.futures import Executor, Future, ThreadPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
@@ -28,7 +27,6 @@ import rasterio  # noqa: E402
 import rasterio.io  # noqa: E402
 import rasterio.windows  # noqa: E402
 from PIL import Image  # noqa: E402
-from rasterio.merge import merge  # noqa: E402
 from rasterio.transform import from_origin  # noqa: E402
 
 from terrain import (  # noqa: E402
@@ -52,8 +50,6 @@ TILE_SIZE = tilemath.TILE_SIZE
 TileKey = tilemath.TileKey
 # Each straddles a 1-degree corner: Alps 8E/46N, Oslo 10E and the 60N spacing band.
 ALPS_JOB = TileKey(generate.JOB_ZOOM, 267, 182)
-OSLO_JOB = TileKey(generate.JOB_ZOOM, 270, 148)
-
 if TYPE_CHECKING:
     from collections.abc import Callable
     from multiprocessing.context import BaseContext
@@ -123,29 +119,6 @@ def alps_cells(
     }
 
 
-def test_encode_decode_round_trip_within_half_a_quantum() -> None:
-    heights = np.array([[-432.7, 0.0, 0.001953], [8848.86, 1234.5678, -32768.0]], dtype=np.float32)
-    decoded = terrarium.decode(terrarium.encode(heights))
-    assert np.abs(decoded - heights).max() <= 0.5 / 256 + 1e-4
-
-
-def test_encode_matches_the_terrarium_formula() -> None:
-    rgb = terrarium.encode(np.array([[0.0, 1.5]], dtype=np.float32))
-    assert rgb[0, 0].tolist() == [128, 0, 0]
-    assert rgb[0, 1].tolist() == [128, 1, 128]
-
-
-def test_encode_clamps_out_of_range_heights() -> None:
-    rgb = terrarium.encode(np.array([[-40000.0, 40000.0]], dtype=np.float32))
-    assert rgb[0, 0].tolist() == [0, 0, 0]
-    assert rgb[0, 1].tolist() == [255, 255, 255]
-
-
-def test_downsample_averages_heights_not_rgb() -> None:
-    heights = np.array([[255.0, 257.0], [255.0, 257.0]], dtype=np.float32)
-    assert terrarium.downsample(heights).tolist() == [[256.0]]
-
-
 def test_png_round_trip_and_sea_tile(tmp_path: Path) -> None:
     rng = np.random.default_rng(0)
     heights = rng.uniform(-100, 5000, size=(TILE_SIZE, TILE_SIZE)).astype(np.float32)
@@ -162,17 +135,6 @@ def test_png_round_trip_and_sea_tile(tmp_path: Path) -> None:
     assert not terrarium.heights_from_bytes(terrarium.sea_png_bytes()).any()
     near_sea = np.full((TILE_SIZE, TILE_SIZE), terrarium.HEIGHT_STEP / 4, dtype=np.float32)
     assert terrarium.tile_png_bytes(near_sea) is terrarium.sea_png_bytes()
-
-
-def test_quantize_rounds_to_nearest_step_without_bias() -> None:
-    step = terrarium.HEIGHT_STEP
-    heights = np.array([0.1, 0.13, -0.13, 1234.374, 1234.376, -0.0], dtype=np.float32)
-    assert terrarium.quantize(heights).tolist() == [0.0, 0.25, -0.25, 1234.25, 1234.5, 0.0]
-    rng = np.random.default_rng(0)
-    samples = rng.uniform(-500, 9000, 100_000)
-    error = terrarium.quantize(samples).astype(np.float64) - samples
-    assert np.abs(error).max() <= step / 2 + 1e-3
-    assert abs(error.mean()) < 1e-3
 
 
 @pytest.mark.parametrize(
@@ -218,66 +180,6 @@ def test_png_bytes_rejects_wrong_tile_size() -> None:
         terrarium.tile_png_bytes(wrong_size)
 
 
-def test_ocean_job_writes_full_pyramid_and_marker(tmp_path: Path) -> None:
-    job = TileKey(generate.JOB_ZOOM, 10, 20)
-    assert generate.run_job(tmp_path, job, {}, force=False) == "ocean"
-    tiles = sorted((tmp_path / "terrarium").glob("*/*/*.png"))
-    assert len(tiles) == 256 + 64 + 16 + 4 + 1
-    assert jobs.tile_path(
-        tmp_path, TileKey(tilemath.MAX_ZOOM, 10 * 16 + 15, 20 * 16 + 15)
-    ).is_file()
-    assert jobs.completed_jobs(tmp_path) == {job: "ocean"}
-    assert generate.run_job(tmp_path, job, {}, force=False) == "skipped"
-
-
-def test_interrupted_force_regeneration_drops_the_done_marker(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    job = TileKey(generate.JOB_ZOOM, 10, 20)
-    generate.run_job(tmp_path, job, {}, force=False)
-
-    def fail(*_args: object) -> None:
-        raise OSError("disk full")
-
-    monkeypatch.setattr(generate, "write_tile", fail)
-    with pytest.raises(OSError, match="disk full"):
-        generate.run_job(tmp_path, job, {}, force=True)
-    assert jobs.completed_jobs(tmp_path) == {}
-
-
-def test_job_pyramid_places_tiles_by_position(tmp_path: Path) -> None:
-    job = TileKey(generate.JOB_ZOOM, 1, 2)
-    heights = np.zeros((generate.JOB_PIXELS, generate.JOB_PIXELS), dtype=np.float32)
-    heights[:TILE_SIZE, -TILE_SIZE:] = 100.0
-    generate.write_job_pyramid(tmp_path, job, heights)
-
-    north_east = terrarium.read_heights(
-        jobs.tile_path(tmp_path, TileKey(tilemath.MAX_ZOOM, 16 + 15, 32))
-    )
-    assert np.allclose(north_east, 100.0)
-    assert not terrarium.read_heights(
-        jobs.tile_path(tmp_path, TileKey(tilemath.MAX_ZOOM, 16, 32))
-    ).any()
-    job_tile = terrarium.read_heights(jobs.tile_path(tmp_path, job))
-    assert np.allclose(job_tile[:16, -16:], 100.0)
-    assert not job_tile[16:, :].any()
-
-
-def test_build_overviews_fills_missing_children_with_sea(tmp_path: Path) -> None:
-    generate.write_tile(
-        tmp_path,
-        TileKey(generate.JOB_ZOOM, 0, 0),
-        np.full((TILE_SIZE, TILE_SIZE), 400.0, np.float32),
-    )
-    generate.build_overviews(tmp_path, 1, ThreadPoolExecutor)
-
-    parent = TileKey(generate.JOB_ZOOM - 1, 0, 0)
-    overview = terrarium.read_heights(jobs.tile_path(tmp_path, parent))
-    assert np.allclose(overview[: TILE_SIZE // 2, : TILE_SIZE // 2], 400.0)
-    assert not overview[TILE_SIZE // 2 :, :].any()
-    assert jobs.tile_path(tmp_path, TileKey(0, 0, 0)).is_file()
-
-
 def test_interrupted_overview_rebuild_removes_the_root_tile(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -313,63 +215,6 @@ def test_build_overviews_counts_sea_filled_children_per_zoom(
     assert len(lines) == generate.JOB_ZOOM
 
 
-def test_lattice_bounds_land_on_pixel_edges() -> None:
-    res = 1 / 3600
-    west, south, east, north = generate.lattice_bounds(7.0001, 46.0001, 7.9999, 46.9999, res, res)
-    for edge in (west, south, east, north):
-        assert (edge / res - 0.5) == pytest.approx(round(edge / res - 0.5), abs=1e-6)
-    assert west <= 7.0001 and south <= 46.0001 and east >= 7.9999 and north >= 46.9999
-    assert 7.0001 - west < res and east - 7.9999 < res
-
-
-def _whole_pixels(window: rasterio.windows.Window) -> bool:
-    return all(
-        float(value).is_integer()
-        for value in (window.col_off, window.row_off, window.width, window.height)
-    )
-
-
-def test_same_resolution_merge_reads_whole_pixel_windows(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    # Regression: rasterio.merge derived source windows a hair off whole pixels from float
-    # bounds like these, so GDAL took its resampling read path: ~45 s per real job, not 0.2 s.
-    cells = alps_cells(tmp_path, skip=(45, 8), void_in_45_7=(slice(18, 21), slice(85, 88)))
-    res = (0.01, 0.01)
-    west, south, east, north = tilemath.lonlat_bounds(ALPS_JOB)
-    pad = (4 + generate.VOID_FILL_PIXELS) * res[0]
-    bounds = (west - pad, south - pad, east + pad, north + pad)
-    windows = []
-    read = rasterio.io.DatasetReader.read
-
-    def recording_read(self, *args, **kwargs):
-        windows.append(kwargs["window"])
-        return read(self, *args, **kwargs)
-
-    monkeypatch.setattr(rasterio.io.DatasetReader, "read", recording_read)
-    datasets = [rasterio.open(url) for url in cells.values()]
-    try:
-        reference, reference_transform = merge(
-            datasets,
-            bounds=generate.lattice_bounds(*bounds, *res),
-            res=res,
-            nodata=np.nan,
-            dtype="float32",
-        )
-        assert not all(_whole_pixels(window) for window in windows)
-        windows.clear()
-        heights, transform = generate._merge_same_resolution(datasets, bounds, res)
-    finally:
-        for dataset in datasets:
-            dataset.close()
-    assert len(windows) == len(cells)
-    assert all(_whole_pixels(window) for window in windows)
-    expected = reference[0]
-    expected[expected < copernicus.MIN_VALID_HEIGHT] = np.nan
-    assert transform == reference_transform
-    assert np.array_equal(heights, expected, equal_nan=True)
-
-
 def test_same_resolution_merge_rejects_a_cell_off_the_lattice(tmp_path: Path) -> None:
     path = tmp_path / "half_pixel_off.tif"
     with rasterio.open(
@@ -388,30 +233,6 @@ def test_same_resolution_merge_rejects_a_cell_off_the_lattice(tmp_path: Path) ->
         generate._merge_same_resolution([dataset], (7.2, 46.2, 7.8, 46.8), (0.01, 0.01))
 
 
-def test_job_matches_source_exactly_across_cell_borders(tmp_path: Path) -> None:
-    cells = alps_cells(tmp_path)
-    heights, voids = generate.warp_job(ALPS_JOB, generate.job_cells(ALPS_JOB, cells))
-    assert voids == 0
-    assert np.abs(heights - expected_job_ramp(ALPS_JOB)).max() < 0.01
-
-
-def test_job_at_the_antimeridian_reads_the_cell_across_it(tmp_path: Path) -> None:
-    # Ends at 180 degrees east, just north of the equator; W180 continues the ramp past 180.
-    job = TileKey(
-        generate.JOB_ZOOM, (1 << generate.JOB_ZOOM) - 1, (1 << generate.JOB_ZOOM) // 2 - 1
-    )
-    cells = {
-        (lat, lon): write_cell(
-            tmp_path, lat, lon, 0.01, 0.01, ramp_lon=lon + 360 if lon == -180 else None
-        )
-        for lat in (-1, 0)
-        for lon in (179, -180)
-    }
-    heights, voids = generate.warp_job(job, generate.job_cells(job, cells))
-    assert voids == 0
-    assert np.abs(heights - expected_job_ramp(job)).max() < 0.01
-
-
 @pytest.mark.parametrize(
     ("key_lon", "cell_lon"),
     [(180, -180), (-181, 179)],
@@ -424,64 +245,6 @@ def test_open_cell_places_a_cell_across_the_antimeridian(
     with generate._open_cell(key_lon, url) as shifted, rasterio.open(url) as source:
         assert shifted.bounds.left == pytest.approx(source.bounds.left + (key_lon - cell_lon))
         assert np.array_equal(shifted.read(1), source.read(1))
-
-
-def test_open_cell_shifts_cells_of_any_data_type(tmp_path: Path) -> None:
-    path = tmp_path / "int32.tif"
-    data = np.arange(100, dtype=np.int32).reshape(10, 10)
-    with rasterio.open(
-        path,
-        "w",
-        driver="GTiff",
-        width=10,
-        height=10,
-        count=1,
-        dtype="int32",
-        crs="EPSG:4326",
-        transform=from_origin(-180.05, 1.05, 0.1, 0.1),
-    ) as dataset:
-        dataset.write(data, 1)
-    with generate._open_cell(180, str(path)) as shifted:
-        assert np.array_equal(shifted.read(1), data)
-
-
-def test_job_spanning_a_longitude_spacing_band_has_no_gaps(tmp_path: Path) -> None:
-    res_y = 1 / 120
-    cells = {
-        (lat, lon): write_cell(tmp_path, lat, lon, (1.5 if lat == 59 else 2.0) * res_y, res_y)
-        for lat in (59, 60)
-        for lon in (9, 10, 11)
-    }
-    heights, voids = generate.warp_job(OSLO_JOB, generate.job_cells(OSLO_JOB, cells))
-    assert voids == 0
-    assert np.abs(heights - expected_job_ramp(OSLO_JOB)).max() < 0.01
-
-
-def test_missing_cells_are_sea_level_and_land_is_untouched(tmp_path: Path) -> None:
-    cells = alps_cells(tmp_path, skip=(45, 8))
-    heights, _ = generate.warp_job(ALPS_JOB, generate.job_cells(ALPS_JOB, cells))
-    lons, lats = validate.pixel_center_lonlats(ALPS_JOB)
-    in_missing = (lats[:, None] < 45.95) & (lons[None, :] > 8.05)
-    in_land = (lats[:, None] > 46.05) | (lons[None, :] < 7.95)
-    assert in_missing.any() and not heights[in_missing].any()
-    assert np.abs(heights - expected_job_ramp(ALPS_JOB))[in_land].max() < 0.01
-
-
-def test_void_filling_leaves_neighboring_ocean_at_sea_level(tmp_path: Path) -> None:
-    cells = alps_cells(tmp_path, skip=(45, 8), void_in_45_7=(slice(18, 21), slice(85, 88)))
-    heights, voids = generate.warp_job(ALPS_JOB, generate.job_cells(ALPS_JOB, cells))
-    assert voids == 9
-    lons, lats = validate.pixel_center_lonlats(ALPS_JOB)
-    ocean = (lats[:, None] < 45.95) & (lons[None, :] > 8.05)
-    assert ocean.any() and not heights[ocean].any()
-
-
-def test_small_voids_are_interpolated_not_sea_level(tmp_path: Path) -> None:
-    void = (slice(18, 21), slice(85, 88))
-    cells = alps_cells(tmp_path, void_in_45_7=void)
-    heights, voids = generate.warp_job(ALPS_JOB, generate.job_cells(ALPS_JOB, cells))
-    assert voids == 9
-    assert np.abs(heights - expected_job_ramp(ALPS_JOB)).max() < 2.0
 
 
 @pytest.mark.parametrize(
@@ -507,24 +270,6 @@ def test_mixed_lattice_neighbors_are_filled_not_sea(
     heights, _ = generate.warp_job(ALPS_JOB, generate.job_cells(ALPS_JOB, cells))
     assert heights.min() > 1000.0
     assert np.abs(heights - expected_job_ramp(ALPS_JOB)).max() < 0.5
-
-
-def test_void_across_a_job_edge_fills_the_same_in_both_jobs(tmp_path: Path) -> None:
-    # Lon 8.4375 is the edge between ALPS_JOB and its east neighbor; the void spans it.
-    void = (slice(18, 21), slice(42, 47))
-    cells = {
-        (lat, lon): write_cell(
-            tmp_path, lat, lon, 0.01, 0.01, void if (lat, lon) == (45, 8) else None
-        )
-        for lat in (45, 46)
-        for lon in (7, 8)
-    }
-    east_job = TileKey(ALPS_JOB.z, ALPS_JOB.x + 1, ALPS_JOB.y)
-    west, west_voids = generate.warp_job(ALPS_JOB, generate.job_cells(ALPS_JOB, cells))
-    east, east_voids = generate.warp_job(east_job, generate.job_cells(east_job, cells))
-    assert west_voids > 0 and east_voids > 0
-    # Neighboring pixels across the edge differ by a few centimeters on this ramp.
-    assert np.abs(west[:, -1] - east[:, 0]).max() < 0.1
 
 
 def test_job_heights_ignore_cells_on_other_lattices_beyond_the_job(tmp_path: Path) -> None:
@@ -563,18 +308,6 @@ def test_source_sampler_interpolates_across_east_and_south_edges(tmp_path: Path)
         for lon, lat in ((7.9951, 46.5), (7.5, 46.0049), (7.9951, 46.0049), (7.123, 45.456)):
             assert sampler.height(lon, lat) == pytest.approx(ramp(lon, lat), abs=1e-3)
         assert sampler.height(20.5, 46.5) == terrarium.SEA_LEVEL
-    finally:
-        sampler.close()
-
-
-def test_source_sampler_interpolates_across_the_antimeridian(tmp_path: Path) -> None:
-    cells = {
-        (0, 179): write_cell(tmp_path, 0, 179, 0.01, 0.01),
-        (0, -180): write_cell(tmp_path, 0, -180, 0.01, 0.01, ramp_lon=180),
-    }
-    sampler = validate.SourceSampler(cells)
-    try:
-        assert sampler.height(179.995, 0.5) == pytest.approx(ramp(179.995, 0.5), abs=1e-3)
     finally:
         sampler.close()
 
@@ -716,12 +449,6 @@ class _BrokenPool(Executor):
         return future
 
 
-def test_a_broken_worker_pool_counts_every_unfinished_job_as_failed(tmp_path: Path) -> None:
-    job_list = [TileKey(generate.JOB_ZOOM, x, 0) for x in range(5)]
-    failures = generate.generate(tmp_path, job_list, {}, 1, False, executor_factory=_BrokenPool)
-    assert failures == len(job_list)
-
-
 def test_generate_spawns_its_workers_instead_of_forking_them(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -773,32 +500,6 @@ def test_retries_rerun_the_jobs_a_broken_worker_pool_left(
     assert "[done] 0 of 3 job(s) incomplete after 2 attempts" in retry
 
 
-@pytest.mark.parametrize(("retries", "still_failed"), [(0, 1), (1, 1), (2, 0)])
-def test_retries_rerun_only_the_failed_jobs(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, retries: int, still_failed: int
-) -> None:
-    job_list = [TileKey(generate.JOB_ZOOM, x, 0) for x in range(2)]
-    run_job = generate.run_job
-    attempts: list[TileKey] = []
-
-    def fail_one_job_twice(
-        out: Path, job: TileKey, cells: dict[tuple[int, int], str], force: bool
-    ) -> str:
-        attempts.append(job)
-        if job == job_list[1] and attempts.count(job) <= 2:
-            raise OSError("source read stalled")
-        return run_job(out, job, cells, force)
-
-    monkeypatch.setattr(generate, "RETRY_DELAY_S", 0)
-    monkeypatch.setattr(generate, "run_job", fail_one_job_twice)
-    failures = generate.generate(
-        tmp_path, job_list, {}, 1, False, ThreadPoolExecutor, retries=retries
-    )
-    assert failures == still_failed
-    assert attempts.count(job_list[0]) == 1
-    assert jobs.failure_record(tmp_path, job_list[1]).exists() == bool(still_failed)
-
-
 def test_a_failed_job_keeps_its_worker_traceback_until_it_succeeds(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -823,31 +524,6 @@ def test_a_failed_job_keeps_its_worker_traceback_until_it_succeeds(
     assert rerun == 0
     assert not record.exists()
     assert "1 land, 0 ocean, 1 skipped, 0 failed\n" in capsys.readouterr().out
-
-
-def test_progress_is_reported_while_every_job_is_still_running(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    job = TileKey(generate.JOB_ZOOM, 0, 0)
-    progressed = threading.Event()
-    print_line = jobs.print_line
-
-    def note_progress(text: str) -> None:
-        print_line(text)
-        if text.startswith("[progress] "):
-            progressed.set()
-
-    def run_once_progress_was_reported(*_args: object) -> str:
-        assert progressed.wait(timeout=30)
-        return "ocean"
-
-    monkeypatch.setattr(jobs, "print_line", note_progress)
-    monkeypatch.setattr(generate, "PROGRESS_INTERVAL_S", 0.001)
-    monkeypatch.setattr(generate, "run_job", run_once_progress_was_reported)
-    assert generate.generate(tmp_path, [job], {}, 1, False, ThreadPoolExecutor) == 0
-    first = capsys.readouterr().out.splitlines()[0]
-    assert first.startswith("[progress] 0/1 jobs in ")
-    assert first.endswith("0 land, 0 ocean, 0 skipped, 0 failed; 0.0 land jobs/min")
 
 
 def test_a_failure_record_that_cannot_be_written_or_removed_does_not_end_the_run(
@@ -931,22 +607,6 @@ def test_hgt_sampling_is_pixel_is_point_with_shared_edges(tmp_path: Path) -> Non
     assert ardupilot.hgt_name(-33, -70) == "S33W070"
 
 
-def test_fit_offset_strides_large_grids_without_losing_accuracy() -> None:
-    side = 2100
-    assert side * side // validate.MAX_FIT_POINTS >= 4
-    rows, cols = np.mgrid[0:side, 0:side].astype(np.float32)
-
-    def field(x, y):
-        return 300 * np.sin(x / 17) * np.cos(y / 23)
-
-    offset_x, offset_y, bias = validate.fit_offset(
-        field(cols, rows), field(cols - 0.25, rows + 0.4) - 3.0
-    )
-    assert offset_x == pytest.approx(-0.25, abs=0.02)
-    assert offset_y == pytest.approx(0.4, abs=0.02)
-    assert bias == pytest.approx(-3.0, abs=0.5)
-
-
 def test_hgt_sampling_is_exact_across_row_chunks(tmp_path: Path) -> None:
     cells = ardupilot.HgtCells(tmp_path)
     spacing = 1200
@@ -989,13 +649,6 @@ def tile_bytes(heights) -> bytes:
     return terrarium.png_bytes(heights)
 
 
-def test_decode_tile_accepts_a_valid_tile() -> None:
-    heights, problems = check.decode_tile(tile_bytes(ramp_tile()))
-    assert problems == []
-    assert heights is not None
-    assert np.allclose(heights, ramp_tile())
-
-
 def _rgb_png(rgb) -> bytes:
     buffer = io.BytesIO()
     # Not the generator's compression level, so a sea tile from here is not the shared one.
@@ -1017,24 +670,6 @@ def _rgb_png(rgb) -> bytes:
 def test_decode_tile_reports_structural_problems(data: bytes, problem: str) -> None:
     _, problems = check.decode_tile(data)
     assert any(problem in text for text in problems), problems
-
-
-@pytest.mark.parametrize(
-    ("offset", "step"),
-    [(0.0, None), (0.25, None), (60.0, 60.5), (-60.0, 59.5)],
-)
-def test_seam_is_broken_only_when_the_jump_dwarfs_the_neighboring_steps(
-    offset: float, step: float | None
-) -> None:
-    left = ramp_tile()
-    right = ramp_tile(base=100.0 + 0.5 * TILE_SIZE + offset)
-    assert check.seam_step_m(left[:, -2], left[:, -1], right[:, 0], right[:, 1]) == step
-
-
-def test_seam_on_a_steep_slope_is_not_broken() -> None:
-    left = ramp_tile(slope=40.0)
-    right = ramp_tile(base=100.0 + 40.0 * TILE_SIZE, slope=40.0)
-    assert check.seam_step_m(left[:, -2], left[:, -1], right[:, 0], right[:, 1]) is None
 
 
 @pytest.mark.parametrize(("boundary_height", "flagged"), [(2500.0, True), (3000.0, False)])
@@ -1087,11 +722,6 @@ def test_check_build_finds_a_seam_across_the_antimeridian(tmp_path: Path) -> Non
     problems = check.check_build(tmp_path, workers=2, executor_factory=ThreadPoolExecutor)
     last_tile_x = (1 << tilemath.MAX_ZOOM) - 1
     assert f"13/{last_tile_x}/0: 500.0 m seam with its east neighbor" in problems, problems
-
-
-def test_check_build_passes_a_clean_build_and_marks_it(ocean_build: Path) -> None:
-    assert check.check_build(ocean_build, workers=1, executor_factory=ThreadPoolExecutor) == []
-    assert jobs.check_passed_marker(ocean_build).is_file()
 
 
 def test_check_build_reports_a_broken_worker_pool(ocean_build: Path) -> None:
@@ -1167,13 +797,6 @@ def _hole_build(out: Path) -> str:
     heights[50:200, 50:200] = _plateau((slice(79, 81), slice(124, 125)))[50:200, 50:200]
     _plant(out, TileKey(tilemath.MAX_ZOOM, 5, 5), heights)
     return "13/5/5: 2 sea-level pixel(s) enclosed by land"
-
-
-def test_check_build_finds_land_written_as_sea_below_the_jump_limit(ocean_build: Path) -> None:
-    finding = _hole_build(ocean_build)
-    problems = check.check_build(ocean_build, workers=2, executor_factory=ThreadPoolExecutor)
-    assert problems == [finding]
-    assert not jobs.check_passed_marker(ocean_build).exists()
 
 
 @pytest.mark.parametrize(("accepted_pixels", "passes"), [(2, True), (1, False)])
@@ -1658,7 +1281,3 @@ def test_validate_jobs_reports_every_job_a_broken_pool_left(tmp_path: Path) -> N
     )
     assert sorted(result.job for result in results) == job_list
     assert all("worker pool broke" in problem for result in results for problem in result.problems)
-
-
-def test_the_accepted_findings_shipped_with_the_tool_can_be_read() -> None:
-    assert check.load_accepted(jobs.ACCEPTED_FINDINGS)

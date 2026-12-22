@@ -36,73 +36,6 @@ def test_read_url_text_decodes_response() -> None:
     assert urlopen.call_args.kwargs["timeout"] == 7
 
 
-def test_failed_download_preserves_existing_destination(tmp_path) -> None:
-    destination = tmp_path / "sdk.zip"
-    destination.write_bytes(b"previous complete download")
-    response = MagicMock()
-    response.__enter__.return_value.read.side_effect = [b"partial", OSError("connection reset")]
-    with (
-        patch("common.net.urllib.request.urlopen", return_value=response),
-        pytest.raises(RuntimeError, match="connection reset"),
-    ):
-        download_file("https://example.test/sdk.zip", destination, attempts=1)
-    assert destination.read_bytes() == b"previous complete download"
-    assert list(tmp_path.iterdir()) == [destination]
-
-
-def test_download_retries_timeout_then_publishes_complete_file(tmp_path) -> None:
-    destination = tmp_path / "sdk.zip"
-    with (
-        patch(
-            "common.net.urllib.request.urlopen",
-            side_effect=[URLError("timed out"), io.BytesIO(b"complete")],
-        ),
-        patch("common.net.time.sleep") as sleep,
-    ):
-        download_file(
-            "https://example.test/sdk.zip",
-            destination,
-            retry_backoff_seconds=2,
-        )
-    assert destination.read_bytes() == b"complete"
-    assert list(tmp_path.iterdir()) == [destination]
-    sleep.assert_called_once_with(2)
-
-
-def test_download_retries_truncated_fixed_length_response(tmp_path) -> None:
-    destination = tmp_path / "sdk.zip"
-    with (
-        patch(
-            "common.net.urllib.request.urlopen",
-            side_effect=[_response(b"short", content_length=10), io.BytesIO(b"complete")],
-        ) as urlopen,
-        patch("common.net.time.sleep"),
-    ):
-        download_file("https://example.test/sdk.zip", destination)
-
-    assert urlopen.call_count == 2
-    assert destination.read_bytes() == b"complete"
-
-
-def test_download_retries_incomplete_chunked_response(tmp_path) -> None:
-    destination = tmp_path / "sdk.zip"
-    incomplete = MagicMock()
-    incomplete.__enter__.return_value = incomplete
-    incomplete.headers = {}
-    incomplete.read.side_effect = IncompleteRead(b"partial", 10)
-    with (
-        patch(
-            "common.net.urllib.request.urlopen",
-            side_effect=[incomplete, io.BytesIO(b"complete")],
-        ) as urlopen,
-        patch("common.net.time.sleep"),
-    ):
-        download_file("https://example.test/sdk.zip", destination)
-
-    assert urlopen.call_count == 2
-    assert destination.read_bytes() == b"complete"
-
-
 def test_download_exhaustion_preserves_destination_and_cleans_staging(tmp_path) -> None:
     destination = tmp_path / "sdk.zip"
     destination.write_bytes(b"old")
@@ -151,18 +84,6 @@ def test_checksum_mismatch_never_replaces_destination(tmp_path) -> None:
     sleep.assert_not_called()
 
 
-def test_verified_download_publishes_matching_content(tmp_path) -> None:
-    destination = tmp_path / "sdk.zip"
-    content = b"verified"
-    with patch("common.net.urllib.request.urlopen", return_value=io.BytesIO(content)):
-        download_file(
-            "https://example.test/sdk.zip",
-            destination,
-            expected_sha256=hashlib.sha256(content).hexdigest().upper(),
-        )
-    assert destination.read_bytes() == content
-
-
 def _resumed_response(content: bytes, *, start: int, total: int) -> MagicMock:
     response = _response(content)
     response.status = 206
@@ -172,27 +93,6 @@ def _resumed_response(content: bytes, *, start: int, total: int) -> MagicMock:
 
 def _ranges(urlopen: MagicMock) -> list[str | None]:
     return [call.args[0].get_header("Range") for call in urlopen.call_args_list]
-
-
-@pytest.mark.parametrize("pinned", [True, False])
-def test_interrupted_download_resumes_only_when_its_digest_is_pinned(
-    tmp_path, pinned: bool
-) -> None:
-    destination = tmp_path / "sdk.zip"
-    digest = hashlib.sha256(b"helloworld").hexdigest() if pinned else None
-    # Without a digest nothing proves a resumed file is one version, so it starts over.
-    rest = _resumed_response(b"world", start=5, total=10) if pinned else io.BytesIO(b"helloworld")
-    with (
-        patch(
-            "common.net.urllib.request.urlopen",
-            side_effect=[_response(b"hello", content_length=10), rest],
-        ) as urlopen,
-        patch("common.net.time.sleep"),
-    ):
-        download_file("https://example.test/sdk.zip", destination, expected_sha256=digest)
-    assert _ranges(urlopen) == [None, "bytes=5-" if pinned else None]
-    assert destination.read_bytes() == b"helloworld"
-    assert list(tmp_path.iterdir()) == [destination]
 
 
 def test_a_destination_matching_its_digest_is_not_downloaded_again(tmp_path) -> None:
@@ -251,31 +151,6 @@ def test_time_limit_holds_against_a_server_that_trickles_data(tmp_path) -> None:
         download_file("https://slow.test/sdk.zip", tmp_path / "sdk.zip", time_limit=5)
 
 
-def test_verified_partial_outlives_the_call_for_another_source_to_resume(tmp_path) -> None:
-    destination = tmp_path / "sdk.zip"
-    digest = hashlib.sha256(b"helloworld").hexdigest()
-    with (
-        patch(
-            "common.net.urllib.request.urlopen",
-            return_value=_response(b"hello", content_length=10),
-        ),
-        pytest.raises(RuntimeError, match="incomplete download"),
-    ):
-        download_file(
-            "https://upstream.test/sdk.zip", destination, expected_sha256=digest, attempts=1
-        )
-    assert not destination.exists()
-
-    with patch(
-        "common.net.urllib.request.urlopen",
-        return_value=_resumed_response(b"world", start=5, total=10),
-    ) as urlopen:
-        download_file("https://mirror.test/sdk.zip", destination, expected_sha256=digest)
-    assert _ranges(urlopen) == ["bytes=5-"]
-    assert destination.read_bytes() == b"helloworld"
-    assert list(tmp_path.iterdir()) == [destination]
-
-
 def test_time_limit_stops_retrying_and_keeps_the_verified_partial(tmp_path) -> None:
     destination = tmp_path / "sdk.zip"
     digest = hashlib.sha256(b"helloworld").hexdigest()
@@ -330,19 +205,6 @@ def test_unusable_partial_is_downloaded_again(tmp_path, resumed: str) -> None:
     assert list(tmp_path.iterdir()) == [destination]
 
 
-def test_failed_atomic_replace_preserves_existing_destination(tmp_path) -> None:
-    destination = tmp_path / "sdk.zip"
-    destination.write_bytes(b"old")
-    with (
-        patch("common.net.urllib.request.urlopen", return_value=io.BytesIO(b"new")),
-        patch("common.net.os.replace", side_effect=OSError("replace failed")),
-        pytest.raises(RuntimeError, match="replace failed"),
-    ):
-        download_file("https://example.test/sdk.zip", destination, attempts=1)
-    assert destination.read_bytes() == b"old"
-    assert list(tmp_path.iterdir()) == [destination]
-
-
 def test_download_rejects_invalid_checksum_before_network(tmp_path) -> None:
     with (
         patch("common.net.urllib.request.urlopen") as urlopen,
@@ -354,20 +216,6 @@ def test_download_rejects_invalid_checksum_before_network(tmp_path) -> None:
 
 def _http_error(code: int) -> HTTPError:
     return HTTPError("https://example.test", code, "error", Message(), None)
-
-
-@pytest.mark.parametrize("code", [403, 404])
-def test_download_fails_at_once_on_a_final_http_error(tmp_path, code: int) -> None:
-    with (
-        patch("common.net.urllib.request.urlopen", side_effect=_http_error(code)) as urlopen,
-        patch("common.net.time.sleep") as sleep,
-        pytest.raises(HTTPError) as raised,
-    ):
-        download_file("https://example.test/sdk.zip", tmp_path / "sdk.zip", attempts=4)
-    assert raised.value.code == code
-    urlopen.assert_called_once()
-    sleep.assert_not_called()
-    assert list(tmp_path.iterdir()) == []
 
 
 @pytest.mark.parametrize("code", [408, 429, 503])

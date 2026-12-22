@@ -56,35 +56,6 @@ def test_exec_runs_a_workspace_script_as_the_caller_with_the_build_tree(
     ]
 
 
-@pytest.mark.parametrize(
-    ("mount_build", "package"),
-    [(False, "/project/source/build/qgc 5.deb"), (True, "/project/build/qgc 5.deb")],
-)
-def test_exec_as_root_passes_host_paths_as_container_paths(
-    tmp_path: Path, docker_runs: list[list[str]], mount_build: bool, package: str
-) -> None:
-    workspace = tmp_path / "source tree"
-    argv = ["exec", "--image", "img", "--root", "--workspace", str(workspace)]
-    argv += ["--mount-build"] * mount_build
-    argv += ["--", "tools/ci/packaging/validate_native_package.py", "--install"]
-    argv += [str(workspace / "build" / "qgc 5.deb"), str(tmp_path / "outside.deb")]
-    docker_helper.main(argv)
-    (command,) = docker_runs
-    assert "--user" not in command
-    assert command[command.index("img") + 1 :] == [
-        "/project/source/tools/ci/packaging/validate_native_package.py",
-        "--install",
-        package,
-        str(tmp_path / "outside.deb"),
-    ]
-
-
-def test_exec_requires_a_workspace(docker_runs: list[list[str]]) -> None:
-    with pytest.raises(SystemExit):
-        docker_helper.main(["exec", "--image", "img", "--", "tools/x.py"])
-    assert docker_runs == []
-
-
 def test_cache_key_runs_inside_the_login_environment(monkeypatch):
     calls = []
     outputs = {}

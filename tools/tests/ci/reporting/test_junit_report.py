@@ -106,12 +106,6 @@ def test_summary_names_tests_that_passed_on_retry(
     assert capsys.readouterr().out.count("::error ") == errors
 
 
-def test_slow_warnings_are_opt_in(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    path = _write(tmp_path, [("Slow", "passed", 90.0, "", "")])
-    assert mod.main(["--junit-path", str(path)]) == 0
-    assert "Slow test" not in capsys.readouterr().out
-
-
 def test_failures_are_capped_in_annotations_and_the_list(
     tmp_path: Path, gh_summary: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

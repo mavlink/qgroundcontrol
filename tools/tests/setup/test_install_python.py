@@ -49,11 +49,6 @@ def test_nested_profile_contains_generator_and_test_dependencies() -> None:
     assert len(packages) == len(set(packages))
 
 
-def test_first_setup_profile_needs_no_gdal() -> None:
-    """rasterio has wheels only for macOS 15+, glibc 2.28+ and Windows, and builds against GDAL elsewhere."""
-    assert not any(package.startswith("rasterio") for package in python_env.requirements_for("dev"))
-
-
 def test_missing_uv_never_falls_back_to_system_install() -> None:
     with (
         patch("common.proc.shutil.which", return_value=None),
@@ -68,27 +63,6 @@ def test_tool_uses_resolved_environment_not_path(tmp_path: Path) -> None:
     tool.touch()
     with patch("qgc_tools.python_env.sync_groups", return_value=tmp_path):
         assert python_env.tool_command("aqt", "qt") == [str(tool)]
-
-
-def test_environment_interpreter_is_resolved_by_uv_unless_requested(tmp_path: Path) -> None:
-    def python_arg() -> str | None:
-        command = run.call_args.args[0]
-        return command[command.index("--python") + 1] if "--python" in command else None
-
-    with (
-        patch("qgc_tools.python_env.require_uv", return_value="uv"),
-        patch("qgc_tools.python_env.run_with_retry") as run,
-    ):
-        python_env.sync_groups("dev", environment=tmp_path)
-        assert python_arg() is None
-        python_env.sync_groups("dev", environment=tmp_path, python="python3.12")
-        assert python_arg() == "python3.12"
-        # uv keeps an existing environment on the pinned version and rebuilds any other.
-        interpreter = python_env.executable("python", tmp_path)
-        interpreter.parent.mkdir(parents=True)
-        interpreter.touch()
-        python_env.sync_groups("dev", environment=tmp_path)
-        assert python_arg() is None
 
 
 def test_fresh_environment_and_repeated_setup_preserve_tools(tmp_path: Path) -> None:

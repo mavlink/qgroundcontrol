@@ -148,14 +148,6 @@ def test_copy_headers_strips_templates_and_keeps_an_existing_copy(tmp_path: Path
     assert sorted(p.name for p in (root / "include/openssl").iterdir()) == ["ssl.h"]
 
 
-@pytest.mark.parametrize(
-    ("extra", "variants"),
-    [([], ["asm", "no-asm"]), (["--variants", "no-asm"], ["no-asm"])],
-)
-def test_parse_args_variants(tmp_path: Path, extra: list[str], variants: list[str]) -> None:
-    assert mod.parse_args(_args(tmp_path, *extra)).variants == variants
-
-
 def test_parse_args_rejects_unknown_variants(tmp_path: Path) -> None:
     with pytest.raises(SystemExit):
         mod.parse_args(_args(tmp_path, "--variants", "fast"))

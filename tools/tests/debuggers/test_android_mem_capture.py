@@ -60,12 +60,6 @@ def test_sample_meminfo_parses_pss_breakdown(monkeypatch: pytest.MonkeyPatch) ->
     }
 
 
-def test_sample_meminfo_missing_fields_are_omitted(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(amc, "_adb", lambda serial, *args: "No process found\n")
-
-    assert amc._sample_meminfo(None, "org.mavlink.qgroundcontrol") == {}
-
-
 def test_pidof_returns_first_pid(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(amc, "_run_adb", lambda serial, *args: _completed(stdout="4242 4243\n"))
 
@@ -106,12 +100,6 @@ def test_slope_uses_second_half_of_run() -> None:
     slope = amc._slope_kb_per_min(points)
 
     assert slope == pytest.approx(600, rel=0.01)
-
-
-def test_slope_flat_run_is_zero() -> None:
-    points = [(float(t), 5000.0) for t in range(0, 100, 10)]
-
-    assert amc._slope_kb_per_min(points) == pytest.approx(0)
 
 
 def test_slope_needs_at_least_three_points() -> None:

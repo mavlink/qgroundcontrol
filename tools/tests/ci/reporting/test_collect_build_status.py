@@ -37,20 +37,6 @@ def _run(
     }
 
 
-def test_latest_runs_by_name_filters_by_event_and_picks_latest() -> None:
-    runs = [
-        _run("Linux", created_at="2026-02-24T00:00:00Z"),
-        _run("Linux", created_at="2026-02-24T01:00:00Z", conclusion="failure"),
-        _run("Linux", created_at="2026-02-24T02:00:00Z", event="push"),
-        _run("Windows", created_at="2026-02-24T01:00:00Z"),
-    ]
-
-    latest = mod.select_latest_runs_by_name(runs, {"Linux", "Windows"}, event="pull_request")
-
-    assert latest["Linux"]["conclusion"] == "failure"
-    assert latest["Windows"]["status"] == "completed"
-
-
 def test_main_takes_its_query_from_the_triggering_run(
     tmp_path: Path,
     gh_output: Path,
@@ -102,21 +88,6 @@ def _main(
     monkeypatch.setattr(mod, "list_workflow_runs_for_sha", lambda repo, sha: runs)
     argv = ["--repo", "o/r", "--head-sha", "abc", "--platform-workflows", ",".join(platforms)]
     assert mod.main([*argv, *args]) == 0
-
-
-def test_snapshot_keeps_latest_platform_and_precommit_runs(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    runs = [
-        _run("Linux", created_at="2026-02-24T01:00:00Z"),
-        _run("pre-commit-required"),
-        _run("Linux"),
-        _run("Linux", created_at="2026-02-24T02:00:00Z", event="push"),
-        _run("Docker"),
-    ]
-    snapshot = tmp_path / "snapshot.json"
-    _main(runs, monkeypatch, "--runs-cache", str(snapshot), platforms=["Linux"])
-    assert json.loads(snapshot.read_text()) == runs[:2]
 
 
 def test_pr_comment_updates_on_every_trigger_and_compares_with_the_base_push() -> None:

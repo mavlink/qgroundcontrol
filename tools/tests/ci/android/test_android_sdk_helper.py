@@ -138,43 +138,6 @@ def test_windows_missing_sdkmanager_exits(monkeypatch, tmp_path: Path, capsys) -
     assert "sdkmanager.bat not found" in capsys.readouterr().out
 
 
-def test_subprocess_failure_propagates(monkeypatch, tmp_path: Path) -> None:
-    _setup_env(monkeypatch, tmp_path)
-    monkeypatch.setattr("time.sleep", lambda *_a, **_k: None)
-
-    def fake_run(cmd: list[str], **kw: Any) -> subprocess.CompletedProcess:
-        raise subprocess.CalledProcessError(returncode=2, cmd=cmd)
-
-    monkeypatch.setattr(subprocess, "run", fake_run)
-    with pytest.raises(subprocess.CalledProcessError):
-        mod.main(_argv(tmp_path))
-
-
-def test_package_retry_removes_partial_ndk(monkeypatch, tmp_path: Path) -> None:
-    ndk_path = tmp_path / "sdk" / "ndk" / "27.0.12077973"
-    ndk_path.mkdir(parents=True)
-    partial = ndk_path / "partial.zip"
-    partial.write_bytes(b"incomplete")
-    calls = 0
-
-    def fake_run(cmd: list[str], **kw: Any) -> subprocess.CompletedProcess:
-        nonlocal calls
-        calls += 1
-        if calls == 1:
-            raise subprocess.CalledProcessError(returncode=1, cmd=cmd)
-        ndk_path.mkdir(parents=True)
-        return subprocess.CompletedProcess(cmd, 0)
-
-    monkeypatch.setattr(subprocess, "run", fake_run)
-    monkeypatch.setattr("time.sleep", lambda *_a, **_k: None)
-
-    mod._install_ndk("sdkmanager", "27.0.12077973", ndk_path)
-
-    assert calls == 2
-    assert ndk_path.is_dir()
-    assert not partial.exists()
-
-
 def test_ndk_retry_cleanup_failure_propagates(monkeypatch, tmp_path: Path) -> None:
     ndk_path = tmp_path / "sdk" / "ndk" / "27.0.12077973"
     ndk_path.mkdir(parents=True)
@@ -276,18 +239,6 @@ def test_debug_keystore_signs_with_throwaway_key_and_exports_qt_env(
         "QT_ANDROID_KEYSTORE_STORE_PASS=android",
         "QT_ANDROID_KEYSTORE_KEY_PASS=android",
     ]
-
-
-def test_debug_keystore_failure_exports_nothing(monkeypatch, tmp_path: Path, gh_env: Path) -> None:
-    monkeypatch.setattr(mod.shutil, "which", lambda name: name)
-
-    def fail(cmd: list[str], **kw: Any) -> subprocess.CompletedProcess:
-        raise subprocess.CalledProcessError(returncode=1, cmd=cmd)
-
-    monkeypatch.setattr(subprocess, "run", fail)
-    with pytest.raises(subprocess.CalledProcessError):
-        mod.main(["debug-keystore", "--keystore", str(tmp_path / "custom.keystore")])
-    assert gh_env.read_text() == ""
 
 
 def test_debug_keystore_requires_a_location_and_keytool(

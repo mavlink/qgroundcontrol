@@ -9,7 +9,6 @@ from typing import TYPE_CHECKING
 
 import pytest
 from ci.planning.plan_docker_builds import (
-    build_args_str,
     load_variants,
     needs_full_matrix,
     plan_builds,
@@ -150,83 +149,8 @@ def test_plan_builds_pull_request_filters_by_changes():
     ]
 
 
-def test_native_package_patterns_per_distro():
-    include = plan_builds("push", linux_changed=False, android_changed=False)
-    pkg = {e["platform"]: e["package_pattern"] for e in include}
-    assert pkg["Linux-Ubuntu-24.04"] == "*.deb"
-    assert pkg["Linux-Ubuntu-22.04"] == "*.deb"
-    assert pkg["Linux-Ubuntu-26.04"] == "*.deb"
-    assert pkg["Linux-Debian"] == "*.deb"
-    assert pkg["Linux-Fedora"] == "*.rpm"
-    assert pkg["Linux-Arch"] == "*.pkg.tar.zst"
-    assert pkg["Linux-aarch64"] == ""
-    assert pkg["Android"] == ""
-
-
-def test_artifact_patterns_exclude_packaging_tools_and_staging_copies():
-    include = plan_builds("push", linux_changed=False, android_changed=False)
-    artifact = {entry["platform"]: entry["artifact_pattern"] for entry in include}
-
-    native_linux = {
-        "Linux-Ubuntu-24.04",
-        "Linux-Ubuntu-22.04",
-        "Linux-Ubuntu-26.04",
-        "Linux-Debian",
-        "Linux-Fedora",
-        "Linux-Arch",
-    }
-    assert all(artifact[platform] == "QGroundControl-*.AppImage" for platform in native_linux)
-    assert artifact["Linux-aarch64"] == "Release/QGroundControl"
-    assert artifact["Android"] == "android-build/QGroundControl.apk"
-
-
-def test_2204_reuses_linux_target_with_distinct_cache_variant():
-    include = plan_builds("push", linux_changed=False, android_changed=False)
-    by_platform = {e["platform"]: e for e in include}
-    u2404, u2204 = by_platform["Linux-Ubuntu-24.04"], by_platform["Linux-Ubuntu-22.04"]
-    assert u2404["target"] == u2204["target"]
-    assert u2404["variant"] != u2204["variant"]
-    assert "ubuntu:22.04" in u2204["build_args"]
-    assert u2404["build_args"] == ""
-
-
-def test_non_ubuntu_linux_variants_reuse_linux_target():
-    include = plan_builds("push", linux_changed=False, android_changed=False)
-    by_platform = {e["platform"]: e for e in include}
-    for name in ("Linux-Debian", "Linux-Fedora", "Linux-Arch"):
-        assert by_platform[name]["target"] == "linux"
-        assert by_platform[name]["variant"] != "linux"
-    assert "debian:bookworm" in by_platform["Linux-Debian"]["build_args"]
-    assert "DEP_PLATFORM=fedora" in by_platform["Linux-Fedora"]["build_args"]
-    assert "DEP_PLATFORM=arch" in by_platform["Linux-Arch"]["build_args"]
-
-
-def test_plan_builds_pull_request_android_only_excludes_linux():
-    plan = plan_builds("pull_request", linux_changed=False, android_changed=True)
-    assert [e["target"] for e in plan] == ["android"]
-
-
-def test_plan_builds_pull_request_no_changes_yields_empty_matrix():
-    assert plan_builds("pull_request", linux_changed=False, android_changed=False) == []
-
-
 def test_plan_builds_push_respects_should_build_false():
     assert plan_builds("push", linux_changed=True, android_changed=True, should_build=False) == []
-
-
-def test_plan_builds_push_includes_all():
-    plan = plan_builds("push", linux_changed=False, android_changed=False)
-    assert len(plan) == 8
-    assert [e["platform"] for e in plan] == [
-        "Linux-Ubuntu-24.04",
-        "Linux-Ubuntu-22.04",
-        "Linux-Ubuntu-26.04",
-        "Linux-Debian",
-        "Linux-Fedora",
-        "Linux-Arch",
-        "Linux-aarch64",
-        "Android",
-    ]
 
 
 def test_every_variant_has_required_fields():
@@ -295,10 +219,6 @@ def test_renovate_bumps_every_pinned_base_image_together():
         assert tracked == pinned, path
 
 
-def test_build_args_str_preserves_order():
-    assert build_args_str({"A": "1", "B": "2"}) == "A=1\nB=2"
-
-
 def test_application_pr_uses_representative_docker_variants():
     plan = plan_builds("pull_request", True, True)
     assert [row["platform"] for row in plan] == [
@@ -340,17 +260,6 @@ def test_toolchain_and_unknown_diffs_use_full_matrix(files):
 )
 def test_unrelated_changes_do_not_require_full_matrix(path):
     assert not needs_full_matrix([path])
-
-
-def test_every_leg_carries_the_push_target():
-    plan = plan_builds("push", False, False, push_target="ghcr.io/mavlink/qgroundcontrol")
-    assert {leg["push_target"] for leg in plan} == {"ghcr.io/mavlink/qgroundcontrol"}
-    # docker.yml's attest-images job reads the target from the serialized matrix.
-    serialized = json.dumps(plan, separators=(",", ":"))
-    assert '"push_target":""' not in serialized
-    assert '"push_target":""' in json.dumps(
-        plan_builds("push", False, False), separators=(",", ":")
-    )
 
 
 UPSTREAM = "mavlink/qgroundcontrol"

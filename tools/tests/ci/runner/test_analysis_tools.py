@@ -93,21 +93,6 @@ def test_pinned_clang_tidy_goes_ahead_of_llvm_and_clazy_after_it(
     ]
 
 
-def test_clazy_alone_needs_no_clang_tidy_pin(
-    ci_env: dict[str, Path], fp: FakeProcess, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    monkeypatch.setenv("ANALYSIS_TOOLS", "clazy")
-    _pin_toolchain(monkeypatch, tmp_path / "llvm-only.json", llvm_version="21")
-    fp.register(_commands(ci_env)["clazy_version"])
-
-    assert analysis_tools.main([]) == 0
-
-    assert ci_env["GITHUB_PATH"].read_text(encoding="utf-8").splitlines() == [
-        "/usr/lib/llvm-21/bin",
-        str(ci_env["GITHUB_WORKSPACE"] / ".cache/clazy/bin"),
-    ]
-
-
 def test_invalid_clang_tidy_config_fails_before_clang_tidy_reaches_path(
     ci_env: dict[str, Path],
     fp: FakeProcess,

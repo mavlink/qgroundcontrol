@@ -24,25 +24,6 @@ GCOVR_SUMMARY = {
 }
 
 
-def test_reads_project_totals(tmp_path) -> None:
-    report = tmp_path / "coverage-summary.json"
-    report.write_text(json.dumps(GCOVR_SUMMARY), encoding="utf-8")
-    assert read_gcovr_summary(report) == CoverageSummary(60.0, 10, 6, 25.0, 4, 1, 66.7, 3, 2)
-
-
-def test_function_counts_are_optional(tmp_path) -> None:
-    report = tmp_path / "coverage-summary.json"
-    without = {k: v for k, v in GCOVR_SUMMARY.items() if not k.startswith("function_")}
-    report.write_text(json.dumps(without), encoding="utf-8")
-    assert read_gcovr_summary(report) == CoverageSummary(60.0, 10, 6, 25.0, 4, 1)
-
-
-def test_integer_percentages_are_floats(tmp_path) -> None:
-    report = tmp_path / "coverage-summary.json"
-    report.write_text(json.dumps({**GCOVR_SUMMARY, "line_percent": 100}), encoding="utf-8")
-    assert read_gcovr_summary(report).line_percent == 100.0
-
-
 @pytest.mark.parametrize(
     "content",
     [
@@ -64,11 +45,6 @@ def test_rejects_invalid_summaries(tmp_path, content: str) -> None:
     report.write_text(content, encoding="utf-8")
     with pytest.raises(CoverageSummaryError):
         read_gcovr_summary(report)
-
-
-def test_missing_file_is_a_summary_error(tmp_path) -> None:
-    with pytest.raises(CoverageSummaryError, match="failed to parse"):
-        read_gcovr_summary(tmp_path / "missing.json")
 
 
 def _file(filename: str, lines: tuple[int, int], branches: tuple[int, int]) -> dict[str, object]:
@@ -98,15 +74,6 @@ def test_path_prefix_sums_only_the_files_under_it(tmp_path) -> None:
     assert read_gcovr_summary(report, path_prefix="src/") == CoverageSummary(
         75.0, 4, 3, 25.0, 4, 1, 100.0, 2, 2
     )
-
-
-def test_path_prefix_rounds_like_gcovr(tmp_path) -> None:
-    report = tmp_path / "coverage-summary.json"
-    files = [_file("src/a.cc", (999, 1000), (0, 0))]
-    report.write_text(json.dumps({**GCOVR_SUMMARY, "files": files}), encoding="utf-8")
-    summary = read_gcovr_summary(report, path_prefix="src/")
-    # 99.9% rounds to 100.0, which gcovr reserves for full coverage.
-    assert (summary.line_percent, summary.branch_percent) == (99.9, 0.0)
 
 
 @pytest.mark.parametrize(

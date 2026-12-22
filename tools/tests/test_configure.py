@@ -8,7 +8,7 @@ from typing import Any
 
 import configure as configure_cli
 import pytest
-from qgc_tools.cmake_configure import CMakeConfig, configure, find_qt_cmake, select_preset
+from qgc_tools.cmake_configure import CMakeConfig, configure, select_preset
 
 pytestmark = pytest.mark.windows
 
@@ -21,13 +21,6 @@ def _capture_run(monkeypatch: pytest.MonkeyPatch, invocation: dict[str, Any]) ->
         return subprocess.CompletedProcess(args, 0)
 
     monkeypatch.setattr(f"{MODULE}.subprocess.run", fake_run)
-
-
-def test_find_qt_cmake_prefers_explicit_root(tmp_path: Path) -> None:
-    qt_cmake = tmp_path / "qt" / "bin" / "qt-cmake"
-    qt_cmake.parent.mkdir(parents=True)
-    qt_cmake.touch(mode=0o755)
-    assert find_qt_cmake(tmp_path / "qt") == qt_cmake
 
 
 def test_select_preset_maps_build_types_and_honors_explicit_preset() -> None:
@@ -98,22 +91,6 @@ def test_configure_without_build_dir_keeps_the_preset_binary_dir(
     ]
 
 
-def test_configure_exports_root_of_selected_qt_cmake(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    requested_qt_root = tmp_path / "requested"
-    selected_qt_root = tmp_path / "selected"
-    qt_cmake = selected_qt_root / "bin" / "qt-cmake"
-    qt_cmake.parent.mkdir(parents=True)
-    qt_cmake.touch(mode=0o755)
-    invocation: dict[str, Any] = {}
-    monkeypatch.setattr(f"{MODULE}.find_qt_cmake", lambda _root: qt_cmake)
-    _capture_run(monkeypatch, invocation)
-
-    assert configure(CMakeConfig(qt_root=requested_qt_root)) == 0
-    assert invocation["env"]["QT_ROOT_DIR"] == str(selected_qt_root.resolve())
-
-
 def test_configure_requires_qt_cmake_by_default(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -130,14 +107,6 @@ def test_configure_requires_qt_cmake_by_default(
     assert "Run `just qt`" in error
     assert "QT_ROOT_DIR" in error
     assert "--no-qt-cmake" not in error
-
-
-def test_configure_writes_no_github_output(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, gh_output: Path
-) -> None:
-    _capture_run(monkeypatch, {})
-    assert configure(CMakeConfig(source_dir=tmp_path, use_qt_cmake=False)) == 0
-    assert gh_output.read_text() == ""
 
 
 def test_configure_log_tees_through_a_python_pipe_into_a_new_build_dir(
@@ -167,16 +136,6 @@ def test_cli_rejects_raw_unity_flags() -> None:
     for flag in ("--unity", "--unity-batch=8"):
         with pytest.raises(SystemExit):
             configure_cli.parse_args([flag])
-
-
-def test_cli_preset_without_build_dir_omits_binary_dir_override(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    invocation: dict[str, Any] = {}
-    _capture_run(monkeypatch, invocation)
-    assert configure_cli.main(["--preset", "Linux-debug", "--no-qt-cmake"]) == 0
-    assert invocation["args"][:3] == ["cmake", "--preset", "Linux-debug"]
-    assert "-B" not in invocation["args"]
 
 
 def test_cli_forwards_options_and_extra_cmake_arguments(

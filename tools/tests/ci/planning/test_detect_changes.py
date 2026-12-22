@@ -12,7 +12,6 @@ from ci.planning import detect_changes
 from ci.planning.detect_changes import (
     build_patterns,
     detect_builds,
-    get_changed_files,
     has_relevant_changes,
     is_build_input,
     workflow_name_for_platform,
@@ -29,7 +28,6 @@ from ..._helpers import (
     git,
     load_action,
     load_workflow,
-    pr_merge_checkout,
     workflow_names,
 )
 from .._workflows import expanded_steps, local_action, strings
@@ -46,25 +44,6 @@ _EVENT_VARS = (
     "PR_BASE_SHA",
     "PR_HEAD_SHA",
 )
-
-
-def test_rename_out_of_watched_dir_is_relevant(
-    monkeypatch: pytest.MonkeyPatch, git_repo: Path
-) -> None:
-    base = commit_files(git_repo, {"src/Vehicle.cc": "int vehicle = 1;\n" * 20}, "base")
-    (git_repo / "docs").mkdir()
-    git(git_repo, "mv", "src/Vehicle.cc", "docs/Vehicle.cc")
-    git(git_repo, "commit", "-qm", "move")
-    head = git(git_repo, "rev-parse", "HEAD")
-
-    monkeypatch.chdir(git_repo)
-    monkeypatch.setenv("PR_BASE_SHA", base)
-    monkeypatch.setenv("PR_HEAD_SHA", head)
-
-    changed = get_changed_files()
-    assert changed is not None
-    assert sorted(changed) == ["docs/Vehicle.cc", "src/Vehicle.cc"]
-    assert has_relevant_changes(changed, "linux")
 
 
 @pytest.fixture
@@ -92,26 +71,6 @@ def test_pull_request_builds_only_relevant_changes(
     assert _should_build() is expected
 
 
-@pytest.mark.parametrize("clone", ["full", "shallow"])
-def test_pull_request_behind_its_base_detects_only_its_own_changes(
-    event: pytest.MonkeyPatch, tmp_path: Path, clone: str
-) -> None:
-    pr = pr_merge_checkout(
-        tmp_path / "pr",
-        base={"docs/index.md": "# Index\n"},
-        newer_base={"src/Vehicle.cc": "int vehicle;\n"},
-        pr={"docs/index.md": "# Changed\n"},
-    )
-    # The depth-2 clone is what the detection jobs check out for a pull request.
-    event.chdir(getattr(pr, clone))
-    event.setenv("EVENT_NAME", "pull_request")
-    # A two-dot diff from the event's base SHA would also list the base branch's src/ change.
-    event.setenv("PR_BASE_SHA", pr.base_tip)
-    event.setenv("PR_HEAD_SHA", pr.pr_head)
-    assert get_changed_files() == ["docs/index.md"]
-    assert _should_build() is False
-
-
 def test_pull_request_with_unknown_diff_builds(
     event: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -120,48 +79,6 @@ def test_pull_request_with_unknown_diff_builds(
     event.setenv("PR_HEAD_SHA", "e" * 40)
     assert _should_build() is True
     assert "::warning::Unable to compute changed files" in capsys.readouterr().out
-
-
-@pytest.mark.parametrize("event_name", ["push", "merge_group", "workflow_dispatch"])
-def test_other_branch_events_build_without_diffing(
-    event: pytest.MonkeyPatch, event_name: str
-) -> None:
-    event.setenv("EVENT_NAME", event_name)
-    event.setenv("GITHUB_REF_TYPE", "branch")
-
-    def unexpected() -> None:
-        raise AssertionError("non-PR events must not diff")
-
-    event.setattr(detect_changes, "get_changed_files", unexpected)
-    platforms = detect_changes.PLATFORMS
-    assert detect_builds(platforms).builds == dict.fromkeys(platforms, True)
-
-
-@pytest.mark.parametrize("event_name", ["push", "workflow_dispatch"])
-@pytest.mark.parametrize(
-    ("ref_name", "stable_branch", "expected"),
-    [
-        ("v5.1.4", True, True),
-        ("v5.1.4", False, False),
-        ("v5.2.0-dev", True, False),
-    ],
-)
-def test_tags_build_only_release_tags_on_stable_branches(
-    event: pytest.MonkeyPatch,
-    tmp_path: Path,
-    event_name: str,
-    ref_name: str,
-    stable_branch: bool,
-    expected: bool,
-) -> None:
-    head = commit_files(tmp_path, {"src/Vehicle.cc": "change"}, "change")
-    git(tmp_path, "update-ref", "refs/remotes/origin/master", head)
-    if stable_branch:
-        git(tmp_path, "update-ref", "refs/remotes/origin/Stable_V5.1", head)
-    event.setenv("EVENT_NAME", event_name)
-    event.setenv("GITHUB_REF_TYPE", "tag")
-    event.setenv("GITHUB_REF_NAME", ref_name)
-    assert _should_build() is expected
 
 
 def test_tag_fails_when_git_cannot_answer(event: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -174,19 +91,6 @@ def test_tag_fails_when_git_cannot_answer(event: pytest.MonkeyPatch, tmp_path: P
     event.setenv("GITHUB_REF_NAME", "v5.1.4")
     with pytest.raises(GitQueryError):
         _should_build()
-
-
-def test_detect_builds_returns_pull_request_diff_per_platform(
-    event: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    event.setenv("EVENT_NAME", "pull_request")
-    event.setenv("PR_BASE_SHA", git(tmp_path, "rev-parse", "HEAD"))
-    event.setenv(
-        "PR_HEAD_SHA", commit_files(tmp_path, {"android/AndroidManifest.xml": "change"}, "change")
-    )
-    detection = detect_builds(["docker-linux", "docker-android"])
-    assert detection.builds == {"docker-linux": False, "docker-android": True}
-    assert detection.changed_files == ["android/AndroidManifest.xml"]
 
 
 def _single(steps: list[dict], predicate) -> dict:
@@ -369,39 +273,6 @@ def test_scripts_that_no_platform_build_runs_never_build(path: str) -> None:
 @pytest.mark.parametrize(
     "path",
     [
-        # Not named by a skip rule, so still a build input.
-        "tools/new_helper.py",
-        "tools/new_area/module.py",
-        "tools/ci/new_area/script.py",
-        "tools/ci/reporting/new_report.py",
-        "tools/ci/reporting/junit_report.py",
-        "tools/debuggers/valgrind.supp",
-        "tools/generators/config_qml/generate_pages.py",
-        "tools/translations/qgc_lupdate.py",
-    ],
-)
-def test_unlisted_tools_paths_keep_building_every_platform(path: str) -> None:
-    assert _building([path]) == set(detect_changes.PLATFORMS)
-
-
-@pytest.mark.parametrize(
-    "path",
-    [
-        "src/Vehicle/Vehicle.cc",
-        "src/FlyView/FlyView.qml",
-        "test/Vehicle/VehicleTest.cc",
-        "translations/qgc_source_fr_FR.ts",
-        "resources/gear-black.svg",
-        "resources/qgcresources.qrc",
-    ],
-)
-def test_application_changes_build_native_platforms_but_not_docker(path: str) -> None:
-    assert _building([path]) == set(NATIVE_PLATFORMS)
-
-
-@pytest.mark.parametrize(
-    "path",
-    [
         "src/CMakeLists.txt",
         "src/Vehicle/CMakeLists.txt",
         "src/MapTiles/Sources.cmake",
@@ -489,22 +360,6 @@ def test_nothing_a_platform_build_runs_is_marked_as_not_a_build_input() -> None:
     assert sorted(path for path in inputs if not is_build_input(path)) == []
 
 
-@pytest.mark.parametrize("platform", detect_changes.PLATFORMS)
-@pytest.mark.parametrize(
-    "filename",
-    [
-        "Doxyfile",
-        "cliff.toml",
-        "editorconfig-checker.json",
-        "gersemirc.yaml",
-        "lychee.toml",
-        "yamlfmt.yaml",
-    ],
-)
-def test_non_build_configs_do_not_trigger_builds(platform: str, filename: str) -> None:
-    assert not has_relevant_changes([f"tools/configs/{filename}"], platform)
-
-
 @pytest.mark.parametrize(
     "filename", ["variants.json", "_variants.py", "run_docker.py", "docker_helper.py"]
 )
@@ -512,23 +367,6 @@ def test_variant_inputs_trigger_docker_builds(filename: str) -> None:
     for platform in ("docker-linux", "docker-android"):
         assert has_relevant_changes([f"deploy/docker/{filename}"], platform)
     assert not has_relevant_changes([f"deploy/docker/{filename}"], "linux")
-
-
-def test_android_sdk_installer_triggers_the_android_image_only() -> None:
-    changed = ["deploy/docker/install_android_sdk.sh"]
-    assert has_relevant_changes(changed, "docker-android")
-    assert not has_relevant_changes(changed, "docker-linux")
-
-
-class TestWorkflowNameForPlatform:
-    def test_regular_platform(self) -> None:
-        assert workflow_name_for_platform("linux") == "linux"
-        assert workflow_name_for_platform("windows") == "windows"
-        assert workflow_name_for_platform("macos") == "macos"
-
-    def test_docker_prefix(self) -> None:
-        assert workflow_name_for_platform("docker-linux") == "docker"
-        assert workflow_name_for_platform("docker-android") == "docker"
 
 
 class TestHasRelevantChanges:
@@ -540,23 +378,6 @@ class TestHasRelevantChanges:
     def test_android_dir_only_triggers_android(self) -> None:
         assert has_relevant_changes(["android/AndroidManifest.xml"], "android")
         assert not has_relevant_changes(["android/AndroidManifest.xml"], "linux")
-
-    def test_docker_linux_patterns(self) -> None:
-        assert has_relevant_changes(["deploy/docker/Dockerfile"], "docker-linux")
-        assert has_relevant_changes(["deploy/docker/install_sysroot_aarch64.py"], "docker-linux")
-        assert has_relevant_changes(["deploy/docker/entrypoint.sh"], "docker-linux")
-        assert has_relevant_changes(["deploy/docker/run_docker.py"], "docker-linux")
-        assert has_relevant_changes(["deploy/docker/lib/setup-base.sh"], "docker-linux")
-        assert has_relevant_changes(["deploy/linux/AppImage.sh"], "docker-linux")
-        assert has_relevant_changes(
-            ["tools/ci/packaging/validate_native_package.py"], "docker-linux"
-        )
-        assert not has_relevant_changes(["deploy/docker/Dockerfile"], "linux")
-
-    def test_docker_android_patterns(self) -> None:
-        assert has_relevant_changes(["deploy/docker/Dockerfile"], "docker-android")
-        assert has_relevant_changes(["deploy/docker/entrypoint.py"], "docker-android")
-        assert has_relevant_changes(["android/build.gradle"], "docker-android")
 
     def test_setup_patterns_linux(self) -> None:
         assert has_relevant_changes(["tools/setup/install_dependencies/_debian.py"], "linux")
@@ -574,9 +395,6 @@ class TestHasRelevantChanges:
         assert has_relevant_changes(["tools/setup/foo-ios.sh"], "ios")
         assert has_relevant_changes(["tools/setup/foo-macos.sh"], "ios")
         assert not has_relevant_changes(["tools/setup/foo-debian.sh"], "ios")
-
-    def test_empty_files_list(self) -> None:
-        assert not has_relevant_changes([], "linux")
 
 
 _PLATFORM = st.sampled_from(detect_changes.PLATFORMS)

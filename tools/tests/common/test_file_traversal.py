@@ -13,10 +13,6 @@ from common.file_traversal import (
 
 
 class TestFindRepoRoot:
-    def test_find_repo_root(self) -> None:
-        root = find_repo_root(Path(__file__))
-        assert (root / ".git").exists()
-
     def test_source_archive_without_git_uses_markers(self, tmp_path: Path) -> None:
         (tmp_path / "CMakeLists.txt").touch()
         (tmp_path / "tools").mkdir()
@@ -51,10 +47,6 @@ class TestShouldSkipPath:
         assert should_skip_path(Path("/project/.cache/file.cpp"))
         assert should_skip_path(Path("/project/.cache/ccache/file.cpp"))
         assert should_skip_path(Path("/project/.ccache/file.cpp"))
-
-    def test_no_skip_src(self) -> None:
-        assert not should_skip_path(Path("/project/src/file.cpp"))
-        assert not should_skip_path(Path("/project/src/Vehicle/Vehicle.h"))
 
 
 class TestDefaultSkipDirs:

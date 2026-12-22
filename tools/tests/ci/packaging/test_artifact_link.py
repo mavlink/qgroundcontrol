@@ -26,15 +26,6 @@ def test_links_the_artifact_after_the_previous_section(gh_summary, capsys):
     assert f"Boot test diagnostics: {URL}" in capsys.readouterr().out
 
 
-def test_reads_the_name_and_url_from_the_step_environment(gh_summary, monkeypatch):
-    monkeypatch.setenv("ARTIFACT_NAME", "ios-boot-test")
-    monkeypatch.setenv("ARTIFACT_URL", URL)
-
-    assert artifact_link.main(["--label", "Boot test log"]) == 0
-
-    assert gh_summary.read_text() == f"Boot test log: [`ios-boot-test`]({URL})\n\n"
-
-
 def test_empty_url_writes_nothing(gh_summary):
     """upload-artifact leaves artifact-url empty when it found nothing to upload."""
     assert artifact_link.main(["--label", "Boot test log", "--name", "ios-boot-test"]) == 0

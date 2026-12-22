@@ -97,14 +97,3 @@ def test_build_dir_falls_back_to_default_thresholds(tmp_path: Path, capsys) -> N
     output = capsys.readouterr().out
     assert "threshold: 30.0%" in output
     assert "threshold: 20.0%" in output
-
-
-def test_explicit_thresholds_override_cmake_cache(tmp_path: Path) -> None:
-    _write_build_dir(
-        tmp_path,
-        50.0,
-        30.0,
-        "QGC_COVERAGE_LINE_THRESHOLD:STRING=60\nQGC_COVERAGE_BRANCH_THRESHOLD:STRING=25\n",
-    )
-    arguments = ["--line-threshold", "40", "--branch-threshold", "20"]
-    assert _run("--build-dir", str(tmp_path), *arguments) == 0

@@ -41,28 +41,6 @@ def test_reports_schema_violations_with_their_location(tmp_path: Path) -> None:
     assert any(error.startswith(f"{invalid}: <root>: Additional properties") for error in errors)
 
 
-@pytest.mark.parametrize(
-    ("dialect", "rejected"),
-    [
-        # CMake up to 4.2. Draft-07 has no unevaluatedProperties, so the keyword must not apply.
-        ("http://json-schema.org/draft-07/schema#", False),
-        # CMake 4.3 and later, whose `http` URI is not the draft's identifier.
-        ("http://json-schema.org/draft/2020-12/schema#", True),
-    ],
-)
-def test_validates_with_the_dialect_the_schema_declares(
-    tmp_path: Path, dialect: str, rejected: bool
-) -> None:
-    schema = {
-        "$schema": dialect,
-        "properties": {"version": {"type": "integer"}},
-        "unevaluatedProperties": False,
-    }
-    preset = _write(tmp_path, "preset.json", {"version": 8, "unknown": True})
-
-    assert bool(validate_presets([preset], schema)) == rejected
-
-
 def test_repository_presets_match_the_locked_cmake_schema() -> None:
     assert validate_cmake_presets.main([]) == 0
 

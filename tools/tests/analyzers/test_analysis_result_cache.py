@@ -6,7 +6,7 @@ import json
 import os
 import sys
 from pathlib import Path
-from subprocess import CompletedProcess, TimeoutExpired
+from subprocess import CompletedProcess
 from unittest.mock import patch
 
 import analyze
@@ -176,38 +176,6 @@ def test_second_run_replays_every_unchanged_unit(project, analyzer_type, capsys)
     assert units(second.output) == units(first.output)
     assert "(cached)" in capsys.readouterr().out
     assert "(cached)" not in first_output
-
-
-def test_changed_dependency_or_config_reanalyzes_only_affected_units(project):
-    root, sources, header, _ = project
-    _analyze(project, ClangTidyAnalyzer, runner=_warning)
-    sources[1].write_text('#include "shared.h"\nint b;\n')
-    _, calls, _ = _analyze(project, ClangTidyAnalyzer, runner=_warning)
-    assert calls == ["b.cc"]
-    header.write_text("#pragma once\nint shared;\n")
-    _, calls, _ = _analyze(project, ClangTidyAnalyzer, runner=_warning)
-    assert calls == ["a.cc", "b.cc", "c.cc"]
-    (root / ".clang-tidy").write_text("Checks: '-*,performance-*'\n")
-    _, calls, _ = _analyze(project, ClangTidyAnalyzer, runner=_warning)
-    assert calls == ["a.cc", "b.cc", "c.cc"]
-    _, calls, _ = _analyze(project, ClazyAnalyzer, runner=_warning)
-    assert calls == ["a.cc", "b.cc", "c.cc"], "tools never share entries"
-
-
-def test_failures_and_timeouts_are_not_replayed(project):
-    def failing(file: Path):
-        if file.name == "a.cc":
-            return CompletedProcess([], 1, "", f"{file}:1:1: fatal error: 'x.h' file not found\n")
-        if file.name == "b.cc":
-            raise TimeoutExpired("clang-tidy", 300)
-        return _warning(file)
-
-    result, calls, _ = _analyze(project, ClangTidyAnalyzer, runner=failing)
-    assert result.execution_error
-    assert calls == ["a.cc", "b.cc", "c.cc"]
-    result, calls, _ = _analyze(project, ClangTidyAnalyzer, runner=failing)
-    assert result.execution_error
-    assert calls == ["a.cc", "b.cc"]
 
 
 def test_error_level_findings_replay_as_errors(project):

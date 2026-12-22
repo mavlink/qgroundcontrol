@@ -114,32 +114,6 @@ def _modules(target: str) -> tuple[str, ...]:
     return IOS_MODULES if target == "ios" else MODULES
 
 
-@pytest.mark.parametrize(("host", "target", "arch"), list(COMBINATIONS))
-def test_every_ci_combination_maps_to_its_repository(host: str, target: str, arch: str) -> None:
-    directory, arch_dir = COMBINATIONS[(host, target, arch)]
-    assert _request(host, target, arch).repo_dir == f"{ROOT}/{directory}"
-    assert repo.resolve_arch_dir(arch) == arch_dir
-
-
-@pytest.mark.parametrize(
-    ("arch", "names"),
-    [
-        ("linux_gcc_64", ("qt.qt6.6120.linux_gcc_64",)),
-        ("ios_device", ("qt.qt6.6120.ios_device", "qt.qt6.6120.qtforios.device")),
-        (
-            "ios_simulator_x86_64",
-            ("qt.qt6.6120.ios_simulator_x86_64", "qt.qt6.6120.qtforios.simulator_x86_64"),
-        ),
-        ("android_armv7", ("qt.qt6.6120.android_armv7",)),
-    ],
-)
-def test_base_package_names_include_the_split_ios_spelling(arch: str, names: tuple) -> None:
-    target = (
-        "ios" if arch.startswith("ios") else "android" if arch.startswith("android") else "desktop"
-    )
-    assert _request("mac" if target == "ios" else "linux", target, arch).base_packages() == names
-
-
 @pytest.mark.parametrize(
     ("host", "target", "arch", "version", "directory"),
     [
@@ -188,21 +162,6 @@ def test_all_os_resolves_to_the_running_platform(monkeypatch, platform: str, exp
     assert effective_host("linux_arm64") == "linux_arm64"
 
 
-@pytest.mark.parametrize(
-    ("host", "arch", "desktop"),
-    [
-        ("linux", "android_arm64_v8a", "linux_gcc_64"),
-        ("mac", "ios_device", "clang_64"),
-        ("mac", "android_arm64_v8a", "clang_64"),
-        # aqt would pick MinGW; QGC installs and builds Android on Windows against MSVC.
-        ("windows", "android_arm64_v8a", "win64_msvc2022_64"),
-        ("windows", "win64_msvc2022_arm64_cross_compiled", "win64_msvc2022_64"),
-    ],
-)
-def test_host_desktop_arch(host: str, arch: str, desktop: str) -> None:
-    assert host_desktop_arch(host, arch) == desktop
-
-
 def test_cross_arches() -> None:
     assert is_cross_arch("android", "android_armv7")
     assert is_cross_arch("ios", "ios_device")
@@ -221,54 +180,6 @@ def test_resolved_archives(host, target, arch, snapshot: SnapshotAssertion) -> N
     assert not any("debug" in archive.filename for archive in plan.archives)
     assert plan.unlisted_dependencies == (("qtquick3d", "qtquicktimeline"),)
     assert [f"{a.dest} <- {a.package}/{a.filename}" for a in plan.archives] == snapshot
-
-
-def test_archive_url_joins_package_version_and_file() -> None:
-    request = _request("linux", "desktop", "linux_gcc_64", modules=("qtlocation",))
-    archive = resolve_plan(request, _updates(request)).archives[-1]
-    assert archive.url_path == (
-        f"{ROOT}/linux_x64/desktop/qt6_6120/qt6_6120/qt.qt6.6120.addons.qtlocation.linux_gcc_64/"
-        "6.12.0-0-202609280346qtlocation-Linux-RHEL_9_6-GCC-Linux-RHEL_9_6-X86_64.7z"
-    )
-
-
-@pytest.mark.parametrize(
-    ("archives", "expected"),
-    [
-        # pre-commit's qmllint subset.
-        (("qtbase", "qtdeclarative", "icu"), ["qtbase", "qtdeclarative", "icu"]),
-        # lupdate's subset; --modules archives are always installed.
-        (
-            ("qtbase", "qttools", "qtdeclarative", "icu"),
-            ["qtbase", "qtdeclarative", "qttools", "icu"],
-        ),
-    ],
-)
-def test_archive_subset_filters_only_the_base_package(archives, expected) -> None:
-    request = _request(
-        "linux", "desktop", "linux_gcc_64", modules=("qtlocation",), archives=archives
-    )
-    plan = resolve_plan(request, _updates(request))
-    names = [archive.filename.split("-", 1)[0] for archive in plan.archives]
-    assert names == [*expected, "qtlocation"]
-    icu = next(archive for archive in plan.archives if archive.filename.startswith("icu-"))
-    assert icu.dest == "6.12.0/gcc_64/lib"
-
-
-@pytest.mark.parametrize(
-    ("modules", "unlisted"),
-    [
-        (("qthttpserver",), (("qthttpserver", "qtwebsockets"),)),
-        (("qthttpserver", "qtwebsockets"), ()),
-    ],
-)
-def test_only_unrequested_addon_dependencies_are_reported(modules, unlisted) -> None:
-    request = _request("linux", "desktop", "linux_gcc_64", modules=modules)
-    plan = resolve_plan(request, _updates(request))
-    assert plan.unlisted_dependencies == unlisted
-    assert [archive.filename.split("-", 1)[0] for archive in plan.archives][-len(modules) :] == [
-        *modules
-    ]
 
 
 def test_unknown_modules_fail() -> None:

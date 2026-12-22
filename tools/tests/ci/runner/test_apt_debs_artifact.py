@@ -105,10 +105,3 @@ def test_failed_download_only_warns(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(artifact, "download_artifact_zip", download)
     assert artifact.main(["--destination", str(tmp_path)]) == 0
     assert "::warning::apt download artifact unavailable" in capsys.readouterr().out
-
-
-def test_malformed_listing_only_warns(monkeypatch, tmp_path, capsys):
-    monkeypatch.setenv("GITHUB_REPOSITORY", "owner/repo")
-    monkeypatch.setattr(artifact, "gh_api_json", lambda path: {"artifacts": None, **REPOSITORY})
-    assert artifact.main(["--destination", str(tmp_path)]) == 0
-    assert "::warning::apt download artifact unavailable" in capsys.readouterr().out

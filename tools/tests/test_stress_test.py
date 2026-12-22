@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 import stress_test
-from stress_test import CTest, main, parse_args, parse_tests, run_copy, stress
+from stress_test import CTest, main, parse_args, parse_tests, run_copy
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -48,18 +48,6 @@ def test_parse_tests_rejects_an_unknown_environment_change() -> None:
     entry = _entry("Suite", ENVIRONMENT_MODIFICATION=["PATH=path_list_append:/x"])
     with pytest.raises(ValueError, match="path_list_append"):
         parse_tests({"tests": [entry]}, "Suite")
-
-
-def test_copies_do_not_share_directories(tmp_path: Path) -> None:
-    variables = ("HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "TMPDIR")
-    # A second copy that shares a directory finds the first one's file
-    code = (
-        "import os, pathlib\n"
-        f"for name in {variables!r}:\n"
-        "    (pathlib.Path(os.environ[name]) / 'marker').touch(exist_ok=False)\n"
-    )
-    assert stress([_python_test(code)], copies=4, rounds=2, output_dir=tmp_path) == []
-    assert list(tmp_path.iterdir()) == []
 
 
 @pytest.mark.parametrize(

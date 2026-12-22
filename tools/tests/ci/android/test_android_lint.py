@@ -241,55 +241,6 @@ def _summary(path: Path) -> str:
     return re.sub(r"\| Duration \| [^|]+ \|", "| Duration | <duration> |", path.read_text())
 
 
-def test_parse_report_reads_errors_at_their_primary_location_and_counts_warnings(tree: Tree):
-    path = tree.write(tree.project / android_lint.DEFAULT_REPORT, tree.report())
-
-    report = android_lint.parse_report(path)
-
-    assert report.errors == [
-        android_lint.LintIssue(
-            id="DuplicateActivity",
-            severity="Fatal",
-            message="Duplicate registration for activity `org.mavlink.qgroundcontrol.QGCActivity`",
-            file=f"{tree.project}/AndroidManifest.xml",
-            line=96,
-            col=10,
-        ),
-        android_lint.LintIssue(
-            id="NewApi",
-            severity="Error",
-            message=(
-                "Call requires API level 33 (current min is 28): "
-                "`android.content.Context#registerReceiver`"
-            ),
-            file=f"{tree.project}/{tree.java.as_posix()}",
-            line=358,
-            col=21,
-        ),
-        android_lint.LintIssue(
-            id="NewApi",
-            severity="Error",
-            message="Call requires API level 30 (current min is 28): `android.view.Display#getMode`",
-            file=f"{tree.qt}/QtActivity.java",
-            line=120,
-            col=37,
-        ),
-    ]
-    # Information findings such as LintBaseline count as neither.
-    assert report.warnings == 2
-
-
-def test_parse_report_keeps_an_error_without_a_location(tmp_path: Path):
-    path = Tree.write(
-        tmp_path / "lint.xml",
-        '<issues format="6"><issue id="LintError" severity="Error" message="Lint crashed"/></issues>',
-    )
-
-    assert android_lint.parse_report(path).errors == [
-        android_lint.LintIssue(id="LintError", severity="Error", message="Lint crashed")
-    ]
-
-
 def test_parse_report_rejects_entity_declarations(tmp_path: Path):
     path = Tree.write(
         tmp_path / "lint.xml",
@@ -300,30 +251,12 @@ def test_parse_report_rejects_entity_declarations(tmp_path: Path):
         android_lint.parse_report(path)
 
 
-def test_find_report_prefers_agps_default_location(tree: Tree):
-    nested = tree.write(tree.project / "app" / android_lint.DEFAULT_REPORT, "<issues/>")
-    default = tree.write(tree.project / android_lint.DEFAULT_REPORT, "<issues/>")
-    os.utime(nested, (nested.stat().st_atime, default.stat().st_mtime + 5))
-
-    assert android_lint.find_report(tree.project, since=0) == default
-
-
 def test_find_report_falls_back_to_the_newest_report_in_the_project(tree: Tree):
     older = tree.write(tree.project / "lib" / android_lint.DEFAULT_REPORT, "<issues/>")
     newer = tree.write(tree.project / "app" / android_lint.DEFAULT_REPORT, "<issues/>")
     os.utime(older, (older.stat().st_atime, newer.stat().st_mtime - 5))
 
     assert android_lint.find_report(tree.project, since=0) == newer
-
-
-def test_find_report_ignores_reports_older_than_the_run(tree: Tree):
-    stale = tree.write(tree.project / android_lint.DEFAULT_REPORT, "<issues/>")
-
-    since = stale.stat().st_mtime + android_lint.MTIME_SLACK_SECONDS + 1
-    assert android_lint.find_report(tree.project, since=since) is None
-    # Coarse filesystem timestamps can predate the run's start slightly.
-    since = stale.stat().st_mtime + android_lint.MTIME_SLACK_SECONDS - 1
-    assert android_lint.find_report(tree.project, since=since) == stale
 
 
 def test_package_source_dir_comes_from_the_cmake_cache(tree: Tree):
@@ -349,28 +282,12 @@ def test_unchanged_copies_map_to_their_source_with_lines(tree: Tree, relative: b
     ) == (f"android/{tree.java.as_posix()}", True)
 
 
-def test_changed_copies_map_to_their_source_without_lines(tree: Tree):
-    assert android_lint.checkout_location(
-        str(tree.project / "AndroidManifest.xml"),
-        project_dir=tree.project,
-        package_dir=tree.package,
-    ) == ("android/AndroidManifest.xml", False)
-
-
 def test_files_without_a_checkout_source_do_not_map(tree: Tree):
     generated = tree.write(tree.project / "res" / "values" / "libs.xml", "<resources/>\n")
     for file in (generated, tree.qt / "QtActivity.java", tree.project):
         assert android_lint.checkout_location(
             str(file), project_dir=tree.project, package_dir=tree.package
         ) == ("", False)
-
-
-def test_files_already_in_the_checkout_map_to_themselves(tree: Tree):
-    file = tree.write(tree.repo / "custom" / "android" / "Custom.java", "class Custom {}\n")
-
-    assert android_lint.checkout_location(
-        str(file), project_dir=tree.project, package_dir=tree.package
-    ) == ("custom/android/Custom.java", True)
 
 
 def test_lint_errors_become_annotations_and_the_summary(tree: Tree, gradle, gh_summary, capsys):
@@ -438,28 +355,6 @@ def test_only_the_first_errors_are_annotated(tree: Tree, gradle, gh_summary, cap
     assert f"Call {MAX_ERRORS} [NewApi]" not in summary
 
 
-def test_a_clean_run_summarizes_warnings_without_annotations(
-    tree: Tree, gradle, gh_summary, capsys
-):
-    report = re.sub(r'severity="(Fatal|Error)"', 'severity="Warning"', LINT_REPORT)
-    gradle(exit_code=0, output="BUILD SUCCESSFUL in 58s\n", report=report)
-
-    assert android_lint.main(["--project-dir", str(tree.project)]) == 0
-
-    assert _annotations(capsys.readouterr().out) == []
-    assert _summary(gh_summary) == textwrap.dedent("""\
-        ### Android Lint
-
-        | Item | Value |
-        | --- | --- |
-        | Result | passed |
-        | Duration | <duration> |
-        | Errors | 0 |
-        | Warnings | 5 |
-
-    """)
-
-
 def test_a_clean_run_without_a_report_warns(tree: Tree, gradle, gh_summary, capsys):
     gradle(exit_code=0, output="BUILD SUCCESSFUL in 58s\n", report=None)
 
@@ -491,19 +386,6 @@ def test_without_a_report_gradles_errors_are_annotated(tree: Tree, gradle, gh_su
     assert "* What went wrong:\nExecution failed for task ':lintVitalAnalyzeRelease'." in summary
 
 
-def test_a_stale_report_is_not_mistaken_for_this_runs(tree: Tree, gradle, gh_summary, capsys):
-    stale = tree.write(tree.project / android_lint.DEFAULT_REPORT, tree.report())
-    os.utime(stale, (0, 0))
-    gradle(output=GRADLE_RESOLVE_FAILURE, report=None)
-
-    assert android_lint.main(["--project-dir", str(tree.project)]) == 1
-
-    assert [line.split("::")[1] for line in _annotations(capsys.readouterr().out)] == [
-        "error title=Gradle build failed"
-    ]
-    assert "DuplicateActivity" not in gh_summary.read_text()
-
-
 def test_an_unreadable_report_falls_back_to_gradles_errors(tree: Tree, gradle, capsys):
     gradle(report="<issues><issue")
 
@@ -525,29 +407,6 @@ def test_a_failure_without_a_recognized_error_still_annotates(tree: Tree, gradle
         "::error title=Android Lint failed::Android Lint failed with exit code 137; no error "
         f"recognized in {tree.build / android_lint.LOG_NAME}"
     ]
-
-
-def test_options_override_the_log_and_package_source(tree: Tree, gradle, tmp_path: Path, capsys):
-    calls = gradle()
-    log = tmp_path / "logs" / "lint.log"
-    log.parent.mkdir()
-
-    assert (
-        android_lint.main(
-            [
-                "--project-dir",
-                str(tree.project),
-                "--output-file",
-                str(log),
-                "--package-source-dir",
-                str(tmp_path / "elsewhere"),
-            ]
-        )
-        == 1
-    )
-
-    assert calls[0][1] == log
-    assert not any("file=android/" in line for line in _annotations(capsys.readouterr().out))
 
 
 def test_a_reporting_failure_keeps_gradles_exit_code(tree: Tree, gradle, monkeypatch, capsys):

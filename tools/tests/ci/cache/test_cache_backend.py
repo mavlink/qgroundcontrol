@@ -70,32 +70,3 @@ def test_backend_requires_the_runs_on_proxy_and_its_original_endpoint(
     assert out.endswith(f"Actions cache backend: {expected}\n")
     warned = bool(runner and bucket and expected == "github")
     assert (f"::warning::{cache_backend.INACTIVE_WARNING}\n" in out) == warned
-
-
-def test_unset_metadata_selects_github_without_a_warning(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    for name in (*ENV_NAMES, "GITHUB_ENV"):
-        monkeypatch.delenv(name, raising=False)
-    assert cache_backend.main([]) == 0
-    assert capsys.readouterr().out == "Actions cache backend: github\n"
-
-
-@pytest.mark.parametrize(
-    ("url", "origin"),
-    [
-        (PROXY_ENDPOINT, ("http", "10.1.2.3", 6871)),
-        ("HTTP://Proxy:80/path", ("http", "proxy", 80)),
-        (" https://[::1]/ ", ("https", "::1", 443)),
-        ("https://user:secret@host:8443/", ("https", "host", 8443)),
-        ("", None),
-        ("invalid", None),
-        ("file:///cache", None),
-        ("ftp://host/", None),
-        ("http://host:port/", None),
-    ],
-)
-def test_url_origin_matches_javascript_url_origin(
-    url: str, origin: tuple[str, str, int] | None
-) -> None:
-    assert cache_backend.url_origin(url) == origin

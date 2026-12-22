@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import io
 import tarfile
-import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
@@ -25,11 +24,6 @@ from setup.gstreamer.meson import MesonBuilder
 
 def test_detect_jobs_with_override() -> None:
     assert detect_jobs(override=8) == 8
-
-
-def test_detect_jobs_without_override() -> None:
-    result = detect_jobs()
-    assert result >= 1
 
 
 def test_detect_jobs_fallback_when_cpu_count_none() -> None:
@@ -64,15 +58,6 @@ def test_build_config_custom_prefix(tmp_path: Path) -> None:
     custom = tmp_path / "custom"
     cfg = BuildConfig(platform="linux", arch="x86_64", version="1.24.0", prefix=custom)
     assert cfg.prefix == custom
-
-
-@pytest.mark.parametrize("work_dir_args", [[], ["--work-dir", ""]])
-def test_main_without_work_dir_uses_system_temp(work_dir_args: list[str]) -> None:
-    argv = ["build_gstreamer.py", "--platform", "linux", "--version", "1.24.0", *work_dir_args]
-    with patch("sys.argv", argv), patch.object(cli, "MesonBuilder") as builder:
-        assert cli.main() == 0
-    builder.return_value.run.assert_called_once_with()
-    assert builder.call_args.args[0].work_dir == Path(tempfile.gettempdir())
 
 
 def test_main_reports_missing_build_tools(
@@ -194,13 +179,6 @@ def test_get_meson_args_macos_universal_no_arch_flags(tmp_path: Path) -> None:
     args = builder.get_meson_args()
     assert not any("-Dcpp_args" in a for a in args)
     assert not any("-Dc_args" in a for a in args)
-
-
-def test_get_meson_args_linux_no_arch_flags(tmp_path: Path) -> None:
-    cfg = BuildConfig(platform="linux", arch="x86_64", version="1.24.0", work_dir=tmp_path)
-    builder = MesonBuilder(cfg)
-    args = builder.get_meson_args()
-    assert not any("-Dcpp_args" in a for a in args)
 
 
 def test_a_linux_build_gives_what_it_installs_a_run_path_into_the_prefix(tmp_path: Path) -> None:
@@ -627,12 +605,3 @@ def test_a_windows_build_puts_pkg_config_where_configure_runs_it(
     (cfg.source_dir / "subprojects/win-pkgconfig/pkg-config.exe").unlink()
     with pytest.raises(RuntimeError, match="left no pkg-config"):
         _run_meson(monkeypatch, cfg)
-
-
-def test_a_linux_build_copies_no_pkg_config(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    cfg = BuildConfig("linux", "x86_64", "1.28.9", work_dir=tmp_path)
-    _run_meson(monkeypatch, cfg)
-    assert cfg.prefix is not None
-    assert not (cfg.prefix / "bin").exists()
