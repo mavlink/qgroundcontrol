@@ -174,7 +174,7 @@ Rules CI relies on, each with the test that fails when it breaks. Tests are in
    [reporting.md](ci-notes/reporting.md#build-results) asks for). Add new build inputs to the
    patterns in `detect_changes.py`.
 6. **Scripts**: put logic in `tools/ci/<package>/<script>.py` with
-   `tools/tests/ci/test_<script>.py`. When a script is added, moved, redescribed, or gains or loses
+   `tools/tests/ci/<package>/test_<script>.py`. When a script is added, moved, redescribed, or gains or loses
    a caller, regenerate the index:
    `uv run --frozen --project tools python tools/ci_script_index.py`.
 7. **Contract tests** (`tools/tests/ci/contracts/`) must state a cross-file invariant, sweep every

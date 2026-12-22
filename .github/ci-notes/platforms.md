@@ -123,7 +123,7 @@ loading the whole SDK hung or crashed QGC.
   come from the ECR Public mirror, so PRs, which do not log in to Docker Hub, avoid its pull limit.
   aarch64 cross-compiles (no QEMU).
 - The build container runs unprivileged, with no extra capability, device, or security option
-  (`test_deploy_scripts.py` enforces this), so `entrypoint.py` sets `APPIMAGE_EXTRACT_AND_RUN=1`.
+  (`tools/tests/deploy/test_deploy_scripts.py` enforces this), so `entrypoint.py` sets `APPIMAGE_EXTRACT_AND_RUN=1`.
 - x86_64 Linux variants also build a `.deb`, `.rpm`, or `.pkg.tar.zst`, validated by
   `tools/ci/packaging/validate_native_package.py --install`.
 - Non-PR runs generate and Grype-scan SBOMs.
@@ -367,8 +367,8 @@ be reused. Turning the setting off does not unlock releases already locked.
   in `tools/ci/publish/daily_release.py`, then search for `daily` in: that script's docstring,
   `tools/ci/README.md`, `publish.yml`'s head comment, this file, `.github/ci-overview.md`, the
   Release Checklist's _Daily Builds_ section, `cmake/modules/Git.cmake`,
-  `cmake/tests/run_git_configure_depends_test.cmake`, `tools/tests/ci/test_daily_release.py`, and
-  `tools/tests/ci/test_publish_decide.py`. Saved `releases/download/daily/` links break.
+  `cmake/tests/run_git_configure_depends_test.cmake`, `tools/tests/ci/publish/test_daily_release.py`, and
+  `tools/tests/ci/publish/test_publish_decide.py`. Saved `releases/download/daily/` links break.
 
 #### AWS setup
 
