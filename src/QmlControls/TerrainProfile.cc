@@ -298,7 +298,8 @@ void TerrainProfile::_addMissingPoints(FlightPathSegment* segment, double curren
         if (!points.isEmpty()) {
             points.append(QPointF(currentDistance * _horizontalScale, qQNaN()));
         }
-        const double minAlt = _minAMSLAlt * _verticalScale;
+        // Along the bottom of the chart, which starts at 0 while no altitude is known
+        const double minAlt = qIsNaN(_minAMSLAlt) ? 0.0 : (_minAMSLAlt * _verticalScale);
         points.append(QPointF(currentDistance * _horizontalScale, minAlt));
         points.append(QPointF((currentDistance + segment->totalDistance()) * _horizontalScale, minAlt));
     }
