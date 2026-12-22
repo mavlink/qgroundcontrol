@@ -18,6 +18,10 @@ int main(int argc, char* argv[])
         return *exitCode;
     }
 
+#ifdef QGC_UNITTEST_BUILD
+    QGCUnitTest::setupProcess(args);
+#endif
+
     // --- Platform initialization ---
     if (const auto exitCode = Platform::initialize(argc, argv, args)) {
         return *exitCode;

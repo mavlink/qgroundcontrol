@@ -94,7 +94,7 @@ void MAVLinkChartController::updateXRange()
         return;
     }
 
-    const qint64 bootTime = static_cast<qint64>(qgcApp()->msecsSinceBoot());
+    const qint64 bootTime = static_cast<qint64>(QGCApplication::msecsSinceBoot());
     _rangeXMax = static_cast<qreal>(bootTime);
     emit rangeXMaxChanged();
 

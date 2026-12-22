@@ -65,7 +65,7 @@ VideoReceiver* VideoBackend::createReceiver(QObject* parent)
 
 bool VideoBackend::disabledForUnitTests()
 {
-    return qgcApp() && QGC::runningUnitTests();
+    return QGC::runningUnitTests();
 }
 
 QString VideoBackend::initFailureMessage() const
