@@ -9,6 +9,7 @@
 #include <QtCore/QUrl>
 #include <QtQml/QQmlAbstractUrlInterceptor>
 
+#include "Fixtures/RAIIFixtures.h"
 #include "UnitTest.h"
 
 class GeoMapCamera;
@@ -53,6 +54,7 @@ protected slots:
         stopUI();
         _qmlUrlOverrides.clear();
         _resetGeoMapCameraViews();
+        _ackTimeout.reset();
         UnitTest::cleanup();
     }
 
@@ -262,6 +264,7 @@ protected:
     int _pageDelay = 0;  ///< ms to pause between page switches when onscreen
 
 private:
+    std::optional<TestFixtures::MavCommandAckTimeoutFixture> _ackTimeout;
     QHash<QUrl, QUrl> _qmlUrlOverrides;
     std::unique_ptr<QQmlAbstractUrlInterceptor> _qmlUrlInterceptor;
 

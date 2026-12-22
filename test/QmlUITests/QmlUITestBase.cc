@@ -157,6 +157,9 @@ void QmlUITestBase::startUI()
         QQuickStyle::setStyle("Basic");
         s_styleSet = true;
     }
+    // Loading and first showing the views blocks the event loop, which on a slow host outlasts the usual ack timeout
+    _ackTimeout.emplace(TestTimeout::mediumMs());
+
     QGCCorePlugin::instance()->init();
     MAVLinkProtocol::instance()->init();
     MultiVehicleManager::instance()->init();

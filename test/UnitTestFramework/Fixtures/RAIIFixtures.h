@@ -95,12 +95,13 @@ private:
 };
 
 // ============================================================================
-// MavCommandAckTimeoutFixture - short MavCommandQueue ack timeout for timeout-driven tests
+// MavCommandAckTimeoutFixture - another MavCommandQueue ack timeout
 // ============================================================================
 
 /// Shortens the COMMAND_ACK timeout for tests whose outcome depends on at least one ack window
 /// expiring (no ack, or ack only after a retry), so the retry/give-up path doesn't wait the full
-/// production window. Restores the previous override on destruction.
+/// production window, or lengthens it for tests which block the event loop. Restores the previous
+/// override on destruction.
 class MavCommandAckTimeoutFixture
 {
 public:

@@ -258,22 +258,25 @@ void VehicleTest::_disconnectMockLink()
     disconnectAdditionalVehicles();
     _sharedLink.clear();
     _sharedParameters.clear();
+    MultiVehicleManager* const vehicleMgr = MultiVehicleManager::instance();
     if (_mockLink) {
         _mockLink->disconnect();
         _mockLink = nullptr;
-
-        // QSignalSpy::wait returns immediately once the test has failed; poll so a failed test still removes its
-        // vehicle before the next one starts.
-        MultiVehicleManager* const vehicleMgr = MultiVehicleManager::instance();
-        const bool vehicleRemoved = QTest::qWaitFor([vehicleMgr] { return !vehicleMgr->activeVehicle(); }, TestTimeout::longMs());
-        _vehicle = vehicleMgr->activeVehicle();
-
-        // Ensure old vehicle/MockLink cleanup fully settles before subsequent tests.
-        UnitTest::settleEventLoopForCleanup();
-
-        QVERIFY2(vehicleRemoved, "Timeout waiting for vehicle disconnection");
-        QVERIFY2(!_vehicle, "Vehicle should be null after disconnection");
+    } else if (!vehicleMgr->activeVehicle()) {
+        return;
     }
+    // A test that closed the link itself can leave a vehicle that is still on its way out
+
+    // QSignalSpy::wait returns immediately once the test has failed; poll so a failed test still removes its
+    // vehicle before the next one starts.
+    const bool vehicleRemoved = QTest::qWaitFor([vehicleMgr] { return !vehicleMgr->activeVehicle(); }, TestTimeout::longMs());
+    _vehicle = vehicleMgr->activeVehicle();
+
+    // Ensure old vehicle/MockLink cleanup fully settles before subsequent tests.
+    UnitTest::settleEventLoopForCleanup();
+
+    QVERIFY2(vehicleRemoved, "Timeout waiting for vehicle disconnection");
+    QVERIFY2(!_vehicle, "Vehicle should be null after disconnection");
 }
 
 void VehicleTest::_linkDeleted(const LinkInterface* link)

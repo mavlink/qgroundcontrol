@@ -1,5 +1,7 @@
 #include "RequestMessageCoordinator.h"
 
+#include <algorithm>
+
 #include "AppMessages.h"
 #include "MAVLinkLib.h"
 #include "MAVLinkMessageInfo.h"
@@ -193,8 +195,8 @@ void RequestMessageCoordinator::handleReceivedMessage(const mavlink_message_t& m
     void* timedOutHandlerData = nullptr;
     for (auto& compIdEntry : _infoMap) {
         for (auto info : compIdEntry) {
-            // Shorter timeout during unit tests keeps failure-path tests fast.
-            const int messageWaitTimeoutMs = QGC::runningUnitTests() ? 500 : 1000;
+            // Shorter timeout during unit tests keeps failure-path tests fast. A test which allows for slow acks allows for slow messages too.
+            const int messageWaitTimeoutMs = QGC::runningUnitTests() ? std::max(500, MavCommandQueue::testAckTimeoutOverride().value_or(0)) : 1000;
             if (info->messageWaitElapsedTimer.isValid() && info->messageWaitElapsedTimer.elapsed() > messageWaitTimeoutMs) {
                 const mavlink_message_info_t* msgInfo = MAVLinkMessageInfo::byId(info->msgId);
                 QString msgName = msgInfo ? msgInfo->name : QString::number(info->msgId);

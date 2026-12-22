@@ -1209,6 +1209,8 @@ void GPSReceiverSettingsTest::_surveySaveOwnership()
     GPSTest::QmlEngine engine;
     auto status = createReceiverStatus(engine, &other.receiver);
     QVERIFY2(status, qPrintable(engine.lastError()));
+    // Only Qt's debug build warns
+    ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("Property \"facts\" invalid, read-only or does not exist")));
     QVERIFY(!status->setProperty("facts", QVariant::fromValue(base.facts())));
     QCOMPARE(status->property("facts").value<GPSReceiverFactGroup*>(), other.receiver.facts());
     auto* accuracy = status->findChild<QQuickItem*>(QStringLiteral("rtkSurveyAccuracy"));

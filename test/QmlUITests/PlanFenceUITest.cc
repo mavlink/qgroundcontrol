@@ -765,7 +765,8 @@ void PlanFenceUITest::_testGeoMapFenceClickSelectsTheFenceUnderIt()
         point = QPointF(viewport.left() + viewport.width() * 0.04, viewport.center().y());
         QVERIFY2(clickButton(QStringLiteral("planPanel_fenceRow_polygon_0")), "Failed to select the polygon");
     } else {
-        const QGeoCoordinate clickCoordinate = (target == QStringLiteral("nestedCircle")) ? circleCenter : polygonCenter.atDistanceAndAzimuth(cornerDistance * 0.5, 225);
+        // Near enough to the center to be inside a polygon that is much taller than wide, as it is beside a wide panel
+        const QGeoCoordinate clickCoordinate = (target == QStringLiteral("nestedCircle")) ? circleCenter : polygonCenter.atDistanceAndAzimuth(cornerDistance * 0.35, 225);
         if (target == QStringLiteral("breach")) {
             fence->setBreachReturnPoint(clickCoordinate);
             QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("geoMapBreachReturnPoint")), "The breach return point marker is not shown");

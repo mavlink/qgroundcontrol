@@ -284,6 +284,12 @@ void SetHomeTest::_independentHomeUpdates()
     _verifySetHomeCommandInt(secondLink, fix.coordinate(), secondHome.altitude());
 }
 
+void SetHomeTest::_ignoreRemoteIdAltitudeWarning()
+{
+    // Remote ID's once-a-second message reaches a test that takes that long
+    ignoreLogMessage("Vehicle.RemoteIDManager", QtWarningMsg, QRegularExpression("GCS altitude is not a WGS84 ellipsoid height"));
+}
+
 void SetHomeTest::_gcsPositionUpdate_data()
 {
     QTest::addColumn<bool>("commandInt");
@@ -314,6 +320,7 @@ void SetHomeTest::_gcsPositionUpdate()
     QFETCH(double, verticalAccuracy);
     QFETCH(bool, hasHome);
     QFETCH(double, expectedAltitude);
+    _ignoreRemoteIdAltitudeWarning();
     if (commandInt) {
         _connectSharedMockLink();
     } else {
@@ -377,6 +384,7 @@ void SetHomeTest::_gcsFixBeforeVehicle()
     fix.setAttribute(QGeoPositionInfo::HorizontalAccuracy, 1);
     if (qIsFinite(gcsAltitude)) {
         fix.setAttribute(QGeoPositionInfo::VerticalAccuracy, 1);
+        _ignoreRemoteIdAltitudeWarning();
     }
     source.publish(fix);
 

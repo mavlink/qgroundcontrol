@@ -18,9 +18,6 @@ qgc_add_cmake_contract_test(CompilerWarningsProjectTargets compiler-warnings-pro
 qgc_add_cmake_contract_test(UnityProjectTargets unity-project-targets)
 qgc_add_cmake_contract_test(AutogenProjectTargetsStandard autogen-project-targets-standard)
 qgc_add_cmake_contract_test(AutogenProjectTargetsCustom autogen-project-targets-custom)
-qgc_add_cmake_contract_test(CoverageProjectTargets coverage-project-targets)
-qgc_add_cmake_contract_test(CoverageCleanWithoutGcovr coverage-clean-without-gcovr)
-qgc_add_cmake_contract_test(SanitizerProjectTargets sanitizer-project-targets)
 qgc_add_cmake_contract_test(CoverageClean coverage-clean)
 qgc_add_cmake_contract_test(HelpersCpmAdded helpers-cpm-added)
 qgc_add_cmake_contract_test(HelpersBigResources helpers-big-resources)
@@ -37,6 +34,13 @@ qgc_add_cmake_contract_test(QmlCodegenConfigureListOutputs qml-codegen-configure
 qgc_add_cmake_contract_test(QGCTestTimeoutZero qgc-test-timeout-zero)
 qgc_add_cmake_contract_test(QGCTestShards qgc-test-shards)
 qgc_add_cmake_contract_test(QGCTestSuites qgc-test-suites)
+
+# Coverage and sanitizers need GCC or Clang
+if(NOT MSVC)
+    qgc_add_cmake_contract_test(CoverageProjectTargets coverage-project-targets)
+    qgc_add_cmake_contract_test(CoverageCleanWithoutGcovr coverage-clean-without-gcovr)
+    qgc_add_cmake_contract_test(SanitizerProjectTargets sanitizer-project-targets)
+endif()
 
 qgc_add_expected_failure_test(
     NAME CMake.CustomDirEscape
@@ -79,8 +83,6 @@ set(_qgc_expected_failure_cases
     "QGCTestSuitesWithoutLabels|qgc-test-suites-without-labels|expected suites followed by LABELS"
     "QGCTestInvalidParallelLevel|qgc-test-invalid-parallel-level|QGC_TEST_PARALLEL_LEVEL must be a positive integer"
     "CoverageInvalidThreshold|coverage-invalid-threshold|must be an integer from 0 through 100"
-    "CoverageReleaseRequest|coverage-release-request|Code coverage requires a Debug build"
-    "SanitizerReleaseRequest|sanitizer-release-request|Sanitizers require Debug or RelWithDebInfo builds"
     "DownloadTimeoutZero|download-timeout-zero|TIMEOUT must be a positive integer"
     "HelpersCpmMissing|helpers-cpm-missing|required dependency"
     "HelpersCpmInvalidName|helpers-cpm-invalid-name|exactly one valid CPM package name is required"
@@ -88,6 +90,11 @@ set(_qgc_expected_failure_cases
     "HelpersJsonEscapedPattern|helpers-json-escaped-pattern|PATTERN must remain under the current source directory"
     "PythonVenvMissingUv|python-venv-missing-uv|uv was not found"
 )
+if(NOT MSVC)
+    list(APPEND _qgc_expected_failure_cases "CoverageReleaseRequest|coverage-release-request|Code coverage requires a Debug build"
+         "SanitizerReleaseRequest|sanitizer-release-request|Sanitizers require Debug or RelWithDebInfo builds"
+    )
+endif()
 # <test name>|<ModuleContracts TEST_CASE>|<expected diagnostic>
 foreach(qgc_failure_case IN LISTS _qgc_expected_failure_cases)
     string(REPLACE "|" ";" _qgc_failure_parts "${qgc_failure_case}")

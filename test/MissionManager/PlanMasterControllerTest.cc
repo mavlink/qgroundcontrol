@@ -895,6 +895,8 @@ void PlanMasterControllerTest::_testEditsDuringBackgroundTransferAreDirty()
             _vehicle->_setHomePosition(home);
             if (transfer == QStringLiteral("upload home saved")) {
                 QVERIFY(_masterController->saveToFile(tempFilePath(QStringLiteral("plan.plan"))));
+                // The mock vehicle's own home would mark the plan as edited again
+                _vehicle->_setUnderway(false);
             }
         }
     }
