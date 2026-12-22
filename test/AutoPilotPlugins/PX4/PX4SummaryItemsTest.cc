@@ -1,12 +1,12 @@
 #include "PX4SummaryItemsTest.h"
 
-#include <QtCore/QScopeGuard>
 #include <QtTest/QSignalSpy>
 
 #include "AutoPilotPlugin.h"
 #include "Fact.h"
 #include "ParameterManager.h"
 #include "QGCApplication.h"
+#include "RAIIFixtures.h"
 #include "SettingsManager.h"
 #include "UnitsSettings.h"
 #include "Vehicle.h"
@@ -95,16 +95,9 @@ void PX4SummaryItemsTest::_summaryItems()
     QFETCH(QStringList, expectedItems);
 
     UnitsSettings* const unitsSettings = SettingsManager::instance()->unitsSettings();
-    Fact* const horizontalUnits = unitsSettings->horizontalDistanceUnits();
-    Fact* const verticalUnits = unitsSettings->verticalDistanceUnits();
-    const QVariant savedHorizontalUnits = horizontalUnits->rawValue();
-    const QVariant savedVerticalUnits = verticalUnits->rawValue();
-    const auto restoreUnits = qScopeGuard([&]() {
-        horizontalUnits->setRawValue(savedHorizontalUnits);
-        verticalUnits->setRawValue(savedVerticalUnits);
-    });
-    horizontalUnits->setRawValue(UnitsSettings::HorizontalDistanceUnitsMeters);
-    verticalUnits->setRawValue(UnitsSettings::VerticalDistanceUnitsMeters);
+    TestFixtures::SettingsFixture saved;
+    saved.setFactValue(unitsSettings->horizontalDistanceUnits(), UnitsSettings::HorizontalDistanceUnitsMeters);
+    saved.setFactValue(unitsSettings->verticalDistanceUnits(), UnitsSettings::VerticalDistanceUnitsMeters);
 
     ParameterManager* const parameterManager = vehicle()->parameterManager();
     for (auto it = params.cbegin(); it != params.cend(); ++it) {

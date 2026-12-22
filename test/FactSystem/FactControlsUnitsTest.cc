@@ -2,7 +2,6 @@
 
 #include <memory>
 
-#include <QtCore/QScopeGuard>
 #include <QtQml/QQmlComponent>
 #include <QtQml/QQmlEngine>
 #include <QtQml/QQmlExpression>
@@ -10,6 +9,7 @@
 
 #include "Fact.h"
 #include "FactMetaData.h"
+#include "RAIIFixtures.h"
 #include "SettingsManager.h"
 #include "UnitsSettings.h"
 
@@ -44,9 +44,8 @@ std::unique_ptr<QObject> createControl(QQmlEngine& engine, const QByteArray& qml
 void FactControlsUnitsTest::_factTextFieldFocusOutKeepsRawValue_test()
 {
     Fact* const verticalUnitsFact = SettingsManager::instance()->unitsSettings()->verticalDistanceUnits();
-    const QVariant savedUnits = verticalUnitsFact->rawValue();
-    const auto restoreUnits = qScopeGuard([verticalUnitsFact, savedUnits] { verticalUnitsFact->setRawValue(savedUnits); });
-    verticalUnitsFact->setRawValue(UnitsSettings::VerticalDistanceUnitsMeters);
+    TestFixtures::SettingsFixture saved;
+    saved.setFactValue(verticalUnitsFact, UnitsSettings::VerticalDistanceUnitsMeters);
 
     Fact fact(0, QStringLiteral("Altitude"), FactMetaData::valueTypeDouble);
     fact.metaData()->setRawUnits(QStringLiteral("vertical m"));
@@ -70,9 +69,8 @@ void FactControlsUnitsTest::_factTextFieldFocusOutKeepsRawValue_test()
 void FactControlsUnitsTest::_factSliderTracksUnitsChangeAfterDrag_test()
 {
     Fact* const horizontalUnitsFact = SettingsManager::instance()->unitsSettings()->horizontalDistanceUnits();
-    const QVariant savedUnits = horizontalUnitsFact->rawValue();
-    const auto restoreUnits = qScopeGuard([horizontalUnitsFact, savedUnits] { horizontalUnitsFact->setRawValue(savedUnits); });
-    horizontalUnitsFact->setRawValue(UnitsSettings::HorizontalDistanceUnitsMeters);
+    TestFixtures::SettingsFixture saved;
+    saved.setFactValue(horizontalUnitsFact, UnitsSettings::HorizontalDistanceUnitsMeters);
 
     Fact fact(0, QStringLiteral("Distance"), FactMetaData::valueTypeDouble);
     fact.metaData()->setRawUnits(QStringLiteral("m"));
@@ -105,9 +103,8 @@ void FactControlsUnitsTest::_factSliderTracksUnitsChangeAfterDrag_test()
 void FactControlsUnitsTest::_factSliderRepositionsOnUnitsChange_test()
 {
     Fact* const horizontalUnitsFact = SettingsManager::instance()->unitsSettings()->horizontalDistanceUnits();
-    const QVariant savedUnits = horizontalUnitsFact->rawValue();
-    const auto restoreUnits = qScopeGuard([horizontalUnitsFact, savedUnits] { horizontalUnitsFact->setRawValue(savedUnits); });
-    horizontalUnitsFact->setRawValue(UnitsSettings::HorizontalDistanceUnitsMeters);
+    TestFixtures::SettingsFixture saved;
+    saved.setFactValue(horizontalUnitsFact, UnitsSettings::HorizontalDistanceUnitsMeters);
 
     Fact fact(0, QStringLiteral("Distance"), FactMetaData::valueTypeDouble);
     fact.metaData()->setRawUnits(QStringLiteral("m"));

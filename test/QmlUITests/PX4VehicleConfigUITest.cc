@@ -18,10 +18,7 @@ void PX4VehicleConfigUITest::_testNavigateVehicleConfig()
 {
     runWithMockLink([] { return MockLink::startPX4MockLink(); },
                     [&](QPointer<MockLink> /*mockLink*/, Vehicle* vehicle) {
-                        navigateToConfigureView();
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(navigateToConfigureView());
 
                         // -------------------------------------------------------------------------
                         // Click Overview
@@ -48,14 +45,8 @@ void PX4VehicleConfigUITest::_testNavigateVehicleConfig()
                             QVERIFY2(clickButton(controlName), qPrintable(controlName));
                             QTRY_COMPARE_WITH_TIMEOUT(openedComponentName(), expectedComponent, TestTimeout::shortMs());
                         };
-                        clickFromOverview(QStringLiteral("vehicleSummary_tile_Sensors"), QStringLiteral("Sensors"));
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
-                        clickFromOverview(QStringLiteral("vehicleSummary_card_Airframe"), QStringLiteral("Airframe"));
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(clickFromOverview(QStringLiteral("vehicleSummary_tile_Sensors"), QStringLiteral("Sensors")));
+                        QVERIFY_NO_FAILURE(clickFromOverview(QStringLiteral("vehicleSummary_card_Airframe"), QStringLiteral("Airframe")));
 
                         // An unset battery makes Battery the next component to set up
                         Fact* const cellCount = vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, QStringLiteral("BAT1_N_CELLS"));
@@ -63,10 +54,7 @@ void PX4VehicleConfigUITest::_testNavigateVehicleConfig()
                         QVERIFY(ackSpy.isValid());
                         cellCount->setRawValue(0);
                         QVERIFY(ackSpy.wait(TestTimeout::mediumMs()));
-                        clickFromOverview(QStringLiteral("vehicleSummary_continueSetup"), QStringLiteral("Battery"));
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(clickFromOverview(QStringLiteral("vehicleSummary_continueSetup"), QStringLiteral("Battery")));
 
                         // -------------------------------------------------------------------------
                         // Click through each vehicle component, in English and Chinese
@@ -80,10 +68,7 @@ void PX4VehicleConfigUITest::_testSidebarDividers()
 {
     runWithMockLink([] { return MockLink::startPX4MockLink(); },
                     [&](QPointer<MockLink> /*mockLink*/, Vehicle* /*vehicle*/) {
-                        navigateToConfigureView();
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(navigateToConfigureView());
 
                         QQuickItem* const summaryDivider = findItem(_rootItem, QStringLiteral("vehicleConfig_summaryDivider"));
                         QQuickItem* const componentsDivider = findItem(_rootItem, QStringLiteral("vehicleConfig_componentsDivider"));
@@ -110,10 +95,7 @@ void PX4VehicleConfigUITest::_testSearchMatchesComponentKeywords()
     runWithMockLink(
         [] { return MockLink::startPX4MockLink(); },
         [&](QPointer<MockLink> /*mockLink*/, Vehicle* /*vehicle*/) {
-            navigateToConfigureView();
-            if (QTest::currentTestFailed()) {
-                return;
-            }
+            QVERIFY_NO_FAILURE(navigateToConfigureView());
 
             QQuickItem* const searchField = findVisibleItem(_rootItem, QStringLiteral("vehicleConfig_searchField"), 3000);
             QVERIFY(searchField);
@@ -156,16 +138,10 @@ void PX4VehicleConfigUITest::_testDisconnectWithPIDTuningOpen()
                         // -------------------------------------------------------------------------
                         // Navigate to Configure view and open the PID Tuning sidebar page
                         // -------------------------------------------------------------------------
-                        navigateToConfigureView();
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(navigateToConfigureView());
 
                         // PX4TuningComponent::name() returns "PID Tuning" -> objectName "vehicleConfig_comp_PIDTuning"
-                        clickSidebarButton(QStringLiteral("vehicleConfig_comp_PIDTuning"));
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(clickSidebarButton(QStringLiteral("vehicleConfig_comp_PIDTuning")));
 
                         QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("vehicleConfig_panelLoader"), 2000), "vehicleConfig_panelLoader not found after opening PID Tuning");
 
@@ -175,10 +151,7 @@ void PX4VehicleConfigUITest::_testDisconnectWithPIDTuningOpen()
                         QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("pidTuning_tab_RateController"), 2000), "Rate Controller tab not found");
                         QVERIFY2(clickButton(QStringLiteral("pidTuning_tab_RateController")), "Failed to click Rate Controller tab");
                         QTest::qWait(_pageDelay);
-                        _cycleAxisButtons({QStringLiteral("Roll"), QStringLiteral("Pitch"), QStringLiteral("Yaw"), QStringLiteral("Roll")});
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(_cycleAxisButtons({QStringLiteral("Roll"), QStringLiteral("Pitch"), QStringLiteral("Yaw"), QStringLiteral("Roll")}));
 
                         // -------------------------------------------------------------------------
                         // Attitude Controller: Roll -> Pitch -> Yaw -> Roll
@@ -186,10 +159,7 @@ void PX4VehicleConfigUITest::_testDisconnectWithPIDTuningOpen()
                         QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("pidTuning_tab_AttitudeController"), 2000), "Attitude Controller tab not found");
                         QVERIFY2(clickButton(QStringLiteral("pidTuning_tab_AttitudeController")), "Failed to click Attitude Controller tab");
                         QTest::qWait(_pageDelay);
-                        _cycleAxisButtons({QStringLiteral("Roll"), QStringLiteral("Pitch"), QStringLiteral("Yaw"), QStringLiteral("Roll")});
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(_cycleAxisButtons({QStringLiteral("Roll"), QStringLiteral("Pitch"), QStringLiteral("Yaw"), QStringLiteral("Roll")}));
 
                         // -------------------------------------------------------------------------
                         // Velocity Controller: Horizontal -> Vertical -> Horizontal
@@ -197,10 +167,7 @@ void PX4VehicleConfigUITest::_testDisconnectWithPIDTuningOpen()
                         QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("pidTuning_tab_VelocityController"), 2000), "Velocity Controller tab not found");
                         QVERIFY2(clickButton(QStringLiteral("pidTuning_tab_VelocityController")), "Failed to click Velocity Controller tab");
                         QTest::qWait(_pageDelay);
-                        _cycleAxisButtons({QStringLiteral("Horizontal"), QStringLiteral("Vertical"), QStringLiteral("Horizontal")});
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(_cycleAxisButtons({QStringLiteral("Horizontal"), QStringLiteral("Vertical"), QStringLiteral("Horizontal")}));
 
                         // -------------------------------------------------------------------------
                         // Position Controller: Horizontal -> Vertical -> Horizontal
@@ -208,9 +175,6 @@ void PX4VehicleConfigUITest::_testDisconnectWithPIDTuningOpen()
                         QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("pidTuning_tab_PositionController"), 2000), "Position Controller tab not found");
                         QVERIFY2(clickButton(QStringLiteral("pidTuning_tab_PositionController")), "Failed to click Position Controller tab");
                         QTest::qWait(_pageDelay);
-                        _cycleAxisButtons({QStringLiteral("Horizontal"), QStringLiteral("Vertical"), QStringLiteral("Horizontal")});
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(_cycleAxisButtons({QStringLiteral("Horizontal"), QStringLiteral("Vertical"), QStringLiteral("Horizontal")}));
                     });
 }

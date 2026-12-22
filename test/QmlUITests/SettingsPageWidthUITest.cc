@@ -37,10 +37,7 @@ void SettingsPageWidthUITest::_testPageFitsHerelinkWidth()
 {
     QFETCH(QString, pageName);
 
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
 
     // MainWindowSavedState sets a minimum size that onscreen platforms enforce
     _window->setMinimumWidth(0);

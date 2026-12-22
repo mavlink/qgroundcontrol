@@ -12,6 +12,7 @@
 #include "GeoScene.h"
 #include "MapPositionTracker.h"
 #include "MockLink.h"
+#include "RAIIFixtures.h"
 #include "SettingsManager.h"
 #include "Vehicle.h"
 #include "VideoSettings.h"
@@ -67,14 +68,10 @@ void FlyViewOccluderUITest::_testCollapsedPipOccludesRestoreButtonOnly()
 {
     // A configured video stream is what makes the Fly View offer PiP
     Fact* const videoSource = SettingsManager::instance()->videoSettings()->videoSource();
-    const QVariant savedVideoSource = videoSource->rawValue();
-    const auto videoGuard = qScopeGuard([videoSource, savedVideoSource] { videoSource->setRawValue(savedVideoSource); });
-    videoSource->setRawValue(QString::fromLatin1(VideoSettings::videoSourceUDPH264));
+    TestFixtures::SettingsFixture saved;
+    saved.setFactValue(videoSource, QString::fromLatin1(VideoSettings::videoSourceUDPH264));
 
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
 
     const QPointer<QQuickItem> pipView = findVisibleItem(_rootItem, QStringLiteral("flyViewPipView"), kItemAppearTimeoutMs);
     QVERIFY2(pipView, "PiP view not visible");

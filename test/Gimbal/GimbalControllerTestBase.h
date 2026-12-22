@@ -36,12 +36,6 @@ private:
 };
 
 /// _pushAttitude() verifies internally; QtTest's QVERIFY only returns from the helper, so callers must bail out too.
-#define PUSH_ATTITUDE(...)                \
-    do {                                  \
-        _pushAttitude(__VA_ARGS__);       \
-        if (QTest::currentTestFailed()) { \
-            return;                       \
-        }                                 \
-    } while (false)
+#define PUSH_ATTITUDE(...) QVERIFY_NO_FAILURE(_pushAttitude(__VA_ARGS__))
 
 Q_DECLARE_METATYPE(MockLinkGimbal::DeltaYawMode)

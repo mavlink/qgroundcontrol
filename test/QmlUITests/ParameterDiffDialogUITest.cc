@@ -88,15 +88,9 @@ void ParameterDiffDialogUITest::_testDiffDialogCases()
 {
     runWithMockLink([] { return MockLink::startPX4MockLink(); },
                     [&](QPointer<MockLink> mockLink, Vehicle* vehicle) {
-                        navigateToConfigureView();
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(navigateToConfigureView());
 
-                        clickSidebarButton(QStringLiteral("vehicleConfig_parametersButton"));
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(clickSidebarButton(QStringLiteral("vehicleConfig_parametersButton")));
 
                         QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("parameterEditor_toolsButton"), 3000), "Parameter editor Tools button never appeared");
 
@@ -108,19 +102,13 @@ void ParameterDiffDialogUITest::_testDiffDialogCases()
                             QVERIFY(tempFile.isValid());
                             QVERIFY(tempFile.write(QByteArray(kMPParamsNoDiff)));
 
-                            _openDiffDialogForFile(tempFile.path());
-                            if (QTest::currentTestFailed()) {
-                                return;
-                            }
+                            QVERIFY_NO_FAILURE(_openDiffDialogForFile(tempFile.path()));
 
                             if (!_labelTextContains(QStringLiteral("diffSummaryLabel"), QStringLiteral("1 already matches the Vehicle"))) {
                                 return;
                             }
                             verifyVisibility(QStringLiteral("diffGrid"), false, QStringLiteral("all-match case"));
-                            verifyVisibility(QStringLiteral("diffCannotSendHintLabel"), false, QStringLiteral("all-match case"));
-                            if (QTest::currentTestFailed()) {
-                                return;
-                            }
+                            QVERIFY_NO_FAILURE(verifyVisibility(QStringLiteral("diffCannotSendHintLabel"), false, QStringLiteral("all-match case")));
 
                             QVERIFY2(rejectDialog(), "Failed to close all-match dialog");
                         }
@@ -135,10 +123,7 @@ void ParameterDiffDialogUITest::_testDiffDialogCases()
 
                             expectLogMessage("QMLControls.ParameterEditorController", QtWarningMsg, QRegularExpression(QStringLiteral("invalid file value.*SYS_AUTOSTART")));
                             _openDiffDialogForFile(tempFile.path());
-                            verifyExpectedLogMessage();
-                            if (QTest::currentTestFailed()) {
-                                return;
-                            }
+                            QVERIFY_NO_FAILURE(verifyExpectedLogMessage());
 
                             if (!_labelTextContains(QStringLiteral("diffSummaryLabel"), QStringLiteral("1 has an invalid value and will not be sent"))) {
                                 return;
@@ -148,10 +133,7 @@ void ParameterDiffDialogUITest::_testDiffDialogCases()
                             verifyVisibility(QStringLiteral("diffCannotSendHintLabel"), false, QStringLiteral("invalid-value case"));
                             verifyEnabled(QStringLiteral("diffRowCheckbox_SYS_AUTOSTART"), false, QStringLiteral("invalid-value case"));
                             // No sendable rows means no Ok button
-                            verifyVisibility(QStringLiteral("diffOkHintLabel"), false, QStringLiteral("invalid-value case"));
-                            if (QTest::currentTestFailed()) {
-                                return;
-                            }
+                            QVERIFY_NO_FAILURE(verifyVisibility(QStringLiteral("diffOkHintLabel"), false, QStringLiteral("invalid-value case")));
 
                             QVERIFY2(rejectDialog(), "Failed to close invalid-value dialog");
                         }
@@ -164,10 +146,7 @@ void ParameterDiffDialogUITest::_testDiffDialogCases()
                             QVERIFY(tempFile.isValid());
                             QVERIFY(tempFile.write(QByteArray(kMPParamsMissingParam)));
 
-                            _openDiffDialogForFile(tempFile.path());
-                            if (QTest::currentTestFailed()) {
-                                return;
-                            }
+                            QVERIFY_NO_FAILURE(_openDiffDialogForFile(tempFile.path()));
 
                             if (!_labelTextContains(QStringLiteral("diffSummaryLabel"), QStringLiteral("1 not found on the Vehicle and cannot be sent"))) {
                                 return;
@@ -177,10 +156,7 @@ void ParameterDiffDialogUITest::_testDiffDialogCases()
                             verifyVisibility(QStringLiteral("diffCannotSendHintLabel"), true, QStringLiteral("missing-param case"));
                             verifyEnabled(QStringLiteral("diffRowCheckbox_NO_SUCH_PARAM"), false, QStringLiteral("missing-param case"));
                             // No sendable rows means no Ok button
-                            verifyVisibility(QStringLiteral("diffOkHintLabel"), false, QStringLiteral("missing-param case"));
-                            if (QTest::currentTestFailed()) {
-                                return;
-                            }
+                            QVERIFY_NO_FAILURE(verifyVisibility(QStringLiteral("diffOkHintLabel"), false, QStringLiteral("missing-param case")));
 
                             QVERIFY2(rejectDialog(), "Failed to close missing-param dialog");
                         }
@@ -193,19 +169,13 @@ void ParameterDiffDialogUITest::_testDiffDialogCases()
                             QVERIFY(tempFile.isValid());
                             QVERIFY(tempFile.write(QByteArray(kQGCParamsUnknownParam)));
 
-                            _openDiffDialogForFile(tempFile.path());
-                            if (QTest::currentTestFailed()) {
-                                return;
-                            }
+                            QVERIFY_NO_FAILURE(_openDiffDialogForFile(tempFile.path()));
 
                             if (!_labelTextContains(QStringLiteral("diffSummaryLabel"), QStringLiteral("1 will be changed (including 1 not currently on the Vehicle)"))) {
                                 return;
                             }
                             verifyVisibility(QStringLiteral("diffGrid"), true, QStringLiteral("new-to-vehicle case"));
-                            verifyVisibility(QStringLiteral("diffNoVehicleHintLabel"), true, QStringLiteral("new-to-vehicle case"));
-                            if (QTest::currentTestFailed()) {
-                                return;
-                            }
+                            QVERIFY_NO_FAILURE(verifyVisibility(QStringLiteral("diffNoVehicleHintLabel"), true, QStringLiteral("new-to-vehicle case")));
 
                             // Accepting sends a PARAM_SET for the unknown param. MockLink (like real
                             // firmware) rejects it with PARAM_ERROR DOES_NOT_EXIST. QGC must report
@@ -223,10 +193,7 @@ void ParameterDiffDialogUITest::_testDiffDialogCases()
                                                    [](const LogEntry& entry) { return entry.message.contains(QStringLiteral("Parameter write failed: param: NO_SUCH_PARAM")); });
                             };
                             QTRY_VERIFY_WITH_TIMEOUT(writeFailedCaptured(), 10000);
-                            verifyExpectedLogMessage();
-                            if (QTest::currentTestFailed()) {
-                                return;
-                            }
+                            QVERIFY_NO_FAILURE(verifyExpectedLogMessage());
 
                             // Dismiss the app message dialog(s) so the next case can use the menus. The write failure already
                             // queued the first one; any others would show as soon as it closes.
@@ -259,44 +226,29 @@ void ParameterDiffDialogUITest::_testDiffDialogCases()
                             QVERIFY(tempFile.isValid());
                             QVERIFY(tempFile.write(QByteArray(kQGCParamsTwoDiffs)));
 
-                            _openDiffDialogForFile(tempFile.path());
-                            if (QTest::currentTestFailed()) {
-                                return;
-                            }
+                            QVERIFY_NO_FAILURE(_openDiffDialogForFile(tempFile.path()));
 
                             // Both rows start checked
                             verifyChecked(QStringLiteral("diffRowCheckbox_SYS_AUTOSTART"), true, QStringLiteral("checkbox case: initial"));
-                            verifyChecked(QStringLiteral("diffRowCheckbox_COM_DL_LOSS_T"), true, QStringLiteral("checkbox case: initial"));
-                            if (QTest::currentTestFailed()) {
-                                return;
-                            }
+                            QVERIFY_NO_FAILURE(verifyChecked(QStringLiteral("diffRowCheckbox_COM_DL_LOSS_T"), true, QStringLiteral("checkbox case: initial")));
 
                             // Header checkbox deselects all rows...
                             QVERIFY2(clickButton(QStringLiteral("diffCheckAllCheckbox")), "Failed to click check-all checkbox");
                             verifyChecked(QStringLiteral("diffRowCheckbox_SYS_AUTOSTART"), false, QStringLiteral("checkbox case: deselect all"));
                             verifyChecked(QStringLiteral("diffRowCheckbox_COM_DL_LOSS_T"), false, QStringLiteral("checkbox case: deselect all"));
                             // ...which disables Ok since there is nothing to send
-                            verifyEnabled(QStringLiteral("popupDialog_acceptButton"), false, QStringLiteral("checkbox case: deselect all"));
-                            if (QTest::currentTestFailed()) {
-                                return;
-                            }
+                            QVERIFY_NO_FAILURE(verifyEnabled(QStringLiteral("popupDialog_acceptButton"), false, QStringLiteral("checkbox case: deselect all")));
 
                             // ...and selects them all again
                             QVERIFY2(clickButton(QStringLiteral("diffCheckAllCheckbox")), "Failed to click check-all checkbox");
                             verifyChecked(QStringLiteral("diffRowCheckbox_SYS_AUTOSTART"), true, QStringLiteral("checkbox case: reselect all"));
                             verifyChecked(QStringLiteral("diffRowCheckbox_COM_DL_LOSS_T"), true, QStringLiteral("checkbox case: reselect all"));
-                            verifyEnabled(QStringLiteral("popupDialog_acceptButton"), true, QStringLiteral("checkbox case: reselect all"));
-                            if (QTest::currentTestFailed()) {
-                                return;
-                            }
+                            QVERIFY_NO_FAILURE(verifyEnabled(QStringLiteral("popupDialog_acceptButton"), true, QStringLiteral("checkbox case: reselect all")));
 
                             // Uncheck just SYS_AUTOSTART, then accept: only COM_DL_LOSS_T may be sent
                             QVERIFY2(clickButton(QStringLiteral("diffRowCheckbox_SYS_AUTOSTART")), "Failed to uncheck SYS_AUTOSTART row");
                             verifyChecked(QStringLiteral("diffRowCheckbox_SYS_AUTOSTART"), false, QStringLiteral("checkbox case: single deselect"));
-                            verifyChecked(QStringLiteral("diffRowCheckbox_COM_DL_LOSS_T"), true, QStringLiteral("checkbox case: single deselect"));
-                            if (QTest::currentTestFailed()) {
-                                return;
-                            }
+                            QVERIFY_NO_FAILURE(verifyChecked(QStringLiteral("diffRowCheckbox_COM_DL_LOSS_T"), true, QStringLiteral("checkbox case: single deselect")));
 
                             QVERIFY2(acceptDialog(), "Failed to accept checkbox-case dialog");
 
@@ -306,10 +258,7 @@ void ParameterDiffDialogUITest::_testDiffDialogCases()
                             QCOMPARE(mockLink->paramValue(1, QStringLiteral("SYS_AUTOSTART")).toInt(), 4001);
 
                             // Let in-flight param traffic settle before the next case
-                            waitForParamRefreshQuiet(vehicle);
-                            if (QTest::currentTestFailed()) {
-                                return;
-                            }
+                            QVERIFY_NO_FAILURE(waitForParamRefreshQuiet(vehicle));
                         }
 
                         // -------------------------------------------------------------------------
@@ -320,19 +269,13 @@ void ParameterDiffDialogUITest::_testDiffDialogCases()
                             QVERIFY(tempFile.isValid());
                             QVERIFY(tempFile.write(QByteArray(kQGCParamsWithDiff)));
 
-                            _openDiffDialogForFile(tempFile.path());
-                            if (QTest::currentTestFailed()) {
-                                return;
-                            }
+                            QVERIFY_NO_FAILURE(_openDiffDialogForFile(tempFile.path()));
 
                             if (!_labelTextContains(QStringLiteral("diffSummaryLabel"), QStringLiteral("1 will be changed"))) {
                                 return;
                             }
                             verifyVisibility(QStringLiteral("diffGrid"), true, QStringLiteral("changed case"));
-                            verifyVisibility(QStringLiteral("diffCannotSendHintLabel"), false, QStringLiteral("changed case"));
-                            if (QTest::currentTestFailed()) {
-                                return;
-                            }
+                            QVERIFY_NO_FAILURE(verifyVisibility(QStringLiteral("diffCannotSendHintLabel"), false, QStringLiteral("changed case")));
 
                             // SYS_AUTOSTART is reboot-required, so accepting pops the reboot-required notice
                             expectAppMessage(QRegularExpression(QStringLiteral("Vehicle reboot required for changes to take effect")));

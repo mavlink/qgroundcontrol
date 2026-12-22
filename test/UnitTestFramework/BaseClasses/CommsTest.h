@@ -60,9 +60,6 @@ protected:
     /// Waits for a vehicle to connect
     Vehicle* waitForVehicleConnect(int timeoutMs = 0);
 
-    /// Waits for all vehicles to disconnect
-    bool waitForAllVehiclesDisconnect(int timeoutMs = 0);
-
 private:
     QList<SharedLinkInterfacePtr> _createdLinks;
 };

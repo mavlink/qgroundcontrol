@@ -10,7 +10,6 @@
 #include <QtCore/QCoreApplication>
 #include <QtCore/QHash>
 #include <QtCore/QLatin1StringView>
-#include <QtCore/QScopeGuard>
 #include <QtCore/QSet>
 #include <QtCore/QtNumeric>
 #include <QtTest/QSignalSpy>
@@ -23,6 +22,7 @@
 #include "HeightField.h"
 #include "HeightSource.h"
 #include "PatchGeometry.h"
+#include "RAIIFixtures.h"
 #include "SettingsManager.h"
 #include "SurfaceModel.h"
 #include "TileMath.h"
@@ -1250,9 +1250,8 @@ void SurfaceModelTest::_surfaceHeightsNotifiedOnPatchChurn()
 void SurfaceModelTest::_cliffMonitorFollowsSetting()
 {
     Fact* const debugUI = SettingsManager::instance()->flyViewSettings()->geoMapDebugUI();
-    const QVariant saved = debugUI->rawValue();
-    const auto restore = qScopeGuard([debugUI, saved] { debugUI->setRawValue(saved); });
-    debugUI->setRawValue(true);
+    TestFixtures::SettingsFixture saved;
+    saved.setFactValue(debugUI, true);
 
     GeoMapCamera camera;
     FlatHeightSource source;

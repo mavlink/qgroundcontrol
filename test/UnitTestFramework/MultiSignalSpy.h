@@ -207,9 +207,6 @@ private:
 // Verification Macros
 // ============================================================================
 
-#define QVERIFY_SIGNAL(spy, signalName) \
-    QVERIFY2((spy).emittedOnce(signalName), qPrintable(QStringLiteral("Signal '%1' not emitted exactly once. %2").arg(signalName, (spy).summary())))
-
 #define QVERIFY_SIGNAL_EMITTED(spy, signalName) QVERIFY2((spy).emitted(signalName), qPrintable(QStringLiteral("Signal '%1' not emitted. %2").arg(signalName, (spy).summary())))
 
 #define QVERIFY_ONLY_SIGNAL(spy, signalName) QVERIFY2((spy).onlyEmittedOnce(signalName), qPrintable(QStringLiteral("Expected only '%1'. %2").arg(signalName, (spy).summary())))
@@ -218,7 +215,5 @@ private:
     QVERIFY2((spy).notEmitted(signalName), qPrintable(QStringLiteral("Signal '%1' unexpectedly emitted. %2").arg(signalName, (spy).summary())))
 
 #define QVERIFY_NO_SIGNALS(spy) QVERIFY2((spy).noneEmitted(), qPrintable(QStringLiteral("Expected no signals: %1").arg((spy).summary())))
-
-#define QVERIFY_SIGNAL_COUNT(spy, signalName, expectedCount) QCOMPARE((spy).count(signalName), expectedCount)
 
 #define QVERIFY_WAIT_SIGNAL(spy, signalName, timeout) QVERIFY2((spy).waitForSignal(signalName, timeout), qPrintable(QStringLiteral("Timeout waiting for '%1'").arg(signalName)))

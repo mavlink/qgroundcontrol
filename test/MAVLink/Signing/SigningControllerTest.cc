@@ -609,4 +609,4 @@ void SigningControllerTest::_testWallClockTimerStoppedWhenIdle()
     QCOMPARE(ctrl.state(), SigningController::State::Off);
 }
 
-UT_REGISTER_TEST(SigningControllerTest, TestLabel::Unit, TestLabel::Comms, TestLabel::Slow)
+UT_REGISTER_TEST(SigningControllerTest, TestLabel::Unit)

@@ -14,10 +14,7 @@ UT_REGISTER_TEST(PX4FlightModesUITest, TestLabel::Integration)
 
 void PX4FlightModesUITest::_navigateToFlightModes()
 {
-    navigateToConfigureView();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(navigateToConfigureView());
     (void) clickSidebarButton(QStringLiteral("vehicleConfig_comp_FlightModes"));
 }
 
@@ -47,23 +44,14 @@ void PX4FlightModesUITest::_overlappingSwitchesWarned()
                         QVERIFY(killThreshold);
                         _setFact(returnSwitch, 15);
                         _setFact(killSwitch, 15);
-                        _setFact(killThreshold, 0.75);
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(_setFact(killThreshold, 0.75));
 
-                        _navigateToFlightModes();
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(_navigateToFlightModes());
 
                         QVERIFY(findVisibleItem(_rootItem, QStringLiteral("flightModes_conflict_15"), 3000));
 
                         // Return stays on above 0.75, Kill is now on below 0.25
-                        _setFact(killThreshold, -0.25);
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(_setFact(killThreshold, -0.25));
                         QTRY_VERIFY(!findVisibleItem(_rootItem, QStringLiteral("flightModes_conflict_15"), 0));
                     });
 }
@@ -79,15 +67,9 @@ void PX4FlightModesUITest::_selectingButtonsClearsModeChannel()
                         QVERIFY(modeChannel);
                         QVERIFY(buttonMask);
                         _setFact(modeChannel, 5);
-                        _setFact(buttonMask, 0);
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(_setFact(buttonMask, 0));
 
-                        _navigateToFlightModes();
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(_navigateToFlightModes());
 
                         QQuickItem* const methodBar = findVisibleItem(_rootItem, QStringLiteral("flightModes_method"), 3000);
                         QVERIFY(methodBar);
@@ -118,15 +100,9 @@ void PX4FlightModesUITest::_assignedFilterHidesUnassignedSwitches()
                         QVERIFY(returnSwitch);
                         QVERIFY(holdSwitch);
                         _setFact(returnSwitch, 15);
-                        _setFact(holdSwitch, 0);
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(_setFact(holdSwitch, 0));
 
-                        _navigateToFlightModes();
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(_navigateToFlightModes());
 
                         QQuickItem* const filterBar = findVisibleItem(_rootItem, QStringLiteral("flightModes_filter"), 3000);
                         QVERIFY(filterBar);
@@ -156,15 +132,9 @@ void PX4FlightModesUITest::_releasedModeButtonKeepsSlot()
                         QVERIFY(modeChannel);
                         QVERIFY(buttonMask);
                         _setFact(modeChannel, 0);
-                        _setFact(buttonMask, 1 << 6);
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(_setFact(buttonMask, 1 << 6));
 
-                        _navigateToFlightModes();
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(_navigateToFlightModes());
 
                         QQuickItem* const slotChip = findItem(_rootItem, QStringLiteral("flightModes_slotActive_1"));
                         QVERIFY(slotChip);

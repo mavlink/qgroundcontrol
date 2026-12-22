@@ -3,8 +3,7 @@
 #include <chrono>
 #include <optional>
 
-#include <QtCore/QScopeGuard>
-
+#include "Fact.h"
 #include "GPSManager.h"
 #include "MAVLinkLib.h"
 #include "ManualScheduler.h"
@@ -37,28 +36,17 @@ void RemoteIDManagerTest::init()
     QVERIFY(vehicle());
     QVERIFY(vehicle()->remoteIDManager());
 
-    _savedOperatorIDEU = settings->operatorIDEU()->rawValue();
-    _savedOperatorIDFAA = settings->operatorIDFAA()->rawValue();
-    _savedOperatorIDType = settings->operatorIDType()->rawValue();
-    _savedRegion = settings->region()->rawValue();
-    _savedSendOperatorID = settings->sendOperatorID()->rawValue();
-    _savedLocationType = settings->locationType()->rawValue();
+    // Region is restored first: its change handler writes sendOperatorID and locationType
+    _savedSettings.emplace();
+    for (Fact* const fact :
+         {settings->region(), settings->operatorIDType(), settings->operatorIDEU(), settings->operatorIDFAA(), settings->sendOperatorID(), settings->locationType()}) {
+        _savedSettings->restoreOnExit(fact);
+    }
 }
 
 void RemoteIDManagerTest::cleanup()
 {
-    RemoteIDSettings* settings = SettingsManager::instance()->remoteIDSettings();
-    QVERIFY(settings);
-
-    // Restore region first: its change handler writes sendOperatorID/locationType,
-    // which are restored to their saved values afterwards.
-    settings->region()->setRawValue(_savedRegion);
-    settings->operatorIDType()->setRawValue(_savedOperatorIDType);
-    settings->operatorIDEU()->setRawValue(_savedOperatorIDEU);
-    settings->operatorIDFAA()->setRawValue(_savedOperatorIDFAA);
-    settings->sendOperatorID()->setRawValue(_savedSendOperatorID);
-    settings->locationType()->setRawValue(_savedLocationType);
-
+    _savedSettings.reset();
     VehicleTestNoInitialConnect::cleanup();
 }
 
@@ -170,7 +158,6 @@ void RemoteIDManagerTest::_liveGpsFailureDiagnostics()
     } else {
         binding.emplace(*positioning, source, GPSAltitudeDatum::Ellipsoid);
     }
-    const auto restore = qScopeGuard([&]() { settings->locationType()->setRawValue(_savedLocationType); });
     const auto publish = [&](const QGeoPositionInfo& fix) {
         if (!stale) {
             source.publish(fix);
@@ -276,15 +263,10 @@ void RemoteIDManagerTest::_gpsAltitudePolicy()
     auto* settings = SettingsManager::instance()->remoteIDSettings();
     auto* manager = vehicle()->remoteIDManager();
     auto* positioning = GPSManager::instance()->positionManager();
-    const auto savedLatitude = settings->latitudeFixed()->rawValue();
-    const auto savedLongitude = settings->longitudeFixed()->rawValue();
-    const auto savedAltitude = settings->altitudeFixed()->rawValue();
-    const auto restore = qScopeGuard([&]() {
-        settings->locationType()->setRawValue(_savedLocationType);
-        settings->latitudeFixed()->setRawValue(savedLatitude);
-        settings->longitudeFixed()->setRawValue(savedLongitude);
-        settings->altitudeFixed()->setRawValue(savedAltitude);
-    });
+    TestFixtures::SettingsFixture saved;
+    saved.restoreOnExit(settings->latitudeFixed());
+    saved.restoreOnExit(settings->longitudeFixed());
+    saved.restoreOnExit(settings->altitudeFixed());
     ManualScheduler scheduler;
     GPSSourceHealth health(nullptr, &scheduler);
     const ScopedPositionSource binding(*positioning, health, 7);
@@ -360,7 +342,6 @@ void RemoteIDManagerTest::_liveGpsArrivalBudget()
     auto* settings = SettingsManager::instance()->remoteIDSettings();
     auto* manager = vehicle()->remoteIDManager();
     auto* positioning = GPSManager::instance()->positionManager();
-    const auto restore = qScopeGuard([&]() { settings->locationType()->setRawValue(_savedLocationType); });
     ManualScheduler scheduler;
     GPSSourceHealth health(nullptr, &scheduler);
     health.setFreshnessTimeout(60000ms);

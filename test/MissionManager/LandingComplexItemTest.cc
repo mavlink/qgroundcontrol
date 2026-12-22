@@ -311,8 +311,6 @@ void LandingComplexItemTest::_testDoLandStartCoordinateByFirmware()
     }
 
     Fact* const firmwareClass = SettingsManager::instance()->appSettings()->offlineEditingFirmwareClass();
-    const QVariant savedFirmwareClass = firmwareClass->rawValue();
-    const auto restoreFirmwareClass = qScopeGuard([firmwareClass, savedFirmwareClass]() { firmwareClass->setRawValue(savedFirmwareClass); });
     firmwareClass->setRawValue(QGCMAVLink::firmwareClass(autopilot));
     Vehicle* const vehicle = planController()->managerVehicle();
     QCOMPARE(vehicle->firmwareType(), autopilot);

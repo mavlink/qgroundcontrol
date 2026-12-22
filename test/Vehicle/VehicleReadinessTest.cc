@@ -19,6 +19,7 @@
 #include "MockLink.h"
 #include "MultiVehicleManager.h"
 #include "PX4VehicleReadiness.h"
+#include "RAIIFixtures.h"
 #include "SettingsManager.h"
 #include "Vehicle.h"
 
@@ -371,10 +372,7 @@ void VehicleReadinessPX4Test::_testLockedOutDuringInitialConnect()
     const auto disconnectAdded = qScopeGuard([addedConnection]() { disconnect(addedConnection); });
 
     expectAppMessage(QRegularExpression(QStringLiteral("Arming is not available until vehicle sync completes")));
-    _connectMockLink(MAV_AUTOPILOT_PX4);
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_connectMockLink(MAV_AUTOPILOT_PX4));
     verifyExpectedLogMessage();
 
     QVERIFY(resultWhenAdded.has_value());
@@ -419,15 +417,10 @@ void VehicleReadinessPX4Test::_testFirmwareOverridesActions()
 
     // An enforced checklist still blocks actions the firmware allows
     AppSettings* const appSettings = SettingsManager::instance()->appSettings();
-    const QVariant useChecklist = appSettings->useChecklist()->rawValue();
-    const QVariant enforceChecklist = appSettings->enforceChecklist()->rawValue();
-    const auto restoreSettings = qScopeGuard([=] {
-        appSettings->useChecklist()->setRawValue(useChecklist);
-        appSettings->enforceChecklist()->setRawValue(enforceChecklist);
-    });
+    TestFixtures::SettingsFixture saved;
     vehicle->setCheckListState(Vehicle::CheckListNotSetup);
-    appSettings->useChecklist()->setRawValue(true);
-    appSettings->enforceChecklist()->setRawValue(true);
+    saved.setFactValue(appSettings->useChecklist(), true);
+    saved.setFactValue(appSettings->enforceChecklist(), true);
     QVERIFY(!readiness.canArm());
 }
 

@@ -194,10 +194,7 @@ MavlinkCameraControlInterface* VehicleCameraControlTest::_firstCamera()
 
 void VehicleCameraControlTest::_testConstructorBuildsCacheFileFromBoundedNames()
 {
-    _connectVehicle(newMockConfiguration(QStringLiteral("CameraCacheFileTest")));
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_connectVehicle(newMockConfiguration(QStringLiteral("CameraCacheFileTest"))));
 
     const QString cacheDir = SettingsManager::instance()->appSettings()->parameterSavePath();
     QVERIFY(!cacheDir.isEmpty());
@@ -226,10 +223,7 @@ void VehicleCameraControlTest::_testConstructorBuildsCacheFileFromBoundedNames()
 
 void VehicleCameraControlTest::_testFtpDefinitionDownloadRefusedFallsBack()
 {
-    _connectVehicle(newMockConfiguration(QStringLiteral("CameraFtpFallbackTest")));
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_connectVehicle(newMockConfiguration(QStringLiteral("CameraFtpFallbackTest"))));
 
     // parameterSavePath() is empty when the save root does not exist. Point the save path
     // at a temporary root and remove it, rather than clearing the setting, which would
@@ -290,10 +284,7 @@ void VehicleCameraControlTest::_testFtpDefinitionDownloadIsSavedAsCacheFile()
     QFETCH(QString, vehiclePath);
     QFETCH(QString, compressedSuffix);
 
-    _connectVehicle(newMockConfiguration(QStringLiteral("CameraFtpCacheNameTest")));
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_connectVehicle(newMockConfiguration(QStringLiteral("CameraFtpCacheNameTest"))));
 
     QTemporaryDir saveRoot;
     QVERIFY(saveRoot.isValid());
@@ -460,10 +451,7 @@ void VehicleCameraControlTest::_testCameraCapFlags()
     mockConfig->setCameraHasTrackingPoint(hasTrackingPoint);
     mockConfig->setCameraHasTrackingRectangle(hasTrackingRectangle);
 
-    _connectVehicle(mockConfig);
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_connectVehicle(mockConfig));
 
     // Camera 1 has our configured flags. Camera 2 is always photo-only and not what we're testing.
     MavlinkCameraControlInterface* const camera = _firstCamera();
@@ -496,10 +484,7 @@ void VehicleCameraControlTest::_testZoomTriggersCameraSettingsRequest()
     mockConfig->setCameraCaptureImage(true);
     mockConfig->setCameraHasBasicZoom(true);
 
-    _connectVehicle(mockConfig);
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_connectVehicle(mockConfig));
 
     MavlinkCameraControlInterface* const camera = _firstCamera();
     QVERIFY2(camera, "Camera 1 (MAV_COMP_ID_CAMERA) not found in camera list");
@@ -537,10 +522,7 @@ void VehicleCameraControlTest::_testExtraStreamsStartAndStop()
     mockConfig->setEnableCamera(true);
     mockConfig->setCameraHasVideoStream(true);
 
-    _connectVehicle(mockConfig);
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_connectVehicle(mockConfig));
 
     MavlinkCameraControlInterface* const camera = _firstCamera();
     QVERIFY2(camera, "Camera 1 (MAV_COMP_ID_CAMERA) not found in camera list");
@@ -655,10 +637,7 @@ void VehicleCameraControlTest::_testThermalStreamStartsOnceNamed()
     mockConfig->setCameraHasVideoStream(true);
     mockConfig->setCameraThermalStream(thermalStream);
 
-    _connectVehicle(mockConfig);
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_connectVehicle(mockConfig));
 
     MavlinkCameraControlInterface* const firstCamera = _firstCamera();
     QVERIFY2(firstCamera, "Camera 1 (MAV_COMP_ID_CAMERA) not found in camera list");
@@ -706,10 +685,7 @@ void VehicleCameraControlTest::_testStreamAnnouncedAnewIsUpdated()
     mockConfig->setEnableCamera(true);
     mockConfig->setCameraHasVideoStream(true);
 
-    _connectVehicle(mockConfig);
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_connectVehicle(mockConfig));
 
     MavlinkCameraControlInterface* const camera = _firstCamera();
     QVERIFY2(camera, "Camera 1 (MAV_COMP_ID_CAMERA) not found in camera list");

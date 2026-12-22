@@ -778,4 +778,4 @@ void FTPManagerTest::_testUpload()
     _disconnectMockLink();
 }
 
-UT_REGISTER_TEST(FTPManagerTest, TestLabel::Integration, TestLabel::Vehicle, TestLabel::Serial)
+UT_REGISTER_TEST(FTPManagerTest, TestLabel::Integration, TestLabel::Vehicle)

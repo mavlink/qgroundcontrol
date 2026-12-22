@@ -1,7 +1,6 @@
 #include "ADSBTest.h"
 
 #include <QtCore/QRegularExpression>
-#include <QtCore/QScopeGuard>
 #include <QtNetwork/QTcpServer>
 #include <QtTest/QSignalSpy>
 
@@ -10,6 +9,7 @@
 #include "ADSBVehicleManager.h"
 #include "ADSBVehicleManagerSettings.h"
 #include "QmlObjectListModel.h"
+#include "RAIIFixtures.h"
 #include "SettingsManager.h"
 
 void ADSBTest::_adsbVehicleTest()
@@ -232,16 +232,11 @@ void ADSBTest::_adsbVehicleManagerStartStopTest()
 
     // Settings facts are not reset between test functions, so restore whatever we mutate
     ADSBVehicleManagerSettings* const settings = SettingsManager::instance()->adsbVehicleManagerSettings();
-    const QVariant originalHostAddress = settings->adsbServerHostAddress()->rawValue();
-    const QVariant originalPort = settings->adsbServerPort()->rawValue();
-    const QVariant originalEnabled = settings->adsbServerConnectEnabled()->rawValue();
-    const auto restoreSettings = qScopeGuard([settings, originalHostAddress, originalPort, originalEnabled]() {
-        // Restore host/port before enabled so a restart (if originalEnabled is true) uses the
-        // restored values rather than the test's ephemeral server
-        settings->adsbServerHostAddress()->setRawValue(originalHostAddress);
-        settings->adsbServerPort()->setRawValue(originalPort);
-        settings->adsbServerConnectEnabled()->setRawValue(originalEnabled);
-    });
+    TestFixtures::SettingsFixture saved;
+    // Host and port are restored before enabled, so a restart uses them rather than the test's ephemeral server
+    saved.restoreOnExit(settings->adsbServerHostAddress());
+    saved.restoreOnExit(settings->adsbServerPort());
+    saved.restoreOnExit(settings->adsbServerConnectEnabled());
 
     // Force a disable->enable transition so the start is deterministic even if a prior test
     // left the connection enabled

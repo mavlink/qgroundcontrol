@@ -6,16 +6,15 @@
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QDateTime>
-#include <QtCore/QDir>
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QEvent>
+#include <QtCore/QFile>
 #include <QtCore/QHash>
 #include <QtCore/QMetaMethod>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QScopeGuard>
 #include <QtCore/QSet>
 #include <QtCore/QSettings>
-#include <QtCore/QStandardPaths>
 #include <QtTest/QSignalSpy>
 #include <QtTest/QTest>
 
@@ -54,48 +53,6 @@ struct UnitTest::ExpectedLogMessages
 };
 
 QGC_LOGGING_CATEGORY(UnitTestLog, "Test.UnitTest")
-
-// ============================================================================
-// TestContext Implementation
-// ============================================================================
-
-QStringList& TestContext::stack()
-{
-    // QTest runs test functions sequentially on the main thread — no TLS needed.
-    static QStringList s_stack;
-    return s_stack;
-}
-
-TestContext::TestContext(const QString& context)
-{
-    push(context);
-}
-
-TestContext::~TestContext()
-{
-    pop();
-}
-
-QString TestContext::current()
-{
-    const QStringList& s = stack();
-    if (s.isEmpty()) {
-        return QString();
-    }
-    return s.join(QStringLiteral(" > "));
-}
-
-void TestContext::push(const QString& context)
-{
-    stack().append(context);
-}
-
-void TestContext::pop()
-{
-    if (!stack().isEmpty()) {
-        stack().removeLast();
-    }
-}
 
 // ============================================================================
 // TestDebug Implementation
@@ -167,7 +124,6 @@ constexpr LabelMapping kLabelMappings[] = {
     {TestLabel::Utilities,      "utilities"},
     {TestLabel::Slow,           "slow"},
     {TestLabel::Network,        "network"},
-    {TestLabel::Serial,         "serial"},
     {TestLabel::Joystick,       "joystick"},
     {TestLabel::AnalyzeView,    "analyzeview"},
     {TestLabel::Terrain,        "terrain"},
@@ -213,6 +169,14 @@ void logRecentDebugMessages(const char* header)
     for (int i = startIndex; i < debugMessages.size(); ++i) {
         qCWarning(UnitTestLog) << "  " << debugMessages.at(i);
     }
+}
+
+/// Logs why a waitFor*() helper failed. @a details follow the timeout, such as ", count:3".
+void logWaitFailure(const char* failure, QStringView name, const QElapsedTimer& waitTimer, std::chrono::milliseconds timeout, const QString& details = {})
+{
+    qCWarning(UnitTestLog).noquote() << failure << (name.isEmpty() ? QStringLiteral("<unnamed>") : name.toString()) << "in" << currentTestName() << "after" << waitTimer.elapsed()
+                                     << "ms (timeout:" << timeout.count() << "ms" + details + ")";
+    logRecentDebugMessages("Recent test debug messages:");
 }
 
 }  // anonymous namespace
@@ -393,17 +357,7 @@ bool UnitTest::waitForSignal(QSignalSpy& spy, std::chrono::milliseconds timeout,
         return true;
     }
 
-    const QString displayName = signalName.isEmpty() ? QStringLiteral("<unnamed>") : signalName.toString();
-    qCWarning(UnitTestLog) << "Timeout waiting for signal" << displayName << "in" << currentTestName() << "after" << waitTimer.elapsed() << "ms (timeout:" << timeout.count()
-                           << "ms, count:" << spy.count() << ")";
-
-    const QString context = TestContext::current();
-    if (!context.isEmpty()) {
-        qCWarning(UnitTestLog) << "Context:" << context;
-    }
-
-    logRecentDebugMessages("Recent test debug messages:");
-
+    logWaitFailure("Timeout waiting for signal", signalName, waitTimer, timeout, QStringLiteral(", count:%1").arg(spy.count()));
     return false;
 }
 
@@ -418,16 +372,7 @@ bool UnitTest::waitForNoSignal(QSignalSpy& spy, std::chrono::milliseconds timeou
         return true;
     }
 
-    const QString displayName = signalName.isEmpty() ? QStringLiteral("<unnamed>") : signalName.toString();
-    qCWarning(UnitTestLog) << "Unexpected signal" << displayName << "in" << currentTestName() << "after" << waitTimer.elapsed() << "ms (timeout:" << timeout.count()
-                           << "ms, initial:" << initialCount << ", current:" << spy.count() << ")";
-
-    const QString context = TestContext::current();
-    if (!context.isEmpty()) {
-        qCWarning(UnitTestLog) << "Context:" << context;
-    }
-
-    logRecentDebugMessages("Recent test debug messages:");
+    logWaitFailure("Unexpected signal", signalName, waitTimer, timeout, QStringLiteral(", initial:%1, current:%2").arg(initialCount).arg(spy.count()));
     return false;
 }
 
@@ -452,17 +397,7 @@ bool UnitTest::waitForSignalCount(QSignalSpy& spy, int expectedCount, std::chron
         return true;
     }
 
-    const QString displayName = signalName.isEmpty() ? QStringLiteral("<unnamed>") : signalName.toString();
-    qCWarning(UnitTestLog) << "Timeout waiting for signal count" << displayName << "in" << currentTestName() << "after" << waitTimer.elapsed() << "ms (timeout:" << timeout.count()
-                           << "ms, expected:" << expectedCount << ", actual:" << spy.count() << ")";
-
-    const QString context = TestContext::current();
-    if (!context.isEmpty()) {
-        qCWarning(UnitTestLog) << "Context:" << context;
-    }
-
-    logRecentDebugMessages("Recent test debug messages:");
-
+    logWaitFailure("Timeout waiting for signal count", signalName, waitTimer, timeout, QStringLiteral(", expected:%1, actual:%2").arg(expectedCount).arg(spy.count()));
     return false;
 }
 
@@ -475,17 +410,7 @@ bool UnitTest::waitForCondition(const std::function<bool()>& condition, std::chr
         return true;
     }
 
-    const QString displayName = conditionName.isEmpty() ? QStringLiteral("<unnamed>") : conditionName.toString();
-    qCWarning(UnitTestLog) << "Timeout waiting for condition" << displayName << "in" << currentTestName() << "after" << waitTimer.elapsed() << "ms (timeout:" << timeout.count()
-                           << "ms)";
-
-    const QString context = TestContext::current();
-    if (!context.isEmpty()) {
-        qCWarning(UnitTestLog) << "Context:" << context;
-    }
-
-    logRecentDebugMessages("Recent test debug messages:");
-
+    logWaitFailure("Timeout waiting for condition", conditionName, waitTimer, timeout);
     return false;
 }
 
@@ -513,17 +438,7 @@ bool UnitTest::waitForDeleted(const QPointer<QObject>& objectPtr, std::chrono::m
         return true;
     }
 
-    const QString displayName = objectName.isEmpty() ? QStringLiteral("<unnamed>") : objectName.toString();
-    qCWarning(UnitTestLog) << "Timeout waiting for QObject deletion" << displayName << "in" << currentTestName() << "after" << waitTimer.elapsed()
-                           << "ms (timeout:" << timeout.count() << "ms, ptr:" << objectPtr.data() << ")";
-
-    const QString context = TestContext::current();
-    if (!context.isEmpty()) {
-        qCWarning(UnitTestLog) << "Context:" << context;
-    }
-
-    logRecentDebugMessages("Recent test debug messages:");
-
+    logWaitFailure("Timeout waiting for QObject deletion", objectName, waitTimer, timeout);
     return false;
 }
 
@@ -698,12 +613,6 @@ int UnitTest::run(QStringView singleTest, const QString& outputFile, TestLabels 
             qCWarning(UnitTestLog) << "╭─────────────────────────────────────────────────────────────╮";
             qCWarning(UnitTestLog) << "│ FAILED:" << test->objectName();
             qCWarning(UnitTestLog) << "╰─────────────────────────────────────────────────────────────╯";
-
-            // Print test context if available
-            const QString context = TestContext::current();
-            if (!context.isEmpty()) {
-                qCWarning(UnitTestLog) << "Context:" << context;
-            }
 
             // Print recent debug messages
             const QStringList& debugMsgs = TestDebug::recentMessages();
@@ -1024,11 +933,6 @@ void UnitTest::dumpFailureContextIfTestFailed(QStringView reason)
         qCWarning(UnitTestLog) << "Failure context dump for" << objectName() << "::" << testFunction << "(" << reason.toString() << ")";
     }
 
-    const QString context = TestContext::current();
-    if (!context.isEmpty()) {
-        qCWarning(UnitTestLog) << "Context:" << context;
-    }
-
     const QString fixtureSummary = failureContextSummary();
     if (!fixtureSummary.isEmpty()) {
         qCWarning(UnitTestLog) << "Fixture state:";
@@ -1135,56 +1039,4 @@ bool UnitTest::fileCompare(const QString& file1, const QString& file2)
     }
 
     return true;
-}
-
-bool UnitTest::fileContentsEqual(const QString& filePath, const QString& expectedContent)
-{
-    return fileContentsEqual(filePath, expectedContent.toUtf8());
-}
-
-bool UnitTest::fileContentsEqual(const QString& filePath, const QByteArray& expectedContent)
-{
-    QFile file(filePath);
-    if (!file.open(QIODevice::ReadOnly)) {
-        qCWarning(UnitTestLog) << "fileContentsEqual: cannot open file:" << file.errorString();
-        return false;
-    }
-
-    const QByteArray actualContent = file.readAll();
-    if (actualContent != expectedContent) {
-        qCWarning(UnitTestLog) << "fileContentsEqual: content mismatch" << "- actual size:" << actualContent.size() << "expected size:" << expectedContent.size();
-        return false;
-    }
-
-    return true;
-}
-
-QString UnitTest::testResourcePath(const QString& relativePath)
-{
-    // Try to find test resources relative to the source directory
-    // basePath is computed once and cached
-    static const QString basePath = []() {
-        const QString appDir = QCoreApplication::applicationDirPath();
-        const QStringList candidates = {
-            appDir + QStringLiteral("/../../test/resources"),
-            appDir + QStringLiteral("/../test/resources"),
-            appDir + QStringLiteral("/test/resources"),
-            QStringLiteral(QT_TESTCASE_SOURCEDIR "/resources"),
-        };
-
-        for (const QString& candidate : candidates) {
-            if (QDir(candidate).exists()) {
-                return QDir(candidate).absolutePath();
-            }
-        }
-
-        qCWarning(UnitTestLog) << "testResourcePath: could not find test resources directory";
-        return QStandardPaths::writableLocation(QStandardPaths::TempLocation);
-    }();
-
-    if (relativePath.isEmpty()) {
-        return basePath;
-    }
-
-    return basePath + QStringLiteral("/") + relativePath;
 }

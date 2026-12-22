@@ -1,13 +1,13 @@
 #include "FlyViewGuidedUnitsUITest.h"
 
 #include <QtCore/QRegularExpression>
-#include <QtCore/QScopeGuard>
 #include <QtQuick/QQuickItem>
 #include <QtTest/QTest>
 
 #include "Fact.h"
 #include "FlyViewSettings.h"
 #include "MockLink.h"
+#include "RAIIFixtures.h"
 #include "SettingsManager.h"
 #include "UnitsSettings.h"
 #include "Vehicle.h"
@@ -23,9 +23,8 @@ constexpr double kFeetToMeters = 0.3048;
 void FlyViewGuidedUnitsUITest::_testSliderFollowsUnitsChange()
 {
     Fact* const verticalUnitsFact = SettingsManager::instance()->unitsSettings()->verticalDistanceUnits();
-    const QVariant savedUnits = verticalUnitsFact->rawValue();
-    const auto restoreUnits = qScopeGuard([verticalUnitsFact, savedUnits] { verticalUnitsFact->setRawValue(savedUnits); });
-    verticalUnitsFact->setRawValue(UnitsSettings::VerticalDistanceUnitsMeters);
+    TestFixtures::SettingsFixture saved;
+    saved.setFactValue(verticalUnitsFact, UnitsSettings::VerticalDistanceUnitsMeters);
 
     runWithMockLink(
         [] { return MockLink::startPX4MockLink(); },

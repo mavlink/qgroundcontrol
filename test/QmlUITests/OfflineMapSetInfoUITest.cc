@@ -21,10 +21,7 @@ void OfflineMapSetInfoUITest::_setInfoShowsRegionZoomAndCounts()
     const quint64 setID = seedTileSet(spec);
     QVERIFY(setID != 0);
 
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
     QVERIFY(openSettingsPage(QStringLiteral("Maps")));
     QQuickItem* const editor = openSetInfo(spec.name);
     QVERIFY(editor);
@@ -77,10 +74,7 @@ void OfflineMapSetInfoUITest::_setInfoBoundaryWiderThan180()
     fullSpec.bottomRightLon = 180.0;
     QVERIFY(seedTileSet(fullSpec) != 0);
 
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
     QVERIFY(openSettingsPage(QStringLiteral("Maps")));
     QQuickItem* const editor = openSetInfo(spec.name);
     QVERIFY(editor);
@@ -117,10 +111,7 @@ void OfflineMapSetInfoUITest::_setInfoRenamePersists()
     QVERIFY(seedTileSet(spec) != 0);
     const QString newName = uniqueSetName(QStringLiteral("UITest Rename B"));
 
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
     QVERIFY(openSettingsPage(QStringLiteral("Maps")));
     QVERIFY(openSetInfo(spec.name));
 
@@ -144,10 +135,7 @@ void OfflineMapSetInfoUITest::_setInfoDeleteRemovesSet()
     const quint64 setID = seedTileSet(spec);
     QVERIFY(setID != 0);
 
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
     QVERIFY(openSettingsPage(QStringLiteral("Maps")));
     QVERIFY(openSetInfo(spec.name));
 
@@ -172,10 +160,7 @@ void OfflineMapSetInfoUITest::_setInfoResumeDownloadCompletes()
     spec.name = uniqueSetName(QStringLiteral("UITest Resume"));
     QVERIFY(seedTileSet(spec) != 0);
 
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
     QVERIFY(openSettingsPage(QStringLiteral("Maps")));
 
     // The page lists the tile sets asynchronously
@@ -195,10 +180,7 @@ void OfflineMapSetInfoUITest::_setInfoResumeDownloadCompletes()
 
 void OfflineMapSetInfoUITest::_defaultSetInfo()
 {
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
     QVERIFY(openSettingsPage(QStringLiteral("Maps")));
     QVERIFY(openSetInfo(QStringLiteral("Default Tile Set")));
 
@@ -220,10 +202,7 @@ void OfflineMapSetInfoUITest::_elevationSetKeepsImagery()
     spec.elevation = true;
     QVERIFY(seedTileSet(spec) != 0);
 
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
     QVERIFY(openSettingsPage(QStringLiteral("Maps")));
     QQuickItem* const editor = openSetInfo(spec.name);
     QVERIFY(editor);

@@ -24,53 +24,29 @@ void APMSensorsCalibrationUITest::_testCompassCalibration()
 {
     runWithMockLink([] { return MockLink::startAPMArduCopterMockLink(); },
                     [&](QPointer<MockLink> /*mockLink*/, Vehicle* vehicle) {
-                        resetAPMParamsToUncalibrated(vehicle);
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(resetAPMParamsToUncalibrated(vehicle));
 
-                        navigateToAPMSensorsPage();
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(navigateToAPMSensorsPage());
 
                         // Both indicators must be orange (not calibrated)
-                        verifyAPMCalIndicators(/*compassGreen=*/false, /*accelGreen=*/false, "after param reset");
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(verifyAPMCalIndicators(/*compassGreen=*/false, /*accelGreen=*/false, "after param reset"));
 
                         // -------------------------------------------------------------------
                         // 1. Accel calibration (required before compass on APM)
                         // -------------------------------------------------------------------
-                        runAPMFullAccelCal();
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(runAPMFullAccelCal());
 
-                        waitForParamRefreshQuiet(vehicle);
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(waitForParamRefreshQuiet(vehicle));
 
                         // Accel indicator should now be green; compass still orange
-                        verifyAPMCalIndicators(/*compassGreen=*/false, /*accelGreen=*/true, "after accel cal");
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(verifyAPMCalIndicators(/*compassGreen=*/false, /*accelGreen=*/true, "after accel cal"));
 
                         // -------------------------------------------------------------------
                         // 2. Compass calibration
                         // -------------------------------------------------------------------
-                        runAPMCompassCal();
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(runAPMCompassCal());
 
-                        waitForParamRefreshQuiet(vehicle);
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(waitForParamRefreshQuiet(vehicle));
 
                         // Both indicators must be green
                         verifyAPMCalIndicators(/*compassGreen=*/true, /*accelGreen=*/true, "after compass cal");
@@ -84,25 +60,13 @@ void APMSensorsCalibrationUITest::_testCompassCalibrationCancel()
 {
     runWithMockLink([] { return MockLink::startAPMArduCopterMockLink(); },
                     [&](QPointer<MockLink> /*mockLink*/, Vehicle* vehicle) {
-                        resetAPMParamsToUncalibrated(vehicle);
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(resetAPMParamsToUncalibrated(vehicle));
 
-                        navigateToAPMSensorsPage();
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(navigateToAPMSensorsPage());
 
                         // Must do accel first
-                        runAPMFullAccelCal();
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
-                        waitForParamRefreshQuiet(vehicle);
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(runAPMFullAccelCal());
+                        QVERIFY_NO_FAILURE(waitForParamRefreshQuiet(vehicle));
 
                         // Start compass cal
                         QVERIFY2(clickButton(QStringLiteral("sensorsSetup_calibrateCompass")), "Failed to click Compass button");
@@ -125,10 +89,7 @@ void APMSensorsCalibrationUITest::_testCompassCalibrationCancel()
                         // Cancelling restores COMPASS_CAL_FIT and refreshes the calibration params; both must finish before teardown
                         ParameterManager* mgr = vehicle->parameterManager();
                         QVERIFY_TRUE_WAIT(!mgr->pendingWrites(), TestTimeout::mediumMs());
-                        waitForParamRefreshQuiet(vehicle);
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(waitForParamRefreshQuiet(vehicle));
 
                         // COMPASS_OFS_X must still be 0 (compass not calibrated)
                         QVERIFY2(mgr->parameterExists(ParameterManager::defaultComponentId, QStringLiteral("COMPASS_OFS_X")), "COMPASS_OFS_X parameter not found");
@@ -152,25 +113,13 @@ void APMSensorsCalibrationUITest::_testCompassCalibrationIgnoresStaleFailedRepor
     runWithMockLink(
         [] { return MockLink::startAPMArduCopterMockLink(); },
         [&](QPointer<MockLink> mockLink, Vehicle* vehicle) {
-            resetAPMParamsToUncalibrated(vehicle);
-            if (QTest::currentTestFailed()) {
-                return;
-            }
+            QVERIFY_NO_FAILURE(resetAPMParamsToUncalibrated(vehicle));
 
-            navigateToAPMSensorsPage();
-            if (QTest::currentTestFailed()) {
-                return;
-            }
+            QVERIFY_NO_FAILURE(navigateToAPMSensorsPage());
 
             // Must do accel first
-            runAPMFullAccelCal();
-            if (QTest::currentTestFailed()) {
-                return;
-            }
-            waitForParamRefreshQuiet(vehicle);
-            if (QTest::currentTestFailed()) {
-                return;
-            }
+            QVERIFY_NO_FAILURE(runAPMFullAccelCal());
+            QVERIFY_NO_FAILURE(waitForParamRefreshQuiet(vehicle));
 
             // Simulate leftover MAG_CAL_REPORT(FAILED) stream from a previously failed cal
             mockLink->startAPMStaleFailedMagCalReportStreaming();
@@ -197,10 +146,7 @@ void APMSensorsCalibrationUITest::_testCompassCalibrationIgnoresStaleFailedRepor
             QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("popupDialog_acceptButton"), 25000), "Post-compass-cal dialog not shown");
             QVERIFY2(clickButton(QStringLiteral("popupDialog_acceptButton")), "Failed to dismiss post-compass-cal dialog");
 
-            waitForParamRefreshQuiet(vehicle);
-            if (QTest::currentTestFailed()) {
-                return;
-            }
+            QVERIFY_NO_FAILURE(waitForParamRefreshQuiet(vehicle));
 
             // Both indicators must be green - the cal completed successfully
             verifyAPMCalIndicators(/*compassGreen=*/true, /*accelGreen=*/true, "after compass cal with stale reports");
@@ -218,25 +164,13 @@ void APMSensorsCalibrationUITest::_testCompassCalibrationStartRejected()
 {
     runWithMockLink([] { return MockLink::startAPMArduCopterMockLink(); },
                     [&](QPointer<MockLink> mockLink, Vehicle* vehicle) {
-                        resetAPMParamsToUncalibrated(vehicle);
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(resetAPMParamsToUncalibrated(vehicle));
 
-                        navigateToAPMSensorsPage();
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(navigateToAPMSensorsPage());
 
                         // Must do accel first
-                        runAPMFullAccelCal();
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
-                        waitForParamRefreshQuiet(vehicle);
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(runAPMFullAccelCal());
+                        QVERIFY_NO_FAILURE(waitForParamRefreshQuiet(vehicle));
 
                         // Vehicle rejects MAV_CMD_DO_START_MAG_CAL
                         mockLink->setAPMMagCalStartFailureMode(true);
@@ -259,10 +193,7 @@ void APMSensorsCalibrationUITest::_testCompassCalibrationStartRejected()
                         verifyExpectedLogMessage();  // command failed
                         verifyExpectedLogMessage();  // Calibration failed
 
-                        waitForParamRefreshQuiet(vehicle);
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(waitForParamRefreshQuiet(vehicle));
 
                         // Compass indicator still orange, accel green
                         verifyAPMCalIndicators(/*compassGreen=*/false, /*accelGreen=*/true, "after rejected compass cal start");
@@ -276,30 +207,15 @@ void APMSensorsCalibrationUITest::_testAccelCalibration()
 {
     runWithMockLink([] { return MockLink::startAPMArduCopterMockLink(); },
                     [&](QPointer<MockLink> /*mockLink*/, Vehicle* vehicle) {
-                        resetAPMParamsToUncalibrated(vehicle);
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(resetAPMParamsToUncalibrated(vehicle));
 
-                        navigateToAPMSensorsPage();
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(navigateToAPMSensorsPage());
 
-                        verifyAPMCalIndicators(/*compassGreen=*/false, /*accelGreen=*/false, "after param reset");
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(verifyAPMCalIndicators(/*compassGreen=*/false, /*accelGreen=*/false, "after param reset"));
 
-                        runAPMFullAccelCal();
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(runAPMFullAccelCal());
 
-                        waitForParamRefreshQuiet(vehicle);
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(waitForParamRefreshQuiet(vehicle));
 
                         // INS_ACCOFFS_X must be non-zero (MockLink writes 0.1 on SUCCESS)
                         ParameterManager* mgr = vehicle->parameterManager();

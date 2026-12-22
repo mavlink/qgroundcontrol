@@ -136,10 +136,7 @@ void BetaflightFirmwarePluginTest::_parameterMetaDataLoaded()
 
 void BetaflightFirmwarePluginTest::_parameterChangeIsSaved()
 {
-    _setParameter(QStringLiteral("AP_LAND_RATE"), 30);
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_setParameter(QStringLiteral("AP_LAND_RATE"), 30));
     QVERIFY_TRUE_WAIT(mockLink()->receivedMavCommandCount(MAV_CMD_PREFLIGHT_STORAGE) == 1, TestTimeout::mediumMs());
 }
 
@@ -148,10 +145,7 @@ void BetaflightFirmwarePluginTest::_parameterChangeWhileArmedIsSavedOnDisarm()
     mockLink()->setArmed(true);
     QVERIFY_TRUE_WAIT(vehicle()->armed(), TestTimeout::mediumMs());
 
-    _setParameter(QStringLiteral("AP_LAND_RATE"), 30);
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_setParameter(QStringLiteral("AP_LAND_RATE"), 30));
     _flushCommandQueue();
     QCOMPARE(mockLink()->receivedMavCommandCount(MAV_CMD_PREFLIGHT_STORAGE), 0);
 
@@ -173,10 +167,7 @@ void BetaflightFirmwarePluginTest::_parameterChangesDuringSaveAreSaved()
 void BetaflightFirmwarePluginTest::_failedParameterSaveIsRetriedAfterDisarm()
 {
     mockLink()->setStorageCommandNoAck(true);
-    _setParameter(QStringLiteral("AP_LAND_RATE"), 30);
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_setParameter(QStringLiteral("AP_LAND_RATE"), 30));
     QTRY_COMPARE_WITH_TIMEOUT(mockLink()->receivedMavCommandCount(MAV_CMD_PREFLIGHT_STORAGE), 1, TestTimeout::mediumMs());
 
     expectAppMessage(QRegularExpression(QStringLiteral("Unable to save Betaflight parameters")));

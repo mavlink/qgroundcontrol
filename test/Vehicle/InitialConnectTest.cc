@@ -153,10 +153,7 @@ void InitialConnectTest::_notCompleteUntilSequenceFinishes()
         [&completeWhenAdded](Vehicle* vehicle) { completeWhenAdded = vehicle->isInitialConnectComplete(); }, Qt::DirectConnection);
     const auto disconnectAdded = qScopeGuard([addedConnection]() { disconnect(addedConnection); });
 
-    _connectMockLink(MAV_AUTOPILOT_PX4);
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_connectMockLink(MAV_AUTOPILOT_PX4));
 
     QVERIFY(completeWhenAdded.has_value());
     QVERIFY(!completeWhenAdded.value());

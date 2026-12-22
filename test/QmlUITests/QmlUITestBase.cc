@@ -723,10 +723,7 @@ bool QmlUITestBase::scrollIntoView(QQuickItem* item, const QString& flickableObj
 
 void QmlUITestBase::runWithMockLink(const std::function<MockLink*()>& factory, const std::function<void(QPointer<MockLink>, Vehicle*)>& body)
 {
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
 
     Vehicle* vehicle = nullptr;
     QPointer<MockLink> mockLink = connectMockLinkAndWaitReady(factory, vehicle);

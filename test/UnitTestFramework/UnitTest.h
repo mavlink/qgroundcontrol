@@ -30,10 +30,9 @@ enum class TestLabel
     Utilities = 1 << 5,       ///< Utility class tests
     Slow = 1 << 6,            ///< Tests that take >5 seconds
     Network = 1 << 7,         ///< Tests requiring network access
-    Serial = 1 << 8,          ///< Tests that must run serially (not parallel)
-    Joystick = 1 << 9,        ///< Joystick/controller tests
-    AnalyzeView = 1 << 10,    ///< Log analysis and geo-tagging tests
-    Terrain = 1 << 11,        ///< Terrain query and tile tests
+    Joystick = 1 << 8,        ///< Joystick/controller tests
+    AnalyzeView = 1 << 9,     ///< Log analysis and geo-tagging tests
+    Terrain = 1 << 10,        ///< Terrain query and tile tests
 };
 Q_DECLARE_FLAGS(TestLabels, TestLabel)
 Q_DECLARE_OPERATORS_FOR_FLAGS(TestLabels)
@@ -95,6 +94,18 @@ struct TestShard
 // ============================================================================
 
 // Coordinate helpers live in UnitTestCoords.h.
+
+/// Run a helper that verifies internally, then return if the test has failed. QVERIFY and QCOMPARE return only
+/// from the function they are in, so a caller which would otherwise go on needs this. Leave the argument out to
+/// check for failures in the statements before it.
+/// Usage: QVERIFY_NO_FAILURE(_openPage(name));
+#define QVERIFY_NO_FAILURE(...)           \
+    do {                                  \
+        __VA_ARGS__;                      \
+        if (QTest::currentTestFailed()) { \
+            return;                       \
+        }                                 \
+    } while (false)
 
 /// Wait for a signal with timeout, with better error message
 /// @param spy QSignalSpy to wait on
@@ -213,31 +224,8 @@ class Vehicle;
 class VehicleComponent;
 
 // ============================================================================
-// Test Context - Improved failure diagnostics
+// Test Debug Output
 // ============================================================================
-
-/// RAII helper to add context to test failure messages
-/// Usage: TEST_CONTEXT("Loading mission file: " + filename);
-class TestContext
-{
-    Q_DISABLE_COPY_MOVE(TestContext)
-
-public:
-    explicit TestContext(const QString& context);
-    ~TestContext();
-
-    static QString current();
-    static void push(const QString& context);
-    static void pop();
-
-private:
-    static QStringList& stack();
-};
-
-/// Macro for easy context creation
-#define _TEST_CONTEXT_CONCAT_(prefix, line) prefix##line
-#define _TEST_CONTEXT_CONCAT(prefix, line) _TEST_CONTEXT_CONCAT_(prefix, line)
-#define TEST_CONTEXT(msg) TestContext _TEST_CONTEXT_CONCAT(_testContext, __LINE__)(msg)
 
 /// Print additional debug info (only shown on failure or in verbose mode)
 #define TEST_DEBUG(msg) TestDebug::log(msg)
@@ -398,18 +386,6 @@ public:
     /// Compares two files byte-by-byte
     /// @return true if files are identical, false otherwise
     static bool fileCompare(const QString& file1, const QString& file2);
-
-    /// Compares file content against expected string
-    /// @return true if file content matches expected string
-    static bool fileContentsEqual(const QString& filePath, const QString& expectedContent);
-
-    /// Compares file content against expected bytes
-    /// @return true if file content matches expected bytes
-    static bool fileContentsEqual(const QString& filePath, const QByteArray& expectedContent);
-
-    /// Returns the path to test resource files
-    /// @param relativePath Path relative to test/resources directory
-    static QString testResourcePath(const QString& relativePath = QString());
 
 protected slots:
     /// Called once before any test functions run (per test class)

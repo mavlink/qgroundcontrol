@@ -51,10 +51,7 @@ void FirmwareUpgradeUITest::_runOnPage(const std::function<void(FirmwareUpgradeC
 {
     runWithMockLink([] { return MockLink::startPX4MockLink(); },
                     [&](QPointer<MockLink> /*mockLink*/, Vehicle* /*vehicle*/) {
-                        navigateToConfigureView();
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(navigateToConfigureView());
                         QVERIFY(clickSidebarButton(QStringLiteral("vehicleConfig_firmwareButton")));
                         QVERIFY(findVisibleItem(_rootItem, kPrimary, 3000));
                         auto* const controller = _window->findChild<FirmwareUpgradeController*>(QStringLiteral("firmware_controller"));
@@ -159,10 +156,7 @@ void FirmwareUpgradeUITest::_releaseIsInstalled()
 {
     _runOnPage([this](FirmwareUpgradeController* controller) {
         controller->_catalog->_px4StableVersion = QStringLiteral("v1.18.0");
-        _connectBoard(controller);
-        if (QTest::currentTestFailed()) {
-            return;
-        }
+        QVERIFY_NO_FAILURE(_connectBoard(controller));
 
         // The actions on the connected vehicle belong to the first step
         QVERIFY(verifyVisibility(QStringLiteral("setupPage_advancedCheckBox"), false, QStringLiteral("choose step")));
@@ -221,10 +215,7 @@ void FirmwareUpgradeUITest::_failureSaysWhatToDo()
     QFETCH(bool, erased);
 
     _runOnPage([this, erased](FirmwareUpgradeController* controller) {
-        _connectBoard(controller);
-        if (QTest::currentTestFailed()) {
-            return;
-        }
+        QVERIFY_NO_FAILURE(_connectBoard(controller));
         QVERIFY(clickButton(kPrimary));
         _prepareFirmware(controller);
         QVERIFY(clickButton(kPrimary));
@@ -249,10 +240,7 @@ void FirmwareUpgradeUITest::_failureSaysWhatToDo()
 void FirmwareUpgradeUITest::_developmentBuildNeedsConfirmation()
 {
     _runOnPage([this](FirmwareUpgradeController* controller) {
-        _connectBoard(controller);
-        if (QTest::currentTestFailed()) {
-            return;
-        }
+        QVERIFY_NO_FAILURE(_connectBoard(controller));
         QVERIFY(clickButtonScrolled(kDevelopmentRelease, kFirmwareFlickable));
         QVERIFY(clickButton(kPrimary));
         QVERIFY(controller->firmwareSource().contains(QStringLiteral("/master/")));
@@ -293,10 +281,7 @@ void FirmwareUpgradeUITest::_sharedBoardIdNeedsChoice()
                 .url = QStringLiteral("http://127.0.0.1/") + platform,
             });
         }
-        _connectBoard(controller);
-        if (QTest::currentTestFailed()) {
-            return;
-        }
+        QVERIFY_NO_FAILURE(_connectBoard(controller));
 
         QVERIFY(verifyEnabled(kPrimary, false, QStringLiteral("board not chosen")));
         QQuickItem* const combo = findVisibleItemScrolled(QStringLiteral("firmware_boardCombo"), kFirmwareFlickable);
@@ -328,10 +313,7 @@ void FirmwareUpgradeUITest::_releaseNotesFollowVersion()
         catalog->_px4StableVersion = QStringLiteral("v1.18.0");
         catalog->_px4BetaVersion = QStringLiteral("v1.19.0-beta1");
         catalog->_px4Notes.insert(QStringLiteral("v1.18.0"), QStringLiteral("## Stable notes"));
-        _connectBoard(controller);
-        if (QTest::currentTestFailed()) {
-            return;
-        }
+        QVERIFY_NO_FAILURE(_connectBoard(controller));
         QVERIFY(findVisibleItemScrolled(panel, kFirmwareFlickable));
         QQuickItem* const notes = findVisibleItem(_rootItem, text);
         QVERIFY(notes);
@@ -377,10 +359,7 @@ void FirmwareUpgradeUITest::_rejectedFileCanBeReplaced()
     file.close();
 
     _runOnPage([this, &file](FirmwareUpgradeController* controller) {
-        _connectBoard(controller);
-        if (QTest::currentTestFailed()) {
-            return;
-        }
+        QVERIFY_NO_FAILURE(_connectBoard(controller));
         controller->prepareFirmware(file.fileName());
         QVERIFY(_verifyTitle(QStringLiteral("firmware_reviewCallout"), QStringLiteral("This firmware cannot be installed")));
         QVERIFY(verifyText(kPrimary, QStringLiteral("Choose other firmware"), QStringLiteral("wrong board")));
@@ -395,10 +374,7 @@ void FirmwareUpgradeUITest::_updateBlocksNavigation()
     _runOnPage([this](FirmwareUpgradeController* controller) {
         const QString parameters = QStringLiteral("vehicleConfig_parametersButton");
         const QPointer<FirmwareUpgradeController> page = controller;
-        _connectBoard(controller);
-        if (QTest::currentTestFailed()) {
-            return;
-        }
+        QVERIFY_NO_FAILURE(_connectBoard(controller));
 
         // The board would stay in its bootloader
         QVERIFY(clickSidebarButton(parameters));
@@ -414,10 +390,7 @@ void FirmwareUpgradeUITest::_updateBlocksNavigation()
 void FirmwareUpgradeUITest::_messageClosesDuringUpdate()
 {
     _runOnPage([this](FirmwareUpgradeController* controller) {
-        _connectBoard(controller);
-        if (QTest::currentTestFailed()) {
-            return;
-        }
+        QVERIFY_NO_FAILURE(_connectBoard(controller));
 
         // It covers the Cancel button, so the user would be stuck
         const QString title = QStringLiteral("Test message");
@@ -435,10 +408,7 @@ void FirmwareUpgradeUITest::_closingAppDuringUpdateAsks()
     _runOnPage([this](FirmwareUpgradeController* controller) {
         const QString title = QStringLiteral("Operation In Progress");
         const QString nextTitle = QStringLiteral("Active Vehicle Connections");
-        _connectBoard(controller);
-        if (QTest::currentTestFailed()) {
-            return;
-        }
+        QVERIFY_NO_FAILURE(_connectBoard(controller));
 
         QVERIFY(!_window->close());
         QVERIFY(waitForDialog(title));
@@ -475,10 +445,7 @@ void FirmwareUpgradeUITest::_cancelRestoresAutoDisconnect()
     _runOnPage([this](FirmwareUpgradeController* controller) {
         const VehicleLinkManager* const linkManager = MultiVehicleManager::instance()->activeVehicle()->vehicleLinkManager();
         QVERIFY(!linkManager->property("autoDisconnect").toBool());
-        _connectBoard(controller);
-        if (QTest::currentTestFailed()) {
-            return;
-        }
+        QVERIFY_NO_FAILURE(_connectBoard(controller));
         QVERIFY(linkManager->property("autoDisconnect").toBool());
 
         QVERIFY(clickButton(kCancelUpgrade));
@@ -489,10 +456,7 @@ void FirmwareUpgradeUITest::_cancelRestoresAutoDisconnect()
 void FirmwareUpgradeUITest::_failedUpdateFindsNewPort()
 {
     _runOnPage([this](FirmwareUpgradeController* controller) {
-        _connectBoard(controller);
-        if (QTest::currentTestFailed()) {
-            return;
-        }
+        QVERIFY_NO_FAILURE(_connectBoard(controller));
         QVERIFY(clickButton(kPrimary));
         _prepareFirmware(controller);
         QVERIFY(clickButton(kPrimary));
@@ -511,19 +475,13 @@ void FirmwareUpgradeUITest::_failedUpdateFindsNewPort()
 void FirmwareUpgradeUITest::_cancelResetsChoice()
 {
     _runOnPage([this](FirmwareUpgradeController* controller) {
-        _connectBoard(controller);
-        if (QTest::currentTestFailed()) {
-            return;
-        }
+        QVERIFY_NO_FAILURE(_connectBoard(controller));
         QVERIFY(clickButtonScrolled(kDevelopmentRelease, kFirmwareFlickable));
         QVERIFY(clickButton(kCancelUpgrade));
         QVERIFY(!controller->flashActive());
         QVERIFY(!controller->boardConnected());
 
-        _connectBoard(controller);
-        if (QTest::currentTestFailed()) {
-            return;
-        }
+        QVERIFY_NO_FAILURE(_connectBoard(controller));
         QVERIFY(verifyProperty(kStableRelease, "selected", true, QStringLiteral("after Cancel")));
     });
 }
@@ -579,10 +537,7 @@ void FirmwareUpgradeUITest::_otherFileVersionIsShown()
     _runOnPage([this, &file](FirmwareUpgradeController* controller) {
         controller->_catalog->_px4StableVersion = QStringLiteral("v1.18.0");
         controller->_catalog->_px4BetaVersion = QStringLiteral("v1.18.0-rc3");
-        _connectBoard(controller);
-        if (QTest::currentTestFailed()) {
-            return;
-        }
+        QVERIFY_NO_FAILURE(_connectBoard(controller));
         // The server has put the release into its beta folder, whose version is part of the name of the beta
         for (const auto& [release, title] : {std::pair{QStringLiteral("firmware_release_1"), QStringLiteral("Installing PX4 v1.18.0-rc3 (file is v1.18.0)")},
                                              std::pair{kStableRelease, QStringLiteral("Installing PX4 v1.18.0")}}) {
@@ -595,10 +550,7 @@ void FirmwareUpgradeUITest::_otherFileVersionIsShown()
             QVERIFY(_verifyTitle(QStringLiteral("firmware_installCallout"), title));
             controller->_error(QStringLiteral("stop"));
             QVERIFY(clickButton(kPrimary));
-            _connectBoard(controller);
-            if (QTest::currentTestFailed()) {
-                return;
-            }
+            QVERIFY_NO_FAILURE(_connectBoard(controller));
         }
     });
 }

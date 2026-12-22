@@ -61,10 +61,7 @@ void OfflineMapEditorUITest::_addNewSetOpensAtSharedViewWithoutSavingIt()
     });
     QGroundControlQmlGlobal::setFlightMapViewForTest(savedCenter, kSavedZoom);
 
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
     QVERIFY(openSettingsPage(QStringLiteral("Maps")));
     QQuickItem* const editor = openAddNewSet();
     QVERIFY(editor);
@@ -93,10 +90,7 @@ void OfflineMapEditorUITest::_addNewSetOpensAtSharedViewWithoutSavingIt()
 
 void OfflineMapEditorUITest::_addNewSetTileCountFollowsControls()
 {
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
     QVERIFY(openSettingsPage(QStringLiteral("Maps")));
     QQuickItem* const editor = openAddNewSet();
     QVERIFY(editor);
@@ -133,10 +127,7 @@ void OfflineMapEditorUITest::_addNewSetTooManyTilesBlocksDownload()
 {
     SettingsManager::instance()->offlineMapsSettings()->maxTilesForDownload()->setRawValue(1);
 
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
     QVERIFY(openSettingsPage(QStringLiteral("Maps")));
     QQuickItem* const tooManyEditor = openAddNewSet();
     QVERIFY(tooManyEditor);
@@ -159,10 +150,7 @@ void OfflineMapEditorUITest::_addNewSetDuplicateNameRejected()
     spec.name = uniqueSetName(QStringLiteral("UITest Dupe"));
     QVERIFY(seedTileSet(spec));
 
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
     QVERIFY(openSettingsPage(QStringLiteral("Maps")));
     QQuickItem* const dupeEditor = openAddNewSet();
     QVERIFY(dupeEditor);
@@ -186,10 +174,7 @@ void OfflineMapEditorUITest::_addNewSetDuplicateNameRejected()
 
 void OfflineMapEditorUITest::_addNewSetDownloadCreatesCompleteSet()
 {
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
     QVERIFY(openSettingsPage(QStringLiteral("Maps")));
     QQuickItem* const editor = openAddNewSet();
     QVERIFY(editor);
@@ -234,10 +219,7 @@ void OfflineMapEditorUITest::_addNewSetDownloadCreatesCompleteSet()
 
 void OfflineMapEditorUITest::_editorMapNorthLockedPanZoomOnly()
 {
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
     QVERIFY(openSettingsPage(QStringLiteral("Maps")));
     QQuickItem* const editor = openAddNewSet();
     QVERIFY(editor);
@@ -272,10 +254,7 @@ void OfflineMapEditorUITest::_editorMapNorthLockedPanZoomOnly()
 
 void OfflineMapEditorUITest::_editorMapScaleBecomesValid()
 {
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
     QVERIFY(openSettingsPage(QStringLiteral("Maps")));
     QVERIFY(openAddNewSet());
 
@@ -294,10 +273,7 @@ void OfflineMapEditorUITest::_editorMapScaleBecomesValid()
 
 void OfflineMapEditorUITest::_zoomPreviewsTrackMainMapAndHide()
 {
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
     QVERIFY(openSettingsPage(QStringLiteral("Maps")));
     QQuickItem* const editor = openAddNewSet();
     QVERIFY(editor);
@@ -351,10 +327,7 @@ void OfflineMapEditorUITest::_zoomPreviewsTrackMainMapAndHide()
 
 void OfflineMapEditorUITest::_mapBlocksPointerEventsFromItemsBehind()
 {
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
     QVERIFY(openSettingsPage(QStringLiteral("Maps")));
     QQuickItem* const editor = openAddNewSet();
     QVERIFY(editor);

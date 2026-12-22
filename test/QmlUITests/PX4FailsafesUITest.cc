@@ -15,10 +15,7 @@ UT_REGISTER_TEST(PX4FailsafesUITest, TestLabel::Integration)
 
 void PX4FailsafesUITest::_navigateToFailsafes()
 {
-    navigateToConfigureView();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(navigateToConfigureView());
     (void) clickSidebarButton(QStringLiteral("vehicleConfig_comp_Failsafes"));
 }
 
@@ -43,25 +40,16 @@ void PX4FailsafesUITest::_testRebootChip()
                         QVERIFY(detection->vehicleRebootRequired());
                         const QVariant initialValue = detection->rawValue();
 
-                        _navigateToFailsafes();
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(_navigateToFailsafes());
 
                         QQuickItem* const chip = findVisibleItem(_rootItem, QStringLiteral("failsafes_rebootChip_FD_ACT_EN"), 3000);
                         QVERIFY(chip);
                         QCOMPARE(chip->property("text").toString(), QStringLiteral("Applies after reboot"));
 
-                        _setFactAndWait(detection, initialValue.toInt() ? 0 : 1);
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(_setFactAndWait(detection, initialValue.toInt() ? 0 : 1));
                         QTRY_COMPARE(chip->property("text").toString(), QStringLiteral("Reboot required"));
 
-                        _setFactAndWait(detection, initialValue);
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(_setFactAndWait(detection, initialValue));
                         QTRY_COMPARE(chip->property("text").toString(), QStringLiteral("Applies after reboot"));
                     });
 }
@@ -78,10 +66,7 @@ void PX4FailsafesUITest::_testBitmaskSlider()
                         QVERIFY_TRUE_WAIT(!vehicle->parameterManager()->pendingWrites(), TestTimeout::mediumMs());
                         QCOMPARE(exceptions->rawValue().toInt() & bit, 0);
 
-                        _navigateToFailsafes();
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(_navigateToFailsafes());
 
                         const QString sliderName = QStringLiteral("failsafes_bit_COM_RCL_EXCEPT_0");
                         QQuickItem* const slider = findVisibleItemScrolled(sliderName, QStringLiteral("setupPage_flickable"));
@@ -106,10 +91,7 @@ void PX4FailsafesUITest::_activeFilterHidesInactiveFailsafes()
 {
     runWithMockLink([] { return MockLink::startPX4MockLink(); },
                     [&](QPointer<MockLink> /*mockLink*/, Vehicle* vehicle) {
-                        _navigateToFailsafes();
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(_navigateToFailsafes());
 
                         QQuickItem* const filterBar = findVisibleItem(_rootItem, QStringLiteral("failsafes_filter"), 3000);
                         QVERIFY(filterBar);
@@ -128,10 +110,7 @@ void PX4FailsafesUITest::_activeFilterHidesInactiveFailsafes()
                             Fact* const fact = vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, name);
                             QVERIFY2(fact, qPrintable(name));
                             if (fact->rawValue().toInt() != value) {
-                                _setFactAndWait(fact, value);
-                                if (QTest::currentTestFailed()) {
-                                    return;
-                                }
+                                QVERIFY_NO_FAILURE(_setFactAndWait(fact, value));
                             }
                         }
 

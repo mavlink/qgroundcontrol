@@ -346,10 +346,7 @@ void OnboardLogDownloadTest::_armedEraseCompletionSkipsRefreshTest()
 
 void OnboardLogFtpDownloadTest::_ftpListAndDownloadTest()
 {
-    _connectMockLink(MAV_AUTOPILOT_PX4, MockConfiguration::FailNone, MockConfiguration::OptionFtpCapability);
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_connectMockLink(MAV_AUTOPILOT_PX4, MockConfiguration::FailNone, MockConfiguration::OptionFtpCapability));
 
     QVERIFY(_vehicle->capabilitiesKnown());
     QVERIFY(_vehicle->capabilityBits() & MAV_PROTOCOL_CAPABILITY_FTP);
@@ -422,10 +419,7 @@ void OnboardLogFtpDownloadTest::_ftpListSubdirTest()
     QFETCH(bool, dirEntriesWithTime);
     QFETCH(bool, dotEntries);
 
-    _connectMockLink(MAV_AUTOPILOT_PX4, MockConfiguration::FailNone, MockConfiguration::OptionFtpCapability);
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_connectMockLink(MAV_AUTOPILOT_PX4, MockConfiguration::FailNone, MockConfiguration::OptionFtpCapability));
 
     MockLinkFTP* const mockLinkFTP = _mockLink->mockLinkFTP();
     mockLinkFTP->setLogFiles({
@@ -460,10 +454,7 @@ void OnboardLogFtpDownloadTest::_ftpListSubdirTest()
 
 void OnboardLogFtpDownloadTest::_ftpListNoTimeFallbackTest()
 {
-    _connectMockLink(MAV_AUTOPILOT_PX4, MockConfiguration::FailNone, MockConfiguration::OptionFtpCapability);
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_connectMockLink(MAV_AUTOPILOT_PX4, MockConfiguration::FailNone, MockConfiguration::OptionFtpCapability));
 
     // Simulate firmware (PX4 <= 1.17) which doesn't implement kCmdListDirectoryWithTime:
     // the FTP listing has no modification times so the controller must fall back to the
@@ -523,10 +514,7 @@ void OnboardLogFtpDownloadTest::_ftpListNoTimeFallbackTest()
 
 void OnboardLogFtpDownloadTest::_messagesZeroByteLogTest()
 {
-    _connectMockLink(MAV_AUTOPILOT_PX4, MockConfiguration::FailNone, MockConfiguration::OptionFtpCapability);
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_connectMockLink(MAV_AUTOPILOT_PX4, MockConfiguration::FailNone, MockConfiguration::OptionFtpCapability));
 
     // A 0 byte log has nothing to request over the message transport, so it must be
     // completed immediately and not stall the rest of the queue (issue #15068).
@@ -598,10 +586,7 @@ void OnboardLogFtpDownloadTest::_messagesZeroByteLogTest()
 
 void OnboardLogFtpDownloadTest::_ftpCancelListNoFallbackTest()
 {
-    _connectMockLink(MAV_AUTOPILOT_PX4, MockConfiguration::FailNone, MockConfiguration::OptionFtpCapability);
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_connectMockLink(MAV_AUTOPILOT_PX4, MockConfiguration::FailNone, MockConfiguration::OptionFtpCapability));
 
     _mockLink->mockLinkFTP()->setLogFiles({{QStringLiteral("log_1.ulg"), 5000, 1700000000}});
     _mockLink->mockLinkFTP()->setListDirectoryWithTimeSupported(false);
@@ -636,10 +621,7 @@ void OnboardLogFtpDownloadTest::_ftpCancelListNoFallbackTest()
 
 void OnboardLogFtpDownloadTest::_ftpListFallbackTest()
 {
-    _connectMockLink(MAV_AUTOPILOT_PX4, MockConfiguration::FailNone, MockConfiguration::OptionFtpCapability);
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_connectMockLink(MAV_AUTOPILOT_PX4, MockConfiguration::FailNone, MockConfiguration::OptionFtpCapability));
 
     // Nak all FTP requests so the FTP listing fails and the controller must
     // fall back to the message-based transport.
@@ -663,10 +645,7 @@ void OnboardLogFtpDownloadTest::_ftpListFallbackTest()
 
 void OnboardLogFtpDownloadTest::_ftpMultiDownloadAndDedupTest()
 {
-    _connectMockLink(MAV_AUTOPILOT_PX4, MockConfiguration::FailNone, MockConfiguration::OptionFtpCapability);
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_connectMockLink(MAV_AUTOPILOT_PX4, MockConfiguration::FailNone, MockConfiguration::OptionFtpCapability));
 
     const QList<MockLinkFTP::LogFile> logFiles = {
         {QStringLiteral("log_1.ulg"), 4000, 1700000000},
@@ -721,10 +700,7 @@ void OnboardLogFtpDownloadTest::_ftpMultiDownloadAndDedupTest()
 
 void OnboardLogFtpDownloadTest::_ftpDownloadErrorDisablesFtpTest()
 {
-    _connectMockLink(MAV_AUTOPILOT_PX4, MockConfiguration::FailNone, MockConfiguration::OptionFtpCapability);
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_connectMockLink(MAV_AUTOPILOT_PX4, MockConfiguration::FailNone, MockConfiguration::OptionFtpCapability));
 
     _mockLink->mockLinkFTP()->setLogFiles({{QStringLiteral("log_1.ulg"), 5000, 1700000000}});
 
@@ -759,10 +735,7 @@ void OnboardLogFtpDownloadTest::_ftpDownloadErrorDisablesFtpTest()
 
 void OnboardLogFtpDownloadTest::_ftpSortOrderTest()
 {
-    _connectMockLink(MAV_AUTOPILOT_PX4, MockConfiguration::FailNone, MockConfiguration::OptionFtpCapability);
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_connectMockLink(MAV_AUTOPILOT_PX4, MockConfiguration::FailNone, MockConfiguration::OptionFtpCapability));
 
     const QDateTime olderTime = QDateTime::fromSecsSinceEpoch(1700000000, QTimeZone::UTC);
     const QDateTime newerTime = QDateTime::fromSecsSinceEpoch(1700086400, QTimeZone::UTC);
@@ -797,10 +770,7 @@ void OnboardLogFtpDownloadTest::_ftpSortOrderTest()
 
 void OnboardLogFtpDownloadTest::_ftpCancelDownloadTest()
 {
-    _connectMockLink(MAV_AUTOPILOT_PX4, MockConfiguration::FailNone, MockConfiguration::OptionFtpCapability);
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_connectMockLink(MAV_AUTOPILOT_PX4, MockConfiguration::FailNone, MockConfiguration::OptionFtpCapability));
 
     // Large enough that the download cannot complete before cancel() is called
     _mockLink->mockLinkFTP()->setLogFiles({{QStringLiteral("log_big.ulg"), 1000000, 1700000000}});
@@ -827,10 +797,7 @@ void OnboardLogFtpDownloadTest::_ftpCancelDownloadTest()
 
 void OnboardLogFtpDownloadTest::_ftpRefreshDuringDownloadTest()
 {
-    _connectMockLink(MAV_AUTOPILOT_PX4, MockConfiguration::FailNone, MockConfiguration::OptionFtpCapability);
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_connectMockLink(MAV_AUTOPILOT_PX4, MockConfiguration::FailNone, MockConfiguration::OptionFtpCapability));
 
     // Large enough that the download spans multiple FTP bursts and outlives the refresh() call
     _mockLink->mockLinkFTP()->setLogFiles({{QStringLiteral("log_big.ulg"), 1000000, 1700000000}});
@@ -874,10 +841,7 @@ void OnboardLogFtpDownloadTest::_ftpRefreshDuringDownloadTest()
 
 void OnboardLogFtpDownloadTest::_ftpEraseSelectedTest()
 {
-    _connectMockLink(MAV_AUTOPILOT_PX4, MockConfiguration::FailNone, MockConfiguration::OptionFtpCapability);
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_connectMockLink(MAV_AUTOPILOT_PX4, MockConfiguration::FailNone, MockConfiguration::OptionFtpCapability));
 
     const QList<MockLinkFTP::LogFile> logFiles = {
         {QStringLiteral("log_1.ulg"), 4000, 1700000000},
@@ -917,10 +881,7 @@ void OnboardLogFtpDownloadTest::_ftpEraseSelectedTest()
 
 void OnboardLogFtpDownloadTest::_ftpCancelEraseSelectedTest()
 {
-    _connectMockLink(MAV_AUTOPILOT_PX4, MockConfiguration::FailNone, MockConfiguration::OptionFtpCapability);
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_connectMockLink(MAV_AUTOPILOT_PX4, MockConfiguration::FailNone, MockConfiguration::OptionFtpCapability));
 
     const QList<MockLinkFTP::LogFile> logFiles = {
         {QStringLiteral("log_1.ulg"), 4000, 1700000000},

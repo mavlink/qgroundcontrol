@@ -28,10 +28,7 @@ void APMVehicleConfigUITest::_runNavigateVehicleConfig(const std::function<MockL
         // -------------------------------------------------------------------------
         // Navigate to the Configure view
         // -------------------------------------------------------------------------
-        navigateToConfigureView();
-        if (QTest::currentTestFailed()) {
-            return;
-        }
+        QVERIFY_NO_FAILURE(navigateToConfigureView());
 
         // -------------------------------------------------------------------------
         // Click Summary
@@ -76,14 +73,8 @@ void APMVehicleConfigUITest::_testArduSubMotorSlidersEnabledWhenArmed()
 {
     runWithMockLink([] { return MockLink::startAPMArduSubMockLink(); },
                     [&](QPointer<MockLink> /*mockLink*/, Vehicle* vehicle) {
-                        navigateToConfigureView();
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
-                        clickSidebarButton(QStringLiteral("vehicleConfig_comp_Motors"));
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(navigateToConfigureView());
+                        QVERIFY_NO_FAILURE(clickSidebarButton(QStringLiteral("vehicleConfig_comp_Motors")));
 
                         QQuickItem* sliders = findVisibleItem(_rootItem, QStringLiteral("apmSubMotor_sliders"), 3000);
                         QVERIFY2(sliders, "ArduSub motor sliders not found");

@@ -608,9 +608,8 @@ void MissionControllerTest::_testLandToolInsertsSingleRtl()
     appSettings->offlineEditingFirmwareClass()->setRawValue(QGCMAVLink::firmwareClass(MAV_AUTOPILOT_ARDUPILOTMEGA));
     appSettings->offlineEditingVehicleClass()->setRawValue(vehicleClass);
     Fact* const allowMultipleLandingPatterns = SettingsManager::instance()->planViewSettings()->allowMultipleLandingPatterns();
-    const QVariant savedAllowMultiple = allowMultipleLandingPatterns->rawValue();
-    const auto restoreGuard = qScopeGuard([allowMultipleLandingPatterns, savedAllowMultiple] { allowMultipleLandingPatterns->setRawValue(savedAllowMultiple); });
-    allowMultipleLandingPatterns->setRawValue(true);
+    TestFixtures::SettingsFixture saved;
+    saved.setFactValue(allowMultipleLandingPatterns, true);
 
     _masterController = std::make_unique<PlanMasterController>();
     _masterController->setFlyView(false);
@@ -2438,9 +2437,8 @@ void MissionControllerTest::_testApplyDefaultMissionAltitudeOfferedOnlyForExisti
     QVERIFY(!_missionController->applyDefaultMissionAltitudeAvailable());
 
     Fact* const defaultAltFact = SettingsManager::instance()->appSettings()->defaultMissionItemAltitude();
-    const QVariant savedDefaultAlt = defaultAltFact->rawValue();
-    const auto restoreDefaultAlt = qScopeGuard([defaultAltFact, savedDefaultAlt] { defaultAltFact->setRawValue(savedDefaultAlt); });
-    defaultAltFact->setRawValue(savedDefaultAlt.toDouble() + 10.0);
+    TestFixtures::SettingsFixture saved;
+    saved.setFactValue(defaultAltFact, defaultAltFact->rawValue().toDouble() + 10.0);
 
     if (followUp == QStringLiteral("addItem")) {
         QVERIFY(_missionController->insertSimpleMissionItem(coord.atDistanceAndAzimuth(100, 0), -1, false));
@@ -2518,8 +2516,8 @@ void MissionControllerTest::_testApplyDefaultMissionAltitudeSkipsItemsInOtherFra
     QVERIFY(altFact);
 
     Fact* const defaultAltFact = SettingsManager::instance()->appSettings()->defaultMissionItemAltitude();
-    const QVariant savedDefaultAlt = defaultAltFact->rawValue();
-    const auto restoreDefaultAlt = qScopeGuard([defaultAltFact, savedDefaultAlt] { defaultAltFact->setRawValue(savedDefaultAlt); });
+    TestFixtures::SettingsFixture saved;
+    saved.restoreOnExit(defaultAltFact);
 
     const double originalAlt = altFact->rawValue().toDouble();
     const double newDefaultAlt = originalAlt + 37.0;

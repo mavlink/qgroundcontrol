@@ -498,43 +498,28 @@ void VideoManagerVehicleTest::_testThermalCameraIsMainPictureWhileCurrent()
         QCOMPARE(tileReceiver->config().uri, visibleUri);
     };
 
-    verifyThermalOverVisible();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(verifyThermalOverVisible());
     QVERIFY_TRUE_WAIT(transmitted(), TestTimeout::mediumMs());
     QCOMPARE(started(), 1);
 
     // The thermal camera is made the current one.
     cameraManager->setCurrentCamera(cameraManager->cameras()->indexOf(thermalCamera));
     settle();
-    verifyThermalAsMainPicture();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(verifyThermalAsMainPicture());
 
     // The visible-light stream is selected in its tile: its camera is the current one again, and the thermal stream
     // is shown over it again.
     videoManager.selectSource(videoManager._sources.last());
     settle();
-    verifyThermalOverVisible();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(verifyThermalOverVisible());
 
     // The same as the camera panel changes the current camera, there and back.
     cameraManager->setCurrentCamera(cameraManager->cameras()->indexOf(thermalCamera));
     settle();
-    verifyThermalAsMainPicture();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(verifyThermalAsMainPicture());
     cameraManager->setCurrentCamera(cameraManager->cameras()->indexOf(camera));
     settle();
-    verifyThermalOverVisible();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(verifyThermalOverVisible());
     // The thermal camera lists no stream, so the stream is never its current one: it was asked to transmit it for
     // as long as a source played it, which the stream's grace period made one request.
     QVERIFY_TRUE_WAIT(!_vehicle->isMavCommandPending(MAV_COMP_ID_CAMERA2, MAV_CMD_VIDEO_START_STREAMING), TestTimeout::mediumMs());

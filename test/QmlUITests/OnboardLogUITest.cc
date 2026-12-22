@@ -46,18 +46,12 @@ void OnboardLogUITest::_messagesDownloadUITest()
 {
     runWithMockLink([] { return MockLink::startPX4MockLink(); },
                     [&](QPointer<MockLink> mockLink, Vehicle* /*vehicle*/) {
-                        _navigateToOnboardLogsPage();
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(_navigateToOnboardLogsPage());
 
                         QTemporaryDir tempDir;
                         QVERIFY(tempDir.isValid());
 
-                        _downloadFirstLogAndVerify(tempDir.path());
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(_downloadFirstLogAndVerify(tempDir.path()));
 
                         // Message-based transport names the file log_<id>_<date>
                         const QString downloadFile = QDir(tempDir.path()).filePath(QStringLiteral("log_0_UnknownDate.ulg"));
@@ -105,10 +99,7 @@ void OnboardLogUITest::_fullPageStateChecks(int logCount)
 {
     QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("onboardLogCheckbox_0"), 15000), "log entry rows never appeared");
 
-    _verifyIdleButtonStates(logCount);
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_verifyIdleButtonStates(logCount));
 
     // Select All selects every row and toggles to Deselect All
     QQuickItem* const selectAllButton = findVisibleItem(_rootItem, QStringLiteral("onboardLog_selectAllButton"));
@@ -124,10 +115,7 @@ void OnboardLogUITest::_fullPageStateChecks(int logCount)
     QTRY_COMPARE_WITH_TIMEOUT(selectAllButton->property("text").toString(), QStringLiteral("Deselect All"), 5000);
 
     // Download / Erase Selected become available once something is selected
-    _verifySelectionButtonStates(true);
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_verifySelectionButtonStates(true));
 
     QVERIFY(clickButton(QStringLiteral("onboardLog_selectAllButton")));
     for (int i = 0; i < logCount; i++) {
@@ -138,10 +126,7 @@ void OnboardLogUITest::_fullPageStateChecks(int logCount)
     QTRY_COMPARE_WITH_TIMEOUT(selectAllButton->property("text").toString(), QStringLiteral("Select All"), 5000);
 
     // ... and unavailable again with nothing selected
-    _verifySelectionButtonStates(false);
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_verifySelectionButtonStates(false));
 
     // Sort button flips the row order (dates swap between rows)
     if (logCount > 1) {
@@ -198,16 +183,10 @@ void OnboardLogUITest::_messagesFullPageUITest()
     _ftpTransport = false;
     runWithMockLink([] { return MockLink::startPX4MockLink(); },
                     [&](QPointer<MockLink> /*mockLink*/, Vehicle* /*vehicle*/) {
-                        _navigateToOnboardLogsPage();
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(_navigateToOnboardLogsPage());
 
                         // MockLink lists exactly one log via LOG_REQUEST_LIST
-                        _fullPageStateChecks(1);
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(_fullPageStateChecks(1));
 
                         _eraseAllAndVerifyEmpty();
                     });
@@ -229,15 +208,9 @@ void OnboardLogUITest::_ftpFullPageUITest()
             mockLink->mockLinkFTP()->setLogFiles(logFiles);
             mockLink->mockLinkFTP()->setBurstReadDelayMs(20);
 
-            _navigateToOnboardLogsPage();
-            if (QTest::currentTestFailed()) {
-                return;
-            }
+            QVERIFY_NO_FAILURE(_navigateToOnboardLogsPage());
 
-            _fullPageStateChecks(2);
-            if (QTest::currentTestFailed()) {
-                return;
-            }
+            QVERIFY_NO_FAILURE(_fullPageStateChecks(2));
 
             // Start a slow download and verify the button states while it runs
             QVERIFY(clickButton(QStringLiteral("onboardLogCheckbox_0")));
@@ -247,37 +220,25 @@ void OnboardLogUITest::_ftpFullPageUITest()
             QGCFileDialogController::setTestNextFileForAccept(tempDir.path());
             QVERIFY(clickButton(QStringLiteral("onboardLog_downloadButton")));
 
-            _verifyButtonEnabled(QStringLiteral("onboardLog_cancelButton"), true);
-            if (QTest::currentTestFailed()) {
-                return;
-            }
+            QVERIFY_NO_FAILURE(_verifyButtonEnabled(QStringLiteral("onboardLog_cancelButton"), true));
             _verifyButtonEnabled(QStringLiteral("onboardLog_refreshButton"), false);
             _verifyButtonEnabled(QStringLiteral("onboardLog_selectAllButton"), false);
             _verifyButtonEnabled(QStringLiteral("onboardLog_downloadButton"), false);
             _verifyButtonEnabled(QStringLiteral("onboardLog_sortButton"), false);
             _verifyButtonEnabled(QStringLiteral("onboardLog_eraseAllButton"), false);
-            _verifyButtonEnabled(QStringLiteral("onboardLog_eraseSelectedButton"), false);
-            if (QTest::currentTestFailed()) {
-                return;
-            }
+            QVERIFY_NO_FAILURE(_verifyButtonEnabled(QStringLiteral("onboardLog_eraseSelectedButton"), false));
 
             // Cancel the download mid-transfer
             QVERIFY(clickButton(QStringLiteral("onboardLog_cancelButton")));
             QQuickItem* const statusLabel = findVisibleItem(_rootItem, QStringLiteral("onboardLogStatus_0"), 2000);
             QVERIFY(statusLabel);
             QTRY_COMPARE_WITH_TIMEOUT(statusLabel->property("text").toString(), QStringLiteral("Canceled"), 10000);
-            _verifyIdleButtonStates(2);
-            if (QTest::currentTestFailed()) {
-                return;
-            }
+            QVERIFY_NO_FAILURE(_verifyIdleButtonStates(2));
 
             // Multi-log download via Select All: the second log shows Waiting
             // while the first downloads and progress text replaces its status
             QVERIFY(clickButton(QStringLiteral("onboardLog_selectAllButton")));
-            _verifyButtonEnabled(QStringLiteral("onboardLog_downloadButton"), true);
-            if (QTest::currentTestFailed()) {
-                return;
-            }
+            QVERIFY_NO_FAILURE(_verifyButtonEnabled(QStringLiteral("onboardLog_downloadButton"), true));
 
             QTemporaryDir multiDir;
             QVERIFY(multiDir.isValid());
@@ -306,10 +267,7 @@ void OnboardLogUITest::_ftpFullPageUITest()
             QVERIFY2(sawProgressStatus, qPrintable(QStringLiteral("statuses seen: ") + observedStatuses.join(QStringLiteral(", "))));
 
             QTRY_COMPARE_WITH_TIMEOUT(statusLabel1->property("text").toString(), QStringLiteral("Downloaded"), 30000);
-            _verifyIdleButtonStates(2);
-            if (QTest::currentTestFailed()) {
-                return;
-            }
+            QVERIFY_NO_FAILURE(_verifyIdleButtonStates(2));
 
             // Both files saved under their remote names with correct contents
             for (const auto& logFile : logFiles) {
@@ -326,17 +284,11 @@ void OnboardLogUITest::_ftpFullPageUITest()
             mockLink->mockLinkFTP()->setLogFiles(updatedLogFiles);
             QVERIFY(clickButton(QStringLiteral("onboardLog_refreshButton")));
             QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("onboardLogCheckbox_2"), 15000), "third log never appeared after refresh");
-            _verifyIdleButtonStates(3);
-            if (QTest::currentTestFailed()) {
-                return;
-            }
+            QVERIFY_NO_FAILURE(_verifyIdleButtonStates(3));
 
             // Selective erase with a single row selected
             QVERIFY(clickButton(QStringLiteral("onboardLogCheckbox_0")));
-            _verifySelectionButtonStates(true);
-            if (QTest::currentTestFailed()) {
-                return;
-            }
+            QVERIFY_NO_FAILURE(_verifySelectionButtonStates(true));
 
             // Rejecting the confirmation leaves all logs in place
             QVERIFY(clickButton(QStringLiteral("onboardLog_eraseSelectedButton")));
@@ -350,10 +302,7 @@ void OnboardLogUITest::_ftpFullPageUITest()
             QVERIFY(acceptDialog());
             QTRY_VERIFY_WITH_TIMEOUT(findVisibleItem(_rootItem, QStringLiteral("onboardLogCheckbox_2"), 50) == nullptr, 15000);
             QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("onboardLogCheckbox_1"), 2000), "two logs must remain after selective erase");
-            _verifyIdleButtonStates(2);
-            if (QTest::currentTestFailed()) {
-                return;
-            }
+            QVERIFY_NO_FAILURE(_verifyIdleButtonStates(2));
 
             _eraseAllAndVerifyEmpty();
         });
@@ -370,10 +319,7 @@ void OnboardLogUITest::_ftpDownloadUITest()
                         };
                         mockLink->mockLinkFTP()->setLogFiles(logFiles);
 
-                        _navigateToOnboardLogsPage();
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(_navigateToOnboardLogsPage());
 
                         // Entries without a valid timestamp sort last and must show "Date Unknown", not a blank cell
                         QQuickItem* const knownDateLabel = findVisibleItem(_rootItem, QStringLiteral("onboardLogDate_0"), 15000);
@@ -387,10 +333,7 @@ void OnboardLogUITest::_ftpDownloadUITest()
                         QTemporaryDir tempDir;
                         QVERIFY(tempDir.isValid());
 
-                        _downloadFirstLogAndVerify(tempDir.path());
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(_downloadFirstLogAndVerify(tempDir.path()));
 
                         // Entries are sorted newest-first, so row 0 is log_2.ulg. FTP downloads keep the remote name.
                         const QString downloadFile = QDir(tempDir.path()).filePath(QStringLiteral("log_2.ulg"));
@@ -411,10 +354,7 @@ void OnboardLogUITest::_armedDisablesPageUITest()
             vehicle->setArmed(true, false /* showError */);
             QTRY_VERIFY_WITH_TIMEOUT(vehicle->armed(), 10000);
 
-            _navigateToOnboardLogsPage();
-            if (QTest::currentTestFailed()) {
-                return;
-            }
+            QVERIFY_NO_FAILURE(_navigateToOnboardLogsPage());
 
             // refresh() sets requestingList synchronously on both transports, so this
             // catches a list request from page load without racing the vehicle's reply
@@ -438,17 +378,13 @@ void OnboardLogUITest::_armedDisablesPageUITest()
             QVERIFY(refreshButton);
             // The label must wrap to the button column width rather than widen the column
             QTRY_VERIFY_WITH_TIMEOUT(refreshButton->width() < armedWarning->implicitWidth(), 5000);
-            if (QTest::currentTestFailed()) {
-                return;
-            }
+            QVERIFY_NO_FAILURE();
 
             vehicle->setArmed(false, false /* showError */);
             QTRY_VERIFY_WITH_TIMEOUT(!vehicle->armed(), 10000);
             _verifyButtonEnabled(QStringLiteral("onboardLog_refreshButton"), true);
             QVERIFY(!armedWarning->isVisible());
-            if (QTest::currentTestFailed()) {
-                return;
-            }
+            QVERIFY_NO_FAILURE();
 
             QVERIFY(clickButton(QStringLiteral("onboardLog_refreshButton")));
             QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("onboardLogCheckbox_0"), 15000), "log entry row never appeared after disarm and refresh");

@@ -257,10 +257,7 @@ void CriticalVehicleMessageUITest::_testPopupAcknowledgedByClick()
 
 void CriticalVehicleMessageUITest::_testPopupStacksOnlyMessagesThatFit()
 {
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
 
     QObject* const popup = _criticalMessagePopup();
     QVERIFY(popup);
@@ -300,10 +297,7 @@ void CriticalVehicleMessageUITest::_testPopupStacksOnlyMessagesThatFit()
 
 void CriticalVehicleMessageUITest::_testTimeoutClosesWithoutAcknowledging()
 {
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
 
     QObject* const popup = _criticalMessagePopup();
     QVERIFY(popup);
@@ -327,10 +321,7 @@ void CriticalVehicleMessageUITest::_testTimeoutClosesWithoutAcknowledging()
 
 void CriticalVehicleMessageUITest::_testOverflowHeadingStaysInsidePopup()
 {
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
 
     QObject* const popup = _criticalMessagePopup();
     QVERIFY(popup);

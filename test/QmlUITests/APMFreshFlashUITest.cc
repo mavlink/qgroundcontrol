@@ -28,9 +28,7 @@ void APMFreshFlashUITest::init()
 void APMFreshFlashUITest::_verifyFramePrereq(const QString& compObjectName, bool expectPrereqShown)
 {
     QQuickItem* compBtn = clickSidebarButton(compObjectName);
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE();
     QVERIFY2(compBtn, qPrintable(QStringLiteral("Component button not found: %1").arg(compObjectName)));
 
     QQuickItem* messagePanel = findVisibleItem(_rootItem, QStringLiteral("vehicleConfig_messagePanel"), expectPrereqShown ? 3000 : 0);
@@ -69,10 +67,7 @@ void APMFreshFlashUITest::_testFreshFlashSetupState()
                     [&](QPointer<MockLink> /*mockLink*/, Vehicle* vehicle) {
                         // Dismiss the setup-incomplete message dialog before interacting with the UI
                         QVERIFY2(acceptDialog(5000), "Setup-incomplete app message dialog never shown");
-                        verifyExpectedLogMessage();
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(verifyExpectedLogMessage());
 
                         // -------------------------------------------------------------------
                         // Fresh-flash parameter state: no airframe, uncalibrated sensors/radio
@@ -110,46 +105,22 @@ void APMFreshFlashUITest::_testFreshFlashSetupState()
                         // -------------------------------------------------------------------
                         // UI: Sensors and Radio show the prerequisite message panel, Frame opens
                         // -------------------------------------------------------------------
-                        navigateToConfigureView();
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(navigateToConfigureView());
 
                         // All three sidebar buttons must show the red setup-required icon
-                        _verifySetupIndicator(QStringLiteral("vehicleConfig_comp_Frame"), /*expectSetupComplete=*/false);
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
-                        _verifySetupIndicator(QStringLiteral("vehicleConfig_comp_Sensors"), /*expectSetupComplete=*/false);
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
-                        _verifySetupIndicator(QStringLiteral("vehicleConfig_comp_Radio"), /*expectSetupComplete=*/false);
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(_verifySetupIndicator(QStringLiteral("vehicleConfig_comp_Frame"), /*expectSetupComplete=*/false));
+                        QVERIFY_NO_FAILURE(_verifySetupIndicator(QStringLiteral("vehicleConfig_comp_Sensors"), /*expectSetupComplete=*/false));
+                        QVERIFY_NO_FAILURE(_verifySetupIndicator(QStringLiteral("vehicleConfig_comp_Radio"), /*expectSetupComplete=*/false));
 
-                        _verifyFramePrereq(QStringLiteral("vehicleConfig_comp_Frame"), /*expectPrereqShown=*/false);
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
-                        _verifyFramePrereq(QStringLiteral("vehicleConfig_comp_Sensors"), /*expectPrereqShown=*/true);
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
-                        _verifyFramePrereq(QStringLiteral("vehicleConfig_comp_Radio"), /*expectPrereqShown=*/true);
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(_verifyFramePrereq(QStringLiteral("vehicleConfig_comp_Frame"), /*expectPrereqShown=*/false));
+                        QVERIFY_NO_FAILURE(_verifyFramePrereq(QStringLiteral("vehicleConfig_comp_Sensors"), /*expectPrereqShown=*/true));
+                        QVERIFY_NO_FAILURE(_verifyFramePrereq(QStringLiteral("vehicleConfig_comp_Radio"), /*expectPrereqShown=*/true));
 
                         // -------------------------------------------------------------------
                         // Select the Quad frame class from the Frame page. Clicking the box
                         // writes FRAME_TYPE (default X) then FRAME_CLASS, completing Frame setup.
                         // -------------------------------------------------------------------
-                        clickSidebarButton(QStringLiteral("vehicleConfig_comp_Frame"));
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(clickSidebarButton(QStringLiteral("vehicleConfig_comp_Frame")));
 
                         QQuickItem* quadBox = findVisibleItem(_rootItem, QStringLiteral("apmAirframeBox_Quad"), 3000);
                         QVERIFY2(quadBox, "Quad airframe box not found on Frame page");
@@ -173,29 +144,17 @@ void APMFreshFlashUITest::_testFreshFlashSetupState()
                         // Dismiss the reboot-required notice before interacting with the UI again
                         QVERIFY2(QTest::qWaitFor([&] { return frameClassAckSpy.count() >= 1; }, 5000), "FRAME_CLASS write never acked by the vehicle");
                         QVERIFY2(acceptDialog(5000), "Reboot-required notice never shown");
-                        verifyExpectedLogMessage();
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(verifyExpectedLogMessage());
                         QVERIFY(vehicle->rebootRequired());
 
                         // The red setup-required indicator on the Frame sidebar button must turn
                         // green (setupComplete) once a frame class is selected
                         QVERIFY2(QTest::qWaitFor([&] { return frameComp->setupComplete(); }, 5000), "Frame setupComplete still false after selecting Quad frame");
-                        _verifySetupIndicator(QStringLiteral("vehicleConfig_comp_Frame"), /*expectSetupComplete=*/true);
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(_verifySetupIndicator(QStringLiteral("vehicleConfig_comp_Frame"), /*expectSetupComplete=*/true));
 
                         // Sensors and Radio remain uncalibrated, so their icons must stay red
-                        _verifySetupIndicator(QStringLiteral("vehicleConfig_comp_Sensors"), /*expectSetupComplete=*/false);
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
-                        _verifySetupIndicator(QStringLiteral("vehicleConfig_comp_Radio"), /*expectSetupComplete=*/false);
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(_verifySetupIndicator(QStringLiteral("vehicleConfig_comp_Sensors"), /*expectSetupComplete=*/false));
+                        QVERIFY_NO_FAILURE(_verifySetupIndicator(QStringLiteral("vehicleConfig_comp_Radio"), /*expectSetupComplete=*/false));
 
                         // -------------------------------------------------------------------
                         // Frame setup complete: Sensors and Radio prerequisites must clear
@@ -203,47 +162,23 @@ void APMFreshFlashUITest::_testFreshFlashSetupState()
                         QVERIFY2(autopilot->prerequisiteSetup(sensorsComp).isEmpty(), "Sensors still has a prerequisite after frame selection");
                         QVERIFY2(autopilot->prerequisiteSetup(radioComp).isEmpty(), "Radio still has a prerequisite after frame selection");
 
-                        _verifyFramePrereq(QStringLiteral("vehicleConfig_comp_Sensors"), /*expectPrereqShown=*/false);
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
-                        _verifyFramePrereq(QStringLiteral("vehicleConfig_comp_Radio"), /*expectPrereqShown=*/false);
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(_verifyFramePrereq(QStringLiteral("vehicleConfig_comp_Sensors"), /*expectPrereqShown=*/false));
+                        QVERIFY_NO_FAILURE(_verifyFramePrereq(QStringLiteral("vehicleConfig_comp_Radio"), /*expectPrereqShown=*/false));
 
                         // -------------------------------------------------------------------
                         // Run accel + compass calibration from the Sensors page: the Sensors
                         // sidebar indicator must turn green while Radio stays red
                         // -------------------------------------------------------------------
-                        navigateToAPMSensorsPage();
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(navigateToAPMSensorsPage());
 
-                        runAPMFullAccelCal();
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
-                        waitForParamRefreshQuiet(vehicle);
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(runAPMFullAccelCal());
+                        QVERIFY_NO_FAILURE(waitForParamRefreshQuiet(vehicle));
 
-                        runAPMCompassCal();
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
-                        waitForParamRefreshQuiet(vehicle);
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(runAPMCompassCal());
+                        QVERIFY_NO_FAILURE(waitForParamRefreshQuiet(vehicle));
 
                         QVERIFY2(QTest::qWaitFor([&] { return sensorsComp->setupComplete(); }, 5000), "Sensors setupComplete still false after accel + compass calibration");
-                        _verifySetupIndicator(QStringLiteral("vehicleConfig_comp_Sensors"), /*expectSetupComplete=*/true);
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(_verifySetupIndicator(QStringLiteral("vehicleConfig_comp_Sensors"), /*expectSetupComplete=*/true));
 
                         // Radio is still uncalibrated: its indicator must remain red
                         QVERIFY2(!radioComp->setupComplete(), "Radio setupComplete despite no radio calibration");

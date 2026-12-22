@@ -161,35 +161,3 @@ Vehicle* CommsTest::waitForVehicleConnect(int timeoutMs)
 
     return nullptr;
 }
-
-bool CommsTest::waitForAllVehiclesDisconnect(int timeoutMs)
-{
-    if (timeoutMs <= 0) {
-        timeoutMs = TestTimeout::longMs();
-    }
-
-    if ((MultiVehicleManager::instance()->vehicles()->count() == 0) && (MultiVehicleManager::instance()->activeVehicle() == nullptr)) {
-        return true;
-    }
-
-    QSignalSpy spy(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged);
-    QElapsedTimer waitTimer;
-    waitTimer.start();
-
-    while (waitTimer.elapsed() < timeoutMs) {
-        if ((MultiVehicleManager::instance()->vehicles()->count() == 0) && (MultiVehicleManager::instance()->activeVehicle() == nullptr)) {
-            return true;
-        }
-
-        const int remaining = timeoutMs - static_cast<int>(waitTimer.elapsed());
-        if (remaining <= 0) {
-            break;
-        }
-
-        if (!UnitTest::waitForSignal(spy, remaining, QStringLiteral("activeVehicleChanged"))) {
-            break;
-        }
-    }
-
-    return (MultiVehicleManager::instance()->vehicles()->count() == 0) && (MultiVehicleManager::instance()->activeVehicle() == nullptr);
-}

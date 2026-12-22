@@ -111,10 +111,7 @@ void AppCloseWarningUITest::_testCloseWarningMatrix()
     // Incidental one-time startup message when the map cache DB is upgraded.
     ignoreLogMessage("API.QGCApplication.AppMessage", QtDebugMsg, QRegularExpression(QStringLiteral("Offline Map Cache database has been upgraded")));
 
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
 
     QPointer<MockLink> mockLink;
     Vehicle* vehicle = nullptr;
@@ -324,10 +321,7 @@ void AppCloseWarningUITest::_testCloseNeedsConfirmation()
     // Incidental one-time startup message when the map cache DB is upgraded.
     ignoreLogMessage("API.QGCApplication.AppMessage", QtDebugMsg, QRegularExpression(QStringLiteral("Offline Map Cache database has been upgraded")));
 
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
 
     QPointer<MockLink> mockLink;
     const auto guard = qScopeGuard([&] {

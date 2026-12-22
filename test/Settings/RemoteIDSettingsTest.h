@@ -1,7 +1,8 @@
 #pragma once
 
-#include <QtCore/QVariant>
+#include <optional>
 
+#include "RAIIFixtures.h"
 #include "UnitTest.h"
 
 class RemoteIDSettingsTest : public UnitTest
@@ -26,13 +27,5 @@ private slots:
     void _legacyOperatorIDMigration();
 
 private:
-    QVariant _savedOperatorIDEU;
-    QVariant _savedOperatorIDFAA;
-    QVariant _savedOperatorIDType;
-    QVariant _savedRegion;
-    QVariant _savedSendOperatorID;
-    QVariant _savedLocationType;
-    QVariant _savedBasicID;
-    QVariant _savedBasicIDType;
-    QVariant _savedBasicIDUaType;
+    std::optional<TestFixtures::SettingsFixture> _savedSettings;
 };

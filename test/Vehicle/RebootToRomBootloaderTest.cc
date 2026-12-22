@@ -18,10 +18,7 @@ void RebootToRomBootloaderTest::_connect(MAV_AUTOPILOT autopilot, MAV_RESULT rom
         QSKIP("ArduPilot support not registered in this build");
     }
 
-    _connectMockLink(autopilot);
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_connectMockLink(autopilot));
     mockLink()->setRebootToRomBootloaderResult(romBootloaderResult);
 }
 

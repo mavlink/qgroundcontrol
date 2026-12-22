@@ -65,10 +65,7 @@ void GstVideoReceiverTestBase::holdWorker(GstVideoReceiver* receiver, const std:
 
 void GstVideoReceiverTestBase::initTestCase()
 {
-    GStreamerTestBase::initTestCase();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(GStreamerTestBase::initTestCase());
 
     if (GstTest::initGStreamer().isEmpty()) {
         GSTTEST_SKIP_UNLESS_FACTORIES("appsrc", "mp4mux", "qtmux", "qtdemux");

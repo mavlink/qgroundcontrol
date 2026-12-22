@@ -18,10 +18,7 @@ void PX4SerialPortsUITest::_inUseFilterHidesUnusedPorts()
 
     runWithMockLink([] { return MockLink::startPX4MockLink(); },
                     [&](QPointer<MockLink> /*mockLink*/, Vehicle* /*vehicle*/) {
-                        navigateToConfigureView();
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(navigateToConfigureView());
                         QVERIFY(clickSidebarButton(QStringLiteral("vehicleConfig_comp_Ports")));
 
                         QQuickItem* const filterBar = findVisibleItem(_rootItem, QStringLiteral("ports_filter"), 3000);

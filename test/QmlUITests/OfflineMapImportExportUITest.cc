@@ -23,10 +23,7 @@ void OfflineMapImportExportUITest::_exportedSetRoundTripsThroughImport()
     QVERIFY(tempDir.isValid());
     const QString exportPath = tempDir.filePath(QStringLiteral("exported_sets.qgctiledb"));
 
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
     QVERIFY(openSettingsPage(QStringLiteral("Maps")));
     QGCMapEngineManager* const manager = QGCMapEngineManager::instance();
 
@@ -75,10 +72,7 @@ void OfflineMapImportExportUITest::_importErrorShowsErrorDialog()
         bogus.write("not a tile database");
     }
 
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
     QVERIFY(openSettingsPage(QStringLiteral("Maps")));
 
     QVERIFY(clickButtonScrolled(QStringLiteral("offlineMaps_importButton"), QStringLiteral("settingsPageFlickable")));
