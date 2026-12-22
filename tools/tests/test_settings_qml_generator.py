@@ -470,6 +470,11 @@ def settings_dir(tmp_path: Path) -> Path:
         ),
         _emits("no-heading", _with(ControlDef(setting=_BOOL)), absent=("heading:",)),
         _emits(
+            "description-hidden-when-it-repeats-the-label",
+            _with(ControlDef(setting=_BOOL)),
+            f'visible: text !== "" && text !== QGroundControl.settingsManager.{_BOOL}.label',
+        ),
+        _emits(
             "group-object-name",
             _with(ControlDef(setting=_STRING), heading="EU Vehicle Info"),
             'objectName: "settingsGroup_EUVehicleInfo"',
