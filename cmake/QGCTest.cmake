@@ -148,6 +148,24 @@ foreach(_target IN LISTS _qgc_check_targets)
     add_dependencies(${_target} ${CMAKE_PROJECT_NAME})
 endforeach()
 
+# Call after registering the suites. Ninja's previous AUTOMOC depfile cannot name a newly added
+# test in a subdirectory. Give it one known input that changes only when the source set changes.
+function(qgc_track_test_moc_sources target)
+    if(NOT CMAKE_GENERATOR MATCHES "^Ninja")
+        return()
+    endif()
+    get_target_property(_sources ${target} SOURCES)
+    list(SORT _sources)
+    string(SHA256 _digest "${_sources}")
+    set(_header "${CMAKE_CURRENT_BINARY_DIR}/${target}MocSources.h")
+    _qgc_write_if_changed("${_header}" "// Test source set ${_digest}\n")
+    target_sources(
+        ${target}
+        PRIVATE
+            "${_header}"
+    )
+endfunction()
+
 # ----------------------------------------------------------------------------
 # add_qgc_test()
 # ----------------------------------------------------------------------------

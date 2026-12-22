@@ -80,6 +80,7 @@ set(_qgc_gps_suites
     Qml/NTRIPSavedCastersTest
     Receiver/GPSBaseStationSettingsTest
     Receiver/GPSReceiverConnectionPolicyTest
+    Receiver/GPSReceiverDiagnosticsTest
     Receiver/GPSReceiverFactGroupTest
     Receiver/GPSReceiverTest
 )

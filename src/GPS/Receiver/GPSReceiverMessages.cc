@@ -27,31 +27,6 @@ QString fixedBaseDistance(double distanceMeters, double limit)
     return distance;
 }
 
-/// The error of a session that ended with @a error while a reconnect is pending.
-QString reconnectingMessage(GPSConnectionError error, const QString& detail)
-{
-    switch (error) {
-    case GPSConnectionError::OpenFailed:
-        return detail.isEmpty() ? GPSReceiver::tr("Failed to open the receiver. Reconnecting automatically.")
-                                : GPSReceiver::tr("Failed to open the receiver: %1. Reconnecting automatically.").arg(detail);
-    case GPSConnectionError::DetectionFailed:
-        return detail.isEmpty() ? GPSReceiver::tr("Receiver detection failed. Reconnecting automatically.")
-                                : GPSReceiver::tr("Receiver detection failed: %1. Reconnecting automatically.").arg(detail);
-    case GPSConnectionError::ConfigFailed:
-    case GPSConnectionError::ConsentRequired:
-        return detail.isEmpty() ? GPSReceiver::tr("Receiver configuration failed. Reconnecting automatically.")
-                                : GPSReceiver::tr("Receiver configuration failed: %1. Reconnecting automatically.").arg(detail);
-    case GPSConnectionError::ProtocolError:
-        return detail.isEmpty() ? GPSReceiver::tr("Receiver protocol error. Reconnecting automatically.")
-                                : GPSReceiver::tr("Receiver protocol error: %1. Reconnecting automatically.").arg(detail);
-    case GPSConnectionError::DeviceError:
-    case GPSConnectionError::None:
-        break;
-    }
-    return detail.isEmpty() ? GPSReceiver::tr("Receiver connection lost. Reconnecting automatically.")
-                            : GPSReceiver::tr("Receiver connection lost: %1. Reconnecting automatically.").arg(detail);
-}
-
 }  // namespace
 
 namespace GPSReceiverMessages {
@@ -61,46 +36,55 @@ bool rtcmPositionMismatch(const std::optional<GPSFixedBaseOffset>& offset)
     return offset && GPSProtocolMath::exceedsDistanceLimit(offset->distanceMeters, RTCM_POSITION_TOLERANCE_METERS);
 }
 
-QString sessionEnded(GPSReceiverSessionOutcome outcome, GPSConnectionError error, const QString& detail, bool portRemoved)
+Failure sessionEnded(GPSReceiverSessionOutcome outcome, GPSConnectionError error, const QString& detail, bool portRemoved)
 {
-    switch (outcome) {
-    case GPSReceiverSessionOutcome::Unplugged:
-        return GPSReceiver::tr("Receiver unplugged.");
-    case GPSReceiverSessionOutcome::AutoRetrying:
-    case GPSReceiverSessionOutcome::Retrying:
-        return reconnectingMessage(error, detail);
-    case GPSReceiverSessionOutcome::WaitingForPort:
-        return GPSReceiver::tr("Receiver unplugged. Reconnecting when it is plugged back in.");
-    case GPSReceiverSessionOutcome::None:
-        break;
+    if (portRemoved || outcome == GPSReceiverSessionOutcome::Unplugged || outcome == GPSReceiverSessionOutcome::WaitingForPort) {
+        const QString message = outcome == GPSReceiverSessionOutcome::WaitingForPort ? GPSReceiver::tr("Receiver unplugged. Reconnecting when it is plugged back in.")
+            : outcome == GPSReceiverSessionOutcome::Unplugged
+            ? GPSReceiver::tr("Receiver unplugged.")
+            : GPSReceiver::tr("Receiver unplugged. Select a device and reconnect.");
+        return {GPSReceiver::tr("Unplugged"), GPSReceiver::tr("Reconnect the receiver and check that the selected USB device returns."), message};
     }
-    if (portRemoved) {
-        return GPSReceiver::tr("Receiver unplugged. Select a device and reconnect.");
-    }
+    const bool retrying = outcome == GPSReceiverSessionOutcome::AutoRetrying || outcome == GPSReceiverSessionOutcome::Retrying;
+    const auto message = [&detail](const QString& summary, const QString& withDetail) { return detail.isEmpty() ? summary : withDetail.arg(detail); };
     switch (error) {
     case GPSConnectionError::OpenFailed:
-        return detail.isEmpty()
-            ? GPSReceiver::tr(
-                  "Failed to open the receiver. Check the device or network "
-                  "address, permissions, and other connections.")
-            : GPSReceiver::tr("Failed to open the receiver: %1.").arg(detail);
+        return {GPSReceiver::tr("Open failed"), GPSReceiver::tr("Check the address or serial port, access permissions and whether another program is using it."),
+                retrying ? message(GPSReceiver::tr("Failed to open the receiver. Reconnecting automatically."),
+                                   GPSReceiver::tr("Failed to open the receiver: %1. Reconnecting automatically."))
+                         : message(GPSReceiver::tr("Failed to open the receiver. Check the device or network address, permissions, and other connections."),
+                                   GPSReceiver::tr("Failed to open the receiver: %1."))};
     case GPSConnectionError::DetectionFailed:
-        return detail.isEmpty() ? GPSReceiver::tr("Receiver detection failed. Check the receiver type and baud rate.")
-                                : GPSReceiver::tr("Receiver detection failed: %1").arg(detail);
+        return {
+            GPSReceiver::tr("Detection failed"), GPSReceiver::tr("Check the receiver type and baud rate. Select Passive to read an existing output stream."),
+            retrying
+                ? message(GPSReceiver::tr("Receiver detection failed. Reconnecting automatically."), GPSReceiver::tr("Receiver detection failed: %1. Reconnecting automatically."))
+                : message(GPSReceiver::tr("Receiver detection failed. Check the receiver type and baud rate."), GPSReceiver::tr("Receiver detection failed: %1"))};
     case GPSConnectionError::ConfigFailed:
     case GPSConnectionError::ConsentRequired:
-        return detail.isEmpty() ? GPSReceiver::tr("Receiver configuration failed. Check the receiver type, baud rate, and base mode.")
-                                : GPSReceiver::tr("Receiver configuration failed: %1").arg(detail);
+        return {GPSReceiver::tr("Configuration failed"), GPSReceiver::tr("Check that the receiver supports the selected base mode and settings."),
+                retrying ? message(GPSReceiver::tr("Receiver configuration failed. Reconnecting automatically."),
+                                   GPSReceiver::tr("Receiver configuration failed: %1. Reconnecting automatically."))
+                         : message(GPSReceiver::tr("Receiver configuration failed. Check the receiver type, baud rate, and base mode."),
+                                   GPSReceiver::tr("Receiver configuration failed: %1"))};
     case GPSConnectionError::ProtocolError:
-        //: %1 explains the protocol error
-        return detail.isEmpty() ? GPSReceiver::tr("Receiver protocol error. Check the receiver type and reconnect.")
-                                : GPSReceiver::tr("Receiver protocol error: %1. Check the receiver type and reconnect.").arg(detail);
-    case GPSConnectionError::DeviceError:
-        //: %1 explains why the connection was lost
-        return detail.isEmpty() ? GPSReceiver::tr("Receiver connection lost. Check the device and reconnect.")
-                                : GPSReceiver::tr("Receiver connection lost: %1. Check the device and reconnect.").arg(detail);
+        return {GPSReceiver::tr("Protocol error"), GPSReceiver::tr("Check the receiver's output protocol and baud rate."),
+                retrying
+                    ? message(GPSReceiver::tr("Receiver protocol error. Reconnecting automatically."), GPSReceiver::tr("Receiver protocol error: %1. Reconnecting automatically."))
+                    : message(GPSReceiver::tr("Receiver protocol error. Check the receiver type and reconnect."),
+                              GPSReceiver::tr("Receiver protocol error: %1. Check the receiver type and reconnect."))};
     case GPSConnectionError::None:
-        break;
+        if (!retrying) {
+            return {};
+        }
+        [[fallthrough]];
+    case GPSConnectionError::DeviceError:
+        return {
+            GPSReceiver::tr("Connection lost"), GPSReceiver::tr("Check receiver power, cabling and network connectivity."),
+            retrying
+                ? message(GPSReceiver::tr("Receiver connection lost. Reconnecting automatically."), GPSReceiver::tr("Receiver connection lost: %1. Reconnecting automatically."))
+                : message(GPSReceiver::tr("Receiver connection lost. Check the device and reconnect."),
+                          GPSReceiver::tr("Receiver connection lost: %1. Check the device and reconnect."))};
     }
     return {};
 }

@@ -6,10 +6,13 @@
 #include <limits>
 #include <utility>
 
+#include <QtPositioning/QGeoCoordinate>
+
 #include "GPSCorrectionManager.h"
 #include "GPSCorrectionSelector.h"
 #include "GPSProtocolMath.h"
 #include "GPSReceiverDescriptor.h"
+#include "GPSReceiverDiagnostics.h"
 #include "MonotonicClock.h"
 #include "PositionManager.h"
 #include "QGCGeo.h"
@@ -143,6 +146,7 @@ bool GPSReceiverSession::start(const GPSReceiverWorkerFactory& factory, GPSRecei
     relay(&GPSReceiverWorker::positionUpdated, &GPSReceiverSession::positionUpdated);
     relay(&GPSReceiverWorker::surveyInStatusUpdated, &GPSReceiverSession::_onSurvey);
     relay(&GPSReceiverWorker::connectionError, &GPSReceiverSession::ended);
+    relay(&GPSReceiverWorker::transportOpened, &GPSReceiverSession::_onTransportOpened);
     relay(&GPSReceiverWorker::receiverReady, &GPSReceiverSession::_onReady);
     relay(&GPSReceiverWorker::baudProbeStarted, &GPSReceiverSession::_onBaudProbe);
     relay(&GPSReceiverWorker::receiverDetected, &GPSReceiverSession::_onDetected);
@@ -179,10 +183,16 @@ void GPSReceiverSession::retire()
     _correction.reset();
 }
 
-GPSObservation GPSReceiverSession::observation(const GPSPositionReport& report, quint64 receivedAtUs) const
+GPSObservation GPSReceiverSession::observation(const GPSPositionReport& report, quint64 receivedAtUs)
 {
     // Late NMEA metadata can complete a position, but cannot make the original fix fresh again.
     const quint64 positionUs = report.navigation.timestampUs ? report.navigation.timestampUs : receivedAtUs;
+    // A configured base position can supply the GCS position without a measured fix.
+    const auto& nav = report.navigation;
+    if (ready() && _firstFixMs < 0 && nav.fixType >= GPSFixQuality::Fix2D && nav.fixType <= GPSFixQuality::RTKFixed &&
+        MonotonicClock::fresh(positionUs, receivedAtUs, GPSPositionReport::FRESHNESS_TIMEOUT) && QGeoCoordinate(nav.latitudeDegrees, nav.longitudeDegrees).isValid()) {
+        _firstFixMs = std::max<qint64>(0, static_cast<qint64>(positionUs / 1000) - _readyMs);
+    }
     auto observation = _base.position
         ? GPSObservation::fromSurveyedPosition(_base.position->first, _base.position->second, receivedAtUs)
         : GPSObservation::fromNavigation(report.navigation, positionUs);
@@ -222,8 +232,39 @@ void GPSReceiverSession::_onBaudProbe(unsigned baud, unsigned index, unsigned co
     emit baudProgressChanged();
 }
 
+void GPSReceiverSession::_onTransportOpened()
+{
+    if (_connection.type == GPSType::automatic || (_connection.type == GPSType::passive && !_connection.config.baudRate)) {
+        _detectionStartMs = _scheduler->nowMs();
+    } else if (_connection.type != GPSType::passive) {
+        _configurationStartMs = _scheduler->nowMs();
+    }
+    emit transportOpened();
+}
+
+void GPSReceiverSession::updateTimings(GPSReceiverDiagnostics& diagnostics) const
+{
+    const qint64 now = _scheduler->nowMs();
+    const qint64 end = ready() ? _readyMs : now;
+    if (_detectionStartMs >= 0) {
+        diagnostics.detectionMs = (_configurationStartMs >= 0 ? _configurationStartMs : end) - _detectionStartMs;
+    }
+    if (_configurationStartMs >= 0) {
+        diagnostics.configurationMs = end - _configurationStartMs;
+    }
+    if (ready()) {
+        diagnostics.firstFixMs = _firstFixMs;
+        diagnostics.uptimeSeconds = (now - _readyMs) / 1000;
+        const qint64 last = _worker ? _worker->lastMessageMs() : -1;
+        if (last >= 0) {
+            diagnostics.messageAgeSeconds = std::max<qint64>(0, now - last) / 1000;
+        }
+    }
+}
+
 void GPSReceiverSession::_onReady(const QString& identity, unsigned baud)
 {
+    _readyMs = _scheduler->nowMs();
     _baudProgress.clear();
     if (std::exchange(_identity, identity) != identity) {
         qCDebug(GPSReceiverSessionLog) << "Receiver identity:" << identity;
@@ -238,6 +279,7 @@ void GPSReceiverSession::_onDetected(GPSType type)
     }
     _detectedType = type;
     if (_connection.type == GPSType::automatic) {
+        _configurationStartMs = _scheduler->nowMs();
         _baudProgress.clear();
     }
     qCDebug(GPSReceiverSessionLog) << "Detected receiver family:" << type;

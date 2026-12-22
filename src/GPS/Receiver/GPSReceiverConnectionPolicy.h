@@ -65,6 +65,10 @@ public:
 
     /// The saved receiver is being connected automatically and is not connected yet.
     bool reconnecting() const { return _keepConnected && !_receiver.hasReceiver(); }
+    bool waitingForPort() const { return _waitingForPort; }
+    /// Seconds until the next scheduled attempt, rounded up. Waiting for USB has no deadline.
+    int retrySeconds() const;
+    void retryNow();
 
     void receiverReady();
     [[nodiscard]] GPSReceiverSessionOutcome sessionEnded(bool portRemoved);

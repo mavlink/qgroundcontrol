@@ -22,7 +22,9 @@ qt_add_qml_module(
         GPSBaseEcef.qml
         GPSBasePositionPreview.qml
         GPSBaseSites.qml
+        GPSConnectionDetails.qml
         GPSConstellationPalette.qml
+        GPSDuration.js
         GPSFactComboField.qml
         GPSFactField.qml
         GPSFactSwitchField.qml

@@ -5,6 +5,8 @@
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QRegularExpression>
+#include <QtGui/QClipboard>
+#include <QtGui/QGuiApplication>
 #include <QtPositioning/QGeoCoordinate>
 #include <QtQuick/QQuickItem>
 #include <QtTest/QSignalSpy>
@@ -1279,6 +1281,184 @@ void GPSReceiverSettingsTest::_surveyDecision()
     protect();
 }
 
+void GPSReceiverSettingsTest::_connectionDetails()
+{
+    ManualScheduler scheduler;
+    ScriptedGPSReceiver main(&scheduler);
+    ScriptedGPSReceiver position(&scheduler, {.positionOnly = true});
+    auto configuration = receiverConfiguration(kPassiveManufacturer);
+    useTcp(configuration);
+    main.receiver.setConfiguration(configuration);
+    ++configuration.tcpPort;
+    position.receiver.setConfiguration(configuration);
+    main.receiver.tick();
+    position.receiver.tick();
+    QVERIFY(main.workers.current() && position.workers.current());
+    main.workers.current()->ready();
+    position.workers.current()->ready();
+
+    GPSTest::QmlEngine engine;
+    auto status = createReceiverStatus(engine, &position.receiver, 320);
+    QVERIFY2(status, qPrintable(engine.lastError()));
+    auto* show = status->findChild<QQuickItem*>(QStringLiteral("gpsShowConnectionDetails"));
+    auto* attempts = status->findChild<QQuickItem*>(QStringLiteral("gpsConnectionAttempts"));
+    auto* waiting = status->findChild<QQuickItem*>(QStringLiteral("gpsWaitingForData"));
+    auto* retry = status->findChild<QQuickItem*>(QStringLiteral("gpsRetryNow"));
+    auto* failures = status->findChild<QQuickItem*>(QStringLiteral("gpsConnectionFailures"));
+    auto* firstFix = status->findChild<QQuickItem*>(QStringLiteral("gpsFirstFix"));
+    auto* guidance = status->findChild<QQuickItem*>(QStringLiteral("gpsFailureGuidance"));
+    auto* outage = status->findChild<QQuickItem*>(QStringLiteral("gpsOutage"));
+    auto* recovery = status->findChild<QQuickItem*>(QStringLiteral("gpsRecovery"));
+    auto* clear = status->findChild<QQuickItem*>(QStringLiteral("gpsClearConnectionHistory"));
+    auto* copy = status->findChild<QQuickItem*>(QStringLiteral("gpsCopyConnectionDetails"));
+    QVERIFY(show && attempts && waiting && retry && failures && firstFix && guidance && outage && recovery && clear && copy);
+    QVERIFY(waiting->isVisible());
+    QVERIFY(!retry->isVisible());
+    QVERIFY(!attempts->isVisible());
+    QVERIFY(show->setProperty("checked", true));
+    QVERIFY(attempts->isVisible());
+    QCOMPARE(attempts->property("labelText").toString(), QStringLiteral("1"));
+    QVERIFY(!failures->isVisible());
+
+    expectLogMessage("GPS.Receiver.GPSReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("session ended")));
+    position.workers.current()->fail(GPSConnectionError::DeviceError, QStringLiteral("<link lost>"));
+    verifyExpectedLogMessage();
+    QVERIFY(!waiting->isVisible());
+    QVERIFY(retry->isVisible());
+    QVERIFY(failures->isVisible());
+    QVERIFY(failures->property("text").toString().contains(QStringLiteral("<link lost>")));
+    QVERIFY(guidance->isVisible());
+    QVERIFY(outage->isVisible());
+    QVERIFY(!recovery->isVisible());
+    QVERIFY(copy->isVisible());
+    QVERIFY(!position.receiver.connectionReport().contains(QStringLiteral("<link lost>")));
+    QVERIFY(scheduler.advanceBy(std::chrono::milliseconds(750)));
+    QVERIFY(QMetaObject::invokeMethod(retry, "click"));
+    QVERIFY(!retry->isVisible());
+    QCOMPARE(attempts->property("labelText").toString(), QStringLiteral("2"));
+    QVERIFY(failures->isVisible());
+    auto* worker = position.workers.current();
+    QVERIFY(worker);
+    worker->ready();
+    QVERIFY(!guidance->isVisible());
+    QVERIFY(!outage->isVisible());
+    QVERIFY(recovery->isVisible());
+    QCOMPARE(recovery->property("labelText").toString(), QStringLiteral("750 ms"));
+    QVERIFY(scheduler.advanceBy(std::chrono::seconds(3)));
+    worker->recordDecodedMessage(scheduler.nowMs());
+    position.receiver.tick();
+    QVERIFY(!waiting->isVisible());
+    QVERIFY(!firstFix->isVisible());
+    worker->position(fixReport(GPSFixQuality::Fix3D, 47.25, 8.5));
+    QVERIFY(firstFix->isVisible());
+    QCOMPARE(firstFix->property("labelText").toString(), QStringLiteral("3000 ms"));
+    QVERIFY(QMetaObject::invokeMethod(clear, "click"));
+    QVERIFY(!failures->isVisible());
+    QVERIFY(!recovery->isVisible());
+    QVERIFY(position.receiver.facts()->telemetryAvailable());
+    QCOMPARE(position.workers.current(), worker);
+    QVERIFY(!worker->stopped());
+    QCOMPARE(position.receiver.diagnostics().uptimeSeconds, 3);
+    QCOMPARE(position.receiver.diagnostics().connectedSeconds, 0);
+    QCOMPARE(attempts->property("labelText").toString(), QStringLiteral("1"));
+    QVERIFY(main.receiver.facts()->telemetryAvailable());
+    QCOMPARE(main.receiver.diagnostics().attempts, 1);
+    QCOMPARE(main.receiver.diagnostics().interruptions, 0);
+    QVERIFY(main.receiver.diagnostics().failures.isEmpty());
+}
+
+void GPSReceiverSettingsTest::_copyConnectionDetails()
+{
+    if (QGuiApplication::platformName() != QStringLiteral("offscreen")) {
+        QSKIP("The clipboard test requires Qt's isolated offscreen clipboard.");
+    }
+    ManualScheduler scheduler;
+    ScriptedGPSReceiver position(&scheduler, {.positionOnly = true});
+    auto& receiver = position.receiver;
+    auto configuration = receiverConfiguration(kPassiveManufacturer);
+    useTcp(configuration);
+    receiver.setConfiguration(configuration);
+    receiver.tick();
+    auto* worker = position.workers.current();
+    QVERIFY(worker);
+    worker->ready();
+    expectLogMessage("GPS.Receiver.GPSReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("session ended")));
+    worker->fail(GPSConnectionError::DeviceError, QStringLiteral("private error text"));
+    verifyExpectedLogMessage();
+    receiver.retryNow();
+    worker = position.workers.current();
+    QVERIFY(worker);
+    worker->ready(QStringLiteral("private serial number"));
+    worker->recordDecodedMessage(scheduler.nowMs());
+    worker->position(fixReport(GPSFixQuality::Fix3D, 47.123456, 8.654321));
+
+    GPSTest::QmlWindowFixture window;
+    GPSTest::QmlEngine engine;
+    auto panel = createReceiverStatus(engine, &receiver);
+    QVERIFY2(panel, qPrintable(engine.lastError()));
+    auto* root = qobject_cast<QQuickItem*>(panel.get());
+    QVERIFY(root);
+    root->setParentItem(window.contentItem());
+    auto* show = panel->findChild<QQuickItem*>(QStringLiteral("gpsShowConnectionDetails"));
+    auto* copy = panel->findChild<QQuickItem*>(QStringLiteral("gpsCopyConnectionDetails"));
+    QVERIFY(show && copy);
+    QVERIFY(show->setProperty("checked", true));
+    QVERIFY(copy->isVisible());
+    auto* clipboard = QGuiApplication::clipboard();
+    QVERIFY(clipboard);
+    clipboard->clear();
+    QVERIFY(QMetaObject::invokeMethod(copy, "click"));
+    const QString text = clipboard->text();
+    QCOMPARE(text, receiver.connectionReport());
+    QVERIFY(text.contains(QStringLiteral("Position receiver")));
+    QVERIFY(text.contains(QStringLiteral("Connection lost")));
+    QVERIFY(!text.contains(QStringLiteral("private")));
+    QVERIFY(!text.contains(configuration.tcpHost));
+    QVERIFY(!text.contains(QStringLiteral("47.123456")));
+    QVERIFY(!text.contains(QStringLiteral("8.654321")));
+
+    ++configuration.tcpPort;
+    receiver.setConfiguration(configuration);
+    receiver.disconnectReceiver();
+    QVERIFY(receiver.connectReceiver());
+    QVERIFY(show->isVisible());
+    QVERIFY(show->setProperty("checked", true));
+    QVERIFY(copy->isVisible());
+    QVERIFY(QMetaObject::invokeMethod(copy, "click"));
+    QCOMPARE(clipboard->text(), receiver.connectionReport());
+    QVERIFY(!clipboard->text().contains(QStringLiteral("Connection lost")));
+}
+
+void GPSReceiverSettingsTest::_unstableConnectionWarning()
+{
+    ManualScheduler scheduler;
+    ScriptedGPSReceiver harness(&scheduler);
+    auto& receiver = harness.receiver;
+    auto configuration = receiverConfiguration(kPassiveManufacturer);
+    useTcp(configuration);
+    receiver.setConfiguration(configuration);
+    receiver.tick();
+    GPSTest::QmlEngine engine;
+    auto panel = createReceiverStatus(engine, &receiver);
+    QVERIFY2(panel, qPrintable(engine.lastError()));
+    auto* warning = panel->findChild<QQuickItem*>(QStringLiteral("gpsUnstableConnection"));
+    QVERIFY(warning);
+    for (int attempt = 1; attempt <= 3; ++attempt) {
+        QVERIFY(harness.workers.current());
+        expectLogMessage("GPS.Receiver.GPSReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("session ended")));
+        harness.workers.current()->fail(GPSConnectionError::OpenFailed);
+        verifyExpectedLogMessage();
+        QCOMPARE(warning->isVisible(), attempt == 3);
+        receiver.retryNow();
+    }
+    harness.workers.current()->ready();
+    QVERIFY(warning->isVisible());
+    QVERIFY(scheduler.advanceBy(std::chrono::seconds(60)));
+    receiver.tick();
+    QVERIFY(!warning->isVisible());
+    QCOMPARE(receiver.diagnostics().failures.size(), 3);
+}
+
 void GPSReceiverSettingsTest::_reconnectingOffersDisconnect()
 {
     Panel panel(gpsReceiverManufacturerForType(GPSType::ublox));
@@ -1418,12 +1598,14 @@ void GPSReceiverSettingsTest::_automaticManufacturer()
     auto* text = status->findChild<QObject*>(QStringLiteral("rtkReceiverStatus"));
     auto* detected = status->findChild<QQuickItem*>(QStringLiteral("rtkDetectedReceiver"));
     QVERIFY(text && detected);
+    QCOMPARE(text->property("text").toString(), QStringLiteral("Connecting to receiver..."));
+    panel.receiver.worker()->opened();
     QCOMPARE(text->property("text").toString(), QStringLiteral("Identifying receiver..."));
     QVERIFY(!detected->isVisible());
     panel.receiver.worker()->detected(GPSType::unicore);
     QVERIFY(detected->isVisible());
     QCOMPARE(detected->property("labelText").toString(), QStringLiteral("Unicore"));
-    QCOMPARE(text->property("text").toString(), QStringLiteral("Connecting to receiver..."));
+    QCOMPARE(text->property("text").toString(), QStringLiteral("Configuring receiver..."));
     panel.receiver.worker()->ready();
     QCOMPARE(text->property("text").toString(), GPSReceiver::tr("Waiting for a valid base position before forwarding corrections."));
     panel.receiver.worker()->survey({.active = true});

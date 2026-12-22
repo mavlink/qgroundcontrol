@@ -102,6 +102,15 @@ foreach(qgc_failure_case IN LISTS _qgc_expected_failure_cases)
     )
 endforeach()
 
+if(CMAKE_GENERATOR MATCHES "^Ninja" AND NOT CMAKE_CROSSCOMPILING)
+    add_test(
+        NAME CMake.QGCTestIncrementalMoc
+        COMMAND "${CMAKE_COMMAND}" "-DQGC_MODULE_DIR=${PROJECT_SOURCE_DIR}/cmake" "-DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/IncrementalMoc" "-DQt6_DIR=${Qt6_DIR}"
+                "-DNINJA=${CMAKE_MAKE_PROGRAM}" "-DCOMPILER=${CMAKE_CXX_COMPILER}" -P "${CMAKE_CURRENT_SOURCE_DIR}/run_test_moc.cmake"
+    )
+    set_tests_properties(CMake.QGCTestIncrementalMoc PROPERTIES LABELS "CMake;Unit")
+endif()
+
 add_test(
     NAME CMake.QGCTestMultiConfig
     COMMAND "${CMAKE_COMMAND}" "-DQGC_MODULE_DIR=${PROJECT_SOURCE_DIR}/cmake" "-DFIXTURE_SOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/fixtures/MultiConfigCTest"

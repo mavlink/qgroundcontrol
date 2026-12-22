@@ -131,6 +131,25 @@ void GPSReceiverConnectionPolicy::_scheduleRetry()
     _retryDeadlineUs = _scheduler->nowUs() + static_cast<quint64>(std::chrono::microseconds(delay).count());
 }
 
+int GPSReceiverConnectionPolicy::retrySeconds() const
+{
+    if (!_retryDeadlineUs || _waitingForPort || _receiver.hasReceiver()) {
+        return -1;
+    }
+    const auto now = _scheduler->nowUs();
+    const auto remaining = std::chrono::microseconds(*_retryDeadlineUs > now ? *_retryDeadlineUs - now : 0);
+    return static_cast<int>(std::chrono::ceil<std::chrono::seconds>(remaining).count());
+}
+
+void GPSReceiverConnectionPolicy::retryNow()
+{
+    if (retrySeconds() >= 0) {
+        // Only shorten this delay. The next attempt still belongs to the policy and uses its normal checks.
+        _retryDeadlineUs = _scheduler->nowUs();
+        update();
+    }
+}
+
 void GPSReceiverConnectionPolicy::update()
 {
     if (!_configuration.autoConnect || _paused || _receiver.hasReceiver()) {

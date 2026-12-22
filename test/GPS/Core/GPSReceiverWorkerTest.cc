@@ -374,6 +374,7 @@ void GPSReceiverWorkerTest::_satelliteExpiryDoesNotRenewLiveness()
     QCOMPARE(qvariant_cast<GPSConnectionError>(errors.first().first()), GPSConnectionError::DeviceError);
     QCOMPARE(lastPositionAtUs.load(), GPSTestClock::START_US + durationUs(ExpiringSatelliteTransport::POSITION_AT));
     // The session ends one inactivity window after the last position; an expiry credited as traffic would extend it.
+    QCOMPARE(worker.lastMessageMs(), static_cast<qint64>(lastPositionAtUs.load() / 1000));
     QCOMPARE(endedAtUs.load(), lastPositionAtUs.load() + durationUs(GPSReceiverWorker::IDLE_SESSION_TIMEOUT));
 }
 
@@ -495,6 +496,7 @@ void GPSReceiverWorkerTest::_ancillaryTraffic()
     QVERIFY(finished);
     QCOMPARE(ready.size(), 1);
     QCOMPARE(satellites.size(), sendUsage ? 1 : 0);
+    QCOMPARE(worker.lastMessageMs() >= 0, sendUsage);
     QCOMPARE(errors.size(), sendUsage ? 0 : 1);
     if (startSilent || !sendUsage) {
         QCOMPARE(reports.size(), startSilent ? 2 : 1);

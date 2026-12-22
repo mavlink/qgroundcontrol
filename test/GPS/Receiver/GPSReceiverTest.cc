@@ -459,9 +459,7 @@ void GPSReceiverTest::_receiverPublishesGcsPosition()
     QVERIFY(connectOverTcp(receiver));
     auto* worker = harness.workers.current();
     QVERIFY(worker);
-    GPSPositionReport report = fixReport(GPSFixQuality::RTKFixed);
-    report.navigation.latitudeDegrees = 47.25;
-    report.navigation.longitudeDegrees = 8.5;
+    GPSPositionReport report = fixReport(GPSFixQuality::RTKFixed, 47.25, 8.5);
     report.navigation.altitudeMslMeters = 450;
     report.navigation.horizontalAccuracyMeters = 0.02f;
     worker->position(report);
@@ -483,6 +481,33 @@ void GPSReceiverTest::_receiverPublishesGcsPosition()
     QVERIFY(!receiver.acceptedPositionObservation(GPSObservation::PositionUse::Gga));
 }
 
+void GPSReceiverTest::_messageAge()
+{
+    ManualScheduler scheduler;
+    ScriptedGPSReceiver harness(&scheduler);
+    auto& receiver = harness.receiver;
+    QVERIFY(connectOverTcp(receiver, receiverConfiguration(kPassiveManufacturer)));
+    auto* worker = harness.workers.current();
+    QVERIFY(worker);
+    worker->ready();
+    QCOMPARE(receiver.diagnostics().messageAgeSeconds, -1);
+    worker->recordDecodedMessage(scheduler.nowMs());
+    QVERIFY(scheduler.advanceBy(2999ms));
+    receiver.tick();
+    QCOMPARE(receiver.diagnostics().messageAgeSeconds, 2);
+    worker->recordDecodedMessage(scheduler.nowMs());
+    receiver.tick();
+    QCOMPARE(receiver.diagnostics().messageAgeSeconds, 0);
+
+    receiver.disconnectReceiver();
+    QCOMPARE(receiver.diagnostics().messageAgeSeconds, -1);
+    QVERIFY(receiver.connectReceiver());
+    harness.workers.current()->ready();
+    worker->recordDecodedMessage(scheduler.nowMs());
+    receiver.tick();
+    QCOMPARE(receiver.diagnostics().messageAgeSeconds, -1);
+}
+
 void GPSReceiverTest::_delayedEpochKeepsPositionReceipt()
 {
     ManualScheduler scheduler;
@@ -492,9 +517,7 @@ void GPSReceiverTest::_delayedEpochKeepsPositionReceipt()
     auto* worker = harness.workers.current();
     QVERIFY(worker);
     worker->ready();
-    auto report = fixReport(GPSFixQuality::Fix3D);
-    report.navigation.latitudeDegrees = 47.25;
-    report.navigation.longitudeDegrees = 8.5;
+    auto report = fixReport(GPSFixQuality::Fix3D, 47.25, 8.5);
     report.navigation.timestampUs = scheduler.nowUs();
     QVERIFY(scheduler.advanceBy(GPSSourceHealth::FRESHNESS_TIMEOUT));
     worker->position(report);
@@ -513,9 +536,7 @@ void GPSReceiverTest::_lateSatelliteCount()
     auto* worker = harness.workers.current();
     QVERIFY(worker);
     worker->ready();
-    auto report = fixReport(GPSFixQuality::Fix3D);
-    report.navigation.latitudeDegrees = 47.25;
-    report.navigation.longitudeDegrees = 8.5;
+    auto report = fixReport(GPSFixQuality::Fix3D, 47.25, 8.5);
     report.navigation.satellitesUsed = 8;
     const auto first = scheduler.nowUs();
     report.navigation.timestampUs = first;
@@ -1662,6 +1683,10 @@ void GPSReceiverTest::_passiveSerialBaud()
     // The user's Connect claims the port through the application's serial ports.
     QVERIFY(receiver.connectReceiver());
     QTRY_VERIFY_WITH_TIMEOUT(receiver.facts()->telemetryAvailable() && state->reading.available() > 0, TestTimeout::mediumMs());
+    receiver.tick();
+    QCOMPARE(receiver.diagnostics().configurationMs, -1);
+    QCOMPARE(receiver.diagnostics().detectionMs >= 0, !baud);
+    QCOMPARE(receiver.diagnostics().messageAgeSeconds >= 0, !baud);
     if (baud) {
         QVERIFY(progress.isEmpty());
         QCOMPARE(state->baud.load(), baud);

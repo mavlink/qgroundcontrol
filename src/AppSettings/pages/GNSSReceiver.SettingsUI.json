@@ -9,7 +9,7 @@
                 "showWhenDisconnected": true
             },
             "sectionName": "GNSS Receiver Status",
-            "keywords": ["rtk", "gnss", "gps", "base station", "receiver", "status", "fix", "satellites", "constellations", "sky plot", "signal strength", "jamming", "spoofing"]
+            "keywords": ["rtk", "gnss", "gps", "base station", "receiver", "status", "connection details", "retry", "uptime", "failures", "availability", "first fix", "diagnostics", "fix", "satellites", "constellations", "sky plot", "signal strength", "jamming", "spoofing"]
         },
         {
             "component": "GPSReceiverSettings",
@@ -21,7 +21,7 @@
             "component": "GPSPositionReceiver",
             "showWhen": "QGroundControl.settingsManager.positionReceiverSettings.userVisible",
             "sectionName": "Position Receiver",
-            "keywords": ["position receiver", "second receiver", "satellites", "constellations", "sky plot", "signal strength", "gcs position", "ground station position", "nmea", "external gps", "passive", "position only", "base station", "tripod", "serial", "tcp", "udp"]
+            "keywords": ["position receiver", "second receiver", "connection details", "retry", "uptime", "failures", "availability", "first fix", "diagnostics", "satellites", "constellations", "sky plot", "signal strength", "gcs position", "ground station position", "nmea", "external gps", "passive", "position only", "base station", "tripod", "serial", "tcp", "udp"]
         },
         {
             "component": "GcsPositionStatus",

@@ -13,9 +13,17 @@
 /// The wording of GPSReceiver's errors, warnings and labels, translated in the GPSReceiver context.
 namespace GPSReceiverMessages {
 
+struct Failure
+{
+    /// Safe for the clipboard report. The message may include private transport details.
+    QString category;
+    QString guidance;
+    QString message;
+};
+
 /// The error a session leaves when it ends with @a error and the transport's or protocol's @a detail, after the
 /// connection policy chose @a outcome.
-[[nodiscard]] QString sessionEnded(GPSReceiverSessionOutcome outcome, GPSConnectionError error, const QString& detail, bool portRemoved);
+[[nodiscard]] Failure sessionEnded(GPSReceiverSessionOutcome outcome, GPSConnectionError error, const QString& detail, bool portRemoved);
 
 /// The error of an automatic connection that the @a family receiver refused for lack of flash-save consent.
 [[nodiscard]] QString consentRefused(const QString& detail, GPSType family);

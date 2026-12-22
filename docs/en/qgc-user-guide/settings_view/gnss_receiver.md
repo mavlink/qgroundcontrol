@@ -11,6 +11,33 @@ The receiver status shows the connection, the receiver's fix and satellites, and
 An identified receiver family or output protocol is shown as _Detected_.
 The **Antenna** is shown as _OK_, _Open_ or _Short_ when the receiver supervises its antenna and reports it (u-blox MON-RF or MON-HW, also from a passive receiver); an open or shorted antenna turns the GNSS indicator orange, as jamming does.
 
+### Connection details
+
+The status shows when QGC opens the connection, identifies the receiver, and configures a base.
+_Waiting for receiver data_ means the connection is ready but QGC has yet to decode a GNSS report.
+
+Select **Show connection details** in the GNSS indicator or receiver settings.
+The main receiver and the position receiver track their connections separately.
+
+- **Attempts** counts connection attempts to this receiver. **Interruptions** counts unexpected losses after the receiver was ready. Selecting **Disconnect** does not count as an interruption.
+- **Detection** and **Configuration** show how long each step takes in milliseconds. QGC hides any steps it skips.
+- **First fix** measures the time from receiver readiness to the first fresh 2D or better GNSS fix. A saved base position or an extrapolated position does not count.
+- **Uptime** starts when the receiver is ready. **Last GNSS data** shows how long ago QGC decoded a report. A recent report does not guarantee a position fix.
+- **Total connected** adds up the time the receiver was ready across attempts. **Availability** shows that time as a percentage of the time since the first attempt. Setup and outages count toward the total time. Deliberate disconnects and pauses for permission do not.
+- **Last disconnect** shows the local time of the latest unexpected loss. **Current outage** continues across failed retries. **Recovery time** shows how long it took to reach ready again.
+- **Recent failures** shows the category and attempt number for the last five failures, newest first. QGC suggests a check for the most recent failure until the receiver is ready.
+
+QGC warns of an **unstable connection** after three failures in one minute.
+The warning clears when fewer than three failures remain in the last minute.
+
+Select **Copy connection details** to copy a summary for support. It includes timing, counts, and failure categories.
+It omits coordinates, device identifiers, network addresses, and raw error messages.
+
+Select **Clear history** to reset this receiver's counters and recent failures.
+A live connection stays open and counts as the first attempt. Its uptime and first fix remain visible.
+Clearing history leaves the retry countdown unchanged.
+QGC keeps the history in memory and clears it when you change receivers or restart the app.
+
 ### Satellite signals
 
 In the GNSS indicator or the receiver settings, **Used / In view** shows how many satellites each receiver uses for its fix and how many it sees in each constellation.
@@ -93,6 +120,8 @@ The settings are:
 - **Allow flash save and restart** (Quectel): For the next connection only, lets QGroundControl save base settings to the receiver's flash and restart it.
 - **Connect automatically:** On by default. QGroundControl connects the saved receiver when it starts, reconnects it with increasing delays when the connection is lost, and reconnects a serial receiver as soon as it is plugged back in.
   With _Any RTK receiver on USB_ selected, it connects to an RTK receiver detected on USB instead.
+  The status counts down to the next attempt. Select **Retry now** to skip the current delay.
+  If a USB receiver is unplugged, QGC waits for it to return.
   QGC checks the device again before retrying. If a flight controller or radio takes the saved base port, select the correct receiver and reconnect.
   **Disconnect** pauses automatic connection until you select **Connect** again or turn the setting back on.
   When off, the receiver connects only when you select **Connect**, and a lost connection is only reported.
