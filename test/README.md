@@ -111,8 +111,7 @@ add_qgc_test_suites(MyUITest LABELS Integration Vehicle SHARDS 3)
 | Option                           | Effect                                                                                           |
 | -------------------------------- | ------------------------------------------------------------------------------------------------ |
 | `TIMEOUT <seconds>`              | Overrides the label timeout; long tests usually use `${QGC_TEST_TIMEOUT_EXTENDED}`               |
-| `SERIAL`                         | For timing-sensitive tests: runs alone in sanitizer and coverage builds, else 2 CTest processors |
-| `RESOURCE_LOCK <name>`           | Tests sharing hardware or a fixed resource (e.g. `Joystick`); excludes `SERIAL`                  |
+| `RESOURCE_LOCK <name>`           | Tests sharing hardware or a fixed resource (e.g. `Joystick`)                                     |
 | `SHARDS <n>`                     | Splits the test functions across entries `MyTest.1` .. `MyTest.n` that can run in parallel       |
 | `ENV_MODIFICATION`, `SKIP_REGEX` | CTest `ENVIRONMENT_MODIFICATION`, `SKIP_REGULAR_EXPRESSION`                                      |
 

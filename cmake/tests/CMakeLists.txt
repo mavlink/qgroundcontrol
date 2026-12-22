@@ -73,7 +73,6 @@ set(_qgc_expected_failure_cases
     "QmlCodegenConfigureMissingOutput|qml-codegen-configure-missing-output|did not produce declared output"
     "QmlCodegenBuildDependsOverlap|qml-codegen-build-depends-overlap|BUILD_DEPENDS entry is also in DEPENDS"
     "QGCTestUnknownArgument|qgc-test-unknown-argument|unknown arguments"
-    "QGCTestConflictingSerialization|qgc-test-conflicting-serialization|SERIAL and RESOURCE_LOCK are mutually exclusive"
     "QGCTestMissingTimeout|qgc-test-missing-timeout|missing values for"
     "QGCTestUnsafeName|qgc-test-unsafe-name|test name contains unsafe characters"
     "QGCTestInvalidShards|qgc-test-invalid-shards|SHARDS must be an integer greater than 1"

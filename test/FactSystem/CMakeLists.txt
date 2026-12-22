@@ -37,6 +37,5 @@ add_qgc_test(
     ParameterManagerTest
     LABELS Integration Vehicle
     TIMEOUT ${QGC_TEST_TIMEOUT_EXTENDED}
-    SERIAL
     SHARDS 3
 )
