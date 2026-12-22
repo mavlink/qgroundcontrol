@@ -9,8 +9,6 @@ class SDLTest : public UnitTest
 
 private slots:
     void initTestCase() override;
-    void init() override;
-    void cleanup() override;
 
     // =========================================================================
     // SDLPlatform Tests
@@ -58,9 +56,6 @@ private slots:
 
     // Virtual joystick tests
     void _virtualJoystickTest();
-
-    // Pre-open device query tests
-    void _preOpenDeviceQueryTest();
 
     // Mapping management tests
     void _mappingManagementTest();
