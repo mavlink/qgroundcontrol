@@ -618,6 +618,8 @@ void GstVideoReceiverPipelineTest::_testFailingHardwareDecoderGivesWayToTheNext_
     QTest::newRow("fails at its first frame") << int(GstTest::StubDecoderFailure::AtFirstFrame);
     // As VideoToolbox's hardware decoder in a VM without one: it has not taken the stream's caps when it fails.
     QTest::newRow("refuses the stream's caps") << int(GstTest::StubDecoderFailure::AtCaps);
+    // As VideoToolbox's decoder at times after it failed so: its output thread goes on waiting for frames.
+    QTest::newRow("doesn't stop unless flushed") << int(GstTest::StubDecoderFailure::AtStop);
 }
 
 void GstVideoReceiverPipelineTest::_testFailingHardwareDecoderGivesWayToTheNext()

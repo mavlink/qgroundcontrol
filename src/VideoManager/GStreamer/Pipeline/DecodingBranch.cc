@@ -379,7 +379,9 @@ void DecodingBranch::_removeDecoder()
     if (_decoder) {
         _decoderPadAdded.disconnect();
         _decoderElementAdded.disconnect();
-        GStreamer::disposeChild(_decoder.get());
+        // Flushed: vtdec, when it failed to open its session, may leave its output thread waiting for frames, for which
+        // going NULL would wait forever.
+        GStreamer::flushAndDisposeChild(_decoder.get());
         _decoder.reset();
         _pluggedDecoder.reset();
         _hardwareDecoder = false;
