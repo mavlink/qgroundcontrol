@@ -195,7 +195,7 @@ for environment-dependent noise that can't be tied to a call site.
 ### MultiSignalSpy
 
 [`MultiSignalSpy`](UnitTestFramework/MultiSignalSpy.h) watches all of an object's signals: `spy.init(obj)`, then
-`emittedOnce()`, `onlyEmittedOnce()` (no other signal fired), `notEmitted()`, `expect("sig").times(3)`,
+`emittedOnce()`, `onlyEmittedOnce()` (no other signal fired), `notEmitted()`, `count("sig")`,
 `argument<int>("sig")`, `clearAllSignals()` or `waitForSignal()`, which unlike `QSignalSpy::wait()` also accepts an
 earlier emission.
 

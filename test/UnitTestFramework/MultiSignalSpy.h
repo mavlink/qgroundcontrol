@@ -152,41 +152,6 @@ public:
     int uniqueSignalsEmitted() const;
     void printState() const;
 
-    // ------------------------------------------------------------------------
-    // Fluent API
-    // ------------------------------------------------------------------------
-
-    class Expectation
-    {
-    public:
-        Expectation(MultiSignalSpy& spy, const char* signalName)
-            : _spy(spy)
-            , _signalName(signalName)
-        {}
-
-        bool once() const { return _spy.emittedOnce(_signalName); }
-
-        bool atLeastOnce() const { return _spy.emitted(_signalName); }
-
-        bool times(int n) const { return _spy.count(_signalName) == n; }
-
-        bool never() const { return _spy.notEmitted(_signalName); }
-
-        bool onlyOnce() const { return _spy.onlyEmittedOnce(_signalName); }
-
-        bool wait(std::chrono::milliseconds timeout) const { return _spy.waitForSignal(_signalName, timeout); }
-
-        bool wait(int msec = TestTimeout::mediumMs()) const { return _spy.waitForSignal(_signalName, msec); }
-
-        void clear() { _spy.clearSignal(_signalName); }
-
-    private:
-        MultiSignalSpy& _spy;
-        const char* _signalName;
-    };
-
-    Expectation expect(const char* signalName) { return Expectation(*this, signalName); }
-
 private slots:
     void _onEmitterDestroyed();
 

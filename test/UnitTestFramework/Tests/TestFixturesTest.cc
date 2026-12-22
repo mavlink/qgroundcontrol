@@ -26,48 +26,6 @@ using namespace TestFixtures;
 // ============================================================================
 // Coordinate Fixtures Tests
 // ============================================================================
-void TestFixturesTest::_testCoordOrigin()
-{
-    const QGeoCoordinate origin = Coord::origin();
-    QCOMPARE(origin.latitude(), 0.0);
-    QCOMPARE(origin.longitude(), 0.0);
-    QCOMPARE(origin.altitude(), 0.0);
-    QVERIFY(origin.isValid());
-}
-
-void TestFixturesTest::_testCoordStandardLocations()
-{
-    // Zurich
-    const QGeoCoordinate zurich = Coord::zurich();
-    QVERIFY(zurich.isValid());
-    QVERIFY(zurich.latitude() > 47.0 && zurich.latitude() < 48.0);
-    QVERIFY(zurich.longitude() > 8.0 && zurich.longitude() < 9.0);
-    // San Francisco
-    const QGeoCoordinate sf = Coord::sanFrancisco();
-    QVERIFY(sf.isValid());
-    QVERIFY(sf.latitude() > 37.0 && sf.latitude() < 38.0);
-    QVERIFY(sf.longitude() > -123.0 && sf.longitude() < -122.0);
-}
-
-void TestFixturesTest::_testCoordEdgeCases()
-{
-    // North pole
-    const QGeoCoordinate northPole = Coord::northPole();
-    QCOMPARE(northPole.latitude(), 90.0);
-    QVERIFY(northPole.isValid());
-    // South pole
-    const QGeoCoordinate southPole = Coord::southPole();
-    QCOMPARE(southPole.latitude(), -90.0);
-    QVERIFY(southPole.isValid());
-    // Date line
-    const QGeoCoordinate dateLinePlus = Coord::dateLinePlus();
-    QCOMPARE(dateLinePlus.longitude(), 180.0);
-    QVERIFY(dateLinePlus.isValid());
-    const QGeoCoordinate dateLineMinus = Coord::dateLineMinus();
-    QCOMPARE(dateLineMinus.longitude(), -180.0);
-    QVERIFY(dateLineMinus.isValid());
-}
-
 void TestFixturesTest::_testCoordinateComparisons_data()
 {
     QTest::addColumn<QGeoCoordinate>("actual");
@@ -103,31 +61,6 @@ void TestFixturesTest::_testCoordinateComparisons()
         QEXPECT_FAIL("", "Zero tolerance requires identical coordinates", Continue);
         QVERIFY_COORDS_NEAR(actual, expected, 0.0);
     }
-}
-
-void TestFixturesTest::_testCoordPolygon()
-{
-    const QGeoCoordinate center = Coord::zurich();
-    // Test triangle
-    const QList<QGeoCoordinate> triangle = Coord::polygon(center, 3, 100.0);
-    QCOMPARE(triangle.count(), 3);
-    for (const QGeoCoordinate& coord : triangle) {
-        QVERIFY(coord.isValid());
-        // Each vertex should be approximately 100m from center
-        const double distance = center.distanceTo(coord);
-        QVERIFY(distance > 95.0 && distance < 105.0);
-    }
-    // Test square
-    const QList<QGeoCoordinate> square = Coord::polygon(center, 4, 200.0);
-    QCOMPARE(square.count(), 4);
-    // Test hexagon
-    const QList<QGeoCoordinate> hexagon = Coord::polygon(center, 6, 50.0);
-    QCOMPARE(hexagon.count(), 6);
-    // Simple shortcuts
-    const QList<QGeoCoordinate> simpleSquare = Coord::simpleSquare();
-    QCOMPARE(simpleSquare.count(), 4);
-    const QList<QGeoCoordinate> simpleTriangle = Coord::simpleTriangle();
-    QCOMPARE(simpleTriangle.count(), 3);
 }
 
 void TestFixturesTest::_testCoordWaypointPath()

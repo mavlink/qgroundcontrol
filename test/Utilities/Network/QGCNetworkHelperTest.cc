@@ -15,100 +15,24 @@
 // ============================================================================
 // HTTP Status Code Helpers Tests
 // ============================================================================
-void QGCNetworkHelperTest::_testClassifyHttpStatusInformational()
+void QGCNetworkHelperTest::_testClassifyHttpStatus()
 {
-    QCOMPARE(QGCNetworkHelper::classifyHttpStatus(100), QGCNetworkHelper::HttpStatusClass::Informational);
-    QCOMPARE(QGCNetworkHelper::classifyHttpStatus(101), QGCNetworkHelper::HttpStatusClass::Informational);
-    QCOMPARE(QGCNetworkHelper::classifyHttpStatus(199), QGCNetworkHelper::HttpStatusClass::Informational);
-}
+    using enum QGCNetworkHelper::HttpStatusClass;
+    const QMap<QGCNetworkHelper::HttpStatusClass, QList<int>> codesByClass = {
+        {Informational, {100, 101, 199}},         {Success, {200, 201, 204, 299}},          {Redirection, {300, 301, 302, 304, 399}},
+        {ClientError, {400, 401, 403, 404, 499}}, {ServerError, {500, 501, 502, 503, 599}}, {Unknown, {-1, 0, 99, 600, 1000}},
+    };
 
-void QGCNetworkHelperTest::_testClassifyHttpStatusSuccess()
-{
-    QCOMPARE(QGCNetworkHelper::classifyHttpStatus(200), QGCNetworkHelper::HttpStatusClass::Success);
-    QCOMPARE(QGCNetworkHelper::classifyHttpStatus(201), QGCNetworkHelper::HttpStatusClass::Success);
-    QCOMPARE(QGCNetworkHelper::classifyHttpStatus(204), QGCNetworkHelper::HttpStatusClass::Success);
-    QCOMPARE(QGCNetworkHelper::classifyHttpStatus(299), QGCNetworkHelper::HttpStatusClass::Success);
-}
-
-void QGCNetworkHelperTest::_testClassifyHttpStatusRedirection()
-{
-    QCOMPARE(QGCNetworkHelper::classifyHttpStatus(300), QGCNetworkHelper::HttpStatusClass::Redirection);
-    QCOMPARE(QGCNetworkHelper::classifyHttpStatus(301), QGCNetworkHelper::HttpStatusClass::Redirection);
-    QCOMPARE(QGCNetworkHelper::classifyHttpStatus(302), QGCNetworkHelper::HttpStatusClass::Redirection);
-    QCOMPARE(QGCNetworkHelper::classifyHttpStatus(304), QGCNetworkHelper::HttpStatusClass::Redirection);
-    QCOMPARE(QGCNetworkHelper::classifyHttpStatus(399), QGCNetworkHelper::HttpStatusClass::Redirection);
-}
-
-void QGCNetworkHelperTest::_testClassifyHttpStatusClientError()
-{
-    QCOMPARE(QGCNetworkHelper::classifyHttpStatus(400), QGCNetworkHelper::HttpStatusClass::ClientError);
-    QCOMPARE(QGCNetworkHelper::classifyHttpStatus(401), QGCNetworkHelper::HttpStatusClass::ClientError);
-    QCOMPARE(QGCNetworkHelper::classifyHttpStatus(403), QGCNetworkHelper::HttpStatusClass::ClientError);
-    QCOMPARE(QGCNetworkHelper::classifyHttpStatus(404), QGCNetworkHelper::HttpStatusClass::ClientError);
-    QCOMPARE(QGCNetworkHelper::classifyHttpStatus(499), QGCNetworkHelper::HttpStatusClass::ClientError);
-}
-
-void QGCNetworkHelperTest::_testClassifyHttpStatusServerError()
-{
-    QCOMPARE(QGCNetworkHelper::classifyHttpStatus(500), QGCNetworkHelper::HttpStatusClass::ServerError);
-    QCOMPARE(QGCNetworkHelper::classifyHttpStatus(501), QGCNetworkHelper::HttpStatusClass::ServerError);
-    QCOMPARE(QGCNetworkHelper::classifyHttpStatus(502), QGCNetworkHelper::HttpStatusClass::ServerError);
-    QCOMPARE(QGCNetworkHelper::classifyHttpStatus(503), QGCNetworkHelper::HttpStatusClass::ServerError);
-    QCOMPARE(QGCNetworkHelper::classifyHttpStatus(599), QGCNetworkHelper::HttpStatusClass::ServerError);
-}
-
-void QGCNetworkHelperTest::_testClassifyHttpStatusUnknown()
-{
-    QCOMPARE(QGCNetworkHelper::classifyHttpStatus(0), QGCNetworkHelper::HttpStatusClass::Unknown);
-    QCOMPARE(QGCNetworkHelper::classifyHttpStatus(-1), QGCNetworkHelper::HttpStatusClass::Unknown);
-    QCOMPARE(QGCNetworkHelper::classifyHttpStatus(99), QGCNetworkHelper::HttpStatusClass::Unknown);
-    QCOMPARE(QGCNetworkHelper::classifyHttpStatus(600), QGCNetworkHelper::HttpStatusClass::Unknown);
-    QCOMPARE(QGCNetworkHelper::classifyHttpStatus(1000), QGCNetworkHelper::HttpStatusClass::Unknown);
-}
-
-void QGCNetworkHelperTest::_testIsHttpSuccess()
-{
-    QVERIFY(QGCNetworkHelper::isHttpSuccess(200));
-    QVERIFY(QGCNetworkHelper::isHttpSuccess(201));
-    QVERIFY(QGCNetworkHelper::isHttpSuccess(204));
-    QVERIFY(QGCNetworkHelper::isHttpSuccess(299));
-    QVERIFY(!QGCNetworkHelper::isHttpSuccess(100));
-    QVERIFY(!QGCNetworkHelper::isHttpSuccess(300));
-    QVERIFY(!QGCNetworkHelper::isHttpSuccess(404));
-    QVERIFY(!QGCNetworkHelper::isHttpSuccess(500));
-}
-
-void QGCNetworkHelperTest::_testIsHttpRedirect()
-{
-    QVERIFY(QGCNetworkHelper::isHttpRedirect(300));
-    QVERIFY(QGCNetworkHelper::isHttpRedirect(301));
-    QVERIFY(QGCNetworkHelper::isHttpRedirect(302));
-    QVERIFY(QGCNetworkHelper::isHttpRedirect(304));
-    QVERIFY(QGCNetworkHelper::isHttpRedirect(399));
-    QVERIFY(!QGCNetworkHelper::isHttpRedirect(200));
-    QVERIFY(!QGCNetworkHelper::isHttpRedirect(400));
-}
-
-void QGCNetworkHelperTest::_testIsHttpClientError()
-{
-    QVERIFY(QGCNetworkHelper::isHttpClientError(400));
-    QVERIFY(QGCNetworkHelper::isHttpClientError(401));
-    QVERIFY(QGCNetworkHelper::isHttpClientError(403));
-    QVERIFY(QGCNetworkHelper::isHttpClientError(404));
-    QVERIFY(QGCNetworkHelper::isHttpClientError(499));
-    QVERIFY(!QGCNetworkHelper::isHttpClientError(200));
-    QVERIFY(!QGCNetworkHelper::isHttpClientError(500));
-}
-
-void QGCNetworkHelperTest::_testIsHttpServerError()
-{
-    QVERIFY(QGCNetworkHelper::isHttpServerError(500));
-    QVERIFY(QGCNetworkHelper::isHttpServerError(501));
-    QVERIFY(QGCNetworkHelper::isHttpServerError(502));
-    QVERIFY(QGCNetworkHelper::isHttpServerError(503));
-    QVERIFY(QGCNetworkHelper::isHttpServerError(599));
-    QVERIFY(!QGCNetworkHelper::isHttpServerError(200));
-    QVERIFY(!QGCNetworkHelper::isHttpServerError(404));
+    for (const auto& [statusClass, codes] : codesByClass.asKeyValueRange()) {
+        for (const int code : codes) {
+            const QByteArray context = QByteArray::number(code);
+            QVERIFY2(QGCNetworkHelper::classifyHttpStatus(code) == statusClass, context.constData());
+            QVERIFY2(QGCNetworkHelper::isHttpSuccess(code) == (statusClass == Success), context.constData());
+            QVERIFY2(QGCNetworkHelper::isHttpRedirect(code) == (statusClass == Redirection), context.constData());
+            QVERIFY2(QGCNetworkHelper::isHttpClientError(code) == (statusClass == ClientError), context.constData());
+            QVERIFY2(QGCNetworkHelper::isHttpServerError(code) == (statusClass == ServerError), context.constData());
+        }
+    }
 }
 
 void QGCNetworkHelperTest::_testHttpStatusText()

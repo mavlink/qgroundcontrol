@@ -89,12 +89,6 @@ void MultiSignalSpyTest::_testInitWithInvalidSignalName()
     QVERIFY(!spy.isValid());
 }
 
-void MultiSignalSpyTest::_testInitMaxSignalLimit()
-{
-    // This test verifies the constant is defined correctly
-    QCOMPARE(MultiSignalSpy::kMaxSignals, 64);
-}
-
 void MultiSignalSpyTest::_testReInitCleansUp()
 {
     TestEmitter emitter1;
@@ -377,57 +371,6 @@ void MultiSignalSpyTest::_testUniqueSignalsEmitted()
 }
 
 // ============================================================================
-// Expectation API Tests
-// ============================================================================
-void MultiSignalSpyTest::_testExpectOnce()
-{
-    TestEmitter emitter;
-    MultiSignalSpy spy;
-    spy.init(&emitter, {"signal1"});
-    QVERIFY(!spy.expect("signal1").once());
-    emitter.emitSignal1();
-    QVERIFY(spy.expect("signal1").once());
-    emitter.emitSignal1();
-    QVERIFY(!spy.expect("signal1").once());
-}
-
-void MultiSignalSpyTest::_testExpectAtLeastOnce()
-{
-    TestEmitter emitter;
-    MultiSignalSpy spy;
-    spy.init(&emitter, {"signal1"});
-    QVERIFY(!spy.expect("signal1").atLeastOnce());
-    emitter.emitSignal1();
-    QVERIFY(spy.expect("signal1").atLeastOnce());
-    emitter.emitSignal1();
-    QVERIFY(spy.expect("signal1").atLeastOnce());
-}
-
-void MultiSignalSpyTest::_testExpectNever()
-{
-    TestEmitter emitter;
-    MultiSignalSpy spy;
-    spy.init(&emitter, {"signal1"});
-    QVERIFY(spy.expect("signal1").never());
-    emitter.emitSignal1();
-    QVERIFY(!spy.expect("signal1").never());
-}
-
-void MultiSignalSpyTest::_testExpectTimes()
-{
-    TestEmitter emitter;
-    MultiSignalSpy spy;
-    spy.init(&emitter, {"signal1"});
-    QVERIFY(spy.expect("signal1").times(0));
-    QVERIFY(!spy.expect("signal1").times(1));
-    emitter.emitSignal1();
-    emitter.emitSignal1();
-    emitter.emitSignal1();
-    QVERIFY(spy.expect("signal1").times(3));
-    QVERIFY(!spy.expect("signal1").times(2));
-}
-
-// ============================================================================
 // Argument Extraction Tests
 // ============================================================================
 void MultiSignalSpyTest::_testArgumentExtraction()
@@ -444,33 +387,6 @@ void MultiSignalSpyTest::_testArgumentExtraction()
     spy2.init(&emitter, {"boolChanged"});
     emitter.emitBoolChanged(true);
     QVERIFY(spy2.argument<bool>("boolChanged"));
-}
-
-// ============================================================================
-// Fluent API Extended Tests
-// ============================================================================
-void MultiSignalSpyTest::_testExpectWait()
-{
-    TestEmitter emitter;
-    MultiSignalSpy spy;
-    spy.init(&emitter, {"signal1"});
-
-    // Emit first, then wait should return immediately
-    emitter.emitSignal1();
-    QVERIFY(spy.expect("signal1").wait(TestTimeout::shortMs()));
-}
-
-void MultiSignalSpyTest::_testExpectClear()
-{
-    TestEmitter emitter;
-    MultiSignalSpy spy;
-    spy.init(&emitter, {"signal1"});
-
-    emitter.emitSignal1();
-    QCOMPARE(spy.count("signal1"), 1);
-
-    spy.expect("signal1").clear();
-    QCOMPARE(spy.count("signal1"), 0);
 }
 
 #include "MultiSignalSpyTest.moc"

@@ -62,12 +62,7 @@ private slots:
     void _testSaveTileTypeStoredAsInteger();
     void _testCreateTileSetTypeStoredAsInteger();
     void _testCreateTileSetUnknownTypeFails();
-    void _testTablesExist();
-    void _testTilesTableColumns();
-    void _testTileSetsTableColumns();
-    void _testSetTilesTableColumns();
-    void _testTilesDownloadTableColumns();
-    void _testIndexesExist();
+    void _testSchema();
     void _testForeignKeyCascadeDelete();
 
 private:
