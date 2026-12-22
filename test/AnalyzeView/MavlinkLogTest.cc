@@ -14,6 +14,7 @@
 #endif
 
 #include "AppSettings.h"
+#include "FileFixtures.h"
 #include "LinkManager.h"
 #include "LogReplayLink.h"
 #include "MAVLinkLib.h"
@@ -45,13 +46,6 @@ void removeFiles(QDir dir, const char* filter)
     for (const QString& file : files) {
         QVERIFY(dir.remove(file));
     }
-}
-
-void createFile(const QString& filePath)
-{
-    QFile file(filePath);
-    QVERIFY(file.open(QIODevice::WriteOnly));
-    QCOMPARE(file.write("foo"), 3);
 }
 
 }  // namespace
@@ -283,7 +277,7 @@ void MavlinkLogTest::_savedNameCollision_test()
     QCOMPARE(telemetryLogNames(inProgressTelemetryLogFilter).count(), 1);
     const QString startTimeString = QFileInfo(telemetryLogNames(inProgressTelemetryLogFilter).first()).baseName();
     const QString existingLogName = startTimeString + QStringLiteral(".tlog");
-    createFile(telemetrySaveDir().filePath(existingLogName));
+    QVERIFY(TestFixtures::writeFile(telemetrySaveDir().filePath(existingLogName), "foo"));
 
     SettingsManager::instance()->mavlinkSettings()->telemetrySaveNotArmed()->setRawValue(true);
     SettingsManager::instance()->mavlinkSettings()->telemetrySave()->setRawValue(true);
@@ -297,8 +291,8 @@ void MavlinkLogTest::_savedNameCollision_test()
 void MavlinkLogTest::_removeOrphanedLogFiles_test()
 {
     const QString savedLogName = QStringLiteral("2024-03-05 10-20-30.tlog");
-    createFile(telemetrySaveDir().filePath(savedLogName));
-    createFile(telemetrySaveDir().filePath(QStringLiteral("2024-03-05 11-20-30.tlog.inprogress")));
+    QVERIFY(TestFixtures::writeFile(telemetrySaveDir().filePath(savedLogName), "foo"));
+    QVERIFY(TestFixtures::writeFile(telemetrySaveDir().filePath(QStringLiteral("2024-03-05 11-20-30.tlog.inprogress")), "foo"));
 
     MAVLinkProtocol::removeOrphanedLogFiles();
 

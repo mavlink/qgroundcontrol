@@ -21,6 +21,7 @@
 #include "CompInfoParam.h"
 #include "ComponentInformationCache.h"
 #include "ComponentInformationManager.h"
+#include "FileFixtures.h"
 #include "FTPManager.h"
 #include "FactMetaData.h"
 #include "LinkManager.h"
@@ -35,12 +36,6 @@
 #include "Vehicle.h"
 
 namespace {
-
-bool writeRequestMetaDataTestFile(const QString& fileName, const QByteArray& contents)
-{
-    QFile file(fileName);
-    return file.open(QIODevice::WriteOnly | QIODevice::Truncate) && (file.write(contents) == contents.size());
-}
 
 bool systemLocaleIsEnglish()
 {
@@ -540,7 +535,7 @@ void RequestMetaDataTypeStateMachineTest::_metadataUriNamingALocalFileIsNotRead(
     QTemporaryDir directory;
     QVERIFY(directory.isValid());
     const QString metadataFile = directory.filePath(QStringLiteral("parameter.json"));
-    QVERIFY(writeRequestMetaDataTestFile(metadataFile, R"({"version":1,"parameters":[{"name":"LOCAL_FILE_PARAM","type":"Float","shortDesc":"From a local file"}]})"));
+    QVERIFY(TestFixtures::writeFile(metadataFile, R"({"version":1,"parameters":[{"name":"LOCAL_FILE_PARAM","type":"Float","shortDesc":"From a local file"}]})"));
 
     auto* param = manager->compInfoParam(MAV_COMP_ID_AUTOPILOT1);
     QVERIFY(param);
@@ -591,7 +586,7 @@ void RequestMetaDataTypeStateMachineTest::_setUpTranslatedParameterMetadata(Test
         {QStringLiteral("version"), 1},
         {QStringLiteral("metadataTypes"), QJsonArray{parameterType}},
     };
-    QVERIFY(writeRequestMetaDataTestFile(generalFile, QJsonDocument(generalMetadata).toJson()));
+    QVERIFY(TestFixtures::writeFile(generalFile, QJsonDocument(generalMetadata).toJson()));
 
     // A type has the URI of its translation from the general metadata only
     CompInfoGeneral general(MAV_COMP_ID_AUTOPILOT1, vehicle());

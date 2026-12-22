@@ -212,8 +212,9 @@ The CTest entry `QmlQuickTests` runs the `tst_*.qml` files in the separate `QGCQ
 
 Windows x64 and the macOS Release CI leg also build standalone Qt Test executables (`Portable.*` CTest entries) from the
 same test bodies and utility libraries, without QGCApplication, vehicles or QML. Write such a suite with `PortableTest`
-and `QGC_REGISTER_PORTABLE_TEST`, add it in [`Portable/CMakeLists.txt`](Portable/CMakeLists.txt), and keep
-application-dependent fixtures out. Warnings fail standalone tests.
+and `QGC_REGISTER_PORTABLE_TEST`, and add it in [`Portable/CMakeLists.txt`](Portable/CMakeLists.txt). It can use what
+`UnitTestBase` offers (waits, `TestTimeout`, `expectLogMessage()`) and the fixtures that the CMake file lists, but nothing
+that needs the application.
 
 ```bash
 cmake -S . -B build -DQGC_BUILD_PORTABLE_TESTS=ON
