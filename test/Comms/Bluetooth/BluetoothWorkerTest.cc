@@ -40,6 +40,8 @@ void BluetoothWorkerTest::init()
             // A host with Bluetooth sockets but no adapter
             "HCIGETCONNLIST|Cannot find hci dev")));
     ignoreLogMessage("qt.bluetooth.darwin", QtWarningMsg, QRegularExpression(QStringLiteral("no valid device found|Default Bluetooth controller is OFF")));
+    ignoreLogMessage(
+        "qt.bluetooth.windows", QtWarningMsg, QRegularExpression(QStringLiteral("no adapter found|unknown adapter id|null remote device address|Cannot find Bluetooth adapter")));
     ignoreLogMessage("Comms.Bluetooth.BluetoothBleWorker", QtWarningMsg, QRegularExpression(QStringLiteral("BLE Controller error")));
     ignoreLogMessage("Comms.Bluetooth.BluetoothClassicWorker", QtWarningMsg,
                      QRegularExpression(QStringLiteral("Cannot find valid Bluetooth adapter|Socket error|No suitable classic service found|"

@@ -2,8 +2,10 @@
 
 #include <algorithm>
 #include <atomic>
+#include <filesystem>
 #include <initializer_list>
 #include <numeric>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -1202,8 +1204,10 @@ void QGCCompressionTest::_testExtractArchiveToSymlinkedOutputPath()
     const QString realOutputDir = tempDirPath() + "/symlink_real_output";
     const QString symlinkOutputDir = tempDirPath() + "/symlink_alias_output";
     QVERIFY(QDir().mkpath(realOutputDir));
-    QFile::remove(symlinkOutputDir);
-    if (!QFile::link(realOutputDir, symlinkOutputDir)) {
+    // QFile::link() makes a shortcut on Windows, not a symlink
+    std::error_code error;
+    std::filesystem::create_directory_symlink(realOutputDir.toStdWString(), symlinkOutputDir.toStdWString(), error);
+    if (error) {
         QSKIP(qPrintable(QStringLiteral("Directory symlinks are not supported in this environment")));
     }
 

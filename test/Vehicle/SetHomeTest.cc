@@ -377,6 +377,8 @@ void SetHomeTest::_gcsFixBeforeVehicle()
     fix.setAttribute(QGeoPositionInfo::HorizontalAccuracy, 1);
     if (qIsFinite(gcsAltitude)) {
         fix.setAttribute(QGeoPositionInfo::VerticalAccuracy, 1);
+        // Remote ID's once-a-second message reaches a test that takes that long
+        ignoreLogMessage("Vehicle.RemoteIDManager", QtWarningMsg, QRegularExpression("GCS altitude is not a WGS84 ellipsoid height"));
     }
     source.publish(fix);
 

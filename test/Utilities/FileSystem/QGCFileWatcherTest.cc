@@ -1,5 +1,6 @@
 #include "QGCFileWatcherTest.h"
 
+#include <QtCore/QDateTime>
 #include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
@@ -53,6 +54,8 @@ void QGCFileWatcherTest::_testWatchFileWithCallback()
     QFile file(filePath);
     QVERIFY(file.open(QIODevice::WriteOnly));
     file.write("initial content");
+    // Windows tells of a change by the modification time, in milliseconds, so the write below must not share this one's
+    QVERIFY(file.flush() && file.setFileTime(QDateTime::currentDateTime().addSecs(-10), QFileDevice::FileModificationTime));
     file.close();
     QGCFileWatcher watcher;
     watcher.setDebounceDelay(0);  // No debounce for testing
@@ -66,10 +69,10 @@ void QGCFileWatcherTest::_testWatchFileWithCallback()
     // Modify the file
     QVERIFY(TestFixtures::writeFile(filePath, QByteArrayLiteral("modified content")));
 
-    if (!UnitTest::waitForSignal(fileChangedSpy, TestTimeout::longMs(), QStringLiteral("fileChanged"))) {
+    if (!UnitTest::waitForSignal(fileChangedSpy, TestTimeout::mediumMs(), QStringLiteral("fileChanged"))) {
         QSKIP("File change notifications were not delivered in this environment");
     }
-    if (!UnitTest::waitForCondition([&callbackCalled]() { return callbackCalled; }, TestTimeout::longMs(), QStringLiteral("file watcher callback"))) {
+    if (!UnitTest::waitForCondition([&callbackCalled]() { return callbackCalled; }, TestTimeout::mediumMs(), QStringLiteral("file watcher callback"))) {
         QSKIP("File watcher callback was not delivered in this environment");
     }
     QVERIFY2(_pathsEquivalent(changedPath, filePath), qPrintable(QStringLiteral("Path mismatch: actual=%1 expected=%2").arg(changedPath, filePath)));
@@ -127,7 +130,7 @@ void QGCFileWatcherTest::_testWatchDirectoryWithCallback()
     const QString newFile = tempFilePath("newfile.txt");
     QVERIFY(TestFixtures::writeFile(newFile, QByteArrayLiteral("content")));
 
-    if (!UnitTest::waitForSignal(directoryChangedSpy, TestTimeout::longMs(), QStringLiteral("directoryChanged"))) {
+    if (!UnitTest::waitForSignal(directoryChangedSpy, TestTimeout::mediumMs(), QStringLiteral("directoryChanged"))) {
         QSKIP("Directory change notifications were not delivered in this environment");
     }
     QVERIFY2(_pathsEquivalent(changedPath, tempDirPath()), qPrintable(QStringLiteral("Path mismatch: actual=%1 expected=%2").arg(changedPath, tempDirPath())));
@@ -255,10 +258,10 @@ void QGCFileWatcherTest::_testWatchFilePersistent()
     QVERIFY(TestFixtures::writeFile(filePath, QByteArrayLiteral("recreated")));
 
     if (!UnitTest::waitForCondition(
-            [&watcher, &filePath]() { return watcher.isWatchingFile(filePath); }, TestTimeout::longMs(), QStringLiteral("persistent file watch restored"))) {
+            [&watcher, &filePath]() { return watcher.isWatchingFile(filePath); }, TestTimeout::mediumMs(), QStringLiteral("persistent file watch restored"))) {
         QSKIP("Persistent file watch was not restored in this environment");
     }
-    if (!UnitTest::waitForCondition([&callbackCount]() { return callbackCount > 0; }, TestTimeout::longMs(), QStringLiteral("persistent callback"))) {
+    if (!UnitTest::waitForCondition([&callbackCount]() { return callbackCount > 0; }, TestTimeout::mediumMs(), QStringLiteral("persistent callback"))) {
         QSKIP("Persistent callback was not delivered in this environment");
     }
     QVERIFY2(_pathsEquivalent(lastCallbackPath, filePath), qPrintable(QStringLiteral("Path mismatch: actual=%1 expected=%2").arg(lastCallbackPath, filePath)));
