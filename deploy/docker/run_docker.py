@@ -41,6 +41,7 @@ def run_image(image: str, build_type: str) -> None:
         "MOCCACHE_DISABLE",
         "MOCCACHE_MAX_SIZE",
         "MOCCACHE_STATS",
+        "QGC_CCACHE_EVICT_OLDER_THAN",
     ):
         if name in os.environ:
             command += ["--env", f"{name}={os.environ[name]}"]

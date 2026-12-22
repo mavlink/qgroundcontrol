@@ -324,6 +324,20 @@ def test_container_cache_paths_do_not_inherit_host_paths(module, monkeypatch, tm
     assert calls[0] == ["ccache", "--zero-stats"]
 
 
+@pytest.mark.parametrize("age", ["", "3d"])
+def test_container_evicts_unused_objects_only_when_ci_sets_the_age(module, monkeypatch, age):
+    script = module("deploy/docker/entrypoint.py")
+    monkeypatch.setenv("QGC_CCACHE_EVICT_OLDER_THAN", age)
+    monkeypatch.setattr(script.shutil, "which", lambda _: "/usr/bin/ccache")
+    monkeypatch.setattr(script, "initialize_caches", lambda source: None)
+    monkeypatch.setattr(script, "build", lambda build_type, timings: None)
+    monkeypatch.setattr(script, "write_performance_report", lambda *args: None)
+    calls = []
+    monkeypatch.setattr(script.subprocess, "run", lambda command, **kwargs: calls.append(command))
+    assert script.main(["Release"]) == 0
+    assert calls == ([["ccache", "--evict-older-than", age]] if age else [])
+
+
 def test_failed_build_keeps_failed_phase_time_and_diagnostics(module, monkeypatch, tmp_path):
     script = module("deploy/docker/entrypoint.py")
     monkeypatch.setenv("ANDROID_SDK_ROOT", "")
@@ -354,11 +368,13 @@ def test_docker_forwards_budgets_but_not_host_paths(module, monkeypatch, tmp_pat
     monkeypatch.setenv("CCACHE_DIR", "/host/cache")
     monkeypatch.setenv("CPM_SOURCE_CACHE", "/host/cpm")
     monkeypatch.setenv("MOCCACHE_MAX_SIZE", "256M")
+    monkeypatch.setenv("QGC_CCACHE_EVICT_OLDER_THAN", "3d")
     calls = []
     monkeypatch.setattr(script.subprocess, "run", lambda command, **kwargs: calls.append(command))
     script.run_image("builder", "Release")
     assert "CCACHE_MAXSIZE=2G" in calls[0]
     assert "MOCCACHE_MAX_SIZE=256M" in calls[0]
+    assert "QGC_CCACHE_EVICT_OLDER_THAN=3d" in calls[0]
     assert not any("/host/" in arg for arg in calls[0])
     assert f"{tmp_path}:/project/source" in calls[0]
 

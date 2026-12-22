@@ -450,6 +450,44 @@ class TestSavePlan:
         }
         assert read_github_file(gh_env) == {"QGC_BUILD_CACHE_SAVED": "true"}
 
+    @pytest.mark.parametrize(
+        ("event", "argv", "evicts"),
+        [
+            ("push", [], True),
+            ("pull_request", [], False),  # six misses: this cache is not saved
+            ("push", ["--docker-report", "report.json"], False),
+            ("push", ["--evict-older-than", ""], False),
+        ],
+    )
+    def test_only_a_saved_host_cache_drops_unused_objects(
+        self, workspace, monkeypatch, event, argv, evicts
+    ):
+        monkeypatch.setenv("GITHUB_EVENT_NAME", event)
+        monkeypatch.setenv("QGC_CCACHE_EVICT_OLDER_THAN", "3d")
+        monkeypatch.setattr(ccache_helper.shutil, "which", lambda _: "ccache")
+        calls = []
+
+        def run(command):
+            calls.append(command)
+            return subprocess.CompletedProcess(command, 0, "Removed files: 4\n", "")
+
+        monkeypatch.setattr(ccache_helper, "run_captured", run)
+        self._plan(*argv, ccache={"cache_miss": 6})
+        assert calls == ([["ccache", "--evict-older-than", "3d"]] if evicts else [])
+
+    def test_failed_eviction_only_warns(self, workspace, monkeypatch, gh_output, capsys):
+        monkeypatch.setenv("GITHUB_EVENT_NAME", "push")
+        monkeypatch.setenv("QGC_CCACHE_EVICT_OLDER_THAN", "3d")
+        monkeypatch.setattr(ccache_helper.shutil, "which", lambda _: "ccache")
+        monkeypatch.setattr(
+            ccache_helper,
+            "run_captured",
+            lambda command: subprocess.CompletedProcess(command, 1, "", "broken"),
+        )
+        self._plan()
+        assert "::warning::Could not evict unused ccache objects: broken" in capsys.readouterr().out
+        assert read_github_file(gh_output)["ccache_key"] == "ccache-key"
+
     def test_failed_decision_still_writes_both_keys(
         self, workspace, monkeypatch, gh_output, capsys
     ):

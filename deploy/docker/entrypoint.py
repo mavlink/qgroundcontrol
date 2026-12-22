@@ -77,6 +77,13 @@ def initialize_caches(source: Path) -> None:
     )
 
 
+def evict_unused_objects() -> None:
+    """CI sets the age (cache_plan.py), so a local build keeps its whole cache."""
+    age = os.environ.get("QGC_CCACHE_EVICT_OLDER_THAN")
+    if age and shutil.which("ccache"):
+        subprocess.run(["ccache", "--evict-older-than", age], check=False)
+
+
 def write_performance_report(
     source: Path, output: Path, timings: dict[str, float], success: bool
 ) -> None:
@@ -229,6 +236,7 @@ def main(argv: list[str] | None = None) -> int:
         initialize_caches(Path("/project/source"))
         build(args.build_type, timings)
         success = True
+        evict_unused_objects()
         print("Build complete!")
         return 0
     except (OSError, ValueError, subprocess.CalledProcessError) as error:

@@ -58,6 +58,9 @@ CHECK_RESULT_CACHE_SUBDIR = "qgc-configure-checks"
 # Pull requests skip saving a compiler or moc cache their build missed fewer times than this:
 # each save uploads the whole archive. Other events always save.
 PR_SAVE_MIN_MISSES = "20"
+# A build refreshes every object it uses, so what a save drops at this age no recent build of the
+# leg used. Without it, archives grow to the size ceiling with objects of old commits.
+CCACHE_EVICT_OLDER_THAN = "3d"
 
 
 @dataclass(frozen=True)
@@ -229,6 +232,7 @@ def ccache_environment(workspace: Path, max_size: str) -> dict[str, str]:
         "CCACHE_CONFIGPATH": (workspace_path / CCACHE_CONF).as_posix(),
         "CCACHE_MAXSIZE": max_size,
         "CCACHE_NOFILECLONE": "1",
+        "QGC_CCACHE_EVICT_OLDER_THAN": CCACHE_EVICT_OLDER_THAN,
     }
 
 

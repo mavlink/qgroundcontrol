@@ -112,6 +112,7 @@ def test_pull_request_keys_match_the_previous_action(workspace) -> None:
         "CCACHE_CONFIGPATH": f"{workspace.as_posix()}/tools/configs/ccache.conf",
         "CCACHE_MAXSIZE": "1G",
         "CCACHE_NOFILECLONE": "1",
+        "QGC_CCACHE_EVICT_OLDER_THAN": "3d",
         "CPM_SOURCE_CACHE": cpm_cache.as_posix(),
         "CPM_CACHE_PATH": ".cache/CPM",
         "QGC_BUILD_CACHE_ARTIFACT": "true",

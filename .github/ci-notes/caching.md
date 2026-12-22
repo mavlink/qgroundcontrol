@@ -38,6 +38,9 @@ Who saves (with the default `save-cache: auto`):
 - PR copies on GitHub storage cost upload time and, for CPM, evicted shared entries.
 - On S3, a PR skips a compiler or moc save when the build missed that cache fewer than 20 times
   (`PR_SAVE_MIN_MISSES`), because each save uploads a multi-GB archive.
+- Before a save, ccache objects unused for three days (`CCACHE_EVICT_OLDER_THAN`) are dropped, in the
+  container for Docker builds. The build has just refreshed every object it used, so a quiet week
+  does not empty the cache.
 - **Snapshots (GitHub storage only)**: `build_cache_artifact.py` keeps compiler/moc snapshots as
   workflow artifacts, outside the cache quota, so other cache writes cannot evict them.
   - Retention is seven days (one day left PRs cold whenever master was quiet);
@@ -131,7 +134,7 @@ return to ccache.
 | pre-commit (`prek-v1-*`) | prek hook environments keyed on `.pre-commit-config.yaml`, with fallback. A push that misses prepares every hook except TruffleHog and the Renovate validator, then saves; PRs only restore |
 | lychee | `.lycheecache`, three-day entries; fork PRs only restore |
 | Docker BuildKit layers | `type=gha,version=2`, scoped by variant and target; on RunsOn stored in S3 through [Magic Cache](https://runs-on.com/docs/performance/caching/docker/). PRs don't export |
-| Docker application builds | The shared `cache` action with keys per image variant and compiler. The workspace mount exposes `.cache/{ccache,moccache,CPM}`; only cache budgets, statistics settings, and release-tag disables are forwarded from the host |
+| Docker application builds | The shared `cache` action with keys per image variant and compiler. The workspace mount exposes `.cache/{ccache,moccache,CPM}`; only cache budgets, the eviction age, statistics settings, and release-tag disables are forwarded from the host |
 | Code Analysis results | Saved by `master` pushes, restored read-only elsewhere. Keys cover tool, arguments, config, compile commands, and dependency contents. Failures are never stored; entries unused for 14 days or beyond 256 MiB are pruned. To force a recompute, bump `analysis-results-v1` |
 
 Not cached: Android emulator AVDs, Flatpak, and uv/Python on GitHub-hosted backends.
