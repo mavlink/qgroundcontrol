@@ -400,7 +400,6 @@ void HeightFieldTest::_regionChangedOnInsert()
 {
     HeightField field;
     QSignalSpy spy(&field, &HeightField::regionChanged);
-    QVERIFY(spy.isValid());
 
     // Fine tile: rect is exactly the tile's world extent
     const TileKey fineKey{5, 6, 3};
@@ -428,7 +427,6 @@ void HeightFieldTest::_noRegionChangedOnRejectedInsert()
 
     HeightField field;
     QSignalSpy spy(&field, &HeightField::regionChanged);
-    QVERIFY(spy.isValid());
 
     QVERIFY(!field.insertTile(TileKey{0, 0, -1}, uniformGrid(10.0f)));
     QVERIFY(!field.insertTile(TileKey{0, 0, 0}, ElevationTilePyramid::Grid{}));
@@ -533,4 +531,4 @@ void HeightFieldTest::_samplePatchBenchmark()
     }
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(HeightFieldTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(HeightFieldTest)

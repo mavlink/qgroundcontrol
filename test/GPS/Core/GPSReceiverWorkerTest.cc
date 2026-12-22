@@ -190,7 +190,7 @@ void GPSReceiverWorkerTest::_workerLifecycle()
     worker.reset();
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(GPSReceiverWorkerTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(GPSReceiverWorkerTest)
 
 namespace {
 

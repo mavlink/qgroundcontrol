@@ -1356,4 +1356,4 @@ void GPSDriverTest::_combinedSatelliteFallback()
     QVERIFY(stream.latest.satellites.first().used());
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(GPSDriverTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(GPSDriverTest)

@@ -60,4 +60,4 @@ void MonotonicClockTest::_age()
     static_assert(!MonotonicClock::age(uint64_t{4}, uint64_t{3}));
 }
 
-QGC_REGISTER_PORTABLE_TEST(MonotonicClockTest, TestLabel::Unit, TestLabel::Utilities)
+QGC_REGISTER_PORTABLE_TEST(MonotonicClockTest)

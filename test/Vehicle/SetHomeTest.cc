@@ -90,7 +90,7 @@ void SetHomeTest::_verifySetHomeCommandLong(const QGeoCoordinate& coord, double 
 
 void SetHomeTest::_setHomeHereSendsCommandInt()
 {
-    _connectMockLink();
+    _connectSharedMockLink();
     QVERIFY(vehicle());
 
     // Unit tests serve synthetic terrain, so the home altitude is the region's known elevation
@@ -135,15 +135,14 @@ void SetHomeTest::_manualHomeWaitsForCommand_data()
 void SetHomeTest::_manualHomeWaitsForCommand()
 {
     QFETCH(PendingCommandOutcome, outcome);
-    _connectMockLink();
+    _connectSharedMockLink();
     QVERIFY(vehicle());
     QVERIFY_TRUE_WAIT(vehicle()->coordinate().isValid() && vehicle()->homePosition().isValid(), TestTimeout::mediumMs());
     const auto latest = UnitTestTerrainData::flat10Region.center();
     // Keep terrain I/O out of the real command timeout window.
     QTRY_VERIFY_WITH_TIMEOUT(TerrainElevation::instance()->heightsIfLoaded({latest}).has_value(), TestTimeout::mediumMs());
-    TestFixtures::SettingsFixture settings;
     Fact* const enabled = SettingsManager::instance()->flyViewSettings()->updateHomePosition();
-    settings.setFactValue(enabled, true);
+    enabled->setRawValue(true);
     const bool waitForTimeout = outcome == PendingCommandOutcome::Timeout;
     const TestFixtures::MavCommandAckTimeoutFixture timeout(waitForTimeout ? TestFixtures::MavCommandAckTimeoutFixture::kDefaultTimeoutMs : TestTimeout::longMs());
     GPSTest::PositionSource source;
@@ -220,7 +219,7 @@ void SetHomeTest::_manualHomeInvalidTerrain()
 {
     QFETCH(QGeoCoordinate, coord);
     QFETCH(bool, outsideCoverage);
-    _connectMockLink();
+    _connectSharedMockLink();
     QVERIFY(vehicle());
     if (outsideCoverage) {
         expectAppMessage(QRegularExpression(QStringLiteral("Set Home failed, terrain data not available")));
@@ -249,27 +248,13 @@ void SetHomeTest::_manualHomeInvalidTerrain()
 
 void SetHomeTest::_independentHomeUpdates()
 {
-    _connectMockLink();
+    _connectSharedMockLink();
     QVERIFY(vehicle());
-    auto* const vehicles = MultiVehicleManager::instance();
-    expectAppMessage(QRegularExpression(QStringLiteral("Connected to Vehicle [0-9]+")));
-    const QPointer<MockLink> secondLink = MockLink::startPX4MockLink();
-    QVERIFY(secondLink);
-    const auto secondId = secondLink->vehicleId();
-    const auto disconnectSecond = qScopeGuard([secondLink, secondId, vehicles] {
-        if (secondLink) {
-            secondLink->disconnect();
-        }
-        (void) QTest::qWaitFor([vehicles, secondId] { return !vehicles->getVehicleById(secondId); }, TestTimeout::mediumMs());
-    });
-    QTRY_VERIFY_WITH_TIMEOUT(vehicles->getVehicleById(secondId), TestTimeout::longMs());
-    verifyExpectedLogMessage();
-    Vehicle* const second = vehicles->getVehicleById(secondId);
-    QVERIFY(second && second != vehicle());
-    QTRY_VERIFY_WITH_TIMEOUT(second->isInitialConnectComplete() && second->coordinate().isValid() && vehicle()->coordinate().isValid(), TestTimeout::longMs());
+    const auto [second, secondLink] = connectAdditionalVehicle([] { return MockLink::startPX4MockLink(); });
+    QVERIFY(second);
+    QTRY_VERIFY_WITH_TIMEOUT(second->coordinate().isValid() && vehicle()->coordinate().isValid(), TestTimeout::longMs());
 
-    TestFixtures::SettingsFixture settings;
-    settings.setFactValue(SettingsManager::instance()->flyViewSettings()->updateHomePosition(), true);
+    SettingsManager::instance()->flyViewSettings()->updateHomePosition()->setRawValue(true);
     GPSTest::PositionSource source;
     const GPSTest::ScopedPositionSource binding(*GPSManager::instance()->positionManager(), source);
     QGeoCoordinate firstHome(47, 8, 100);
@@ -297,6 +282,12 @@ void SetHomeTest::_independentHomeUpdates()
     QCOMPARE(secondSent.size(), 1);
     _verifySetHomeCommandInt(mockLink(), fix.coordinate(), firstHome.altitude());
     _verifySetHomeCommandInt(secondLink, fix.coordinate(), secondHome.altitude());
+}
+
+void SetHomeTest::_ignoreRemoteIdAltitudeWarning()
+{
+    // Remote ID's once-a-second message reaches a test that takes that long
+    ignoreLogMessage("Vehicle.RemoteIDManager", QtWarningMsg, QRegularExpression("GCS altitude is not a WGS84 ellipsoid height"));
 }
 
 void SetHomeTest::_gcsPositionUpdate_data()
@@ -329,8 +320,9 @@ void SetHomeTest::_gcsPositionUpdate()
     QFETCH(double, verticalAccuracy);
     QFETCH(bool, hasHome);
     QFETCH(double, expectedAltitude);
+    _ignoreRemoteIdAltitudeWarning();
     if (commandInt) {
-        _connectMockLink();
+        _connectSharedMockLink();
     } else {
         // Skip capability negotiation so the vehicle does not advertise COMMAND_INT.
         _connectMockLinkNoInitialConnectSequence();
@@ -339,8 +331,7 @@ void SetHomeTest::_gcsPositionUpdate()
     QCOMPARE(bool(vehicle()->capabilityBits() & MAV_PROTOCOL_CAPABILITY_COMMAND_INT), commandInt);
     QVERIFY_TRUE_WAIT(vehicle()->coordinate().isValid(), TestTimeout::mediumMs());
 
-    TestFixtures::SettingsFixture settings;
-    settings.setFactValue(SettingsManager::instance()->flyViewSettings()->updateHomePosition(), true);
+    SettingsManager::instance()->flyViewSettings()->updateHomePosition()->setRawValue(true);
     auto* const positioning = GPSManager::instance()->positionManager();
     GPSTest::PositionSource source;
     const GPSTest::ScopedPositionSource binding(*positioning, source, datum);
@@ -385,8 +376,7 @@ void SetHomeTest::_gcsFixBeforeVehicle()
 {
     QFETCH(double, gcsAltitude);
     QFETCH(bool, versionLost);
-    TestFixtures::SettingsFixture settings;
-    settings.setFactValue(SettingsManager::instance()->flyViewSettings()->updateHomePosition(), true);
+    SettingsManager::instance()->flyViewSettings()->updateHomePosition()->setRawValue(true);
     auto* const positioning = GPSManager::instance()->positionManager();
     GPSTest::PositionSource source;
     const GPSTest::ScopedPositionSource binding(*positioning, source, GPSAltitudeDatum::MeanSeaLevel);
@@ -394,6 +384,7 @@ void SetHomeTest::_gcsFixBeforeVehicle()
     fix.setAttribute(QGeoPositionInfo::HorizontalAccuracy, 1);
     if (qIsFinite(gcsAltitude)) {
         fix.setAttribute(QGeoPositionInfo::VerticalAccuracy, 1);
+        _ignoreRemoteIdAltitudeWarning();
     }
     source.publish(fix);
 
@@ -433,11 +424,10 @@ void SetHomeTest::_earlyHomeCommand()
     QFETCH(int, result);
     QFETCH(bool, homeBeforeAck);
     QFETCH(bool, expectUpdate);
-    _connectMockLink();
+    _connectSharedMockLink();
     QVERIFY(vehicle());
     QVERIFY_TRUE_WAIT(vehicle()->coordinate().isValid(), TestTimeout::mediumMs());
-    TestFixtures::SettingsFixture settings;
-    settings.setFactValue(SettingsManager::instance()->flyViewSettings()->updateHomePosition(), true);
+    SettingsManager::instance()->flyViewSettings()->updateHomePosition()->setRawValue(true);
     auto* const positioning = GPSManager::instance()->positionManager();
     GPSTest::PositionSource source;
     const GPSTest::ScopedPositionSource binding(*positioning, source, GPSAltitudeDatum::MeanSeaLevel);
@@ -505,12 +495,11 @@ void SetHomeTest::_deferredHomeUpdate()
 {
     QFETCH(bool, waitingForAck);
     QFETCH(HomeUpdateScenario, scenario);
-    _connectMockLink();
+    _connectSharedMockLink();
     QVERIFY(vehicle());
     QVERIFY_TRUE_WAIT(vehicle()->coordinate().isValid(), TestTimeout::mediumMs());
-    TestFixtures::SettingsFixture settings;
     Fact* const enabled = SettingsManager::instance()->flyViewSettings()->updateHomePosition();
-    settings.setFactValue(enabled, true);
+    enabled->setRawValue(true);
     ManualScheduler clock;
     GPSSourceHealth receiver(nullptr, &clock);
     auto* const positioning = GPSManager::instance()->positionManager();
@@ -573,4 +562,4 @@ void SetHomeTest::_deferredHomeUpdate()
     QVERIFY(sent.isEmpty());
 }
 
-UT_REGISTER_TEST(SetHomeTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(SetHomeTest)

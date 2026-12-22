@@ -11,7 +11,7 @@
 #include "QGCApplication.h"
 #include "Vehicle.h"
 
-UT_REGISTER_TEST(APMMotorIdentificationUITest, TestLabel::Integration)
+UT_REGISTER_TEST(APMMotorIdentificationUITest)
 
 void APMMotorIdentificationUITest::init()
 {
@@ -23,12 +23,9 @@ void APMMotorIdentificationUITest::init()
 
 void APMMotorIdentificationUITest::_openMotorsPage()
 {
-    QVERIFY_NO_FAILURE(navigateToConfigureView());
+    QVERIFY(openComponentPage(QStringLiteral("vehicleConfig_comp_Motors")));
 
-    (void) clickSidebarButton(QStringLiteral("vehicleConfig_comp_Motors"));
-    QVERIFY_NO_FAILURE();
-
-    QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("motorSetup_safetySwitch"), 5000), "Motors page safety switch not found");
+    QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("motorSetup_safetySwitch")), "Motors page safety switch not found");
 }
 
 bool APMMotorIdentificationUITest::_clickOnPage(const QString& objectName)

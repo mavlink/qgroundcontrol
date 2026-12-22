@@ -5,7 +5,7 @@
 #include "QGCMAVLink.h"
 #include "SettingsManager.h"
 
-UT_REGISTER_TEST(AppSettingsTest, TestLabel::Unit)
+UT_REGISTER_TEST(AppSettingsTest)
 
 void AppSettingsTest::_preferredFirmwareClassEnumFiltered()
 {

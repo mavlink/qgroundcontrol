@@ -1079,4 +1079,4 @@ void QuectelProtocolTest::_codec()
     }
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(QuectelProtocolTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(QuectelProtocolTest)

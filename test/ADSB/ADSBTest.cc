@@ -9,7 +9,6 @@
 #include "ADSBVehicleManager.h"
 #include "ADSBVehicleManagerSettings.h"
 #include "QmlObjectListModel.h"
-#include "RAIIFixtures.h"
 #include "SettingsManager.h"
 
 void ADSBTest::_adsbVehicleTest()
@@ -206,11 +205,7 @@ void ADSBTest::_adsbVehicleManagerStartStopTest()
 
     // Settings facts are not reset between test functions, so restore whatever we mutate
     ADSBVehicleManagerSettings* const settings = SettingsManager::instance()->adsbVehicleManagerSettings();
-    TestFixtures::SettingsFixture saved;
     // Host and port are restored before enabled, so a restart uses them rather than the test's ephemeral server
-    saved.restoreOnExit(settings->adsbServerHostAddress());
-    saved.restoreOnExit(settings->adsbServerPort());
-    saved.restoreOnExit(settings->adsbServerConnectEnabled());
 
     // Force a disable->enable transition so the start is deterministic even if a prior test
     // left the connection enabled
@@ -245,4 +240,4 @@ void ADSBTest::_adsbVehicleManagerStartStopTest()
     server->close();
 }
 
-UT_REGISTER_TEST(ADSBTest, TestLabel::Unit)
+UT_REGISTER_TEST(ADSBTest)

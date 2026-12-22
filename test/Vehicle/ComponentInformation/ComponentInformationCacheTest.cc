@@ -60,6 +60,7 @@ void ComponentInformationCacheTest::_basic_test()
     QVERIFY(f.open(QFile::ReadOnly | QFile::Text));
     QTextStream in(&f);
     QVERIFY(in.readAll() == _tmpFiles[0].content);
+    f.close();  // Windows keeps an open file, which the next test would find in its cache
     _cleanup();
 }
 
@@ -132,4 +133,4 @@ void ComponentInformationCacheTest::_multi_test()
     _cleanup();
 }
 
-UT_REGISTER_TEST(ComponentInformationCacheTest, TestLabel::Unit, TestLabel::Vehicle)
+UT_REGISTER_TEST_LIGHTWEIGHT(ComponentInformationCacheTest)

@@ -755,4 +755,4 @@ void GstHwBuffersGlReadbackTest::_testGlBridgeKeepsGstGlInQtsApi()
 }
 #endif
 
-UT_REGISTER_TEST(GstHwBuffersGlReadbackTest, TestLabel::Integration)
+UT_REGISTER_TEST(GstHwBuffersGlReadbackTest)

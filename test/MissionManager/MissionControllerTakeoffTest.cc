@@ -1,7 +1,6 @@
 #include "MissionControllerTakeoffTest.h"
 
 #include <QtCore/QRegularExpression>
-#include <QtCore/QTemporaryDir>
 #include <QtMath>
 
 #include "MissionController.h"
@@ -66,8 +65,6 @@ void MissionControllerTakeoffTest::_testVTOLTakeoffModes()
     if (vehicleHome) {
         Vehicle* const vehicle = _masterController->managerVehicle();
         vehicle->_setHomePosition(home);
-        ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Failed to connect to pressure backend")));
-        ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Error Initializing Pressure Sensor")));
         vehicle->_setUnderway(true);
         QVERIFY(_missionController->homePositionFromVehicle());
     } else {
@@ -186,9 +183,7 @@ void MissionControllerTakeoffTest::_testVTOLTakeoffJsonRoundTrip()
     takeoffItem->setCoordinate(home.atDistanceAndAzimuth(50.0, 0.0));
     QVERIFY(_missionController->insertSimpleMissionItem(home.atDistanceAndAzimuth(100.0, 0.0), 2));
 
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-    const QString filename = tempDir.filePath(QStringLiteral("VTOLTakeoff.plan"));
+    const QString filename = tempFilePath(QStringLiteral("VTOLTakeoff.plan"));
     QVERIFY(_masterController->saveToFile(filename));
 
     _masterController->removeAll();
@@ -265,4 +260,4 @@ void MissionControllerTakeoffTest::_testTakeoffClimbOutDistanceFollowsItsHeightA
     QCOMPARE_GT(qCos(qDegreesToRadians(home.azimuthTo(takeoffItem->coordinate()))), 0.99);
 }
 
-UT_REGISTER_TEST(MissionControllerTakeoffTest, TestLabel::Integration, TestLabel::MissionManager)
+UT_REGISTER_TEST(MissionControllerTakeoffTest)

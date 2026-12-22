@@ -810,4 +810,4 @@ SimpleMissionItem* CameraSectionTest::createInvalidStopTimeItem(PlanMasterContro
     return invalidSimpleItem;
 }
 
-UT_REGISTER_TEST(CameraSectionTest, TestLabel::Unit, TestLabel::MissionManager)
+UT_REGISTER_TEST(CameraSectionTest)

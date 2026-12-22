@@ -216,4 +216,4 @@ void GeoSceneTest::_solveRoundTrip()
     }
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(GeoSceneTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(GeoSceneTest)

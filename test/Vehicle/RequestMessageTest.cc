@@ -234,4 +234,4 @@ void RequestMessageTest::_staleAvailableModesIgnored()
     QCOMPARE(receivedModeIndexes, QList<int>{requestedModeIndex});
 }
 
-UT_REGISTER_TEST(RequestMessageTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(RequestMessageTest)

@@ -2,7 +2,7 @@
 
 #include "PX4SerialPortConfig.h"
 
-UT_REGISTER_TEST_LIGHTWEIGHT(PX4SerialPortConfigTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(PX4SerialPortConfigTest)
 
 namespace {
 

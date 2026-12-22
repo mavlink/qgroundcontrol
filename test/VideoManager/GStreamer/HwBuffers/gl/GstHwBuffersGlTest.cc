@@ -151,4 +151,4 @@ void GstHwBuffersGlTest::_testGlUploadBinTakesSoftwareFrames()
 }
 #endif
 
-UT_REGISTER_TEST(GstHwBuffersGlTest, TestLabel::Integration)
+UT_REGISTER_TEST(GstHwBuffersGlTest)

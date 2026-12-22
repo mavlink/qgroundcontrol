@@ -1,7 +1,6 @@
 #include "HealthAndArmingCheckReportTest.h"
 
 #include <QtCore/QRegularExpression>
-#include <QtCore/QTemporaryDir>
 #include <QtTest/QSignalSpy>
 
 #include "EventHandler.h"
@@ -75,9 +74,7 @@ void HealthAndArmingCheckReportTest::_testFirstReportInUnmappedMode()
 {
     using namespace TestFixtures::HealthReport;
 
-    QTemporaryDir metadataDir;
-    QVERIFY(metadataDir.isValid());
-    const QString metadataFile = writeMetadata(metadataDir.path(), 10, 20, 30);
+    const QString metadataFile = writeMetadata(tempDirPath(), 10, 20, 30);
     QVERIFY(!metadataFile.isEmpty());
 
     EventHandler handler(nullptr, QStringLiteral("dev"), [](auto) {}, [](auto&, uint32_t) {}, 255, MAV_COMP_ID_MISSIONPLANNER, 1, MAV_COMP_ID_AUTOPILOT1);
@@ -131,9 +128,7 @@ void HealthAndArmingCheckReportTest::_testUpdateFromHealthReport()
     constexpr uint32_t takeoffCustomMode = 20;
     constexpr uint32_t missionCustomMode = 30;
 
-    QTemporaryDir metadataDir;
-    QVERIFY(metadataDir.isValid());
-    const QString metadataFile = writeMetadata(metadataDir.path(), manualCustomMode, takeoffCustomMode, missionCustomMode);
+    const QString metadataFile = writeMetadata(tempDirPath(), manualCustomMode, takeoffCustomMode, missionCustomMode);
     QVERIFY(!metadataFile.isEmpty());
 
     EventHandler handler(nullptr, QStringLiteral("dev"), [](auto) {}, [](auto&, uint32_t) {}, 255, MAV_COMP_ID_MISSIONPLANNER, 1, MAV_COMP_ID_AUTOPILOT1);
@@ -167,9 +162,7 @@ void HealthAndArmingCheckReportTest::_testUnmappedModeKeepsResultsFresh()
     using namespace TestFixtures::HealthReport;
 
     constexpr uint32_t manualCustomMode = 10;
-    QTemporaryDir metadataDir;
-    QVERIFY(metadataDir.isValid());
-    const QString metadataFile = writeMetadata(metadataDir.path(), manualCustomMode, 20, 30);
+    const QString metadataFile = writeMetadata(tempDirPath(), manualCustomMode, 20, 30);
     QVERIFY(!metadataFile.isEmpty());
 
     EventHandler handler(nullptr, QStringLiteral("dev"), [](auto) {}, [](auto&, uint32_t) {}, 255, MAV_COMP_ID_MISSIONPLANNER, 1, MAV_COMP_ID_AUTOPILOT1);
@@ -365,4 +358,4 @@ void HealthAndArmingCheckReportTest::_testProblemExpandedSignal()
     QCOMPARE(expandedSpy.count(), 2);
 }
 
-UT_REGISTER_TEST(HealthAndArmingCheckReportTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(HealthAndArmingCheckReportTest)

@@ -1,7 +1,6 @@
 #include "MAVLinkLogManagerTest.h"
 
 #include <QtCore/QFileInfo>
-#include <QtCore/QTemporaryDir>
 
 #include "MAVLinkLogManager.h"
 #include "MultiVehicleManager.h"
@@ -27,13 +26,11 @@ void MAVLinkLogManagerTest::_testInitMAVLinkLogManager()
     QVERIFY(vehicle);
     MAVLinkLogManager* const mavlinkLogManager = new MAVLinkLogManager(vehicle, this);
     QVERIFY(mavlinkLogManager);
-    QTemporaryDir directory;
-    QVERIFY(directory.isValid());
     MAVLinkLogProcessor processor;
-    QVERIFY(processor.create(mavlinkLogManager, directory.path(), systemId));
+    QVERIFY(processor.create(mavlinkLogManager, tempDirPath(), systemId));
     const QFileInfo logFile(processor.fileName());
     QVERIFY(logFile.exists());
     QVERIFY2(logFile.fileName().startsWith(prefix), qPrintable(logFile.fileName()));
 }
 
-UT_REGISTER_TEST(MAVLinkLogManagerTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(MAVLinkLogManagerTest)

@@ -16,6 +16,7 @@ public:
         : VehicleTest(parent)
     {
         setWaitForParameters(true);
+        setShareVehicle();
     }
 
 private slots:

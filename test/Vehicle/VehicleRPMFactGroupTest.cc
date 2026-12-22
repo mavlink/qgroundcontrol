@@ -66,4 +66,4 @@ void VehicleRPMFactGroupTest::_zeroRpmStaysZero()
     QCOMPARE(rpm.rpmSensor2()->rawValue().toDouble(), 0.0);
 }
 
-UT_REGISTER_TEST(VehicleRPMFactGroupTest, TestLabel::Unit, TestLabel::Vehicle)
+UT_REGISTER_TEST_LIGHTWEIGHT(VehicleRPMFactGroupTest)

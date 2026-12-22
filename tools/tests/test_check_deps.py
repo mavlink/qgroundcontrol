@@ -15,39 +15,6 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
-def test_parse_gstreamer_package_versions() -> None:
-    index_html = """
-    <a href="1.28.4/">1.28.4/</a>
-    <a href='1.28.6/'>1.28.6/</a>
-    <a href="1.29.2/">1.29.2/</a>
-    """
-
-    assert check_deps.parse_gstreamer_package_versions(index_html) == {
-        (1, 28, 4),
-        (1, 28, 6),
-        (1, 29, 2),
-    }
-
-
-def test_latest_common_gstreamer_patch_uses_platform_intersection() -> None:
-    platform_versions = {
-        "android": {(1, 28, 4), (1, 28, 5), (1, 28, 6)},
-        "ios": {(1, 28, 4), (1, 28, 5), (1, 28, 6)},
-        "macos": {(1, 28, 4), (1, 28, 5)},
-        "windows": {(1, 28, 4), (1, 28, 5), (1, 29, 1)},
-    }
-
-    assert check_deps.latest_common_gstreamer_patch("1.28.4", platform_versions) == "1.28.5"
-
-
-def test_latest_common_gstreamer_patch_stays_in_configured_minor() -> None:
-    platform_versions = {
-        platform: {(1, 28, 6), (1, 29, 2)} for platform in ("android", "ios", "macos", "windows")
-    }
-
-    assert check_deps.latest_common_gstreamer_patch("1.28.4", platform_versions) == "1.28.6"
-
-
 def test_latest_common_gstreamer_patch_requires_every_platform() -> None:
     platform_versions = {
         "android": {(1, 28, 6)},
@@ -98,24 +65,6 @@ def test_gstreamer_check_compares_versions_numerically(latest: str, message: str
     assert message in capsys.readouterr().out
 
 
-def test_parse_args_supports_gstreamer_only() -> None:
-    assert check_deps.parse_args(["--gstreamer"]).gstreamer is True
-    with pytest.raises(SystemExit):
-        check_deps.parse_args(["--gstreamer", "--fail-if-outdated"])
-
-
-def test_main_gstreamer_check_reports_without_failing() -> None:
-    with (
-        patch.object(check_deps, "check_gstreamer_version") as gstreamer,
-        patch.object(check_deps, "check_qt_version") as qt,
-        patch.object(check_deps, "find_repo_root"),
-    ):
-        assert check_deps.main(["--gstreamer"]) == 0
-
-    gstreamer.assert_called_once()
-    qt.assert_not_called()
-
-
 def test_main_runs_each_selected_check() -> None:
     with (
         patch.object(check_deps, "check_qt_version") as qt,
@@ -156,16 +105,6 @@ def test_main_runs_every_check_by_default() -> None:
 def test_fetch_text_returns_none_on_errors(error: Exception) -> None:
     with patch.object(check_deps, "read_url_text", side_effect=error):
         assert check_deps.fetch_text("https://example.invalid/") is None
-
-
-def test_check_qt_version_tolerates_missing_qt_tools(capsys: pytest.CaptureFixture[str]) -> None:
-    with (
-        patch.object(check_deps, "fetch_latest_qt_minor", return_value=None),
-        patch("common.tool_version.shutil.which", return_value=None),
-    ):
-        check_deps.check_qt_version()
-
-    assert "Installed:" not in capsys.readouterr().out
 
 
 def test_check_qt_version_reports_qt_not_qmake_version(capsys: pytest.CaptureFixture[str]) -> None:

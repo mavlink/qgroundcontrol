@@ -13,7 +13,7 @@
 
 #include "APMMotorIdentificationController.h"
 
-UT_REGISTER_TEST(APMMotorLayoutTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(APMMotorLayoutTest)
 
 // SERVOn_FUNCTION value keyed by n. Named so QFETCH can take it.
 using APMMotorIdServoFunctions = QMap<int, int>;

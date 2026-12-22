@@ -11,22 +11,15 @@
 #include "QGCApplication.h"
 #include "Vehicle.h"
 
-UT_REGISTER_TEST(PX4FailsafesUITest, TestLabel::Integration)
-
-void PX4FailsafesUITest::_navigateToFailsafes()
-{
-    QVERIFY_NO_FAILURE(navigateToConfigureView());
-    (void) clickSidebarButton(QStringLiteral("vehicleConfig_comp_Failsafes"));
-}
+UT_REGISTER_TEST(PX4FailsafesUITest)
 
 void PX4FailsafesUITest::_setFactAndWait(Fact* fact, const QVariant& rawValue)
 {
     QSignalSpy ackSpy(fact, &Fact::vehicleUpdated);
-    QVERIFY(ackSpy.isValid());
     // The page marks the setting itself, so strict log checking fails the test if the reboot notice is shown
     qgcApp()->resetRebootMessageDebounce();
     fact->setRawValue(rawValue);
-    QVERIFY(ackSpy.wait(5000));
+    QVERIFY(ackSpy.wait(TestTimeout::mediumMs()));
 }
 
 // A reboot-required setting is a muted hint until it changes from its value when the page opened. The page shows
@@ -40,9 +33,9 @@ void PX4FailsafesUITest::_testRebootChip()
                         QVERIFY(detection->vehicleRebootRequired());
                         const QVariant initialValue = detection->rawValue();
 
-                        QVERIFY_NO_FAILURE(_navigateToFailsafes());
+                        QVERIFY(openComponentPage(QStringLiteral("vehicleConfig_comp_Failsafes")));
 
-                        QQuickItem* const chip = findVisibleItem(_rootItem, QStringLiteral("failsafes_rebootChip_FD_ACT_EN"), 3000);
+                        QQuickItem* const chip = findVisibleItem(_rootItem, QStringLiteral("failsafes_rebootChip_FD_ACT_EN"));
                         QVERIFY(chip);
                         QCOMPARE(chip->property("text").toString(), QStringLiteral("Applies after reboot"));
 
@@ -66,7 +59,7 @@ void PX4FailsafesUITest::_testBitmaskSlider()
                         QVERIFY_TRUE_WAIT(!vehicle->parameterManager()->pendingWrites(), TestTimeout::mediumMs());
                         QCOMPARE(exceptions->rawValue().toInt() & bit, 0);
 
-                        QVERIFY_NO_FAILURE(_navigateToFailsafes());
+                        QVERIFY(openComponentPage(QStringLiteral("vehicleConfig_comp_Failsafes")));
 
                         const QString sliderName = QStringLiteral("failsafes_bit_COM_RCL_EXCEPT_0");
                         QQuickItem* const slider = findVisibleItemScrolled(sliderName, QStringLiteral("setupPage_flickable"));
@@ -91,9 +84,9 @@ void PX4FailsafesUITest::_activeFilterHidesInactiveFailsafes()
 {
     runWithMockLink([] { return MockLink::startPX4MockLink(); },
                     [&](QPointer<MockLink> /*mockLink*/, Vehicle* vehicle) {
-                        QVERIFY_NO_FAILURE(_navigateToFailsafes());
+                        QVERIFY(openComponentPage(QStringLiteral("vehicleConfig_comp_Failsafes")));
 
-                        QQuickItem* const filterBar = findVisibleItem(_rootItem, QStringLiteral("failsafes_filter"), 3000);
+                        QQuickItem* const filterBar = findVisibleItem(_rootItem, QStringLiteral("failsafes_filter"));
                         QVERIFY(filterBar);
                         QVERIFY(findItem(_rootItem, QStringLiteral("failsafes_row_attitude")));
 

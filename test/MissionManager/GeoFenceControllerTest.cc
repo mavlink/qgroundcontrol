@@ -3,7 +3,6 @@
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonObject>
 #include <QtCore/QRegularExpression>
-#include <QtCore/QTemporaryDir>
 #include <QtTest/QSignalSpy>
 
 #include "CoordFixtures.h"
@@ -117,9 +116,7 @@ void GeoFenceControllerTest::_testHomeCircleFollowsHomeWithoutDirty()
     // Start from a plan that is clean for both upload and save
     planController()->sendToVehicle();
     QTRY_VERIFY_WITH_TIMEOUT(!planController()->syncInProgress() && !planController()->dirtyForUpload(), TestTimeout::mediumMs());
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-    QVERIFY(planController()->saveToFile(tempDir.filePath(QStringLiteral("home.plan"))));
+    QVERIFY(planController()->saveToFile(tempFilePath(QStringLiteral("home.plan"))));
     QVERIFY(!planController()->dirtyForSave());
 
     // Fly view reloaded the fence from the vehicle after the upload
@@ -264,4 +261,4 @@ void GeoFenceControllerTest::_testBreachReturnPointNotSentWhenUnsupported()
     QVERIFY(!manager->breachReturnPoint().isValid());
 }
 
-UT_REGISTER_TEST(GeoFenceControllerTest, TestLabel::Integration, TestLabel::MissionManager)
+UT_REGISTER_TEST(GeoFenceControllerTest)

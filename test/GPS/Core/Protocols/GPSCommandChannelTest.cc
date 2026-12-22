@@ -812,4 +812,4 @@ void GPSCommandChannelTest::_invalidReadResults()
     QCOMPARE(log.warnings(), QStringList{QStringLiteral("Receiver read failed (status %1): %2").arg(static_cast<int>(result.status)).arg(result.detail)});
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(GPSCommandChannelTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(GPSCommandChannelTest)

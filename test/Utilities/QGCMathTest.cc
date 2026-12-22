@@ -159,4 +159,4 @@ void QGCMathTest::_crc32Incremental_test()
     QCOMPARE(crc, 0xCBF43926u);
 }
 
-QGC_REGISTER_PORTABLE_TEST(QGCMathTest, TestLabel::Unit, TestLabel::Utilities)
+QGC_REGISTER_PORTABLE_TEST(QGCMathTest)

@@ -15,7 +15,7 @@
 # Renovate does the following, which Dependabot cannot; update these by hand:
 #   - The pins it tracks with regular expressions: the Docker variant base images in
 #     deploy/docker/variants.json (copied to docker-compose.yml and
-#     tools/tests/ci/test_plan_docker_builds.py), the uv required-version floor in
+#     tools/tests/ci/planning/test_plan_docker_builds.py), the uv required-version floor in
 #     tools/pyproject.toml, the pins in .github/build-config.json (CMake, Ninja, the tools
 #     releases, the Android OpenSSL release, linuxdeploy, appimagetool and the iOS CA bundle),
 #     the C++ libraries that CPMAddPackage fetches from GitHub (CMakeLists.txt and *.cmake

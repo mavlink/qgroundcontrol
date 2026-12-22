@@ -173,4 +173,4 @@ void GstSourceFactoryHarnessTest::_testParameterSetGateOnDepayloadedStream()
     }
 }
 
-UT_REGISTER_TEST(GstSourceFactoryHarnessTest, TestLabel::Unit)
+UT_REGISTER_TEST(GstSourceFactoryHarnessTest)

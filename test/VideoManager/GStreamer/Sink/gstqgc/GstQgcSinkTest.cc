@@ -1334,4 +1334,4 @@ void GstQgcSinkTest::_testFrameGeometryFollowsBufferMetas()
     QCOMPARE(format.viewport(), viewport);
 }
 
-UT_REGISTER_TEST(GstQgcSinkTest, TestLabel::Unit)
+UT_REGISTER_TEST(GstQgcSinkTest)

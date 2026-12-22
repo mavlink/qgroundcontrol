@@ -6,7 +6,6 @@ import re
 from typing import Any
 
 import pytest
-from ci.publish.aws_upload import RECORD_READ_VARIABLE
 from ci.publish.publish_set import PUBLISHABLE_CONCLUSIONS
 
 from ..._helpers import (
@@ -265,13 +264,6 @@ def test_a_tag_s_packages_reach_its_github_release_in_a_job_of_their_own() -> No
     # Release assets are all it writes.
     assert job["permissions"] == {"contents": "write"}
     assert not any("secrets." in str(value) for value in job["env"].values())
-    commands = [str(step.get("run", "")) for step in get_steps(workflow, "github-release")]
-    confirm = next(i for i, run in enumerate(commands) if "confirm --target release" in run)
-    attach = next(i for i, run in enumerate(commands) if "release_assets.py" in run)
-    assert confirm < attach
-    assert get_steps(workflow, "github-release")[attach]["if"] == (
-        "steps.confirm.outputs.proceed == 'true'"
-    )
 
 
 @pytest.mark.parametrize(
@@ -288,17 +280,6 @@ def test_a_fork_s_draft_release_gets_packages_only_when_the_fork_opts_in(
 ) -> None:
     expression = _decide_env("PUBLISH_RELEASE_ASSETS")
     assert bool(evaluate_expression(expression, context)) is attached
-
-
-def test_the_record_is_read_from_its_public_url_which_needs_no_permission_of_the_role() -> None:
-    # aws_upload.py reads with credentials only when its variable or its option says so. The
-    # workflow sets neither: the role has not been given the permissions that such a read takes.
-    workflow = load_workflow(WORKFLOW)
-    settings = [workflow.get("env", {})]
-    for job in workflow["jobs"].values():
-        settings += [job.get("env", {}), *(step.get("env", {}) for step in job["steps"])]
-        assert not any("--record-read" in str(step.get("run", "")) for step in job["steps"])
-    assert not any(RECORD_READ_VARIABLE in env for env in settings)
 
 
 @pytest.mark.parametrize(
@@ -321,9 +302,8 @@ def test_a_directory_is_invalidated_after_its_upload_and_also_when_that_had_noth
         commands[invalidates],
     ]
     assert steps[invalidates]["env"] == {"DISTRIBUTION_ID": "${{ secrets.AWS_DISTRIBUTION_ID }}"}
-    # After a failed invalidation the re-run job finds the directory up to date and skips the
-    # upload. The invalidation must run all the same, with credentials.
-    assert steps[uploads]["if"] == "steps.confirm.outputs.proceed == 'true'"
+    # After a failed invalidation the re-run job finds the directory up to date and uploads
+    # nothing. The invalidation must run all the same, with credentials.
     assert "if" not in steps[invalidates]
     assert get_step(steps, "Configure AWS credentials")["if"] == "env.PUBLISH_DRY_RUN != 'true'"
 

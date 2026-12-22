@@ -158,7 +158,7 @@ void BluetoothLiveAdapterTest::_testLiveScanLifecycle()
     // rather than polling every 100 ms for up to 5 s. QTRY_VERIFY pumps the
     // event loop on a tight default interval (~50 ms) so signals land
     // promptly; the timeout matches the previous upper bound.
-    QTRY_VERIFY_WITH_TIMEOUT(config.scanning() || (errorSpy.count() > 0), 5000);
+    QTRY_VERIFY_WITH_TIMEOUT(config.scanning() || (errorSpy.count() > 0), TestTimeout::mediumMs());
     const bool observedScanOrError = config.scanning() || (errorSpy.count() > 0);
     QVERIFY2(observedScanOrError, "Scan neither started nor produced an error within timeout");
 
@@ -174,9 +174,9 @@ void BluetoothLiveAdapterTest::_testLiveScanLifecycle()
         // Single bounded QTRY call replaces the previous spy.wait / fixed-delay wait
         // fallback pair — exits immediately once scanning is false, otherwise
         // times out at the same 3 s bound.
-        QTRY_VERIFY_WITH_TIMEOUT(!config.scanning(), 3000);
+        QTRY_VERIFY_WITH_TIMEOUT(!config.scanning(), TestTimeout::mediumMs());
         QVERIFY2(!config.scanning(), "Scan did not stop within timeout");
     }
 }
 
-UT_REGISTER_TEST(BluetoothLiveAdapterTest, TestLabel::Integration, TestLabel::Comms)
+UT_REGISTER_TEST(BluetoothLiveAdapterTest)

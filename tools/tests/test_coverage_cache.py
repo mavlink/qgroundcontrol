@@ -12,7 +12,7 @@ from common.tool_version import probe_version
 
 from ._helpers import REPO_ROOT
 
-# Coverage.cmake compiles with -fprofile-update=atomic, which older ccache rejects as unsupported.
+# Coverage.cmake compiles with -fprofile-update, which older ccache rejects as unsupported.
 MIN_COVERAGE_CCACHE = (4, 10)
 
 
@@ -125,4 +125,6 @@ qgc_apply_coverage_to_target(CoverageProbe)
             for function in file["functions"]
             if function["demangled_name"] == "classify(int)"
         )
-    assert classify_counts == [800000]
+    # The threads share the counter without atomic updates: it may lose counts, but not the line's coverage.
+    assert len(classify_counts) == 1
+    assert 0 < classify_counts[0] <= 800000

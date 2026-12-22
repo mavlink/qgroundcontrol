@@ -16,27 +16,6 @@ constexpr const char* kInvalidOperatorID = "DEADBEEFDEADBEEFDEAD";
 
 }  // namespace
 
-void RemoteIDSettingsTest::init()
-{
-    UnitTest::init();
-
-    RemoteIDSettings* settings = SettingsManager::instance()->remoteIDSettings();
-    QVERIFY(settings);
-
-    // Region is restored first: its change handler writes sendOperatorID and locationType
-    _savedSettings.emplace();
-    for (Fact* const fact : {settings->region(), settings->operatorIDType(), settings->operatorIDEU(), settings->operatorIDFAA(), settings->sendOperatorID(),
-                             settings->locationType(), settings->basicID(), settings->basicIDType(), settings->basicIDUaType()}) {
-        _savedSettings->restoreOnExit(fact);
-    }
-}
-
-void RemoteIDSettingsTest::cleanup()
-{
-    _savedSettings.reset();
-    UnitTest::cleanup();
-}
-
 void RemoteIDSettingsTest::_euValidatorValidation_data()
 {
     QTest::addColumn<QString>("operatorID");
@@ -140,7 +119,6 @@ void RemoteIDSettingsTest::_operatorIDValidForRegionSignalEmittedOncePerTransiti
     QVERIFY(!settings->operatorIDValidForRegion());
 
     QSignalSpy spy(settings, &RemoteIDSettings::operatorIDValidForRegionChanged);
-    QVERIFY(spy.isValid());
 
     // false -> true: exactly one emission (sanitization must not cause a second)
     settings->operatorIDEU()->setRawValue(QString::fromLatin1(kValidFullOperatorID));
@@ -189,7 +167,6 @@ void RemoteIDSettingsTest::_basicIDValidSignalEmittedOncePerTransition()
     QVERIFY(!settings->basicIDValid());
 
     QSignalSpy spy(settings, &RemoteIDSettings::basicIDValidChanged);
-    QVERIFY(spy.isValid());
 
     // false -> true
     settings->basicID()->setRawValue(QStringLiteral("1234567890ABCDEF"));
@@ -296,4 +273,4 @@ void RemoteIDSettingsTest::_legacyOperatorIDMigration()
     QCOMPARE(settings->operatorIDFAA()->rawValue().toString(), QString());
 }
 
-UT_REGISTER_TEST(RemoteIDSettingsTest, TestLabel::Unit)
+UT_REGISTER_TEST(RemoteIDSettingsTest)

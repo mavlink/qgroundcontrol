@@ -61,6 +61,16 @@
       }
     },
     {
+      "name": "Linux-custom",
+      "displayName": "Linux Debug (example custom build, no video GPU paths)",
+      "inherits": ["debug", "lean-debug", "linux-base"],
+      "binaryDir": "${sourceDir}/build/Linux-custom",
+      "cacheVariables": {
+        "QGC_CUSTOM_DIR": "custom-example",
+        "QGC_GST_ENABLE_GPU_PATHS": "OFF"
+      }
+    },
+    {
       "name": "Linux-arm64",
       "displayName": "Linux ARM64 Release",
       "inherits": ["release", "linux-base"],
@@ -104,6 +114,7 @@
     { "name": "Linux-relwithdebinfo", "configurePreset": "Linux-relwithdebinfo", "inherits": ["build-defaults"] },
     { "name": "Linux-coverage", "configurePreset": "Linux-coverage", "inherits": ["build-defaults"] },
     { "name": "Linux-sanitizers", "configurePreset": "Linux-sanitizers", "inherits": ["build-defaults"] },
+    { "name": "Linux-custom", "configurePreset": "Linux-custom", "inherits": ["build-defaults"] },
     { "name": "Linux-arm64", "configurePreset": "Linux-arm64", "inherits": ["build-defaults"] },
     { "name": "Linux-arm64-debug", "configurePreset": "Linux-arm64-debug", "inherits": ["build-defaults"] },
     { "name": "Linux-deb", "configurePreset": "Linux-deb", "inherits": ["build-defaults"] },
@@ -118,6 +129,12 @@
       "configurePreset": "Linux-sanitizers",
       "inherits": ["test-defaults"],
       "filter": { "exclude": { "label": "Flaky|Network|NoSanitizer" } }
+    },
+    {
+      "name": "Linux-custom",
+      "configurePreset": "Linux-custom",
+      "inherits": ["test-defaults"],
+      "filter": { "include": { "label": "Unit" }, "exclude": { "label": "Flaky|Network|StockUI" } }
     }
   ],
   "packagePresets": [
@@ -153,6 +170,14 @@
         { "type": "configure", "name": "Linux-sanitizers" },
         { "type": "build", "name": "Linux-sanitizers" },
         { "type": "test", "name": "Linux-sanitizers" }
+      ]
+    },
+    {
+      "name": "Linux-custom",
+      "steps": [
+        { "type": "configure", "name": "Linux-custom" },
+        { "type": "build", "name": "Linux-custom" },
+        { "type": "test", "name": "Linux-custom" }
       ]
     },
     {

@@ -40,8 +40,8 @@ permissions:
   actions: read
 
 jobs:
-  # android_matrix.py drops the windows leg, the PR long pole by a decent amount, for pull
-  # requests and keeps it for push / merge queue / dispatch.
+  # android_matrix.py drops the slow mac and windows legs for pull requests and keeps them for
+  # push / merge queue / dispatch.
   changes:
     uses: ./.github/workflows/_detect-changes.yml
     with:

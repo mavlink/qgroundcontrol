@@ -193,4 +193,4 @@ void GstAudioBranchTest::_testPinnedErrorOfAFailedSinkStaysAudio()
     gst_bus_set_sync_handler(bus.get(), nullptr, nullptr, nullptr);
 }
 
-UT_REGISTER_TEST(GstAudioBranchTest, TestLabel::Integration)
+UT_REGISTER_TEST(GstAudioBranchTest)

@@ -23,6 +23,7 @@ private slots:
     void _testDisplaySinkHasLatencyOnceLinked();
     void _testFailingHardwareDecoderGivesWayToTheNext_data();
     void _testFailingHardwareDecoderGivesWayToTheNext();
+    void _testSilentHardwareDecoderGivesWayAfterOneStall_data();
     void _testSilentHardwareDecoderGivesWayAfterOneStall();
     void _testFailedDecoderLeavesAutoplugOnlyForAnother_data();
     void _testFailedDecoderLeavesAutoplugOnlyForAnother();

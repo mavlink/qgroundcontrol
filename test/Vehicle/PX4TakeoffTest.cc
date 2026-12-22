@@ -20,9 +20,6 @@ void PX4TakeoffTest::_prepareTakeoff()
     QVERIFY(!vehicle()->armed());
 
     // The accepted takeoff moves the vehicle. The airborne transition creates QGCPressure, which warns on hosts
-    // without a pressure backend.
-    ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Failed to connect to pressure backend")));
-    ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Error Initializing Pressure Sensor")));
 
     mockLink()->clearReceivedMavCommandCounts();
 }
@@ -122,4 +119,4 @@ void PX4TakeoffTest::_takeoffNoResponseDoesNotArm()
     _verifyArmCommandCount(0);
 }
 
-UT_REGISTER_TEST(PX4TakeoffTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(PX4TakeoffTest)

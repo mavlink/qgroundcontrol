@@ -174,11 +174,9 @@ void LinkConfigurationTest::_testTcpCopyFrom()
 void LinkConfigurationTest::_testTcpSettingsRoundtrip()
 {
     // Isolate the test from the real application QSettings store: use an
-    // IniFormat file inside a TempDirFixture so a crash/QFAIL cannot leave
+    // IniFormat file in the temporary folder so a crash/QFAIL cannot leave
     // LinkConfigTest_* keys in the user's config.
-    TestFixtures::TempDirFixture tmpDir;
-    QVERIFY(tmpDir.isValid());
-    const QString iniPath = tmpDir.path() + QStringLiteral("/settings.ini");
+    const QString iniPath = tempFilePath(QStringLiteral("settings.ini"));
 
     const QString root = QStringLiteral("LinkConfigTest_TCP");
     QSettings settings(iniPath, QSettings::IniFormat);
@@ -200,9 +198,7 @@ void LinkConfigurationTest::_testTcpSettingsRoundtrip()
 
 void LinkConfigurationTest::_testTcpHostnameRoundtrip()
 {
-    TestFixtures::TempDirFixture tmpDir;
-    QVERIFY(tmpDir.isValid());
-    const QString iniPath = tmpDir.path() + QStringLiteral("/settings.ini");
+    const QString iniPath = tempFilePath(QStringLiteral("settings.ini"));
 
     const QString root = QStringLiteral("LinkConfigTest_TCPHost");
     QSettings settings(iniPath, QSettings::IniFormat);
@@ -224,9 +220,7 @@ void LinkConfigurationTest::_testTcpHostnameRoundtrip()
 
 void LinkConfigurationTest::_testSuppressAutoReconnectNotPersisted()
 {
-    TestFixtures::TempDirFixture tmpDir;
-    QVERIFY(tmpDir.isValid());
-    const QString iniPath = tmpDir.path() + QStringLiteral("/settings.ini");
+    const QString iniPath = tempFilePath(QStringLiteral("settings.ini"));
 
     const QString root = QStringLiteral("LinkConfigTest_Suppress");
     QSettings settings(iniPath, QSettings::IniFormat);
@@ -374,9 +368,7 @@ void LinkConfigurationTest::_testUdpCopyFrom()
 void LinkConfigurationTest::_testUdpSettingsRoundtrip()
 {
     // See _testTcpSettingsRoundtrip for rationale on the IniFormat isolation.
-    TestFixtures::TempDirFixture tmpDir;
-    QVERIFY(tmpDir.isValid());
-    const QString iniPath = tmpDir.path() + QStringLiteral("/settings.ini");
+    const QString iniPath = tempFilePath(QStringLiteral("settings.ini"));
 
     const QString root = QStringLiteral("LinkConfigTest_UDP");
     QSettings settings(iniPath, QSettings::IniFormat);
@@ -416,9 +408,7 @@ void LinkConfigurationTest::_testUdpHostnamePreservedWhenUnresolved()
 
 void LinkConfigurationTest::_testUdpHostnameRoundtrip()
 {
-    TestFixtures::TempDirFixture tmpDir;
-    QVERIFY(tmpDir.isValid());
-    const QString iniPath = tmpDir.path() + QStringLiteral("/settings.ini");
+    const QString iniPath = tempFilePath(QStringLiteral("settings.ini"));
 
     const QString root = QStringLiteral("LinkConfigTest_UDPHost");
     QSettings settings(iniPath, QSettings::IniFormat);
@@ -487,9 +477,7 @@ void LinkConfigurationTest::_testMockConfigurationCopiedAndPersisted()
     QVERIFY(dest.enableADSB());
     QCOMPARE(dest.firmwareVersion(), QVersionNumber(4, 5, 7));
 
-    TestFixtures::TempDirFixture tmpDir;
-    QVERIFY(tmpDir.isValid());
-    QSettings settings(tmpDir.path() + QStringLiteral("/settings.ini"), QSettings::IniFormat);
+    QSettings settings(tempFilePath(QStringLiteral("settings.ini")), QSettings::IniFormat);
     const QString root = QStringLiteral("LinkConfigTest_Mock");
     original.saveSettings(settings, root);
 
@@ -516,4 +504,4 @@ void LinkConfigurationTest::_testMockHomeLocationOutOfRangeFallsBackToPX4SITL()
     QCOMPARE(config.homeLocationEnum(), MockConfiguration::HomeLocationPX4SITL);
 }
 
-UT_REGISTER_TEST(LinkConfigurationTest, TestLabel::Unit, TestLabel::Comms)
+UT_REGISTER_TEST(LinkConfigurationTest)

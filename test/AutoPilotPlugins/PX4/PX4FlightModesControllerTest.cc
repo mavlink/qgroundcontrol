@@ -6,7 +6,7 @@
 #include "PX4FlightModesController.h"
 #include "Vehicle.h"
 
-UT_REGISTER_TEST(PX4FlightModesControllerTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(PX4FlightModesControllerTest)
 
 // PX4 scales the raw PWM against each channel's RC#_MIN/RC#_MAX, which can lie outside 1000-2000 us, so the page's
 // live mode slot and switch positions need the unclamped values. Users that only need the mode names, such as the
@@ -28,9 +28,7 @@ void PX4FlightModesControllerTest::_rcValuesFollowMonitoring()
     PX4FlightModesController controller;
     controller.setMonitorRc(monitorRc);
     QSignalSpy valuesSpy(&controller, &PX4FlightModesController::rcChannelValuesChanged);
-    QVERIFY(valuesSpy.isValid());
     QSignalSpy vehicleRcSpy(vehicle(), &Vehicle::rcChannelsRawChanged);
-    QVERIFY(vehicleRcSpy.isValid());
 
     mavlink_message_t message{};
     (void) mavlink_msg_rc_channels_pack(
@@ -52,7 +50,6 @@ void PX4FlightModesControllerTest::_rcValuesExpireWithoutInput()
     controller.setRcTimeoutMs(100);
     controller.setMonitorRc(true);
     QSignalSpy vehicleRcSpy(vehicle(), &Vehicle::rcChannelsRawChanged);
-    QVERIFY(vehicleRcSpy.isValid());
 
     mavlink_message_t message{};
     (void) mavlink_msg_rc_channels_pack(

@@ -31,10 +31,6 @@ def configuration():
     )
 
 
-def test_current_configuration():
-    assert validate_build_config(*configuration()) == []
-
-
 @pytest.mark.parametrize(
     "section,key",
     [

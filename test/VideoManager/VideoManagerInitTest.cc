@@ -228,4 +228,4 @@ void VideoManagerInitTest::_testBackendSettingReplacesReceivers()
     QCOMPARE(videoManager._cameraSource->receiver(), videoManager.uvcCamera());
 }
 
-UT_REGISTER_TEST(VideoManagerInitTest, TestLabel::Unit)
+UT_REGISTER_TEST(VideoManagerInitTest)

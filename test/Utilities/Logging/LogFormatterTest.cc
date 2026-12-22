@@ -117,4 +117,4 @@ void LogFormatterTest::_formatDispatch()
     QVERIFY(QJsonDocument::fromJson(jsonl.split('\n').first()).isObject());
 }
 
-UT_REGISTER_TEST(LogFormatterTest, TestLabel::Unit, TestLabel::Utilities)
+UT_REGISTER_TEST_LIGHTWEIGHT(LogFormatterTest)

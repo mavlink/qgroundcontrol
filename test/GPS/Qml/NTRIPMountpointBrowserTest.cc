@@ -7,7 +7,6 @@
 #include <QtTest/QSignalSpy>
 
 #include "Fact.h"
-#include "Fixtures/RAIIFixtures.h"
 #include "ManualScheduler.h"
 #include "MultiVehicleManager.h"
 #include "NTRIP/Support/MockNTRIPTransport.h"
@@ -108,9 +107,8 @@ bool browse(QObject* browser, NTRIPManager& manager, ScriptedNTRIPCaster& caster
 
 void NTRIPMountpointBrowserTest::_rowShowsDistanceInTheDistanceUnit()
 {
-    TestFixtures::SettingsFixture saved;
     Fact* const units = SettingsManager::instance()->unitsSettings()->horizontalDistanceUnits();
-    saved.setFactValue(units, UnitsSettings::HorizontalDistanceUnitsMeters);
+    units->setRawValue(UnitsSettings::HorizontalDistanceUnitsMeters);
     const QGeoCoordinate reference(47.0, 8.0);
     const QGeoCoordinate far = reference.atDistanceAndAzimuth(2500, 90);
     NTRIPSourceTableModel model;
@@ -173,11 +171,9 @@ void NTRIPMountpointBrowserTest::_rowSaysWhyAMountpointCannotWork()
 
 void NTRIPMountpointBrowserTest::_browseMeasuresFromTheGroundStation()
 {
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(SettingsManager::instance()->unitsSettings()->horizontalDistanceUnits(), UnitsSettings::HorizontalDistanceUnitsMeters);
+    SettingsManager::instance()->unitsSettings()->horizontalDistanceUnits()->setRawValue(UnitsSettings::HorizontalDistanceUnitsMeters);
     QVERIFY(!MultiVehicleManager::instance()->activeVehicle());
-    TestFixtures::SettingsFixture host;
-    host.setFactValue(SettingsManager::instance()->ntripSettings()->ntripServerHostAddress(), QStringLiteral("127.0.0.1"));
+    SettingsManager::instance()->ntripSettings()->ntripServerHostAddress()->setRawValue(QStringLiteral("127.0.0.1"));
     ScriptedNTRIPCaster caster;
     QVERIFY(caster.isListening());
     ManualScheduler scheduler;
@@ -216,8 +212,7 @@ void NTRIPMountpointBrowserTest::_browseMeasuresFromTheGroundStation()
 void NTRIPMountpointBrowserTest::_cancelBrowse()
 {
     using Status = NTRIPSourceTableController::FetchStatus;
-    TestFixtures::SettingsFixture host;
-    host.setFactValue(SettingsManager::instance()->ntripSettings()->ntripServerHostAddress(), QStringLiteral("127.0.0.1"));
+    SettingsManager::instance()->ntripSettings()->ntripServerHostAddress()->setRawValue(QStringLiteral("127.0.0.1"));
     ScriptedNTRIPCaster caster;
     ManualScheduler scheduler;
     NTRIPManager manager(nullptr, &scheduler);
@@ -257,8 +252,7 @@ void NTRIPMountpointBrowserTest::_cancelBrowse()
 
 void NTRIPMountpointBrowserTest::_filterNarrowsTheList()
 {
-    TestFixtures::SettingsFixture host;
-    host.setFactValue(SettingsManager::instance()->ntripSettings()->ntripServerHostAddress(), QStringLiteral("127.0.0.1"));
+    SettingsManager::instance()->ntripSettings()->ntripServerHostAddress()->setRawValue(QStringLiteral("127.0.0.1"));
     ScriptedNTRIPCaster caster;
     QVERIFY(caster.isListening());
     ManualScheduler scheduler;
@@ -305,4 +299,4 @@ void NTRIPMountpointBrowserTest::_filterNarrowsTheList()
     QCOMPARE(list->property("count").toInt(), 3);
 }
 
-UT_REGISTER_TEST(NTRIPMountpointBrowserTest, TestLabel::Unit)
+UT_REGISTER_TEST(NTRIPMountpointBrowserTest)

@@ -136,4 +136,4 @@ void DataRateTrackerTest::testRefreshDuringSilence()
     QVERIFY(!tracker.rateUpdated());
 }
 
-QGC_REGISTER_PORTABLE_TEST(DataRateTrackerTest, TestLabel::Unit)
+QGC_REGISTER_PORTABLE_TEST(DataRateTrackerTest)

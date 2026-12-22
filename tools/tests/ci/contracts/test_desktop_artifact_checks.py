@@ -1,13 +1,12 @@
-"""windows.yml audits the install its installer test leaves, and runs the documented GStreamer tests."""
+"""windows.yml audits the install its installer test leaves, and runs the tests of a Debug build."""
 
 from __future__ import annotations
 
+import json
 import re
 
 from ..._helpers import REPO_ROOT, get_steps, load_workflow
 from .._workflows import local_action
-
-GSTREAMER_README = REPO_ROOT / "src/VideoManager/GStreamer/README.md"
 
 
 def test_dll_audit_reads_the_install_directory_the_installer_test_exports() -> None:
@@ -18,21 +17,13 @@ def test_dll_audit_reads_the_install_directory_the_installer_test_exports() -> N
     assert f'"{variable}=$installDir" | Out-File -FilePath $env:GITHUB_ENV' in installer_test
 
 
-def test_windows_gstreamer_job_selects_the_test_classes_the_readme_lists() -> None:
-    steps = get_steps(load_workflow("windows.yml"), "gstreamer-tests")
-    (tests,) = (step for step in steps if local_action(step) == "run-unit-tests")
-    pattern = re.compile(tests["with"]["tests-regex"])
-    documented = re.findall(
-        r"^\| `(\w+Test)` \|", GSTREAMER_README.read_text(encoding="utf-8"), re.M
-    )
-    assert documented
-    assert all(pattern.match(name) for name in documented)
-    # What the receivers share is tested outside the GStreamer folder, so the README's table doesn't list it.
-    shared = (
-        "StreamSupervisorTest",
-        "StreamWatchdogTest",
-        "KeyframeIntervalMeterTest",
-        "RecordingPlanTest",
-    )
-    assert all(pattern.match(name) for name in shared)
-    assert not pattern.match("ParameterManagerTest")
+def test_windows_runs_every_test_of_a_debug_build_with_gstreamer() -> None:
+    steps = get_steps(load_workflow("windows.yml"), "debug-tests")
+    (configure,) = (step for step in steps if local_action(step) == "cmake-configure")
+    name = configure["with"]["preset"]
+    presets = json.loads((REPO_ROOT / "cmake/presets/Windows.json").read_text(encoding="utf-8"))
+    (preset,) = (entry for entry in presets["configurePresets"] if entry["name"] == name)
+    assert preset["inherits"] == ["Windows-debug"]
+    assert preset["cacheVariables"]["QGC_ENABLE_GST_VIDEOSTREAMING"] == "ON"
+    (tests,) = (step for step in steps if local_action(step) == "test-phase")
+    assert "exclude-labels" not in tests["with"]

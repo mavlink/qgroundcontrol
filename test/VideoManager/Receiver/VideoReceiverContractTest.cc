@@ -6,7 +6,6 @@
 #include <QtCore/QDir>
 #include <QtCore/QFileInfo>
 #include <QtCore/QRegularExpression>
-#include <QtCore/QTemporaryDir>
 #include <QtMultimediaQuick/private/qquickvideooutput_p.h>
 #include <QtQuick/QQuickWindow>
 #include <QtTest/QSignalSpy>
@@ -249,12 +248,10 @@ void VideoReceiverContractTest::_testIncompleteAddressStops()
     QVERIFY(!stream.passedThrough(VideoReceiver::State::Reconnecting));
 
     // A stream that doesn't run takes no recording.
-    QTemporaryDir dir;
-    QVERIFY(dir.isValid());
-    stream.receiver->startRecording(dir.filePath(QStringLiteral("stream.mkv")), VideoReceiver::FileFormat::Mkv);
+    stream.receiver->startRecording(tempFilePath(QStringLiteral("stream.mkv")), VideoReceiver::FileFormat::Mkv);
     QVERIFY_SIGNAL_COUNT_WAIT(stream.errorSpy, 2, TestTimeout::mediumMs());
     QVERIFY(!stream.receiver->recording());
-    QVERIFY(QDir(dir.path()).isEmpty());
+    QVERIFY(QDir(tempDirPath()).isEmpty());
 }
 
 void VideoReceiverContractTest::_testStreamLossRestartPolicy_data()
@@ -350,12 +347,10 @@ void VideoReceiverContractTest::_testDeactivateEndsRecording()
     }
     _ignoreBackendLogs();
 
-    QTemporaryDir dir;
-    QVERIFY(dir.isValid());
     ContractStream stream(static_cast<ContractBackend>(backend), /*autoReconnect=*/false);
     QVERIFY(stream.startStreaming());
 
-    stream.receiver->startRecording(dir.filePath(QStringLiteral("stream.mkv")), VideoReceiver::FileFormat::Mkv);
+    stream.receiver->startRecording(tempFilePath(QStringLiteral("stream.mkv")), VideoReceiver::FileFormat::Mkv);
     QVERIFY_SIGNAL_COUNT_WAIT(stream.recordingStartedSpy, 1, TestTimeout::longMs());
     QVERIFY(stream.receiver->recording());
     const QString file = stream.recordingStartedSpy.constFirst().constFirst().toString();
@@ -404,12 +399,10 @@ void VideoReceiverContractTest::_testStreamStoppedForGoodEndsRecording()
     }
     _ignoreBackendLogs();
 
-    QTemporaryDir dir;
-    QVERIFY(dir.isValid());
     // Either the stream is lost with auto-reconnect off, or it is turned off while the stream waits to reconnect.
     ContractStream stream(contractBackend, /*autoReconnect=*/autoReconnectTurnedOff);
     QVERIFY(stream.startStreaming());
-    stream.receiver->startRecording(dir.filePath(QStringLiteral("stream.mkv")), VideoReceiver::FileFormat::Mkv);
+    stream.receiver->startRecording(tempFilePath(QStringLiteral("stream.mkv")), VideoReceiver::FileFormat::Mkv);
     QVERIFY_SIGNAL_COUNT_WAIT(stream.recordingStartedSpy, 1, TestTimeout::longMs());
     const QString file = stream.recordingStartedSpy.constFirst().constFirst().toString();
 
@@ -437,7 +430,7 @@ void VideoReceiverContractTest::_testStreamStoppedForGoodEndsRecording()
     QVERIFY_TRUE_WAIT(!stream.receiver->recording(), TestTimeout::shortMs());
 
     // It takes no other one either.
-    stream.receiver->startRecording(dir.filePath(QStringLiteral("second.mkv")), VideoReceiver::FileFormat::Mkv);
+    stream.receiver->startRecording(tempFilePath(QStringLiteral("second.mkv")), VideoReceiver::FileFormat::Mkv);
     QVERIFY_SIGNAL_COUNT_WAIT(stream.errorSpy, 2, TestTimeout::mediumMs());
     QVERIFY(!stream.receiver->recording());
     QCOMPARE(stream.recordingStartedSpy.count(), 1);
@@ -456,14 +449,12 @@ void VideoReceiverContractTest::_testRecordingBeforeFirstFrame()
     }
     _ignoreBackendLogs();
 
-    QTemporaryDir dir;
-    QVERIFY(dir.isValid());
     ContractStream stream(static_cast<ContractBackend>(backend), /*autoReconnect=*/false);
     stream.receiver->setActive(true);
     QVERIFY(stream.waitForState(VideoReceiver::State::Connecting));
 
     // Nobody sends the stream yet: the recording is taken on and waits for it, with no file to tell of.
-    stream.receiver->startRecording(dir.filePath(QStringLiteral("stream.mkv")), VideoReceiver::FileFormat::Mkv);
+    stream.receiver->startRecording(tempFilePath(QStringLiteral("stream.mkv")), VideoReceiver::FileFormat::Mkv);
     QVERIFY_TRUE_WAIT(stream.receiver->recording(), TestTimeout::shortMs());
     QVERIFY(stream.recordingStartedSpy.isEmpty());
 
@@ -472,8 +463,8 @@ void VideoReceiverContractTest::_testRecordingBeforeFirstFrame()
     QVERIFY_TRUE_WAIT(!stream.receiver->recording(), TestTimeout::mediumMs());
     QVERIFY(stream.recordingStartedSpy.isEmpty());
     QVERIFY(stream.recordingFinishedSpy.isEmpty());
-    QVERIFY(QDir(dir.path()).isEmpty());
+    QVERIFY(QDir(tempDirPath()).isEmpty());
     QVERIFY(stream.errorSpy.isEmpty());
 }
 
-UT_REGISTER_TEST(VideoReceiverContractTest, TestLabel::Integration)
+UT_REGISTER_TEST(VideoReceiverContractTest)

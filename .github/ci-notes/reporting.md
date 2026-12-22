@@ -39,8 +39,8 @@ after a failure is listed in [`actions/README.md`](../actions/README.md#action-n
   selections fail (`--no-tests=error`).
 - Set the repository variable `CODECOV_TEST_ANALYTICS=true` to upload Linux JUnit results to Codecov
   test analytics (OIDC, informational).
-- **Coverage**: GCC uses atomic counter updates; gcovr tolerates the known GCC negative-counter bug
-  and reports discarded counters.
+- **Coverage**: GCC's counters aren't atomic, for speed; gcovr tolerates the negative ones that threads
+  or a known GCC bug leave, and reports discarded counters.
   - Codecov receives only the Cobertura `coverage.xml`, over OIDC (fork PRs upload tokenless). It
     comments but posts no `codecov/project` or `codecov/patch` check (`.github/codecov.yml`), which
     sometimes stayed "in progress" for good.
@@ -65,6 +65,8 @@ review.
   blanks its rows. Single-ABI PR APKs are not compared with multi-ABI release APKs.
 - WIP and optional pre-commit failures do not change the verdict.
 - Coverage counts `src/` only, as on Codecov. Names from pull requests are escaped.
+- Tests that got slower than in the base build are listed for information and never change the
+  verdict. Runners differ, so one run is a hint, not a measurement.
 
 **Triggers.** Dependency Review, Check Links, and Docs do not trigger the comment (`REFRESHED_BY`
 in `test_platform_workflow_names.py`). They only add a status and finish before CodeQL, which runs
@@ -80,7 +82,7 @@ enforces the lists.
 - Posts bug-class findings (errors, `bugprone-*`, `clang-analyzer-*`) on lines the PR adds, as one
   `COMMENT` review. A finding is never repeated, even after its line moves.
 - At most 10 comments per PR over all reviews
-  (`tools/tests/ci/test_analysis_review.py::test_a_pull_request_gets_ten_finding_comments_over_all_its_reviews`);
+  (`tools/tests/ci/reporting/test_analysis_review.py::test_a_pull_request_gets_ten_finding_comments_over_all_its_reviews`);
   errors are posted past that, at most 25 per review.
 - Other warnings (`performance-*`, Clazy) appear only in the comment.
 - Files the merge with the base branch changed are skipped, since line numbers can differ.

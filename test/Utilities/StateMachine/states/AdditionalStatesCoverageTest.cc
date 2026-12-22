@@ -359,4 +359,4 @@ void AdditionalStatesCoverageTest::_testWaitForParamResponseForgetsEarlierError(
     QVERIFY(state->lastParamErrorString().isEmpty());
 }
 
-UT_REGISTER_TEST(AdditionalStatesCoverageTest, TestLabel::Unit, TestLabel::Utilities)
+UT_REGISTER_TEST(AdditionalStatesCoverageTest)

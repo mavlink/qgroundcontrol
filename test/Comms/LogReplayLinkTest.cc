@@ -198,4 +198,4 @@ void LogReplayLinkTest::_testTruncatedLogFails()
     QVERIFY(errorSpy.first().first().toString().contains(QStringLiteral("corrupt or empty")));
 }
 
-UT_REGISTER_TEST(LogReplayLinkTest, TestLabel::Unit, TestLabel::Comms)
+UT_REGISTER_TEST_LIGHTWEIGHT(LogReplayLinkTest)

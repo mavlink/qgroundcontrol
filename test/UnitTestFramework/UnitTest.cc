@@ -1,256 +1,62 @@
 #include "UnitTest.h"
 
+#include <algorithm>
+#include <array>
 #include <atomic>
+#include <cstdio>
 #include <cstring>
 #include <iterator>
+#include <utility>
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QDateTime>
 #include <QtCore/QElapsedTimer>
-#include <QtCore/QEvent>
 #include <QtCore/QFile>
 #include <QtCore/QHash>
 #include <QtCore/QMetaMethod>
 #include <QtCore/QRegularExpression>
-#include <QtCore/QScopeGuard>
-#include <QtCore/QSet>
 #include <QtCore/QSettings>
+#include <QtQml/QQmlEngine>
 #include <QtTest/QSignalSpy>
 #include <QtTest/QTest>
 
-#include "AppSettings.h"
 #include "AutoPilotPlugin.h"
+#include "ColoredSvgImageProvider.h"
+#include "Fact.h"
+#include "FatalStack.h"
 #include "FirmwarePluginManager.h"
+#include "InitialConnectStateMachine.h"
+#include "LinkConfiguration.h"
+#include "LinkInterface.h"
 #include "LinkManager.h"
 #include "LogEntry.h"
 #include "LogManager.h"
+#include "MockLink.h"
 #include "MultiVehicleManager.h"
+#include "ParameterManager.h"
 #include "QGCApplication.h"
-#include "QGCLoggingCategory.h"
 #include "QmlObjectListModel.h"
+#include "SettingsFact.h"
 #include "SettingsManager.h"
+#include "UnitTestLabels.h"
 #include "Vehicle.h"
 #include "VehicleComponent.h"
-
-struct UnitTest::ExpectedLogMessages
-{
-    struct Entry
-    {
-        LogEntry::Level level;
-        QRegularExpression pattern;
-        QString category;
-    };
-
-    struct PendingExpectation
-    {
-        Entry entry;
-        int startIndex = 0;
-    };
-
-    QList<Entry> ignored;
-    QList<PendingExpectation> pending;
-    QSet<int> consumedMessageIndices;
-};
-
-QGC_LOGGING_CATEGORY(UnitTestLog, "Test.UnitTest")
-
-// ============================================================================
-// TestDebug Implementation
-// ============================================================================
-
-QStringList& TestDebug::messages()
-{
-    static QStringList s_messages;
-    return s_messages;
-}
-
-bool& TestDebug::verbose()
-{
-    static bool s_verbose = qEnvironmentVariableIsSet("QGC_TEST_VERBOSE");
-    return s_verbose;
-}
-
-void TestDebug::log(const QString& message)
-{
-    messages().append(message);
-    while (messages().size() > kMaxBufferedMessages) {
-        messages().removeFirst();
-    }
-
-    if (isVerbose()) {
-        qCDebug(UnitTestLog) << message;
-    }
-}
-
-void TestDebug::setVerbose(bool v)
-{
-    verbose() = v;
-}
-
-bool TestDebug::isVerbose()
-{
-    return verbose();
-}
-
-QStringList TestDebug::recentMessages()
-{
-    return messages();
-}
-
-void TestDebug::clearMessages()
-{
-    messages().clear();
-}
+#include "VehicleLinkManager.h"
 
 namespace {
 
 constexpr int kFileCompareBufferSize = 8192;
-constexpr int kMaxTimeoutDebugMessages = 10;
 
-// Single source of truth for label name/value mapping
-struct LabelMapping
-{
-    TestLabel label;
-    const char* name;
-};
-
-// clang-format off
-constexpr LabelMapping kLabelMappings[] = {
-    {TestLabel::Unit,           "unit"},
-    {TestLabel::Integration,    "integration"},
-    {TestLabel::Vehicle,        "vehicle"},
-    {TestLabel::MissionManager, "missionmanager"},
-    {TestLabel::Comms,          "comms"},
-    {TestLabel::Utilities,      "utilities"},
-    {TestLabel::Slow,           "slow"},
-    {TestLabel::Network,        "network"},
-    {TestLabel::Joystick,       "joystick"},
-    {TestLabel::AnalyzeView,    "analyzeview"},
-    {TestLabel::Terrain,        "terrain"},
-};
-// clang-format on
-
-// Build hash map lazily for O(1) string→label lookup
-const QHash<QString, TestLabel>& labelMap()
-{
-    static const QHash<QString, TestLabel> map = []() {
-        QHash<QString, TestLabel> m;
-        for (const auto& mapping : kLabelMappings) {
-            m.insert(QString::fromLatin1(mapping.name), mapping.label);
-        }
-        return m;
-    }();
-    return map;
-}
-
-QString currentTestName()
-{
-    const char* functionName = QTest::currentTestFunction();
-    const char* dataTag = QTest::currentDataTag();
-
-    QString testName = functionName ? QString::fromLatin1(functionName) : QStringLiteral("<unknown>");
-    if (dataTag && dataTag[0] != '\0') {
-        testName += QStringLiteral(" [") + QString::fromLatin1(dataTag) + QStringLiteral("]");
-    }
-
-    return testName;
-}
-
-void logRecentDebugMessages(const char* header)
-{
-    const QStringList debugMessages = TestDebug::recentMessages();
-    if (debugMessages.isEmpty()) {
-        return;
-    }
-
-    qCWarning(UnitTestLog) << header;
-
-    const int startIndex = qMax(0, debugMessages.size() - kMaxTimeoutDebugMessages);
-    for (int i = startIndex; i < debugMessages.size(); ++i) {
-        qCWarning(UnitTestLog) << "  " << debugMessages.at(i);
-    }
-}
-
-/// Logs why a waitFor*() helper failed. @a details follow the timeout, such as ", count:3".
-void logWaitFailure(const char* failure, QStringView name, const QElapsedTimer& waitTimer, std::chrono::milliseconds timeout, const QString& details = {})
-{
-    qCWarning(UnitTestLog).noquote() << failure << (name.isEmpty() ? QStringLiteral("<unnamed>") : name.toString()) << "in" << currentTestName() << "after" << waitTimer.elapsed()
-                                     << "ms (timeout:" << timeout.count() << "ms" + details + ")";
-    logRecentDebugMessages("Recent test debug messages:");
-}
+std::unique_ptr<QQmlEngine> s_qmlEngine;
 
 }  // anonymous namespace
-
-// ============================================================================
-// Label Conversion Functions
-// ============================================================================
-
-TestLabel labelFromString(const QString& name)
-{
-    return labelMap().value(name.toLower().trimmed(), TestLabel::None);
-}
-
-QString labelToString(TestLabel label)
-{
-    if (label == TestLabel::None) {
-        return QStringLiteral("none");
-    }
-    for (const auto& mapping : kLabelMappings) {
-        if (mapping.label == label) {
-            return QString::fromLatin1(mapping.name);
-        }
-    }
-    return QStringLiteral("unknown");
-}
-
-TestLabels parseLabels(const QString& labelStr)
-{
-    TestLabels labels;
-    const QStringList parts = labelStr.split(',', Qt::SkipEmptyParts);
-
-    for (const QString& part : parts) {
-        TestLabel label = labelFromString(part);
-        if (label != TestLabel::None) {
-            labels |= label;
-        }
-    }
-
-    return labels;
-}
-
-QString labelsToString(TestLabels labels)
-{
-    if (labels == TestLabels()) {
-        return QStringLiteral("[]");
-    }
-
-    QStringList names;
-    for (const auto& mapping : kLabelMappings) {
-        if (labels.testFlag(mapping.label)) {
-            names.append(QString::fromLatin1(mapping.name));
-        }
-    }
-
-    return QStringLiteral("[") + names.join(QStringLiteral(", ")) + QStringLiteral("]");
-}
-
-QStringList availableLabelNames()
-{
-    QStringList names;
-    names.reserve(std::size(kLabelMappings));
-    for (const auto& mapping : kLabelMappings) {
-        names.append(QString::fromLatin1(mapping.name));
-    }
-    return names;
-}
 
 // ============================================================================
 // UnitTest Implementation
 // ============================================================================
 
 UnitTest::UnitTest(QObject* parent)
-    : QObject(parent)
-    , _expectedLogMessages(std::make_unique<ExpectedLogMessages>())
+    : UnitTestBase(parent)
 {}
 
 UnitTest::~UnitTest()
@@ -287,26 +93,26 @@ void UnitTest::setOutputFile(const QString& outputFile)
     _outputFile() = outputFile;
 }
 
-QStringList UnitTest::registeredTests()
+QStringList UnitTest::registeredTests(const QStringList& labelFilter)
 {
     QStringList names;
     for (const UnitTest* test : _testList()) {
-        names.append(test->objectName());
-    }
-    return names;
-}
-
-QStringList UnitTest::registeredTests(TestLabels labelFilter)
-{
-    QStringList names;
-    for (const UnitTest* test : _testList()) {
-        // If no filter specified, include all tests
-        // If filter specified, test must have at least one matching label
-        if (labelFilter == TestLabels() || test->hasAnyLabel(labelFilter)) {
+        if (labelFilter.isEmpty() || test->hasAnyLabel(labelFilter)) {
             names.append(test->objectName());
         }
     }
     return names;
+}
+
+QStringList UnitTest::labels() const
+{
+    return QGCUnitTest::testLabels().value(objectName());
+}
+
+bool UnitTest::hasAnyLabel(const QStringList& labels) const
+{
+    const QStringList own = this->labels();
+    return std::ranges::any_of(labels, [&own](const QString& label) { return own.contains(label, Qt::CaseInsensitive); });
 }
 
 int UnitTest::testCount()
@@ -314,14 +120,25 @@ int UnitTest::testCount()
     return _testList().size();
 }
 
-QStringList UnitTest::registeredLightweightTests(TestLabels labelFilter)
+QStringList UnitTest::registeredLightweightTests(const QStringList& labelFilter)
 {
     QStringList names;
     for (const UnitTest* test : _testList()) {
         if (!test->lightweight() || test->standalone()) {
             continue;
         }
-        if (labelFilter == TestLabels() || test->hasAnyLabel(labelFilter)) {
+        if (labelFilter.isEmpty() || test->hasAnyLabel(labelFilter)) {
+            names.append(test->objectName());
+        }
+    }
+    return names;
+}
+
+QStringList UnitTest::standaloneTests()
+{
+    QStringList names;
+    for (const UnitTest* test : _testList()) {
+        if (test->standalone()) {
             names.append(test->objectName());
         }
     }
@@ -348,116 +165,14 @@ bool UnitTest::isVerbose()
     return TestDebug::isVerbose();
 }
 
-bool UnitTest::waitForSignal(QSignalSpy& spy, std::chrono::milliseconds timeout, QStringView signalName)
+QQmlEngine* UnitTest::sharedQmlEngine()
 {
-    QElapsedTimer waitTimer;
-    waitTimer.start();
-
-    if (spy.wait(timeout)) {
-        return true;
+    if (!s_qmlEngine) {
+        s_qmlEngine = std::make_unique<QQmlEngine>();
+        s_qmlEngine->addImportPath(QStringLiteral("qrc:/qml"));
+        s_qmlEngine->addImageProvider(QLatin1String(ColoredSvgImageProvider::ProviderId), new ColoredSvgImageProvider());
     }
-
-    logWaitFailure("Timeout waiting for signal", signalName, waitTimer, timeout, QStringLiteral(", count:%1").arg(spy.count()));
-    return false;
-}
-
-bool UnitTest::waitForNoSignal(QSignalSpy& spy, std::chrono::milliseconds timeout, QStringView signalName)
-{
-    const int initialCount = spy.count();
-    QElapsedTimer waitTimer;
-    waitTimer.start();
-
-    const bool signalReceived = QTest::qWaitFor([&spy, initialCount]() { return spy.count() > initialCount; }, timeout);
-    if (!signalReceived) {
-        return true;
-    }
-
-    logWaitFailure("Unexpected signal", signalName, waitTimer, timeout, QStringLiteral(", initial:%1, current:%2").arg(initialCount).arg(spy.count()));
-    return false;
-}
-
-bool UnitTest::waitForSignalCount(QSignalSpy& spy, int expectedCount, std::chrono::milliseconds timeout, QStringView signalName)
-{
-    if (expectedCount <= 0 || spy.count() >= expectedCount) {
-        return true;
-    }
-
-    QElapsedTimer waitTimer;
-    waitTimer.start();
-
-    // QSignalSpy::wait spins an event loop; QTest::qWaitFor sleeps 10 ms between event passes,
-    // which throttles multi-message exchanges such as MockLink FTP transfers.
-    while (spy.count() < expectedCount) {
-        const std::chrono::milliseconds remaining = timeout - std::chrono::milliseconds(waitTimer.elapsed());
-        if ((remaining <= std::chrono::milliseconds::zero()) || !spy.wait(remaining)) {
-            break;
-        }
-    }
-    if (spy.count() >= expectedCount) {
-        return true;
-    }
-
-    logWaitFailure("Timeout waiting for signal count", signalName, waitTimer, timeout, QStringLiteral(", expected:%1, actual:%2").arg(expectedCount).arg(spy.count()));
-    return false;
-}
-
-bool UnitTest::waitForCondition(const std::function<bool()>& condition, std::chrono::milliseconds timeout, QStringView conditionName)
-{
-    QElapsedTimer waitTimer;
-    waitTimer.start();
-
-    if (QTest::qWaitFor(condition, timeout)) {
-        return true;
-    }
-
-    logWaitFailure("Timeout waiting for condition", conditionName, waitTimer, timeout);
-    return false;
-}
-
-bool UnitTest::waitForDeleted(const QPointer<QObject>& objectPtr, std::chrono::milliseconds timeout, QStringView objectName)
-{
-    if (objectPtr.isNull()) {
-        return true;
-    }
-
-    if (timeout <= std::chrono::milliseconds::zero()) {
-        timeout = std::chrono::milliseconds(TestTimeout::mediumMs());
-    }
-
-    QElapsedTimer waitTimer;
-    waitTimer.start();
-
-    const bool deleted = QTest::qWaitFor(
-        [&objectPtr]() {
-            QCoreApplication::processEvents(QEventLoop::AllEvents);
-            QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
-            return objectPtr.isNull();
-        },
-        timeout);
-    if (deleted) {
-        return true;
-    }
-
-    logWaitFailure("Timeout waiting for QObject deletion", objectName, waitTimer, timeout);
-    return false;
-}
-
-void UnitTest::settleEventLoopForCleanup(int iterations, int waitMs)
-{
-    if (iterations <= 0) {
-        iterations = TestTimeout::isCI() ? 6 : 3;
-    }
-    if (waitMs < 0) {
-        waitMs = TestTimeout::isCI() ? 10 : 5;
-    }
-
-    for (int i = 0; i < iterations; ++i) {
-        QCoreApplication::processEvents(QEventLoop::AllEvents);
-        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
-        if (i < iterations - 1 && waitMs > 0) {
-            QTest::qWait(waitMs);
-        }
-    }
+    return s_qmlEngine.get();
 }
 
 VehicleComponent* UnitTest::findVehicleComponent(Vehicle* vehicle, const QString& name)
@@ -519,7 +234,20 @@ QString UnitTest::testOutputFileName(const QString& outputFile, const QString& t
     return fileName;
 }
 
-int UnitTest::run(QStringView singleTest, const QString& outputFile, TestLabels labelFilter, TestShard shard)
+QString UnitTest::slowestFunctions(QList<FunctionTime> times)
+{
+    constexpr qsizetype kMaxFunctions = 3;
+    (void) times.removeIf([](const FunctionTime& function) { return function.time < std::chrono::seconds(1); });
+    std::ranges::stable_sort(times, std::ranges::greater{}, &FunctionTime::time);
+
+    QStringList slowest;
+    for (const FunctionTime& function : std::as_const(times).first(std::min(times.size(), kMaxFunctions))) {
+        slowest.append(QStringLiteral("%1 s %2").arg(function.time.count() / 1000.0, 0, 'f', 1).arg(function.name));
+    }
+    return slowest.join(QStringLiteral(", "));
+}
+
+int UnitTest::run(QStringView singleTest, const QString& outputFile, const QStringList& labelFilter, TestShard shard)
 {
     int ret = 0;
     int passed = 0;
@@ -559,7 +287,7 @@ int UnitTest::run(QStringView singleTest, const QString& outputFile, TestLabels 
             }
 
             // If label filter specified, check if test has matching labels
-            if (labelFilter != TestLabels()) {
+            if (!labelFilter.isEmpty()) {
                 shouldRun = test->hasAnyLabel(labelFilter);
             } else {
                 shouldRun = true;  // No filter, run all non-standalone tests
@@ -576,7 +304,7 @@ int UnitTest::run(QStringView singleTest, const QString& outputFile, TestLabels 
 
         bool maxWarningsOk = false;
         const int configuredMaxWarnings = qEnvironmentVariableIntValue("QGC_TEST_MAXWARNINGS", &maxWarningsOk);
-        const int maxWarnings = (maxWarningsOk && configuredMaxWarnings >= 0) ? configuredMaxWarnings : 100;
+        const int maxWarnings = (maxWarningsOk && configuredMaxWarnings >= 0) ? configuredMaxWarnings : 1000;
 
         QStringList args;
         args << "*" << "-maxwarnings" << QString::number(maxWarnings);
@@ -602,8 +330,17 @@ int UnitTest::run(QStringView singleTest, const QString& outputFile, TestLabels 
         testTimer.start();
 
         const int testResult = QTest::qExec(test, args);
+        // Not left to the end of the process, where the application it uses is gone
+        s_qmlEngine.reset();
 
         const qint64 elapsed = testTimer.elapsed();
+
+        // Printed as Qt Test's own lines are, last, where CTest keeps it of a passed test's output
+        const QString slowest = slowestFunctions(test->functionTimes());
+        if (!slowest.isEmpty()) {
+            (void) std::fprintf(stdout, "Slowest: %s\n", qPrintable(slowest));
+            (void) std::fflush(stdout);
+        }
 
         if (testResult != 0) {
             failed++;
@@ -671,16 +408,52 @@ int UnitTest::run(QStringView singleTest, const QString& outputFile, TestLabels 
 
 static std::atomic<QtMessageHandler> s_qtestHandler{nullptr};
 
+/// Where each critical message of the running test function first came from. GLib's, which GStreamer logs for a call
+/// with a bad argument, don't name the caller.
+static QBasicMutex s_criticalStacksMutex;
+using CriticalStacks = QHash<QString, QString>;
+Q_GLOBAL_STATIC(CriticalStacks, s_criticalStacks)
+
+/// The offscreen and software backends of the UI tests give these for every window and frame. Printed, they made up
+/// nearly all of a UI suite's output and used up its warning limit.
+static bool isOffscreenNoise(const QString& msg)
+{
+    static constexpr std::array kPrefixes{
+        QLatin1StringView("Unexpected condition met: \"QSGRendererInterface::isApiRhiBased"),
+        QLatin1StringView("The Qt Quick scene is using a rendering method that is not based on QRhi"),
+        QLatin1StringView("This plugin does not support propagateSizeHints"),
+    };
+    return std::ranges::any_of(kPrefixes, [&msg](QLatin1StringView prefix) { return msg.startsWith(prefix); });
+}
+
 static void testCaptureHandler(QtMsgType type, const QMessageLogContext& context, const QString& msg)
 {
     // Capture for unit‑test introspection
     LogManager::captureIfEnabled(type, context, msg);
+    if (type == QtCriticalMsg) {
+        const QMutexLocker locker(&s_criticalStacksMutex);
+        if (!s_criticalStacks->contains(msg)) {
+            s_criticalStacks->insert(msg, currentStack());
+        }
+    }
+
+#ifdef Q_OS_MACOS
+    if (type == QtFatalMsg) {
+        // Every thread's, so before QTest's handler fails the test, which ends the wait the main thread may be in
+        printFatalStack();
+    }
+#endif
 
     // Chain to QTest's handler for normal test output
     const QtMessageHandler handler = s_qtestHandler.load(std::memory_order_acquire);
-    if (handler) {
+    if (handler && !isOffscreenNoise(msg)) {
         handler(type, context, msg);
     }
+#ifndef Q_OS_MACOS
+    if (type == QtFatalMsg) {
+        printFatalStack();
+    }
+#endif
 }
 
 void UnitTest::initTestCase()
@@ -701,65 +474,29 @@ void UnitTest::cleanupTestCase()
     }
 }
 
-void UnitTest::expectLogMessage(const char* category, QtMsgType type, const QRegularExpression& pattern)
-{
-    Q_ASSERT_X(category && *category != '\0', "expectLogMessage", "category must not be empty — use the exact Qt logging category string (e.g. \"Utilities.QGCFileHelper\")");
-    _expectedLogMessages->pending.append({
-        .entry = {LogEntry::fromQtMsgType(type), pattern, QString::fromLatin1(category)},
-        .startIndex = static_cast<int>(LogManager::capturedMessages().size()),
-    });
-}
-
-void UnitTest::verifyExpectedLogMessage()
-{
-    if (_expectedLogMessages->pending.isEmpty()) {
-        QFAIL("verifyExpectedLogMessage called with no pending expectLogMessage.");
-    }
-
-    auto matches = [](const LogEntry& m, const ExpectedLogMessages::Entry& e) {
-        if (e.level != m.level) {
-            return false;
-        }
-        if (!e.pattern.match(m.message).hasMatch()) {
-            return false;
-        }
-        if (e.category != m.category) {
-            return false;
-        }
-        return true;
-    };
-
-    const ExpectedLogMessages::PendingExpectation expected = _expectedLogMessages->pending.front();
-
-    const auto allMsgs = LogManager::capturedMessages();
-    for (int i = expected.startIndex; i < allMsgs.size(); ++i) {
-        if (_expectedLogMessages->consumedMessageIndices.contains(i)) {
-            continue;
-        }
-        if (!matches(allMsgs[i], expected.entry)) {
-            continue;
-        }
-
-        _expectedLogMessages->consumedMessageIndices.insert(i);
-        _expectedLogMessages->pending.removeFirst();
-        return;
-    }
-
-    const QString detail =
-        QStringLiteral("Expected log message was not captured after expectLogMessage. pattern='%1' category='%2'").arg(expected.entry.pattern.pattern(), expected.entry.category);
-    _expectedLogMessages->pending.removeFirst();
-    QFAIL(qPrintable(detail));
-}
-
 void UnitTest::expectAppMessage(const QRegularExpression& messagePattern)
 {
     expectLogMessage("API.QGCApplication.AppMessage", QtDebugMsg, messagePattern);
 }
 
-void UnitTest::ignoreLogMessage(const char* category, QtMsgType type, const QRegularExpression& pattern)
+void UnitTest::setVehicleParameter(Fact* fact, const QVariant& rawValue)
 {
-    Q_ASSERT_X(category && *category != '\0', "ignoreLogMessage", "category must not be empty — use the exact Qt logging category string (e.g. \"Utilities.QGCFileHelper\")");
-    _expectedLogMessages->ignored.append({LogEntry::fromQtMsgType(type), pattern, QString::fromLatin1(category)});
+    QVERIFY(fact);
+    if (fact->rawValue() == rawValue) {
+        return;
+    }
+
+    QSignalSpy ackSpy(fact, &Fact::vehicleUpdated);
+    const bool rebootNotice = fact->vehicleRebootRequired();
+    if (rebootNotice) {
+        qgcApp()->resetRebootMessageDebounce();
+        expectAppMessage(QRegularExpression(QStringLiteral("Vehicle reboot required for changes to take effect")));
+    }
+    fact->setRawValue(rawValue);
+    QVERIFY(waitForSignalCount(ackSpy, 1, TestTimeout::mediumMs(), fact->name()));
+    if (rebootNotice) {
+        verifyExpectedLogMessage();
+    }
 }
 
 bool UnitTest::apmFirmwareSupported()
@@ -775,10 +512,7 @@ bool UnitTest::betaflightFirmwareSupported()
 void UnitTest::init()
 {
     _initCalled = true;
-    _failureContextDumped = false;
-    _expectedLogMessages->ignored.clear();
-    _expectedLogMessages->pending.clear();
-    _expectedLogMessages->consumedMessageIndices.clear();
+    UnitTestBase::init();
 
     // showRebootAppMessage() debounces repeats (2 min) across tests — reset so each
     // test deterministically sees its own reboot message. Lightweight harness runs a
@@ -820,9 +554,11 @@ void UnitTest::init()
     // GL bridge disables itself and falls back to software decode — by design in tests.
     ignoreLogMessage("Video.GStreamer.HwBuffers.GstGlBridge", QtWarningMsg, QRegularExpression(QStringLiteral("GL bridge disabled")));
 
-    // Start capturing log messages for this test (cleared from previous test)
-    LogManager::clearCapturedMessages();
-    LogManager::setCaptureEnabled(true);
+    // The offscreen and software backends have no RHI, so a video sink can't import frames on the GPU.
+    ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("No RHI backend")));
+
+    // Most machines have no pressure sensor.
+    ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Failed to connect to pressure backend|Error Initializing Pressure Sensor")));
 
     // Per-test settings isolation. QGCApplication clears settings once at process startup
     // when running unit tests, but every test function of a class shares that one process,
@@ -835,114 +571,207 @@ void UnitTest::init()
         settings.sync();
     }
 
-    // Force offline vehicle back to defaults. Lightweight (bare QCoreApplication) tests run
-    // without the SettingsManager toolbox, so guard against a missing AppSettings rather than
-    // dereferencing null.
-    // Note: There is deliberately no generic "reset all settings facts to defaults" sweep here.
-    // Some facts (e.g. AppSettings::savePath) are boot-initialized programmatically to values
-    // that differ from their JSON defaults; resetting them to defaults mid-run breaks the app
-    // (savePath in particular falls back to relative paths under the ctest cwd — the build
-    // directory). Tests that mutate settings facts must save and restore them explicitly.
-    if (AppSettings* const appSettings = SettingsManager::instance()->appSettings()) {
-        appSettings->offlineEditingFirmwareClass()->setRawValue(appSettings->offlineEditingFirmwareClass()->rawDefaultValue());
-        appSettings->offlineEditingVehicleClass()->setRawValue(appSettings->offlineEditingVehicleClass()->rawDefaultValue());
-    }
+    // The facts keep their values in memory: cleanup() restores those
+    _saveSettings();
 }
 
 void UnitTest::cleanup()
 {
     _cleanupCalled = true;
-    dumpFailureContextIfTestFailed(QStringLiteral("cleanup"));
-    // Again on the way out, for a failure the checks below raise: QFAIL returns from here.
-    const auto dumpGuard = qScopeGuard([this] { dumpFailureContextIfTestFailed(QStringLiteral("cleanup")); });
+    disconnectAdditionalVehicles();
+    _restoreSettings();
+    UnitTestBase::cleanup();
+    _failOnLeftovers();
+}
 
-    // Keep log capture enabled through the settle/verification phase so warnings
-    // emitted while draining queued events are still subject to strict checking.
-    // The scope guard guarantees capture is disabled on every exit path, including
-    // the early returns taken by the QFAIL macros below.
-    const auto captureGuard = qScopeGuard([] { LogManager::setCaptureEnabled(false); });
+std::pair<Vehicle*, MockLink*> UnitTest::connectAdditionalVehicle(const std::function<MockLink*()>& start)
+{
+    expectAppMessage(QRegularExpression(QStringLiteral("Connected to Vehicle [0-9]+")));
+    const QPointer<MockLink> link = start();
+    if (!link) {
+        QTest::qFail("Failed to start the MockLink of an additional vehicle", __FILE__, __LINE__);
+        return {};
+    }
+    _additionalLinks.append(link);
 
-    // Drain queued events and flush DeferredDelete across several passes to
-    // prevent cross-test contamination; a single qWait(0) pass is insufficient.
-    settleEventLoopForCleanup();
+    MultiVehicleManager* const vehicles = MultiVehicleManager::instance();
+    const auto ready = [vehicles, id = link->vehicleId()] {
+        const Vehicle* const vehicle = vehicles->getVehicleById(id);
+        return vehicle && vehicle->isInitialConnectComplete();
+    };
+    if (!waitForCondition(ready, TestTimeout::longMs(), u"additional vehicle connected") || !link) {
+        QTest::qFail("Timeout waiting for an additional vehicle", __FILE__, __LINE__);
+        return {};
+    }
+    verifyExpectedLogMessage();
+    return {vehicles->getVehicleById(link->vehicleId()), link};
+}
 
-    // Fail the test if any unexpected captured log messages were emitted (strict mode).
-    // Skip if the test already failed to avoid noisy double-failure reports.
-    if (!QTest::currentTestFailed()) {
-        if (!_expectedLogMessages->pending.isEmpty()) {
-            const auto expected = _expectedLogMessages->pending.front().entry;
-            _expectedLogMessages->pending.clear();
-            const QString detail = QStringLiteral("expectLogMessage was called without a matching verifyExpectedLogMessage. pattern='%1' category='%2'")
-                                       .arg(expected.pattern.pattern(), expected.category);
-            QFAIL(qPrintable(detail));
+void UnitTest::disconnectAdditionalVehicles()
+{
+    const QList<QPointer<MockLink>> links = std::exchange(_additionalLinks, {});
+    for (const QPointer<MockLink>& link : links) {
+        if (!link) {
+            continue;
         }
-
-        auto isIgnored = [this](const LogEntry& m) {
-            for (const auto& e : _expectedLogMessages->ignored) {
-                if (e.level != m.level) {
-                    continue;
-                }
-                if (!e.pattern.match(m.message).hasMatch()) {
-                    continue;
-                }
-                if (e.category != m.category) {
-                    continue;
-                }
-                return true;
-            }
-            return false;
-        };
-
-        const auto allMsgs = LogManager::capturedMessages();
-        QString strictDetails;
-        for (int i = 0; i < allMsgs.size(); ++i) {
-            if (_expectedLogMessages->consumedMessageIndices.contains(i)) {
-                continue;
-            }
-            const LogEntry& m = allMsgs[i];
-            if (isIgnored(m)) {
-                continue;
-            }
-            const char* lvl = (m.level == LogEntry::Debug) ? "debug"
-                : (m.level == LogEntry::Warning)           ? "warning"
-                : (m.level == LogEntry::Info)              ? "info"
-                : (m.level == LogEntry::Critical)
-                ? "critical"
-                : "other";
-            strictDetails += QStringLiteral("  [%1][%2] %3\n").arg(QLatin1String(lvl), m.category, m.message);
-        }
-
-        if (!strictDetails.isEmpty()) {
-            QFAIL(qPrintable(QStringLiteral("Unexpected log messages (strict mode):\n%1").arg(strictDetails)));
+        const quint32 id = link->vehicleId();
+        link->disconnect();
+        // QSignalSpy::wait returns immediately once the test has failed, so poll
+        if (!QTest::qWaitFor([id] { return !MultiVehicleManager::instance()->getVehicleById(id); }, TestTimeout::longMs())) {
+            QTest::qFail("Timeout waiting for an additional vehicle to go", __FILE__, __LINE__);
         }
     }
 }
 
-void UnitTest::dumpFailureContextIfTestFailed(QStringView reason)
+void UnitTest::_saveSettings()
 {
-    if (_failureContextDumped || !QTest::currentTestFailed()) {
+    // A lightweight test has no settings groups, so nothing is found
+    _settingsBeforeTest.clear();
+    const QList<SettingsFact*> facts = SettingsManager::instance()->findChildren<SettingsFact*>();
+    for (const SettingsFact* const fact : facts) {
+        _settingsBeforeTest.insert(fact, fact->rawValue());
+    }
+}
+
+void UnitTest::_restoreSettings()
+{
+    if (_settingsBeforeTest.isEmpty()) {
+        return;  // init() did not get to _saveSettings()
+    }
+
+    // Restoring one setting can change another, so repeat until all have their value
+    constexpr int kMaxPasses = 3;
+    bool changed = true;
+    for (int pass = 0; changed && (pass < kMaxPasses); ++pass) {
+        changed = false;
+        const QList<SettingsFact*> facts = SettingsManager::instance()->findChildren<SettingsFact*>();
+        for (SettingsFact* const fact : facts) {
+            // Groups create a fact on first use. Some facts get another value than their default at boot, but those
+            // exist before the first test.
+            const auto saved = _settingsBeforeTest.constFind(fact);
+            if ((saved == _settingsBeforeTest.constEnd()) && !fact->defaultValueAvailable()) {
+                continue;
+            }
+            const QVariant value = (saved != _settingsBeforeTest.constEnd()) ? *saved : fact->rawDefaultValue();
+            if (fact->rawValue() != value) {
+                fact->setRawValue(value);
+                changed = true;
+            }
+        }
+    }
+    _settingsBeforeTest.clear();
+}
+
+QString UnitTest::leftovers(const MockLink* kept)
+{
+    if (!qobject_cast<QGCApplication*>(QCoreApplication::instance())) {
+        return {};
+    }
+    QStringList found;
+    const QmlObjectListModel* const vehicles = MultiVehicleManager::instance()->vehicles();
+    for (int i = 0; i < vehicles->count(); ++i) {
+        const Vehicle* const vehicle = vehicles->value<const Vehicle*>(i);
+        if (!kept || (static_cast<quint32>(vehicle->id()) != kept->vehicleId())) {
+            found.append(QStringLiteral("vehicle %1").arg(vehicle->id()));
+        }
+    }
+    const QList<SharedLinkInterfacePtr> links = LinkManager::instance()->links();
+    for (const SharedLinkInterfacePtr& link : links) {
+        if (link.get() == kept) {
+            continue;
+        }
+        const SharedLinkConfigurationPtr config = link->linkConfiguration();
+        found.append(QStringLiteral("link %1").arg(config ? config->name() : QStringLiteral("(no configuration)")));
+    }
+    return found.join(QStringLiteral(", "));
+}
+
+void UnitTest::_failOnLeftovers()
+{
+    // A vehicle goes away shortly after its link
+    const auto nothingLeft = [this] { return leftovers(keptMockLink()).isEmpty(); };
+    if (QTest::qWaitFor(nothingLeft, TestTimeout::shortMs())) {
         return;
     }
 
-    _failureContextDumped = true;
-
-    const QString testFunction = currentTestName();
-    if (reason.isEmpty()) {
-        qCWarning(UnitTestLog) << "Failure context dump for" << objectName() << "::" << testFunction;
-    } else {
-        qCWarning(UnitTestLog) << "Failure context dump for" << objectName() << "::" << testFunction << "(" << reason.toString() << ")";
+    // Remove them, so the next test does not start with them. That takes a kept link too.
+    const QString found = leftovers(keptMockLink());
+    LinkManager::instance()->disconnectAll();
+    (void) QTest::qWaitFor([] { return leftovers().isEmpty(); }, TestTimeout::mediumMs());
+    if (!QTest::currentTestFailed()) {
+        QFAIL(qPrintable(QStringLiteral("The test left behind: %1").arg(found)));
     }
+}
 
-    const QString fixtureSummary = failureContextSummary();
-    if (!fixtureSummary.isEmpty()) {
-        qCWarning(UnitTestLog) << "Fixture state:";
-        const QStringList lines = fixtureSummary.split('\n', Qt::SkipEmptyParts);
-        for (const QString& line : lines) {
-            qCWarning(UnitTestLog).noquote() << "  " << line;
+void UnitTest::startLogCapture()
+{
+    LogManager::clearCapturedMessages();
+    {
+        const QMutexLocker locker(&s_criticalStacksMutex);
+        s_criticalStacks->clear();
+    }
+    LogManager::setCaptureEnabled(true);
+}
+
+void UnitTest::stopLogCapture()
+{
+    LogManager::setCaptureEnabled(false);
+}
+
+QList<TestLogMessage> UnitTest::capturedLogMessages() const
+{
+    const auto toMsgType = [](LogEntry::Level level) {
+        switch (level) {
+        case LogEntry::Debug:
+            return QtDebugMsg;
+        case LogEntry::Info:
+            return QtInfoMsg;
+        case LogEntry::Warning:
+            return QtWarningMsg;
+        case LogEntry::Critical:
+            return QtCriticalMsg;
+        case LogEntry::Fatal:
+            return QtFatalMsg;
+        }
+        return QtDebugMsg;
+    };
+
+    const QList<LogEntry> entries = LogManager::capturedMessages();
+    QList<TestLogMessage> messages;
+    messages.reserve(entries.size());
+    const QMutexLocker locker(&s_criticalStacksMutex);
+    for (const LogEntry& entry : entries) {
+        messages.append({.type = toMsgType(entry.level),
+                         .category = entry.category,
+                         .message = entry.message,
+                         .stack = (entry.level == LogEntry::Critical) ? s_criticalStacks->value(entry.message) : QString()});
+    }
+    return messages;
+}
+
+QStringList UnitTest::_vehicleContext(Vehicle* vehicle, const Vehicle* activeVehicle)
+{
+    // The states the initial connect is in say what it is waiting for
+    QStringList initialConnect;
+    if (vehicle->isInitialConnectComplete()) {
+        initialConnect.append(QStringLiteral("complete"));
+    } else if (const auto* const machine = vehicle->findChild<InitialConnectStateMachine*>()) {
+        const QSet<QAbstractState*> states = machine->configuration();
+        for (const QAbstractState* const state : states) {
+            initialConnect.append(state->objectName());
         }
     }
 
-    logRecentDebugMessages("Recent test debug messages:");
+    const QString name = QStringLiteral("Vehicle %1%2").arg(vehicle->id()).arg((vehicle == activeVehicle) ? QStringLiteral(" (active)") : QString());
+    QStringList lines{QStringLiteral("%1: initialConnect=%2 parametersReady=%3 communicationLost=%4")
+                          .arg(name, initialConnect.join(QLatin1Char(',')))
+                          .arg(vehicle->parameterManager()->parametersReady())
+                          .arg(vehicle->vehicleLinkManager()->communicationLost())};
+    const QStringList commands = vehicle->pendingMavCommands();
+    for (const QString& command : commands) {
+        lines.append(QStringLiteral("%1 pending command: %2").arg(name, command));
+    }
+    return lines;
 }
 
 QString UnitTest::failureContextSummary() const
@@ -957,16 +786,20 @@ QString UnitTest::failureContextSummary() const
     MultiVehicleManager* vehicleManager = MultiVehicleManager::instance();
     QmlObjectListModel* vehicles = vehicleManager ? vehicleManager->vehicles() : nullptr;
     const int vehicleCount = vehicles ? vehicles->count() : 0;
-    Vehicle* activeVehicle = vehicleManager ? vehicleManager->activeVehicle() : nullptr;
+    const Vehicle* const activeVehicle = vehicleManager ? vehicleManager->activeVehicle() : nullptr;
 
     lines.append(QStringLiteral("MultiVehicleManager: vehicles=%1 activeVehicle=%2").arg(vehicleCount).arg(activeVehicle ? QStringLiteral("present") : QStringLiteral("null")));
-    if (activeVehicle) {
-        lines.append(QStringLiteral("Active vehicle: id=%1 initialConnectComplete=%2").arg(activeVehicle->id()).arg(activeVehicle->isInitialConnectComplete()));
+    for (int i = 0; i < vehicleCount; ++i) {
+        lines.append(_vehicleContext(vehicles->value<Vehicle*>(i), activeVehicle));
     }
 
     LinkManager* linkManager = LinkManager::instance();
-    const int linkCount = linkManager ? linkManager->links().count() : 0;
-    lines.append(QStringLiteral("LinkManager: links=%1").arg(linkCount));
+    const QList<SharedLinkInterfacePtr> links = linkManager ? linkManager->links() : QList<SharedLinkInterfacePtr>();
+    lines.append(QStringLiteral("LinkManager: links=%1").arg(links.count()));
+    for (const SharedLinkInterfacePtr& link : links) {
+        const SharedLinkConfigurationPtr config = link->linkConfiguration();
+        lines.append(QStringLiteral("Link %1: connected=%2").arg(config ? config->name() : QStringLiteral("(no configuration)")).arg(link->isConnected()));
+    }
 
     return lines.join('\n');
 }

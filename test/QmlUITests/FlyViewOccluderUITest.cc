@@ -12,20 +12,11 @@
 #include "GeoScene.h"
 #include "MapPositionTracker.h"
 #include "MockLink.h"
-#include "RAIIFixtures.h"
 #include "SettingsManager.h"
 #include "Vehicle.h"
 #include "VideoSettings.h"
 
-UT_REGISTER_TEST(FlyViewOccluderUITest, TestLabel::Integration)
-
-namespace {
-
-// Generous ceilings: first appearance of loader/engine-gated items vs. QTRY settle polling
-constexpr int kItemAppearTimeoutMs = 10000;
-constexpr int kSettleTimeoutMs = 5000;
-
-}  // namespace
+UT_REGISTER_TEST(FlyViewOccluderUITest)
 
 // Map following treats the Fly View widgets as occluders: a vehicle hidden under
 // the bottom right instrument row recenters the map, a vehicle in the clear does not
@@ -33,11 +24,8 @@ void FlyViewOccluderUITest::_testVehicleUnderWidgetRecenters()
 {
     runWithMockLink([] { return MockLink::startPX4MockLink(); },
                     [this](QPointer<MockLink>, Vehicle*) {
-                        QQuickItem* const mapItem = findVisibleItem(_rootItem, QStringLiteral("geoMapViewport"), kItemAppearTimeoutMs);
-                        QVERIFY2(mapItem, "GeoMap 3D viewport not visible");
-                        QQuickItem* const geoMap = mapItem->parentItem();
-                        auto* const cam = geoMap->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
-                        QVERIFY2(cam, "GeoMapCamera not found");
+                        const auto [mapItem, geoMap, cam] = flyViewGeoMap();
+                        QVERIFY_NO_FAILURE();
                         auto* const scene = geoMap->findChild<GeoScene*>(QStringLiteral("geoMapScene"));
                         QVERIFY2(scene, "GeoScene not found");
                         auto* const positionTracker = geoMap->findChild<MapPositionTracker*>();
@@ -47,19 +35,19 @@ void FlyViewOccluderUITest::_testVehicleUnderWidgetRecenters()
                             cam->setCenter(scene->centerForCoordinateAtScreenPoint(vehicleCoordinate, screenPoint));
                         };
 
-                        QQuickItem* const bottomRightRow = findVisibleItem(_rootItem, QStringLiteral("flyViewBottomRightRowLayout"), kItemAppearTimeoutMs);
+                        QQuickItem* const bottomRightRow = findVisibleItem(_rootItem, QStringLiteral("flyViewBottomRightRowLayout"), TestTimeout::longMs());
                         QVERIFY2(bottomRightRow, "Bottom right instrument row not visible");
-                        QTRY_VERIFY_WITH_TIMEOUT(bottomRightRow->width() > 0 && bottomRightRow->height() > 0, kSettleTimeoutMs);
+                        QTRY_VERIFY_WITH_TIMEOUT(bottomRightRow->width() > 0 && bottomRightRow->height() > 0, TestTimeout::mediumMs());
 
                         // The one-shot centering on the first vehicle position would also move the map
-                        QTRY_VERIFY_WITH_TIMEOUT(positionTracker->firstVehiclePositionReceived(), kItemAppearTimeoutMs);
+                        QTRY_VERIFY_WITH_TIMEOUT(positionTracker->firstVehiclePositionReceived(), TestTimeout::longMs());
 
                         QSignalSpy recenterSpy(positionTracker, &MapPositionTracker::recenterVehicleTo);
                         placeVehicleAt(QPointF(mapItem->width() / 2, mapItem->height() / 2));
                         QVERIFY_NO_SIGNAL_WAIT(recenterSpy, TestTimeout::shortMs());
 
                         placeVehicleAt(mapItem->mapFromItem(bottomRightRow, QPointF(bottomRightRow->width() / 2, bottomRightRow->height() / 2)));
-                        QTRY_VERIFY_WITH_TIMEOUT(recenterSpy.count() > 0, kSettleTimeoutMs);
+                        QTRY_VERIFY_WITH_TIMEOUT(recenterSpy.count() > 0, TestTimeout::mediumMs());
                     });
 }
 
@@ -68,12 +56,11 @@ void FlyViewOccluderUITest::_testCollapsedPipOccludesRestoreButtonOnly()
 {
     // A configured video stream is what makes the Fly View offer PiP
     Fact* const videoSource = SettingsManager::instance()->videoSettings()->videoSource();
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(videoSource, QString::fromLatin1(VideoSettings::videoSourceUDPH264));
+    videoSource->setRawValue(QString::fromLatin1(VideoSettings::videoSourceUDPH264));
 
     QVERIFY_NO_FAILURE(startUI());
 
-    const QPointer<QQuickItem> pipView = findVisibleItem(_rootItem, QStringLiteral("flyViewPipView"), kItemAppearTimeoutMs);
+    const QPointer<QQuickItem> pipView = findVisibleItem(_rootItem, QStringLiteral("flyViewPipView"), TestTimeout::longMs());
     QVERIFY2(pipView, "PiP view not visible");
     QQuickItem* const widgetLayer = findVisibleItem(_rootItem, QStringLiteral("flyViewWidgetLayer"));
     QVERIFY2(widgetLayer, "Fly View widget layer not visible");

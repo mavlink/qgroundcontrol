@@ -9,7 +9,6 @@
 #include <QtCore/QtNumeric>
 
 #include "FactMetaData.h"
-#include "RAIIFixtures.h"
 #include "SettingsManager.h"
 #include "UnitsSettings.h"
 
@@ -352,8 +351,7 @@ void FactMetaDataTest::_verticalMetersUnitsFeetTranslation_test()
     // With vertical distance units set to feet, a double fact must translate to "ft"
     // and the artificial-unit fallback must not clobber the translated units
     Fact* const vertUnitsFact = SettingsManager::instance()->unitsSettings()->verticalDistanceUnits();
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(vertUnitsFact, UnitsSettings::VerticalDistanceUnitsFeet);
+    vertUnitsFact->setRawValue(UnitsSettings::VerticalDistanceUnitsFeet);
 
     FactMetaData meta(FactMetaData::valueTypeDouble);
     meta.setRawUnits("vertical m");
@@ -366,8 +364,7 @@ void FactMetaDataTest::_verticalMetersUnitsFeetTranslation_test()
 void FactMetaDataTest::_copiedMetaDataTracksUnitsChange_test()
 {
     Fact* const vertUnitsFact = SettingsManager::instance()->unitsSettings()->verticalDistanceUnits();
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(vertUnitsFact, UnitsSettings::VerticalDistanceUnitsMeters);
+    vertUnitsFact->setRawValue(UnitsSettings::VerticalDistanceUnitsMeters);
 
     FactMetaData meta(FactMetaData::valueTypeDouble);
     meta.setRawUnits("vertical m");
@@ -496,4 +493,4 @@ void FactMetaDataTest::_unknownKeyRejected_test()
     delete parsedMeta;
 }
 
-UT_REGISTER_TEST(FactMetaDataTest, TestLabel::Unit)
+UT_REGISTER_TEST(FactMetaDataTest)

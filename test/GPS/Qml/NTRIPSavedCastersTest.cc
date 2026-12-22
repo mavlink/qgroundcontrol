@@ -5,7 +5,6 @@
 #include <QtQuick/QQuickItem>
 
 #include "Fact.h"
-#include "Fixtures/RAIIFixtures.h"
 #include "GPSSettingsBindings.h"
 #include "NTRIPManager.h"
 #include "NTRIPSettings.h"
@@ -18,22 +17,21 @@ namespace {
 /// the fixture ends.
 struct EnteredCaster
 {
-    TestFixtures::SettingsFixture saved;
     NTRIPSettings* settings = SettingsManager::instance()->ntripSettings();
 
     EnteredCaster()
     {
-        saved.setFactValue(settings->ntripServerConnectEnabled(), false);
-        saved.setFactValue(settings->ntripServerHostAddress(), QStringLiteral("field.example.com"));
-        saved.setFactValue(settings->ntripServerPort(), 2101);
-        saved.setFactValue(settings->ntripUsername(), QStringLiteral("field-user"));
-        saved.setFactValue(settings->ntripPassword(), QStringLiteral("field-secret"));
-        saved.setFactValue(settings->ntripMountpoint(), QStringLiteral("FIELD"));
-        saved.setFactValue(settings->ntripUseTls(), false);
-        saved.setFactValue(settings->ntripAllowSelfSignedCerts(), false);
-        saved.setFactValue(settings->ntripPinnedCertificate(), QString());
-        saved.setFactValue(settings->ntripSavedCasters(), QString());
-        saved.setFactValue(settings->ntripFailoverEnabled(), false);
+        settings->ntripServerConnectEnabled()->setRawValue(false);
+        settings->ntripServerHostAddress()->setRawValue(QStringLiteral("field.example.com"));
+        settings->ntripServerPort()->setRawValue(2101);
+        settings->ntripUsername()->setRawValue(QStringLiteral("field-user"));
+        settings->ntripPassword()->setRawValue(QStringLiteral("field-secret"));
+        settings->ntripMountpoint()->setRawValue(QStringLiteral("FIELD"));
+        settings->ntripUseTls()->setRawValue(false);
+        settings->ntripAllowSelfSignedCerts()->setRawValue(false);
+        settings->ntripPinnedCertificate()->setRawValue(QString());
+        settings->ntripSavedCasters()->setRawValue(QString());
+        settings->ntripFailoverEnabled()->setRawValue(false);
     }
 
     QString host() const { return settings->ntripServerHostAddress()->rawValue().toString(); }
@@ -354,4 +352,4 @@ void NTRIPSavedCastersTest::_failoverSwitchSetsTheSetting()
     QVERIFY(!part(group, "ntripFailoverSwitch")->property("checked").toBool());
 }
 
-UT_REGISTER_TEST(NTRIPSavedCastersTest, TestLabel::Unit)
+UT_REGISTER_TEST(NTRIPSavedCastersTest)

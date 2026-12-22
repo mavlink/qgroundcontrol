@@ -99,4 +99,4 @@ void MockLinkTest::_apmParamSetVersionsLoadTheirOwnSet()
     }
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(MockLinkTest, TestLabel::Unit, TestLabel::Comms)
+UT_REGISTER_TEST_LIGHTWEIGHT(MockLinkTest)

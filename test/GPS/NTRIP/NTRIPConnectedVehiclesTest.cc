@@ -70,4 +70,4 @@ void NTRIPConnectedVehiclesTest::_lastLiveVehicleControlsStreaming()
     QCOMPARE(attempts.hosts.size(), 2);
 }
 
-UT_REGISTER_TEST(NTRIPConnectedVehiclesTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(NTRIPConnectedVehiclesTest)

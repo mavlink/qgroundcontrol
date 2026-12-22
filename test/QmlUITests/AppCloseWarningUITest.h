@@ -33,6 +33,8 @@ public:
     AppCloseWarningUITest() = default;
 
 private slots:
+    void init() override;
+
     void _testCloseWarningMatrix_data();
     void _testCloseWarningMatrix();
     void _testNoUnsavedMissionWarningForDownloadedMission();

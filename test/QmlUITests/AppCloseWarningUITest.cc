@@ -3,7 +3,6 @@
 #include <QtCore/QPointer>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QScopeGuard>
-#include <QtCore/QTemporaryDir>
 #include <QtQuick/QQuickItem>
 #include <QtQuick/QQuickWindow>
 #include <QtTest/QTest>
@@ -15,7 +14,7 @@
 #include "PlanMasterController.h"
 #include "Vehicle.h"
 
-UT_REGISTER_TEST(AppCloseWarningUITest, TestLabel::Integration, TestLabel::MissionManager)
+UT_REGISTER_TEST(AppCloseWarningUITest)
 
 PlanMasterController* AppCloseWarningUITest::_planViewMasterController()
 {
@@ -46,6 +45,14 @@ bool AppCloseWarningUITest::_forcePlanViewMissionDirty()
     // check reads. The plan need not contain real items for the check to fire.
     masterController->missionController()->setDirty(true);
     return true;
+}
+
+void AppCloseWarningUITest::init()
+{
+    QmlUITestBase::init();
+
+    // Incidental one-time startup message when the map cache DB is upgraded.
+    ignoreLogMessage("API.QGCApplication.AppMessage", QtDebugMsg, QRegularExpression(QStringLiteral("Offline Map Cache database has been upgraded")));
 }
 
 void AppCloseWarningUITest::_testCloseWarningMatrix_data()
@@ -86,9 +93,6 @@ void AppCloseWarningUITest::_testCloseWarningMatrix()
     // connection. The data set never produces this combination.
     QVERIFY2(!pendingWrites || connection, "Invalid matrix row: pending writes without a connection");
 
-    // Incidental one-time startup message when the map cache DB is upgraded.
-    ignoreLogMessage("API.QGCApplication.AppMessage", QtDebugMsg, QRegularExpression(QStringLiteral("Offline Map Cache database has been upgraded")));
-
     QVERIFY_NO_FAILURE(startUI());
 
     QPointer<MockLink> mockLink;
@@ -103,8 +107,7 @@ void AppCloseWarningUITest::_testCloseWarningMatrix()
         if (!appClosed) {
             disconnectMockLink(mockLink);
         }
-        closeUIWindow();
-        destroyUIEngine();
+        stopUI();
     });
 
     if (connection) {
@@ -164,15 +167,12 @@ void AppCloseWarningUITest::_testCloseWarningMatrix()
     QVERIFY_NO_FAILURE(closeAndAccept(expectedDialogs.size()));
 
     // Every shown dialog (if any) was accepted, so the app must finish closing.
-    QVERIFY2(QTest::qWaitFor([this] { return _window && !_window->isVisible(); }, 3000), "App did not close after accepting all close-warning dialogs");
+    QVERIFY2(QTest::qWaitFor([this] { return _window && !_window->isVisible(); }, TestTimeout::mediumMs()), "App did not close after accepting all close-warning dialogs");
     appClosed = true;
 }
 
 void AppCloseWarningUITest::_testNoUnsavedMissionWarningForDownloadedMission()
 {
-    // Incidental one-time startup message when the map cache DB is upgraded.
-    ignoreLogMessage("API.QGCApplication.AppMessage", QtDebugMsg, QRegularExpression(QStringLiteral("Offline Map Cache database has been upgraded")));
-
     // connectMockLinkAndWaitReady (used by runWithMockLink) waits for the
     // vehicle's initialConnectComplete signal. The InitialConnectStateMachine
     // requests the mission as one of its states, so by the time the body runs
@@ -204,9 +204,6 @@ void AppCloseWarningUITest::_testNoUnsavedMissionWarningForDownloadedMission()
 
 void AppCloseWarningUITest::_testNoUnsavedMissionWarningAfterSuccessfulUpload()
 {
-    // Incidental one-time startup message when the map cache DB is upgraded.
-    ignoreLogMessage("API.QGCApplication.AppMessage", QtDebugMsg, QRegularExpression(QStringLiteral("Offline Map Cache database has been upgraded")));
-
     runWithMockLink(
         [] { return MockLink::startPX4MockLink(); },
         [this](QPointer<MockLink> mockLink, Vehicle* vehicle) {
@@ -243,15 +240,9 @@ void AppCloseWarningUITest::_testNoUnsavedMissionWarningAfterSuccessfulUpload()
 
 void AppCloseWarningUITest::_testNoUnsavedMissionWarningAfterSaveToFile()
 {
-    // Incidental one-time startup message when the map cache DB is upgraded.
-    ignoreLogMessage("API.QGCApplication.AppMessage", QtDebugMsg, QRegularExpression(QStringLiteral("Offline Map Cache database has been upgraded")));
-
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-
     runWithMockLink(
         [] { return MockLink::startPX4MockLink(); },
-        [this, &tempDir](QPointer<MockLink> mockLink, Vehicle* vehicle) {
+        [this](QPointer<MockLink> mockLink, Vehicle* vehicle) {
             Q_UNUSED(mockLink);
             Q_UNUSED(vehicle);
 
@@ -264,7 +255,7 @@ void AppCloseWarningUITest::_testNoUnsavedMissionWarningAfterSaveToFile()
             masterController->missionController()->setDirty(true);
             QVERIFY2(masterController->dirtyForSave() && masterController->dirtyForUpload(), "Dirtying the mission controller did not propagate to the master controller");
 
-            QVERIFY(masterController->saveToFile(tempDir.filePath(QStringLiteral("close-warning-test"))));
+            QVERIFY(masterController->saveToFile(tempFilePath(QStringLiteral("close-warning-test"))));
 
             // Saving clears dirty-for-save but the plan was never uploaded.
             QVERIFY(!masterController->dirtyForSave());
@@ -300,16 +291,12 @@ void AppCloseWarningUITest::_testCloseNeedsConfirmation()
     QFETCH(bool, mission);
     QFETCH(bool, connection);
 
-    // Incidental one-time startup message when the map cache DB is upgraded.
-    ignoreLogMessage("API.QGCApplication.AppMessage", QtDebugMsg, QRegularExpression(QStringLiteral("Offline Map Cache database has been upgraded")));
-
     QVERIFY_NO_FAILURE(startUI());
 
     QPointer<MockLink> mockLink;
     const auto guard = qScopeGuard([&] {
         disconnectMockLink(mockLink);
-        closeUIWindow();
-        destroyUIEngine();
+        stopUI();
     });
 
     if (connection) {
@@ -332,9 +319,6 @@ void AppCloseWarningUITest::_testCloseNeedsConfirmation()
 
 void AppCloseWarningUITest::_testBackKeyRaisesCloseWarning()
 {
-    // Incidental one-time startup message when the map cache DB is upgraded.
-    ignoreLogMessage("API.QGCApplication.AppMessage", QtDebugMsg, QRegularExpression(QStringLiteral("Offline Map Cache database has been upgraded")));
-
     runWithMockLink([] { return MockLink::startPX4MockLink(); },
                     [this](QPointer<MockLink> mockLink, Vehicle* vehicle) {
                         Q_UNUSED(mockLink);
@@ -352,7 +336,7 @@ void AppCloseWarningUITest::_testBackKeyRaisesCloseWarning()
                         // An open popup takes back first. onClosing runs synchronously and sets the guard
                         // before any warning is shown, so an unset guard proves the checks never started.
                         QVERIFY2(clickButton(QStringLiteral("toolbar_qgcLogo")), "Failed to open the tool select drawer");
-                        QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("toolbar_viewClose"), TestTimeout::mediumMs()), "Tool select drawer did not open");
+                        QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("toolbar_viewClose")), "Tool select drawer did not open");
                         QTest::keyClick(_window, Qt::Key_Back);
                         QVERIFY2(!_window->property("_reentrantCloseGuard").toBool(), "Back with a popup open started the close checks");
 

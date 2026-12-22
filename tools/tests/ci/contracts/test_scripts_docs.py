@@ -11,14 +11,15 @@ from ..._helpers import REPO_ROOT, TOOLS_DIR
 
 CI_DIR = TOOLS_DIR / "ci"
 TESTS_DIR = TOOLS_DIR / "tests" / "ci"
-# Tests of workflows, actions and other configuration belong in contracts/, not beside script tests.
-# This workflow drift guard stays with the tools/_bootstrap.py tests it extends.
+# Tests of workflows, actions and other configuration, which match no script.
+CONTRACTS_DIR = TESTS_DIR / "contracts"
+# This workflow drift guard extends the tools/_bootstrap.py tests.
 UNMAPPED_TESTS = {"test_bootstrap_sparse_checkout.py"}
 
 # A test the CI documents name as `<file>` or `<file>::<function>`, by its repository path or, for a
 # contract test, by its file name alone.
 TEST_REFERENCE = re.compile(r"`([\w./-]*test_\w+\.py)(?:::(\w+))?`")
-TEST_REFERENCE_ROOTS = (REPO_ROOT, TESTS_DIR / "contracts")
+TEST_REFERENCE_ROOTS = (REPO_ROOT, CONTRACTS_DIR)
 
 
 def _production_scripts() -> set[str]:
@@ -47,18 +48,16 @@ def test_every_script_and_package_has_a_module_docstring() -> None:
     ]
 
 
-def test_every_production_script_has_a_matching_test() -> None:
-    tests = {path.name for path in TESTS_DIR.glob("test_*.py")}
-    missing = {
-        script for script in _production_scripts() if f"test_{Path(script).name}" not in tests
+def test_scripts_and_their_tests_pair_up_in_matching_folders() -> None:
+    expected = {
+        path.with_name(f"test_{path.name}").as_posix() for path in map(Path, _production_scripts())
     }
-    assert not missing
-
-
-def test_every_script_test_matches_a_production_script() -> None:
-    scripts = {Path(script).name for script in _production_scripts()}
-    tests = {path.name for path in TESTS_DIR.glob("test_*.py")} - UNMAPPED_TESTS
-    assert not {test for test in tests if test.removeprefix("test_") not in scripts}
+    tests = {
+        path.relative_to(TESTS_DIR).as_posix()
+        for path in TESTS_DIR.rglob("test_*.py")
+        if CONTRACTS_DIR not in path.parents
+    }
+    assert tests - UNMAPPED_TESTS == expected
 
 
 def test_ci_documents_name_tests_that_exist() -> None:

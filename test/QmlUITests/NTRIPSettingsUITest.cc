@@ -7,25 +7,17 @@
 #include "NTRIPSettings.h"
 #include "SettingsManager.h"
 
-UT_REGISTER_TEST(NTRIPSettingsUITest, TestLabel::Integration)
+UT_REGISTER_TEST(NTRIPSettingsUITest)
 
 void NTRIPSettingsUITest::init()
 {
     UnitTest::init();
 
-    // Every Fact a test changes is saved here, so cleanup() restores it for the next test.
-    _settings = std::make_unique<TestFixtures::SettingsFixture>();
     NTRIPSettings* ntrip = SettingsManager::instance()->ntripSettings();
-    _settings->setFactValue(ntrip->ntripServerConnectEnabled(), false);
-    _settings->setFactValue(ntrip->ntripServerHostAddress(), QString());
-    _settings->setFactValue(ntrip->ntripUseTls(), false);
-    _settings->setFactValue(ntrip->ntripAllowSelfSignedCerts(), false);
-}
-
-void NTRIPSettingsUITest::cleanup()
-{
-    QmlUITestBase::cleanup();
-    _settings.reset();
+    ntrip->ntripServerConnectEnabled()->setRawValue(false);
+    ntrip->ntripServerHostAddress()->setRawValue(QString());
+    ntrip->ntripUseTls()->setRawValue(false);
+    ntrip->ntripAllowSelfSignedCerts()->setRawValue(false);
 }
 
 bool NTRIPSettingsUITest::_navigateToNtripPage()

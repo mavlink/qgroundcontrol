@@ -442,7 +442,6 @@ void GstHwBuffersD3DTest::_testWindowsGpuSinkPreservesSoftwarePixels()
 {
     GSTTEST_SKIP_UNLESS_FACTORIES("videotestsrc");
     // Mapping the center pixel converts on the CPU when Qt Multimedia finds no RHI for this thread, and says so.
-    ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("No RHI backend")));
     QVideoSink videoSink;
     const auto result = GstQgcTest::runPipelineThroughQVideoSink(
         videoSink, "video/x-raw,format=BGRA,width=320,height=240,framerate=30/1",
@@ -478,4 +477,4 @@ void GstHwBuffersD3DTest::_testWindowsGpuSinkPreservesDirectD3D11Memory()
     QCOMPARE(result.lastFormat.pixelFormat(), QVideoFrameFormat::Format_NV12);
 }
 
-UT_REGISTER_TEST(GstHwBuffersD3DTest, TestLabel::Integration)
+UT_REGISTER_TEST(GstHwBuffersD3DTest)

@@ -57,4 +57,4 @@ void QGCStateTest::_testSignalStopsMachine()
     QCOMPARE(signalSpy.count(), 1);
 }
 
-UT_REGISTER_TEST(QGCStateTest, TestLabel::Unit, TestLabel::Utilities)
+UT_REGISTER_TEST_LIGHTWEIGHT(QGCStateTest)

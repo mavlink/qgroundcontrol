@@ -49,9 +49,7 @@ void SerialPortManagerTest::_exclusiveReservations()
 void SerialPortManagerTest::_usbInterfacesWithoutSerialNumbers()
 {
 #if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
-    QTemporaryDir sys;
-    QVERIFY(sys.isValid());
-    const QDir root(sys.path());
+    const QDir root(tempDirPath());
     // Two identical receivers under one hub, the first with two interfaces.
     for (const auto* device : {"hub", "hub/a", "hub/b"}) {
         const QDir parent(root.filePath(QString::fromLatin1(device)));
@@ -190,14 +188,12 @@ void SerialPortManagerTest::_linksToPortsFindThem()
 {
 #if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
     // A device file, and a link to it as udev makes in /dev/serial/by-id
-    QTemporaryDir dir;
-    QVERIFY(dir.isValid());
-    QFile device(dir.filePath(QStringLiteral("ttyACM4")));
+    QFile device(tempFilePath(QStringLiteral("ttyACM4")));
     QVERIFY(device.open(QIODevice::WriteOnly));
     device.close();
     const QString location = QFileInfo(device.fileName()).canonicalFilePath();
-    QVERIFY(QDir(dir.path()).mkpath(QStringLiteral("by-id")));
-    const QString link = dir.filePath(QStringLiteral("by-id/usb-ArduPilot_Pixhawk6X_0123-if00"));
+    QVERIFY(QDir(tempDirPath()).mkpath(QStringLiteral("by-id")));
+    const QString link = tempFilePath(QStringLiteral("by-id/usb-ArduPilot_Pixhawk6X_0123-if00"));
     QVERIFY(QFile::link(location, link));
 
     SerialPortManager::Port autopilot{location, QStringLiteral("ttyACM4"), QGCSerialPortInfo::BoardTypePixhawk, QStringLiteral("Pixhawk6X")};
@@ -210,7 +206,7 @@ void SerialPortManagerTest::_linksToPortsFindThem()
     QCOMPARE(SerialPortManager::linkTarget(QStringLiteral(" %1 ").arg(link)), location);
     QVERIFY(SerialPortManager::linkTarget(location).isEmpty());
     QVERIFY(SerialPortManager::linkTarget(QStringLiteral("ttyACM4")).isEmpty());
-    QVERIFY(SerialPortManager::linkTarget(dir.filePath(QStringLiteral("by-id/absent"))).isEmpty());
+    QVERIFY(SerialPortManager::linkTarget(tempFilePath(QStringLiteral("by-id/absent"))).isEmpty());
     // A name that is not a path is one in /dev, as QSerialPort opens it, such as serial/by-id/...; /dev/fd is a link
     // on every Linux
     const QString devFd = QFileInfo(QStringLiteral("/dev/fd")).canonicalFilePath();
@@ -291,7 +287,7 @@ void SerialPortManagerTest::_portLinksLeadToListedPorts()
 #endif
 }
 
-UT_REGISTER_TEST(SerialPortManagerTest, TestLabel::Unit, TestLabel::Comms)
+UT_REGISTER_TEST_LIGHTWEIGHT(SerialPortManagerTest)
 
 void SerialPortManagerTest::_inventoryNotificationsAndBaudRates()
 {

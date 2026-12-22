@@ -143,6 +143,11 @@ void VisualMissionItem::_updateTerrainAltitude(void)
         return;
     }
 
+    if (!qIsNaN(_terrainAltitude) && QGC::fuzzyCompare(_lastLatTerrainQuery, coordinate().latitude()) && QGC::fuzzyCompare(_lastLonTerrainQuery, coordinate().longitude())) {
+        // Only the altitude changed. The answer to another query would replace an entered home altitude.
+        return;
+    }
+
     _terrainAltitude = qQNaN();
     emit terrainAltitudeChanged(qQNaN());
 

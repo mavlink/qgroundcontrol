@@ -188,4 +188,4 @@ void TileMathTest::_isValidKey()
     QVERIFY(!isValidKey(TileKey{0, 8, 3}));
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(TileMathTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(TileMathTest)

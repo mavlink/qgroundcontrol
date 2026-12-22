@@ -169,7 +169,7 @@ void GPSSourceHealthTest::_logsOnlyHealthTransitions()
     }
 }
 
-UT_REGISTER_TEST(GPSSourceHealthTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(GPSSourceHealthTest)
 
 void GPSSourceHealthTest::_retainedMeasurementExpires_data()
 {

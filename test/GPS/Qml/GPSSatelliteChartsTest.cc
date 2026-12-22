@@ -270,4 +270,4 @@ void GPSSatelliteChartsTest::_chartLimit()
     QCOMPARE(scene.harness.receiver.facts()->numSatellites()->rawValue().toInt(), 130);
 }
 
-UT_REGISTER_TEST(GPSSatelliteChartsTest, TestLabel::Unit)
+UT_REGISTER_TEST(GPSSatelliteChartsTest)

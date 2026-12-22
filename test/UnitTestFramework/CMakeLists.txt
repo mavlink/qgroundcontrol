@@ -3,11 +3,17 @@ target_sources(
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/AllocationTracker.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/AllocationTracker.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/FatalStack.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/FatalStack.h
         ${CMAKE_CURRENT_SOURCE_DIR}/MultiSignalSpy.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/MultiSignalSpy.h
         ${CMAKE_CURRENT_SOURCE_DIR}/PropertyTestHelper.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/TestTimeout.h
         ${CMAKE_CURRENT_SOURCE_DIR}/UnitTest.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/UnitTest.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/UnitTestBase.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/UnitTestBase.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/UnitTestLabels.h
         ${CMAKE_CURRENT_SOURCE_DIR}/UnitTestTileGenerator.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/UnitTestTileGenerator.h
 )
@@ -18,6 +24,15 @@ set_source_files_properties(
     QGCUnitTests
     PROPERTIES
         SKIP_PRECOMPILE_HEADERS ON
+        SKIP_UNITY_BUILD_INCLUSION ON
+)
+
+# Includes windows.h
+set_source_files_properties(
+    "${CMAKE_CURRENT_SOURCE_DIR}/FatalStack.cc"
+    TARGET_DIRECTORY
+    QGCUnitTests
+    PROPERTIES
         SKIP_UNITY_BUILD_INCLUSION ON
 )
 

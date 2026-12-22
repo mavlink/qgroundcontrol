@@ -198,10 +198,6 @@ void RTCMMAVLinkVehicleTest::_replayExcludedFromLiveAdmissions()
         mavlink_msg_global_position_int_pack(1, MAV_COMP_ID_AUTOPILOT1, &position, 0, 473977000, 85456000, 450000, 0, 0, 0, 0, 0);
         append(timestamp + 100000, position);
     }
-    TestFixtures::TempFileFixture logFile(QStringLiteral("correction-replay_XXXXXX.tlog"));
-    QVERIFY(logFile.isValid());
-    QVERIFY(logFile.write(tlog));
-    logFile.file()->close();
     const auto cleanup = qScopeGuard([this]() {
         disconnectAllLinks();
         MAVLinkProtocol::instance()->suspendLogForReplay(false);
@@ -210,7 +206,7 @@ void RTCMMAVLinkVehicleTest::_replayExcludedFromLiveAdmissions()
 
     auto replayConfig = std::make_shared<LogReplayConfiguration>(QStringLiteral("Correction replay"));
     replayConfig->setDynamic(true);
-    replayConfig->setLogFilename(logFile.path());
+    replayConfig->setLogFilename(writeTempFile(QStringLiteral("correction-replay.tlog"), tlog));
     SharedLinkConfigurationPtr sharedConfig = replayConfig;
     QVERIFY(linkManager()->createConnectedLink(sharedConfig));
     const auto replay = linkManager()->sharedLinkInterfacePointerForLink(replayConfig->link());
@@ -283,12 +279,11 @@ void RTCMMAVLinkVehicleTest::_settingSelectsVehicles()
     auto* vehicles = MultiVehicleManager::instance();
     QCOMPARE(vehicles->activeVehicle(), first);
 
-    TestFixtures::SettingsFixture saved;
     auto* settings = SettingsManager::instance()->gpsCorrectionSettings();
-    saved.setFactValue(settings->rtcmUdpInputEnabled(), false);
-    saved.setFactValue(settings->rtcmUdpOutputEnabled(), false);
-    saved.setFactValue(settings->correctionSource(), GPSCorrectionSettings::HighestPriority);
-    saved.setFactValue(settings->correctionVehicles(), GPSCorrectionSettings::AllVehicles);
+    settings->rtcmUdpInputEnabled()->setRawValue(false);
+    settings->rtcmUdpOutputEnabled()->setRawValue(false);
+    settings->correctionSource()->setRawValue(GPSCorrectionSettings::HighestPriority);
+    settings->correctionVehicles()->setRawValue(GPSCorrectionSettings::AllVehicles);
     GPSCorrectionManager corrections;
     GPSSettingsBindings::bindCorrections(settings, &corrections);
     const auto source = corrections.openSource(GPSCorrectionSettings::Ntrip, {});
@@ -374,4 +369,4 @@ void RTCMMAVLinkVehicleTest::_settingSelectsVehicles()
     QVERIFY(!shared->isVisible());
 }
 
-UT_REGISTER_TEST(RTCMMAVLinkVehicleTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(RTCMMAVLinkVehicleTest)

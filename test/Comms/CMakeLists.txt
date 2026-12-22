@@ -8,7 +8,7 @@ target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 add_subdirectory(Bluetooth)
 
 add_qgc_test_suites(LinkConfigurationTest LABELS Unit Comms)
-add_qgc_test_suites(LinkManagerTest LABELS Integration Comms SERIAL)
+add_qgc_test_suites(LinkManagerTest LABELS Integration Comms)
 add_qgc_test_suites(
     LogReplayLinkControllerTest
     LogReplayLinkTest

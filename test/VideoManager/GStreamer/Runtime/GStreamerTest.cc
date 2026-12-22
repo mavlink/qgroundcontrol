@@ -233,4 +233,4 @@ void GStreamerTest::_testVideoBackendRunsInOrder()
     QVERIFY(qobject_cast<QtMultimediaVideoReceiver*>(receiver.get()));
 }
 
-UT_REGISTER_TEST(GStreamerTest, TestLabel::Unit)
+UT_REGISTER_TEST(GStreamerTest)

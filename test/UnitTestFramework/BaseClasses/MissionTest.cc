@@ -58,13 +58,6 @@ RallyPointController* MissionTest::rallyPointController() const
     return _planController ? _planController->rallyPointController() : nullptr;
 }
 
-void MissionTest::clearMission()
-{
-    if (missionController()) {
-        missionController()->removeAll();
-    }
-}
-
 // ============================================================================
 // OfflineMissionTest Implementation
 // ============================================================================
@@ -108,13 +101,6 @@ GeoFenceController* OfflineMissionTest::geoFenceController() const
 RallyPointController* OfflineMissionTest::rallyPointController() const
 {
     return _planController ? _planController->rallyPointController() : nullptr;
-}
-
-void OfflineMissionTest::clearMission()
-{
-    if (missionController()) {
-        missionController()->removeAll();
-    }
 }
 
 void OfflineMissionTest::_missionItemsEqual(const MissionItem& actual, const MissionItem& expected)

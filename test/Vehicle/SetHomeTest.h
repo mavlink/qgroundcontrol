@@ -12,7 +12,9 @@ class SetHomeTest : public VehicleTestManualConnect
 public:
     explicit SetHomeTest(QObject* parent = nullptr)
         : VehicleTestManualConnect(parent)
-    {}
+    {
+        setShareVehicle();
+    }
 
 private slots:
     void _setHomeHereSendsCommandInt();
@@ -32,6 +34,7 @@ private slots:
     void _deferredHomeUpdate();
 
 private:
+    void _ignoreRemoteIdAltitudeWarning();
     /// Waits for a DO_SET_HOME COMMAND_INT and checks its frame and location
     void _verifySetHomeCommandInt(const QGeoCoordinate& coord, double amslAltitude);
     void _verifySetHomeCommandInt(MockLink* link, const QGeoCoordinate& coord, double amslAltitude);

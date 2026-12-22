@@ -455,4 +455,4 @@ void QGCCachedTileSetTest::_testStopDownloadAbortsOutstandingReplies()
     QTRY_VERIFY_WITH_TIMEOUT(reply.isNull(), TestTimeout::shortMs());
 }
 
-UT_REGISTER_TEST(QGCCachedTileSetTest, TestLabel::Unit)
+UT_REGISTER_TEST(QGCCachedTileSetTest)

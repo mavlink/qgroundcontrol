@@ -11,7 +11,6 @@
 
 #include "Corrections/Support/CorrectionFixture.h"
 #include "Fact.h"
-#include "Fixtures/RAIIFixtures.h"
 #include "GPSCorrectionManager.h"
 #include "GPSSettingsBindings.h"
 #include "ManualScheduler.h"
@@ -50,8 +49,7 @@ std::unique_ptr<QObject> createConnectionPanel(GPSTest::QmlEngine& engine, const
 
 void GPSCorrectionsPanelTest::_correctionsStatusShowsVehicles()
 {
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(SettingsManager::instance()->unitsSettings()->horizontalDistanceUnits(), UnitsSettings::HorizontalDistanceUnitsMeters);
+    SettingsManager::instance()->unitsSettings()->horizontalDistanceUnits()->setRawValue(UnitsSettings::HorizontalDistanceUnitsMeters);
     Vehicle first(MAV_AUTOPILOT_PX4, MAV_TYPE_QUADROTOR);
     Vehicle second(MAV_AUTOPILOT_ARDUPILOTMEGA, MAV_TYPE_FIXED_WING);
     auto* gps = first.gpsFactGroup();
@@ -215,12 +213,11 @@ void GPSCorrectionsPanelTest::_selectedMessageRates()
 void GPSCorrectionsPanelTest::_selectedBaseStation()
 {
     using namespace std::chrono_literals;
-    TestFixtures::SettingsFixture saved;
     auto* units = SettingsManager::instance()->unitsSettings()->horizontalDistanceUnits();
-    saved.setFactValue(units, UnitsSettings::HorizontalDistanceUnitsMeters);
+    units->setRawValue(UnitsSettings::HorizontalDistanceUnitsMeters);
     ManualScheduler scheduler;
     GPSCorrectionManager corrections(nullptr, &scheduler);
-    saved.setFactValue(SettingsManager::instance()->unitsSettings()->verticalDistanceUnits(), UnitsSettings::VerticalDistanceUnitsMeters);
+    SettingsManager::instance()->unitsSettings()->verticalDistanceUnits()->setRawValue(UnitsSettings::VerticalDistanceUnitsMeters);
     QSignalSpy changes(&corrections, &GPSCorrectionManager::basePositionChanged);
     GPSTest::QmlEngine engine;
     auto status = engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/CorrectionsStatus.qml")),
@@ -413,13 +410,12 @@ void GPSCorrectionsPanelTest::_ntripErrorActionRetries()
 
 void GPSCorrectionsPanelTest::_cancelPendingHandshake()
 {
-    TestFixtures::SettingsFixture saved;
     auto* settings = SettingsManager::instance()->ntripSettings();
     auto* enabled = settings->ntripServerConnectEnabled();
-    saved.setFactValue(settings->ntripServerHostAddress(), QStringLiteral("caster.example.com"));
-    saved.setFactValue(settings->ntripMountpoint(), QStringLiteral("TEST"));
-    saved.setFactValue(settings->ntripRequireVehicle(), false);
-    saved.setFactValue(enabled, true);
+    settings->ntripServerHostAddress()->setRawValue(QStringLiteral("caster.example.com"));
+    settings->ntripMountpoint()->setRawValue(QStringLiteral("TEST"));
+    settings->ntripRequireVehicle()->setRawValue(false);
+    enabled->setRawValue(true);
     ScriptedNTRIP ntrip;
     GPSSettingsBindings::bindNtrip(settings, &ntrip.manager);
     auto* transport = ntrip.nextTransport();
@@ -515,8 +511,7 @@ void GPSCorrectionsPanelTest::_ntripConnectionActionIsIdempotent()
     GPSTest::QmlEngine engine;
     Fact enabled(0, QStringLiteral("enabled"), FactMetaData::valueTypeBool);
     enabled.setRawValue(enabledBefore);
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(SettingsManager::instance()->ntripSettings()->ntripServerHostAddress(), QStringLiteral("caster.example.com"));
+    SettingsManager::instance()->ntripSettings()->ntripServerHostAddress()->setRawValue(QStringLiteral("caster.example.com"));
     std::unique_ptr<QObject> panel = createConnectionPanel(engine, window, ntrip.manager, enabled);
     QVERIFY2(panel, qPrintable(engine.lastError()));
     auto* button = panel->findChild<QObject*>(QStringLiteral("ntripConnectButton"));
@@ -717,4 +712,4 @@ void GPSCorrectionsPanelTest::_correctionsStatusShowsStreamContent()
     QVERIFY(!warning->property("visible").toBool());
 }
 
-UT_REGISTER_TEST(GPSCorrectionsPanelTest, TestLabel::Unit)
+UT_REGISTER_TEST(GPSCorrectionsPanelTest)

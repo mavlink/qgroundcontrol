@@ -16,9 +16,10 @@ ctest --test-dir build --rerun-failed
 ```
 
 `just test` uses the `default` test preset, which tests `build/` only; for a preset with its own build directory, run
-`ctest --preset <name>`. CI runs `Unit` and `Integration` as separate CTest runs; Linux CI uses one process per CPU for
-both. Settings and temporary directories are isolated per test and local network fixtures use ephemeral ports; preserve
-this when adding integration tests.
+`ctest --preset <name>`. CI runs `Unit` and `Integration` as separate CTest runs. CI and `just test` give CTest two
+slots per CPU: most tests mostly wait and take one, UI tests take both (`PROCESSORS`). Settings, cache and temporary
+directories are isolated per test and local network fixtures use ephemeral ports; preserve this when adding integration
+tests.
 
 The binary (`build/Debug/QGroundControl` on Linux) also runs tests directly:
 
@@ -43,11 +44,11 @@ the job. One that passes the second time does not, but is reported as passed on 
 warning, the pull request's Build Results comment, and a `<flakyFailure>` element in the `test-results-*` JUnit report.
 Nothing is rerun when a failure contains a sanitizer report or more than five tests failed. Local runs never retry.
 
-A test that passed on retry still has a bug, usually a timing assumption. Reproduce it under load
-(`ctest --test-dir build -R MyTest --repeat until-fail:20` while `ctest --test-dir build --parallel 16` runs in another
-terminal) and fix the cause. Add the `Flaky` label only to a test that fails often enough to fail twice in a row and
-cannot be fixed yet: it removes the test from every pull request and push run. Only manual dispatches of the Linux
-workflow (coverage job) still run `Flaky` and `Network` tests.
+A test that passed on retry still has a bug, usually a timing assumption. On Linux, reproduce it with
+`just stress MyTest`, which runs more copies at once than there are CPUs, each with its own settings and cache, and fix
+the cause. Add the `Flaky` label only to a test that fails often enough to fail twice in a row and cannot be fixed yet:
+it removes the test from every pull request and push run. Only manual dispatches of the Linux workflow (coverage job)
+still run `Flaky` and `Network` tests.
 
 ## Writing Tests
 
@@ -89,12 +90,23 @@ private slots:
     void _myBehavior();  // init()/cleanup()/initTestCase()/cleanupTestCase() are optional
 };
 
-UT_REGISTER_TEST(MyTest, TestLabel::Unit)
+UT_REGISTER_TEST(MyTest)
 ```
 
-Use `UT_REGISTER_TEST_LIGHTWEIGHT` for suites that need only `QCoreApplication` (no QML, vehicles, application settings
-or tile cache). CTest and `--unittest:<name>` runs then skip GUI, settings and map engine startup, if **every** named
-suite opts in and `--onscreen` isn't given.
+Use `UT_REGISTER_TEST_LIGHTWEIGHT` for suites that need only `QCoreApplication` (no QML, vehicles, `SettingsManager`
+or tile cache; `qgcApp()` is null). CTest and `--unittest:<name>` runs then skip GUI, settings and map engine startup, if
+**every** named suite opts in and `--onscreen` isn't given.
+
+Write files with `writeTempFile()` or to `tempFilePath()`: the folder is new for each test function and data row, and
+removed after it.
+
+`_connectMockLink()` also takes a function that starts the link, for a vehicle that needs its own `MockConfiguration`;
+`connectAdditionalVehicle()` adds one beside it. Both are disconnected after the test. A suite whose functions can use
+one vehicle calls `setShareVehicle()` in its constructor, which saves a connect for each of them.
+
+After each test, `UnitTest` gives every app setting its earlier value, so set facts directly and don't restore them. It
+fails a test that leaves a vehicle or link behind. A UI test that fails saves a picture of the window under
+`failure-screenshots/` in its `TMPDIR`, which CI uploads with the test results.
 
 ### Register in CMakeLists.txt
 
@@ -111,9 +123,9 @@ add_qgc_test_suites(MyUITest LABELS Integration Vehicle SHARDS 3)
 | Option                           | Effect                                                                                           |
 | -------------------------------- | ------------------------------------------------------------------------------------------------ |
 | `TIMEOUT <seconds>`              | Overrides the label timeout; long tests usually use `${QGC_TEST_TIMEOUT_EXTENDED}`               |
-| `SERIAL`                         | For timing-sensitive tests: runs alone in sanitizer and coverage builds, else 2 CTest processors |
-| `RESOURCE_LOCK <name>`           | Tests sharing hardware or a fixed resource (e.g. `Joystick`); excludes `SERIAL`                  |
+| `RESOURCE_LOCK <name>`           | Tests sharing hardware or a fixed resource (e.g. `Joystick`)                                     |
 | `SHARDS <n>`                     | Splits the test functions across entries `MyTest.1` .. `MyTest.n` that can run in parallel       |
+| `PROCESSORS <n>`                 | CTest slots, of two per CPU: 2 for a test that keeps a CPU busy, otherwise 1 (the default)       |
 | `ENV_MODIFICATION`, `SKIP_REGEX` | CTest `ENVIRONMENT_MODIFICATION`, `SKIP_REGULAR_EXPRESSION`                                      |
 
 - A shard gets every n-th function in declaration order (data rows stay together). A shard that selects none fails, so
@@ -126,12 +138,11 @@ add_qgc_test_suites(MyUITest LABELS Integration Vehicle SHARDS 3)
 
 ### Labels and timeouts
 
-Give a suite the same labels in `UT_REGISTER_TEST` and CMake wherever the `TestLabel` enum
-([UnitTest.h](UnitTestFramework/UnitTest.h)) has them; CTest also has area names the enum lacks (`MAVLink`, `Camera`,
-`GPS`, ...).
+A suite's labels are the `LABELS` it has in CMake: its kind (`Unit` or `Integration`), its area and any label below.
 
 The CTest timeout is 180s for `Slow`, else 120s for `Integration`, else 60s for `Unit`, else 90s. Sanitizer and coverage
-builds raise these to 540, 360, 180 and 270s.
+builds raise these to 540, 360, 180 and 270s. A test function that takes 5s more than half of
+that aborts and prints the stacks (Windows: only its name).
 
 Labels with effects beyond filtering by area:
 
@@ -171,6 +182,8 @@ QVERIFY(UnitTest::waitForCondition([&]() { return thing.ready(); }, TestTimeout:
   has settled. Better, use a positive barrier: send a trailing valid input and expect exactly one signal, or wait for the
   terminal signal and check the spy is empty. If the reply is handled synchronously, check right after the call. In UI
   tests, use `findVisibleItem(root, name, 0)` for negative checks after a positive barrier and inside `QTRY_*`.
+- An item in an asynchronous `Loader` is visible before it takes input. `clickButton()` waits for that; call
+  `waitForItemReady()` before a `dragMouse()` that starts on an item.
 - Once the test function has failed, `QSignalSpy::wait()` and the two signal wait macros return immediately. Teardown
   helpers must poll with `QTest::qWaitFor(condition, timeout)` and settle before asserting.
 - MockLink sends MAVLink v1 until QGC's first v2 message, and QGC drops v1 messages other than HEARTBEAT and
@@ -204,14 +217,15 @@ earlier emission.
 ### QML tests
 
 The CTest entry `QmlQuickTests` runs the `tst_*.qml` files in the separate `QGCQmlQuickTests` executable; put real QML tests there.
-`QmlTestFileValidator` only checks test discovery and setup inside the `UnitTest` harness.
+A C++ suite that makes QML items makes them in `UnitTest::sharedQmlEngine()`, not in an engine for each function.
 
 ### Portable utility tests
 
 Windows x64 and the macOS Release CI leg also build standalone Qt Test executables (`Portable.*` CTest entries) from the
 same test bodies and utility libraries, without QGCApplication, vehicles or QML. Write such a suite with `PortableTest`
-and `QGC_REGISTER_PORTABLE_TEST`, add it in [`Portable/CMakeLists.txt`](Portable/CMakeLists.txt), and keep
-application-dependent fixtures out. Warnings fail standalone tests.
+and `QGC_REGISTER_PORTABLE_TEST`, and add it in [`Portable/CMakeLists.txt`](Portable/CMakeLists.txt). It can use what
+`UnitTestBase` offers (waits, `TestTimeout`, `expectLogMessage()`) and the fixtures that the CMake file lists, but nothing
+that needs the application.
 
 ```bash
 cmake -S . -B build -DQGC_BUILD_PORTABLE_TESTS=ON
@@ -266,8 +280,8 @@ just coverage                                # build/Linux-coverage, Unit then I
 ```
 
 `Linux-sanitizers` excludes `NoSanitizer` and turns on leak detection (`QGC_TEST_DETECT_LEAKS`, otherwise `OFF` because
-LSan needs `ptrace` permission, which containers and Yama often deny). Coverage runs both phases at one process per CPU,
-with the raised timeouts; flags are in [tools/README.md](../tools/README.md#coverage_reportpy).
+LSan needs `ptrace` permission, which containers and Yama often deny). Coverage runs both phases with the
+raised timeouts; flags are in [tools/README.md](../tools/README.md#coverage_reportpy).
 
 CTest sets the enabled sanitizers' `*SAN_OPTIONS` (`halt_on_error=1` plus the generated suppression files) on every test,
 replacing any in your shell; run the test binary directly to try other options.
@@ -287,7 +301,7 @@ one, check that what orders its two accesses is something TSan can't see.
 
 `QGC_TEST_VERBOSE=1 build/Debug/QGroundControl --unittest:MyTest` enables verbose output. Look for blocking operations
 before raising a `TIMEOUT`, for a shared resource when a test fails only in parallel, and for singletons that `cleanup()`
-doesn't reset.
+doesn't reset. The end of a suite's output, which CI keeps for passed tests too, names its slowest functions.
 
 - `QSKIP` in `init()` also skips `cleanup()`, which `UnitTest` requires once its `init()` has run: skip before calling
   `UnitTest::init()`, or inside the test function.

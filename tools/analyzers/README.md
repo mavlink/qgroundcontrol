@@ -100,5 +100,5 @@ result with `qmlformat -i`.
    `tools/analyze.py`.
 4. For a line-based check, fill `AnalysisResult.findings` and define `main(argv)` as
    `run_line_check_cli(YourAnalyzer, argv)`.
-5. Add tests under `tools/tests/`, and a hook in `.pre-commit-config.yaml` if appropriate, run through
+5. Add tests under `tools/tests/analyzers/`, and a hook in `.pre-commit-config.yaml` if appropriate, run through
    `uv run --frozen --project tools --group scripts python` like the others.

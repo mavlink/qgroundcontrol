@@ -12,38 +12,24 @@
 #include "Vehicle.h"
 #include "VehicleComponent.h"
 
-UT_REGISTER_TEST(APMFreshFlashParamsTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(APMFreshFlashParamsTest)
 
 void APMFreshFlashParamsTest::_connectAPMMockLink(const QString& vehicleKey, MockConfiguration::Options options)
 {
-    QVERIFY2(!_mockLink, "MockLink already connected");
-
-    QSignalSpy spyVehicle(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged);
-    QVERIFY2(spyVehicle.isValid(), "Failed to create spy for activeVehicleChanged");
-
-    if (vehicleKey == QLatin1String("Copter")) {
-        _mockLink = MockLink::startAPMArduCopterMockLink(options);
-    } else if (vehicleKey == QLatin1String("Plane")) {
-        _mockLink = MockLink::startAPMArduPlaneMockLink(options);
-    } else if (vehicleKey == QLatin1String("Rover")) {
-        _mockLink = MockLink::startAPMArduRoverMockLink(options);
-    } else if (vehicleKey == QLatin1String("Sub")) {
-        _mockLink = MockLink::startAPMArduSubMockLink(options);
-    } else {
-        QFAIL(qPrintable(QStringLiteral("Unknown vehicle key: %1").arg(vehicleKey)));
-    }
-    QVERIFY2(_mockLink, "Failed to start MockLink");
-    (void) connect(_mockLink, &QObject::destroyed, this, [this]() { _mockLink = nullptr; });
-
-    QVERIFY2(UnitTest::waitForSignal(spyVehicle, TestTimeout::longMs(), QStringLiteral("activeVehicleChanged")), "Timeout waiting for vehicle connection");
-    _vehicle = MultiVehicleManager::instance()->activeVehicle();
-    QVERIFY2(_vehicle, "Vehicle should not be null after connection");
-
-    QSignalSpy spyConnect(_vehicle, &Vehicle::initialConnectComplete);
-    QVERIFY2(spyConnect.isValid(), "Failed to create spy for initialConnectComplete");
-    QVERIFY2(UnitTest::waitForSignal(spyConnect, TestTimeout::longMs(), QStringLiteral("initialConnectComplete")), "Timeout waiting for initial connect");
-
-    QVERIFY2(waitForParametersReady(), "Timeout waiting for parameters ready");
+    _connectMockLink(
+        [&]() -> MockLink* {
+            if (vehicleKey == QLatin1String("Copter")) {
+                return MockLink::startAPMArduCopterMockLink(options);
+            }
+            if (vehicleKey == QLatin1String("Plane")) {
+                return MockLink::startAPMArduPlaneMockLink(options);
+            }
+            if (vehicleKey == QLatin1String("Rover")) {
+                return MockLink::startAPMArduRoverMockLink(options);
+            }
+            return (vehicleKey == QLatin1String("Sub")) ? MockLink::startAPMArduSubMockLink(options) : nullptr;
+        },
+        WaitFor::Parameters);
 }
 
 void APMFreshFlashParamsTest::_testFreshFlashParams_data()

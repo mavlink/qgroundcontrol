@@ -5,7 +5,7 @@
 #include <QtQuick/QQuickWindow>
 #include <QtTest/QTest>
 
-UT_REGISTER_TEST(SettingsPageWidthUITest, TestLabel::Integration)
+UT_REGISTER_TEST(SettingsPageWidthUITest)
 
 namespace {
 

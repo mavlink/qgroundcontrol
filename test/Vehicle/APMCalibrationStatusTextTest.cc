@@ -16,4 +16,4 @@ void APMCalibrationStatusTextTest::_calibrationPrefixedTextShownAsVehicleMessage
     QVERIFY(vehicle()->formattedMessages().contains(QStringLiteral("[cal] progress")));
 }
 
-UT_REGISTER_TEST(APMCalibrationStatusTextTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(APMCalibrationStatusTextTest)

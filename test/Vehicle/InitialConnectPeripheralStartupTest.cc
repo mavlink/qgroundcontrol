@@ -17,17 +17,8 @@ void InitialConnectPeripheralStartupTest::init()
 
 void InitialConnectPeripheralStartupTest::_noCameraOrGimbalRequestsBeforeInitialConnectComplete()
 {
-    QVERIFY2(!_mockLink, "MockLink already connected");
-
-    QSignalSpy activeVehicleSpy(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged);
-    QVERIFY(activeVehicleSpy.isValid());
-
-    _mockLink = MockLink::startPX4MockLink(MockConfiguration::OptionEnableCamera | MockConfiguration::OptionEnableGimbal);
-    QVERIFY(_mockLink);
-
-    QVERIFY_SIGNAL_WAIT(activeVehicleSpy, TestTimeout::longMs());
-    _vehicle = MultiVehicleManager::instance()->activeVehicle();
-    QVERIFY(_vehicle);
+    QVERIFY_NO_FAILURE(
+        _connectMockLink([] { return MockLink::startPX4MockLink(MockConfiguration::OptionEnableCamera | MockConfiguration::OptionEnableGimbal); }, WaitFor::Vehicle));
 
     // Received-message counts are monotonic, so counts that are still zero when initialConnectComplete
     // fires prove no peripheral request was sent before completion. They are sampled inside the signal
@@ -57,4 +48,4 @@ void InitialConnectPeripheralStartupTest::_noCameraOrGimbalRequestsBeforeInitial
     _disconnectMockLink();
 }
 
-UT_REGISTER_TEST(InitialConnectPeripheralStartupTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(InitialConnectPeripheralStartupTest)

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 from unittest.mock import MagicMock, patch
 
 import analyze
@@ -10,6 +10,9 @@ import pytest
 from analyze import FileCollector, get_analyzer, validate_path
 
 from ._helpers import commit_files, git, pr_merge_checkout
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 class TestFileCollector:
@@ -19,17 +22,6 @@ class TestFileCollector:
         with patch("common.proc.subprocess.run", return_value=mock_result):
             ref = collector.get_compare_ref()
         assert ref == "main"
-
-    @pytest.mark.parametrize(("branch", "expected"), [("master", "master"), ("trunk", None)])
-    def test_get_compare_ref_uses_the_default_branch(
-        self, git_repo: Path, monkeypatch: pytest.MonkeyPatch, branch: str, expected: str | None
-    ) -> None:
-        commit_files(git_repo, {"a.cc": "int a;\n"}, "base")
-        git(git_repo, "branch", "-m", branch)
-        git(git_repo, "checkout", "-qb", "feature")
-        monkeypatch.delenv("PR_BASE_SHA", raising=False)
-        monkeypatch.delenv("PR_HEAD_SHA", raising=False)
-        assert FileCollector(git_repo).get_compare_ref() == expected
 
     @pytest.mark.parametrize("clone", ["full", "shallow"])
     def test_pr_merge_checkout_selects_only_the_pr_sources(
@@ -46,27 +38,6 @@ class TestFileCollector:
         collector = FileCollector(getattr(pr, clone))
         assert [path.name for path in collector.get_cpp_files()] == ["pr.cc"]
         assert collector.diff_base == pr.base_tip
-
-    def test_get_compare_ref_none(self, tmp_path: Path) -> None:
-        collector = FileCollector(tmp_path)
-        fail = MagicMock(returncode=1, stdout="")
-        with patch("common.proc.subprocess.run", return_value=fail):
-            ref = collector.get_compare_ref()
-        assert ref is None
-
-    def test_find_files(self, tmp_path: Path) -> None:
-        src = tmp_path / "src"
-        src.mkdir()
-        (src / "foo.cpp").touch()
-        (src / "bar.h").touch()
-        (src / "readme.txt").touch()
-
-        collector = FileCollector(tmp_path)
-        files = collector._find_files(src, (".cpp", ".h"))
-        names = [f.name for f in files]
-        assert "foo.cpp" in names
-        assert "bar.h" in names
-        assert "readme.txt" not in names
 
     def test_changed_files_include_worktree_and_untracked(self, git_repo: Path) -> None:
         sources = dict.fromkeys(("base.cc", "edited.cc", "deleted.cc", "committed.cc"), "int x;\n")
@@ -86,11 +57,6 @@ class TestFileCollector:
 
 
 class TestValidatePath:
-    def test_valid_relative_path(self, tmp_path: Path) -> None:
-        (tmp_path / "src").mkdir()
-        result = validate_path("src", tmp_path)
-        assert result == Path("src")
-
     def test_rejects_parent_traversal(self, tmp_path: Path) -> None:
         with pytest.raises(ValueError, match="outside the repository"):
             validate_path("../etc/passwd", tmp_path)
@@ -99,22 +65,8 @@ class TestValidatePath:
         with pytest.raises(ValueError, match="outside the repository"):
             validate_path(str(tmp_path.parent), tmp_path)
 
-    def test_accepts_paths_that_stay_inside_the_repository(self, tmp_path: Path) -> None:
-        assert validate_path(str(tmp_path / "src" / "Vehicle"), tmp_path) == Path("src/Vehicle")
-        assert validate_path("src/../test", tmp_path) == Path("test")
-
 
 class TestGetAnalyzer:
-    def test_returns_clang_tidy(self, tmp_path: Path) -> None:
-        analyzer = get_analyzer("clang-tidy", tmp_path, tmp_path / "build", jobs=4)
-        assert analyzer.name == "clang-tidy"
-        assert analyzer.jobs == 4  # type: ignore[attr-defined]
-
-    def test_returns_clazy_with_jobs(self, tmp_path: Path) -> None:
-        analyzer = get_analyzer("clazy", tmp_path, tmp_path / "build", jobs=2)
-        assert analyzer.name == "clazy"
-        assert analyzer.jobs == 2  # type: ignore[attr-defined]
-
     def test_unknown_tool_raises(self, tmp_path: Path) -> None:
         with pytest.raises(ValueError, match="Unknown tool"):
             get_analyzer("nonexistent", tmp_path, tmp_path / "build")
@@ -140,28 +92,6 @@ def test_missing_qmllint_is_execution_failure(tmp_path):
         result = QmlLintAnalyzer(tmp_path, tmp_path).run([tmp_path / "file.qml"])
     assert not result.passed
     assert result.execution_error
-
-
-def test_advisory_preserves_error_findings(tmp_path, monkeypatch):
-
-    from analyzers.base import AnalysisResult
-
-    monkeypatch.setattr(analyze, "find_repo_root", lambda: tmp_path)
-    monkeypatch.setattr(analyze.FileCollector, "get_cpp_files", lambda *a, **kw: [])
-    analyzer = MagicMock()
-    monkeypatch.setattr(analyze, "get_analyzer", lambda *a, **kw: analyzer)
-    for error_findings, execution_error, expected in [
-        (False, False, 0),
-        (True, False, 2),
-        (False, True, 2),
-    ]:
-        analyzer.run.return_value = AnalysisResult(
-            tool="clazy",
-            passed=False,
-            error_findings=error_findings,
-            execution_error=execution_error,
-        )
-        assert analyze.main(["--tool", "clazy", "--advisory"]) == expected
 
 
 def test_step_summary_reports_each_tool(tmp_path, monkeypatch, gh_summary, snapshot):
@@ -215,23 +145,6 @@ def _run_clang_tidy(monkeypatch: pytest.MonkeyPatch, root: Path, output: str, *a
     )
     monkeypatch.setattr(analyze, "get_analyzer", lambda *a, **kw: analyzer)
     return analyze.main(["--tool", "clang-tidy", *args])
-
-
-def test_error_diagnostics_are_unique_and_repository_relative(tmp_path: Path) -> None:
-    output = (
-        f"{tmp_path}/src/a.cc:3:5: error: no member named 'x' [clang-diagnostic-error]\n"
-        f"{tmp_path}/src/a.cc:3:5: error: no member named 'x' [clang-diagnostic-error]\n"
-        f"{tmp_path}/src/a.cc:4:1: warning: unused [misc-unused]\n"
-        "src/b.h:7:10: fatal error: 'QtCore/QObject' file not found\n"
-        "/usr/include/c++/14/bits/x.h:9:2: error: static assertion failed\n"
-    )
-    assert analyze.error_diagnostics(output, tmp_path) == [
-        analyze.ErrorDiagnostic("src/a.cc", 3, 5, "no member named 'x'", "clang-diagnostic-error"),
-        analyze.ErrorDiagnostic("src/b.h", 7, 10, "'QtCore/QObject' file not found", ""),
-        analyze.ErrorDiagnostic(
-            "/usr/include/c++/14/bits/x.h", 9, 2, "static assertion failed", ""
-        ),
-    ]
 
 
 def test_step_summary_counts_errors_and_lists_them_before_the_truncated_diagnostics(

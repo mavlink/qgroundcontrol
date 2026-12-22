@@ -55,9 +55,6 @@ protected slots:
     void cleanup() override;
 
 protected:
-    /// Clears the current mission
-    void clearMission();
-
     /// Sets whether to use fly view mode (default: false = plan view)
     void setFlyView(bool flyView) { _flyView = flyView; }
 
@@ -107,9 +104,6 @@ protected slots:
     void cleanup() override;
 
 protected:
-    /// Clears the current mission
-    void clearMission();
-
     /// Compares two MissionItems for equality using QCOMPARE/QVERIFY
     static void _missionItemsEqual(const MissionItem& actual, const MissionItem& expected);
 

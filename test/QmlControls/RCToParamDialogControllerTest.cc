@@ -44,5 +44,5 @@ void RCToParamDialogControllerVehicleTest::_setTuningFactRefreshesParameter()
     QTRY_VERIFY_WITH_TIMEOUT(controller.property("ready").toBool(), TestTimeout::mediumMs());
 }
 
-UT_REGISTER_TEST(RCToParamDialogControllerTest, TestLabel::Unit)
-UT_REGISTER_TEST(RCToParamDialogControllerVehicleTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(RCToParamDialogControllerTest)
+UT_REGISTER_TEST(RCToParamDialogControllerVehicleTest)

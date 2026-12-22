@@ -227,4 +227,4 @@ void GstQgcSinkPipelineTest::_testLateFramesAreShown()
     QCOMPARE(GstQgc::sinkStats(qvideosink).input, quint64(kFrames));
 }
 
-UT_REGISTER_TEST(GstQgcSinkPipelineTest, TestLabel::Integration)
+UT_REGISTER_TEST(GstQgcSinkPipelineTest)

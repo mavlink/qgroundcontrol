@@ -9,7 +9,7 @@
 #include "MultiVehicleManager.h"
 #include "Vehicle.h"
 
-UT_REGISTER_TEST(RebootToRomBootloaderTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(RebootToRomBootloaderTest)
 
 void RebootToRomBootloaderTest::_connect(MAV_AUTOPILOT autopilot, MAV_RESULT romBootloaderResult)
 {
@@ -54,7 +54,6 @@ void RebootToRomBootloaderTest::_apmUnsupportedFallsBackToDfuSequence()
         return;
     }
     QSignalSpy spyReboot(mockLink(), &MockLink::rebootShutdownCommandReceived);
-    QVERIFY(spyReboot.isValid());
 
     vehicle()->rebootVehicleToRomBootloader();
 
@@ -72,7 +71,6 @@ void RebootToRomBootloaderTest::_apmAcceptedDoesNotFallBack()
         return;
     }
     QSignalSpy spyReboot(mockLink(), &MockLink::rebootShutdownCommandReceived);
-    QVERIFY(spyReboot.isValid());
 
     vehicle()->rebootVehicleToRomBootloader();
 
@@ -118,7 +116,6 @@ void RebootToRomBootloaderTest::_refusalIsReported()
     }
     mockLink()->setRebootToRomBootloaderLegacyResult(static_cast<MAV_RESULT>(legacyResult));
     QSignalSpy spyReboot(mockLink(), &MockLink::rebootShutdownCommandReceived);
-    QVERIFY(spyReboot.isValid());
 
     expectAppMessage(QRegularExpression(message));
     vehicle()->rebootVehicleToRomBootloader();
@@ -141,7 +138,6 @@ void RebootToRomBootloaderTest::_armedSendsNothing()
         return;
     }
     QSignalSpy spyReboot(mockLink(), &MockLink::rebootShutdownCommandReceived);
-    QVERIFY(spyReboot.isValid());
 
     mockLink()->setArmed(true);
     QVERIFY_TRUE_WAIT(vehicle()->armed(), TestTimeout::mediumMs());
@@ -176,7 +172,6 @@ void RebootToRomBootloaderTest::_noAckIsNotReported()
         mockLink()->setRebootToRomBootloaderResult(std::nullopt);
     }
     QSignalSpy spyReboot(mockLink(), &MockLink::rebootShutdownCommandReceived);
-    QVERIFY(spyReboot.isValid());
 
     // A vehicle which resets on the command cannot ack it, so no app message is shown
     const TestFixtures::MavCommandAckTimeoutFixture shortAckTimeout;
@@ -207,7 +202,6 @@ void RebootToRomBootloaderTest::_apmArmedBeforeAckDoesNotFallBack()
     mockLink()->setRebootToRomBootloaderResult(std::nullopt);
     const TestFixtures::MavCommandAckTimeoutFixture longAckTimeout(TestTimeout::longMs());
     QSignalSpy spyReboot(mockLink(), &MockLink::rebootShutdownCommandReceived);
-    QVERIFY(spyReboot.isValid());
 
     vehicle()->rebootVehicleToRomBootloader();
     QVERIFY_TRUE_WAIT(spyReboot.count() == 1, TestTimeout::mediumMs());
@@ -238,7 +232,6 @@ void RebootToRomBootloaderTest::_repeatedRequestSendsOnce()
         return;
     }
     QSignalSpy spyReboot(mockLink(), &MockLink::rebootShutdownCommandReceived);
-    QVERIFY(spyReboot.isValid());
 
     // The second request is dropped as a duplicate of the pending one, without an app message
     vehicle()->rebootVehicleToRomBootloader();

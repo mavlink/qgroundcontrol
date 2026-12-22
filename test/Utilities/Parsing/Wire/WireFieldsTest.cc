@@ -162,4 +162,4 @@ void WireFieldsTest::_littleEndianScalars()
     QCOMPARE(std::bit_cast<uint64_t>(*LittleEndian::read<double>(output, 1)), 0x7ff8000000000001);
 }
 
-QGC_REGISTER_PORTABLE_TEST(WireFieldsTest, TestLabel::Unit, TestLabel::Utilities)
+QGC_REGISTER_PORTABLE_TEST(WireFieldsTest)

@@ -363,4 +363,4 @@ void LogModelTest::_multiData()
     QCOMPARE(roleData[2].data().toString(), QStringLiteral("multi.test"));
 }
 
-UT_REGISTER_TEST(LogModelTest, TestLabel::Unit, TestLabel::Utilities)
+UT_REGISTER_TEST_LIGHTWEIGHT(LogModelTest)

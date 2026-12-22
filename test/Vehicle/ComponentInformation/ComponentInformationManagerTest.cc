@@ -2,7 +2,6 @@
 
 #include <QtCore/QFile>
 #include <QtCore/QRegularExpression>
-#include <QtCore/QTemporaryDir>
 #include <QtStateMachine/QStateMachine>
 #include <QtTest/QSignalSpy>
 
@@ -31,8 +30,6 @@ void ComponentInformationManagerTest::_requestAllComponentInformationCompletes()
 
     QSignalSpy finishedSpy(manager, &QStateMachine::finished);
     QSignalSpy progressSpy(manager, &ComponentInformationManager::progressUpdate);
-    QVERIFY(finishedSpy.isValid());
-    QVERIFY(progressSpy.isValid());
 
     bool callbackCalled = false;
     manager->requestAllComponentInformation(_requestCompleteCallback, &callbackCalled);
@@ -139,10 +136,8 @@ void ComponentInformationManagerTest::_replacementJsonReplacesResolvedMetaData()
     CompInfoParam* const param = manager->compInfoParam(43);
     QVERIFY(param);
 
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-    const auto writeMetaData = [&tempDir](const QString& fileName, const QByteArray& shortDesc) {
-        const QString path = tempDir.filePath(fileName);
+    const auto writeMetaData = [this](const QString& fileName, const QByteArray& shortDesc) {
+        const QString path = tempFilePath(fileName);
         QFile file(path);
         if (!file.open(QIODevice::WriteOnly)) {
             return QString();
@@ -188,4 +183,4 @@ void ComponentInformationManagerTest::_requestCompletesForArduPilot()
     QVERIFY(vehicle()->isInitialConnectComplete());
 }
 
-UT_REGISTER_TEST(ComponentInformationManagerTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(ComponentInformationManagerTest)

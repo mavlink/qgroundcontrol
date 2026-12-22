@@ -48,4 +48,4 @@ void QGCNetworkAvailabilityMonitorTest::_notifiesChangesOnly()
     QCOMPARE(changes.last().first().toBool(), initial);
 }
 
-UT_REGISTER_TEST(QGCNetworkAvailabilityMonitorTest, TestLabel::Unit, TestLabel::Utilities)
+UT_REGISTER_TEST_LIGHTWEIGHT(QGCNetworkAvailabilityMonitorTest)

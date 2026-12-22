@@ -15,12 +15,12 @@ python3 tools/generators/config_qml/generate_pages.py \
     --output-dir build/generated-config-qml
 ```
 
-`tools/tests/test_config_qml_snapshots.py` pins the QML generated from every
+`tools/tests/generators/test_config_qml_snapshots.py` pins the QML generated from every
 `src/AutoPilotPlugins/*/VehicleConfig/*.VehicleConfig.json`. After an intended page or generator
 change, refresh it and review the `.ambr` diff:
 
 ```bash
-uv run --frozen --project tools --group test pytest -q tools/tests/test_config_qml_snapshots.py --snapshot-update
+uv run --frozen --project tools --group test pytest -q tools/tests/generators/test_config_qml_snapshots.py --snapshot-update
 ```
 
 ## JSON schema

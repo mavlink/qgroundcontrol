@@ -63,4 +63,4 @@ void Viewer3DTerrainTextureTest::_testFallbackCenterTriggersLoad()
     QVERIFY(texture._terrainTileLoader);
 }
 
-UT_REGISTER_TEST(Viewer3DTerrainTextureTest, TestLabel::Unit)
+UT_REGISTER_TEST(Viewer3DTerrainTextureTest)

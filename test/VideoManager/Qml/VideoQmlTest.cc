@@ -1193,4 +1193,4 @@ void VideoQmlTest::_testThermalOverlayHasThePicturesShape()
     QTRY_COMPARE_WITH_TIMEOUT(shape(), 64.0 / 48.0, TestTimeout::shortMs());
 }
 
-UT_REGISTER_TEST(VideoQmlTest, TestLabel::Integration)
+UT_REGISTER_TEST(VideoQmlTest)

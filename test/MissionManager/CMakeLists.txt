@@ -103,4 +103,4 @@ add_qgc_test_suites(
     PlanMasterControllerTest
     LABELS Integration MissionManager
 )
-add_qgc_test_suites(MissionCommandTreeEditorTest LABELS Integration MissionManager TIMEOUT ${QGC_TEST_TIMEOUT_EXTENDED})
+add_qgc_test_suites(MissionCommandTreeEditorTest LABELS Integration MissionManager TIMEOUT ${QGC_TEST_TIMEOUT_EXTENDED} PROCESSORS 2)

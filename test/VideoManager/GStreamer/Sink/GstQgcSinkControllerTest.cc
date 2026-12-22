@@ -150,4 +150,4 @@ void GstQgcSinkControllerTest::_testQVideoSinkControllerReleaseClearsVideoFrame(
     QVERIFY(!videoSink.videoFrame().isValid());
 }
 
-UT_REGISTER_TEST(GstQgcSinkControllerTest, TestLabel::Unit)
+UT_REGISTER_TEST(GstQgcSinkControllerTest)

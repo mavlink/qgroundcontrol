@@ -1592,4 +1592,4 @@ void GPSReceiverConnectionPolicyTest::_discoveryUsesSavedManufacturer()
 
 #endif
 
-UT_REGISTER_TEST(GPSReceiverConnectionPolicyTest, TestLabel::Unit)
+UT_REGISTER_TEST(GPSReceiverConnectionPolicyTest)

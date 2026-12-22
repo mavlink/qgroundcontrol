@@ -338,4 +338,4 @@ void QGCMapPolygonTest::_testOffset()
 
 #include "UnitTest.h"
 
-UT_REGISTER_TEST(QGCMapPolygonTest, TestLabel::Unit, TestLabel::MissionManager)
+UT_REGISTER_TEST(QGCMapPolygonTest)

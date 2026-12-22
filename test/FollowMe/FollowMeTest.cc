@@ -6,7 +6,6 @@
 #include <QtTest/QSignalSpy>
 
 #include "AppSettings.h"
-#include "Fixtures/RAIIFixtures.h"
 #include "FollowMe.h"
 #include "GPSManager.h"
 #include "MAVLinkLib.h"
@@ -20,7 +19,6 @@
 
 void FollowMeTest::_testFollowMe()
 {
-    TestFixtures::SettingsFixture saved;
     // MockLink has no configured follow mode.
     ignoreLogMessage("FirmwarePlugin.PX4FirmwarePlugin", QtWarningMsg, QRegularExpression("Unknown flight Mode"));
     ignoreLogMessage("Vehicle.Vehicle", QtWarningMsg, QRegularExpression("setFlightMode failed"));
@@ -34,7 +32,7 @@ void FollowMeTest::_testFollowMe()
     Vehicle* vehicle = vehicleMgr->activeVehicle();
     QVERIFY(vehicle);
     vehicle->setFlightMode(vehicle->followFlightMode());
-    saved.setFactValue(SettingsManager::instance()->appSettings()->followTarget(), 1);
+    SettingsManager::instance()->appSettings()->followTarget()->setRawValue(1);
     // FollowMe reports this fix every 250 ms while it is fresh.
     QGeoPositionInfo fix(QGeoCoordinate(47.3977420, 8.5455941, 488.), QDateTime::currentDateTimeUtc());
     fix.setAttribute(QGeoPositionInfo::HorizontalAccuracy, 1.0);
@@ -88,8 +86,7 @@ void FollowMeTest::_motionPolicyReports()
     if (ardupilot && !apmFirmwareSupported()) {
         QSKIP("ArduPilot support not registered in this build");
     }
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(SettingsManager::instance()->appSettings()->followTarget(), 0);
+    SettingsManager::instance()->appSettings()->followTarget()->setRawValue(0);
     if (ardupilot) {
         _connectMockLink(MAV_AUTOPILOT_ARDUPILOTMEGA);
     } else {
@@ -179,26 +176,11 @@ void FollowMeTest::_motionPolicyReports()
 
 void FollowMeTest::_fallbackAltitudePerVehicle()
 {
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(SettingsManager::instance()->appSettings()->followTarget(), 0);
+    SettingsManager::instance()->appSettings()->followTarget()->setRawValue(0);
     _connectMockLink();
     QVERIFY(vehicle());
-    auto* const vehicles = MultiVehicleManager::instance();
-    expectAppMessage(QRegularExpression(QStringLiteral("Connected to Vehicle [0-9]+")));
-    const QPointer<MockLink> secondLink = MockLink::startPX4MockLink();
-    QVERIFY(secondLink);
-    const auto secondId = secondLink->vehicleId();
-    const auto disconnectSecond = qScopeGuard([secondLink, secondId, vehicles] {
-        if (secondLink) {
-            secondLink->disconnect();
-        }
-        (void) QTest::qWaitFor([vehicles, secondId] { return !vehicles->getVehicleById(secondId); }, TestTimeout::mediumMs());
-    });
-    QTRY_VERIFY_WITH_TIMEOUT(vehicles->getVehicleById(secondId), TestTimeout::longMs());
-    verifyExpectedLogMessage();
-    Vehicle* const second = vehicles->getVehicleById(secondId);
-    QVERIFY(second && second != vehicle());
-    QTRY_VERIFY_WITH_TIMEOUT(second->isInitialConnectComplete(), TestTimeout::longMs());
+    const auto [second, secondLink] = connectAdditionalVehicle([] { return MockLink::startPX4MockLink(); });
+    QVERIFY(second);
 
     auto* const positioning = GPSManager::instance()->positionManager();
     GPSTest::PositionSource source;
@@ -236,4 +218,4 @@ void FollowMeTest::_fallbackAltitudePerVehicle()
     QCOMPARE(secondSent.size(), 1);
 }
 
-UT_REGISTER_TEST(FollowMeTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(FollowMeTest)

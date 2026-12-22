@@ -315,4 +315,4 @@ void VehicleGPSFactGroupTest::_rtkStatus()
     QCOMPARE(reports.count(), 2);
 }
 
-UT_REGISTER_TEST(VehicleGPSFactGroupTest, TestLabel::Unit)
+UT_REGISTER_TEST(VehicleGPSFactGroupTest)

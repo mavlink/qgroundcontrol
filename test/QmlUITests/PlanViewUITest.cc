@@ -1,7 +1,6 @@
 #include "PlanViewUITest.h"
 
 #include <QtCore/QFile>
-#include <QtCore/QTemporaryDir>
 #include <QtPositioning/QGeoCoordinate>
 #include <QtQuick/QQuickItem>
 #include <QtQuick/QQuickWindow>
@@ -16,14 +15,13 @@
 #include "QGCFileDialogController.h"
 #include "QGCMAVLink.h"
 #include "QmlObjectListModel.h"
-#include "RAIIFixtures.h"
 #include "RallyPointController.h"
 #include "SettingsManager.h"
 #include "SimpleMissionItem.h"
 #include "Vehicle.h"
 #include "VehicleSupports.h"
 
-UT_REGISTER_TEST(PlanViewUITest, TestLabel::Integration, TestLabel::MissionManager)
+UT_REGISTER_TEST(PlanViewUITest)
 
 // Offline Plan view lifecycle test. No vehicle is connected for the entire
 // test, so Upload must remain disabled and un-highlighted throughout.
@@ -76,7 +74,7 @@ QGeoCoordinate PlanViewUITest::_plannedHomePosition()
 void PlanViewUITest::_navigateToPlanAndCenterMap()
 {
     QVERIFY2(clickToolSelectDropdownButton(QStringLiteral("toolbar_viewPlan")), "Failed to navigate to Plan view");
-    QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("mainView_plan"), 2000), "Plan view did not appear");
+    QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("mainView_plan")), "Plan view did not appear");
     QTest::qWait(_viewDelay);
 
     // Position the map at a known location and reasonable zoom so map clicks
@@ -91,20 +89,20 @@ void PlanViewUITest::_navigateToPlanAndCenterMap()
                      const QGeoCoordinate c = map->property("center").value<QGeoCoordinate>();
                      return c.isValid() && (c.distanceTo(mapCenter) < 1.0) && qFuzzyCompare(map->property("zoomLevel").toReal(), 15.0);
                  },
-                 1000),
+                 TestTimeout::mediumMs()),
              "Map did not settle on the requested center/zoom");
 }
 
 void PlanViewUITest::_showPanelTab(PanelTab panelTab)
 {
     const QString tab = (panelTab == PanelTab::Plan) ? QStringLiteral("plan") : QStringLiteral("mission");
-    QQuickItem* const panel = findVisibleItem(_rootItem, QStringLiteral("planPanel"), 2000);
+    QQuickItem* const panel = findVisibleItem(_rootItem, QStringLiteral("planPanel"));
     QVERIFY2(panel, "Tabbed plan panel not found");
     if (panel->property("currentTab").toString() == tab) {
         return;
     }
     QVERIFY2(clickButton(QStringLiteral("planPanel_tab_") + tab), qPrintable(QStringLiteral("Failed to open the %1 tab").arg(tab)));
-    QVERIFY2(waitForCondition([&] { return panel->property("currentTab").toString() == tab; }, 2000, QStringLiteral("current tab %1").arg(tab)),
+    QVERIFY2(waitForCondition([&] { return panel->property("currentTab").toString() == tab; }, TestTimeout::mediumMs(), QStringLiteral("current tab %1").arg(tab)),
              qPrintable(QStringLiteral("%1 tab did not become current").arg(tab)));
 }
 
@@ -125,7 +123,8 @@ void PlanViewUITest::_verifyWaypointToolAddsWaypointOnEmptyPlan(bool expectTakeo
     QVERIFY_NO_FAILURE(_showPanelTab(PanelTab::Plan));
     QVERIFY_NO_FAILURE(_clickMap(0.5, 0.5));
 
-    QVERIFY2(waitForCondition([&] { return _plannedHomePosition().isValid(); }, 2000, QStringLiteral("home position set")), "Map click did not set home position");
+    QVERIFY2(
+        waitForCondition([&] { return _plannedHomePosition().isValid(); }, TestTimeout::mediumMs(), QStringLiteral("home position set")), "Map click did not set home position");
     QCOMPARE(_missionItemCount(), 1);
 
     QVERIFY_NO_FAILURE(_showPanelTab(PanelTab::Mission));
@@ -143,7 +142,7 @@ void PlanViewUITest::_verifyWaypointToolAddsWaypointOnEmptyPlan(bool expectTakeo
 
     QVERIFY_NO_FAILURE(_clickMap(0.35, 0.4));
 
-    QVERIFY2(waitForCondition([&] { return _missionItemCount() == 2; }, 2000, QStringLiteral("waypoint inserted")),
+    QVERIFY2(waitForCondition([&] { return _missionItemCount() == 2; }, TestTimeout::mediumMs(), QStringLiteral("waypoint inserted")),
              qPrintable(QStringLiteral("Map click with Waypoint tool armed did not insert a waypoint (item count %1)").arg(_missionItemCount())));
     QVERIFY2(_plannedHomePosition().distanceTo(homePosition) < 1.0, "Map click with Waypoint tool armed moved the home position");
 }
@@ -165,8 +164,7 @@ void PlanViewUITest::_testTakeoffNotRequiredWaypointOnEmptyPlan()
     // Multi-rotor with "takeoff item not required": the Waypoint tool is
     // enabled on an empty plan just like the rover case.
     Fact* const takeoffItemNotRequired = SettingsManager::instance()->planViewSettings()->takeoffItemNotRequired();
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(takeoffItemNotRequired, true);
+    takeoffItemNotRequired->setRawValue(true);
 
     _verifyWaypointToolAddsWaypointOnEmptyPlan(true /* expectTakeoffButtonVisible */);
 }
@@ -207,13 +205,14 @@ void PlanViewUITest::_testVTOLTakeoffChoices()
     QCOMPARE(takeoffSupportSpy.count(), 1);
 
     QVERIFY_NO_FAILURE(_clickMap(0.5, 0.5));
-    QVERIFY2(waitForCondition([&] { return _plannedHomePosition().isValid(); }, 2000, QStringLiteral("VTOL home position set")), "Map click did not set the VTOL home position");
+    QVERIFY2(waitForCondition([&] { return _plannedHomePosition().isValid(); }, TestTimeout::mediumMs(), QStringLiteral("VTOL home position set")),
+             "Map click did not set the VTOL home position");
 
     QVERIFY_NO_FAILURE(_showPanelTab(PanelTab::Mission));
 
     QVERIFY2(clickButton(QStringLiteral("planToolStrip_takeoffButton")), "Failed to open the VTOL takeoff choices");
-    QQuickItem* vtolButton = findVisibleItem(_rootItem, QStringLiteral("planTakeoff_vtolButton"), 2000);
-    QQuickItem* multicopterButton = findVisibleItem(_rootItem, QStringLiteral("planTakeoff_mcButton"), 2000);
+    QQuickItem* vtolButton = findVisibleItem(_rootItem, QStringLiteral("planTakeoff_vtolButton"));
+    QQuickItem* multicopterButton = findVisibleItem(_rootItem, QStringLiteral("planTakeoff_mcButton"));
     QVERIFY2(vtolButton, "VTOL takeoff choice was not shown");
     QVERIFY2(multicopterButton, "Multicopter takeoff choice was not shown");
     QCOMPARE(vtolButton->property("primary").toBool(), true);
@@ -221,7 +220,8 @@ void PlanViewUITest::_testVTOLTakeoffChoices()
     QVERIFY(vtolButton->y() < multicopterButton->y());
 
     QVERIFY2(clickButton(choiceButton), "Failed to select the VTOL takeoff mode");
-    QVERIFY2(waitForCondition([&] { return _missionItemCount() == 2; }, 2000, QStringLiteral("VTOL takeoff inserted")), "The selected VTOL takeoff command was not inserted");
+    QVERIFY2(waitForCondition([&] { return _missionItemCount() == 2; }, TestTimeout::mediumMs(), QStringLiteral("VTOL takeoff inserted")),
+             "The selected VTOL takeoff command was not inserted");
     QCOMPARE(_missionItemCommand(1), expectedCommand);
 }
 
@@ -241,10 +241,10 @@ void PlanViewUITest::_verifyFullState(const PlanUIState& state, const QString& c
     // Templates section (only shown on the Plan tab)
     QVERIFY_NO_FAILURE(_showPanelTab(PanelTab::Plan));
     if (state.templatesVisible) {
-        QVERIFY2(findVisibleItem(_rootItem, templatesCol, 2000), qPrintable(context + ": templates section not visible"));
+        QVERIFY2(findVisibleItem(_rootItem, templatesCol), qPrintable(context + ": templates section not visible"));
         verifyEnabled(templatesCol, state.templatesEnabled, context);
     } else {
-        QVERIFY2(waitForCondition([&] { return findVisibleItem(_rootItem, templatesCol, 0) == nullptr; }, 2000, QStringLiteral("templates section hidden")),
+        QVERIFY2(waitForCondition([&] { return findVisibleItem(_rootItem, templatesCol, 0) == nullptr; }, TestTimeout::mediumMs(), QStringLiteral("templates section hidden")),
                  qPrintable(context + ": templates section unexpectedly visible"));
     }
     QVERIFY_NO_FAILURE();
@@ -260,7 +260,7 @@ void PlanViewUITest::_verifyFullState(const PlanUIState& state, const QString& c
     verifyPrimary(uploadBtn, false, context);
 
     // Visual item count
-    QVERIFY2(waitForCondition([&] { return _missionItemCount() == state.itemCount; }, 2000, QStringLiteral("visual item count")),
+    QVERIFY2(waitForCondition([&] { return _missionItemCount() == state.itemCount; }, TestTimeout::mediumMs(), QStringLiteral("visual item count")),
              qPrintable(QStringLiteral("%1: expected %2 visual items but found %3").arg(context).arg(state.itemCount).arg(_missionItemCount())));
 
     // The Mission tab, and with it the tool strip, is locked until home is set
@@ -401,14 +401,12 @@ void PlanViewUITest::_testPlanViewStates()
     // 1.5 Save to disk via file dialog shim. First arm a rejection (user
     //     cancels the dialog): nothing is written, plan stays dirty.
     // ------------------------------------------------------------------
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-    const QString planFile = tempDir.filePath(QStringLiteral("PlanViewUITest.plan"));
+    const QString planFile = tempFilePath(QStringLiteral("PlanViewUITest.plan"));
 
     QGCFileDialogController::setTestRejectNext();
     QVERIFY2(clickButton(saveBtn), "Failed to click Save button (cancelled save)");
 
-    QVERIFY2(waitForCondition([] { return !QGCFileDialogController::testHookArmed(); }, 5000, QStringLiteral("file dialog shim consumed")),
+    QVERIFY2(waitForCondition([] { return !QGCFileDialogController::testHookArmed(); }, TestTimeout::mediumMs(), QStringLiteral("file dialog shim consumed")),
              "1.5 cancelled save: file dialog shim was not consumed");
 
     _verifyFullState(
@@ -436,7 +434,7 @@ void PlanViewUITest::_testPlanViewStates()
     QGCFileDialogController::setTestNextFileForAccept(planFile);
     QVERIFY2(clickButton(saveBtn), "Failed to click Save button");
 
-    QVERIFY2(waitForCondition([&] { return QFile::exists(planFile); }, 5000, QStringLiteral("plan file written")), "1.5 save: plan file was not written");
+    QVERIFY2(waitForCondition([&] { return QFile::exists(planFile); }, TestTimeout::mediumMs(), QStringLiteral("plan file written")), "1.5 save: plan file was not written");
     QVERIFY2(!QGCFileDialogController::testHookArmed(), "1.5 save: file dialog shim was not consumed");
 
     _verifyFullState(
@@ -573,7 +571,7 @@ void PlanViewUITest::_testPlanViewStates()
     // 1.9 Clear plan: full round trip back to initial state
     // ------------------------------------------------------------------
     QVERIFY2(clickButton(clearBtn), "Failed to click Clear button");
-    QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("popupDialog_acceptButton"), 2000), "1.9 clear: confirmation dialog did not appear");
+    QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("popupDialog_acceptButton")), "1.9 clear: confirmation dialog did not appear");
     QVERIFY2(clickButton(QStringLiteral("popupDialog_acceptButton")), "Failed to confirm Clear");
     QTest::qWait(_pageDelay);
 
@@ -605,7 +603,7 @@ void PlanViewUITest::_testPlanViewStates()
     QGCFileDialogController::setTestRejectNext();
     QVERIFY2(clickButton(QStringLiteral("planToolbar_openButton")), "Failed to click Open button (cancelled open)");
 
-    QVERIFY2(waitForCondition([] { return !QGCFileDialogController::testHookArmed(); }, 5000, QStringLiteral("file dialog shim consumed")),
+    QVERIFY2(waitForCondition([] { return !QGCFileDialogController::testHookArmed(); }, TestTimeout::mediumMs(), QStringLiteral("file dialog shim consumed")),
              "1.10 cancelled open: file dialog shim was not consumed");
 
     // Cancelled open: still in the post-clear initial state
@@ -633,7 +631,7 @@ void PlanViewUITest::_testPlanViewStates()
     QGCFileDialogController::setTestNextFileForAccept(planFile);
     QVERIFY2(clickButton(QStringLiteral("planToolbar_openButton")), "Failed to click Open button");
 
-    QVERIFY2(waitForCondition([] { return !QGCFileDialogController::testHookArmed(); }, 5000, QStringLiteral("file dialog shim consumed")),
+    QVERIFY2(waitForCondition([] { return !QGCFileDialogController::testHookArmed(); }, TestTimeout::mediumMs(), QStringLiteral("file dialog shim consumed")),
              "1.10 open: file dialog shim was not consumed");
     QTest::qWait(_pageDelay);
 
@@ -678,7 +676,7 @@ void PlanViewUITest::_testSaveAsMenu()
     // 2.1 Empty plan: Save as... visible but disabled
     // ------------------------------------------------------------------
     QVERIFY2(clickButton(hamburgerBtn), "Failed to click hamburger button");
-    QVERIFY2(findVisibleItem(_rootItem, saveAsBtn, 2000), "2.1: Save as... did not appear in drop panel");
+    QVERIFY2(findVisibleItem(_rootItem, saveAsBtn), "2.1: Save as... did not appear in drop panel");
     verifyEnabled(saveAsBtn, false, QStringLiteral("2.1 save as on empty plan"));
     QVERIFY_NO_FAILURE(verifyEnabled(saveAsKmlBtn, false, QStringLiteral("2.1 save as KML on empty plan")));
 
@@ -694,7 +692,8 @@ void PlanViewUITest::_testSaveAsMenu()
 
     // Dismiss the drop panel (CloseOnPressOutside)
     QVERIFY_NO_FAILURE(_clickMap(0.5, 0.5));
-    QVERIFY2(waitForCondition([&] { return findVisibleItem(_rootItem, saveAsBtn, 0) == nullptr; }, 2000, QStringLiteral("drop panel closed")), "2.1: drop panel did not close");
+    QVERIFY2(waitForCondition([&] { return findVisibleItem(_rootItem, saveAsBtn, 0) == nullptr; }, TestTimeout::mediumMs(), QStringLiteral("drop panel closed")),
+             "2.1: drop panel did not close");
 
     // ------------------------------------------------------------------
     // 2.2 Build a savable plan: home position + takeoff item
@@ -703,29 +702,28 @@ void PlanViewUITest::_testSaveAsMenu()
         // The dismiss press may have been consumed by the popup overlay
         QVERIFY_NO_FAILURE(_clickMap(0.5, 0.5));
     }
-    QVERIFY2(waitForCondition([&] { return _plannedHomePosition().isValid(); }, 2000, QStringLiteral("home position set")), "2.2: map click did not set home position");
+    QVERIFY2(waitForCondition([&] { return _plannedHomePosition().isValid(); }, TestTimeout::mediumMs(), QStringLiteral("home position set")),
+             "2.2: map click did not set home position");
 
     QVERIFY_NO_FAILURE(_showPanelTab(PanelTab::Mission));
 
     QVERIFY2(clickButton(QStringLiteral("planToolStrip_takeoffButton")), "Failed to click Takeoff button");
-    QVERIFY2(waitForCondition([&] { return _missionItemCount() == 2; }, 2000, QStringLiteral("takeoff item inserted")), "2.2: takeoff item was not inserted");
+    QVERIFY2(waitForCondition([&] { return _missionItemCount() == 2; }, TestTimeout::mediumMs(), QStringLiteral("takeoff item inserted")), "2.2: takeoff item was not inserted");
 
     // ------------------------------------------------------------------
     // 2.3 Cancelled Save as...: nothing written, plan stays dirty
     // ------------------------------------------------------------------
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-    const QString planFile = tempDir.filePath(QStringLiteral("PlanViewUITestSaveAs.plan"));
+    const QString planFile = tempFilePath(QStringLiteral("PlanViewUITestSaveAs.plan"));
 
     QVERIFY2(clickButton(hamburgerBtn), "Failed to click hamburger button (cancelled save as)");
-    QVERIFY2(findVisibleItem(_rootItem, saveAsBtn, 2000), "2.3: Save as... did not appear in drop panel");
+    QVERIFY2(findVisibleItem(_rootItem, saveAsBtn), "2.3: Save as... did not appear in drop panel");
     verifyEnabled(saveAsBtn, true, QStringLiteral("2.3 save as with plan items"));
     QVERIFY_NO_FAILURE(verifyEnabled(saveAsKmlBtn, true, QStringLiteral("2.3 save as KML with mission items")));
 
     QGCFileDialogController::setTestRejectNext();
     QVERIFY2(clickButton(saveAsBtn), "Failed to click Save as... button (cancelled save as)");
 
-    QVERIFY2(waitForCondition([] { return !QGCFileDialogController::testHookArmed(); }, 5000, QStringLiteral("file dialog shim consumed")),
+    QVERIFY2(waitForCondition([] { return !QGCFileDialogController::testHookArmed(); }, TestTimeout::mediumMs(), QStringLiteral("file dialog shim consumed")),
              "2.3 cancelled save as: file dialog shim was not consumed");
     QVERIFY2(!QFile::exists(planFile), "2.3 cancelled save as: plan file was unexpectedly written");
     QVERIFY_NO_FAILURE(verifyPrimary(QStringLiteral("planToolbar_saveButton"), true, QStringLiteral("2.3 cancelled save as")));
@@ -734,12 +732,12 @@ void PlanViewUITest::_testSaveAsMenu()
     // 2.4 Accepted Save as...: file written, dirty-for-save cleared
     // ------------------------------------------------------------------
     QVERIFY2(clickButton(hamburgerBtn), "Failed to click hamburger button (save as)");
-    QVERIFY2(findVisibleItem(_rootItem, saveAsBtn, 2000), "2.4: Save as... did not appear in drop panel");
+    QVERIFY2(findVisibleItem(_rootItem, saveAsBtn), "2.4: Save as... did not appear in drop panel");
 
     QGCFileDialogController::setTestNextFileForAccept(planFile);
     QVERIFY2(clickButton(saveAsBtn), "Failed to click Save as... button");
 
-    QVERIFY2(waitForCondition([&] { return QFile::exists(planFile); }, 5000, QStringLiteral("plan file written")), "2.4 save as: plan file was not written");
+    QVERIFY2(waitForCondition([&] { return QFile::exists(planFile); }, TestTimeout::mediumMs(), QStringLiteral("plan file written")), "2.4 save as: plan file was not written");
     QVERIFY2(!QGCFileDialogController::testHookArmed(), "2.4 save as: file dialog shim was not consumed");
     QVERIFY_NO_FAILURE(verifyPrimary(QStringLiteral("planToolbar_saveButton"), false, QStringLiteral("2.4 save as")));
 

@@ -414,4 +414,4 @@ void RetryableRequestMessageStateTest::_testVehicleDestroyedWhileMachineAlive()
     verifyExpectedLogMessage();
 }
 
-UT_REGISTER_TEST(RetryableRequestMessageStateTest, TestLabel::Integration, TestLabel::Vehicle, TestLabel::Utilities)
+UT_REGISTER_TEST(RetryableRequestMessageStateTest)
