@@ -3,6 +3,7 @@
 #include <QtCore/QDateTime>
 #include <QtCore/QDir>
 #include <QtCore/QFile>
+#include <QtCore/QFileInfo>
 #include <QtCore/QMap>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QSettings>
@@ -11,6 +12,7 @@
 
 #include "QGCCacheTile.h"
 #include "QGCMapUrlEngine.h"
+#include "QGCSqlHelper.h"
 #include "QGCTile.h"
 #include "QGCTileCacheDatabase.h"
 
@@ -576,6 +578,85 @@ void QGCTileCacheDatabaseTest::_testDeleteTileSetCleansTiles()
         QVERIFY(query.next());
         QCOMPARE(query.value(0).toInt(), 0);
     }
+}
+
+void QGCTileCacheDatabaseTest::_testDeleteTileSetOfMoreTilesThanAStatementHasParameters()
+{
+    auto db = _createInitializedDB();
+
+    quint64 setID = 0;
+    _insertTileSet(db.get(), QStringLiteral("Large Set"), setID);
+    // SQLite's own limit is 32766 parameters, which a build of it can raise to 250000
+    constexpr int kTileCount = 250001;
+    QSqlQuery query(db->database());
+    QVERIFY(query.exec(QStringLiteral("WITH RECURSIVE counter(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM counter WHERE i < %1) "
+                                      "INSERT INTO Tiles(hash, format, size, type) SELECT 'large_' || i, 'png', 1, 1 FROM counter")
+                           .arg(kTileCount)));
+    QVERIFY(query.exec(QStringLiteral("INSERT INTO SetTiles(tileID, setID) SELECT tileID, %1 FROM Tiles").arg(setID)));
+    QCOMPARE(db->computeTotals().totalCount, static_cast<quint32>(kTileCount));
+
+    QVERIFY(db->deleteTileSet(setID));
+    QCOMPARE(db->computeTotals().totalCount, 0U);
+}
+
+void QGCTileCacheDatabaseTest::_testDeletedTilesGiveTheirSpaceBack_data()
+{
+    QTest::addColumn<bool>("autoVacuum");
+    QTest::newRow("in batches") << true;
+    QTest::newRow("by a rebuild, in a file from before auto-vacuum") << false;
+}
+
+void QGCTileCacheDatabaseTest::_testDeletedTilesGiveTheirSpaceBack()
+{
+    QFETCH(bool, autoVacuum);
+
+    const QString path = tempFilePath("tiles.db");
+    if (!autoVacuum) {
+        // The mode of a file is set by its first table
+        QGCSqlHelper::ScopedConnection file(path);
+        QSqlQuery query(file.database());
+        QVERIFY(query.exec(QStringLiteral("CREATE TABLE DataVersions (provider TEXT PRIMARY KEY NOT NULL, version TEXT NOT NULL)")));
+    }
+    auto db = _createInitializedDB();
+    QVERIFY(db);
+    const auto pragmaValue = [&db](const QString& name) {
+        QSqlQuery query(db->database());
+        return (query.exec(QStringLiteral("PRAGMA %1").arg(name)) && query.next()) ? query.value(0).toInt() : -1;
+    };
+    QCOMPARE(pragmaValue(QStringLiteral("auto_vacuum")), autoVacuum ? 2 : 0);
+
+    constexpr int kTileCount = 40;
+    constexpr qint64 kTileSize = 64 * 1024;
+    quint64 setID = 0;
+    _insertTileSet(db.get(), QStringLiteral("Large Set"), setID);
+    for (int i = 0; i < kTileCount; i++) {
+        QVERIFY(db->saveTile(QStringLiteral("large_%1").arg(i), QStringLiteral("png"), QByteArray(kTileSize, 'T'), kFixedProviderType, setID));
+    }
+    QVERIFY(db->saveTile(QStringLiteral("kept"), QStringLiteral("png"), QByteArray(10, 'K'), kFixedProviderType, QGCTileCacheDatabase::kInvalidTileSet));
+    QVERIFY(db->deleteTileSet(setID));
+
+    constexpr int kBatchPages = 100;
+    const int freePages = pragmaValue(QStringLiteral("freelist_count"));
+    QCOMPARE_GT(freePages, 2 * kBatchPages);
+    const qint64 firstLeft = db->releaseFreePages(kBatchPages);
+    if (autoVacuum) {
+        // A batch at a time, so that other tasks can run in between
+        QCOMPARE_LT(firstLeft, freePages);
+        QCOMPARE_GE(firstLeft, freePages - kBatchPages);
+        for (qint64 left = firstLeft; left > 0;) {
+            const qint64 nextLeft = db->releaseFreePages(kBatchPages);
+            QCOMPARE_LT(nextLeft, left);
+            left = nextLeft;
+        }
+    } else {
+        QCOMPARE(firstLeft, 0);
+    }
+
+    // At once, not when the cache is closed
+    QCOMPARE(pragmaValue(QStringLiteral("freelist_count")), 0);
+    QCOMPARE(pragmaValue(QStringLiteral("auto_vacuum")), 2);
+    QCOMPARE_LT(QFileInfo(path).size(), kTileCount * kTileSize / 4);
+    QVERIFY(db->findTile(QStringLiteral("kept")).has_value());
 }
 
 void QGCTileCacheDatabaseTest::_testUpdateDataVersion()

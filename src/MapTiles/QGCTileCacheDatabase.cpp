@@ -154,6 +154,9 @@ bool QGCTileCacheDatabase::connectDB()
     db.setDatabaseName(_databasePath);
     _valid = db.open();
     if (_valid) {
+        // Lets releaseFreePages() shrink the file. Only a new file takes the mode from this, and only before its first
+        // table and its WAL mode; an existing one keeps its own until _rebuildIfMostlyFree().
+        (void) QSqlQuery(db).exec(QStringLiteral("PRAGMA auto_vacuum = INCREMENTAL"));
         QGCSqlHelper::applySqlitePragmas(db);
         _connected = true;
     } else {
@@ -492,16 +495,16 @@ bool QGCTileCacheDatabase::deleteTileSet(quint64 id)
         return false;
     }
 
-    // Find tiles unique to this set (not shared with other sets)
-    // Must collect IDs before deleting SetTiles links
-    QList<quint64> uniqueTileIDs;
-    if (query.prepare(QStringLiteral("SELECT tileID FROM SetTiles WHERE tileID IN (%1)").arg(kUniqueTilesSubquery))) {
-        query.addBindValue(id);
-        if (query.exec()) {
-            while (query.next()) {
-                uniqueTileIDs.append(query.value(0).toULongLong());
-            }
-        }
+    // Delete the tiles of no other set, which the set-tile links tell. In one statement: a set can hold more tiles
+    // than a statement can have parameters.
+    if (!query.prepare(QStringLiteral("DELETE FROM Tiles WHERE tileID IN (%1)").arg(kUniqueTilesSubquery))) {
+        qCWarning(QGCTileCacheDatabaseLog) << "Failed to prepare unique tiles delete:" << query.lastError().text();
+        return false;
+    }
+    query.addBindValue(id);
+    if (!query.exec()) {
+        qCWarning(QGCTileCacheDatabaseLog) << "Failed to delete unique tiles:" << query.lastError().text();
+        return false;
     }
 
     // Remove set-tile links
@@ -512,19 +515,6 @@ bool QGCTileCacheDatabase::deleteTileSet(quint64 id)
     query.addBindValue(id);
     if (!query.exec()) {
         return false;
-    }
-
-    // Delete unique tiles (no longer referenced by any set)
-    if (!uniqueTileIDs.isEmpty()) {
-        if (query.prepare(QStringLiteral("DELETE FROM Tiles WHERE tileID IN (%1)").arg(QGCSqlHelper::placeholders(static_cast<int>(uniqueTileIDs.size()))))) {
-            for (const quint64 tileID : uniqueTileIDs) {
-                query.addBindValue(tileID);
-            }
-            if (!query.exec()) {
-                qCWarning(QGCTileCacheDatabaseLog) << "Failed to delete unique tiles:" << query.lastError().text();
-                return false;
-            }
-        }
     }
 
     // Delete the tile set itself
@@ -762,6 +752,71 @@ bool QGCTileCacheDatabase::pruneCache(quint64 amount)
     }
 
     return true;
+}
+
+qint64 QGCTileCacheDatabase::_pragmaValue(const QString& name) const
+{
+    QSqlQuery query(_database());
+    return (query.exec(QStringLiteral("PRAGMA %1").arg(name)) && query.next()) ? query.value(0).toLongLong() : 0;
+}
+
+qint64 QGCTileCacheDatabase::releaseFreePages(int maxPages)
+{
+    if (!_ensureConnected()) {
+        return 0;
+    }
+    if (_pragmaValue(QStringLiteral("auto_vacuum")) != kIncrementalAutoVacuum) {
+        _rebuildIfMostlyFree();
+        return 0;
+    }
+    const qint64 freePages = _pragmaValue(QStringLiteral("freelist_count"));
+    if (freePages <= 0) {
+        return 0;
+    }
+
+    QGCSqlHelper::Transaction txn(_database());
+    QSqlQuery query(_database());
+    // SQLite releases one page for each step of the pragma, and Qt steps a statement without result columns once
+    bool released = txn.ok() && query.prepare(QStringLiteral("PRAGMA incremental_vacuum(1)"));
+    for (qint64 pages = qMin<qint64>(maxPages, freePages); released && (pages > 0); pages--) {
+        released = query.exec();
+    }
+    // The statement is still in its first step, and a transaction cannot commit with a statement in progress
+    query.finish();
+    if (!released || !txn.commit()) {
+        qCWarning(QGCTileCacheDatabaseLog) << "Failed to release unused pages:" << query.lastError().text();
+        return 0;
+    }
+
+    const qint64 pagesLeft = _pragmaValue(QStringLiteral("freelist_count"));
+    if (pagesLeft == 0) {
+        _checkpoint();
+    }
+    return pagesLeft;
+}
+
+void QGCTileCacheDatabase::_rebuildIfMostlyFree()
+{
+    // Rebuilding writes the used pages twice, so it has to free more than it writes
+    if (_pragmaValue(QStringLiteral("freelist_count")) <= (_pragmaValue(QStringLiteral("page_count")) / 2)) {
+        return;
+    }
+    QSqlQuery query(_database());
+    if (!query.exec(QStringLiteral("PRAGMA auto_vacuum = INCREMENTAL")) || !query.exec(QStringLiteral("VACUUM"))) {
+        qCWarning(QGCTileCacheDatabaseLog) << "Failed to rebuild the tile cache database:" << query.lastError().text();
+        return;
+    }
+    query.finish();
+    _checkpoint();
+}
+
+void QGCTileCacheDatabase::_checkpoint()
+{
+    // The file only shrinks when the write-ahead log is written into it
+    QSqlQuery query(_database());
+    if (!query.exec(QStringLiteral("PRAGMA wal_checkpoint(PASSIVE)"))) {
+        qCWarning(QGCTileCacheDatabaseLog) << "Failed to checkpoint the write-ahead log:" << query.lastError().text();
+    }
 }
 
 std::optional<bool> QGCTileCacheDatabase::updateDataVersion(const QString& type, const QString& version, QList<DeletedTileSet>* deletedSets)

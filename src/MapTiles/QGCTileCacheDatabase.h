@@ -57,6 +57,10 @@ public:
 
     // Cache
     bool pruneCache(quint64 amount);
+    /// Shrinks the file by up to @a maxPages of the pages that deleted tiles left unused. A file from before this was
+    /// possible is rebuilt at once instead, if more than half of it is unused.
+    /// @return how many pages are left to release
+    qint64 releaseFreePages(int maxPages);
     /// Records the data version of a provider whose tiles are replaced in place. If it differs
     /// from the version recorded for the cached tiles, every tile of the provider is deleted in
     /// the same transaction, along with the provider's offline tile sets, be they still empty.
@@ -97,6 +101,9 @@ private:
     void _deleteRetiredProviders();
     quint64 _getDefaultTileSet();
     bool _deleteTilesByIDs(const QList<quint64>& ids);
+    qint64 _pragmaValue(const QString& name) const;
+    void _rebuildIfMostlyFree();
+    void _checkpoint();
     /// The data version recorded in a tile cache for each provider, by cache id
     static QHash<int, QString> _recordedDataVersions(QSqlDatabase db);
     /// Providers whose tiles a merge must leave out: their tiles are replaced in place on the
@@ -129,6 +136,7 @@ private:
     bool _failed = false;
     QStringList _retiredTileSetsDeleted;
     static constexpr int kPruneBatchSize = 128;
+    static constexpr int kIncrementalAutoVacuum = 2;  ///< value of PRAGMA auto_vacuum
     static constexpr const char* kUniqueTilesSubquery =
         "SELECT A.tileID FROM SetTiles A JOIN SetTiles B ON A.tileID = B.tileID "
         "WHERE B.setID = ? GROUP BY A.tileID HAVING COUNT(A.tileID) = 1";

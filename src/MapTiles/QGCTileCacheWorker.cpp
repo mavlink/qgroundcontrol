@@ -94,6 +94,8 @@ void QGCCacheWorker::run()
     }
 
     _dbValid = _database->isValid();
+    // Opening the cache can have deleted tiles, and an earlier run can have quit with pages left to release
+    _releasePending = true;
 
     const QStringList retiredTileSets = _database->retiredTileSetsDeleted();
     if (!retiredTileSets.isEmpty()) {
@@ -125,6 +127,11 @@ void QGCCacheWorker::run()
                     lock.relock();
                 }
             }
+        } else if (_releasePending) {
+            // While there is nothing else to do, and in batches: a task queued meanwhile waits for one batch
+            lock.unlock();
+            _releasePending = _database && _database->isValid() && (_database->releaseFreePages(kReleaseBatchPages) > 0);
+            lock.relock();
         } else {
             (void) _taskQueueMutex.wait(_waitc, QDeadlineTimer(5000));
         }
@@ -365,6 +372,7 @@ void QGCCacheWorker::_pruneCache(QGCMapTask* mtask)
         mtask->setError("Error pruning cache");
         return;
     }
+    _releasePending = true;
     task->setPruned();
 }
 
@@ -379,6 +387,7 @@ void QGCCacheWorker::_deleteTileSet(QGCMapTask* mtask)
         mtask->setError("Error deleting tile set");
         return;
     }
+    _releasePending = true;
     _emitTotals();
     task->setTileSetDeleted();
 }
@@ -407,6 +416,7 @@ void QGCCacheWorker::_resetCacheDatabase(QGCMapTask* mtask)
         return;
     }
     _dbValid = _database->isValid();
+    _releasePending = true;
     task->setResetCompleted();
 }
 
@@ -424,6 +434,7 @@ void QGCCacheWorker::_updateDataVersion(QGCMapTask* mtask)
         return;
     }
     if (*tilesDeleted) {
+        _releasePending = true;
         _emitTotals();
     }
     QList<quint64> deletedSetIDs;
@@ -452,6 +463,7 @@ void QGCCacheWorker::_importSets(QGCMapTask* mtask)
     }
 
     _dbValid = _database->isValid();
+    _releasePending = true;
 
     if (!result.success) {
         task->setError(result.errorString);

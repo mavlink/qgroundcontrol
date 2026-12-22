@@ -35,6 +35,9 @@ private slots:
     void _testOperationsAfterDisconnect();
     void _testPruneCacheCleansSetTiles();
     void _testDeleteTileSetCleansTiles();
+    void _testDeleteTileSetOfMoreTilesThanAStatementHasParameters();
+    void _testDeletedTilesGiveTheirSpaceBack_data();
+    void _testDeletedTilesGiveTheirSpaceBack();
     void _testUpdateDataVersion();
     void _testUpdateDataVersionKeepsTheTilesWhenTheVersionIsNotWritten();
     void _testTilesDeletedForTheirDataVersionTakeTheirOfflineSetsAlong_data();

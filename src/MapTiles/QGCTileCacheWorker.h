@@ -88,11 +88,13 @@ private:
     QString _databasePath;
     QElapsedTimer _updateTimer;
     int _updateTimeout = kShortTimeoutMs;
+    bool _releasePending = false;  ///< deleted tiles can have left unused pages; used by the worker thread only
     std::atomic_bool _dbValid = false;
     std::atomic_bool _stopRequested = false;
 
     static constexpr int kShortTimeoutMs = 2000;
     static constexpr int kLongTimeoutMs = 5000;
+    static constexpr int kReleaseBatchPages = 256;
 
 #ifdef QGC_UNITTEST_BUILD
     static std::function<QGCCacheTile*(const QString&)> _unitTestTileGenerator;
