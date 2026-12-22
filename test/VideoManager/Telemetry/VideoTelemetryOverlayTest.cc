@@ -24,7 +24,6 @@ void VideoTelemetryOverlayTest::_testFollowsSettingAndVehicle()
     QVERIFY(!overlay._timer.isActive());
 
     QSignalSpy textChanged(&overlay, &VideoTelemetryOverlay::textChanged);
-    QVERIFY(textChanged.isValid());
     restorer.set(enabled, true);
     QVERIFY(textChanged.wait(TestTimeout::mediumMs()));
     // Values are apart by plain spaces, which the overlay may wrap at; each value itself holds only non-breaking ones.

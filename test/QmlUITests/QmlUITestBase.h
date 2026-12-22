@@ -62,6 +62,9 @@ protected slots:
     }
 
 protected:
+    /// Adds the items in view to failure dumps.
+    QString failureContextSummary() const override;
+
     /// Boot the full QML UI (MainWindow). Initialises subsystems, suppresses
     /// first-run prompts, registers image providers, and waits for the window
     /// to be exposed. Uses QVERIFY internally — check QTest::currentTestFailed()
@@ -249,6 +252,9 @@ private:
     void _destroyUIEngine();
 
     void _resetGeoMapCameraViews();
+
+    /// Saves a picture of the window under the temporary directory, which CI uploads with the test results
+    void _saveFailureScreenshot();
 
     /// Shared implementation for the verify* helpers: find the visible item,
     /// guard against the property not existing (an invalid QVariant silently

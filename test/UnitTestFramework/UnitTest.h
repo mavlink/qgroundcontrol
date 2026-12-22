@@ -4,8 +4,10 @@
 #include <memory>
 
 #include <QtCore/QFlags>
+#include <QtCore/QHash>
 #include <QtCore/QObject>
 #include <QtCore/QStringView>
+#include <QtCore/QVariant>
 #include <QtTest/QTest>
 
 #include "UnitTestBase.h"
@@ -43,11 +45,6 @@ Q_DECLARE_OPERATORS_FOR_FLAGS(TestLabels)
 /// @param name Label name (case-insensitive): "unit", "integration", "vehicle", etc.
 /// @return Matching TestLabel, or TestLabel::None if not recognized
 TestLabel labelFromString(const QString& name);
-
-/// Converts TestLabel enum to string
-/// @param label The label to convert
-/// @return Label name string (lowercase)
-QString labelToString(TestLabel label);
 
 /// Parses a comma-separated list of label names
 /// @param labelStr Comma-separated labels, e.g., "unit,missionmanager"
@@ -188,8 +185,6 @@ public:
 
     void setLabels(TestLabels labels) { _labels = labels; }
 
-    bool hasLabel(TestLabel label) const { return _labels.testFlag(label); }
-
     bool hasAnyLabel(TestLabels labels) const { return (_labels & labels) != TestLabels(); }
 
     /// Adds a unit test to the list. Should only be called by UnitTestWrapper.
@@ -213,7 +208,8 @@ protected slots:
     /// Called before each test function
     void init() override;
 
-    /// Called after each test function
+    /// Called after each test function: gives every app setting the value it had before the test, and fails a test that
+    /// leaves a vehicle or link behind
     void cleanup() override;
 
 protected:
@@ -241,12 +237,19 @@ protected:
     void stopLogCapture() override;
     QList<TestLogMessage> capturedLogMessages() const override;
 
+    /// Describes the vehicles and links that still exist; empty when there are none
+    static QString leftovers();
+
 private:
     void _resetTestState();
+    void _saveSettings();
+    void _restoreSettings();
+    void _failOnLeftovers();
 
     static QList<UnitTest*>& _testList();
     static QString& _outputFile();
 
+    QHash<const Fact*, QVariant> _settingsBeforeTest;
     TestLabels _labels;
     bool _unitTestRun = false;
     bool _initCalled = false;

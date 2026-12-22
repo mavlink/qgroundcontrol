@@ -16,7 +16,6 @@
 #include "LinkManager.h"
 #include "MavlinkSettings.h"
 #include "MockLink.h"
-#include "RAIIFixtures.h"
 #include "SettingsManager.h"
 #include "UDPLink.h"
 #if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
@@ -210,10 +209,9 @@ void LinkManagerTest::_testUdpAutoConnectBindFailureReusesConfig()
     QVERIFY(blocker.bind(QHostAddress::AnyIPv4, 0, QAbstractSocket::DontShareAddress));
 
     AutoConnectSettings* const autoConnectSettings = SettingsManager::instance()->autoConnectSettings();
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(autoConnectSettings->autoConnectUDP(), true);
-    saved.setFactValue(autoConnectSettings->udpListenPort(), blocker.localPort());
-    saved.setFactValue(autoConnectSettings->udpTargetHostIP(), QString());
+    autoConnectSettings->autoConnectUDP()->setRawValue(true);
+    autoConnectSettings->udpListenPort()->setRawValue(blocker.localPort());
+    autoConnectSettings->udpTargetHostIP()->setRawValue(QString());
 
     const auto defaultConfigs = [this] { return _configsNamed(LinkManager::_defaultUDPLinkName); };
     QVERIFY(defaultConfigs().isEmpty());
@@ -246,10 +244,9 @@ void LinkManagerTest::_testForwardingLinkUnresolvedHostRetries()
 {
     linkManager()->init();
     MavlinkSettings* const mavlinkSettings = SettingsManager::instance()->mavlinkSettings();
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(mavlinkSettings->forwardMavlink(), true);
+    mavlinkSettings->forwardMavlink()->setRawValue(true);
     expectAppMessage(QRegularExpression(QStringLiteral("Restart application")));
-    saved.setFactValue(mavlinkSettings->forwardMavlinkHostName(), QStringLiteral("drone.invalid:14445"));
+    mavlinkSettings->forwardMavlinkHostName()->setRawValue(QStringLiteral("drone.invalid:14445"));
     verifyExpectedLogMessage();
 
     const auto forwardingConfigs = [this] { return _configsNamed(LinkManager::_mavlinkForwardingLinkName); };
@@ -293,8 +290,7 @@ void LinkManagerTest::_testForwardingLinkUnresolvedHostRetries()
 void LinkManagerTest::_testSupportForwardingFailureAllowsRetry()
 {
     MavlinkSettings* const mavlinkSettings = SettingsManager::instance()->mavlinkSettings();
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(mavlinkSettings->forwardMavlinkAPMSupportHostName(), QStringLiteral("drone.invalid:14445"));
+    mavlinkSettings->forwardMavlinkAPMSupportHostName()->setRawValue(QStringLiteral("drone.invalid:14445"));
 
     const auto supportConfigs = [this] { return _configsNamed(LinkManager::_mavlinkForwardingSupportLinkName); };
     QVERIFY(supportConfigs().isEmpty());
@@ -318,8 +314,7 @@ void LinkManagerTest::_testDynamicUdpLinkIgnoresSameNamedUserLink()
 {
     linkManager()->init();
     MavlinkSettings* const mavlinkSettings = SettingsManager::instance()->mavlinkSettings();
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(mavlinkSettings->forwardMavlink(), true);
+    mavlinkSettings->forwardMavlink()->setRawValue(true);
 
     UDPConfiguration* const userUdpConfig = new UDPConfiguration(QLatin1String(LinkManager::_mavlinkForwardingLinkName));
     userUdpConfig->setDynamic(false);

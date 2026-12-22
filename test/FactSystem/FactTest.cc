@@ -6,7 +6,6 @@
 
 #include "Fact.h"
 #include "FactMetaData.h"
-#include "RAIIFixtures.h"
 #include "SettingsManager.h"
 #include "UnitsSettings.h"
 
@@ -136,8 +135,7 @@ void FactTest::_rawToCooked_test()
 void FactTest::_appSettingsUnitsChanged_test()
 {
     Fact* const verticalUnitsFact = SettingsManager::instance()->unitsSettings()->verticalDistanceUnits();
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(verticalUnitsFact, UnitsSettings::VerticalDistanceUnitsMeters);
+    verticalUnitsFact->setRawValue(UnitsSettings::VerticalDistanceUnitsMeters);
 
     Fact fact(0, "Altitude", FactMetaData::valueTypeDouble);
     fact.metaData()->setRawUnits("vertical m");
@@ -149,9 +147,6 @@ void FactTest::_appSettingsUnitsChanged_test()
     QSignalSpy cookedValuesSpy(&fact, &Fact::cookedValuesChanged);
     QSignalSpy valueSpy(&fact, &Fact::valueChanged);
     QSignalSpy rawValueSpy(&fact, &Fact::rawValueChanged);
-    QVERIFY(cookedValuesSpy.isValid());
-    QVERIFY(valueSpy.isValid());
-    QVERIFY(rawValueSpy.isValid());
 
     verticalUnitsFact->setRawValue(UnitsSettings::VerticalDistanceUnitsFeet);
 
@@ -257,7 +252,6 @@ void FactTest::_enumIndexUnknownValueNoSyncSignal_test()
     fact.setRawValue(QVariant(42));  // Not in enum list
 
     QSignalSpy spy(&fact, &Fact::enumsChanged);
-    QVERIFY(spy.isValid());
 
     // Reading enumIndex for an unknown value adds an "Unknown" entry to the enum list.
     // The enumsChanged signal must NOT be emitted synchronously during the read, since
@@ -276,7 +270,6 @@ void FactTest::_valueChangedSignal_test()
     Fact fact(0, "SigParam", FactMetaData::valueTypeInt32);
 
     QSignalSpy spy(&fact, &Fact::valueChanged);
-    QVERIFY(spy.isValid());
 
     fact.setRawValue(QVariant(42));
     QCOMPARE(spy.count(), 1);
@@ -290,7 +283,6 @@ void FactTest::_rawValueChangedSignal_test()
     Fact fact(0, "SigParam", FactMetaData::valueTypeInt32);
 
     QSignalSpy spy(&fact, &Fact::rawValueChanged);
-    QVERIFY(spy.isValid());
 
     fact.setRawValue(QVariant(42));
     QCOMPARE(spy.count(), 1);
@@ -304,7 +296,6 @@ void FactTest::_noSignalOnSameValue_test()
     fact.setRawValue(QVariant(42));
 
     QSignalSpy spy(&fact, &Fact::valueChanged);
-    QVERIFY(spy.isValid());
 
     // Setting same value should not emit
     fact.setRawValue(QVariant(42));

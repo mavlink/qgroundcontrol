@@ -70,26 +70,8 @@ bool VehicleTest::waitForParametersReady(int timeoutMs)
         qCWarning(VehicleTestLog) << "waitForParametersReady: no vehicle or parameter manager";
         return false;
     }
-
-    if (timeoutMs <= 0) {
-        timeoutMs = TestTimeout::longMs();
-    }
-
-    if (_vehicle->parameterManager()->parametersReady()) {
-        return true;
-    }
-
-    QSignalSpy spy(_vehicle->parameterManager(), &ParameterManager::parametersReadyChanged);
-    if (!spy.isValid()) {
-        qCWarning(VehicleTestLog) << "waitForParametersReady: Failed to create signal spy";
-        return false;
-    }
-
-    if (_vehicle->parameterManager()->parametersReady()) {
-        return true;
-    }
-
-    return UnitTest::waitForSignal(spy, timeoutMs, QStringLiteral("ParameterManager::parametersReadyChanged"));
+    return waitForCondition([this] { return _vehicle && _vehicle->parameterManager()->parametersReady(); }, (timeoutMs > 0) ? timeoutMs : TestTimeout::longMs(),
+                            QStringLiteral("parameters ready"));
 }
 
 bool VehicleTest::waitForInitialConnect(int timeoutMs)
@@ -98,26 +80,8 @@ bool VehicleTest::waitForInitialConnect(int timeoutMs)
         qCWarning(VehicleTestLog) << "waitForInitialConnect: no vehicle";
         return false;
     }
-
-    if (timeoutMs <= 0) {
-        timeoutMs = TestTimeout::longMs();
-    }
-
-    if (_vehicle->isInitialConnectComplete()) {
-        return true;
-    }
-
-    QSignalSpy spy(_vehicle, &Vehicle::initialConnectComplete);
-    if (!spy.isValid()) {
-        qCWarning(VehicleTestLog) << "waitForInitialConnect: Failed to create signal spy";
-        return false;
-    }
-
-    if (_vehicle->isInitialConnectComplete()) {
-        return true;
-    }
-
-    return UnitTest::waitForSignal(spy, timeoutMs, QStringLiteral("Vehicle::initialConnectComplete"));
+    return waitForCondition([this] { return _vehicle && _vehicle->isInitialConnectComplete(); }, (timeoutMs > 0) ? timeoutMs : TestTimeout::longMs(),
+                            QStringLiteral("initial connect"));
 }
 
 void VehicleTest::simulateCommLoss(bool lost)
@@ -145,7 +109,6 @@ void VehicleTest::_connectMockLink(MAV_AUTOPILOT autopilot, MockConfiguration::F
     QVERIFY2(!_mockLink, "MockLink already connected");
 
     QSignalSpy spyVehicle(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged);
-    QVERIFY2(spyVehicle.isValid(), "Failed to create spy for activeVehicleChanged");
 
     switch (autopilot) {
     case MAV_AUTOPILOT_PX4:

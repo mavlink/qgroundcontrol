@@ -67,7 +67,6 @@ void UVCCameraControllerTest::_testScreenshotFromVideoOutput()
     // Without a camera nothing streams, whatever the output shows: VideoManager takes no screenshot of it.
     QVERIFY(!controller.streaming());
     // Qt Multimedia converts on the CPU when the platform (offscreen here) has no RHI, and says so.
-    ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("No RHI backend")));
     QVERIFY(controller.takeScreenshot(shot));
     QTRY_COMPARE_WITH_TIMEOUT(QImage(shot).size(), frame.size(), TestTimeout::mediumMs());
 
@@ -92,7 +91,6 @@ void UVCCameraControllerTest::_testPhotoFollowsTransform()
 
     // A captured frame, as QImageCapture hands it over for request 7, is saved as displayed.
     controller._photoFiles.insert(7, {photo, {}});
-    ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("No RHI backend")));
     controller._onImageAvailable(7, QVideoFrame(redTopLeftQuadrant()));
     QVERIFY(controller._photoFiles.isEmpty());
     QTRY_VERIFY_WITH_TIMEOUT(showsTurnedMirroredQuadrant(QImage(photo)), TestTimeout::mediumMs());
@@ -113,7 +111,6 @@ void UVCCameraControllerTest::_testPhotoWithoutCameraIsScreenshot()
     QVERIFY(output);
     controller.setVideoOutput(output.get());
     showFrame(output.get(), redTopLeftQuadrant());
-    ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("No RHI backend")));
 
     // No camera captures, so the frame on display is saved, off the GUI thread.
     QSignalSpy errorSpy(&controller, &VideoReceiver::errorOccurred);

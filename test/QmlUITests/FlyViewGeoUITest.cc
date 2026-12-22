@@ -29,7 +29,6 @@
 #include <QtTest/QTest>
 
 #include "Fact.h"
-#include "Fixtures/RAIIFixtures.h"
 #include "FlyViewSettings.h"
 #include "GPSManager.h"
 #include "GPSProtocolMath.h"
@@ -51,7 +50,6 @@
 #include "QGCMapCircle.h"
 #include "QGroundControlQmlGlobal.h"
 #include "QmlObjectListModel.h"
-#include "RAIIFixtures.h"
 #include "RTCM/Support/RTCMTestFrames.h"
 #include "SettingsManager.h"
 #include "SimpleMissionItem.h"
@@ -130,8 +128,7 @@ void FlyViewGeoUITest::_testStationaryGcsMarker()
 void FlyViewGeoUITest::_testEngineEnabledAtStartup()
 {
     Fact* const debugUIFact = SettingsManager::instance()->flyViewSettings()->geoMapDebugUI();
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(debugUIFact, false);
+    debugUIFact->setRawValue(false);
 
     // Seed a non-default saved map view (QGroundControlQmlGlobal settings). The
     // adapter writes these same values, so expectations are constants, not read-backs.
@@ -274,8 +271,7 @@ void FlyViewGeoUITest::_testCameraViewSavedOutsidePip()
     FlyViewSettings* const flyViewSettings = SettingsManager::instance()->flyViewSettings();
     // A configured video stream is what makes the Fly View offer PiP
     Fact* const videoSource = SettingsManager::instance()->videoSettings()->videoSource();
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(videoSource, QString::fromLatin1(VideoSettings::videoSourceUDPH264));
+    videoSource->setRawValue(QString::fromLatin1(VideoSettings::videoSourceUDPH264));
 
     QVERIFY_NO_FAILURE(startUI());
 
@@ -342,8 +338,7 @@ void FlyViewGeoUITest::_testCloseInPipKeepsSavedCameraView()
     FlyViewSettings* const flyViewSettings = SettingsManager::instance()->flyViewSettings();
     // A configured video stream is what makes the Fly View offer PiP
     Fact* const videoSource = SettingsManager::instance()->videoSettings()->videoSource();
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(videoSource, QString::fromLatin1(VideoSettings::videoSourceUDPH264));
+    videoSource->setRawValue(QString::fromLatin1(VideoSettings::videoSourceUDPH264));
 
     QVERIFY_NO_FAILURE(startUI());
 
@@ -979,8 +974,7 @@ void FlyViewGeoUITest::_testPipExitAppliesSharedZoom()
 {
     // A configured video stream is what makes the Fly View offer PiP
     Fact* const videoSource = SettingsManager::instance()->videoSettings()->videoSource();
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(videoSource, QString::fromLatin1(VideoSettings::videoSourceUDPH264));
+    videoSource->setRawValue(QString::fromLatin1(VideoSettings::videoSourceUDPH264));
 
     QVERIFY_NO_FAILURE(startUI());
 
@@ -1029,12 +1023,11 @@ void FlyViewGeoUITest::_testFitRtkBase_data()
 void FlyViewGeoUITest::_testFitRtkBase()
 {
     QFETCH(GeoMapCamera::Mode, mode);
-    TestFixtures::SettingsFixture saved;
     auto* settings = SettingsManager::instance()->flyViewSettings();
-    saved.setFactValue(settings->showRtkBaseStation(), true);
-    saved.setFactValue(settings->keepMapCenteredOnVehicle(), true);
-    saved.setFactValue(settings->geoMapCameraMode(), static_cast<int>(mode));
-    saved.setFactValue(SettingsManager::instance()->videoSettings()->videoSource(), QString::fromLatin1(VideoSettings::videoSourceUDPH264));
+    settings->showRtkBaseStation()->setRawValue(true);
+    settings->keepMapCenteredOnVehicle()->setRawValue(true);
+    settings->geoMapCameraMode()->setRawValue(static_cast<int>(mode));
+    SettingsManager::instance()->videoSettings()->videoSource()->setRawValue(QString::fromLatin1(VideoSettings::videoSourceUDPH264));
     runWithMockLink([] { return MockLink::startPX4MockLink(); },
                     [this, settings, mode](QPointer<MockLink>, Vehicle* vehicle) {
                         auto* adapter = findVisibleItem(_rootItem, QStringLiteral("flyViewGeoMapAdapter"), TestTimeout::longMs());
@@ -1098,8 +1091,7 @@ void FlyViewGeoUITest::_testFitRtkBase()
 
 void FlyViewGeoUITest::_testCenterRtkBaseWithoutVehicle()
 {
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(SettingsManager::instance()->flyViewSettings()->showRtkBaseStation(), true);
+    SettingsManager::instance()->flyViewSettings()->showRtkBaseStation()->setRawValue(true);
     QVERIFY_NO_FAILURE(startUI());
     QVERIFY(!MultiVehicleManager::instance()->activeVehicle());
     auto* adapter = findVisibleItem(_rootItem, QStringLiteral("flyViewGeoMapAdapter"), TestTimeout::longMs());
@@ -1127,10 +1119,9 @@ void FlyViewGeoUITest::_testCenterRtkBaseWithoutVehicle()
 
 void FlyViewGeoUITest::_testFitAirborneRtkVehicle()
 {
-    TestFixtures::SettingsFixture saved;
     auto* settings = SettingsManager::instance()->flyViewSettings();
-    saved.setFactValue(settings->showRtkBaseStation(), true);
-    saved.setFactValue(settings->geoMapCameraMode(), static_cast<int>(GeoMapCamera::Mode::Mode3D));
+    settings->showRtkBaseStation()->setRawValue(true);
+    settings->geoMapCameraMode()->setRawValue(static_cast<int>(GeoMapCamera::Mode::Mode3D));
     runWithMockLink([] { return MockLink::startPX4MockLink(); },
                     [this](QPointer<MockLink> link, Vehicle* vehicle) {
                         auto* adapter = findVisibleItem(_rootItem, QStringLiteral("flyViewGeoMapAdapter"), TestTimeout::longMs());
@@ -1203,8 +1194,6 @@ void FlyViewGeoUITest::_testZoomToMissionFromVehicle()
 
     // A configured video stream is what makes the Fly View offer PiP
     Fact* const videoSource = SettingsManager::instance()->videoSettings()->videoSource();
-    TestFixtures::SettingsFixture saved;
-    saved.restoreOnExit(videoSource);
     if (inPip) {
         videoSource->setRawValue(QString::fromLatin1(VideoSettings::videoSourceUDPH264));
     }
@@ -1488,8 +1477,7 @@ void FlyViewGeoUITest::_testMissionLoiterCircleIsNotEditable()
 void FlyViewGeoUITest::_testVehicleMarkerGimbalAzimuth()
 {
     Fact* const showAzimuth = SettingsManager::instance()->gimbalControllerSettings()->showAzimuthIndicatorOnMap();
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(showAzimuth, true);
+    showAzimuth->setRawValue(true);
 
     runWithMockLink([] { return MockLink::startPX4MockLink(MockConfiguration::OptionEnableGimbal); },
                     [this, showAzimuth](QPointer<MockLink>, Vehicle* vehicle) {

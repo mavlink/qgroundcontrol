@@ -141,9 +141,8 @@ void SetHomeTest::_manualHomeWaitsForCommand()
     const auto latest = UnitTestTerrainData::flat10Region.center();
     // Keep terrain I/O out of the real command timeout window.
     QTRY_VERIFY_WITH_TIMEOUT(TerrainElevation::instance()->heightsIfLoaded({latest}).has_value(), TestTimeout::mediumMs());
-    TestFixtures::SettingsFixture settings;
     Fact* const enabled = SettingsManager::instance()->flyViewSettings()->updateHomePosition();
-    settings.setFactValue(enabled, true);
+    enabled->setRawValue(true);
     const bool waitForTimeout = outcome == PendingCommandOutcome::Timeout;
     const TestFixtures::MavCommandAckTimeoutFixture timeout(waitForTimeout ? TestFixtures::MavCommandAckTimeoutFixture::kDefaultTimeoutMs : TestTimeout::longMs());
     GPSTest::PositionSource source;
@@ -268,8 +267,7 @@ void SetHomeTest::_independentHomeUpdates()
     QVERIFY(second && second != vehicle());
     QTRY_VERIFY_WITH_TIMEOUT(second->isInitialConnectComplete() && second->coordinate().isValid() && vehicle()->coordinate().isValid(), TestTimeout::longMs());
 
-    TestFixtures::SettingsFixture settings;
-    settings.setFactValue(SettingsManager::instance()->flyViewSettings()->updateHomePosition(), true);
+    SettingsManager::instance()->flyViewSettings()->updateHomePosition()->setRawValue(true);
     GPSTest::PositionSource source;
     const GPSTest::ScopedPositionSource binding(*GPSManager::instance()->positionManager(), source);
     QGeoCoordinate firstHome(47, 8, 100);
@@ -339,8 +337,7 @@ void SetHomeTest::_gcsPositionUpdate()
     QCOMPARE(bool(vehicle()->capabilityBits() & MAV_PROTOCOL_CAPABILITY_COMMAND_INT), commandInt);
     QVERIFY_TRUE_WAIT(vehicle()->coordinate().isValid(), TestTimeout::mediumMs());
 
-    TestFixtures::SettingsFixture settings;
-    settings.setFactValue(SettingsManager::instance()->flyViewSettings()->updateHomePosition(), true);
+    SettingsManager::instance()->flyViewSettings()->updateHomePosition()->setRawValue(true);
     auto* const positioning = GPSManager::instance()->positionManager();
     GPSTest::PositionSource source;
     const GPSTest::ScopedPositionSource binding(*positioning, source, datum);
@@ -385,8 +382,7 @@ void SetHomeTest::_gcsFixBeforeVehicle()
 {
     QFETCH(double, gcsAltitude);
     QFETCH(bool, versionLost);
-    TestFixtures::SettingsFixture settings;
-    settings.setFactValue(SettingsManager::instance()->flyViewSettings()->updateHomePosition(), true);
+    SettingsManager::instance()->flyViewSettings()->updateHomePosition()->setRawValue(true);
     auto* const positioning = GPSManager::instance()->positionManager();
     GPSTest::PositionSource source;
     const GPSTest::ScopedPositionSource binding(*positioning, source, GPSAltitudeDatum::MeanSeaLevel);
@@ -436,8 +432,7 @@ void SetHomeTest::_earlyHomeCommand()
     _connectMockLink();
     QVERIFY(vehicle());
     QVERIFY_TRUE_WAIT(vehicle()->coordinate().isValid(), TestTimeout::mediumMs());
-    TestFixtures::SettingsFixture settings;
-    settings.setFactValue(SettingsManager::instance()->flyViewSettings()->updateHomePosition(), true);
+    SettingsManager::instance()->flyViewSettings()->updateHomePosition()->setRawValue(true);
     auto* const positioning = GPSManager::instance()->positionManager();
     GPSTest::PositionSource source;
     const GPSTest::ScopedPositionSource binding(*positioning, source, GPSAltitudeDatum::MeanSeaLevel);
@@ -508,9 +503,8 @@ void SetHomeTest::_deferredHomeUpdate()
     _connectMockLink();
     QVERIFY(vehicle());
     QVERIFY_TRUE_WAIT(vehicle()->coordinate().isValid(), TestTimeout::mediumMs());
-    TestFixtures::SettingsFixture settings;
     Fact* const enabled = SettingsManager::instance()->flyViewSettings()->updateHomePosition();
-    settings.setFactValue(enabled, true);
+    enabled->setRawValue(true);
     ManualScheduler clock;
     GPSSourceHealth receiver(nullptr, &clock);
     auto* const positioning = GPSManager::instance()->positionManager();

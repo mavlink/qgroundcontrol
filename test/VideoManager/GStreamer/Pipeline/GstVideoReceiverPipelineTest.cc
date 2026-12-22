@@ -921,7 +921,6 @@ void GstVideoReceiverPipelineTest::_testScreenshotSavesDisplayedFrame()
     QVERIFY_TRUE_WAIT(stream.videoSink()->videoFrame().isValid(), TestTimeout::mediumMs());
 
     // Qt Multimedia converts on the CPU when the platform (offscreen here) has no RHI, and says so.
-    ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("No RHI backend")));
     QVERIFY(stream.receiver->takeScreenshot(path));
     // Written off the GUI thread.
     QTRY_COMPARE_WITH_TIMEOUT(QImage(path).size(), QSize(kFrameWidth, kFrameHeight), TestTimeout::mediumMs());

@@ -66,8 +66,6 @@ void MissionControllerTakeoffTest::_testVTOLTakeoffModes()
     if (vehicleHome) {
         Vehicle* const vehicle = _masterController->managerVehicle();
         vehicle->_setHomePosition(home);
-        ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Failed to connect to pressure backend")));
-        ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Error Initializing Pressure Sensor")));
         vehicle->_setUnderway(true);
         QVERIFY(_missionController->homePositionFromVehicle());
     } else {

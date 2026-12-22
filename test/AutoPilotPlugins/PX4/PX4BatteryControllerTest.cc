@@ -104,7 +104,6 @@ void PX4BatteryControllerTest::_unrequestedParamCounted()
 {
     PX4BatteryController controller;
     QSignalSpy addedSpy(&controller, &PX4BatteryController::addedParamCountChanged);
-    QVERIFY(addedSpy.isValid());
 
     ParameterManager* const parameterManager = vehicle()->parameterManager();
     const QString paramName = QStringLiteral("BAT2_SOURCE");

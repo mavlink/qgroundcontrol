@@ -311,7 +311,6 @@ void PatchGeometryTest::_resampleAfterFieldGainsData()
     geometry.setSpan(kSpan);
     geometry.setHeightField(&field);
     QSignalSpy spy(&geometry, &PatchGeometry::heightsChanged);
-    QVERIFY(spy.isValid());
 
     // Empty field: sampling succeeds with the zero best-estimate everywhere
     const TileMath::TileKey key{5, 6, 3};
@@ -653,7 +652,6 @@ void PatchGeometryTest::_fieldSetterIgnoresSameValue()
     geometry.setHeightField(&field);
 
     QSignalSpy fieldSpy(&geometry, &PatchGeometry::heightFieldChanged);
-    QVERIFY(fieldSpy.isValid());
 
     // Re-setting the current value is a no-op: no notify signal
     geometry.setHeightField(&field);

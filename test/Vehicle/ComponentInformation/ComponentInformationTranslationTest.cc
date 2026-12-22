@@ -69,7 +69,6 @@ void ComponentInformationTranslationTest::_downloadAndTranslateFromSummary_test(
     ComponentInformationTranslation translation(this, &cachedDownloader);
 
     QSignalSpy completeSpy(&translation, &ComponentInformationTranslation::downloadComplete);
-    QVERIFY(completeSpy.isValid());
 
     QVERIFY(translation.downloadAndTranslate(summaryPath, QStringLiteral(":/unittest/TranslationTest.json"), 3600, QStringLiteral("TEST")));
     QVERIFY_SIGNAL_WAIT(completeSpy, TestTimeout::mediumMs());
@@ -216,7 +215,6 @@ void ComponentInformationTranslationTest::_onDownloadCompletedFailurePropagatesE
     translation._toTranslateJsonFile = QStringLiteral(":/unittest/TranslationTest.json");
 
     QSignalSpy completeSpy(&translation, &ComponentInformationTranslation::downloadComplete);
-    QVERIFY(completeSpy.isValid());
 
     translation.onDownloadCompleted(false, QString(), QStringLiteral("simulated failure"), false);
     QCOMPARE(completeSpy.count(), 1);
@@ -234,7 +232,6 @@ void ComponentInformationTranslationTest::_onDownloadCompletedMissingTsPropagate
     translation._toTranslateJsonFile = QStringLiteral(":/unittest/TranslationTest.json");
 
     QSignalSpy completeSpy(&translation, &ComponentInformationTranslation::downloadComplete);
-    QVERIFY(completeSpy.isValid());
 
     expectLogMessage("ComponentInformation.ComponentInformationTranslation", QtWarningMsg, QRegularExpression("Failed opening TS file"));
     translation.onDownloadCompleted(true, tempDir.filePath(QStringLiteral("missing.ts")), QString(), false);

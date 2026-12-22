@@ -158,7 +158,6 @@ void VehicleCameraControlTest::_testDistinctCameraNamesDoNotShareCacheFile()
 void VehicleCameraControlTest::_connectVehicle(MockConfiguration* mockConfig)
 {
     QSignalSpy spyVehicle(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged);
-    QVERIFY(spyVehicle.isValid());
 
     SharedLinkConfigurationPtr linkConfig = LinkManager::instance()->addConfiguration(mockConfig);
     QVERIFY(LinkManager::instance()->createConnectedLink(linkConfig));
@@ -171,7 +170,6 @@ void VehicleCameraControlTest::_connectVehicle(MockConfiguration* mockConfig)
 
     if (!_vehicle->isInitialConnectComplete()) {
         QSignalSpy spyConnect(_vehicle, &Vehicle::initialConnectComplete);
-        QVERIFY(spyConnect.isValid());
         QVERIFY2(UnitTest::waitForSignal(spyConnect, TestTimeout::longMs(), QStringLiteral("initialConnectComplete")), "Timeout waiting for initial connect");
     }
 }

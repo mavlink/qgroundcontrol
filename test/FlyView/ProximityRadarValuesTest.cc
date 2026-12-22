@@ -16,7 +16,6 @@ void ProximityRadarValuesTest::_testRadarValues()
     QVERIFY2(!_mockLink, "MockLink already connected");
 
     QSignalSpy activeVehicleSpy(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged);
-    QVERIFY(activeVehicleSpy.isValid());
 
     _mockLink = MockLink::startPX4MockLink(MockConfiguration::OptionEnableProximity);
     QVERIFY(_mockLink);

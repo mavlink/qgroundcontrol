@@ -16,7 +16,10 @@
 #include "AppSettings.h"
 #include "Fact.h"
 #include "Fixtures/TestFixtures.h"
+#include "MockLink.h"
+#include "MultiVehicleManager.h"
 #include "QGCLoggingCategoryManager.h"
+#include "QGCMAVLink.h"
 #include "SettingsManager.h"
 #include "SignalEmitter.h"
 #include "UnitTest.h"
@@ -206,7 +209,6 @@ void TestFixturesTest::_testWaitForSignalCountHelper()
 {
     TestFixturesSignalEmitter emitter;
     QSignalSpy spy(&emitter, &TestFixturesSignalEmitter::valueChanged);
-    QVERIFY(spy.isValid());
 
     QTimer::singleShot(20, &emitter, [&emitter]() { emitter.emitValueChanged(1); });
     QTimer::singleShot(40, &emitter, [&emitter]() { emitter.emitValueChanged(2); });
@@ -220,56 +222,46 @@ void TestFixturesTest::_testWaitForSignalCountHelper()
 }
 
 // ============================================================================
-// SettingsFixture Tests
+// UnitTest Isolation Tests
 // ============================================================================
-void TestFixturesTest::_testSettingsFixtureRestore()
+void TestFixturesTest::_testSettingsRestored_data()
 {
-    AppSettings* appSettings = SettingsManager::instance()->appSettings();
-    Fact* firmwareFact = appSettings->offlineEditingFirmwareClass();
-    // Get original value
-    const QVariant originalValue = firmwareFact->rawValue();
-    {
-        SettingsFixture settings;
-        // Change firmware type
-        settings.setOfflineFirmware(MAV_AUTOPILOT_ARDUPILOTMEGA);
-        // Verify it changed
-        QVERIFY(firmwareFact->rawValue() != originalValue);
-    }
-    // After fixture destruction, original value should be restored
-    QCOMPARE(firmwareFact->rawValue(), originalValue);
+    // Whichever row runs second sees what the first one left
+    QTest::addColumn<int>("run");
+    QTest::newRow("first") << 1;
+    QTest::newRow("second") << 2;
 }
 
-void TestFixturesTest::_testSettingsFixtureFactValue()
+void TestFixturesTest::_testSettingsRestored()
 {
-    Fact fact(0, QStringLiteral("test"), FactMetaData::valueTypeInt32);
-    fact.setRawValue(1);
-    {
-        SettingsFixture outer;
-        outer.setFactValue(&fact, 2);
-        {
-            SettingsFixture inner;
-            inner.setFactValue(&fact, 3);
-            inner.setFactValue(&fact, 4);
-            QCOMPARE(fact.rawValue().toInt(), 4);
+    AppSettings* const appSettings = SettingsManager::instance()->appSettings();
+    Fact* const firmwareClass = appSettings->offlineEditingFirmwareClass();
+    QCOMPARE(firmwareClass->rawValue(), firmwareClass->rawDefaultValue());
+    firmwareClass->setRawValue(QGCMAVLink::FirmwareClassArduPilot);
+    QVERIFY(firmwareClass->rawValue() != firmwareClass->rawDefaultValue());
+
+    // Set at boot, not to its default
+    Fact* const savePath = appSettings->savePath();
+    QVERIFY(savePath->rawValue() != savePath->rawDefaultValue());
+    static const QVariant bootSavePath = savePath->rawValue();
+    QCOMPARE(savePath->rawValue(), bootSavePath);
+    savePath->setRawValue(QDir::tempPath());
+}
+
+void TestFixturesTest::_testLeftoversNameVehiclesAndLinks()
+{
+    QVERIFY(leftovers().isEmpty());
+
+    MultiVehicleManager::instance()->init();
+    const QPointer<MockLink> mockLink = MockLink::startNoInitialConnectMockLink();
+    QVERIFY(mockLink);
+    const auto disconnect = qScopeGuard([&mockLink] {
+        if (mockLink) {
+            mockLink->disconnect();
         }
-        QCOMPARE(fact.rawValue().toInt(), 2);
-    }
-    QCOMPARE(fact.rawValue().toInt(), 1);
-}
-
-void TestFixturesTest::_testSettingsFixtureDestroyedFact()
-{
-    Fact surviving(0, QStringLiteral("surviving"), FactMetaData::valueTypeInt32);
-    surviving.setRawValue(1);
-    {
-        SettingsFixture settings;
-        Fact temporary(0, QStringLiteral("temporary"), FactMetaData::valueTypeInt32);
-        settings.setFactValue(&temporary, 2);
-        settings.setFactValue(&surviving, 3);
-        QCOMPARE(temporary.rawValue().toInt(), 2);
-        QCOMPARE(surviving.rawValue().toInt(), 3);
-    }
-    QCOMPARE(surviving.rawValue().toInt(), 1);
+    });
+    QTRY_VERIFY_WITH_TIMEOUT(leftovers().contains(QStringLiteral("vehicle")), TestTimeout::longMs());
+    QVERIFY(leftovers().contains(QStringLiteral("link")));
 }
 
 // ============================================================================

@@ -111,6 +111,7 @@ runs:
         path: |
           ${{ inputs.build-dir }}/${{ inputs.ctest-output }}
           ${{ inputs.build-dir }}/${{ inputs.junit-output }}
+          ${{ inputs.build-dir }}/test-tmp/*/failure-screenshots/*.png
         retention-days: ${{ inputs.retention-days }}
 
     # Codecov writes no summary, so the link lands below the report-name section.

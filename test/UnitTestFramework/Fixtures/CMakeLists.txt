@@ -8,8 +8,6 @@ target_sources(
         ${CMAKE_CURRENT_SOURCE_DIR}/FileFixtures.h
         ${CMAKE_CURRENT_SOURCE_DIR}/HealthReportFixtures.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/HealthReportFixtures.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/MissionFixtures.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/MissionFixtures.h
         ${CMAKE_CURRENT_SOURCE_DIR}/ProcessFixtures.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/ProcessFixtures.h
         ${CMAKE_CURRENT_SOURCE_DIR}/RAIIFixtures.cc

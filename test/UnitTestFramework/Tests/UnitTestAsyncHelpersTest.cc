@@ -21,7 +21,6 @@ void UnitTestAsyncHelpersTest::_testWaitForSignalSuccess()
 {
     AsyncSignalEmitter emitter;
     QSignalSpy spy(&emitter, &AsyncSignalEmitter::ping);
-    QVERIFY(spy.isValid());
 
     QTimer::singleShot(20, &emitter, [&emitter]() { emit emitter.ping(7); });
     QVERIFY(UnitTest::waitForSignal(spy, TestTimeout::shortMs(), QStringLiteral("ping")));
@@ -34,7 +33,6 @@ void UnitTestAsyncHelpersTest::_testWaitForSignalTimeout()
 {
     AsyncSignalEmitter emitter;
     QSignalSpy spy(&emitter, &AsyncSignalEmitter::ping);
-    QVERIFY(spy.isValid());
 
     expectLogMessage("Test.UnitTest", QtWarningMsg, QRegularExpression(QStringLiteral("Timeout waiting for signal")));
     QVERIFY(!UnitTest::waitForSignal(spy, 50, QStringLiteral("ping")));
@@ -46,7 +44,6 @@ void UnitTestAsyncHelpersTest::_testWaitForSignalCountSuccess()
 {
     AsyncSignalEmitter emitter;
     QSignalSpy spy(&emitter, &AsyncSignalEmitter::toggled);
-    QVERIFY(spy.isValid());
 
     QTimer::singleShot(10, &emitter, [&emitter]() { emit emitter.toggled(true); });
     QTimer::singleShot(20, &emitter, [&emitter]() { emit emitter.toggled(false); });
@@ -60,7 +57,6 @@ void UnitTestAsyncHelpersTest::_testWaitForSignalCountAlreadySatisfied()
 {
     AsyncSignalEmitter emitter;
     QSignalSpy spy(&emitter, &AsyncSignalEmitter::ping);
-    QVERIFY(spy.isValid());
 
     emit emitter.ping(1);
     QVERIFY(UnitTest::waitForSignalCount(spy, 1, 1, QStringLiteral("ping")));
@@ -87,12 +83,10 @@ void UnitTestAsyncHelpersTest::_testWaitMacros()
     AsyncSignalEmitter emitter;
 
     QSignalSpy signalSpy(&emitter, &AsyncSignalEmitter::ping);
-    QVERIFY(signalSpy.isValid());
     QTimer::singleShot(10, &emitter, [&emitter]() { emit emitter.ping(42); });
     QVERIFY_SIGNAL_WAIT(signalSpy, TestTimeout::shortMs());
 
     QSignalSpy countSpy(&emitter, &AsyncSignalEmitter::toggled);
-    QVERIFY(countSpy.isValid());
     QTimer::singleShot(10, &emitter, [&emitter]() { emit emitter.toggled(true); });
     QTimer::singleShot(20, &emitter, [&emitter]() { emit emitter.toggled(false); });
     QVERIFY_SIGNAL_COUNT_WAIT(countSpy, 2, TestTimeout::shortMs());

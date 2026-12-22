@@ -68,7 +68,6 @@ void FactPanelControllerTest::_rebootNoticeSuppressionEndsWithVehicle()
     controller.setSuppressRebootMessage(true);
     QVERIFY(controller.suppressRebootMessage());
     QSignalSpy changedSpy(&controller, &FactPanelController::suppressRebootMessageChanged);
-    QVERIFY(changedSpy.isValid());
 
     _disconnectMockLink();
 

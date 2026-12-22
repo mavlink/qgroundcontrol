@@ -117,7 +117,6 @@ void JoystickManagerTest::_hotPlugTest()
     const auto initialCount = manager->availableJoystickNames().size();
 
     QSignalSpy spy(manager, &JoystickManager::availableJoystickNamesChanged);
-    QVERIFY(spy.isValid());
     QVERIFY(_addMock(_mockJoystick1, name));
     QVERIFY(spy.size() >= 1);
     QVERIFY(manager->availableJoystickNames().size() >= initialCount + 1);
@@ -317,8 +316,6 @@ void JoystickManagerTest::_sensorUpdateRoutesToCorrectSignalsTest()
 
     QSignalSpy accelSpy(joystick, &Joystick::accelerometerDataUpdated);
     QSignalSpy gyroSpy(joystick, &Joystick::gyroscopeDataUpdated);
-    QVERIFY(accelSpy.isValid());
-    QVERIFY(gyroSpy.isValid());
 
     manager->_handleSensorUpdate(sdlJoystick->instanceId(), 1, 1.0f, 2.0f, 3.0f);
     manager->_handleSensorUpdate(sdlJoystick->instanceId(), 2, 4.0f, 5.0f, 6.0f);

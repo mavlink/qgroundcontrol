@@ -36,7 +36,6 @@ void Viewer3DMapProviderTest::_testGpsRefSignalEmission()
 {
     OsmParser parser;
     QSignalSpy spy(&parser, &Viewer3DMapProvider::gpsRefChanged);
-    QVERIFY(spy.isValid());
 
     QGeoCoordinate ref(47.3977, 8.5456, 400);
     parser.setGpsRef(ref);
@@ -50,7 +49,6 @@ void Viewer3DMapProviderTest::_testMapChangedSignalEmission()
 {
     OsmParser parser;
     QSignalSpy spy(&parser, &Viewer3DMapProvider::mapChanged);
-    QVERIFY(spy.isValid());
 
     // mapChanged is emitted when a parse completes; verify spy is valid
     // (actual parse requires a valid OSM file, tested in OsmParserThreadTest)

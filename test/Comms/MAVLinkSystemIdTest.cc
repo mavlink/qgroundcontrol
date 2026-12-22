@@ -17,7 +17,6 @@
 #include "MultiVehicleManager.h"
 #include "ParameterManager.h"
 #include "QmlObjectListModel.h"
-#include "RAIIFixtures.h"
 #include "SettingsManager.h"
 #include "Vehicle.h"
 
@@ -36,8 +35,7 @@ void MAVLinkSystemIdTest::_connectWideVehicle()
     QFETCH(quint32, systemId);
     QFETCH(quint32, gcsId);
     Fact* const gcsSetting = SettingsManager::instance()->mavlinkSettings()->gcsMavlinkSystemID();
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(gcsSetting, gcsId);
+    gcsSetting->setRawValue(gcsId);
     QCOMPARE(MAVLinkProtocol::instance()->getSystemId(), gcsId);
 
     auto* config = new MockConfiguration(QStringLiteral("32-bit system ID"));

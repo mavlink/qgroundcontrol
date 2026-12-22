@@ -154,8 +154,6 @@ void PlanPanelUITest::_testEmptyPlanStartsOnPlanTab()
     QGeoCoordinate vehicleHome = _missionController()->plannedHomePosition();
     vehicleHome.setAltitude(488.0);
     vehicle->_setHomePosition(vehicleHome);
-    ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Failed to connect to pressure backend")));
-    ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Error Initializing Pressure Sensor")));
     vehicle->_setUnderway(true);
     QVERIFY(QMetaObject::invokeMethod(settingsItem, "_terrainHeightsReceived", Q_ARG(TerrainHeights, TerrainHeights())));
     QVERIFY(settingsItem->property("terrainQueryFailed").toBool());

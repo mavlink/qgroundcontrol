@@ -513,8 +513,6 @@ void ParameterManagerTest::_paramReadFirstAttemptNoResponseRetry()
     QVERIFY(fact);
     QSignalSpy vehicleUpdatedSpy(fact, &Fact::vehicleUpdated);
     QSignalSpy paramReadSuccessSpy(paramManager, &ParameterManager::_paramRequestReadSuccess);
-    QVERIFY(vehicleUpdatedSpy.isValid());
-    QVERIFY(paramReadSuccessSpy.isValid());
     _mockLink->clearReceivedMavlinkMessageCounts();
     paramManager->refreshParameter(MAV_COMP_ID_AUTOPILOT1, fact->name());
     if (timedByTest) {
@@ -543,8 +541,6 @@ void ParameterManagerTest::_paramReadNoResponse()
     QVERIFY(fact);
     QSignalSpy vehicleUpdatedSpy(fact, &Fact::vehicleUpdated);
     QSignalSpy paramReadFailureSpy(paramManager, &ParameterManager::_paramRequestReadFailure);
-    QVERIFY(vehicleUpdatedSpy.isValid());
-    QVERIFY(paramReadFailureSpy.isValid());
     _timeRequestsByHand(_vehicle);
     _mockLink->setParamRequestReadFailureMode(MockLink::FailParamRequestReadNoResponse);
     expectAppMessage(QRegularExpression("Parameter read failed"));
@@ -658,8 +654,6 @@ void ParameterManagerTest::_paramReadParamError()
     QVERIFY(fact);
     QSignalSpy vehicleUpdatedSpy(fact, &Fact::vehicleUpdated);
     QSignalSpy paramReadFailureSpy(paramManager, &ParameterManager::_paramRequestReadFailure);
-    QVERIFY(vehicleUpdatedSpy.isValid());
-    QVERIFY(paramReadFailureSpy.isValid());
     if (notifyFailure) {
         expectAppMessage(QRegularExpression("Parameter read failed"));
     }
@@ -731,11 +725,8 @@ void ParameterManagerTest::_setParamWithFailureMode(MockLink::ParamSetFailureMod
     QVERIFY(!qFuzzyCompare(newValueDouble + 1.0, originalDouble + 1.0));
     const QVariant newValue(newValueDouble);
     QSignalSpy pendingSpy(paramManager, &ParameterManager::pendingWritesChanged);
-    QVERIFY(pendingSpy.isValid());
     QSignalSpy paramSetSuccessSpy(paramManager, &ParameterManager::_paramSetSuccess);
-    QVERIFY(paramSetSuccessSpy.isValid());
     QSignalSpy paramSetFailureSpy(paramManager, &ParameterManager::_paramSetFailure);
-    QVERIFY(paramSetFailureSpy.isValid());
     QVERIFY(!_vehicle->rebootRequired());
     _mockLink->clearReceivedMavlinkMessageCounts();
     fact->setRawValue(newValue);
@@ -841,9 +832,7 @@ void ParameterManagerTest::_rebootRequiredNotice()
     QVERIFY(fact->vehicleRebootRequired());
     QVERIFY(!_vehicle->rebootRequired());
     QSignalSpy rebootRequiredSpy(_vehicle, &Vehicle::rebootRequiredChanged);
-    QVERIFY(rebootRequiredSpy.isValid());
     QSignalSpy pendingSpy(paramManager, &ParameterManager::pendingWritesChanged);
-    QVERIFY(pendingSpy.isValid());
 
     for (int i = 0; i < suppressCalls; i++) {
         paramManager->suppressRebootMessage();
@@ -1112,8 +1101,6 @@ void ParameterManagerTest::_bulkRefreshExactNamesAllSucceed()
 
     QSignalSpy successSpy(paramManager, &ParameterManager::_paramRequestReadSuccess);
     QSignalSpy failureSpy(paramManager, &ParameterManager::_paramRequestReadFailure);
-    QVERIFY(successSpy.isValid());
-    QVERIFY(failureSpy.isValid());
 
     paramManager->bulkRefresh(MAV_COMP_ID_AUTOPILOT1, {QStringLiteral("BAT1_V_CHARGED"), QStringLiteral("BAT1_N_CELLS")});
 
@@ -1150,8 +1137,6 @@ void ParameterManagerTest::_bulkRefreshPrefixExpansion()
 
     QSignalSpy successSpy(paramManager, &ParameterManager::_paramRequestReadSuccess);
     QSignalSpy failureSpy(paramManager, &ParameterManager::_paramRequestReadFailure);
-    QVERIFY(successSpy.isValid());
-    QVERIFY(failureSpy.isValid());
 
     paramManager->bulkRefresh(MAV_COMP_ID_AUTOPILOT1, {QStringLiteral("BAT1_*")});
 
@@ -1173,8 +1158,6 @@ void ParameterManagerTest::_bulkRefreshUnknownNameSkipped()
 
     QSignalSpy successSpy(paramManager, &ParameterManager::_paramRequestReadSuccess);
     QSignalSpy failureSpy(paramManager, &ParameterManager::_paramRequestReadFailure);
-    QVERIFY(successSpy.isValid());
-    QVERIFY(failureSpy.isValid());
 
     expectLogMessage("FactSystem.ParameterManager", QtWarningMsg, QRegularExpression("bulkRefresh: unknown param name \\(skipped\\):.*ZZZZ_DOES_NOT_EXIST"));
     paramManager->bulkRefresh(MAV_COMP_ID_AUTOPILOT1, {QStringLiteral("ZZZZ_DOES_NOT_EXIST")});
@@ -1200,8 +1183,6 @@ void ParameterManagerTest::_bulkRefreshRetrySucceeds()
 
     QSignalSpy successSpy(paramManager, &ParameterManager::_paramRequestReadSuccess);
     QSignalSpy failureSpy(paramManager, &ParameterManager::_paramRequestReadFailure);
-    QVERIFY(successSpy.isValid());
-    QVERIFY(failureSpy.isValid());
 
     // Round 0: MockLink drops all responses — per-param SM exhausts retries → _paramRequestReadFailure
     _timeRequestsByHand(_vehicle);
@@ -1236,8 +1217,6 @@ void ParameterManagerTest::_bulkRefreshAllRetriesExhausted()
 
     QSignalSpy successSpy(paramManager, &ParameterManager::_paramRequestReadSuccess);
     QSignalSpy failureSpy(paramManager, &ParameterManager::_paramRequestReadFailure);
-    QVERIFY(successSpy.isValid());
-    QVERIFY(failureSpy.isValid());
 
     _timeRequestsByHand(_vehicle);
     _mockLink->setParamRequestReadFailureMode(MockLink::FailParamRequestReadNoResponse);

@@ -22,7 +22,6 @@
 #include "HeightField.h"
 #include "HeightSource.h"
 #include "PatchGeometry.h"
-#include "RAIIFixtures.h"
 #include "SettingsManager.h"
 #include "SurfaceModel.h"
 #include "TileMath.h"
@@ -1250,8 +1249,7 @@ void SurfaceModelTest::_surfaceHeightsNotifiedOnPatchChurn()
 void SurfaceModelTest::_cliffMonitorFollowsSetting()
 {
     Fact* const debugUI = SettingsManager::instance()->flyViewSettings()->geoMapDebugUI();
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(debugUI, true);
+    debugUI->setRawValue(true);
 
     GeoMapCamera camera;
     FlatHeightSource source;

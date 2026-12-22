@@ -28,8 +28,6 @@ void FTPControllerTest::_extractArchiveHappyPath()
 
     QSignalSpy completeSpy(&controller, &FTPController::extractionComplete);
     QSignalSpy extractingSpy(&controller, &FTPController::extractingChanged);
-    QVERIFY(completeSpy.isValid());
-    QVERIFY(extractingSpy.isValid());
 
     QVERIFY(controller.extractArchive(QStringLiteral(":/unittest/manifest.json.zip"), outputDir.path()));
     QVERIFY(controller.extracting());
@@ -59,7 +57,6 @@ void FTPControllerTest::_extractArchiveConcurrentRejected()
     QVERIFY(controller.errorString().contains(QStringLiteral("Extraction already in progress")));
 
     QSignalSpy completeSpy(&controller, &FTPController::extractionComplete);
-    QVERIFY(completeSpy.isValid());
     QVERIFY_SIGNAL_WAIT(completeSpy, TestTimeout::longMs());
     QVERIFY(!controller.extracting());
 }

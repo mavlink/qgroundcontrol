@@ -16,7 +16,6 @@
 #include "QGCFileDialogController.h"
 #include "QGCMAVLink.h"
 #include "QmlObjectListModel.h"
-#include "RAIIFixtures.h"
 #include "RallyPointController.h"
 #include "SettingsManager.h"
 #include "SimpleMissionItem.h"
@@ -166,8 +165,7 @@ void PlanViewUITest::_testTakeoffNotRequiredWaypointOnEmptyPlan()
     // Multi-rotor with "takeoff item not required": the Waypoint tool is
     // enabled on an empty plan just like the rover case.
     Fact* const takeoffItemNotRequired = SettingsManager::instance()->planViewSettings()->takeoffItemNotRequired();
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(takeoffItemNotRequired, true);
+    takeoffItemNotRequired->setRawValue(true);
 
     _verifyWaypointToolAddsWaypointOnEmptyPlan(true /* expectTakeoffButtonVisible */);
 }

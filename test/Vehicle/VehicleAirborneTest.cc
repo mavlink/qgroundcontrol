@@ -33,7 +33,6 @@ void VehicleAirborneTest::_airborneOnlyForAircraft()
     }
 
     QSignalSpy spyVehicle(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged);
-    QVERIFY(spyVehicle.isValid());
 
     auto* const mockConfig = new MockConfiguration(QStringLiteral("VehicleAirborneTest MockLink"));
     mockConfig->setFirmwareType(static_cast<MAV_AUTOPILOT>(firmware));
@@ -46,12 +45,8 @@ void VehicleAirborneTest::_airborneOnlyForAircraft()
     QVERIFY(_vehicle);
     QVERIFY(waitForInitialConnect());
 
-    // The airborne transition creates QGCPressure, which warns on hosts without a pressure backend
-    ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Failed to connect to pressure backend")));
-    ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Error Initializing Pressure Sensor")));
 
     QSignalSpy spyAirborne(_vehicle, &Vehicle::airborneChanged);
-    QVERIFY(spyAirborne.isValid());
 
     // MockLink arms and moves the vehicle away from home, which every firmware/vehicle type reports as underway
     _vehicle->sendMavCommand(_vehicle->defaultComponentId(), MAV_CMD_NAV_TAKEOFF, false /* showError */, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 10.0f /* altitude */);

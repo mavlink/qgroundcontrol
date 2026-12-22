@@ -86,8 +86,6 @@ void PlanMasterControllerTest::_testKeptPlanFollowsCurrentVehicleHome()
     Vehicle* const firstVehicle = _masterController->managerVehicle();
     QGeoCoordinate firstHome(47.3977, 8.5456, 488.0);
     firstVehicle->_setHomePosition(firstHome);
-    ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Failed to connect to pressure backend")));
-    ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Error Initializing Pressure Sensor")));
     firstVehicle->_setUnderway(true);
     QVERIFY(mission->homePositionFromVehicle());
     QVERIFY(!_masterController->dirtyForSave());
@@ -854,8 +852,6 @@ void PlanMasterControllerTest::_testEditsDuringBackgroundTransferAreDirty()
     if (transfer.startsWith(QStringLiteral("upload home")) || transfer == QStringLiteral("download home")) {
         QGeoCoordinate home(47.3977, 8.5456, 488.0);
         _vehicle->_setHomePosition(home);
-        ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Failed to connect to pressure backend")));
-        ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Error Initializing Pressure Sensor")));
         _vehicle->_setUnderway(true);
     }
     _masterController->loadFromFile(":/unittest/MissionPlanner.waypoints");

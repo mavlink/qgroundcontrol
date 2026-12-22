@@ -134,7 +134,6 @@ void PX4FlightModesUITest::_releasedModeButtonKeepsSlot()
                         QCOMPARE(slotChip->property("text").toString(), QStringLiteral("Last pressed"));
 
                         QSignalSpy rcSpy(vehicle, &Vehicle::rcChannelsRawChanged);
-                        QVERIFY(rcSpy.isValid());
                         _sendChannel7(mockLink, 1000);
                         QTRY_VERIFY_WITH_TIMEOUT(rcSpy.count() > 0, TestTimeout::mediumMs());
                         QCOMPARE(slotChip->opacity(), 1.0);

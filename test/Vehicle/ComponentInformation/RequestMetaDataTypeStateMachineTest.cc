@@ -51,7 +51,6 @@ void RequestMetaDataTypeStateMachineTest::_typeToStringReflectsRequestedType()
 
     RequestMetaDataTypeStateMachine requestMachine(manager, this);
     QSignalSpy completeSpy(&requestMachine, &RequestMetaDataTypeStateMachine::requestComplete);
-    QVERIFY(completeSpy.isValid());
 
     auto* general = manager->compInfoGeneral(MAV_COMP_ID_AUTOPILOT1);
     QVERIFY(general);
@@ -74,7 +73,6 @@ void RequestMetaDataTypeStateMachineTest::_requestCompleteEmittedForGeneral()
 
     RequestMetaDataTypeStateMachine requestMachine(manager, this);
     QSignalSpy completeSpy(&requestMachine, &RequestMetaDataTypeStateMachine::requestComplete);
-    QVERIFY(completeSpy.isValid());
 
     auto* general = manager->compInfoGeneral(MAV_COMP_ID_AUTOPILOT1);
     QVERIFY(general);
@@ -96,7 +94,6 @@ void RequestMetaDataTypeStateMachineTest::_requestCompleteEmittedForParameter()
 
     RequestMetaDataTypeStateMachine requestMachine(manager, this);
     QSignalSpy completeSpy(&requestMachine, &RequestMetaDataTypeStateMachine::requestComplete);
-    QVERIFY(completeSpy.isValid());
 
     auto* param = manager->compInfoParam(MAV_COMP_ID_AUTOPILOT1);
     QVERIFY(param);
@@ -117,7 +114,6 @@ void RequestMetaDataTypeStateMachineTest::_sequentialRequestsReuseMachine()
 
     RequestMetaDataTypeStateMachine requestMachine(manager, this);
     QSignalSpy completeSpy(&requestMachine, &RequestMetaDataTypeStateMachine::requestComplete);
-    QVERIFY(completeSpy.isValid());
 
     auto* general = manager->compInfoGeneral(MAV_COMP_ID_AUTOPILOT1);
     auto* param = manager->compInfoParam(MAV_COMP_ID_AUTOPILOT1);
@@ -160,7 +156,6 @@ void RequestMetaDataTypeStateMachineTest::_missingMetadataDoesNotWarn()
 
     RequestMetaDataTypeStateMachine requestMachine(manager, this);
     QSignalSpy completeSpy(&requestMachine, &RequestMetaDataTypeStateMachine::requestComplete);
-    QVERIFY(completeSpy.isValid());
 
     auto* general = manager->compInfoGeneral(MAV_COMP_ID_AUTOPILOT1);
     QVERIFY(general);
@@ -211,7 +206,6 @@ void RequestMetaDataTypeStateMachineTest::_requestSkipsCompInfoOnHighLatencyLink
 
     RequestMetaDataTypeStateMachine requestMachine(manager, this);
     QSignalSpy completeSpy(&requestMachine, &RequestMetaDataTypeStateMachine::requestComplete);
-    QVERIFY(completeSpy.isValid());
 
     auto* general = manager->compInfoGeneral(MAV_COMP_ID_AUTOPILOT1);
     QVERIFY(general);
@@ -260,7 +254,6 @@ void RequestMetaDataTypeStateMachineTest::_requestUsesCachedMetadataForParameter
 
     RequestMetaDataTypeStateMachine requestMachine(manager, this);
     QSignalSpy completeSpy(&requestMachine, &RequestMetaDataTypeStateMachine::requestComplete);
-    QVERIFY(completeSpy.isValid());
 
     requestMachine.request(param);
     if (completeSpy.count() == 0) {
@@ -307,7 +300,6 @@ void RequestMetaDataTypeStateMachineTest::_slowFtpDownloadAbortsEarly()
     timeouts.slowDownloadCheck = 500;
     RequestMetaDataTypeStateMachine requestMachine(manager, this, timeouts);
     QSignalSpy completeSpy(&requestMachine, &RequestMetaDataTypeStateMachine::requestComplete);
-    QVERIFY(completeSpy.isValid());
 
     QElapsedTimer timer;
     timer.start();
@@ -356,7 +348,6 @@ void RequestMetaDataTypeStateMachineTest::_metadataUriFillsItsField()
     CompInfoGeneral general(MAV_COMP_ID_AUTOPILOT1, vehicle());
     RequestMetaDataTypeStateMachine requestMachine(manager, this);
     QSignalSpy completeSpy(&requestMachine, &RequestMetaDataTypeStateMachine::requestComplete);
-    QVERIFY(completeSpy.isValid());
     requestMachine.request(&general);
     QTRY_VERIFY_WITH_TIMEOUT(requested(MAVLINK_MSG_ID_COMPONENT_METADATA), TestTimeout::mediumMs());
 
@@ -411,7 +402,6 @@ void RequestMetaDataTypeStateMachineTest::_downloadEndsWithItsState()
     QSignalSpy downloadCompleteSpy(vehicle()->ftpManager(), &FTPManager::downloadComplete);
     RequestMetaDataTypeStateMachine requestMachine(manager, this, timeouts);
     QSignalSpy completeSpy(&requestMachine, &RequestMetaDataTypeStateMachine::requestComplete);
-    QVERIFY(completeSpy.isValid());
 
     requestMachine.request(param);
     QVERIFY(UnitTest::waitForSignal(completeSpy, TestTimeout::longMs(), QStringLiteral("requestComplete")));
@@ -453,7 +443,6 @@ void RequestMetaDataTypeStateMachineTest::_httpDownloadEndsWithItsState()
     timeouts.metaDataDownload = 500;
     RequestMetaDataTypeStateMachine requestMachine(manager, this, timeouts);
     QSignalSpy completeSpy(&requestMachine, &RequestMetaDataTypeStateMachine::requestComplete);
-    QVERIFY(completeSpy.isValid());
 
     // The second request reaches the server only when the first download ended with its state. One that found
     // the downloader busy was refused with a warning, which fails the test.
@@ -497,7 +486,6 @@ void RequestMetaDataTypeStateMachineTest::_downloadThatCannotStartLeavesTheOneIn
     expectLogMessage(category, QtWarningMsg, QRegularExpression("failed to load metadata"));
     RequestMetaDataTypeStateMachine requestMachine(manager, this);
     QSignalSpy completeSpy(&requestMachine, &RequestMetaDataTypeStateMachine::requestComplete);
-    QVERIFY(completeSpy.isValid());
 
     // Well before the state would have timed out
     requestMachine.request(param);
@@ -547,7 +535,6 @@ void RequestMetaDataTypeStateMachineTest::_metadataUriNamingALocalFileIsNotRead(
     expectLogMessage(category, QtWarningMsg, QRegularExpression("failed to load metadata(?!.*secret)"));
     RequestMetaDataTypeStateMachine requestMachine(manager, this);
     QSignalSpy completeSpy(&requestMachine, &RequestMetaDataTypeStateMachine::requestComplete);
-    QVERIFY(completeSpy.isValid());
 
     requestMachine.request(param);
     QVERIFY(UnitTest::waitForSignal(completeSpy, TestTimeout::mediumMs(), QStringLiteral("requestComplete")));
@@ -649,7 +636,6 @@ void RequestMetaDataTypeStateMachineTest::_metadataIsTranslatedForSystemLocale()
 
     RequestMetaDataTypeStateMachine requestMachine(manager, this);
     QSignalSpy completeSpy(&requestMachine, &RequestMetaDataTypeStateMachine::requestComplete);
-    QVERIFY(completeSpy.isValid());
 
     // Well before the translation state would have timed out
     auto* param = manager->compInfoParam(MAV_COMP_ID_AUTOPILOT1);
@@ -688,7 +674,6 @@ void RequestMetaDataTypeStateMachineTest::_translationDownloadEndsWithItsState()
     timeouts.translation = 500;
     RequestMetaDataTypeStateMachine requestMachine(manager, this, timeouts);
     QSignalSpy completeSpy(&requestMachine, &RequestMetaDataTypeStateMachine::requestComplete);
-    QVERIFY(completeSpy.isValid());
 
     // The second translation reaches the server only when the first download ended with its state. A summary that
     // found the downloader busy was refused with a warning, which fails the test.
@@ -737,7 +722,6 @@ void RequestMetaDataTypeStateMachineTest::_answerAfterRequestTimeoutIsNotUsed()
     CompInfoGeneral general(MAV_COMP_ID_AUTOPILOT1, vehicle());
     RequestMetaDataTypeStateMachine requestMachine(manager, this, timeouts);
     QSignalSpy completeSpy(&requestMachine, &RequestMetaDataTypeStateMachine::requestComplete);
-    QVERIFY(completeSpy.isValid());
     requestMachine.request(&general);
     QTRY_VERIFY_WITH_TIMEOUT(mockLink()->receivedRequestMessageCount(MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_COMPONENT_METADATA) > 0, TestTimeout::mediumMs());
     mockLink()->sendUnexpectedCommandAck(MAV_CMD_REQUEST_MESSAGE, MAV_RESULT_ACCEPTED);

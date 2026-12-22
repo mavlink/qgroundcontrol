@@ -15,16 +15,18 @@
 #include <QtTest/QSignalSpy>
 #include <QtTest/QTest>
 
-#include "AppSettings.h"
 #include "AutoPilotPlugin.h"
 #include "Fact.h"
 #include "FirmwarePluginManager.h"
+#include "LinkConfiguration.h"
+#include "LinkInterface.h"
 #include "LinkManager.h"
 #include "LogEntry.h"
 #include "LogManager.h"
 #include "MultiVehicleManager.h"
 #include "QGCApplication.h"
 #include "QmlObjectListModel.h"
+#include "SettingsFact.h"
 #include "SettingsManager.h"
 #include "Vehicle.h"
 #include "VehicleComponent.h"
@@ -78,19 +80,6 @@ const QHash<QString, TestLabel>& labelMap()
 TestLabel labelFromString(const QString& name)
 {
     return labelMap().value(name.toLower().trimmed(), TestLabel::None);
-}
-
-QString labelToString(TestLabel label)
-{
-    if (label == TestLabel::None) {
-        return QStringLiteral("none");
-    }
-    for (const auto& mapping : kLabelMappings) {
-        if (mapping.label == label) {
-            return QString::fromLatin1(mapping.name);
-        }
-    }
-    return QStringLiteral("unknown");
 }
 
 TestLabels parseLabels(const QString& labelStr)
@@ -491,7 +480,6 @@ void UnitTest::setVehicleParameter(Fact* fact, const QVariant& rawValue)
     }
 
     QSignalSpy ackSpy(fact, &Fact::vehicleUpdated);
-    QVERIFY(ackSpy.isValid());
     const bool rebootNotice = fact->vehicleRebootRequired();
     if (rebootNotice) {
         qgcApp()->resetRebootMessageDebounce();
@@ -559,6 +547,12 @@ void UnitTest::init()
     // GL bridge disables itself and falls back to software decode — by design in tests.
     ignoreLogMessage("Video.GStreamer.HwBuffers.GstGlBridge", QtWarningMsg, QRegularExpression(QStringLiteral("GL bridge disabled")));
 
+    // The offscreen and software backends have no RHI, so a video sink can't import frames on the GPU.
+    ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("No RHI backend")));
+
+    // Most machines have no pressure sensor.
+    ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Failed to connect to pressure backend|Error Initializing Pressure Sensor")));
+
     // Per-test settings isolation. QGCApplication clears settings once at process startup
     // when running unit tests, but every test function of a class shares that one process,
     // so persisted QSettings values written by one test function (or left over from a prior
@@ -570,24 +564,90 @@ void UnitTest::init()
         settings.sync();
     }
 
-    // Force offline vehicle back to defaults. Lightweight (bare QCoreApplication) tests run
-    // without the SettingsManager toolbox, so guard against a missing AppSettings rather than
-    // dereferencing null.
-    // Note: There is deliberately no generic "reset all settings facts to defaults" sweep here.
-    // Some facts (e.g. AppSettings::savePath) are boot-initialized programmatically to values
-    // that differ from their JSON defaults; resetting them to defaults mid-run breaks the app
-    // (savePath in particular falls back to relative paths under the ctest cwd — the build
-    // directory). Tests that mutate settings facts must save and restore them explicitly.
-    if (AppSettings* const appSettings = SettingsManager::instance()->appSettings()) {
-        appSettings->offlineEditingFirmwareClass()->setRawValue(appSettings->offlineEditingFirmwareClass()->rawDefaultValue());
-        appSettings->offlineEditingVehicleClass()->setRawValue(appSettings->offlineEditingVehicleClass()->rawDefaultValue());
-    }
+    // The facts keep their values in memory: cleanup() restores those
+    _saveSettings();
 }
 
 void UnitTest::cleanup()
 {
     _cleanupCalled = true;
+    _restoreSettings();
     UnitTestBase::cleanup();
+    _failOnLeftovers();
+}
+
+void UnitTest::_saveSettings()
+{
+    // A lightweight test has no settings groups, so nothing is found
+    _settingsBeforeTest.clear();
+    const QList<SettingsFact*> facts = SettingsManager::instance()->findChildren<SettingsFact*>();
+    for (const SettingsFact* const fact : facts) {
+        _settingsBeforeTest.insert(fact, fact->rawValue());
+    }
+}
+
+void UnitTest::_restoreSettings()
+{
+    if (_settingsBeforeTest.isEmpty()) {
+        return;  // init() did not get to _saveSettings()
+    }
+
+    // Restoring one setting can change another, so repeat until all have their value
+    constexpr int kMaxPasses = 3;
+    bool changed = true;
+    for (int pass = 0; changed && (pass < kMaxPasses); ++pass) {
+        changed = false;
+        const QList<SettingsFact*> facts = SettingsManager::instance()->findChildren<SettingsFact*>();
+        for (SettingsFact* const fact : facts) {
+            // Groups create a fact on first use. Some facts get another value than their default at boot, but those
+            // exist before the first test.
+            const auto saved = _settingsBeforeTest.constFind(fact);
+            if ((saved == _settingsBeforeTest.constEnd()) && !fact->defaultValueAvailable()) {
+                continue;
+            }
+            const QVariant value = (saved != _settingsBeforeTest.constEnd()) ? *saved : fact->rawDefaultValue();
+            if (fact->rawValue() != value) {
+                fact->setRawValue(value);
+                changed = true;
+            }
+        }
+    }
+    _settingsBeforeTest.clear();
+}
+
+QString UnitTest::leftovers()
+{
+    if (!qobject_cast<QGCApplication*>(QCoreApplication::instance())) {
+        return {};
+    }
+    QStringList found;
+    const QmlObjectListModel* const vehicles = MultiVehicleManager::instance()->vehicles();
+    for (int i = 0; i < vehicles->count(); ++i) {
+        found.append(QStringLiteral("vehicle %1").arg(vehicles->value<const Vehicle*>(i)->id()));
+    }
+    const QList<SharedLinkInterfacePtr> links = LinkManager::instance()->links();
+    for (const SharedLinkInterfacePtr& link : links) {
+        const SharedLinkConfigurationPtr config = link->linkConfiguration();
+        found.append(QStringLiteral("link %1").arg(config ? config->name() : QStringLiteral("(no configuration)")));
+    }
+    return found.join(QStringLiteral(", "));
+}
+
+void UnitTest::_failOnLeftovers()
+{
+    // A vehicle goes away shortly after its link
+    const auto nothingLeft = [] { return leftovers().isEmpty(); };
+    if (QTest::qWaitFor(nothingLeft, TestTimeout::shortMs())) {
+        return;
+    }
+
+    // Remove them, so the next test does not start with them
+    const QString found = leftovers();
+    LinkManager::instance()->disconnectAll();
+    (void) QTest::qWaitFor(nothingLeft, TestTimeout::mediumMs());
+    if (!QTest::currentTestFailed()) {
+        QFAIL(qPrintable(QStringLiteral("The test left behind: %1").arg(found)));
+    }
 }
 
 void UnitTest::startLogCapture()

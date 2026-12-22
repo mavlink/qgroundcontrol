@@ -12,16 +12,9 @@ target_sources(
     QGCUnitTests
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/QmlTesting.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/QmlTestFileValidator.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/QmlTestFileValidator.h
 )
 
 target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-
-# QmlTestFileValidator reads the QML test files straight from the source tree
-# (same directory QGCQmlQuickTests runs them from) so there is no build copy
-# to go stale
-target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE QGC_QML_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests")
 
 # Dedicated out-of-process Qt Quick Test executable.
 # This runs tst_*.qml files through quick_test_main(), which cannot run
@@ -60,5 +53,3 @@ foreach(_check_target check check-unit check-fast check-ci)
         add_dependencies(${_check_target} QGCQmlQuickTests)
     endif()
 endforeach()
-
-add_qgc_test(QmlTestFileValidator LABELS Unit)

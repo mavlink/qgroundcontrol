@@ -90,7 +90,6 @@ void RebootToRomBootloaderUITest::_rebootSentOnlyWhenConfirmed()
                     [&](QPointer<MockLink> mockLink, Vehicle* /*vehicle*/) {
                         mockLink->setRebootToRomBootloaderResult(MAV_RESULT_ACCEPTED);
                         QSignalSpy spyReboot(mockLink, &MockLink::rebootShutdownCommandReceived);
-                        QVERIFY(spyReboot.isValid());
 
                         QVERIFY_NO_FAILURE(_showVehicleActions());
 

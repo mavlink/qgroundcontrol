@@ -22,44 +22,6 @@ QGC_LOGGING_CATEGORY(RAIIFixturesLog, "Test.RAIIFixtures")
 namespace TestFixtures {
 
 // ============================================================================
-// SettingsFixture Implementation
-// ============================================================================
-
-SettingsFixture::~SettingsFixture()
-{
-    for (const SavedFact& saved : _savedFacts) {
-        if (saved.fact) {
-            saved.fact->setRawValue(saved.originalValue);
-        }
-    }
-}
-
-void SettingsFixture::setOfflineFirmware(MAV_AUTOPILOT autopilot)
-{
-    setFactValue(SettingsManager::instance()->appSettings()->offlineEditingFirmwareClass(), QGCMAVLink::firmwareClass(autopilot));
-}
-
-void SettingsFixture::restoreOnExit(Fact* fact)
-{
-    if (!fact) {
-        qCWarning(RAIIFixturesLog) << "restoreOnExit: null Fact";
-        return;
-    }
-
-    if (std::ranges::none_of(_savedFacts, [fact](const SavedFact& saved) { return saved.fact == fact; })) {
-        _savedFacts.append({fact, fact->rawValue()});
-    }
-}
-
-void SettingsFixture::setFactValue(Fact* fact, const QVariant& value)
-{
-    restoreOnExit(fact);
-    if (fact) {
-        fact->setRawValue(value);
-    }
-}
-
-// ============================================================================
 // NetworkReplyFixture Implementation
 // ============================================================================
 

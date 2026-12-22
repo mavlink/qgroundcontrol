@@ -338,8 +338,6 @@ void PlanGeoMapUITest::_testGeoMapMarkerDragMovesOnlyTheCurrentItem()
     if (vehicleHome) {
         QGeoCoordinate home = controller->plannedHomePosition();
         vehicle->_setHomePosition(home);
-        ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Failed to connect to pressure backend")));
-        ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Error Initializing Pressure Sensor")));
         vehicle->_setUnderway(true);
         QVERIFY(controller->homePositionFromVehicle());
     }

@@ -1,9 +1,6 @@
 #pragma once
 
-#include <optional>
-
 #include "BaseClasses/VehicleTest.h"
-#include "RAIIFixtures.h"
 
 class RemoteIDManagerTest : public VehicleTestNoInitialConnect
 {
@@ -16,7 +13,6 @@ public:
 
 private slots:
     void init() override;
-    void cleanup() override;
 
     void _operatorIDBroadcastGating();
     void _operatorIDBroadcastNullPadded();
@@ -27,7 +23,4 @@ private slots:
     void _gpsAltitudePolicy();
     void _liveGpsArrivalBudget_data();
     void _liveGpsArrivalBudget();
-
-private:
-    std::optional<TestFixtures::SettingsFixture> _savedSettings;
 };
