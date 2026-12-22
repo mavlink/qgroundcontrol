@@ -20,6 +20,8 @@ private slots:
     void _fixedBaseOutputExpiry();
     void _unexpectedConstellations_data();
     void _unexpectedConstellations();
+    void _baseSourceNotSelected_data();
+    void _baseSourceNotSelected();
     void _unexpectedMsmFormat_data();
     void _unexpectedMsmFormat();
     void _fixedBaseDistance_data();

@@ -845,6 +845,41 @@ void GPSReceiverTest::_unexpectedConstellations()
     QVERIFY(receiver.correctionOutputWarning().isEmpty());
 }
 
+void GPSReceiverTest::_baseSourceNotSelected_data()
+{
+    QTest::addColumn<GPSCorrectionSettings::CorrectionSource>("source");
+    QTest::addColumn<QString>("expected");
+    QTest::newRow("automatic") << GPSCorrectionSettings::HighestPriority << QString();
+    QTest::newRow("base") << GPSCorrectionSettings::LocalReceiver << QString();
+    QTest::newRow("ntrip") << GPSCorrectionSettings::Ntrip << QStringLiteral("NTRIP");
+    QTest::newRow("udp") << GPSCorrectionSettings::Udp << QStringLiteral("UDP");
+}
+
+void GPSReceiverTest::_baseSourceNotSelected()
+{
+    QFETCH(GPSCorrectionSettings::CorrectionSource, source);
+    QFETCH(QString, expected);
+    ManualScheduler scheduler;
+    GPSCorrectionManager corrections(nullptr, &scheduler);
+    ScriptedGPSReceiver harness(&scheduler, {.corrections = &corrections});
+    GPSCorrectionManager::Configuration routing;
+    routing.source = source;
+    corrections.setConfiguration(routing);
+    auto config = receiverConfiguration();
+    config.base.mode = GPSBaseStationConfig::Fixed{.position = kSurveyedPosition};
+    QVERIFY(harness.startFixedBase(config));
+    harness.receiver.tick();
+    QCOMPARE(harness.receiver.correctionOutputWarning().isEmpty(), expected.isEmpty());
+    QVERIFY(harness.receiver.correctionOutputWarning().contains(expected));
+
+    // The warning follows the setting while the base runs.
+    QSignalSpy changes(&harness.receiver, &GPSReceiver::receiverChanged);
+    corrections.setConfiguration({});
+    harness.receiver.tick();
+    QVERIFY(harness.receiver.correctionOutputWarning().isEmpty());
+    QCOMPARE(changes.size(), expected.isEmpty() ? 0 : 1);
+}
+
 void GPSReceiverTest::_unexpectedMsmFormat_data()
 {
     QTest::addColumn<GPSType>("family");

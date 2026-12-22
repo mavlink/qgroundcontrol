@@ -172,7 +172,7 @@ If a UDP send fails, **Corrections Status** shows the destination and the system
 
 ## Correction routing
 
-- **Vehicle correction source**—_Highest priority_ sends one fresh stream to vehicles, preferring the local base station, then NTRIP, then UDP, and switches when the preferred stream stops. Selecting a source category uses only that category, without falling back to another. When several UDP senders deliver, QGC stays on the first fresh one.
+- **Vehicle correction source**—_Highest priority_ sends one fresh stream to vehicles, preferring the local base station, then NTRIP, then UDP, and switches when the preferred stream stops. Selecting a source category uses only that category, without falling back to another. With _NTRIP_ or _UDP_ selected, vehicles do not get the corrections of a connected base, and the receiver status warns you. When several UDP senders deliver, QGC stays on the first fresh one.
 - **Send corrections to** defaults to _All vehicles_. QGC sends one copy on each eligible primary link. Choose _Active vehicle only_ to follow the active vehicle and pause vehicle output when none is active.
 
 If corrections arrive with no eligible vehicle link, **Corrections Status** warns you. Check the connection and select a vehicle if you chose to target the active vehicle.

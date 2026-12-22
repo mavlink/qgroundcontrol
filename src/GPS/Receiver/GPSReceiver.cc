@@ -1045,6 +1045,13 @@ QString GPSReceiver::correctionOutputWarning() const
         return {};
     }
     QStringList warnings;
+    const auto source = _correctionManager ? _correctionManager->configuredSource() : GPSCorrectionSettings::HighestPriority;
+    if (source != GPSCorrectionSettings::HighestPriority && source != GPSCorrectionSettings::LocalReceiver) {
+        //: %1 is the selected correction source, such as NTRIP. The other names are a setting, its options and a settings page.
+        warnings << tr("Vehicles do not get this base's corrections because Vehicle correction source is set to %1. "
+                       "In RTK Corrections, select Highest priority or Local base station.")
+                        .arg(GPSCorrectionManager::sourceName(source));
+    }
     const auto names = _session->unexpectedConstellations();
     if (!names.isEmpty()) {
         //: %1 lists the satellite constellations disabled in the base's RTCM output settings.

@@ -170,6 +170,10 @@ public:
 
     /// Applies the parts that changed; ignored after shutdown().
     void setConfiguration(const Configuration& configuration);
+
+    /// The only source routed to vehicles, or HighestPriority while one is selected automatically.
+    GPSCorrectionSettings::CorrectionSource configuredSource() const { return _configuration ? _configuration->source : GPSCorrectionSettings::HighestPriority; }
+
     /// Begins @a source, which delivers the stream @a instance, until the returned handle is destroyed. A category
     /// has one source at a time, so a replacement opens after the previous handle is gone.
     [[nodiscard]] std::unique_ptr<GPSCorrectionSourceHandle> openSource(GPSCorrectionSettings::CorrectionSource source, const QString& instance);
