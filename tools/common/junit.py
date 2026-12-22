@@ -37,14 +37,9 @@ _STACK_FRAMES = (
     re.compile(r"^#\s*\d+: (?P<name>.+)\(\) - 0x"),
 )
 # The frames above the code that crashed: the signal's delivery, then how a fatal message ends the process
-# macOS's sample tool lists each thread's calls from the outermost to the innermost, indented by depth
-_SAMPLED_THREAD = re.compile(r"^ +\d+ Thread_\d+")
-_SAMPLED_FRAME = re.compile(
-    r"^(?P<indent>[ +!:|]+)\d+ (?P<name>.+?)(?:\(.*\).*)?  \(in [^)]+\)(?:.*\]  (?P<at>\S+:\d+))?"
-)
 _SIGNAL_FRAME = re.compile(r"^(?:<signal handler called>|_sigtramp)$")
 _ABORT_FRAME = re.compile(
-    r"^(?:__|raise$|abort$|gsignal$|pthread_kill$|system$|qAbort|qt_|qFatal|QMessageLogger::|QTestLog::|"
+    r"^(?:__|raise$|abort$|gsignal$|pthread_kill$|qAbort|qt_|qFatal|QMessageLogger::|QTestLog::|"
     r"printFatalStack|testCaptureHandler|QTest::CrashHandler::)"
 )
 # Qt's signal and test function calls
@@ -83,21 +78,6 @@ def _case_outcome(case: Element) -> str:
     return "passed"
 
 
-def _sampled_main_stack(lines: list[str]) -> list[tuple[str, str]]:
-    """Return the frames of the first thread, the main one, in the output of macOS's sample tool."""
-    start = next((i for i, line in enumerate(lines) if _SAMPLED_THREAD.match(line)), len(lines))
-    frames: list[tuple[str, str]] = []
-    depth = 0
-    for line in lines[start + 1 :]:
-        found = _SAMPLED_FRAME.match(line)
-        # A line no deeper than the last one is another path the thread took while it was sampled, or another thread
-        if found is None or len(found["indent"]) <= depth:
-            break
-        depth = len(found["indent"])
-        frames.append((found["name"], found["at"] or ""))
-    return frames[::-1]
-
-
 def _crash_stack(lines: list[str]) -> list[str]:
     """Return the top frames of the crashed thread's stack, when the test printed one.
 
@@ -124,9 +104,8 @@ def _crash_stack(lines: list[str]) -> list[str]:
     signals = [[bool(_SIGNAL_FRAME.match(name)) for name, _ in stack] for stack in threads]
     crashed = next((i for i, found in enumerate(signals) if any(found)), main)
     top = signals[crashed].index(True) + 1 if any(signals[crashed]) else 0
-    stack = threads[crashed][top:] or _sampled_main_stack(lines[start + 1 :])
     frames: list[str] = []
-    for name, at in stack:
+    for name, at in threads[crashed][top:]:
         if name == "???" or _CALL_FRAME.search(name) or (not frames and _ABORT_FRAME.match(name)):
             continue
         if _TEST_LIBRARY_FRAME.match(name) or len(frames) == _STACK_MAX_FRAMES:

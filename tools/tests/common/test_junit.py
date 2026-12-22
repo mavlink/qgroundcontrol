@@ -95,23 +95,19 @@ Thread 2 (Thread 0x707e (LWP 89226) "QtTest Watchdog"):
 #1  0x00007c05 in std::thread::run () at /usr/include/thread:5
 === End of stack trace ===
 """
-MACOS_FUNCTION_TIMEOUT = """QFATAL : ATest::_test() Test function timed out
-=== Stack trace ===
-Call graph:
-    10 Thread_79283   DispatchQueue_1: com.apple.main-thread  (serial)
-    + 10 start  (in dyld) + 3240  [0x7ff802f561d8]
-    +   10 QTest::qRun()  (in QtTest) + 2154  [0x119ca67aa]
-    +     10 ???  (in QtTest)  load address 0x119c8b000 + 0x1870a  [0x119ca370a]
-    +       10 ATest::qt_static_metacall(QObject*, int, void**)  (in QGroundControl) + 296  [0x10f]  moc_ATest.cpp:17
-    +         10 ATest::_test()  (in QGroundControl) + 2252  [0x10fb6129c]  ATest.cc:7
-    +           9 (anonymous namespace)::load(QString const&) const  (in QGroundControl) + 9  [0x10f]  Vehicle.cc:112
-    +           ! 9 QTest::qWait(std::chrono::duration<long long, std::ratio<1l, 1000l>>)  (in QtCore) + 241  [0x11e]
-    +           !   9 nanosleep  (in libsystem_c.dylib) + 199  [0x7ff8031db0d8]
-    +           1 Vehicle::other()  (in QGroundControl) + 9  [0x10f]  Vehicle.cc:9
-    10 Thread_79796: Worker
-    + 10 Worker::run()  (in QGroundControl) + 15  [0x7ff80333781b]  Worker.cc:133
-
+MACOS_FUNCTION_TIMEOUT = """=== Stack trace ===
+  thread #1, name = ''
+    frame #0: 0x7ff8032fe88a libsystem_kernel.dylib`poll + 10
+    frame #1: 0x118ee6f1e QtCore`QTest::qWait(std::chrono::duration<long long, std::ratio<1l, 1000l>>) + 241
+    frame #2: 0x10aa1c89d QGroundControl`(anonymous namespace)::load(QString const&) + 141
+    frame #3: 0x10aa1c763 QGroundControl`ATest::_test() + 35
+    frame #4: 0x10acc5b9a QGroundControl`ATest::qt_static_metacall(QObject*, QMetaObject::Call, int, void**) + 58
+    frame #5: 0x114ad28f6 /usr/lib/QtTest`???
+    frame #6: 0x114ad37aa QtTest`QTest::qRun() + 2154
+  thread #2, name = 'QtTest Watchdog'
+    frame #0: 0x10acfecde QGroundControl`printFatalStack() + 238
 === End of stack trace ===
+QFATAL : ATest::_test() Test function timed out
 """
 TIMEOUT_OUTPUT = """PASS   : FTPManagerTest::initTestCase()
 QDEBUG : FTPManagerTest::_testLsList() Waiting for burst read
@@ -184,10 +180,10 @@ def test_failure_excerpt_prefers_test_reports_over_output_tail() -> None:
             MACOS_FUNCTION_TIMEOUT,
             "QFATAL : ATest::_test() Test function timed out",
             [
-                "   nanosleep",
+                "   poll",
                 "   QTest::qWait",
-                "   (anonymous namespace)::load at Vehicle.cc:112",
-                "   ATest::_test at ATest.cc:7",
+                "   (anonymous namespace)::load",
+                "   ATest::_test",
             ],
         ),
     ],
