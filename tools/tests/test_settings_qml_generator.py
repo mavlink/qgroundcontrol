@@ -1,5 +1,6 @@
 """Tests for the settings QML page generator."""
 
+import functools
 import json
 import re
 import sys
@@ -7,7 +8,7 @@ from pathlib import Path
 
 import pytest
 from generators.common.controls import ButtonDef
-from generators.common.validation import require_qml_safe_string
+from generators.common.validation import reject_unknown_keys, require_qml_safe_string
 from generators.settings_qml import generate_pages as settings_generator
 from generators.settings_qml.emit import generate_page_qml, generate_pages_model_qml
 from generators.settings_qml.metadata import get_fact_type, load_settings_metadata
@@ -37,1334 +38,870 @@ def _make_page_json(tmp_path: Path, page_data: dict) -> Path:
     return p
 
 
-class TestLoadPageDef:
-    def test_loads_groups(self, tmp_path: Path):
-        data = {
-            "version": 1,
-            "groups": [
-                {"heading": "General", "controls": [{"setting": "appSettings.x"}]},
-                {"heading": "Advanced", "controls": [{"setting": "appSettings.y"}]},
-            ],
-        }
-        page = load_page_def(_make_page_json(tmp_path, data))
-        assert len(page.groups) == 2
-        assert page.groups[0].heading == "General"
-        assert page.groups[1].heading == "Advanced"
+def _one_control_page(**control) -> dict:
+    return {"version": 1, "groups": [{"heading": "G", "controls": [control]}]}
 
-    def test_loads_controls(self, tmp_path: Path):
-        data = {
-            "version": 1,
-            "groups": [
-                {
-                    "heading": "G",
-                    "controls": [
+
+def _groups_page(*groups: dict) -> dict:
+    return {"version": 1, "groups": list(groups)}
+
+
+def _group(**fields) -> dict:
+    return {"heading": "G", "controls": [{"setting": "appSettings.x"}], **fields}
+
+
+def _bool_fact(name: str) -> dict:
+    return {"name": name, "type": "bool", "shortDesc": name.upper(), "label": name.upper()}
+
+
+def _rejected(data, match: str, case: str):
+    return pytest.param(data, match, id=case)
+
+
+_DOTTED = r"settingsGroupAccessor\.factName"
+
+
+@pytest.mark.parametrize(
+    ("data", "match"),
+    [
+        _rejected(
+            {**_one_control_page(setting="appSettings.x"), "bogusRootKey": True},
+            "bogusRootKey",
+            "unknown-root-key",
+        ),
+        _rejected([{"heading": "G"}], "must be a JSON object", "non-object-root"),
+        # A string where a control object belongs must not be treated as per-character keys
+        _rejected(
+            _groups_page({"heading": "G", "controls": ["appSettings.x"]}),
+            "must be a JSON object",
+            "non-object-control",
+        ),
+        _rejected({"version": 1, "groups": 42}, "must be a JSON array", "non-array-groups"),
+        # "x" must not be iterated per-character
+        _rejected(
+            _groups_page({"heading": "G", "controls": "appSettings.x"}),
+            "must be a JSON array",
+            "string-controls",
+        ),
+        # Would only blow up later in emit with an AttributeError
+        _rejected(
+            {"version": 1, "bindings": [1, 2], "groups": []},
+            "must be a JSON object",
+            "non-object-bindings",
+        ),
+        # A fact-backed control without a setting would crash emit with a bare IndexError
+        _rejected(_one_control_page(label="Oops"), _DOTTED, "missing-setting"),
+        # Forgetting the settings group prefix
+        _rejected(_one_control_page(setting="operatorIDEU"), "operatorIDEU", "dotless-setting"),
+        # Empty path segments or non-ASCII would emit broken fact refs / objectNames
+        *(
+            _rejected(_one_control_page(setting=setting), _DOTTED, f"malformed-setting-{setting}")
+            for setting in ("appSettings..x", "appSettings.x.", ".x", "appSettings.höhe")
+        ),
+        # A truthy non-object must not reach .get() with an AttributeError
+        *(
+            _rejected(
+                _one_control_page(setting="appSettings.x", **{key: "oops"}),
+                key,
+                f"non-object-{key}",
+            )
+            for key in ("enableCheckbox", "button")
+        ),
+        # Falsy wrong-shaped values must not be silently treated as "absent"
+        *(
+            _rejected(
+                _one_control_page(setting="appSettings.x", enableCheckbox=value),
+                "enableCheckbox",
+                f"falsy-enableCheckbox-{value!r}",
+            )
+            for value in ([], "", 0, False)
+        ),
+        _rejected(_groups_page(_group(showWen="typo")), "showWen", "unknown-group-key"),
+        _rejected(
+            _one_control_page(setting="appSettings.x", enabelWhen="typo"),
+            "enabelWhen",
+            "unknown-control-key",
+        ),
+        _rejected(
+            _groups_page({"heading": "G", "properties": {"editable": False}, "controls": []}),
+            "component groups",
+            "group-properties-without-component",
+        ),
+        _rejected(
+            _groups_page({"component": "MyCustomComponent", "properties": {"id": "other"}}),
+            "reserved",
+            "group-properties-reserved-name",
+        ),
+        _rejected(
+            _one_control_page(setting="appSettings.x", control="textfield", properties={"a": "b"}),
+            "properties",
+            "properties-on-non-browse-control",
+        ),
+        # Property names are emitted verbatim into QML
+        _rejected(
+            _one_control_page(
+                setting="appSettings.x", control="browse", properties={"name filters": "[]"}
+            ),
+            "valid QML property name",
+            "properties-bad-name",
+        ),
+        # Already emitted by the control template; an override would duplicate the binding
+        *(
+            _rejected(
+                _one_control_page(
+                    setting="appSettings.x", control="browse", properties={name: "oops"}
+                ),
+                "reserved",
+                f"properties-reserved-{name}",
+            )
+            for name in ("id", "objectName", "label", "fact", "enabled")
+        ),
+        _rejected(
+            _one_control_page(
+                setting="appSettings.x", control="browse", properties={"nameFilters": ["*.osm"]}
+            ),
+            "string, boolean, or number",
+            "properties-non-primitive",
+        ),
+        _rejected(
+            _groups_page(_group(sectionName='Bad "Section"')),
+            "group sectionName",
+            "unsafe-section-name",
+        ),
+        _rejected(
+            _groups_page(_group(keywords=["map\\layers"])), "group keyword", "unsafe-keyword"
+        ),
+        *(
+            _rejected(
+                _groups_page(_group(heading=f"Bad{char}Heading")),
+                "group heading",
+                f"unsafe-heading-{name}",
+            )
+            for name, char in (("quote", '"'), ("backslash", "\\"), ("newline", "\n"))
+        ),
+        _rejected(
+            _one_control_page(setting="appSettings.x", label='A "label"'),
+            "control label",
+            "unsafe-control-label",
+        ),
+        _rejected(
+            _one_control_page(setting="appSettings.x", placeholder="a\\b"),
+            "placeholder",
+            "unsafe-placeholder",
+        ),
+    ],
+)
+def test_load_page_def_rejects(tmp_path: Path, data, match: str):
+    with pytest.raises(ValueError, match=match):
+        load_page_def(_make_page_json(tmp_path, data))
+
+
+@pytest.mark.parametrize(
+    ("data", "read", "expected"),
+    [
+        pytest.param(
+            _groups_page(_group(heading="General"), _group(heading="Advanced")),
+            lambda page: [group.heading for group in page.groups],
+            ["General", "Advanced"],
+            id="groups",
+        ),
+        pytest.param(
+            _groups_page(
+                _group(
+                    controls=[
                         {"setting": "appSettings.x", "label": "My Label", "control": "combobox"},
                         {"setting": "appSettings.y"},
-                    ],
-                }
-            ],
-        }
-        page = load_page_def(_make_page_json(tmp_path, data))
-        assert len(page.groups[0].controls) == 2
-        assert page.groups[0].controls[0].label == "My Label"
-        assert page.groups[0].controls[0].control == "combobox"
-        assert page.groups[0].controls[1].setting == "appSettings.y"
-
-    def test_unknown_root_key_rejected(self, tmp_path: Path):
-        data = {
-            "version": 1,
-            "bogusRootKey": True,
-            "groups": [{"heading": "G", "controls": [{"setting": "appSettings.x"}]}],
-        }
-        with pytest.raises(ValueError, match="bogusRootKey"):
-            load_page_def(_make_page_json(tmp_path, data))
-
-    def test_non_object_root_rejected(self, tmp_path: Path):
-        # A JSON array root must produce a clear shape error, not a confusing traceback
-        p = tmp_path / "Test.SettingsUI.json"
-        p.write_text(json.dumps([{"heading": "G"}]), encoding="utf-8")
-        with pytest.raises(ValueError, match="must be a JSON object"):
-            load_page_def(p)
-
-    def test_non_object_control_rejected(self, tmp_path: Path):
-        # A string where a control object belongs must not be treated as per-character keys
-        data = {
-            "version": 1,
-            "groups": [{"heading": "G", "controls": ["appSettings.x"]}],
-        }
-        with pytest.raises(ValueError, match="must be a JSON object"):
-            load_page_def(_make_page_json(tmp_path, data))
-
-    def test_non_object_error_repr_truncated(self):
-        # A huge offending value must not balloon the error message
-        from generators.common.validation import reject_unknown_keys
-
-        with pytest.raises(ValueError) as excinfo:
-            reject_unknown_keys(["x" * 50] * 100, frozenset(), "control", "Test.json")
-        assert len(str(excinfo.value)) < 400
-        assert str(excinfo.value).count("...") >= 1
-
-    def test_non_array_groups_rejected(self, tmp_path: Path):
-        # groups: 42 must give a clear shape error, not a bare TypeError traceback
-        data = {"version": 1, "groups": 42}
-        with pytest.raises(ValueError, match="must be a JSON array"):
-            load_page_def(_make_page_json(tmp_path, data))
-
-    def test_string_controls_rejected(self, tmp_path: Path):
-        # controls: "x" must not be iterated per-character
-        data = {"version": 1, "groups": [{"heading": "G", "controls": "appSettings.x"}]}
-        with pytest.raises(ValueError, match="must be a JSON array"):
-            load_page_def(_make_page_json(tmp_path, data))
-
-    def test_non_object_bindings_rejected(self, tmp_path: Path):
-        # bindings: [] would only blow up later in emit with an AttributeError
-        data = {"version": 1, "bindings": [1, 2], "groups": []}
-        with pytest.raises(ValueError, match="must be a JSON object"):
-            load_page_def(_make_page_json(tmp_path, data))
-
-    def test_missing_setting_rejected(self, tmp_path: Path):
-        # A fact-backed control without a setting would crash emit with a bare IndexError
-        data = {"version": 1, "groups": [{"heading": "G", "controls": [{"label": "Oops"}]}]}
-        with pytest.raises(ValueError, match=r"settingsGroupAccessor\.factName"):
-            load_page_def(_make_page_json(tmp_path, data))
-
-    def test_dotless_setting_rejected(self, tmp_path: Path):
-        # Forgetting the settings group prefix must be a clear authoring error
-        data = {
-            "version": 1,
-            "groups": [{"heading": "G", "controls": [{"setting": "operatorIDEU"}]}],
-        }
-        with pytest.raises(ValueError, match="operatorIDEU"):
-            load_page_def(_make_page_json(tmp_path, data))
-
-    @pytest.mark.parametrize(
-        "bad_setting", ["appSettings..x", "appSettings.x.", ".x", "appSettings.höhe"]
-    )
-    def test_malformed_setting_segments_rejected(self, tmp_path: Path, bad_setting: str):
-        # Empty path segments or non-ASCII would emit broken fact refs / objectNames
-        data = {
-            "version": 1,
-            "groups": [{"heading": "G", "controls": [{"setting": bad_setting}]}],
-        }
-        with pytest.raises(ValueError, match=r"settingsGroupAccessor\.factName"):
-            load_page_def(_make_page_json(tmp_path, data))
-
-    @pytest.mark.parametrize("key", ["enableCheckbox", "button"])
-    def test_non_object_nested_field_rejected(self, tmp_path: Path, key: str):
-        # A truthy non-object (e.g. a string) must not reach .get() with an AttributeError
-        data = {
-            "version": 1,
-            "groups": [{"heading": "G", "controls": [{"setting": "appSettings.x", key: "oops"}]}],
-        }
-        with pytest.raises(ValueError, match=key):
-            load_page_def(_make_page_json(tmp_path, data))
-
-    @pytest.mark.parametrize("bad_value", [[], "", 0, False])
-    def test_falsy_non_object_nested_field_rejected(self, tmp_path: Path, bad_value):
-        # Falsy wrong-shaped values must not be silently treated as "absent"
-        data = {
-            "version": 1,
-            "groups": [
-                {
-                    "heading": "G",
-                    "controls": [{"setting": "appSettings.x", "enableCheckbox": bad_value}],
-                }
-            ],
-        }
-        with pytest.raises(ValueError, match="enableCheckbox"):
-            load_page_def(_make_page_json(tmp_path, data))
-
-    def test_unknown_group_key_rejected(self, tmp_path: Path):
-        data = {
-            "version": 1,
-            "groups": [
-                {"heading": "G", "showWen": "typo", "controls": [{"setting": "appSettings.x"}]}
-            ],
-        }
-        with pytest.raises(ValueError, match="showWen"):
-            load_page_def(_make_page_json(tmp_path, data))
-
-    def test_unknown_control_key_rejected(self, tmp_path: Path):
-        data = {
-            "version": 1,
-            "groups": [
-                {"heading": "G", "controls": [{"setting": "appSettings.x", "enabelWhen": "typo"}]}
-            ],
-        }
-        with pytest.raises(ValueError, match="enabelWhen"):
-            load_page_def(_make_page_json(tmp_path, data))
-
-    def test_comment_keys_accepted(self, tmp_path: Path):
-        data = {
-            "version": 1,
-            "comment": "root note",
-            "groups": [
-                {
-                    "heading": "G",
-                    "comment": "group note",
-                    "controls": [{"setting": "appSettings.x", "comment": "control note"}],
-                }
-            ],
-        }
-        page = load_page_def(_make_page_json(tmp_path, data))
-        assert len(page.groups[0].controls) == 1
-
-    def test_loads_bindings(self, tmp_path: Path):
-        data = {
-            "version": 1,
-            "bindings": {"_mgr": "QGroundControl.settingsManager"},
-            "groups": [],
-        }
-        page = load_page_def(_make_page_json(tmp_path, data))
-        assert page.bindings == {"_mgr": "QGroundControl.settingsManager"}
-
-    def test_loads_component_group(self, tmp_path: Path):
-        data = {
-            "version": 1,
-            "groups": [
-                {"component": "MyCustomComponent", "sectionName": "Custom", "keywords": "a,b"},
-            ],
-        }
-        page = load_page_def(_make_page_json(tmp_path, data))
-        assert page.groups[0].component == "MyCustomComponent"
-        assert page.groups[0].sectionName == "Custom"
-        assert page.groups[0].keywords == ["a", "b"]
-
-    def test_loads_component_group_properties(self, tmp_path: Path):
-        data = {
-            "version": 1,
-            "groups": [
-                {"component": "MyCustomComponent", "properties": {"editable": False, "rows": 3}},
-            ],
-        }
-        page = load_page_def(_make_page_json(tmp_path, data))
-        assert page.groups[0].properties == {"editable": "false", "rows": "3"}
-
-    def test_group_properties_require_component(self, tmp_path: Path):
-        data = {
-            "version": 1,
-            "groups": [{"heading": "G", "properties": {"editable": False}, "controls": []}],
-        }
-        with pytest.raises(ValueError, match="component groups"):
-            load_page_def(_make_page_json(tmp_path, data))
-
-    def test_group_properties_reserved_name_rejected(self, tmp_path: Path):
-        data = {
-            "version": 1,
-            "groups": [{"component": "MyCustomComponent", "properties": {"id": "other"}}],
-        }
-        with pytest.raises(ValueError, match="reserved"):
-            load_page_def(_make_page_json(tmp_path, data))
-
-    def test_loads_showWhen_enableWhen(self, tmp_path: Path):
-        data = {
-            "version": 1,
-            "groups": [
-                {
-                    "heading": "G",
-                    "showWhen": "someCondition",
-                    "enableWhen": "anotherCondition",
-                    "controls": [
+                    ]
+                )
+            ),
+            lambda page: [(c.setting, c.label, c.control) for c in page.groups[0].controls][:2],
+            [("appSettings.x", "My Label", "combobox"), ("appSettings.y", "", "")],
+            id="controls",
+        ),
+        pytest.param(
+            {
+                "version": 1,
+                "comment": "root note",
+                "groups": [
+                    _group(
+                        comment="group note",
+                        controls=[{"setting": "appSettings.x", "comment": "control note"}],
+                    )
+                ],
+            },
+            lambda page: len(page.groups[0].controls),
+            1,
+            id="comment-keys",
+        ),
+        pytest.param(
+            {"version": 1, "bindings": {"_mgr": "QGroundControl.settingsManager"}, "groups": []},
+            lambda page: page.bindings,
+            {"_mgr": "QGroundControl.settingsManager"},
+            id="bindings",
+        ),
+        pytest.param(
+            _groups_page(
+                {"component": "MyCustomComponent", "sectionName": "Custom", "keywords": "a,b"}
+            ),
+            lambda page: [(g.component, g.sectionName, g.keywords) for g in page.groups],
+            [("MyCustomComponent", "Custom", ["a", "b"])],
+            id="component-group",
+        ),
+        pytest.param(
+            _groups_page(
+                {"component": "MyCustomComponent", "properties": {"editable": False, "rows": 3}}
+            ),
+            lambda page: page.groups[0].properties,
+            {"editable": "false", "rows": "3"},
+            id="component-group-properties",
+        ),
+        pytest.param(
+            _groups_page(
+                _group(
+                    showWhen="someCondition",
+                    enableWhen="anotherCondition",
+                    controls=[
                         {
                             "setting": "appSettings.x",
                             "showWhen": "ctrl_cond",
                             "enableWhen": "ctrl_en",
-                        },
-                    ],
-                }
-            ],
-        }
-        page = load_page_def(_make_page_json(tmp_path, data))
-        assert page.groups[0].showWhen == "someCondition"
-        assert page.groups[0].enableWhen == "anotherCondition"
-        assert page.groups[0].controls[0].showWhen == "ctrl_cond"
-        assert page.groups[0].controls[0].enableWhen == "ctrl_en"
-
-    def test_empty_groups(self, tmp_path: Path):
-        data = {"version": 1, "groups": []}
-        page = load_page_def(_make_page_json(tmp_path, data))
-        assert page.groups == []
-
-
-class TestControlDef:
-    def test_settings_group(self):
-        ctrl = ControlDef(setting="appSettings.myFact")
-        assert ctrl.settings_group == "appSettings"
-
-    def test_fact_name(self):
-        ctrl = ControlDef(setting="appSettings.myFact")
-        assert ctrl.fact_name == "myFact"
-
-    def test_nested_fact_name(self):
-        ctrl = ControlDef(setting="appSettings.nested.fact")
-        assert ctrl.fact_name == "nested.fact"
-
-
-class TestGroupDef:
-    def test_display_name_from_heading(self):
-        grp = GroupDef(heading="My Heading")
-        assert grp.display_name == "My Heading"
-
-    def test_display_name_from_section_name(self):
-        grp = GroupDef(heading="Ignored", sectionName="Override")
-        assert grp.display_name == "Override"
-
-
-class TestGeneratePageQml:
-    @pytest.fixture
-    def settings_dir(self, tmp_path: Path) -> Path:
-        return _make_settings_dir(
-            tmp_path,
-            {
-                "App": [
-                    {
-                        "name": "enableFeature",
-                        "type": "bool",
-                        "shortDesc": "Enable",
-                        "label": "Enable Feature",
-                    },
-                    {
-                        "name": "maxAlt",
-                        "type": "double",
-                        "shortDesc": "Max alt",
-                        "label": "Maximum Altitude",
-                    },
-                    {
-                        "name": "colorScheme",
-                        "type": "uint32",
-                        "shortDesc": "Color",
-                        "enumStrings": "Light,Dark",
-                        "enumValues": "0,1",
-                        "label": "Color Scheme",
-                    },
-                    {
-                        "name": "savePath",
-                        "type": "string",
-                        "shortDesc": "Save path",
-                        "label": "Save Path",
-                    },
-                ],
-            },
-        )
-
-    def test_has_imports(self, settings_dir: Path):
-        page = PageDef(
-            groups=[
-                GroupDef(heading="G", controls=[ControlDef(setting="appSettings.enableFeature")]),
-            ]
-        )
-        qml = generate_page_qml(page, settings_dir)
-        assert "import QtQuick" in qml
-        assert "import QGroundControl.FactControls" in qml
-        assert "import QGroundControl.Controls" in qml
-
-    def test_root_element(self, settings_dir: Path):
-        page = PageDef(
-            groups=[
-                GroupDef(heading="G", controls=[ControlDef(setting="appSettings.enableFeature")]),
-            ]
-        )
-        qml = generate_page_qml(page, settings_dir)
-        assert "SettingsPage {" in qml
-        assert qml.rstrip().endswith("}")
-
-    def test_page_name_emits_object_name(self, settings_dir: Path):
-        page = PageDef(
-            groups=[
-                GroupDef(heading="G", controls=[ControlDef(setting="appSettings.enableFeature")]),
-            ]
-        )
-        qml = generate_page_qml(page, settings_dir, page_name="Fly View")
-        assert 'objectName: "settingsPage_FlyView"' in qml
-
-    def test_page_name_empty_no_object_name(self, settings_dir: Path):
-        page = PageDef(
-            groups=[
-                GroupDef(heading="G", controls=[ControlDef(setting="appSettings.enableFeature")]),
-            ]
-        )
-        qml = generate_page_qml(page, settings_dir, page_name="")
-        assert 'objectName: "settingsPage_' not in qml
-
-    def test_bool_generates_checkbox(self, settings_dir: Path):
-        page = PageDef(
-            groups=[
-                GroupDef(controls=[ControlDef(setting="appSettings.enableFeature")]),
-            ]
-        )
-        qml = generate_page_qml(page, settings_dir)
-        assert "FactCheckBoxSlider {" in qml
-        assert "QGroundControl.settingsManager.appSettings.enableFeature" in qml
-
-    def test_enum_generates_combobox(self, settings_dir: Path):
-        page = PageDef(
-            groups=[
-                GroupDef(controls=[ControlDef(setting="appSettings.colorScheme")]),
-            ]
-        )
-        qml = generate_page_qml(page, settings_dir)
-        assert "LabelledFactComboBox {" in qml
-        assert "indexModel: false" in qml
-
-    def test_numeric_generates_textfield(self, settings_dir: Path):
-        page = PageDef(
-            groups=[
-                GroupDef(controls=[ControlDef(setting="appSettings.maxAlt")]),
-            ]
-        )
-        qml = generate_page_qml(page, settings_dir)
-        assert "LabelledFactTextField {" in qml
-
-    def test_explicit_control_override(self, settings_dir: Path):
-        page = PageDef(
-            groups=[
-                GroupDef(controls=[ControlDef(setting="appSettings.maxAlt", control="combobox")]),
-            ]
-        )
-        qml = generate_page_qml(page, settings_dir)
-        assert "LabelledFactComboBox {" in qml
-
-    def test_textfield_has_object_name(self, settings_dir: Path):
-        page = PageDef(
-            groups=[
-                GroupDef(controls=[ControlDef(setting="appSettings.savePath")]),
-            ]
-        )
-        qml = generate_page_qml(page, settings_dir)
-        assert 'objectName: "settingsTextField_savePath"' in qml
-
-    def test_group_has_object_name(self, settings_dir: Path):
-        page = PageDef(
-            groups=[
-                GroupDef(
-                    heading="EU Vehicle Info", controls=[ControlDef(setting="appSettings.savePath")]
-                ),
-            ]
-        )
-        qml = generate_page_qml(page, settings_dir)
-        assert 'objectName: "settingsGroup_EUVehicleInfo"' in qml
-
-    def test_group_object_name_sanitized(self, settings_dir: Path):
-        # Quotes, backslashes and other non-identifier characters in a heading must not
-        # be able to break out of (or corrupt) the generated QML string literal
-        page = PageDef(
-            groups=[
-                GroupDef(
-                    heading='Say "Hi\\" & <Bye>!',
-                    controls=[ControlDef(setting="appSettings.savePath")],
-                ),
-            ]
-        )
-        qml = generate_page_qml(page, settings_dir)
-        assert 'objectName: "settingsGroup_SayHiBye"' in qml
-
-    def test_duplicate_group_object_name_rejected(self, settings_dir: Path):
-        # The sanitizer is lossy: distinct headings can collapse to the same objectName,
-        # which would make UI test lookups silently match the wrong group. Fail loudly.
-        page = PageDef(
-            groups=[
-                GroupDef(
-                    heading="EU Vehicle Info", controls=[ControlDef(setting="appSettings.savePath")]
-                ),
-                GroupDef(
-                    heading="EU-Vehicle Info",
-                    controls=[ControlDef(setting="appSettings.enableFeature")],
-                ),
-            ]
-        )
-        with pytest.raises(ValueError, match="settingsGroup_EUVehicleInfo"):
-            generate_page_qml(page, settings_dir)
-
-    def test_page_name_sanitizing_to_empty_rejected(self, settings_dir: Path):
-        # A page name with no identifier characters would silently drop the page's
-        # objectName, breaking UI test lookups. Fail loudly, same as headings.
-        page = PageDef(
-            groups=[
-                GroupDef(heading="G", controls=[ControlDef(setting="appSettings.savePath")]),
-            ]
-        )
-        with pytest.raises(ValueError, match="sanitizes to an empty objectName"):
-            generate_page_qml(page, settings_dir, page_name="中文!")
-
-    def test_heading_sanitizing_to_empty_rejected(self, settings_dir: Path):
-        page = PageDef(
-            groups=[
-                GroupDef(heading="***", controls=[ControlDef(setting="appSettings.savePath")]),
-            ]
-        )
-        with pytest.raises(ValueError, match=r"\*\*\*"):
-            generate_page_qml(page, settings_dir)
-
-    def test_page_object_name_sanitized(self, settings_dir: Path):
-        page = PageDef(
-            groups=[
-                GroupDef(heading="G", controls=[ControlDef(setting="appSettings.enableFeature")]),
-            ]
-        )
-        qml = generate_page_qml(page, settings_dir, page_name='Fly "View"')
-        assert 'objectName: "settingsPage_FlyView"' in qml
-
-    def test_checkbox_has_object_name(self, settings_dir: Path):
-        page = PageDef(
-            groups=[
-                GroupDef(controls=[ControlDef(setting="appSettings.enableFeature")]),
-            ]
-        )
-        qml = generate_page_qml(page, settings_dir)
-        assert 'objectName: "settingsCheckBox_enableFeature"' in qml
-
-    def test_no_error_when_no_validation_ui(self, settings_dir: Path):
-        page = PageDef(
-            groups=[
-                GroupDef(controls=[ControlDef(setting="appSettings.savePath")]),
-            ]
-        )
-        qml = generate_page_qml(page, settings_dir)
-        assert "externalError" not in qml
-
-    def test_heading(self, settings_dir: Path):
-        page = PageDef(
-            groups=[
-                GroupDef(
-                    heading="My Section", controls=[ControlDef(setting="appSettings.enableFeature")]
-                ),
-            ]
-        )
-        qml = generate_page_qml(page, settings_dir)
-        assert 'heading: qsTr("My Section")' in qml
-
-    def test_no_heading_when_empty(self, settings_dir: Path):
-        page = PageDef(
-            groups=[
-                GroupDef(controls=[ControlDef(setting="appSettings.enableFeature")]),
-            ]
-        )
-        qml = generate_page_qml(page, settings_dir)
-        assert "heading:" not in qml
-
-    def test_component_group(self, settings_dir: Path):
-        page = PageDef(
-            groups=[
-                GroupDef(component="MyCustomWidget"),
-            ]
-        )
-        qml = generate_page_qml(page, settings_dir)
-        assert "MyCustomWidget {" in qml
-        assert "Layout.fillWidth: true" in qml
-        # Component should be wrapped in a ColumnLayout so it doesn't
-        # override the component's own visible: binding.
-        assert "ColumnLayout {" in qml
-        assert "spacing: 0" in qml
-
-    def test_component_group_properties(self, settings_dir: Path):
-        page = PageDef(
-            groups=[GroupDef(component="MyCustomWidget", properties={"editable": "false"})]
-        )
-        qml = generate_page_qml(page, settings_dir)
-        assert "MyCustomWidget {" in qml
-        assert "editable: false" in qml
-
-    def test_component_group_with_showWhen(self, settings_dir: Path):
-        page = PageDef(
-            groups=[
-                GroupDef(component="MyCustomWidget", showWhen="someFlag"),
-            ]
-        )
-        qml = generate_page_qml(page, settings_dir)
-        assert "ColumnLayout {" in qml
-        assert "(someFlag)" in qml
-        assert "MyCustomWidget {" in qml
-
-    def test_component_control(self, settings_dir: Path):
-        page = PageDef(
-            groups=[
-                GroupDef(
-                    heading="G",
-                    controls=[
-                        ControlDef(setting="appSettings.enableFeature"),
-                        ControlDef(setting="", control="component", component="MyInlineWidget"),
-                    ],
-                ),
-            ]
-        )
-        qml = generate_page_qml(page, settings_dir)
-        assert "MyInlineWidget {" in qml
-        assert "Layout.fillWidth: true" in qml
-        # Should NOT be wrapped in a ColumnLayout (it's inside QGCGroupBox)
-        lines = [line.strip() for line in qml.splitlines()]
-        idx = lines.index("MyInlineWidget {")
-        assert "ColumnLayout {" not in lines[idx - 1]
-
-    def test_component_control_with_showWhen(self, settings_dir: Path):
-        page = PageDef(
-            groups=[
-                GroupDef(
-                    heading="G",
-                    controls=[
-                        ControlDef(
-                            setting="",
-                            control="component",
-                            component="MyWidget",
-                            showWhen="featureEnabled",
-                        ),
-                    ],
-                ),
-            ]
-        )
-        qml = generate_page_qml(page, settings_dir)
-        assert "MyWidget {" in qml
-        assert "visible: featureEnabled" in qml
-
-    def test_component_control_with_enableWhen(self, settings_dir: Path):
-        page = PageDef(
-            groups=[
-                GroupDef(
-                    heading="G",
-                    controls=[
-                        ControlDef(
-                            setting="",
-                            control="component",
-                            component="MyWidget",
-                            enableWhen="isReady",
-                        ),
-                    ],
-                ),
-            ]
-        )
-        qml = generate_page_qml(page, settings_dir)
-        assert "MyWidget {" in qml
-        assert "enabled: isReady" in qml
-
-    def test_component_control_properties(self, tmp_path: Path, settings_dir: Path):
-        data = {
-            "version": 1,
-            "groups": [
-                {
-                    "heading": "G",
-                    "controls": [
-                        {
-                            "control": "component",
-                            "component": "MyWidget",
-                            "showWhen": "featureEnabled",
-                            "properties": {"editable": False, "heading": '""'},
                         }
-                    ],
-                }
-            ],
-        }
-        qml = generate_page_qml(load_page_def(_make_page_json(tmp_path, data)), settings_dir)
-        assert "visible: featureEnabled" in qml
-        assert "editable: false" in qml
-        assert 'heading: ""' in qml
-
-    def test_showWhen_on_group(self, settings_dir: Path):
-        page = PageDef(
-            groups=[
-                GroupDef(
-                    heading="G",
-                    showWhen="someFlag",
-                    controls=[
-                        ControlDef(setting="appSettings.enableFeature"),
-                    ],
-                ),
-            ]
-        )
-        qml = generate_page_qml(page, settings_dir)
-        assert "(someFlag)" in qml
-
-    def test_enableWhen_on_group(self, settings_dir: Path):
-        page = PageDef(
-            groups=[
-                GroupDef(
-                    heading="G",
-                    enableWhen="otherFlag",
-                    controls=[
-                        ControlDef(setting="appSettings.enableFeature"),
-                    ],
-                ),
-            ]
-        )
-        qml = generate_page_qml(page, settings_dir)
-        assert "enabled: otherFlag" in qml
-
-    def test_showWhen_on_control(self, settings_dir: Path):
-        page = PageDef(
-            groups=[
-                GroupDef(
-                    controls=[
-                        ControlDef(setting="appSettings.enableFeature", showWhen="x === 1"),
-                    ]
-                ),
-            ]
-        )
-        qml = generate_page_qml(page, settings_dir)
-        assert "(x === 1)" in qml
-        assert "appSettings.enableFeature.userVisible" in qml
-
-    def test_enableWhen_on_control(self, settings_dir: Path):
-        page = PageDef(
-            groups=[
-                GroupDef(
-                    controls=[
-                        ControlDef(setting="appSettings.enableFeature", enableWhen="enabled_expr"),
-                    ]
-                ),
-            ]
-        )
-        qml = generate_page_qml(page, settings_dir)
-        assert "enabled: enabled_expr" in qml
-
-    def test_explicit_label(self, settings_dir: Path):
-        page = PageDef(
-            groups=[
-                GroupDef(
-                    controls=[
-                        ControlDef(setting="appSettings.maxAlt", label="Custom Label"),
-                    ]
-                ),
-            ]
-        )
-        qml = generate_page_qml(page, settings_dir)
-        assert 'qsTr("Custom Label")' in qml
-
-    def test_browse_control(self, settings_dir: Path):
-        page = PageDef(
-            groups=[
-                GroupDef(controls=[ControlDef(setting="appSettings.savePath", control="browse")]),
-            ]
-        )
-        qml = generate_page_qml(page, settings_dir)
-        assert "LabelledFactBrowse {" in qml
-
-    def test_browse_control_properties(self, settings_dir: Path):
-        page = PageDef(
-            groups=[
-                GroupDef(
-                    controls=[
-                        ControlDef(
-                            setting="appSettings.savePath",
-                            control="browse",
-                            properties={
-                                "selectFolder": "false",
-                                "nameFilters": '[ qsTr("OSM (*.osm)") ]',
-                            },
-                        )
-                    ]
-                ),
-            ]
-        )
-        qml = generate_page_qml(page, settings_dir)
-        assert "selectFolder: false" in qml
-        assert 'nameFilters: [ qsTr("OSM (*.osm)") ]' in qml
-
-    def test_properties_rejected_on_non_browse_control(self, tmp_path: Path):
-        data = {
-            "version": 1,
-            "groups": [
-                {
-                    "heading": "G",
-                    "controls": [
-                        {
-                            "setting": "appSettings.x",
-                            "control": "textfield",
-                            "properties": {"a": "b"},
-                        }
-                    ],
-                }
-            ],
-        }
-        with pytest.raises(ValueError, match="properties"):
-            load_page_def(_make_page_json(tmp_path, data))
-
-    def test_properties_bad_name_rejected(self, tmp_path: Path):
-        # Property names are emitted verbatim into QML; invalid ones must fail at load time
-        data = {
-            "version": 1,
-            "groups": [
-                {
-                    "heading": "G",
-                    "controls": [
-                        {
-                            "setting": "appSettings.x",
-                            "control": "browse",
-                            "properties": {"name filters": "[]"},
-                        }
-                    ],
-                }
-            ],
-        }
-        with pytest.raises(ValueError, match="valid QML property name"):
-            load_page_def(_make_page_json(tmp_path, data))
-
-    @pytest.mark.parametrize("reserved", ["id", "objectName", "label", "fact", "enabled"])
-    def test_properties_reserved_name_rejected(self, tmp_path: Path, reserved: str):
-        # These are already emitted by the control template; a JSON override would
-        # generate a duplicate binding that only fails later at qmllint/build time
-        data = {
-            "version": 1,
-            "groups": [
-                {
-                    "heading": "G",
-                    "controls": [
-                        {
-                            "setting": "appSettings.x",
-                            "control": "browse",
-                            "properties": {reserved: "oops"},
-                        }
-                    ],
-                }
-            ],
-        }
-        with pytest.raises(ValueError, match="reserved"):
-            load_page_def(_make_page_json(tmp_path, data))
-
-    def test_properties_primitive_values_coerced(self, tmp_path: Path):
-        # JSON booleans/numbers must become QML literals, not Python reprs (True/False)
-        data = {
-            "version": 1,
-            "groups": [
-                {
-                    "heading": "G",
-                    "controls": [
-                        {
-                            "setting": "appSettings.x",
-                            "control": "browse",
-                            "properties": {"selectFolder": False, "maxCount": 42},
-                        }
-                    ],
-                }
-            ],
-        }
-        page = load_page_def(_make_page_json(tmp_path, data))
-        props = page.groups[0].controls[0].properties
-        assert props["selectFolder"] == "false"
-        assert props["maxCount"] == "42"
-
-    def test_properties_non_primitive_value_rejected(self, tmp_path: Path):
-        data = {
-            "version": 1,
-            "groups": [
-                {
-                    "heading": "G",
-                    "controls": [
-                        {
-                            "setting": "appSettings.x",
-                            "control": "browse",
-                            "properties": {"nameFilters": ["*.osm"]},
-                        }
-                    ],
-                }
-            ],
-        }
-        with pytest.raises(ValueError, match="string, boolean, or number"):
-            load_page_def(_make_page_json(tmp_path, data))
-
-    def test_properties_end_to_end_json_to_qml(self, tmp_path: Path, settings_dir: Path):
-        # Full pipeline: JSON schema -> load_page_def (coercion) -> generate_page_qml.
-        # Guards the seam between loader and emitter that the unit tests above bypass.
-        data = {
-            "version": 1,
-            "groups": [
-                {
-                    "heading": "G",
-                    "controls": [
-                        {
-                            "setting": "appSettings.savePath",
-                            "control": "browse",
-                            "properties": {
-                                "selectFolder": False,
-                                "nameFilters": '[ qsTr("OSM (*.osm)") ]',
-                            },
-                        }
-                    ],
-                }
-            ],
-        }
-        page = load_page_def(_make_page_json(tmp_path, data))
-        qml = generate_page_qml(page, settings_dir)
-        assert "LabelledFactBrowse {" in qml
-        assert "selectFolder: false" in qml
-        assert 'nameFilters: [ qsTr("OSM (*.osm)") ]' in qml
-
-    def test_slider_control(self, settings_dir: Path):
-        page = PageDef(
-            groups=[
-                GroupDef(controls=[ControlDef(setting="appSettings.maxAlt", control="slider")]),
-            ]
-        )
-        qml = generate_page_qml(page, settings_dir)
-        assert "FactTextFieldSlider {" in qml
-
-    def test_scaler_control(self, settings_dir: Path):
-        page = PageDef(
-            groups=[
-                GroupDef(controls=[ControlDef(setting="appSettings.maxAlt", control="scaler")]),
-            ]
-        )
-        qml = generate_page_qml(page, settings_dir)
-        assert "LabelledFactIncrementer {" in qml
-
-    def test_info_control(self, settings_dir: Path):
-        page = PageDef(
-            groups=[
-                GroupDef(
-                    controls=[
-                        ControlDef(
-                            setting="",
-                            control="info",
-                            label="Log files are saved to",
-                            value="logSavePath",
-                            showWhen="diskLoggingEnabledValue",
-                        )
-                    ]
-                ),
-            ]
-        )
-        qml = generate_page_qml(page, settings_dir)
-        assert "LabelledLabel {" in qml
-        assert 'label: qsTr("Log files are saved to")' in qml
-        assert "labelText: logSavePath" in qml
-        assert "visible: diskLoggingEnabledValue" in qml
-
-    def test_info_control_no_show_when(self, settings_dir: Path):
-        page = PageDef(
-            groups=[
-                GroupDef(
-                    controls=[
-                        ControlDef(
-                            setting="",
-                            control="info",
-                            label="Some info",
-                            value="someBinding",
-                        )
-                    ]
-                ),
-            ]
-        )
-        qml = generate_page_qml(page, settings_dir)
-        assert "LabelledLabel {" in qml
-        assert "visible:" not in qml.split("LabelledLabel")[1].split("}")[0]
-
-    def test_info_control_with_button(self, settings_dir: Path):
-        from generators.common.controls import ButtonDef
-        from generators.settings_qml.model import ControlDef as CD
-
-        page = PageDef(
-            groups=[
-                GroupDef(
-                    controls=[
-                        CD(
-                            setting="",
-                            control="info",
-                            label="Bytes sent",
-                            value="sink.bytesSentDisplay",
-                            showWhen="sink && sink.enabled",
-                            button=ButtonDef(text="Reset", onClicked="sink.resetBytesSent()"),
-                        )
-                    ]
-                ),
-            ]
-        )
-        qml = generate_page_qml(page, settings_dir)
-        assert "RowLayout {" in qml
-        assert "LabelledLabel {" in qml
-        assert 'label: qsTr("Bytes sent")' in qml
-        assert "labelText: sink.bytesSentDisplay" in qml
-        assert "QGCButton {" in qml
-        assert 'text: qsTr("Reset")' in qml
-        assert "onClicked: sink.resetBytesSent()" in qml
-        assert "visible: sink && sink.enabled" in qml
-
-    def test_info_control_with_enable_when(self, settings_dir: Path):
-        page = PageDef(
-            groups=[
-                GroupDef(
-                    controls=[
-                        ControlDef(
-                            setting="",
-                            control="info",
-                            label="Info",
-                            value="someValue",
-                            enableWhen="someCondition",
-                        )
-                    ]
-                ),
-            ]
-        )
-        qml = generate_page_qml(page, settings_dir)
-        assert "LabelledLabel {" in qml
-        assert "enabled: someCondition" in qml
-
-    def test_bindings_emitted(self, settings_dir: Path):
-        page = PageDef(
-            bindings={"_mgr": "QGroundControl.settingsManager"},
-            groups=[GroupDef(controls=[ControlDef(setting="appSettings.enableFeature")])],
-        )
-        qml = generate_page_qml(page, settings_dir)
-        assert "property var _mgr: QGroundControl.settingsManager" in qml
-
-    def test_string_field_width_added(self, settings_dir: Path):
-        page = PageDef(
-            groups=[
-                GroupDef(controls=[ControlDef(setting="appSettings.savePath")]),
-            ]
-        )
-        qml = generate_page_qml(page, settings_dir)
-        assert "_stringFieldWidth" in qml
-
-    def test_string_field_width_declared_for_enum_textfield(self, tmp_path: Path):
-        fact = {"name": "s", "type": "string", "enumStrings": "A,B", "enumValues": "a,b"}
-        stock_dir = _make_settings_dir(tmp_path, {"App": [fact]})
-        page = PageDef(
-            groups=[GroupDef(controls=[ControlDef(setting="appSettings.s", control="textfield")])]
-        )
-        qml = generate_page_qml(page, stock_dir)
-        assert "textFieldPreferredWidth: _stringFieldWidth" in qml
-        assert "property real _stringFieldWidth" in qml
-
-    def test_layout_fill_width(self, settings_dir: Path):
-        page = PageDef(
-            groups=[
-                GroupDef(
-                    heading="G",
-                    controls=[
-                        ControlDef(setting="appSettings.enableFeature"),
-                        ControlDef(setting="appSettings.maxAlt"),
-                    ],
-                ),
-            ]
-        )
-        qml = generate_page_qml(page, settings_dir)
-        assert qml.count("Layout.fillWidth: true") >= 3  # group + 2 controls
-
-    def test_section_filter_visibility(self, settings_dir: Path):
-        page = PageDef(
-            groups=[
-                GroupDef(heading="A", controls=[ControlDef(setting="appSettings.enableFeature")]),
-                GroupDef(heading="B", controls=[ControlDef(setting="appSettings.maxAlt")]),
-            ]
-        )
-        qml = generate_page_qml(page, settings_dir)
-        assert "sectionFilter === 0" in qml
-        assert "sectionFilter === 1" in qml
-
-    def test_missing_placeholder_escaped(self, settings_dir: Path):
-        page = PageDef(groups=[GroupDef(heading="G", missing=['Say "hi" to C:\\temp'])])
-        qml = generate_page_qml(page, settings_dir)
-        assert 'text: qsTr("TODO: Say \\"hi\\" to C:\\\\temp")' in qml
-
-    def test_info_button_text_escaped(self, settings_dir: Path):
-        page = PageDef(
-            groups=[
-                GroupDef(
-                    heading="G",
-                    controls=[
-                        ControlDef(
-                            control="info",
-                            value="1",
-                            button=ButtonDef(text='Run "now"', onClicked="run()"),
-                        )
                     ],
                 )
+            ),
+            lambda page: [
+                (item.showWhen, item.enableWhen)
+                for item in (page.groups[0], page.groups[0].controls[0])
+            ],
+            [("someCondition", "anotherCondition"), ("ctrl_cond", "ctrl_en")],
+            id="showWhen-enableWhen",
+        ),
+        # JSON booleans/numbers must become QML literals, not Python reprs (True/False)
+        pytest.param(
+            _one_control_page(
+                setting="appSettings.x",
+                control="browse",
+                properties={"selectFolder": False, "maxCount": 42},
+            ),
+            lambda page: page.groups[0].controls[0].properties,
+            {"selectFolder": "false", "maxCount": "42"},
+            id="primitive-properties-coerced",
+        ),
+        # headingDescription is a QML expression field, emitted raw: quotes allowed
+        pytest.param(
+            _groups_page(_group(headingDescription='qsTr("Has \\"quotes\\"")')),
+            lambda page: page.groups[0].headingDescription,
+            'qsTr("Has \\"quotes\\"")',
+            id="heading-description-expression",
+        ),
+        pytest.param(
+            _groups_page(
+                _group(
+                    heading="Fly View (What's Shown)",
+                    controls=[{"setting": "appSettings.x", "label": "UI Scale (%)"}],
+                )
+            ),
+            lambda page: page.groups[0].heading,
+            "Fly View (What's Shown)",
+            id="safe-strings",
+        ),
+        pytest.param({"version": 1, "groups": []}, lambda page: page.groups, [], id="no-groups"),
+    ],
+)
+def test_load_page_def_reads(tmp_path: Path, data: dict, read, expected):
+    assert read(load_page_def(_make_page_json(tmp_path, data))) == expected
+
+
+def test_non_object_error_repr_truncated():
+    # A huge offending value must not balloon the error message
+    with pytest.raises(ValueError) as excinfo:
+        reject_unknown_keys(["x" * 50] * 100, frozenset(), "control", "Test.json")
+    assert len(str(excinfo.value)) < 400
+    assert str(excinfo.value).count("...") >= 1
+
+
+@pytest.mark.parametrize("bad_value", [["safe"], 123, None, {"a": 1}])
+def test_qml_safe_string_rejects_non_strings(bad_value: object):
+    with pytest.raises(ValueError, match="must be a string"):
+        require_qml_safe_string(bad_value, "test field", "test.json")
+
+
+@pytest.mark.parametrize(
+    ("setting", "settings_group", "fact_name"),
+    [
+        ("appSettings.myFact", "appSettings", "myFact"),
+        ("appSettings.nested.fact", "appSettings", "nested.fact"),
+    ],
+)
+def test_control_def_splits_setting(setting: str, settings_group: str, fact_name: str):
+    control = ControlDef(setting=setting)
+    assert (control.settings_group, control.fact_name) == (settings_group, fact_name)
+
+
+@pytest.mark.parametrize(
+    ("group", "display_name"),
+    [
+        (GroupDef(heading="My Heading"), "My Heading"),
+        (GroupDef(heading="Ignored", sectionName="Override"), "Override"),
+    ],
+    ids=["heading", "sectionName"],
+)
+def test_group_def_display_name(group: GroupDef, display_name: str):
+    assert group.display_name == display_name
+
+
+# Settings the emission tests reference, one per generated control type.
+_BOOL = "appSettings.enableFeature"
+_NUMBER = "appSettings.maxAlt"
+_ENUM = "appSettings.colorScheme"
+_STRING = "appSettings.savePath"
+
+
+def _with(*controls: ControlDef, **group) -> list[GroupDef]:
+    """One group holding *controls*."""
+    return [GroupDef(controls=list(controls), **group)]
+
+
+def _emits(case: str, groups: list[GroupDef], *present: str, absent: tuple[str, ...] = ()):
+    return pytest.param(groups, present, absent, id=case)
+
+
+@pytest.fixture
+def settings_dir(tmp_path: Path) -> Path:
+    facts = [
+        ("enableFeature", "bool", "Enable", "Enable Feature", {}),
+        ("maxAlt", "double", "Max alt", "Maximum Altitude", {}),
+        (
+            "colorScheme",
+            "uint32",
+            "Color",
+            "Color Scheme",
+            {"enumStrings": "Light,Dark", "enumValues": "0,1"},
+        ),
+        ("savePath", "string", "Save path", "Save Path", {}),
+    ]
+    return _make_settings_dir(
+        tmp_path,
+        {
+            "App": [
+                {"name": name, "type": kind, "shortDesc": short, "label": label, **extra}
+                for name, kind, short, label, extra in facts
             ]
+        },
+    )
+
+
+@pytest.mark.parametrize(
+    ("groups", "present", "absent"),
+    [
+        _emits(
+            "imports-and-root",
+            _with(ControlDef(setting=_BOOL), heading="G"),
+            "import QtQuick",
+            "import QGroundControl.FactControls",
+            "import QGroundControl.Controls",
+            "SettingsPage {",
+        ),
+        _emits(
+            "bool-checkbox",
+            _with(ControlDef(setting=_BOOL)),
+            "FactCheckBoxSlider {",
+            f"QGroundControl.settingsManager.{_BOOL}",
+            'objectName: "settingsCheckBox_enableFeature"',
+        ),
+        _emits(
+            "enum-combobox",
+            _with(ControlDef(setting=_ENUM)),
+            "LabelledFactComboBox {",
+            "indexModel: false",
+        ),
+        _emits("number-textfield", _with(ControlDef(setting=_NUMBER)), "LabelledFactTextField {"),
+        _emits(
+            "string-textfield",
+            _with(ControlDef(setting=_STRING)),
+            'objectName: "settingsTextField_savePath"',
+            "_stringFieldWidth",
+            absent=("externalError",),
+        ),
+        _emits(
+            "explicit-combobox",
+            _with(ControlDef(setting=_NUMBER, control="combobox")),
+            "LabelledFactComboBox {",
+        ),
+        _emits(
+            "slider",
+            _with(ControlDef(setting=_NUMBER, control="slider")),
+            "FactTextFieldSlider {",
+        ),
+        _emits(
+            "scaler",
+            _with(ControlDef(setting=_NUMBER, control="scaler")),
+            "LabelledFactIncrementer {",
+        ),
+        _emits(
+            "browse",
+            _with(ControlDef(setting=_STRING, control="browse")),
+            "LabelledFactBrowse {",
+        ),
+        _emits(
+            "browse-properties",
+            _with(
+                ControlDef(
+                    setting=_STRING,
+                    control="browse",
+                    properties={
+                        "selectFolder": "false",
+                        "nameFilters": '[ qsTr("OSM (*.osm)") ]',
+                    },
+                )
+            ),
+            "selectFolder: false",
+            'nameFilters: [ qsTr("OSM (*.osm)") ]',
+        ),
+        _emits(
+            "explicit-label",
+            _with(ControlDef(setting=_NUMBER, label="Custom Label")),
+            'qsTr("Custom Label")',
+        ),
+        _emits(
+            "heading",
+            _with(ControlDef(setting=_BOOL), heading="My Section"),
+            'heading: qsTr("My Section")',
+        ),
+        _emits("no-heading", _with(ControlDef(setting=_BOOL)), absent=("heading:",)),
+        _emits(
+            "group-object-name",
+            _with(ControlDef(setting=_STRING), heading="EU Vehicle Info"),
+            'objectName: "settingsGroup_EUVehicleInfo"',
+        ),
+        # Quotes, backslashes and other non-identifier characters in a heading must not
+        # be able to break out of (or corrupt) the generated QML string literal
+        _emits(
+            "group-object-name-sanitized",
+            _with(ControlDef(setting=_STRING), heading='Say "Hi\\" & <Bye>!'),
+            'objectName: "settingsGroup_SayHiBye"',
+        ),
+        # A ColumnLayout wrapper, so the component's own visible: binding is not overridden
+        _emits(
+            "component-group",
+            [GroupDef(component="MyCustomWidget")],
+            "MyCustomWidget {",
+            "Layout.fillWidth: true",
+            "ColumnLayout {",
+            "spacing: 0",
+        ),
+        _emits(
+            "component-group-properties",
+            [GroupDef(component="MyCustomWidget", properties={"editable": "false"})],
+            "MyCustomWidget {",
+            "editable: false",
+        ),
+        _emits(
+            "component-group-showWhen",
+            [GroupDef(component="MyCustomWidget", showWhen="someFlag")],
+            "ColumnLayout {",
+            "(someFlag)",
+            "MyCustomWidget {",
+        ),
+        _emits(
+            "component-control-showWhen",
+            _with(
+                ControlDef(control="component", component="MyWidget", showWhen="featureEnabled"),
+                heading="G",
+            ),
+            "MyWidget {",
+            "visible: featureEnabled",
+        ),
+        _emits(
+            "component-control-enableWhen",
+            _with(
+                ControlDef(control="component", component="MyWidget", enableWhen="isReady"),
+                heading="G",
+            ),
+            "MyWidget {",
+            "enabled: isReady",
+        ),
+        _emits(
+            "group-showWhen",
+            _with(ControlDef(setting=_BOOL), heading="G", showWhen="someFlag"),
+            "(someFlag)",
+        ),
+        _emits(
+            "group-enableWhen",
+            _with(ControlDef(setting=_BOOL), heading="G", enableWhen="otherFlag"),
+            "enabled: otherFlag",
+        ),
+        _emits(
+            "control-showWhen",
+            _with(ControlDef(setting=_BOOL, showWhen="x === 1")),
+            "(x === 1)",
+            f"{_BOOL}.userVisible",
+        ),
+        _emits(
+            "control-enableWhen",
+            _with(ControlDef(setting=_BOOL, enableWhen="enabled_expr")),
+            "enabled: enabled_expr",
+        ),
+        _emits(
+            "info",
+            _with(
+                ControlDef(
+                    control="info",
+                    label="Log files are saved to",
+                    value="logSavePath",
+                    showWhen="diskLoggingEnabledValue",
+                )
+            ),
+            "LabelledLabel {",
+            'label: qsTr("Log files are saved to")',
+            "labelText: logSavePath",
+            "visible: diskLoggingEnabledValue",
+        ),
+        _emits(
+            "info-button",
+            _with(
+                ControlDef(
+                    control="info",
+                    label="Bytes sent",
+                    value="sink.bytesSentDisplay",
+                    showWhen="sink && sink.enabled",
+                    button=ButtonDef(text="Reset", onClicked="sink.resetBytesSent()"),
+                )
+            ),
+            "RowLayout {",
+            "LabelledLabel {",
+            'label: qsTr("Bytes sent")',
+            "labelText: sink.bytesSentDisplay",
+            "QGCButton {",
+            'text: qsTr("Reset")',
+            "onClicked: sink.resetBytesSent()",
+            "visible: sink && sink.enabled",
+        ),
+        _emits(
+            "info-enableWhen",
+            _with(
+                ControlDef(
+                    control="info", label="Info", value="someValue", enableWhen="someCondition"
+                )
+            ),
+            "LabelledLabel {",
+            "enabled: someCondition",
+        ),
+        _emits(
+            "section-filter",
+            [
+                GroupDef(heading="A", controls=[ControlDef(setting=_BOOL)]),
+                GroupDef(heading="B", controls=[ControlDef(setting=_NUMBER)]),
+            ],
+            "sectionFilter === 0",
+            "sectionFilter === 1",
+        ),
+        _emits(
+            "missing-placeholder-escaped",
+            [GroupDef(heading="G", missing=['Say "hi" to C:\\temp'])],
+            'text: qsTr("TODO: Say \\"hi\\" to C:\\\\temp")',
+        ),
+    ],
+)
+def test_page_qml(
+    settings_dir: Path,
+    groups: list[GroupDef],
+    present: tuple[str, ...],
+    absent: tuple[str, ...],
+):
+    qml = generate_page_qml(PageDef(groups=groups), settings_dir)
+    assert qml.rstrip().endswith("}")
+    assert [text for text in present if text not in qml] == []
+    assert [text for text in absent if text in qml] == []
+
+
+@pytest.mark.parametrize(
+    ("page_name", "expected"),
+    [
+        ("Fly View", 'objectName: "settingsPage_FlyView"'),
+        ('Fly "View"', 'objectName: "settingsPage_FlyView"'),
+        ("", None),
+    ],
+    ids=["spaces", "quotes", "empty"],
+)
+def test_page_object_name(settings_dir: Path, page_name: str, expected: str | None):
+    page = PageDef(groups=_with(ControlDef(setting=_BOOL), heading="G"))
+    qml = generate_page_qml(page, settings_dir, page_name=page_name)
+    if expected is None:
+        assert 'objectName: "settingsPage_' not in qml
+    else:
+        assert expected in qml
+
+
+@pytest.mark.parametrize(
+    ("headings", "page_name", "match"),
+    [
+        # The sanitizer is lossy: distinct headings can collapse to the same objectName,
+        # which would make UI test lookups silently match the wrong group.
+        (("EU Vehicle Info", "EU-Vehicle Info"), "", "settingsGroup_EUVehicleInfo"),
+        # No identifier characters would silently drop the objectName
+        (("G",), "中文!", "sanitizes to an empty objectName"),
+        (("***",), "", r"\*\*\*"),
+    ],
+    ids=["duplicate-group", "empty-page-name", "empty-heading"],
+)
+def test_bad_object_name_rejected(
+    settings_dir: Path, headings: tuple[str, ...], page_name: str, match: str
+):
+    groups = [
+        GroupDef(heading=heading, controls=[ControlDef(setting=setting)])
+        for heading, setting in zip(headings, (_STRING, _BOOL), strict=False)
+    ]
+    with pytest.raises(ValueError, match=match):
+        generate_page_qml(PageDef(groups=groups), settings_dir, page_name=page_name)
+
+
+def test_component_control_is_not_wrapped(settings_dir: Path):
+    page = PageDef(
+        groups=_with(
+            ControlDef(setting=_BOOL),
+            ControlDef(control="component", component="MyInlineWidget"),
+            heading="G",
         )
-        qml = generate_page_qml(page, settings_dir, json_context="Test.SettingsUI.json")
-        assert 'text: qsTranslate("Test.SettingsUI.json", "Run \\"now\\"")' in qml
+    )
+    lines = [line.strip() for line in generate_page_qml(page, settings_dir).splitlines()]
+    idx = lines.index("MyInlineWidget {")
+    assert "Layout.fillWidth: true" in lines
+    # It is inside the group box already, unlike a component group
+    assert "ColumnLayout {" not in lines[idx - 1]
 
 
-class TestGeneratePagesModelQml:
-    @pytest.fixture
-    def pages_setup(self, tmp_path: Path) -> Path:
-        """Create a SettingsPages.json and minimal page definitions."""
-        pages_dir = tmp_path / "pages"
-        pages_dir.mkdir()
+def test_component_control_properties(tmp_path: Path, settings_dir: Path):
+    data = _one_control_page(
+        control="component",
+        component="MyWidget",
+        showWhen="featureEnabled",
+        properties={"editable": False, "heading": '""'},
+    )
+    qml = generate_page_qml(load_page_def(_make_page_json(tmp_path, data)), settings_dir)
+    assert "visible: featureEnabled" in qml
+    assert "editable: false" in qml
+    assert 'heading: ""' in qml
 
-        # Page definition
-        page_def = {
-            "version": 1,
-            "imports": ["Test.Settings"],
-            "bindings": {
-                "pageVisible": "advancedMode && !unusedBinding",
-                "advancedMode": "QGroundControl.corePlugin.showAdvancedUI",
-                "unusedBinding": "QGroundControl.settingsManager.appSettings.y.userVisible",
+
+def test_properties_end_to_end_json_to_qml(tmp_path: Path, settings_dir: Path):
+    # Guards the seam between the loader's coercion and the emitter
+    data = _one_control_page(
+        setting=_STRING,
+        control="browse",
+        properties={"selectFolder": False, "nameFilters": '[ qsTr("OSM (*.osm)") ]'},
+    )
+    qml = generate_page_qml(load_page_def(_make_page_json(tmp_path, data)), settings_dir)
+    assert "LabelledFactBrowse {" in qml
+    assert "selectFolder: false" in qml
+    assert 'nameFilters: [ qsTr("OSM (*.osm)") ]' in qml
+
+
+def test_info_control_without_show_when(settings_dir: Path):
+    page = PageDef(groups=_with(ControlDef(control="info", label="Some info", value="someBinding")))
+    qml = generate_page_qml(page, settings_dir)
+    assert "visible:" not in qml.split("LabelledLabel {")[1].split("}")[0]
+
+
+def test_bindings_emitted(settings_dir: Path):
+    page = PageDef(
+        bindings={"_mgr": "QGroundControl.settingsManager"},
+        groups=_with(ControlDef(setting=_BOOL)),
+    )
+    qml = generate_page_qml(page, settings_dir)
+    assert "property var _mgr: QGroundControl.settingsManager" in qml
+
+
+def test_string_field_width_declared_for_enum_textfield(tmp_path: Path):
+    fact = {"name": "s", "type": "string", "enumStrings": "A,B", "enumValues": "a,b"}
+    stock_dir = _make_settings_dir(tmp_path, {"App": [fact]})
+    page = PageDef(groups=_with(ControlDef(setting="appSettings.s", control="textfield")))
+    qml = generate_page_qml(page, stock_dir)
+    assert "textFieldPreferredWidth: _stringFieldWidth" in qml
+    assert "property real _stringFieldWidth" in qml
+
+
+def test_layout_fill_width(settings_dir: Path):
+    page = PageDef(
+        groups=_with(ControlDef(setting=_BOOL), ControlDef(setting=_NUMBER), heading="G")
+    )
+    qml = generate_page_qml(page, settings_dir)
+    assert qml.count("Layout.fillWidth: true") >= 3  # group + 2 controls
+
+
+def test_info_button_text_escaped(settings_dir: Path):
+    button = ButtonDef(text='Run "now"', onClicked="run()")
+    page = PageDef(groups=_with(ControlDef(control="info", value="1", button=button), heading="G"))
+    qml = generate_page_qml(page, settings_dir, json_context="Test.SettingsUI.json")
+    assert 'text: qsTranslate("Test.SettingsUI.json", "Run \\"now\\"")' in qml
+
+
+@pytest.fixture
+def pages_setup(tmp_path: Path) -> Path:
+    """Create a SettingsPages.json and minimal page definitions."""
+    pages_dir = tmp_path / "pages"
+    pages_dir.mkdir()
+
+    # Page definition
+    page_def = {
+        "version": 1,
+        "imports": ["Test.Settings"],
+        "bindings": {
+            "pageVisible": "advancedMode && !unusedBinding",
+            "advancedMode": "QGroundControl.corePlugin.showAdvancedUI",
+            "unusedBinding": "QGroundControl.settingsManager.appSettings.y.userVisible",
+        },
+        "groups": [
+            {
+                "heading": "Section A",
+                "showWhen": "pageVisible",
+                "controls": [{"setting": "appSettings.x"}],
             },
-            "groups": [
-                {
-                    "heading": "Section A",
-                    "showWhen": "pageVisible",
-                    "controls": [{"setting": "appSettings.x"}],
-                },
-                {"heading": "Section B", "controls": [{"setting": "appSettings.y"}]},
-                {
-                    "component": "TestComponent",
-                    "sectionName": "Section C",
-                    "showWhen": "advancedMode",
-                },
-            ],
-        }
-        (pages_dir / "Test.SettingsUI.json").write_text(json.dumps(page_def), encoding="utf-8")
+            {"heading": "Section B", "controls": [{"setting": "appSettings.y"}]},
+            {
+                "component": "TestComponent",
+                "sectionName": "Section C",
+                "showWhen": "advancedMode",
+            },
+        ],
+    }
+    (pages_dir / "Test.SettingsUI.json").write_text(json.dumps(page_def), encoding="utf-8")
 
-        # Settings metadata
-        settings_dir = pages_dir.parent.parent.parent / "Settings"
-        settings_dir.mkdir(parents=True, exist_ok=True)
-        meta = {
-            "version": 1,
-            "fileType": "FactMetaData",
-            "QGC.MetaData.Facts": [
-                {"name": "x", "type": "bool", "shortDesc": "X", "label": "X"},
-                {"name": "y", "type": "bool", "shortDesc": "Y", "label": "Y"},
-            ],
-        }
-        (settings_dir / "App.SettingsGroup.json").write_text(json.dumps(meta), encoding="utf-8")
+    # Settings metadata
+    settings_dir = pages_dir.parent.parent.parent / "Settings"
+    settings_dir.mkdir(parents=True, exist_ok=True)
+    meta = {
+        "version": 1,
+        "fileType": "FactMetaData",
+        "QGC.MetaData.Facts": [
+            {"name": "x", "type": "bool", "shortDesc": "X", "label": "X"},
+            {"name": "y", "type": "bool", "shortDesc": "Y", "label": "Y"},
+        ],
+    }
+    (settings_dir / "App.SettingsGroup.json").write_text(json.dumps(meta), encoding="utf-8")
 
-        # Pages JSON
-        pages_json = {
-            "version": 1,
-            "pages": [
-                {
-                    "name": "Test Page",
-                    "qml": "TestPage.qml",
-                    "icon": "qrc:/test.svg",
-                    "pageDefinition": "Test.SettingsUI.json",
-                },
-                {"divider": True},
-            ],
-        }
-        pages_path = pages_dir / "SettingsPages.json"
-        pages_path.write_text(json.dumps(pages_json), encoding="utf-8")
-        return pages_path
+    # Pages JSON
+    pages_json = {
+        "version": 1,
+        "pages": [
+            {
+                "name": "Test Page",
+                "qml": "TestPage.qml",
+                "icon": "qrc:/test.svg",
+                "pageDefinition": "Test.SettingsUI.json",
+            },
+            {"divider": True},
+        ],
+    }
+    pages_path = pages_dir / "SettingsPages.json"
+    pages_path.write_text(json.dumps(pages_json), encoding="utf-8")
+    return pages_path
 
-    def test_generates_list_model(self, pages_setup: Path):
-        qml = generate_pages_model_qml(pages_setup)
-        assert "ListModel {" in qml
-        assert qml.rstrip().endswith("}")
 
-    def test_page_entry(self, pages_setup: Path):
-        qml = generate_pages_model_qml(pages_setup)
-        assert 'name: qsTranslate("SettingsPages.json", "Test Page")' in qml
-        assert 'nameKey: "Test Page"' in qml
-        assert "qrc:/qml/QGroundControl/AppSettings/TestPage.qml" in qml
-        assert "qrc:/test.svg" in qml
+_PAGE = {"name": "P", "qml": "P.qml", "icon": "qrc:/p.svg"}
 
-    def test_divider_entry(self, pages_setup: Path):
-        qml = generate_pages_model_qml(pages_setup)
-        assert '"Divider"' in qml
 
-    def test_sections_extracted(self, pages_setup: Path):
-        qml = generate_pages_model_qml(pages_setup)
-        assert 'name: qsTranslate("Test.SettingsUI.json", "Section A")' in qml
-        assert 'name: qsTranslate("Test.SettingsUI.json", "Section B")' in qml
+def _write_pages(tmp_path: Path, **root) -> Path:
+    path = tmp_path / "SettingsPages.json"
+    path.write_text(json.dumps({"version": 1, **root}), encoding="utf-8")
+    return path
 
-    def test_section_visibility_generated(self, pages_setup: Path):
-        qml = generate_pages_model_qml(pages_setup)
-        assert "sections: function()" in qml
-        assert "property QtObject _page0SectionState: QtObject" in qml
-        assert "property var advancedMode: QGroundControl.corePlugin.showAdvancedUI" in qml
-        assert "property bool pageVisible: advancedMode && !unusedBinding" in qml
-        assert (
-            "property var unusedBinding: QGroundControl.settingsManager.appSettings.y.userVisible"
-            in qml
-        )
-        assert "visible: _page0SectionState._sectionVisibility[0]" in qml
-        assert "(pageVisible) && (QGroundControl.settingsManager.appSettings.x.userVisible)" in qml
-        assert "(QGroundControl.settingsManager.appSettings.y.userVisible)" in qml
-        assert "visible: _page0SectionState._sectionVisibility[2]" in qml
 
-    def test_search_terms_present(self, pages_setup: Path):
-        qml = generate_pages_model_qml(pages_setup)
-        assert 'searchTerms: ["test page section a"' in qml
-        assert 'qsTranslate("Test.SettingsUI.json", "Section A")' in qml
-
-    def test_page_imports_propagated(self, pages_setup: Path):
-        qml = generate_pages_model_qml(pages_setup)
-        assert "import Test.Settings" in qml
-
-    def test_page_visible_default(self, pages_setup: Path):
-        qml = generate_pages_model_qml(pages_setup)
-        assert "return true" in qml
-
-    def test_page_visible_expression(self, tmp_path: Path):
-        pages_dir = tmp_path / "pages2"
-        pages_dir.mkdir()
-        pages_json = {
-            "version": 1,
-            "pages": [
-                {
-                    "name": "Cond",
-                    "qml": "Cond.qml",
-                    "icon": "qrc:/c.svg",
-                    "visible": "QGroundControl.someFlag",
-                },
-            ],
-        }
-        pages_path = pages_dir / "SettingsPages.json"
-        pages_path.write_text(json.dumps(pages_json), encoding="utf-8")
-        qml = generate_pages_model_qml(pages_path)
-        assert "QGroundControl.someFlag" in qml
-
-    def test_unknown_root_key_rejected(self, tmp_path: Path):
-        pages_path = tmp_path / "SettingsPages.json"
-        pages_path.write_text(
-            json.dumps(
-                {
-                    "version": 1,
-                    "bogusRootKey": True,
-                    "pages": [{"name": "P", "qml": "P.qml", "icon": "qrc:/p.svg"}],
-                }
+@pytest.mark.parametrize(
+    "expected",
+    [
+        pytest.param(("ListModel {",), id="list-model"),
+        pytest.param(
+            (
+                'name: qsTranslate("SettingsPages.json", "Test Page")',
+                'nameKey: "Test Page"',
+                "qrc:/qml/QGroundControl/AppSettings/TestPage.qml",
+                "qrc:/test.svg",
             ),
-            encoding="utf-8",
-        )
-        with pytest.raises(ValueError, match="bogusRootKey"):
-            generate_pages_model_qml(pages_path)
-
-    def test_unknown_page_entry_key_rejected(self, tmp_path: Path):
-        pages_path = tmp_path / "SettingsPages.json"
-        pages_path.write_text(
-            json.dumps(
-                {
-                    "version": 1,
-                    "pages": [
-                        {"name": "P", "qml": "P.qml", "icon": "qrc:/p.svg", "vissible": "typo"}
-                    ],
-                }
+            id="page-entry",
+        ),
+        pytest.param(('"Divider"',), id="divider"),
+        pytest.param(
+            (
+                'name: qsTranslate("Test.SettingsUI.json", "Section A")',
+                'name: qsTranslate("Test.SettingsUI.json", "Section B")',
             ),
-            encoding="utf-8",
-        )
-        with pytest.raises(ValueError, match="vissible"):
-            generate_pages_model_qml(pages_path)
-
-    def test_comment_keys_accepted(self, tmp_path: Path):
-        pages_path = tmp_path / "SettingsPages.json"
-        pages_path.write_text(
-            json.dumps(
-                {
-                    "version": 1,
-                    "comment": "root note",
-                    "pages": [
-                        {"name": "P", "qml": "P.qml", "icon": "qrc:/p.svg", "comment": "entry note"}
-                    ],
-                }
+            id="sections",
+        ),
+        pytest.param(
+            (
+                "sections: function()",
+                "property QtObject _page0SectionState: QtObject",
+                "property var advancedMode: QGroundControl.corePlugin.showAdvancedUI",
+                "property bool pageVisible: advancedMode && !unusedBinding",
+                "property var unusedBinding: QGroundControl.settingsManager.appSettings.y.userVisible",
+                "visible: _page0SectionState._sectionVisibility[0]",
+                "(pageVisible) && (QGroundControl.settingsManager.appSettings.x.userVisible)",
+                "(QGroundControl.settingsManager.appSettings.y.userVisible)",
+                "visible: _page0SectionState._sectionVisibility[2]",
             ),
-            encoding="utf-8",
-        )
-        qml = generate_pages_model_qml(pages_path)
-        assert 'nameKey: "P"' in qml
+            id="section-visibility",
+        ),
+        pytest.param(
+            (
+                'searchTerms: ["test page section a"',
+                'qsTranslate("Test.SettingsUI.json", "Section A")',
+            ),
+            id="search-terms",
+        ),
+        pytest.param(("import Test.Settings",), id="page-imports"),
+        pytest.param(("return true",), id="page-visible-default"),
+    ],
+)
+def test_pages_model_qml(pages_setup: Path, expected: tuple[str, ...]):
+    qml = generate_pages_model_qml(pages_setup)
+    assert qml.rstrip().endswith("}")
+    assert [text for text in expected if text not in qml] == []
 
-    def test_non_array_pages_rejected(self, tmp_path: Path):
-        # pages: "oops" must not be iterated per-character
-        pages_path = tmp_path / "SettingsPages.json"
-        pages_path.write_text(json.dumps({"version": 1, "pages": "oops"}), encoding="utf-8")
-        with pytest.raises(ValueError, match="must be a JSON array"):
-            generate_pages_model_qml(pages_path)
+
+@pytest.mark.parametrize(
+    ("root", "expected"),
+    [
+        pytest.param(
+            {"pages": [{**_PAGE, "visible": "QGroundControl.someFlag"}]},
+            "QGroundControl.someFlag",
+            id="page-visible-expression",
+        ),
+        pytest.param(
+            {"comment": "root note", "pages": [{**_PAGE, "comment": "entry note"}]},
+            'nameKey: "P"',
+            id="comment-keys",
+        ),
+    ],
+)
+def test_pages_model_accepts(tmp_path: Path, root: dict, expected: str):
+    assert expected in generate_pages_model_qml(_write_pages(tmp_path, **root))
 
 
-class TestQmlUnsafeStringRejection:
-    """Strings embedded in generated QML literals must not contain quote/backslash/newline."""
-
-    @pytest.mark.parametrize("bad_value", [["safe"], 123, None, {"a": 1}])
-    def test_non_string_rejected(self, bad_value: object):
-        with pytest.raises(ValueError, match="must be a string"):
-            require_qml_safe_string(bad_value, "test field", "test.json")
-
-    def test_unsafe_section_name_rejected(self, tmp_path: Path):
-        data = {
-            "version": 1,
-            "groups": [
-                {
-                    "heading": "G",
-                    "sectionName": 'Bad "Section"',
-                    "controls": [{"setting": "appSettings.x"}],
-                }
-            ],
-        }
-        with pytest.raises(ValueError, match="group sectionName"):
-            load_page_def(_make_page_json(tmp_path, data))
-
-    def test_unsafe_group_keyword_rejected(self, tmp_path: Path):
-        data = {
-            "version": 1,
-            "groups": [
-                {
-                    "heading": "G",
-                    "keywords": ["map\\layers"],
-                    "controls": [{"setting": "appSettings.x"}],
-                }
-            ],
-        }
-        with pytest.raises(ValueError, match="group keyword"):
-            load_page_def(_make_page_json(tmp_path, data))
-
-    @pytest.mark.parametrize("bad_char", ['"', "\\", "\n"])
-    def test_unsafe_group_heading_rejected(self, tmp_path: Path, bad_char: str):
-        data = {
-            "version": 1,
-            "groups": [
-                {"heading": f"Bad{bad_char}Heading", "controls": [{"setting": "appSettings.x"}]}
-            ],
-        }
-        with pytest.raises(ValueError, match="group heading"):
-            load_page_def(_make_page_json(tmp_path, data))
-
-    def test_heading_description_expression_accepted(self, tmp_path: Path):
-        # headingDescription is a QML expression field, emitted raw — quotes allowed
-        data = {
-            "version": 1,
-            "groups": [
-                {
-                    "heading": "G",
-                    "headingDescription": 'qsTr("Has \\"quotes\\"")',
-                    "controls": [{"setting": "appSettings.x"}],
-                }
-            ],
-        }
-        page = load_page_def(_make_page_json(tmp_path, data))
-        assert page.groups[0].headingDescription
-
-    def test_unsafe_control_label_rejected(self, tmp_path: Path):
-        data = {
-            "version": 1,
-            "groups": [
-                {"heading": "G", "controls": [{"setting": "appSettings.x", "label": 'A "label"'}]}
-            ],
-        }
-        with pytest.raises(ValueError, match="control label"):
-            load_page_def(_make_page_json(tmp_path, data))
-
-    def test_unsafe_placeholder_rejected(self, tmp_path: Path):
-        data = {
-            "version": 1,
-            "groups": [
-                {
-                    "heading": "G",
-                    "controls": [{"setting": "appSettings.x", "placeholder": "a\\b"}],
-                }
-            ],
-        }
-        with pytest.raises(ValueError, match="placeholder"):
-            load_page_def(_make_page_json(tmp_path, data))
-
-    @pytest.mark.parametrize("field", ["name", "url", "icon"])
-    def test_unsafe_pages_model_entry_rejected(self, tmp_path: Path, field: str):
-        entry = {"name": "Page", "qml": "P.qml", "icon": "qrc:/i.svg"}
-        entry[field] = f'bad"{field}'
-        pages_json = {"version": 1, "pages": [entry]}
-        p = tmp_path / "SettingsPages.json"
-        p.write_text(json.dumps(pages_json), encoding="utf-8")
-        with pytest.raises(ValueError, match=f"page {field}"):
-            generate_pages_model_qml(p)
-
-    def test_safe_strings_accepted(self, tmp_path: Path):
-        data = {
-            "version": 1,
-            "groups": [
-                {
-                    "heading": "Fly View (What's Shown)",
-                    "controls": [{"setting": "appSettings.x", "label": "UI Scale (%)"}],
-                }
-            ],
-        }
-        page = load_page_def(_make_page_json(tmp_path, data))
-        assert page.groups[0].heading == "Fly View (What's Shown)"
+@pytest.mark.parametrize(
+    ("root", "match"),
+    [
+        pytest.param(
+            {"bogusRootKey": True, "pages": [_PAGE]}, "bogusRootKey", id="unknown-root-key"
+        ),
+        pytest.param(
+            {"pages": [{**_PAGE, "vissible": "typo"}]}, "vissible", id="unknown-entry-key"
+        ),
+        # "oops" must not be iterated per-character
+        pytest.param({"pages": "oops"}, "must be a JSON array", id="non-array-pages"),
+        *(
+            pytest.param(
+                {"pages": [{**_PAGE, field: f'bad"{field}'}]},
+                f"page {field}",
+                id=f"unsafe-{field}",
+            )
+            for field in ("name", "url", "icon")
+        ),
+    ],
+)
+def test_pages_model_rejects(tmp_path: Path, root: dict, match: str):
+    with pytest.raises(ValueError, match=match):
+        generate_pages_model_qml(_write_pages(tmp_path, **root))
 
 
 class TestRealPageDefinitions:
@@ -1514,7 +1051,7 @@ def test_cli_preserves_unchanged_output_timestamps(tmp_path: Path, monkeypatch) 
     )
     settings_dir = _make_settings_dir(
         tmp_path,
-        {"App": [{"name": "x", "type": "bool", "shortDesc": "X", "label": "X"}]},
+        {"App": [_bool_fact("x")]},
     )
     monkeypatch.setattr(settings_generator, "PAGES_DIR", pages_dir)
     monkeypatch.setattr(settings_generator, "SETTINGS_DIR", settings_dir)
@@ -1532,379 +1069,332 @@ def test_cli_preserves_unchanged_output_timestamps(tmp_path: Path, monkeypatch) 
     assert timestamps == {path.name: path.stat().st_mtime_ns for path in output_dir.glob("*.qml")}
 
 
-class TestCustomOverlay:
-    """Custom-build overlay merging into the stock pages model."""
+@pytest.fixture
+def stock_setup(tmp_path: Path) -> tuple[Path, Path]:
+    """Stock pages dir with Alpha/Beta pages plus an empty custom overlay dir."""
+    pages_dir = tmp_path / "pages"
+    pages_dir.mkdir()
+    page_def = {
+        "version": 1,
+        "groups": [{"heading": "Stock Section", "controls": [{"setting": "appSettings.x"}]}],
+    }
+    (pages_dir / "Alpha.SettingsUI.json").write_text(json.dumps(page_def), encoding="utf-8")
+    (pages_dir / "Beta.SettingsUI.json").write_text(json.dumps(page_def), encoding="utf-8")
+    pages_json = {
+        "version": 1,
+        "pages": [
+            {
+                "name": "Alpha",
+                "qml": "Alpha.qml",
+                "icon": "qrc:/alpha.svg",
+                "pageDefinition": "Alpha.SettingsUI.json",
+            },
+            {"divider": True},
+            {
+                "name": "Beta",
+                "qml": "Beta.qml",
+                "icon": "qrc:/beta.svg",
+                "pageDefinition": "Beta.SettingsUI.json",
+            },
+        ],
+    }
+    pages_path = pages_dir / "SettingsPages.json"
+    pages_path.write_text(json.dumps(pages_json), encoding="utf-8")
+    custom_dir = tmp_path / "custom_pages"
+    custom_dir.mkdir()
+    return pages_path, custom_dir
 
-    @pytest.fixture
-    def stock_setup(self, tmp_path: Path) -> tuple[Path, Path]:
-        """Stock pages dir with Alpha/Beta pages plus an empty custom overlay dir."""
-        pages_dir = tmp_path / "pages"
-        pages_dir.mkdir()
-        page_def = {
-            "version": 1,
-            "groups": [{"heading": "Stock Section", "controls": [{"setting": "appSettings.x"}]}],
-        }
-        (pages_dir / "Alpha.SettingsUI.json").write_text(json.dumps(page_def), encoding="utf-8")
-        (pages_dir / "Beta.SettingsUI.json").write_text(json.dumps(page_def), encoding="utf-8")
-        pages_json = {
-            "version": 1,
-            "pages": [
-                {
-                    "name": "Alpha",
-                    "qml": "Alpha.qml",
-                    "icon": "qrc:/alpha.svg",
-                    "pageDefinition": "Alpha.SettingsUI.json",
-                },
-                {"divider": True},
-                {
-                    "name": "Beta",
-                    "qml": "Beta.qml",
-                    "icon": "qrc:/beta.svg",
-                    "pageDefinition": "Beta.SettingsUI.json",
-                },
-            ],
-        }
-        pages_path = pages_dir / "SettingsPages.json"
-        pages_path.write_text(json.dumps(pages_json), encoding="utf-8")
-        custom_dir = tmp_path / "custom_pages"
-        custom_dir.mkdir()
-        return pages_path, custom_dir
 
-    def _write_overlay(self, custom_dir: Path, pages: list[dict]) -> None:
-        overlay = {"version": 1, "pages": pages}
-        (custom_dir / "SettingsPages.json").write_text(json.dumps(overlay), encoding="utf-8")
+def _write_overlay(custom_dir: Path, pages: list[dict]) -> None:
+    overlay = {"version": 1, "pages": pages}
+    (custom_dir / "SettingsPages.json").write_text(json.dumps(overlay), encoding="utf-8")
 
-    def _gamma_entry(self, custom_dir: Path, **extra) -> dict:
-        page_def = {
-            "version": 1,
-            "groups": [{"heading": "Custom Section", "controls": [{"setting": "appSettings.x"}]}],
-        }
-        (custom_dir / "Gamma.SettingsUI.json").write_text(json.dumps(page_def), encoding="utf-8")
-        return {
-            "name": "Gamma",
-            "qml": "Gamma.qml",
-            "icon": "qrc:/gamma.svg",
-            "pageDefinition": "Gamma.SettingsUI.json",
-            **extra,
-        }
 
-    def test_no_overlay_file_keeps_stock_pages(self, stock_setup: tuple[Path, Path]):
-        pages_path, custom_dir = stock_setup
-        qml = generate_pages_model_qml(pages_path, custom_pages_dir=custom_dir)
-        assert 'nameKey: "Alpha"' in qml
-        assert 'nameKey: "Beta"' in qml
+def _gamma_entry(custom_dir: Path, **extra) -> dict:
+    page_def = {
+        "version": 1,
+        "groups": [{"heading": "Custom Section", "controls": [{"setting": "appSettings.x"}]}],
+    }
+    (custom_dir / "Gamma.SettingsUI.json").write_text(json.dumps(page_def), encoding="utf-8")
+    return {
+        "name": "Gamma",
+        "qml": "Gamma.qml",
+        "icon": "qrc:/gamma.svg",
+        "pageDefinition": "Gamma.SettingsUI.json",
+        **extra,
+    }
 
-    def test_append_page(self, stock_setup: tuple[Path, Path]):
-        pages_path, custom_dir = stock_setup
-        self._write_overlay(custom_dir, [self._gamma_entry(custom_dir)])
-        qml = generate_pages_model_qml(pages_path, custom_pages_dir=custom_dir)
-        assert 'nameKey: "Gamma"' in qml
+
+_DELTA = {
+    "name": "Delta",
+    "qml": "Delta.qml",
+    "icon": "qrc:/delta.svg",
+    "pageDefinition": "Gamma.SettingsUI.json",
+    "insertAfter": "Alpha",
+}
+_ALPHA = {
+    "name": "Alpha",
+    "qml": "Alpha.qml",
+    "icon": "qrc:/alpha.svg",
+    "pageDefinition": "Alpha.SettingsUI.json",
+}
+
+
+# Each case builds its overlay entries from gamma(**extra), a new page with its definition.
+@pytest.mark.parametrize(
+    ("entries", "order", "absent"),
+    [
+        pytest.param(None, ("Alpha", "Beta"), (), id="no-overlay-file"),
+        pytest.param(lambda gamma: [gamma()], ("Alpha", "Beta", "Gamma"), (), id="append"),
+        pytest.param(
+            lambda gamma: [gamma(insertAfter="Alpha")],
+            ("Alpha", "Gamma", "Beta"),
+            (),
+            id="insert-after",
+        ),
+        pytest.param(
+            lambda gamma: [gamma(insertBefore="Alpha")],
+            ("Gamma", "Alpha", "Beta"),
+            (),
+            id="insert-before",
+        ),
+        pytest.param(
+            lambda gamma: [gamma(insertAfter="Alpha"), _DELTA],
+            ("Alpha", "Gamma", "Delta", "Beta"),
+            (),
+            id="same-anchor-keeps-order",
+        ),
+        pytest.param(lambda gamma: [{"remove": "Beta"}], ("Alpha",), ("Beta",), id="remove"),
+    ],
+)
+def test_overlay_page_order(
+    stock_setup: tuple[Path, Path], entries, order: tuple[str, ...], absent: tuple[str, ...]
+):
+    pages_path, custom_dir = stock_setup
+    if entries is not None:
+        _write_overlay(custom_dir, entries(functools.partial(_gamma_entry, custom_dir)))
+    qml = generate_pages_model_qml(pages_path, custom_pages_dir=custom_dir)
+    positions = [qml.index(f'nameKey: "{name}"') for name in order]
+    assert positions == sorted(positions)
+    assert all(f'nameKey: "{name}"' not in qml for name in absent)
+    if "Gamma" in order:
         assert 'qsTranslate("Gamma.SettingsUI.json", "Custom Section")' in qml
-        assert qml.index('nameKey: "Beta"') < qml.index('nameKey: "Gamma"')
 
-    def test_insert_after(self, stock_setup: tuple[Path, Path]):
-        pages_path, custom_dir = stock_setup
-        self._write_overlay(custom_dir, [self._gamma_entry(custom_dir, insertAfter="Alpha")])
-        qml = generate_pages_model_qml(pages_path, custom_pages_dir=custom_dir)
-        assert qml.index('nameKey: "Alpha"') < qml.index('nameKey: "Gamma"')
-        assert qml.index('nameKey: "Gamma"') < qml.index('nameKey: "Beta"')
 
-    def test_insert_before(self, stock_setup: tuple[Path, Path]):
-        pages_path, custom_dir = stock_setup
-        self._write_overlay(custom_dir, [self._gamma_entry(custom_dir, insertBefore="Alpha")])
-        qml = generate_pages_model_qml(pages_path, custom_pages_dir=custom_dir)
-        assert qml.index('nameKey: "Gamma"') < qml.index('nameKey: "Alpha"')
+@pytest.mark.parametrize(
+    ("entries", "match"),
+    [
+        pytest.param(lambda gamma: [gamma(qml=0)], "'qml'", id="non-string-qml"),
+        pytest.param(
+            lambda gamma: [gamma(pageDefinition=[])],
+            "'pageDefinition'",
+            id="non-string-pageDefinition",
+        ),
+        pytest.param(
+            lambda gamma: [gamma(qml="sub\\Gamma.qml")], "bare file name", id="backslash-qml"
+        ),
+        pytest.param(lambda gamma: [gamma(qml="./Gamma.qml")], "bare file name", id="qml-path"),
+        pytest.param(
+            lambda gamma: [{"remove": "Nonexistent"}], "Nonexistent", id="remove-unknown-page"
+        ),
+        pytest.param(
+            lambda gamma: [gamma(insertAfter="Nonexistent")],
+            "Nonexistent",
+            id="insert-after-unknown",
+        ),
+        pytest.param(
+            lambda gamma: [gamma(insertAfter="Alpha", insertBefore="Beta")],
+            "insertAfter",
+            id="both-position-keys",
+        ),
+        pytest.param(
+            lambda gamma: [{**_ALPHA, "insertAfter": "Beta"}],
+            "replace",
+            id="replace-with-position-key",
+        ),
+        pytest.param(
+            lambda gamma: [{"remove": "Beta", "icon": "qrc:/x.svg"}],
+            "remove",
+            id="remove-with-extra-keys",
+        ),
+        pytest.param(
+            lambda gamma: [{k: v for k, v in gamma().items() if k != "name"}],
+            "'name'",
+            id="missing-name",
+        ),
+        pytest.param(lambda gamma: [gamma(insertAfter="")], "insertAfter", id="empty-position"),
+        pytest.param(
+            lambda gamma: [gamma(insertBefore=1)], "insertBefore", id="non-string-position"
+        ),
+        pytest.param(
+            lambda gamma: [gamma(qml="alpha.qml")],
+            re.escape("alpha.qml"),
+            id="case-insensitive-duplicate-qml",
+        ),
+        pytest.param(
+            lambda gamma: [gamma(qml="settingsPagesModel.qml")],
+            re.escape("SettingsPagesModel.qml"),
+            id="reserved-model-qml-name",
+        ),
+        pytest.param(
+            lambda gamma: [gamma(qml="Alpha.qml")], re.escape("Alpha.qml"), id="duplicate-qml"
+        ),
+        pytest.param(lambda gamma: [gamma(bogusKey=True)], "bogusKey", id="unknown-key"),
+    ],
+)
+def test_overlay_rejects(stock_setup: tuple[Path, Path], entries, match: str):
+    pages_path, custom_dir = stock_setup
+    _write_overlay(custom_dir, entries(functools.partial(_gamma_entry, custom_dir)))
+    with pytest.raises(ValueError, match=match):
+        generate_pages_model_qml(pages_path, custom_pages_dir=custom_dir)
 
-    def test_multiple_insert_after_same_anchor_preserves_order(
-        self, stock_setup: tuple[Path, Path]
-    ):
-        pages_path, custom_dir = stock_setup
-        gamma = self._gamma_entry(custom_dir, insertAfter="Alpha")
-        delta = {
-            "name": "Delta",
-            "qml": "Delta.qml",
-            "icon": "qrc:/delta.svg",
-            "pageDefinition": "Gamma.SettingsUI.json",
-            "insertAfter": "Alpha",
-        }
-        self._write_overlay(custom_dir, [gamma, delta])
-        qml = generate_pages_model_qml(pages_path, custom_pages_dir=custom_dir)
-        assert (
-            qml.index('nameKey: "Alpha"')
-            < qml.index('nameKey: "Gamma"')
-            < qml.index('nameKey: "Delta"')
-            < qml.index('nameKey: "Beta"')
-        )
 
-    def test_non_string_qml_rejected(self, stock_setup: tuple[Path, Path]):
-        pages_path, custom_dir = stock_setup
-        self._write_overlay(custom_dir, [self._gamma_entry(custom_dir, qml=0)])
-        with pytest.raises(ValueError, match="'qml'"):
-            generate_pages_model_qml(pages_path, custom_pages_dir=custom_dir)
+def test_replace_page_keeps_position(stock_setup: tuple[Path, Path]):
+    pages_path, custom_dir = stock_setup
+    page_def = {
+        "version": 1,
+        "groups": [{"heading": "Replaced Section", "controls": [{"setting": "appSettings.x"}]}],
+    }
+    (custom_dir / "AlphaCustom.SettingsUI.json").write_text(json.dumps(page_def), encoding="utf-8")
+    _write_overlay(
+        custom_dir,
+        [
+            {
+                "name": "Alpha",
+                "qml": "Alpha.qml",
+                "icon": "qrc:/alpha-custom.svg",
+                "pageDefinition": "AlphaCustom.SettingsUI.json",
+            }
+        ],
+    )
+    qml = generate_pages_model_qml(pages_path, custom_pages_dir=custom_dir)
+    assert qml.count('nameKey: "Alpha"') == 1
+    assert "qrc:/alpha-custom.svg" in qml
+    assert "Replaced Section" in qml
+    assert qml.index('nameKey: "Alpha"') < qml.index('nameKey: "Beta"')
 
-    def test_non_string_page_definition_rejected(self, stock_setup: tuple[Path, Path]):
-        pages_path, custom_dir = stock_setup
-        self._write_overlay(custom_dir, [self._gamma_entry(custom_dir, pageDefinition=[])])
-        with pytest.raises(ValueError, match="'pageDefinition'"):
-            generate_pages_model_qml(pages_path, custom_pages_dir=custom_dir)
 
-    def test_backslash_qml_path_rejected(self, stock_setup: tuple[Path, Path]):
-        pages_path, custom_dir = stock_setup
-        self._write_overlay(custom_dir, [self._gamma_entry(custom_dir, qml="sub\\Gamma.qml")])
-        with pytest.raises(ValueError, match="bare file name"):
-            generate_pages_model_qml(pages_path, custom_pages_dir=custom_dir)
+def test_custom_page_def_shadows_stock(stock_setup: tuple[Path, Path]):
+    pages_path, custom_dir = stock_setup
+    page_def = {
+        "version": 1,
+        "groups": [{"heading": "Shadowed Section", "controls": [{"setting": "appSettings.x"}]}],
+    }
+    (custom_dir / "Alpha.SettingsUI.json").write_text(json.dumps(page_def), encoding="utf-8")
+    qml = generate_pages_model_qml(pages_path, custom_pages_dir=custom_dir)
+    assert "Shadowed Section" in qml
+    assert "Stock Section" not in qml.split('nameKey: "Beta"')[0]
 
-    def test_remove_page(self, stock_setup: tuple[Path, Path]):
-        pages_path, custom_dir = stock_setup
-        self._write_overlay(custom_dir, [{"remove": "Beta"}])
-        qml = generate_pages_model_qml(pages_path, custom_pages_dir=custom_dir)
-        assert 'nameKey: "Alpha"' in qml
-        assert 'nameKey: "Beta"' not in qml
 
-    def test_replace_page_keeps_position(self, stock_setup: tuple[Path, Path]):
-        pages_path, custom_dir = stock_setup
-        page_def = {
-            "version": 1,
-            "groups": [{"heading": "Replaced Section", "controls": [{"setting": "appSettings.x"}]}],
-        }
-        (custom_dir / "AlphaCustom.SettingsUI.json").write_text(
-            json.dumps(page_def), encoding="utf-8"
-        )
-        self._write_overlay(
-            custom_dir,
-            [
-                {
-                    "name": "Alpha",
-                    "qml": "Alpha.qml",
-                    "icon": "qrc:/alpha-custom.svg",
-                    "pageDefinition": "AlphaCustom.SettingsUI.json",
-                }
-            ],
-        )
-        qml = generate_pages_model_qml(pages_path, custom_pages_dir=custom_dir)
-        assert qml.count('nameKey: "Alpha"') == 1
-        assert "qrc:/alpha-custom.svg" in qml
-        assert "Replaced Section" in qml
-        assert qml.index('nameKey: "Alpha"') < qml.index('nameKey: "Beta"')
+def test_duplicate_qml_error_names_overlay_file(stock_setup: tuple[Path, Path]):
+    pages_path, custom_dir = stock_setup
+    _write_overlay(custom_dir, [_gamma_entry(custom_dir, qml="Alpha.qml")])
+    with pytest.raises(ValueError, match=re.escape(str(custom_dir / "SettingsPages.json"))):
+        generate_pages_model_qml(pages_path, custom_pages_dir=custom_dir)
 
-    def test_custom_page_def_shadows_stock(self, stock_setup: tuple[Path, Path]):
-        pages_path, custom_dir = stock_setup
-        page_def = {
-            "version": 1,
-            "groups": [{"heading": "Shadowed Section", "controls": [{"setting": "appSettings.x"}]}],
-        }
-        (custom_dir / "Alpha.SettingsUI.json").write_text(json.dumps(page_def), encoding="utf-8")
-        qml = generate_pages_model_qml(pages_path, custom_pages_dir=custom_dir)
-        assert "Shadowed Section" in qml
-        assert "Stock Section" not in qml.split('nameKey: "Beta"')[0]
 
-    def test_remove_unknown_page_rejected(self, stock_setup: tuple[Path, Path]):
-        pages_path, custom_dir = stock_setup
-        self._write_overlay(custom_dir, [{"remove": "Nonexistent"}])
-        with pytest.raises(ValueError, match="Nonexistent"):
-            generate_pages_model_qml(pages_path, custom_pages_dir=custom_dir)
+def test_overlay_keys_rejected_in_stock_file(stock_setup: tuple[Path, Path]):
+    pages_path, _ = stock_setup
+    data = json.loads(pages_path.read_text(encoding="utf-8"))
+    data["pages"][0]["insertAfter"] = "Beta"
+    pages_path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="insertAfter"):
+        generate_pages_model_qml(pages_path)
 
-    def test_insert_after_unknown_rejected(self, stock_setup: tuple[Path, Path]):
-        pages_path, custom_dir = stock_setup
-        self._write_overlay(custom_dir, [self._gamma_entry(custom_dir, insertAfter="Nonexistent")])
-        with pytest.raises(ValueError, match="Nonexistent"):
-            generate_pages_model_qml(pages_path, custom_pages_dir=custom_dir)
 
-    def test_both_position_keys_rejected(self, stock_setup: tuple[Path, Path]):
-        pages_path, custom_dir = stock_setup
-        self._write_overlay(
-            custom_dir, [self._gamma_entry(custom_dir, insertAfter="Alpha", insertBefore="Beta")]
-        )
-        with pytest.raises(ValueError, match="insertAfter"):
-            generate_pages_model_qml(pages_path, custom_pages_dir=custom_dir)
+def test_cli_list_outputs(stock_setup: tuple[Path, Path], tmp_path: Path, monkeypatch, capsys):
+    pages_path, custom_dir = stock_setup
+    _write_overlay(custom_dir, [_gamma_entry(custom_dir), {"remove": "Beta"}])
+    settings_dir = _make_settings_dir(
+        tmp_path,
+        {"App": [_bool_fact("x")]},
+    )
+    monkeypatch.setattr(settings_generator, "PAGES_DIR", pages_path.parent)
+    monkeypatch.setattr(settings_generator, "SETTINGS_DIR", settings_dir)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["generate_pages", "--list-outputs", "--custom-pages-dir", str(custom_dir)],
+    )
+    assert settings_generator.main() == 0
+    lines = capsys.readouterr().out.strip().splitlines()
+    assert lines == ["Alpha.qml", "Gamma.qml", "SettingsPagesModel.qml"]
 
-    def test_replace_with_position_key_rejected(self, stock_setup: tuple[Path, Path]):
-        pages_path, custom_dir = stock_setup
-        self._write_overlay(
-            custom_dir,
-            [
-                {
-                    "name": "Alpha",
-                    "qml": "Alpha.qml",
-                    "icon": "qrc:/alpha.svg",
-                    "pageDefinition": "Alpha.SettingsUI.json",
-                    "insertAfter": "Beta",
-                }
-            ],
-        )
-        with pytest.raises(ValueError, match="replace"):
-            generate_pages_model_qml(pages_path, custom_pages_dir=custom_dir)
 
-    def test_remove_with_extra_keys_rejected(self, stock_setup: tuple[Path, Path]):
-        pages_path, custom_dir = stock_setup
-        self._write_overlay(custom_dir, [{"remove": "Beta", "icon": "qrc:/x.svg"}])
-        with pytest.raises(ValueError, match="remove"):
-            generate_pages_model_qml(pages_path, custom_pages_dir=custom_dir)
+def test_cli_missing_page_definition_fatal(stock_setup: tuple[Path, Path], monkeypatch, capsys):
+    pages_path, custom_dir = stock_setup
+    entry = _gamma_entry(custom_dir)
+    (custom_dir / "Gamma.SettingsUI.json").unlink()
+    _write_overlay(custom_dir, [entry])
+    monkeypatch.setattr(settings_generator, "PAGES_DIR", pages_path.parent)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["generate_pages", "--list-outputs", "--custom-pages-dir", str(custom_dir)],
+    )
+    assert settings_generator.main() != 0
+    assert "Gamma.SettingsUI.json" in capsys.readouterr().err
 
-    def test_missing_name_rejected(self, stock_setup: tuple[Path, Path]):
-        pages_path, custom_dir = stock_setup
-        entry = self._gamma_entry(custom_dir)
-        del entry["name"]
-        self._write_overlay(custom_dir, [entry])
-        with pytest.raises(ValueError, match="'name'"):
-            generate_pages_model_qml(pages_path, custom_pages_dir=custom_dir)
 
-    def test_empty_position_key_rejected(self, stock_setup: tuple[Path, Path]):
-        pages_path, custom_dir = stock_setup
-        self._write_overlay(custom_dir, [self._gamma_entry(custom_dir, insertAfter="")])
-        with pytest.raises(ValueError, match="insertAfter"):
-            generate_pages_model_qml(pages_path, custom_pages_dir=custom_dir)
+def test_cli_collision_rejected_without_generated_pages(
+    stock_setup: tuple[Path, Path], tmp_path: Path, monkeypatch
+):
+    """Accessor collisions must fail configure even when no generated page needs metadata."""
+    pages_path, custom_dir = stock_setup
+    _write_overlay(custom_dir, [{"remove": "Alpha"}, {"remove": "Beta"}])
+    settings_dir = _make_settings_dir(tmp_path, {"App": [_bool_fact("x")]})
+    (settings_dir / "SettingsManager.h").write_text(
+        "Q_PROPERTY(QObject *appSettings READ appSettings CONSTANT)\n", encoding="utf-8"
+    )
+    custom_settings_root = tmp_path / "custom_settings"
+    custom_settings_root.mkdir()
+    custom_settings_dir = _make_settings_dir(
+        custom_settings_root,
+        {"App": [_bool_fact("z")]},
+    )
+    monkeypatch.setattr(settings_generator, "PAGES_DIR", pages_path.parent)
+    monkeypatch.setattr(settings_generator, "SETTINGS_DIR", settings_dir)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "generate_pages",
+            "--list-outputs",
+            "--custom-pages-dir",
+            str(custom_dir),
+            "--custom-settings-dir",
+            str(custom_settings_dir),
+        ],
+    )
+    with pytest.raises(ValueError, match="appSettings"):
+        settings_generator.main()
 
-    def test_non_string_position_key_rejected(self, stock_setup: tuple[Path, Path]):
-        pages_path, custom_dir = stock_setup
-        self._write_overlay(custom_dir, [self._gamma_entry(custom_dir, insertBefore=1)])
-        with pytest.raises(ValueError, match="insertBefore"):
-            generate_pages_model_qml(pages_path, custom_pages_dir=custom_dir)
 
-    def test_qml_with_path_rejected(self, stock_setup: tuple[Path, Path]):
-        pages_path, custom_dir = stock_setup
-        self._write_overlay(custom_dir, [self._gamma_entry(custom_dir, qml="./Gamma.qml")])
-        with pytest.raises(ValueError, match="bare file name"):
-            generate_pages_model_qml(pages_path, custom_pages_dir=custom_dir)
-
-    def test_case_insensitive_duplicate_qml_rejected(self, stock_setup: tuple[Path, Path]):
-        pages_path, custom_dir = stock_setup
-        self._write_overlay(custom_dir, [self._gamma_entry(custom_dir, qml="alpha.qml")])
-        with pytest.raises(ValueError, match=re.escape("alpha.qml")):
-            generate_pages_model_qml(pages_path, custom_pages_dir=custom_dir)
-
-    def test_pages_model_qml_name_reserved(self, stock_setup: tuple[Path, Path]):
-        pages_path, custom_dir = stock_setup
-        self._write_overlay(
-            custom_dir, [self._gamma_entry(custom_dir, qml="settingsPagesModel.qml")]
-        )
-        with pytest.raises(ValueError, match=re.escape("SettingsPagesModel.qml")):
-            generate_pages_model_qml(pages_path, custom_pages_dir=custom_dir)
-
-    def test_duplicate_qml_rejected(self, stock_setup: tuple[Path, Path]):
-        pages_path, custom_dir = stock_setup
-        self._write_overlay(custom_dir, [self._gamma_entry(custom_dir, qml="Alpha.qml")])
-        with pytest.raises(ValueError, match=re.escape("Alpha.qml")):
-            generate_pages_model_qml(pages_path, custom_pages_dir=custom_dir)
-
-    def test_duplicate_qml_error_names_overlay_file(self, stock_setup: tuple[Path, Path]):
-        pages_path, custom_dir = stock_setup
-        self._write_overlay(custom_dir, [self._gamma_entry(custom_dir, qml="Alpha.qml")])
-        with pytest.raises(ValueError, match=re.escape(str(custom_dir / "SettingsPages.json"))):
-            generate_pages_model_qml(pages_path, custom_pages_dir=custom_dir)
-
-    def test_overlay_unknown_key_rejected(self, stock_setup: tuple[Path, Path]):
-        pages_path, custom_dir = stock_setup
-        self._write_overlay(custom_dir, [self._gamma_entry(custom_dir, bogusKey=True)])
-        with pytest.raises(ValueError, match="bogusKey"):
-            generate_pages_model_qml(pages_path, custom_pages_dir=custom_dir)
-
-    def test_overlay_keys_rejected_in_stock_file(self, stock_setup: tuple[Path, Path]):
-        pages_path, _ = stock_setup
-        data = json.loads(pages_path.read_text(encoding="utf-8"))
-        data["pages"][0]["insertAfter"] = "Beta"
-        pages_path.write_text(json.dumps(data), encoding="utf-8")
-        with pytest.raises(ValueError, match="insertAfter"):
-            generate_pages_model_qml(pages_path)
-
-    def test_cli_list_outputs(
-        self, stock_setup: tuple[Path, Path], tmp_path: Path, monkeypatch, capsys
-    ):
-        pages_path, custom_dir = stock_setup
-        self._write_overlay(custom_dir, [self._gamma_entry(custom_dir), {"remove": "Beta"}])
-        settings_dir = _make_settings_dir(
-            tmp_path,
-            {"App": [{"name": "x", "type": "bool", "shortDesc": "X", "label": "X"}]},
-        )
-        monkeypatch.setattr(settings_generator, "PAGES_DIR", pages_path.parent)
-        monkeypatch.setattr(settings_generator, "SETTINGS_DIR", settings_dir)
-        monkeypatch.setattr(
-            sys,
-            "argv",
-            ["generate_pages", "--list-outputs", "--custom-pages-dir", str(custom_dir)],
-        )
-        assert settings_generator.main() == 0
-        lines = capsys.readouterr().out.strip().splitlines()
-        assert lines == ["Alpha.qml", "Gamma.qml", "SettingsPagesModel.qml"]
-
-    def test_cli_missing_page_definition_fatal(
-        self, stock_setup: tuple[Path, Path], monkeypatch, capsys
-    ):
-        pages_path, custom_dir = stock_setup
-        entry = self._gamma_entry(custom_dir)
-        (custom_dir / "Gamma.SettingsUI.json").unlink()
-        self._write_overlay(custom_dir, [entry])
-        monkeypatch.setattr(settings_generator, "PAGES_DIR", pages_path.parent)
-        monkeypatch.setattr(
-            sys,
-            "argv",
-            ["generate_pages", "--list-outputs", "--custom-pages-dir", str(custom_dir)],
-        )
-        assert settings_generator.main() != 0
-        assert "Gamma.SettingsUI.json" in capsys.readouterr().err
-
-    def test_cli_collision_rejected_without_generated_pages(
-        self, stock_setup: tuple[Path, Path], tmp_path: Path, monkeypatch
-    ):
-        """Accessor collisions must fail configure even when no generated page needs metadata."""
-        pages_path, custom_dir = stock_setup
-        self._write_overlay(custom_dir, [{"remove": "Alpha"}, {"remove": "Beta"}])
-        settings_dir = _make_settings_dir(
-            tmp_path, {"App": [{"name": "x", "type": "bool", "shortDesc": "X", "label": "X"}]}
-        )
-        (settings_dir / "SettingsManager.h").write_text(
-            "Q_PROPERTY(QObject *appSettings READ appSettings CONSTANT)\n", encoding="utf-8"
-        )
-        custom_settings_root = tmp_path / "custom_settings"
-        custom_settings_root.mkdir()
-        custom_settings_dir = _make_settings_dir(
-            custom_settings_root,
-            {"App": [{"name": "z", "type": "bool", "shortDesc": "Z", "label": "Z"}]},
-        )
-        monkeypatch.setattr(settings_generator, "PAGES_DIR", pages_path.parent)
-        monkeypatch.setattr(settings_generator, "SETTINGS_DIR", settings_dir)
-        monkeypatch.setattr(
-            sys,
-            "argv",
-            [
-                "generate_pages",
-                "--list-outputs",
-                "--custom-pages-dir",
-                str(custom_dir),
-                "--custom-settings-dir",
-                str(custom_settings_dir),
-            ],
-        )
-        with pytest.raises(ValueError, match="appSettings"):
-            settings_generator.main()
-
-    def test_cli_generates_custom_page(
-        self, stock_setup: tuple[Path, Path], tmp_path: Path, monkeypatch
-    ):
-        pages_path, custom_dir = stock_setup
-        self._write_overlay(custom_dir, [self._gamma_entry(custom_dir)])
-        settings_dir = _make_settings_dir(
-            tmp_path,
-            {"App": [{"name": "x", "type": "bool", "shortDesc": "X", "label": "X"}]},
-        )
-        output_dir = tmp_path / "generated"
-        monkeypatch.setattr(settings_generator, "PAGES_DIR", pages_path.parent)
-        monkeypatch.setattr(settings_generator, "SETTINGS_DIR", settings_dir)
-        monkeypatch.setattr(
-            sys,
-            "argv",
-            [
-                "generate_pages",
-                "--output-dir",
-                str(output_dir),
-                "--custom-pages-dir",
-                str(custom_dir),
-            ],
-        )
-        assert settings_generator.main() == 0
-        generated = sorted(p.name for p in output_dir.glob("*.qml"))
-        assert generated == ["Alpha.qml", "Beta.qml", "Gamma.qml", "SettingsPagesModel.qml"]
-        assert "Custom Section" in (output_dir / "Gamma.qml").read_text(encoding="utf-8")
+def test_cli_generates_custom_page(stock_setup: tuple[Path, Path], tmp_path: Path, monkeypatch):
+    pages_path, custom_dir = stock_setup
+    _write_overlay(custom_dir, [_gamma_entry(custom_dir)])
+    settings_dir = _make_settings_dir(
+        tmp_path,
+        {"App": [_bool_fact("x")]},
+    )
+    output_dir = tmp_path / "generated"
+    monkeypatch.setattr(settings_generator, "PAGES_DIR", pages_path.parent)
+    monkeypatch.setattr(settings_generator, "SETTINGS_DIR", settings_dir)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "generate_pages",
+            "--output-dir",
+            str(output_dir),
+            "--custom-pages-dir",
+            str(custom_dir),
+        ],
+    )
+    assert settings_generator.main() == 0
+    generated = sorted(p.name for p in output_dir.glob("*.qml"))
+    assert generated == ["Alpha.qml", "Beta.qml", "Gamma.qml", "SettingsPagesModel.qml"]
+    assert "Custom Section" in (output_dir / "Gamma.qml").read_text(encoding="utf-8")
 
 
 class TestStockSettingsMetadata:
@@ -1912,8 +1402,7 @@ class TestStockSettingsMetadata:
 
     @staticmethod
     def _stock_dir(tmp_path: Path, stems: list[str]) -> Path:
-        fact = {"name": "x", "type": "bool", "shortDesc": "X", "label": "X"}
-        stock_dir = _make_settings_dir(tmp_path, {stem: [fact] for stem in stems})
+        stock_dir = _make_settings_dir(tmp_path, {stem: [_bool_fact("x")] for stem in stems})
         (stock_dir / "SettingsManager.h").write_text(
             "Q_PROPERTY(QObject *appSettings READ appSettings CONSTANT)\n", encoding="utf-8"
         )
@@ -1990,27 +1479,21 @@ class TestStockSettingsMetadata:
 class TestCustomSettingsMetadata:
     """Custom-build SettingsGroup.json metadata directories."""
 
-    def test_custom_accessor_fact_type(self, tmp_path: Path):
-        stock_dir = _make_settings_dir(
-            tmp_path, {"App": [{"name": "x", "type": "bool", "shortDesc": "X", "label": "X"}]}
-        )
+    @staticmethod
+    def _dirs(tmp_path: Path, custom_stem: str) -> tuple[Path, Path]:
+        """A stock dir with fact App.x and a custom one with fact <custom_stem>.z."""
+        stock_dir = _make_settings_dir(tmp_path, {"App": [_bool_fact("x")]})
         custom_root = tmp_path / "custom"
         custom_root.mkdir()
-        custom_dir = _make_settings_dir(
-            custom_root, {"Custom": [{"name": "z", "type": "bool", "shortDesc": "Z", "label": "Z"}]}
-        )
+        return stock_dir, _make_settings_dir(custom_root, {custom_stem: [_bool_fact("z")]})
+
+    def test_custom_accessor_fact_type(self, tmp_path: Path):
+        stock_dir, custom_dir = self._dirs(tmp_path, "Custom")
         assert get_fact_type("customSettings.z", (stock_dir, custom_dir)) == "bool"
         assert get_fact_type("appSettings.x", (stock_dir, custom_dir)) == "bool"
 
     def test_page_generation_with_custom_accessor(self, tmp_path: Path):
-        stock_dir = _make_settings_dir(
-            tmp_path, {"App": [{"name": "x", "type": "bool", "shortDesc": "X", "label": "X"}]}
-        )
-        custom_root = tmp_path / "custom"
-        custom_root.mkdir()
-        custom_dir = _make_settings_dir(
-            custom_root, {"Custom": [{"name": "z", "type": "bool", "shortDesc": "Z", "label": "Z"}]}
-        )
+        stock_dir, custom_dir = self._dirs(tmp_path, "Custom")
         page = PageDef(
             groups=[
                 GroupDef(heading="G", controls=[ControlDef(setting="customSettings.z")]),
@@ -2021,57 +1504,30 @@ class TestCustomSettingsMetadata:
         assert "QGroundControl.settingsManager.customSettings.z" in qml
 
     def test_missing_accessor_header_warns_for_custom_dir(self, tmp_path: Path, capsys):
-        stock_dir = _make_settings_dir(
-            tmp_path, {"App": [{"name": "x", "type": "bool", "shortDesc": "X", "label": "X"}]}
-        )
-        custom_root = tmp_path / "custom"
-        custom_root.mkdir()
-        custom_dir = _make_settings_dir(
-            custom_root, {"Custom": [{"name": "z", "type": "bool", "shortDesc": "Z", "label": "Z"}]}
-        )
+        stock_dir, custom_dir = self._dirs(tmp_path, "Custom")
         load_settings_metadata((stock_dir, custom_dir))
         assert "collision checking is disabled" in capsys.readouterr().err
 
     def test_custom_accessor_invalid_qml_identifier_rejected(self, tmp_path: Path):
-        stock_dir = _make_settings_dir(
-            tmp_path, {"App": [{"name": "x", "type": "bool", "shortDesc": "X", "label": "X"}]}
-        )
-        custom_root = tmp_path / "custom"
-        custom_root.mkdir()
-        custom_dir = _make_settings_dir(
-            custom_root, {"3D": [{"name": "z", "type": "bool", "shortDesc": "Z", "label": "Z"}]}
-        )
+        stock_dir, custom_dir = self._dirs(tmp_path, "3D")
         with pytest.raises(ValueError, match="3DSettings"):
             load_settings_metadata((stock_dir, custom_dir))
 
     def test_custom_accessor_collision_rejected(self, tmp_path: Path):
-        stock_dir = _make_settings_dir(
-            tmp_path, {"App": [{"name": "x", "type": "bool", "shortDesc": "X", "label": "X"}]}
-        )
+        stock_dir, custom_dir = self._dirs(tmp_path, "App")
         (stock_dir / "SettingsManager.h").write_text(
             "Q_PROPERTY(QObject *appSettings READ appSettings CONSTANT)\n", encoding="utf-8"
-        )
-        custom_root = tmp_path / "custom"
-        custom_root.mkdir()
-        custom_dir = _make_settings_dir(
-            custom_root, {"App": [{"name": "z", "type": "bool", "shortDesc": "Z", "label": "Z"}]}
         )
         with pytest.raises(ValueError, match="appSettings"):
             load_settings_metadata((stock_dir, custom_dir))
 
     def test_duplicate_derived_custom_accessor_rejected(self, tmp_path: Path):
-        stock_dir = _make_settings_dir(
-            tmp_path, {"App": [{"name": "x", "type": "bool", "shortDesc": "X", "label": "X"}]}
-        )
+        stock_dir = _make_settings_dir(tmp_path, {"App": [_bool_fact("x")]})
         # Two dirs: ABC/Abc as sibling files would collide on case-insensitive filesystems
         dirs = []
         for sub, stem in (("custom1", "ABC"), ("custom2", "Abc")):
             root = tmp_path / sub
             root.mkdir()
-            dirs.append(
-                _make_settings_dir(
-                    root, {stem: [{"name": "z", "type": "bool", "shortDesc": "Z", "label": "Z"}]}
-                )
-            )
+            dirs.append(_make_settings_dir(root, {stem: [_bool_fact("z")]}))
         with pytest.raises(ValueError, match="abcSettings"):
             load_settings_metadata((stock_dir, *dirs))
