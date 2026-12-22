@@ -2,14 +2,12 @@
 
 #include <QtCore/QPointer>
 #include <QtQuick/QQuickItem>
-#include <QtTest/QSignalSpy>
 #include <QtTest/QTest>
 
 #include "AutoPilotPlugin.h"
 #include "Fact.h"
 #include "MockLink.h"
 #include "ParameterManager.h"
-#include "QGCApplication.h"
 #include "Vehicle.h"
 #include "VehicleComponent.h"
 
@@ -17,17 +15,8 @@ UT_REGISTER_TEST(PX4BatteryUITest, TestLabel::Integration)
 
 void PX4BatteryUITest::_setBattery1Source(Vehicle* vehicle, int source)
 {
-    Fact* const source1 = vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, QStringLiteral("BAT1_SOURCE"));
-    QVERIFY(source1);
-
-    QSignalSpy ackSpy(source1, &Fact::vehicleUpdated);
-    QVERIFY(ackSpy.isValid());
-    qgcApp()->resetRebootMessageDebounce();
-    expectAppMessage(QRegularExpression(QStringLiteral("Vehicle reboot required for changes to take effect")));
-    source1->setRawValue(source);
-    QVERIFY(ackSpy.wait(5000));
-    QVERIFY2(acceptDialog(5000), "Reboot-required notice never shown");
-    verifyExpectedLogMessage();
+    QVERIFY_NO_FAILURE(setVehicleParameter(vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, QStringLiteral("BAT1_SOURCE")), source));
+    QVERIFY2(acceptDialog(), "Reboot-required notice never shown");
 }
 
 void PX4BatteryUITest::_openBatteryPage()
@@ -47,8 +36,8 @@ void PX4BatteryUITest::_lateParamShownAndFilterChosenOnceLoaded()
                         QVERIFY_NO_FAILURE(_setBattery1Source(vehicle, -1));
                         QVERIFY_NO_FAILURE(_openBatteryPage());
 
-                        QVERIFY(findVisibleItem(_rootItem, QStringLiteral("battery_row_battery2"), 5000));
-                        QTRY_VERIFY_WITH_TIMEOUT(!findVisibleItem(_rootItem, QStringLiteral("battery_loading"), 0), 5000);
+                        QVERIFY(findVisibleItem(_rootItem, QStringLiteral("battery_row_battery2")));
+                        QTRY_VERIFY_WITH_TIMEOUT(!findVisibleItem(_rootItem, QStringLiteral("battery_loading"), 0), TestTimeout::mediumMs());
                         // In Use hides the disabled battery 1
                         QVERIFY(!findVisibleItem(_rootItem, QStringLiteral("battery_row_battery1"), 0));
                         QVERIFY(findItem(_rootItem, QStringLiteral("battery_row_battery1")));
@@ -64,9 +53,9 @@ void PX4BatteryUITest::_filterTogglesUnusedBattery()
             QVERIFY_NO_FAILURE(_setBattery1Source(vehicle, -1));
             QVERIFY_NO_FAILURE(_openBatteryPage());
 
-            QQuickItem* const filterBar = findVisibleItem(_rootItem, QStringLiteral("battery_filter"), 3000);
+            QQuickItem* const filterBar = findVisibleItem(_rootItem, QStringLiteral("battery_filter"));
             QVERIFY(filterBar);
-            QTRY_VERIFY_WITH_TIMEOUT(!findVisibleItem(_rootItem, QStringLiteral("battery_loading"), 0), 5000);
+            QTRY_VERIFY_WITH_TIMEOUT(!findVisibleItem(_rootItem, QStringLiteral("battery_loading"), 0), TestTimeout::mediumMs());
 
             // The summary counts batteries and power monitors, not the settings every battery shares
             const QString rowPrefix = QStringLiteral("battery_row_");
@@ -97,8 +86,8 @@ void PX4BatteryUITest::_unclaimedBatteryNoteDoesNotWidenPage()
             // Other Reported Batteries
             QVERIFY_NO_FAILURE(_setBattery1Source(vehicle, 1));
             QVERIFY_NO_FAILURE(_openBatteryPage());
-            QTRY_VERIFY_WITH_TIMEOUT(!findVisibleItem(_rootItem, QStringLiteral("battery_loading"), 0), 5000);
-            QTRY_VERIFY_WITH_TIMEOUT(countRows(QStringLiteral("battery_other_")).second > 0, 5000);
+            QTRY_VERIFY_WITH_TIMEOUT(!findVisibleItem(_rootItem, QStringLiteral("battery_loading"), 0), TestTimeout::mediumMs());
+            QTRY_VERIFY_WITH_TIMEOUT(countRows(QStringLiteral("battery_other_")).second > 0, TestTimeout::mediumMs());
 
             QQuickItem* const flickable = findItem(_rootItem, QStringLiteral("setupPage_flickable"));
             QVERIFY(flickable);
@@ -118,22 +107,22 @@ void PX4BatteryUITest::_rowSeparatorsFollowTheShownRows()
 
                         // In Use hides the disabled battery 1, so battery 2 is the first battery row shown
                         const QString separatorName = QStringLiteral("configRowSeparator");
-                        QQuickItem* const battery2 = findVisibleItem(_rootItem, QStringLiteral("battery_row_battery2"), 5000);
+                        QQuickItem* const battery2 = findVisibleItem(_rootItem, QStringLiteral("battery_row_battery2"));
                         QVERIFY(battery2);
-                        QTRY_VERIFY_WITH_TIMEOUT(!findVisibleItem(_rootItem, QStringLiteral("battery_loading"), 0), 5000);
+                        QTRY_VERIFY_WITH_TIMEOUT(!findVisibleItem(_rootItem, QStringLiteral("battery_loading"), 0), TestTimeout::mediumMs());
                         QVERIFY(!findVisibleItem(_rootItem, QStringLiteral("battery_row_battery1"), 0));
                         QVERIFY2(!findVisibleItem(battery2, separatorName, 0), "First shown battery row has a rule above it");
 
                         // All shows battery 1 first, which puts battery 2 under another row
-                        QQuickItem* const filterBar = findVisibleItem(_rootItem, QStringLiteral("battery_filter"), 3000);
+                        QQuickItem* const filterBar = findVisibleItem(_rootItem, QStringLiteral("battery_filter"));
                         QVERIFY(filterBar);
                         QVERIFY(QMetaObject::invokeMethod(filterBar, "filterActivated", Q_ARG(int, 0)));
                         QQuickItem* battery1 = nullptr;
-                        QTRY_VERIFY_WITH_TIMEOUT((battery1 = findVisibleItem(_rootItem, QStringLiteral("battery_row_battery1"), 0)) != nullptr, 5000);
+                        QTRY_VERIFY_WITH_TIMEOUT((battery1 = findVisibleItem(_rootItem, QStringLiteral("battery_row_battery1"), 0)) != nullptr, TestTimeout::mediumMs());
                         QVERIFY2(!findVisibleItem(battery1, separatorName, 0), "First battery row has a rule above it");
                         QQuickItem* const shownBattery2 = findVisibleItem(_rootItem, QStringLiteral("battery_row_battery2"), 0);
                         QVERIFY(shownBattery2);
-                        QTRY_VERIFY2_WITH_TIMEOUT(findVisibleItem(shownBattery2, separatorName, 0) != nullptr, "Second battery row has no rule above it", 5000);
+                        QTRY_VERIFY2_WITH_TIMEOUT(findVisibleItem(shownBattery2, separatorName, 0) != nullptr, "Second battery row has no rule above it", TestTimeout::mediumMs());
                     });
 }
 
@@ -145,13 +134,13 @@ void PX4BatteryUITest::_reportedBatteryDotFollowsTheReportedVoltage()
                     [&](QPointer<MockLink> /*mockLink*/, Vehicle* vehicle) {
                         QVERIFY_NO_FAILURE(_setBattery1Source(vehicle, 1));
                         QVERIFY_NO_FAILURE(_openBatteryPage());
-                        QTRY_VERIFY_WITH_TIMEOUT(!findVisibleItem(_rootItem, QStringLiteral("battery_loading"), 0), 5000);
+                        QTRY_VERIFY_WITH_TIMEOUT(!findVisibleItem(_rootItem, QStringLiteral("battery_loading"), 0), TestTimeout::mediumMs());
 
-                        QQuickItem* const withValues = findVisibleItem(_rootItem, QStringLiteral("battery_other_1"), 5000);
-                        QQuickItem* const withoutValues = findVisibleItem(_rootItem, QStringLiteral("battery_other_2"), 5000);
+                        QQuickItem* const withValues = findVisibleItem(_rootItem, QStringLiteral("battery_other_1"));
+                        QQuickItem* const withoutValues = findVisibleItem(_rootItem, QStringLiteral("battery_other_2"));
                         QVERIFY(withValues);
                         QVERIFY(withoutValues);
-                        QTRY_VERIFY_WITH_TIMEOUT(withValues->property("active").toBool(), 5000);
+                        QTRY_VERIFY_WITH_TIMEOUT(withValues->property("active").toBool(), TestTimeout::mediumMs());
                         QVERIFY(!withoutValues->property("active").toBool());
                     });
 }
@@ -172,11 +161,7 @@ void PX4BatteryUITest::_setupCompleteIgnoresCellsForExternalBattery()
                         QVERIFY(batteryComponent->setupComplete());
 
                         Fact* const cells = vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, QStringLiteral("BAT1_N_CELLS"));
-                        QVERIFY(cells);
-                        QSignalSpy cellsAckSpy(cells, &Fact::vehicleUpdated);
-                        QVERIFY(cellsAckSpy.isValid());
-                        cells->setRawValue(0);
-                        QVERIFY(cellsAckSpy.wait(5000));
+                        QVERIFY_NO_FAILURE(setVehicleParameter(cells, 0));
                         QVERIFY(!batteryComponent->setupComplete());
 
                         QVERIFY_NO_FAILURE(_setBattery1Source(vehicle, 1));

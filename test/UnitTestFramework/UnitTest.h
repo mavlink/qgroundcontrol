@@ -437,6 +437,11 @@ protected:
     /// Convenience wrapper over expectLogMessage for the QGCAppMessageLog category.
     void expectAppMessage(const QRegularExpression& messagePattern);
 
+    /// Write a vehicle parameter and wait until the vehicle has acknowledged it, so no write is in flight when the test
+    /// ends. If the parameter needs a vehicle reboot, the reboot notice is required too. Does nothing if the value is
+    /// already set, as that sends nothing. Fails the test on a timeout: call it in QVERIFY_NO_FAILURE().
+    void setVehicleParameter(Fact* fact, const QVariant& rawValue);
+
     /// Permanently suppress all log messages matching @a pattern at level @a type
     /// in the given @a category for the duration of the test.
     ///

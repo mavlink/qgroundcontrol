@@ -20,6 +20,7 @@
 
 #include "AppSettings.h"
 #include "AutoPilotPlugin.h"
+#include "Fact.h"
 #include "FirmwarePluginManager.h"
 #include "LinkManager.h"
 #include "LogEntry.h"
@@ -754,6 +755,27 @@ void UnitTest::verifyExpectedLogMessage()
 void UnitTest::expectAppMessage(const QRegularExpression& messagePattern)
 {
     expectLogMessage("API.QGCApplication.AppMessage", QtDebugMsg, messagePattern);
+}
+
+void UnitTest::setVehicleParameter(Fact* fact, const QVariant& rawValue)
+{
+    QVERIFY(fact);
+    if (fact->rawValue() == rawValue) {
+        return;
+    }
+
+    QSignalSpy ackSpy(fact, &Fact::vehicleUpdated);
+    QVERIFY(ackSpy.isValid());
+    const bool rebootNotice = fact->vehicleRebootRequired();
+    if (rebootNotice) {
+        qgcApp()->resetRebootMessageDebounce();
+        expectAppMessage(QRegularExpression(QStringLiteral("Vehicle reboot required for changes to take effect")));
+    }
+    fact->setRawValue(rawValue);
+    QVERIFY(waitForSignalCount(ackSpy, 1, TestTimeout::mediumMs(), fact->name()));
+    if (rebootNotice) {
+        verifyExpectedLogMessage();
+    }
 }
 
 void UnitTest::ignoreLogMessage(const char* category, QtMsgType type, const QRegularExpression& pattern)

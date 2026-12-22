@@ -18,17 +18,6 @@ void PX4FlightModesUITest::_navigateToFlightModes()
     (void) clickSidebarButton(QStringLiteral("vehicleConfig_comp_FlightModes"));
 }
 
-void PX4FlightModesUITest::_setFact(Fact* fact, const QVariant& rawValue)
-{
-    if (fact->rawValue() == rawValue) {
-        return;
-    }
-    QSignalSpy ackSpy(fact, &Fact::vehicleUpdated);
-    QVERIFY(ackSpy.isValid());
-    fact->setRawValue(rawValue);
-    QVERIFY(ackSpy.wait(5000));
-}
-
 // Two switches on one channel that are on at the same position would fire together, so the page warns. Thresholds
 // that split the channel, one on when low and the other when high, are a deliberate setup and are not warned about.
 void PX4FlightModesUITest::_overlappingSwitchesWarned()
@@ -42,16 +31,16 @@ void PX4FlightModesUITest::_overlappingSwitchesWarned()
                         QVERIFY(returnSwitch);
                         QVERIFY(killSwitch);
                         QVERIFY(killThreshold);
-                        _setFact(returnSwitch, 15);
-                        _setFact(killSwitch, 15);
-                        QVERIFY_NO_FAILURE(_setFact(killThreshold, 0.75));
+                        QVERIFY_NO_FAILURE(setVehicleParameter(returnSwitch, 15));
+                        QVERIFY_NO_FAILURE(setVehicleParameter(killSwitch, 15));
+                        QVERIFY_NO_FAILURE(setVehicleParameter(killThreshold, 0.75));
 
                         QVERIFY_NO_FAILURE(_navigateToFlightModes());
 
-                        QVERIFY(findVisibleItem(_rootItem, QStringLiteral("flightModes_conflict_15"), 3000));
+                        QVERIFY(findVisibleItem(_rootItem, QStringLiteral("flightModes_conflict_15")));
 
                         // Return stays on above 0.75, Kill is now on below 0.25
-                        QVERIFY_NO_FAILURE(_setFact(killThreshold, -0.25));
+                        QVERIFY_NO_FAILURE(setVehicleParameter(killThreshold, -0.25));
                         QTRY_VERIFY(!findVisibleItem(_rootItem, QStringLiteral("flightModes_conflict_15"), 0));
                     });
 }
@@ -66,12 +55,12 @@ void PX4FlightModesUITest::_selectingButtonsClearsModeChannel()
                         Fact* const buttonMask = parameterManager->getParameter(ParameterManager::defaultComponentId, QStringLiteral("RC_MAP_FLTM_BTN"));
                         QVERIFY(modeChannel);
                         QVERIFY(buttonMask);
-                        _setFact(modeChannel, 5);
-                        QVERIFY_NO_FAILURE(_setFact(buttonMask, 0));
+                        QVERIFY_NO_FAILURE(setVehicleParameter(modeChannel, 5));
+                        QVERIFY_NO_FAILURE(setVehicleParameter(buttonMask, 0));
 
                         QVERIFY_NO_FAILURE(_navigateToFlightModes());
 
-                        QQuickItem* const methodBar = findVisibleItem(_rootItem, QStringLiteral("flightModes_method"), 3000);
+                        QQuickItem* const methodBar = findVisibleItem(_rootItem, QStringLiteral("flightModes_method"));
                         QVERIFY(methodBar);
                         QVERIFY(findVisibleItem(_rootItem, QStringLiteral("flightModes_modeChannel"), 0));
 
@@ -99,12 +88,12 @@ void PX4FlightModesUITest::_assignedFilterHidesUnassignedSwitches()
                         Fact* const holdSwitch = parameterManager->getParameter(ParameterManager::defaultComponentId, QStringLiteral("RC_MAP_LOITER_SW"));
                         QVERIFY(returnSwitch);
                         QVERIFY(holdSwitch);
-                        _setFact(returnSwitch, 15);
-                        QVERIFY_NO_FAILURE(_setFact(holdSwitch, 0));
+                        QVERIFY_NO_FAILURE(setVehicleParameter(returnSwitch, 15));
+                        QVERIFY_NO_FAILURE(setVehicleParameter(holdSwitch, 0));
 
                         QVERIFY_NO_FAILURE(_navigateToFlightModes());
 
-                        QQuickItem* const filterBar = findVisibleItem(_rootItem, QStringLiteral("flightModes_filter"), 3000);
+                        QQuickItem* const filterBar = findVisibleItem(_rootItem, QStringLiteral("flightModes_filter"));
                         QVERIFY(filterBar);
                         QVERIFY(findVisibleItem(_rootItem, QStringLiteral("flightModes_row_loiter"), 0));
 
@@ -131,8 +120,8 @@ void PX4FlightModesUITest::_releasedModeButtonKeepsSlot()
                         Fact* const buttonMask = parameterManager->getParameter(ParameterManager::defaultComponentId, QStringLiteral("RC_MAP_FLTM_BTN"));
                         QVERIFY(modeChannel);
                         QVERIFY(buttonMask);
-                        _setFact(modeChannel, 0);
-                        QVERIFY_NO_FAILURE(_setFact(buttonMask, 1 << 6));
+                        QVERIFY_NO_FAILURE(setVehicleParameter(modeChannel, 0));
+                        QVERIFY_NO_FAILURE(setVehicleParameter(buttonMask, 1 << 6));
 
                         QVERIFY_NO_FAILURE(_navigateToFlightModes());
 
