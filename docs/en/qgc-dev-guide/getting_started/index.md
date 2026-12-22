@@ -348,6 +348,9 @@ uv run --frozen --project tools python ./tools/moccache_launcher.py --trim --max
 MOCCACHE_DISABLE=1 just build                           # Bypass the cache for one build
 ```
 
+A header is not moc'd again when include directories are added or removed that have none of the
+files it includes; the report counts these hits as `hit-include-path`.
+
 Each miss is logged with a reason, and the report explains each kind inline, so you can tell
 expected misses from cache problems: `miss-first-seen`, `miss-header-changed`,
 `miss-include-changed` and `miss-predefs-changed` are expected; `miss-cache-evicted` means the

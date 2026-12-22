@@ -419,6 +419,105 @@ class TestInvalidation:
         assert harness.stats() == ["miss", "miss"]
 
 
+class TestChangedIncludePath:
+    """The harness's input includes Dep.h; Late.h, Probed.h and late.json are never found."""
+
+    LOOKUPS = (
+        '#include "Dep.h"\n'
+        "#  include /* why */ <sub/Late.h>\n"
+        "#if __has_include(<Probed.h>)\n"
+        "#include \\\n  <Spliced.h>\n"
+        "#endif\n"
+        'class Foo { Q_PLUGIN_METADATA(IID "foo" FILE "late.json") };\n'
+    )
+
+    @staticmethod
+    def _dir(harness: Harness, name: str, *files: str) -> str:
+        directory = harness.root / name
+        directory.mkdir()
+        for file in files:
+            (directory / file).parent.mkdir(exist_ok=True)
+            (directory / file).write_text("")
+        return f"-I{directory}"
+
+    def _run(self, harness: Harness, *runs: tuple[str, ...]) -> list[str]:
+        tree = harness.make_tree("build")
+        for args in runs:
+            assert harness.run(tree, extra_args=args) == 0
+        return harness.stats()
+
+    @pytest.mark.parametrize("change", ["added", "removed", "swapped"])
+    def test_directories_without_a_looked_up_file_do_not_matter(
+        self, harness: Harness, change: str
+    ) -> None:
+        harness.input.write_text(self.LOOKUPS)
+        # A directory named like an include is no file moc would open.
+        a = self._dir(harness, "a", "Other.h", "Probed.h/x")
+        b = self._dir(harness, "b")
+        old, new = {"added": ((), (a, b)), "removed": ((a, b), ()), "swapped": ((a,), (b,))}[change]
+        json = ("--output-json",)
+        tree = harness.make_tree("build")
+        first, second = tree.out_path("a.cpp"), tree.out_path("b.cpp")
+        harness.run(tree, out=first, extra_args=(*old, *json))
+        harness.run(tree, out=second, extra_args=(*new, *json))
+        harness.run(tree, out=second, extra_args=(*new, *json))
+        # The second run stores the entry under its own key
+        assert harness.stats() == ["miss", "hit-include-path", "hit"]
+        assert harness.moc_runs() == 1
+        for suffix in ("", ".json"):
+            assert Path(f"{second}{suffix}").read_bytes() == Path(f"{first}{suffix}").read_bytes()
+
+    @pytest.mark.parametrize("added", [True, False])
+    @pytest.mark.parametrize(
+        "file", ["Dep.h", "sub/Late.h", "Probed.h", "Spliced.h", "late.json", "FromDep.h"]
+    )
+    def test_a_directory_with_a_looked_up_file_runs_moc(
+        self, harness: Harness, file: str, added: bool
+    ) -> None:
+        harness.input.write_text(self.LOOKUPS)
+        harness.dep_header.write_text("#include <FromDep.h>\n")
+        runs = [(), (self._dir(harness, "extra", file),)]
+        assert self._run(harness, *(runs if added else reversed(runs))) == ["miss", "miss"]
+
+    def test_forced_includes_are_searched_for_names(self, harness: Harness) -> None:
+        tree = harness.make_tree("build")
+        tree.predefs.write_text("#include <Predef.h>\n")
+        for args in ((), (self._dir(harness, "extra", "Predef.h"),)):
+            harness.run(tree, extra_args=args)
+        assert harness.stats() == ["miss", "miss"]
+
+    @pytest.mark.parametrize("change", ["reordered", "framework-moved", "define", "dep", "header"])
+    def test_any_other_difference_runs_moc(self, harness: Harness, change: str) -> None:
+        a, b = self._dir(harness, "a"), self._dir(harness, "b")
+        tree = harness.make_tree("build")
+        harness.run(tree, extra_args=(a, "-F/fw"))
+        args = (a, "-F/fw", b)
+        if change == "reordered":
+            harness.run(tree, extra_args=args)
+            args = (b, "-F/fw", a)
+        elif change == "framework-moved":
+            args = ("-F/fw", a, b)
+        elif change == "define":
+            args = (*args, "-DNEW")
+        elif change == "dep":
+            harness.dep_header.write_text("// dep v2\n")
+        else:
+            harness.input.write_text("class Foo { int v2; };\n")
+        harness.run(tree, extra_args=args)
+        assert harness.stats()[-1] == "miss"
+
+    def test_report_counts_the_reuse_as_a_hit(
+        self, harness: Harness, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        self._run(harness, (), (self._dir(harness, "a"),))
+        assert show_stats(harness, "--verbose") == 0
+        out = capsys.readouterr().out
+        assert "hits     1" in out
+        assert "misses   1" in out
+        assert re.search(r"hit-include-path\s+1  \(hit: ", out)
+        assert f"hit-include-path  {harness.input}" not in out
+
+
 # ---------------------------------------------------------------------------
 # Cross-tree sharing (the whole point of the cache)
 # ---------------------------------------------------------------------------

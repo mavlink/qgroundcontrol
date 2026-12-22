@@ -10,6 +10,11 @@ ones recorded next to it. moc's --version is memoized in
 $MOCCACHE_DIR/moc-versions per moc binary (resolved path, mtime, size), so a
 hit spawns no process.
 
+When only -I directories were added or removed, an entry of the same input is
+reused if none of those directories has a file that the input or its includes
+look up. Like any hit, this does not notice a file that newly appears in a
+directory both runs have and shadows an include further down the path.
+
 ``core`` holds everything a moc run needs; ``trim`` (LRU eviction) and
 ``stats`` (reports) are imported only when their subcommands run or an
 auto-trim is due, so a hit loads neither.
@@ -48,7 +53,7 @@ Environment:
                       runs it after linking. CI job summaries read the same
                       report through stats.collect_stats().
 
-Stats kinds. Misses carry a reason so legitimate misses can be told apart
+Stats kinds. hit-include-path is a hit across changed -I directories. Misses carry a reason so legitimate misses can be told apart
 from cache-design problems (a per-input index of recent keys under
 $MOCCACHE_DIR/index makes the comparison possible). --show-stats prints each
 kind's count with the explanation from stats._KIND_DESCRIPTIONS; in short:
