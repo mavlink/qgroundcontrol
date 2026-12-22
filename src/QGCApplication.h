@@ -1,6 +1,5 @@
 #pragma once
 
-#include <QtCore/QElapsedTimer>
 #include <QtCore/QLoggingCategory>
 #include <QtCore/QMap>
 #include <QtCore/QSet>
@@ -34,7 +33,8 @@ struct QMetaObject;
 #endif
 #define qGuiApp (static_cast<QGCApplication*>(QGuiApplication::instance()))
 
-#define qgcApp() qApp
+/// null without a QGCApplication, as in unit tests that run with a bare QCoreApplication
+#define qgcApp() QGCApplication::instance()
 
 /// \brief The main application and management class.
 ///
@@ -49,7 +49,8 @@ public:
     QGCApplication(int& argc, char* argv[], const QGCCommandLineParser::CommandLineParseResult& args);
     ~QGCApplication();
 
-    bool runningUnitTests() const { return _runningUnitTests; }
+    static QGCApplication* instance() { return _instance; }
+
     bool simpleBootTest() const { return _simpleBootTest; }
     bool bootTestPassed() const { return _bootTestPassed; }
 
@@ -65,7 +66,8 @@ public:
 
     void setLanguage();
     QQuickWindow* mainRootWindow();
-    uint64_t msecsSinceBoot() const { return _msecsElapsedTime.elapsed(); }
+    /// Works without an application object, counting from the first call then
+    static uint64_t msecsSinceBoot();
 
     /// Registers the signal such that only the last duplicate signal added is left in the queue.
     void addCompressedSignal(const QMetaMethod& method);
@@ -76,6 +78,9 @@ public:
 
     static QString cachedParameterMetaDataFile();
     static QString cachedAirframeMetaDataFile();
+
+    /// Removes the settings, configuration and cache of a test run, which the application name sets apart
+    static void removeTestRunData();
 
 public:
     /// Perform initialize which is common to both normal application running and unit tests.
@@ -138,7 +143,8 @@ private:
     QObject* _rootQmlObject();
     bool _rebootMessageDebounced();
 
-    bool _runningUnitTests = false;
+    static inline QGCApplication* _instance = nullptr;
+
     bool _simpleBootTest = false;
     bool _uiTestMode = false;                                              ///< true: QML UI test harness registered its engine via setQmlAppEngine()
     bool _fakeMobile = false;                                              ///< true: Fake ui into displaying mobile interface
@@ -158,7 +164,6 @@ private:
     QLocale _locale;
     bool _error = false;
     bool _showErrorsInToolbar = false;
-    QElapsedTimer _msecsElapsedTime;
     bool _videoManagerInitialized = false;
     bool _bootTestPassed = true;
 

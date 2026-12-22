@@ -490,7 +490,7 @@ void FirmwarePlugin::sendGCSMotionReport(Vehicle* vehicle, const FollowMe::GCSMo
 
     mavlink_follow_target_t follow_target{};
 
-    follow_target.timestamp = qgcApp()->msecsSinceBoot();
+    follow_target.timestamp = QGCApplication::msecsSinceBoot();
     follow_target.est_capabilities = estimationCapabilities;
     follow_target.position_cov[0] = static_cast<float>(motionReport.pos_std_dev[0]);
     follow_target.position_cov[2] = static_cast<float>(motionReport.pos_std_dev[2]);

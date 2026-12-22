@@ -1,16 +1,17 @@
 #include "UnitTestList.h"
 
 #include <algorithm>
-#include <cstdlib>
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QSet>
 #include <QtCore/QSettings>
-#include <QtCore/QTemporaryDir>
+#include <QtCore/QStandardPaths>
 #include <QtGui/QGuiApplication>
 
+#include "AppMessages.h"
 #include "LogManager.h"
+#include "QGCApplication.h"
 #include "QGCLoggingCategory.h"
 #include "QGCLoggingCategoryManager.h"
 #include "UnitTestTileGenerator.h"
@@ -90,6 +91,30 @@ int runTests(const QStringList& unitTests, int iterations, const QString& output
     return result;
 }
 
+void setupProcess(const QGCCommandLineParser::CommandLineParseResult& args)
+{
+    if (!args.runningUnitTests && !args.listTests) {
+        return;
+    }
+    if (args.runningUnitTests) {
+        QGC::setRunningUnitTests();
+    }
+
+    // What a test that crashes leaves behind must not end up among the user's own files
+    QStandardPaths::setTestModeEnabled(true);
+    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation));
+
+    if (!args.onscreen) {
+        if (!qEnvironmentVariableIsSet("QT_QPA_PLATFORM")) {
+            (void) qputenv("QT_QPA_PLATFORM", "offscreen");
+        }
+        // Tests make their own key events. Each process would connect to the desktop's input method, which takes one at
+        // a time.
+        (void) qputenv("QT_IM_MODULES", "none");
+        (void) qputenv("QT_IM_MODULE", "none");
+    }
+}
+
 bool canRunLightweight(const QGCCommandLineParser::CommandLineParseResult& args)
 {
     return args.runningUnitTests && !args.listTests && !args.simpleBootTest && !args.onscreen && !args.unitTests.isEmpty() &&
@@ -98,24 +123,19 @@ bool canRunLightweight(const QGCCommandLineParser::CommandLineParseResult& args)
 
 int runLightweightTests(int& argc, char* argv[], const QGCCommandLineParser::CommandLineParseResult& args)
 {
-    // UnitTest::init clears QSettings on every row. Never share that store with the app or another shard.
-    const QTemporaryDir settingsDir;
-    if (!settingsDir.isValid()) {
-        qCCritical(UnitTestListLog) << "Cannot isolate test settings:" << settingsDir.errorString();
-        return EXIT_FAILURE;
-    }
     QCoreApplication app(argc, argv);
     QCoreApplication::setOrganizationName(QGC_ORG_NAME);
     QCoreApplication::setOrganizationDomain(QGC_ORG_DOMAIN);
+    // UnitTest::init clears QSettings on every row. Never share that store with another shard.
     QCoreApplication::setApplicationName(QStringLiteral("%1_unittest_%2_%3").arg(QGC_APP_NAME, args.unitTests.first()).arg(QCoreApplication::applicationPid()));
     QSettings::setDefaultFormat(QSettings::IniFormat);
-    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, settingsDir.path());
 
     QGCLoggingCategoryManager::init();
     QGCLoggingCategoryManager::instance()->installFilter(args.loggingOptions.value_or(QString()));
     LogManager::installHandler(args.logOutput);
     LogManager::applyEnvironmentLogLevel();
     const int result = handleTestOptions(args);
+    QGCApplication::removeTestRunData();
     delete LogManager::instance();
     return result;
 }
