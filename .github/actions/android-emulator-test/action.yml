@@ -60,6 +60,8 @@ runs:
       env:
         APK_PATH: ${{ inputs.apk-path }}
         APP_PACKAGE: ${{ inputs.package }}
+        # Without it the log shows nothing of a test that is still running, or that a time limit ended
+        PYTHONUNBUFFERED: '1'
       with:
         api-level: ${{ inputs.android-platform }}
         system-image-api-level: ${{ inputs.android-platform }}
