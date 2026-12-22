@@ -9,6 +9,7 @@ import stat
 import subprocess
 import sys
 import tarfile
+import time
 import zipfile
 from pathlib import Path
 from unittest.mock import patch
@@ -474,6 +475,23 @@ class TestSavePlan:
         monkeypatch.setattr(ccache_helper, "run_captured", run)
         self._plan(*argv, ccache={"cache_miss": 6})
         assert calls == ([["ccache", "--evict-older-than", "3d"]] if evicts else [])
+
+    @pytest.mark.parametrize(("event", "evicts"), [("push", True), ("pull_request", False)])
+    def test_only_a_saved_moc_cache_drops_unused_entries(
+        self, workspace, monkeypatch, event, evicts
+    ):
+        moccache = workspace / ".cache/moccache"
+        (moccache / "stats.log").write_text("hit\tx.h\t1\t/b\t\n")
+        now = time.time()
+        for name, age in (("aa/unused", ccache_helper.UNUSED_MOC_SECONDS + 60), ("bb/used", 60)):
+            manifest = moccache / name / "manifest"
+            manifest.parent.mkdir(parents=True)
+            manifest.write_text("")
+            os.utime(manifest, (now - age, now - age))
+        monkeypatch.setenv("GITHUB_EVENT_NAME", event)
+        self._plan()
+        assert (moccache / "aa/unused").exists() is not evicts
+        assert (moccache / "bb/used").exists()
 
     def test_failed_eviction_only_warns(self, workspace, monkeypatch, gh_output, capsys):
         monkeypatch.setenv("GITHUB_EVENT_NAME", "push")

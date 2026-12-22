@@ -5,8 +5,8 @@ Ccache helper for CI: install compiler tools and plan build cache saves.
 Subcommands:
     install    Install the pinned compiler tools for this runner (ccache; mold and the
                sccache pilot on Linux)
-    save-plan  Decide which compiler and moc caches save-build-cache saves, drop unused
-               compiler objects, pack the snapshot artifact, and mark the job's caches saved
+    save-plan  Decide which compiler and moc caches save-build-cache saves, drop their
+               unused entries, pack the snapshot artifact, and mark the job's caches saved
 
 The build's cache hit rates are part of the job summary's Build section
 (cmake_helper.py build).
@@ -45,6 +45,7 @@ from common.net import fetch_release_member
 from common.platform import host_arch, is_linux, is_macos, is_windows
 from common.proc import run_captured
 from common.tool_version import probe_version, version_prefix_matches
+from moccache.trim import evict_unused
 from qgc_tools.compiler_cache import ccache_stats
 
 from ci.cache.build_cache_artifact import pack_snapshot
@@ -167,6 +168,11 @@ def install_compiler_tools(runner_temp: Path | None, compiler_cache: str = "ccac
 
 # `ccache --show-stats` text: "Misses: N / total" (4.5+) or "cache miss N" (older).
 _SHOW_STATS_MISSES = re.compile(r"^\s*(?:Misses:|cache miss)\s+(\d+)", re.MULTILINE)
+
+
+# A save reads every file of the moc cache, four or five per entry, which took Windows runners up
+# to two minutes. The build has just marked every entry it used, so a quiet week drops none of them.
+UNUSED_MOC_SECONDS = 3 * 24 * 60 * 60
 
 
 def should_save_cache(event_name: str, misses: int | None, min_misses: int) -> bool:
@@ -377,6 +383,9 @@ def main(argv: list[str] | None = None) -> int:
         # A Docker build evicts in its container, which has the ccache that wrote the objects.
         if decisions[0] and args.docker_report is None:
             evict_unused_objects(args.evict_older_than)
+        if decisions[1]:
+            removed = evict_unused(args.moccache_dir, UNUSED_MOC_SECONDS)
+            print(f"Evicted {removed} unused moc cache entries")
         plan = plan_save(
             decisions,
             ccache_key=args.ccache_key,

@@ -39,8 +39,9 @@ Who saves (with the default `save-cache: auto`):
 - On S3, a PR skips a compiler or moc save when the build missed that cache fewer than 20 times
   (`PR_SAVE_MIN_MISSES`), because each save uploads a multi-GB archive.
 - Before a save, ccache objects unused for three days (`CCACHE_EVICT_OLDER_THAN`) are dropped, in the
-  container for Docker builds. The build has just refreshed every object it used, so a quiet week
-  does not empty the cache.
+  container for Docker builds, and moc entries unused for as long (`UNUSED_MOC_SECONDS`), because
+  a save's time follows their file count. The build has just refreshed everything it used, so a
+  quiet week does not empty either cache.
 - **Snapshots (GitHub storage only)**: `build_cache_artifact.py` keeps compiler/moc snapshots as
   workflow artifacts, outside the cache quota, so other cache writes cannot evict them.
   - Retention is seven days (one day left PRs cold whenever master was quiet);

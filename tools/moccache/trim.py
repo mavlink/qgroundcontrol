@@ -74,6 +74,17 @@ def trim(cache_dir: Path, max_bytes: int) -> int:
     return removed
 
 
+def evict_unused(cache_dir: Path, max_age_seconds: float) -> int:
+    """Remove the entries last used more than max_age_seconds ago; return how many were removed."""
+    oldest = time.time() - max_age_seconds
+    removed = 0
+    for last_use, _, mdir in scan_entries(cache_dir):
+        if last_use < oldest:
+            shutil.rmtree(mdir, ignore_errors=True)
+            removed += not mdir.exists()
+    return removed
+
+
 def maybe_auto_trim(cache_dir: Path) -> None:
     """Trim after a miss if MOCCACHE_MAX_SIZE is set, at most once per hour.
 

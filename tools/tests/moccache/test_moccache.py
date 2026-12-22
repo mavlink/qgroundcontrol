@@ -979,6 +979,13 @@ class TestTrim:
         [(last_use, _, _)] = trim.scan_entries(harness.cache)
         assert last_use > stale + 5000
 
+    def test_evict_unused_keeps_recently_used_entries(self, tmp_path: Path) -> None:
+        old = _fake_entry(tmp_path, "aa" + "0" * 6, 100, age=1000)
+        recent = _fake_entry(tmp_path, "bb" + "0" * 6, 100, age=10)
+        assert trim.evict_unused(tmp_path, 500) == 1
+        assert recent.is_dir()
+        assert not old.exists()
+
     def test_trim_cli(self, harness: Harness, monkeypatch: pytest.MonkeyPatch) -> None:
         tree = harness.make_tree("build")
         harness.run(tree)
