@@ -55,6 +55,10 @@ INSTALLERS = ("qgc", "aqt")
 
 DEFAULT_INSTALLER = "qgc"
 
+# Always installed, never cached: an iOS kit downloads as fast as its cache restores, and the two
+# kits took almost half of GitHub's 10 GB, which evicted caches that do save time.
+UNCACHED_TARGETS = ("ios",)
+
 
 def resolve_installer(requested: str) -> str:
     """Return `--installer`, else $QGC_QT_INSTALLER, else QGC's installer (aqt stays a fallback)."""
@@ -220,8 +224,9 @@ def plan_install(
 ) -> dict[str, str]:
     """Return qt-install's plan outputs for *request*, adding any reusable preinstalled root.
 
-    Only a fresh install is saved, and only where *save_allowed* (pull requests from forks cannot
-    write the base repository's cache).
+    The key is empty when there is nothing to restore: a preinstalled root, or a target that is not
+    cached. Only a fresh install is saved, and only where *save_allowed* (pull requests from forks
+    cannot write the base repository's cache).
     """
     arch_dir = resolve_arch_dir(request.arch)
     preinstalled = (
@@ -232,13 +237,14 @@ def plan_install(
         else None
     )
     plan = replace(request, preinstalled_root=str(preinstalled or ""))
+    cached = not preinstalled and plan.target not in UNCACHED_TARGETS
     return {
         "version": plan.version,
         "installer": plan.installer,
-        "key": cache_key(plan),
+        "key": cache_key(plan) if cached else "",
         "cache_path": github_cache_path(Path(plan.outdir) / plan.version / arch_dir),
         "preinstalled_root": plan.preinstalled_root,
-        "save": str(save_allowed and not preinstalled).lower(),
+        "save": str(save_allowed and cached).lower(),
         "plan": plan.to_json(),
     }
 

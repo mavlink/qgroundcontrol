@@ -128,7 +128,7 @@ return to ccache.
 
 | Cache | Key and save rules |
 | --- | --- |
-| Qt SDKs (incl. iOS and Android) | Host, target, arch, version, and a digest of modules, archive subset, and (except aqt) installer. Not saved for a reused preinstalled SDK, a fork PR, or a Copilot session |
+| Qt SDKs (incl. Android, not iOS) | Host, target, arch, version, and a digest of modules, archive subset, and (except aqt) installer. Not saved for a reused preinstalled SDK, a fork PR, or a Copilot session |
 | apt `.deb`s | Distro, arch, month, package-list hash (`apt-debs-…`; a `category` install has its own family). Copilot sessions cannot save and use the `copilot-apt-debs` artifact ([runners.md](runners.md#copilot-agent-environments)) |
 | Gradle User Home | S3 backend only, because on GitHub's cache it evicted compiler caches (#14474). PRs save too. `build-setup` restores it before CPM and Qt: hashing `**/*.gradle*` afterwards fails on Windows at `android_openssl`'s directory symlinks |
 | Android emulator and system image | S3 backend only, because of its size (about 2 GB). API level and month (`android-emulator-v1-…`), with fallback to an older month, which sdkmanager updates. PRs and merge groups only restore |
@@ -138,7 +138,9 @@ return to ccache.
 | Docker application builds | The shared `cache` action with keys per image variant and compiler. The workspace mount exposes `.cache/{ccache,moccache,CPM}`; only cache budgets, the eviction age, statistics settings, and release-tag disables are forwarded from the host |
 | Code Analysis results | Saved by `master` pushes, restored read-only elsewhere. Keys cover tool, arguments, config, compile commands, and dependency contents. Failures are never stored; entries unused for 14 days or beyond 256 MiB are pruned. To force a recompute, bump `analysis-results-v1` |
 
-Not cached: Android emulator AVDs, Flatpak, and uv/Python on GitHub-hosted backends.
+Not cached: Android emulator AVDs, Flatpak, uv/Python on GitHub-hosted backends, and the iOS Qt
+kits (`UNCACHED_TARGETS` in `install_qt.py`). Those install in the 1-2 minutes their restore took,
+and held 4.5 of GitHub's 10 GB, which evicted master's macOS GStreamer and Android CPM caches.
 
 ## Cleanup
 

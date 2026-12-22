@@ -339,11 +339,18 @@ class TestPlan:
         plan = plan_install(replace(request, modules="qtlocation"), str(prefix), save_allowed=True)
 
         assert plan["preinstalled_root"] == str(qt_root)
-        assert plan["save"] == "false"
+        assert (plan["key"], plan["save"]) == ("", "false")
         assert QtPlan.from_json(plan["plan"]).preinstalled_root == str(qt_root)
         fresh = plan_install(request, save_allowed=True)
         assert (fresh["preinstalled_root"], fresh["save"]) == ("", "true")
+        assert fresh["key"]
         assert plan_install(request)["save"] == "false"
+
+    @pytest.mark.parametrize("arch", ["ios_device", "ios_simulator_x86_64"])
+    def test_ios_kits_are_installed_without_a_cache(self, tmp_path, arch) -> None:
+        request = QtPlan("mac", "ios", "6.12.0", arch, str(tmp_path / ".qt/Qt"))
+        plan = plan_install(request, save_allowed=True)
+        assert (plan["key"], plan["save"]) == ("", "false")
 
 
 class TestEnsure:
