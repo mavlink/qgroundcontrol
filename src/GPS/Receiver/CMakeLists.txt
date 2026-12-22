@@ -7,6 +7,7 @@ target_sources(
         GPSReceiverConnectionPolicy.cc
         GPSReceiverConnectionPolicy.h
         GPSReceiverConnector.h
+        GPSReceiverDiagnostics.h
         GPSReceiverFactGroup.cc
         GPSReceiverFactGroup.h
         GPSReceiverMessages.cc

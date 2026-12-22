@@ -25,7 +25,7 @@ ColumnLayout {
     property alias anyDeviceLabel: serialPort.anyDeviceLabel
     readonly property bool serialVisible: serialPort.visible
     // A pending automatic reconnect keeps the saved connection until the user disconnects.
-    readonly property bool editable: !receiver.hasReceiver && !receiver.reconnecting
+    readonly property bool editable: !receiver.hasReceiver && !receiver.reconnecting && receiver.diagnostics.retrySeconds < 0
     readonly property bool _tcp: receiver.effectiveConnectionType === RTKSettings.Tcp
 
     Layout.minimumWidth: 0

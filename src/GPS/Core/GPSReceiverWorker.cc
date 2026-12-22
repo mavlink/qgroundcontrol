@@ -81,6 +81,7 @@ void GPSReceiverWorker::_runSession()
         return;
     }
 
+    emit transportOpened();
     GPSDeadline inactiveAt{0};
     const auto usefulDataReceived = [this, &inactiveAt] { inactiveAt = GPSDeadline::after(_clock.nowUs(), IDLE_SESSION_TIMEOUT); };
     const auto inactiveFor = [this, &inactiveAt] { return inactiveAt.remaining(_clock.nowUs()); };
@@ -98,7 +99,11 @@ void GPSReceiverWorker::_runSession()
         emit receiverDetected(type);
     };
 
-    GPSDriver driver(_type, *transport, _config, std::move(sinks), _clock);
+    // A receive can publish a report before it blocks again or ends in cancellation.
+    // Timestamp decoded traffic independently of the stricter navigation liveness check.
+    GPSDriverObserver observer;
+    observer.decoded = [this](const GPSProtocolEvent&) { _lastMessageMs.store(static_cast<qint64>(_clock.nowUs() / 1000), std::memory_order_relaxed); };
+    GPSDriver driver(_type, *transport, _config, std::move(sinks), _clock, std::move(observer));
 
     if (!driver.configure()) {
         if (!cancelToken.isCancelled()) {

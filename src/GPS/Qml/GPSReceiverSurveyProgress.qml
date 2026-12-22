@@ -9,6 +9,8 @@ import QGroundControl
 import QGroundControl.Controls
 import QGroundControl.GPS
 
+import "GPSDuration.js" as Duration
+
 /// The receiver decides when a survey is complete, even when both bars are full.
 ColumnLayout {
     id: root
@@ -27,18 +29,6 @@ ColumnLayout {
     spacing: ScreenTools.defaultFontPixelHeight / 4
 
     QGCPalette { id: surveyPalette; colorGroupEnabled: root.enabled }
-
-    function _durationText(seconds: real): string {
-        if (seconds < 60) {
-            return qsTr("%1s").arg(seconds)
-        }
-        const minutes = Math.floor(seconds / 60)
-        const remainder = String(seconds % 60).padStart(2, "0")
-        if (minutes < 60) {
-            return qsTr("%1m %2s").arg(minutes).arg(remainder)
-        }
-        return qsTr("%1h %2m %3s").arg(Math.floor(minutes / 60)).arg(String(minutes % 60).padStart(2, "0")).arg(remainder)
-    }
 
     component SurveyRow: GridLayout {
         property alias label: title.text
@@ -85,16 +75,16 @@ ColumnLayout {
         label: root._presentation.acceptedObservationTime ? qsTr("Accepted observation time")
                : root._measured ? qsTr("Duration") : qsTr("Averaging")
         labelText: {
-            const elapsed = root._durationText(current.value)
+            const elapsed = Duration.format(current.value)
             if (!hasTarget) {
                 return elapsed
             }
             if (current.value < target.value) {
-                return qsTr("%1 of %2").arg(elapsed).arg(root._durationText(target.value))
+                return qsTr("%1 of %2").arg(elapsed).arg(Duration.format(target.value))
             }
             // Elapsed averaging time alone cannot confirm how much the receiver has averaged.
             return root._measured ? qsTr("%1 · minimum met").arg(elapsed)
-                                  : qsTr("%1 (target %2)").arg(elapsed).arg(root._durationText(target.value))
+                                  : qsTr("%1 (target %2)").arg(elapsed).arg(Duration.format(target.value))
         }
     }
 

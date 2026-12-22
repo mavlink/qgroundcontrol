@@ -210,9 +210,13 @@ void GPSReceiverConnectionPolicyTest::_retainedSurveyPausesRetries()
     harness.worker()->fail(GPSConnectionError::ConsentRequired, detail);
     QCOMPARE(receiver.errorMessage(), detail);
     QVERIFY(receiver.surveyDecisionRequired());
+    QCOMPARE(receiver.statusText(), GPSReceiver::tr("Connection paused. Review the existing survey."));
     QVERIFY(!receiver.surveyIdentityUnverified());
     QVERIFY(!receiver.reconnecting());
     QVERIFY(!_retryPending(receiver));
+    QVERIFY(receiver.diagnostics().failures.isEmpty());
+    receiver.retryNow();
+    QVERIFY(receiver.surveyDecisionRequired());
     QVERIFY(harness.scheduler.advanceBy(std::chrono::minutes(1)));
     harness.update();
     QCOMPARE(harness.attempts(), 1);
@@ -238,6 +242,92 @@ void GPSReceiverConnectionPolicyTest::_retainedSurveyPausesRetries()
     QVERIFY(!receiver.continueSurvey());
     QVERIFY(!receiver.replaceSurvey());
     QCOMPARE(harness.attempts(), 3);
+}
+
+void GPSReceiverConnectionPolicyTest::_connectionDiagnostics()
+{
+    auto configuration = receiverConfiguration(GPS_AUTOMATIC_MANUFACTURER);
+    useTcp(configuration);
+    PolicyHarness harness(configuration);
+    auto& receiver = harness.receiver;
+    harness.update();
+    QCOMPARE(receiver.diagnostics().attempts, 1);
+    QCOMPARE(receiver.diagnostics().detectionMs, -1);
+    QVERIFY(harness.scheduler.advanceBy(std::chrono::milliseconds(250)));
+    harness.worker()->opened();
+    QVERIFY(harness.scheduler.advanceBy(std::chrono::milliseconds(1234)));
+    harness.update();
+    QCOMPARE(receiver.diagnostics().detectionMs, 1234);
+    QCOMPARE(receiver.diagnostics().configurationMs, -1);
+    harness.worker()->detected(GPSType::ublox);
+    QVERIFY(harness.scheduler.advanceBy(std::chrono::milliseconds(456)));
+    harness.update();
+    QCOMPARE(receiver.diagnostics().configurationMs, 456);
+    QCOMPARE(receiver.diagnostics().uptimeSeconds, -1);
+    harness.worker()->ready();
+    QCOMPARE(receiver.diagnostics().uptimeSeconds, 0);
+    QSignalSpy changes(&receiver, &GPSReceiver::diagnosticsChanged);
+    QVERIFY(harness.scheduler.advanceBy(std::chrono::milliseconds(2999)));
+    harness.update();
+    harness.update();
+    QCOMPARE(changes.size(), 1);
+    QCOMPARE(receiver.diagnostics().detectionMs, 1234);
+    QCOMPARE(receiver.diagnostics().configurationMs, 456);
+    QCOMPARE(receiver.diagnostics().uptimeSeconds, 2);
+    QCOMPARE(receiver.diagnostics().messageAgeSeconds, -1);
+
+    _failSession(harness.worker(), GPSConnectionError::DeviceError);
+    QCOMPARE(receiver.diagnostics().uptimeSeconds, -1);
+    QCOMPARE(receiver.diagnostics().interruptions, 1);
+    QCOMPARE(receiver.diagnostics().failures.size(), 1);
+    QCOMPARE(receiver.diagnostics().retrySeconds, 1);
+    receiver.retryNow();
+    QCOMPARE(receiver.diagnostics().attempts, 2);
+    QCOMPARE(receiver.diagnostics().detectionMs, -1);
+    QCOMPARE(receiver.diagnostics().configurationMs, -1);
+    QCOMPARE(receiver.diagnostics().retrySeconds, -1);
+    QCOMPARE(harness.worker()->capturedConfig().surveyAction, GPSSurveyAction::Protect);
+    QVERIFY(!harness.worker()->capturedConfig().allowPersistentChanges);
+    harness.worker()->ready();
+    receiver.disconnectReceiver();
+    QCOMPARE(receiver.diagnostics().interruptions, 1);
+    QCOMPARE(receiver.diagnostics().failures.size(), 1);
+    configuration.tcpHost = QStringLiteral("other.test");
+    receiver.setConfiguration(configuration);
+    QCOMPARE(receiver.diagnostics().attempts, 0);
+    QVERIFY(receiver.diagnostics().failures.isEmpty());
+}
+
+void GPSReceiverConnectionPolicyTest::_retryNow()
+{
+    PolicyHarness harness(tcpConfiguration());
+    auto& receiver = harness.receiver;
+    harness.update();
+    receiver.retryNow();
+    QCOMPARE(harness.attempts(), 1);
+    for (const int seconds : {1, 2, 4, 8, 16, 30, 30}) {
+        _failSession(harness.worker(), GPSConnectionError::OpenFailed);
+        QCOMPARE(receiver.diagnostics().retrySeconds, seconds);
+        if (seconds > 1) {
+            QVERIFY(harness.scheduler.advanceBy(std::chrono::milliseconds(1001)));
+            harness.update();
+            QCOMPARE(receiver.diagnostics().retrySeconds, seconds - 1);
+        }
+        const auto attempts = harness.attempts();
+        receiver.retryNow();
+        QCOMPARE(harness.attempts(), attempts + 1);
+        QCOMPARE(receiver.diagnostics().attempts, attempts + 1);
+    }
+    QCOMPARE(receiver.diagnostics().interruptions, 0);
+    const auto failures = receiver.diagnostics().failures;
+    QCOMPARE(failures.size(), 5);
+    QVERIFY(failures.first().startsWith(QStringLiteral("Attempt 7 ")));
+    QVERIFY(failures.last().startsWith(QStringLiteral("Attempt 3 ")));
+    _failSession(harness.worker(), GPSConnectionError::OpenFailed);
+    receiver.disconnectReceiver();
+    receiver.retryNow();
+    QCOMPARE(harness.attempts(), 8);
+    QCOMPARE(receiver.diagnostics().retrySeconds, -1);
 }
 
 void GPSReceiverConnectionPolicyTest::_lostConnectionRetriesWithBackoff()
@@ -472,7 +562,7 @@ void GPSReceiverConnectionPolicyTest::_labelsFollowLostSessionOnce()
         summaries.append(receiver.summaryLabel());
     });
     _failSession(harness.worker(), GPSConnectionError::DeviceError);
-    QCOMPARE(statuses, QStringList{GPSReceiver::tr("Connecting automatically...")});
+    QCOMPARE(statuses, QStringList{GPSReceiver::tr("Retrying in %1 s").arg(1)});
     QCOMPARE(summaries, QStringList{QString()});
 }
 
@@ -881,6 +971,8 @@ void GPSReceiverConnectionPolicyTest::_recycledPort()
     QVERIFY(_retryPending(harness.receiver));
     port.boardType = QGCSerialPortInfo::BoardTypePixhawk;
     harness.serial.plug({port});
+    harness.receiver.retryNow();
+    QCOMPARE(harness.attempts(), 1);
     QVERIFY(harness.discover());
     QCOMPARE(harness.attempts(), 1);
     QVERIFY(!_retryPending(harness.receiver));
@@ -987,6 +1079,10 @@ void GPSReceiverConnectionPolicyTest::_retryBacksOffAndRespectsReservations()
     // A port another connection holds is skipped until it is free, without advancing the backoff.
     auto claim = harness.ports.reservePort(QStringLiteral("/test/rtk"));
     QVERIFY(claim);
+    QCOMPARE(harness.receiver.diagnostics().retrySeconds, 2);
+    harness.receiver.retryNow();
+    QCOMPARE(harness.attempts(), 2);
+    QCOMPARE(harness.receiver.diagnostics().retrySeconds, 0);
     QVERIFY(harness.scheduler.advanceBy(std::chrono::seconds(2)));
     harness.update();
     QCOMPARE(harness.attempts(), 2);
@@ -1129,6 +1225,7 @@ void GPSReceiverConnectionPolicyTest::_savedSerialWaitsForReturningPort()
         return;
     }
     QCOMPARE(receiver.errorMessage(), GPSReceiver::tr("Waiting for the receiver on %1.").arg(device));
+    QCOMPARE(receiver.statusText(), GPSReceiver::tr("Waiting for USB receiver..."));
     harness.serial.plug(present);
     harness.update();
     QCOMPARE(harness.attempts(), 1);
@@ -1146,7 +1243,11 @@ void GPSReceiverConnectionPolicyTest::_savedSerialWaitsForReturningPort()
     harness.serial.plug({});
     QCOMPARE(receiver.errorMessage(), unplugged);
     QVERIFY(receiver.reconnecting());
+    QCOMPARE(receiver.diagnostics().retrySeconds, -1);
+    QCOMPARE(receiver.diagnostics().interruptions, 1);
     harness.releaseRetired();
+    receiver.retryNow();
+    QCOMPARE(harness.attempts(), 1);
     QVERIFY(harness.scheduler.advanceBy(std::chrono::seconds(30)));
     harness.update();
     QCOMPARE(harness.attempts(), 1);

@@ -15,6 +15,7 @@
 #include "GPSObservation.h"
 #include "GPSReceiverConnector.h"
 #include "GPSReceiverDescriptor.h"
+#include "GPSReceiverDiagnostics.h"
 #include "GPSReceiverReports.h"
 #include "ScheduledTask.h"
 
@@ -88,6 +89,7 @@ class GPSReceiver : public QObject, private GPSReceiverConnector
     Q_PROPERTY(QString                     receiverIdentity         READ receiverIdentity                                           NOTIFY receiverChanged                 FINAL)
     Q_PROPERTY(QString                     detectedReceiver         READ detectedReceiver                                           NOTIFY receiverChanged                 FINAL)
     Q_PROPERTY(bool                        reconnecting             READ reconnecting                                               NOTIFY receiverChanged                 FINAL)
+    Q_PROPERTY(GPSReceiverDiagnostics      diagnostics              READ diagnostics                                                NOTIFY diagnosticsChanged              FINAL)
     Q_PROPERTY(GPSReceiverPresentation     activePresentation       READ activePresentation                                         NOTIFY receiverChanged                 FINAL)
     Q_PROPERTY(RTKSettings::ReceiverRole   activeRole               READ activeRole                                                 NOTIFY receiverChanged                 FINAL)
     /// The active receiver's RTCM output is a correction source.
@@ -154,6 +156,9 @@ public:
     /// attempt. A serial device that QGroundControl may not open yet is asked for first. Lifecycle observers may
     /// stop or replace this receiver, and delete it only with deleteLater().
     Q_INVOKABLE bool connectReceiver();
+    /// Run a pending automatic retry now, with the same safeguards as a scheduled retry.
+    Q_INVOKABLE void retryNow();
+    GPSReceiverDiagnostics diagnostics() const { return _notified.diagnostics; }
     bool surveyDecisionRequired() const { return !_surveyEndpoint.isEmpty(); }
     bool surveyIdentityUnverified() const;
     Q_INVOKABLE bool continueSurvey() { return _connectConfigured(GPSSurveyAction::Continue); }
@@ -234,6 +239,7 @@ public:
 
 signals:
     void receiverChanged();
+    void diagnosticsChanged();
     void errorMessageChanged();
     void configurationChanged();
     void persistentChangesAllowedChanged();
@@ -279,6 +285,7 @@ private:
         bool persistentChangesAllowed = false;
         QString errorMessage;
         ReceiverState receiver;
+        GPSReceiverDiagnostics diagnostics;
         QString statusText;
         QString summaryLabel;
     };
@@ -352,6 +359,8 @@ private:
     ScheduledTask _outputOverflowTask;
     ScheduledTask _pollTask;
     quint64 _sessionCount = 0;
+    QString _diagnosticKey;
+    GPSReceiverDiagnostics _history;
     QString _errorMessage;
     QString _outputOverflowWarning;
     uint64_t _outputOverflowUs = 0;

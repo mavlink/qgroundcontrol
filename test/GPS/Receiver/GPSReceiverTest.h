@@ -9,6 +9,7 @@ class GPSReceiverTest : public UnitTest
 private slots:
     void _retiredWorkerCannotUpdateReplacement();
     void _receiverPublishesGcsPosition();
+    void _messageAge();
     void _delayedEpochKeepsPositionReceipt();
     void _lateSatelliteCount();
     void _fixedBaseCheck();

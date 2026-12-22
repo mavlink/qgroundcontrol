@@ -27,7 +27,8 @@ QGCGroupBox {
     readonly property bool _surveySaved: root.facts.currentBasePositionSaved
 
     heading: qsTr("GNSS Receiver Status")
-    visible: root._connected || root.receiver.hasReceiver || root.receiver.reconnecting || root.showWhenDisconnected
+    visible: root._connected || root.receiver.hasReceiver || root.receiver.reconnecting || root.receiver.surveyDecisionRequired
+             || root.receiver.diagnostics.retrySeconds >= 0 || root.showWhenDisconnected
 
     /// A status Fact, labelled with its description.
     component FactRow: LabelledLabel {
@@ -40,6 +41,22 @@ QGCGroupBox {
         objectName: "rtkReceiverStatus"
         warning: root.receiver.surveyOverdue || root.receiver.fixedBaseMismatch
         text: root.receiver.statusText || root.disconnectedText
+    }
+
+    GPSNoteLabel {
+        objectName: "gpsWaitingForData"
+        visible: root._connected && root.receiver.diagnostics.uptimeSeconds >= 0 && root.receiver.diagnostics.messageAgeSeconds < 0
+        text: qsTr("Waiting for receiver data...")
+    }
+
+    QGCButton {
+        objectName: "gpsRetryNow"
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+        wrapMode: Text.Wrap
+        visible: root.receiver.diagnostics.retrySeconds > 0
+        text: qsTr("Retry now")
+        onClicked: root.receiver.retryNow()
     }
 
     GPSNoteLabel {
@@ -192,6 +209,10 @@ QGCGroupBox {
         objectName: "rtkAntenna"
         fact: root.facts.antennaState
         visible: root._connected && root.facts.antennaState.rawValue > 0
+    }
+
+    GPSConnectionDetails {
+        diagnostics: root.receiver.diagnostics
     }
 
     GPSSatelliteView {

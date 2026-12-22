@@ -37,6 +37,7 @@ private slots:
     void _saveIdenticalSurvey();
     void _surveySaveOwnership();
     void _surveyDecision();
+    void _connectionDetails();
     void _reconnectingOffersDisconnect();
     void _tcpConnectionFields();
     void _roleSelectsFields();

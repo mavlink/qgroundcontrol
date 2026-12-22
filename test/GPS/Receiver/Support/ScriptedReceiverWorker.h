@@ -37,6 +37,12 @@ public:
 
     bool stopped() const { return _stopped; }
 
+    void opened()
+    {
+        emit transportOpened();
+        deliverQueuedCalls();
+    }
+
     void detected(GPSType type)
     {
         emit receiverDetected(type);

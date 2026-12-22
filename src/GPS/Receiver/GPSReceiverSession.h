@@ -20,6 +20,7 @@
 
 class GPSCorrectionManager;
 class GPSCorrectionSourceHandle;
+struct GPSReceiverDiagnostics;
 class GPSSourceHealth;
 class RuntimeScheduler;
 
@@ -121,6 +122,10 @@ public:
 
     const QString& serialDevice() const { return _connection.serialDevice; }
     bool awaitingPassiveInput() const { return _awaitingPassiveInput; }
+    bool detecting() const { return _detectionStartMs >= 0 && _configurationStartMs < 0 && _readyMs < 0; }
+    bool configuring() const { return _configurationStartMs >= 0 && _readyMs < 0; }
+    bool ready() const { return _readyMs >= 0; }
+    void updateTimings(GPSReceiverDiagnostics& diagnostics) const;
 
     /// The name that must still resolve to the open port, even after the next connection's settings change.
     const QString& serialAlias() const { return _serialAlias; }
@@ -143,6 +148,7 @@ signals:
     /// Survey progress of a configured base.
     void surveyInStatusUpdated(const GPSSurveyReport& report);
     void receiverReady(unsigned baud);
+    void transportOpened();
     /// The first recognized frame on a fixed-rate passive serial connection.
     void passiveInputConfirmed();
     void baudProgressChanged();
@@ -156,6 +162,7 @@ signals:
 
 private:
     void _onSurvey(const GPSSurveyReport& report);
+    void _onTransportOpened();
     void _onReady(const QString& identity, unsigned baud);
     void _onBaudProbe(unsigned baud, unsigned index, unsigned count, GPSType family);
     void _onDetected(GPSType type);
@@ -177,6 +184,9 @@ private:
     QString _identity;
     QString _baudProgress;
     std::optional<GPSType> _detectedType;
+    qint64 _detectionStartMs = -1;
+    qint64 _configurationStartMs = -1;
+    qint64 _readyMs = -1;
     bool _awaitingPassiveInput = false;
     bool _retired = false;
 };

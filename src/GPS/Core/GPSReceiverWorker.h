@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <functional>
@@ -52,6 +53,9 @@ public:
     /// once the session started, as its worker reads the setting.
     void setEndsWhenIdle(bool endsWhenIdle);
 
+    /// Sampled by the receiver's existing poll, without queueing a signal for every message.
+    qint64 lastMessageMs() const { return _lastMessageMs.load(std::memory_order_relaxed); }
+
     /// Longest wait for one read before the session re-checks cancellation.
     static constexpr std::chrono::milliseconds RECEIVE_TIMEOUT{1200};
     /// Warn after this long without useful base data or without a position from a passive receiver.
@@ -60,6 +64,7 @@ public:
     static constexpr std::chrono::seconds IDLE_SESSION_TIMEOUT{30};
 
 signals:
+    void transportOpened();
     void satelliteInfoUpdated(const GPSSatelliteReport& message);
     void positionUpdated(const GPSPositionReport& report);
     /// RTCM output the receiver sent, stamped with the steady clock when it was read.
@@ -88,4 +93,5 @@ private:
     bool _endsWhenIdle = true;
     GPSReceiverConfig _config{};
     GPSClock _clock;
+    std::atomic<qint64> _lastMessageMs{-1};
 };

@@ -11,7 +11,7 @@ QGCButton {
 
     required property GPSReceiver receiver
     property bool pendingEdits: false
-    readonly property bool _active: receiver.hasReceiver || receiver.reconnecting
+    readonly property bool _active: receiver.hasReceiver || receiver.reconnecting || receiver.diagnostics.retrySeconds >= 0
 
     Layout.fillWidth: true
     Layout.minimumWidth: 0
