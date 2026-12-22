@@ -108,9 +108,7 @@ void PX4AirframeSetupUITest::_testCurrentAirframeCategorySelected()
 {
     runWithMockLink([] { return MockLink::startPX4MockLink(); },
                     [&](QPointer<MockLink>, Vehicle*) {
-                        QVERIFY_NO_FAILURE(navigateToConfigureView());
-
-                        QVERIFY_NO_FAILURE(clickSidebarButton(QStringLiteral("vehicleConfig_comp_Airframe")));
+                        QVERIFY(openComponentPage(QStringLiteral("vehicleConfig_comp_Airframe")));
 
                         // The MockLink keeps its default SYS_AUTOSTART, a Quadrotor x, so the
                         // page opens on the Copter tab with that frame type selected

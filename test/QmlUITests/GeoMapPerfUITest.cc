@@ -26,11 +26,8 @@ void GeoMapPerfUITest::_benchmark()
 {
     QVERIFY_NO_FAILURE(startUI());
 
-    QQuickItem* const viewport = findVisibleItem(_rootItem, QStringLiteral("geoMapViewport"), TestTimeout::longMs());
-    QVERIFY2(viewport, "GeoMap 3D viewport not visible");
-
-    auto* const cam = viewport->parentItem()->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
-    QVERIFY2(cam, "GeoMapCamera not found");
+    const auto [viewport, geoMap, cam] = flyViewGeoMap();
+    QVERIFY_NO_FAILURE();
     auto* const patchModel = viewport->parentItem()->findChild<SurfacePatchModel*>(QStringLiteral("geoMapPatchModel"));
     QVERIFY2(patchModel, "SurfacePatchModel not found");
 

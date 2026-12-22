@@ -783,10 +783,8 @@ void PlanComplexItemUITest::_testGeoMapDimmedStructureScanIsOneOutlineFromAbove(
     StructureScanComplexItem* structureScan = nullptr;
     QVERIFY_NO_FAILURE(_addGeoMapStructureScan(structureScan));
 
-    QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
-    QVERIFY(map);
-    auto* const camera = map->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
-    QVERIFY2(camera, "GeoMapCamera not found");
+    const auto [map, camera] = planViewGeoMap();
+    QVERIFY_NO_FAILURE();
     QCOMPARE(camera->mode(), GeoMapCamera::Mode::Mode2D);
     const auto flightPaths = findGeoMapItems(map, QStringLiteral("geoMapStructureScanFlightPath"));
     QVERIFY2(flightPaths.count() == 1, "The structure scan visuals draw no flight path");
@@ -907,10 +905,8 @@ void PlanComplexItemUITest::_testGeoMapStructureScanArrowsAreHiddenBehindTerrain
     QVERIFY_NO_FAILURE(_addGeoMapStructureScan(structureScan));
 
     MissionController* const controller = _missionController();
-    QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
-    QVERIFY(map);
-    auto* const camera = map->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
-    QVERIFY2(camera, "GeoMapCamera not found");
+    const auto [map, camera] = planViewGeoMap();
+    QVERIFY_NO_FAILURE();
     auto* const surface = map->findChild<SurfacePatchModel*>(QStringLiteral("geoMapPatchModel"));
     QVERIFY2(surface, "The map has no surface model");
     auto* const homeAltitudeFact = controller->visualItems()->value<VisualMissionItem*>(0)->property("plannedHomePositionAltitude").value<Fact*>();

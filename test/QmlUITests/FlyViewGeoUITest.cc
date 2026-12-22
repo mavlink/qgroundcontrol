@@ -247,11 +247,8 @@ void FlyViewGeoUITest::_testCameraViewRestoredAtStartup()
 
     QVERIFY_NO_FAILURE(startUI());
 
-    QQuickItem* const viewport = findVisibleItem(_rootItem, QStringLiteral("geoMapViewport"), TestTimeout::longMs());
-    QVERIFY2(viewport, "GeoMap 3D viewport not visible");
-    QQuickItem* const sceneRoot = viewport->parentItem();
-    auto* const cam = sceneRoot->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
-    QVERIFY2(cam, "GeoMapCamera not found");
+    const auto [viewport, sceneRoot, cam] = flyViewGeoMap();
+    QVERIFY_NO_FAILURE();
 
     // A mode transition left running would land on the mode's default tilt here
     QVERIFY(QMetaObject::invokeMethod(sceneRoot, "completeCameraAnimations"));
@@ -277,10 +274,8 @@ void FlyViewGeoUITest::_testCameraViewSavedOutsidePip()
 
     QQuickItem* const adapter = findVisibleItem(_rootItem, QStringLiteral("flyViewGeoMapAdapter"), TestTimeout::longMs());
     QVERIFY2(adapter, "GeoMap adapter not visible");
-    QQuickItem* const viewport = findVisibleItem(_rootItem, QStringLiteral("geoMapViewport"), TestTimeout::longMs());
-    QVERIFY2(viewport, "GeoMap 3D viewport not visible");
-    auto* const cam = viewport->parentItem()->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
-    QVERIFY2(cam, "GeoMapCamera not found");
+    const auto [viewport, geoMap, cam] = flyViewGeoMap();
+    QVERIFY_NO_FAILURE();
 
     Fact* const modeFact = flyViewSettings->geoMapCameraMode();
     Fact* const tiltFact = flyViewSettings->geoMapCameraTilt();
@@ -344,11 +339,8 @@ void FlyViewGeoUITest::_testCloseInPipKeepsSavedCameraView()
 
     QQuickItem* const adapter = findVisibleItem(_rootItem, QStringLiteral("flyViewGeoMapAdapter"), TestTimeout::longMs());
     QVERIFY2(adapter, "GeoMap adapter not visible");
-    QQuickItem* const viewport = findVisibleItem(_rootItem, QStringLiteral("geoMapViewport"), TestTimeout::longMs());
-    QVERIFY2(viewport, "GeoMap 3D viewport not visible");
-    QQuickItem* const sceneRoot = viewport->parentItem();
-    auto* const cam = sceneRoot->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
-    QVERIFY2(cam, "GeoMapCamera not found");
+    const auto [viewport, sceneRoot, cam] = flyViewGeoMap();
+    QVERIFY_NO_FAILURE();
     const QString pipName = QStringLiteral("flyViewPipView");
     QQuickItem* const pipView = findVisibleItem(_rootItem, pipName, TestTimeout::longMs());
     QVERIFY2(pipView, "PiP view not visible");
@@ -570,12 +562,8 @@ void FlyViewGeoUITest::_testModeToggleAndCompass()
 {
     QVERIFY_NO_FAILURE(startUI());
 
-    QQuickItem* const viewport = findVisibleItem(_rootItem, QStringLiteral("geoMapViewport"), TestTimeout::longMs());
-    QVERIFY2(viewport, "GeoMap 3D viewport not visible");
-
-    auto* const cam = viewport->parentItem()->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
-    QVERIFY2(cam, "GeoMapCamera not found");
-    QQuickItem* const sceneRoot = viewport->parentItem();
+    const auto [viewport, sceneRoot, cam] = flyViewGeoMap();
+    QVERIFY_NO_FAILURE();
 
     // Startup: 2D mode, flat terrain, toggle offers 3D
     QCOMPARE(cam->mode(), GeoMapCamera::Mode::Mode2D);
@@ -690,11 +678,8 @@ void FlyViewGeoUITest::_testCircleEditHandles()
 
     QVERIFY_NO_FAILURE(startUI());
 
-    QQuickItem* const viewport = findVisibleItem(_rootItem, QStringLiteral("geoMapViewport"), TestTimeout::longMs());
-    QVERIFY2(viewport, "GeoMap 3D viewport not visible");
-    QQuickItem* const geoMap = viewport->parentItem();
-    auto* const cam = geoMap->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
-    QVERIFY2(cam, "GeoMapCamera not found");
+    const auto [viewport, geoMap, cam] = flyViewGeoMap();
+    QVERIFY_NO_FAILURE();
 
     auto* const orbitVisuals = geoMap->findChild<QQuickItem*>(QStringLiteral("flyViewGeoOrbitCircle"));
     QVERIFY2(orbitVisuals, "Orbit circle visuals not found");
@@ -800,11 +785,8 @@ void FlyViewGeoUITest::_testLoiterRadiusEdit()
                     [this](QPointer<MockLink>, Vehicle* vehicle) {
                         QVERIFY(vehicle->fixedWing());
 
-                        QQuickItem* const viewport = findVisibleItem(_rootItem, QStringLiteral("geoMapViewport"), TestTimeout::longMs());
-                        QVERIFY2(viewport, "GeoMap 3D viewport not visible");
-                        QQuickItem* const geoMap = viewport->parentItem();
-                        auto* const cam = geoMap->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
-                        QVERIFY2(cam, "GeoMapCamera not found");
+                        const auto [viewport, geoMap, cam] = flyViewGeoMap();
+                        QVERIFY_NO_FAILURE();
                         auto* const gotoItem = geoMap->findChild<QQuickItem*>(QStringLiteral("flyViewGeoGotoLocation"));
                         QVERIFY2(gotoItem, "Goto location marker not found");
                         auto* const loiterVisuals = geoMap->findChild<QQuickItem*>(QStringLiteral("flyViewGeoFwdFlightGotoCircle"));
@@ -871,10 +853,8 @@ void FlyViewGeoUITest::_testMapViewSharedWithPlanView()
 {
     QVERIFY_NO_FAILURE(startUI());
 
-    QQuickItem* const viewport = findVisibleItem(_rootItem, QStringLiteral("geoMapViewport"), TestTimeout::longMs());
-    QVERIFY2(viewport, "GeoMap 3D viewport not visible");
-    auto* const cam = viewport->parentItem()->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
-    QVERIFY2(cam, "GeoMapCamera not found");
+    const auto [viewport, geoMap, cam] = flyViewGeoMap();
+    QVERIFY_NO_FAILURE();
 
     // Fly -> Plan: the Plan map opens where the Fly map was left. Earlier tests
     // leave the shared position at kMapCenter, so use a center only this test sets.
@@ -908,11 +888,8 @@ void FlyViewGeoUITest::_testHeadingSharedWithPlanViewModeAndTiltAreNot()
 {
     QVERIFY_NO_FAILURE(startUI());
 
-    QQuickItem* const viewport = findVisibleItem(_rootItem, QStringLiteral("geoMapViewport"), TestTimeout::longMs());
-    QVERIFY2(viewport, "GeoMap 3D viewport not visible");
-    QQuickItem* const flyMap = viewport->parentItem();
-    auto* const flyCamera = flyMap->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
-    QVERIFY2(flyCamera, "GeoMapCamera not found");
+    const auto [viewport, flyMap, flyCamera] = flyViewGeoMap();
+    QVERIFY_NO_FAILURE();
 
     constexpr double kFlyHeading = 120.0;
     constexpr double kFlyTilt = 30.0;
@@ -922,10 +899,8 @@ void FlyViewGeoUITest::_testHeadingSharedWithPlanViewModeAndTiltAreNot()
     flyCamera->setHeading(kFlyHeading);
 
     QVERIFY2(clickToolSelectDropdownButton(QStringLiteral("toolbar_viewPlan")), "Failed to navigate to Plan view");
-    QQuickItem* const planMap = findVisibleItem(_rootItem, QStringLiteral("planView_map"), TestTimeout::longMs());
-    QVERIFY2(planMap, "planView_map not visible");
-    auto* const planCamera = planMap->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
-    QVERIFY2(planCamera, "The Plan map has no GeoMapCamera");
+    const auto [planMap, planCamera] = planViewGeoMap();
+    QVERIFY_NO_FAILURE();
     QTRY_COMPARE_WITH_TIMEOUT(planCamera->heading(), kFlyHeading, TestTimeout::mediumMs());
     QCOMPARE(planCamera->mode(), GeoMapCamera::Mode::Mode2D);
     QCOMPARE(planCamera->tilt(), 0.0);
@@ -948,10 +923,8 @@ void FlyViewGeoUITest::_testResizeKeepsSharedZoom()
 {
     QVERIFY_NO_FAILURE(startUI());
 
-    QQuickItem* const viewport = findVisibleItem(_rootItem, QStringLiteral("geoMapViewport"), TestTimeout::longMs());
-    QVERIFY2(viewport, "GeoMap 3D viewport not visible");
-    auto* const cam = viewport->parentItem()->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
-    QVERIFY2(cam, "GeoMapCamera not found");
+    const auto [viewport, geoMap, cam] = flyViewGeoMap();
+    QVERIFY_NO_FAILURE();
 
     constexpr double kZoom = 14.0;
     cam->lookAt(kMapCenter, 0, 0, cam->distanceForZoomLevel(kZoom));
@@ -980,10 +953,8 @@ void FlyViewGeoUITest::_testPipExitAppliesSharedZoom()
 
     QQuickItem* const adapter = findVisibleItem(_rootItem, QStringLiteral("flyViewGeoMapAdapter"), TestTimeout::longMs());
     QVERIFY2(adapter, "GeoMap adapter not visible");
-    QQuickItem* const viewport = findVisibleItem(_rootItem, QStringLiteral("geoMapViewport"), TestTimeout::longMs());
-    QVERIFY2(viewport, "GeoMap 3D viewport not visible");
-    auto* const cam = viewport->parentItem()->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
-    QVERIFY2(cam, "GeoMapCamera not found");
+    const auto [viewport, geoMap, cam] = flyViewGeoMap();
+    QVERIFY_NO_FAILURE();
 
     constexpr double kFlyZoom = 15.0;
     cam->lookAt(kMapCenter, 0, 0, cam->distanceForZoomLevel(kFlyZoom));
@@ -1204,11 +1175,8 @@ void FlyViewGeoUITest::_testZoomToMissionFromVehicle()
                         QVERIFY2(adapter, "GeoMap adapter not visible");
                         auto* const planController = adapter->property("planMasterController").value<PlanMasterController*>();
                         QVERIFY2(planController, "Fly View PlanMasterController not found");
-                        QQuickItem* const viewport = findVisibleItem(_rootItem, QStringLiteral("geoMapViewport"), TestTimeout::longMs());
-                        QVERIFY2(viewport, "GeoMap 3D viewport not visible");
-                        QQuickItem* const geoMap = viewport->parentItem();
-                        auto* const cam = geoMap->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
-                        QVERIFY2(cam, "GeoMapCamera not found");
+                        const auto [viewport, geoMap, cam] = flyViewGeoMap();
+                        QVERIFY_NO_FAILURE();
                         auto* const positionTracker = geoMap->findChild<MapPositionTracker*>();
                         QVERIFY2(positionTracker, "MapPositionTracker not found");
 
@@ -1313,11 +1281,8 @@ void FlyViewGeoUITest::_testOverlappingMarkersPicker()
             QVERIFY2(adapter, "GeoMap adapter not visible");
             auto* const planController = adapter->property("planMasterController").value<PlanMasterController*>();
             QVERIFY2(planController, "Fly View PlanMasterController not found");
-            QQuickItem* const viewport = findVisibleItem(_rootItem, QStringLiteral("geoMapViewport"), TestTimeout::longMs());
-            QVERIFY2(viewport, "GeoMap 3D viewport not visible");
-            QQuickItem* const geoMap = viewport->parentItem();
-            auto* const cam = geoMap->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
-            QVERIFY2(cam, "GeoMapCamera not found");
+            const auto [viewport, geoMap, cam] = flyViewGeoMap();
+            QVERIFY_NO_FAILURE();
             auto* const positionTracker = geoMap->findChild<MapPositionTracker*>();
             QVERIFY2(positionTracker, "MapPositionTracker not found");
             QTRY_VERIFY_WITH_TIMEOUT(positionTracker->firstVehiclePositionReceived(), TestTimeout::longMs());
@@ -1434,11 +1399,8 @@ void FlyViewGeoUITest::_testMissionLoiterCircleIsNotEditable()
                         QVERIFY2(adapter, "GeoMap adapter not visible");
                         auto* const planController = adapter->property("planMasterController").value<PlanMasterController*>();
                         QVERIFY2(planController, "Fly View PlanMasterController not found");
-                        QQuickItem* const viewport = findVisibleItem(_rootItem, QStringLiteral("geoMapViewport"), TestTimeout::longMs());
-                        QVERIFY2(viewport, "GeoMap 3D viewport not visible");
-                        QQuickItem* const geoMap = viewport->parentItem();
-                        auto* const cam = geoMap->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
-                        QVERIFY2(cam, "GeoMapCamera not found");
+                        const auto [viewport, geoMap, cam] = flyViewGeoMap();
+                        QVERIFY_NO_FAILURE();
                         auto* const positionTracker = geoMap->findChild<MapPositionTracker*>();
                         QVERIFY2(positionTracker, "MapPositionTracker not found");
                         QTRY_VERIFY_WITH_TIMEOUT(positionTracker->firstVehiclePositionReceived(), TestTimeout::longMs());
@@ -1485,10 +1447,8 @@ void FlyViewGeoUITest::_testVehicleMarkerGimbalAzimuth()
                         QQuickItem* const arrow = findVisibleItem(_rootItem, arrowName, TestTimeout::longMs());
                         QVERIFY2(arrow, "Gimbal azimuth arrow not visible");
 
-                        QQuickItem* const viewport = findVisibleItem(_rootItem, QStringLiteral("geoMapViewport"));
-                        QVERIFY2(viewport, "GeoMap 3D viewport not visible");
-                        auto* const cam = viewport->parentItem()->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
-                        QVERIFY2(cam, "GeoMapCamera not found");
+                        const auto [viewport, geoMap, cam] = flyViewGeoMap();
+                        QVERIFY_NO_FAILURE();
                         Gimbal* const gimbal = vehicle->gimbalController()->activeGimbal();
                         QVERIFY2(gimbal, "No active gimbal");
 

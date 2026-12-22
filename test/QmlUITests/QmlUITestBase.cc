@@ -26,6 +26,7 @@
 #include "ColoredSvgImageProvider.h"
 #include "Fact.h"
 #include "FlyViewSettings.h"
+#include "GeoMapCamera.h"
 #include "MAVLinkProtocol.h"
 #include "MockLink.h"
 #include "MultiVehicleManager.h"
@@ -456,6 +457,33 @@ bool QmlUITestBase::clickItemFraction(const QString& objectName, qreal fractionX
         return false;
     }
     return _clickItemAt(item, fractionX, fractionY, objectName);
+}
+
+QmlUITestBase::FlyViewGeoMap QmlUITestBase::flyViewGeoMap()
+{
+    FlyViewGeoMap geoMap;
+    geoMap.viewport = findVisibleItem(_rootItem, QStringLiteral("geoMapViewport"), TestTimeout::longMs());
+    if (geoMap.viewport) {
+        geoMap.map = geoMap.viewport->parentItem();
+        geoMap.camera = geoMap.map->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
+    }
+    if (!geoMap.camera) {
+        QTest::qFail(geoMap.viewport ? "Fly view has no GeoMapCamera" : "Fly view GeoMap viewport not visible", __FILE__, __LINE__);
+    }
+    return geoMap;
+}
+
+QmlUITestBase::PlanViewGeoMap QmlUITestBase::planViewGeoMap()
+{
+    PlanViewGeoMap geoMap;
+    geoMap.map = findVisibleItem(_rootItem, QStringLiteral("planView_map"), TestTimeout::longMs());
+    if (geoMap.map) {
+        geoMap.camera = geoMap.map->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
+    }
+    if (!geoMap.camera) {
+        QTest::qFail(geoMap.map ? "Plan view has no GeoMapCamera" : "planView_map not visible", __FILE__, __LINE__);
+    }
+    return geoMap;
 }
 
 QQuickItem* QmlUITestBase::findVisibleItemScrolled(const QString& objectName, const QString& flickableObjectName)

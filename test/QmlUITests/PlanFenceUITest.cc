@@ -83,10 +83,8 @@ void PlanFenceUITest::_testFenceTabAddsFenceInsideTheGeoMapViewport()
 
     PlanMasterController* const master = _planMasterController();
     QVERIFY(master);
-    QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
-    QVERIFY(map);
-    auto* const camera = map->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
-    QVERIFY2(camera, "GeoMapCamera not found");
+    const auto [map, camera] = planViewGeoMap();
+    QVERIFY_NO_FAILURE();
 
     QVERIFY2(_selectTab(QStringLiteral("fence")), "Failed to open the Fence tab");
 

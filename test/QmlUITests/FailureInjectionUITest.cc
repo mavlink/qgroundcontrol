@@ -12,9 +12,7 @@ void FailureInjectionUITest::_testInjectAndReset()
     runWithMockLink(
         [] { return MockLink::startPX4MockLink(); },
         [&](QPointer<MockLink> /*mockLink*/, Vehicle* /*vehicle*/) {
-            QVERIFY_NO_FAILURE(navigateToConfigureView());
-
-            QVERIFY_NO_FAILURE(clickSidebarButton(QStringLiteral("vehicleConfig_comp_FailureInjection")));
+            QVERIFY(openComponentPage(QStringLiteral("vehicleConfig_comp_FailureInjection")));
 
             // PX4MockLink.params ships SYS_FAILURE_EN=1, so the page starts with injection enabled.
             QVERIFY2(verifyChecked(QStringLiteral("failureInjection_enableCheckbox"), true, "on page open"), "SYS_FAILURE_EN checkbox not checked on page open");
@@ -50,9 +48,7 @@ void FailureInjectionUITest::_testResetAvailableAfterDisablingInjection()
     runWithMockLink(
         [] { return MockLink::startPX4MockLink(); },
         [&](QPointer<MockLink> /*mockLink*/, Vehicle* /*vehicle*/) {
-            QVERIFY_NO_FAILURE(navigateToConfigureView());
-
-            QVERIFY_NO_FAILURE(clickSidebarButton(QStringLiteral("vehicleConfig_comp_FailureInjection")));
+            QVERIFY(openComponentPage(QStringLiteral("vehicleConfig_comp_FailureInjection")));
 
             QVERIFY2(clickButton(QStringLiteral("failureInjection_injectButton")), "Failed to click Inject failure");
 
