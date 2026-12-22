@@ -388,6 +388,7 @@ std::optional<int> Platform::initialize(int argc, char* argv[], const QGCCommand
 #endif
     }
     VideoBackend::instance().configureQtGraphics(args.useSwRast);
+    VideoBackend::configureQtMultimedia();
     QCoreApplication::setAttribute(Qt::AA_CompressTabletEvents);
 
     return std::nullopt;

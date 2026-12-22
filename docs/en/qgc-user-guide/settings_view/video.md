@@ -64,7 +64,8 @@ Connection settings vary by source type:
   the [Recording Codec and Recording Quality](#local-video-storage) settings; it doesn't
   measure a stream's bitrate or packet loss, and the decoder, CPU video path and RTP jitter latency settings don't
   apply to it, so they are hidden. Changing it restarts the video stream. Builds without GStreamer always
-  use Qt Multimedia and don't show the setting. When GStreamer fails to start, QGroundControl says so in a message and
+  use Qt Multimedia and don't show the setting. On Android, Qt Multimedia decodes streams in software, as it can't record
+  them otherwise, which takes more of the processor than GStreamer's hardware decoding. When GStreamer fails to start, QGroundControl says so in a message and
   plays the streams with Qt Multimedia, whatever this setting.
   On Linux and Android there is a third choice, **FFmpeg (experimental)**, which plays the same streams with the
   FFmpeg libraries directly and shows each frame as soon as it is decoded. It records a stream as GStreamer does,

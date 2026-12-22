@@ -358,7 +358,7 @@ packets lost in between. The jitter is the interarrival jitter of appendix A.8 f
 
 ### Qt defects
 
-The video code works around four defects and one missing option in Qt Multimedia, and has no workaround for two more, as
+The video code works around five defects and one missing option in Qt Multimedia, and has no workaround for two more, as
 found in Qt 6.12.1. Qt locations are relative to `qtmultimedia/src/`, QGC locations to this directory. A comment at
 each QGC location names the defect.
 
@@ -370,6 +370,7 @@ each QGC location names the defect.
 | The angle Qt reads from a display matrix that both mirrors and turns by a quarter is for a picture mirrored first, but Qt shows a frame turned first, so the picture is upside down. | `qVideoTransformationFromMatrix()` in `multimedia/qmultimediautils.cpp` | `applyDisplayMatrix()` in `../FFmpeg/FFmpegQtInternals.cc` works out the angle itself. | The minimum Qt's angle is for a picture turned first. `applyDisplayMatrix()` can then use Qt's function. |
 | On `EGL_BAD_PARAMETER`, the check for a DMABuf modifier the display doesn't support returns whether it does. A supported one is then unrecoverable, and an unsupported one is not. Found by reading the source, not reproduced. | `dmaModifierIsNotSupportedByDisplay()` in `multimedia/video/qdmabuftextureimporter.cpp` | None: `ImportResult::unrecoverable` (`HwBuffers/dmabuf/GstQtDmaBufImport.h`) is as Qt says. It turns the path off for one stream layout only, and 30 failures in a row do the same for the others. | The minimum Qt's check is right. Only the comment changes. |
 | On Android, a camera recording takes several times the bit rate its quality asks for: the encoder is opened with a time base of one frame, but gets its frames' times in the muxer's. | `VideoFrameEncoder` in `plugins/multimedia/ffmpeg/recordingengine/qffmpegvideoframeencoder.cpp` | None: no setting of the recorder corrects the times (`../QtMultimedia/QtVideoRecorder.cc`). | The minimum Qt's encoder gets both in one time base. Only the comment goes. |
+| On Android, `QMediaRecorder` can't encode the frames of a `MediaCodec` decoder: they exist only on the decoder's surface, and FFmpeg can't copy them to memory (Qt's source names QTBUG-116836). | `VideoFrameEncoder::sendFrame()` in `plugins/multimedia/ffmpeg/recordingengine/qffmpegvideoframeencoder.cpp` | `VideoBackend::configureQtMultimedia()` (`../Receiver/VideoBackend.cc`) has Qt's player decode in software, for the whole process: `QPlaybackOptions` has no choice of decoder. | A recording of a stream decoded by `MediaCodec` works. |
 | A `QMediaPlayer`'s RTSP transport can only be chosen with the `QT_FFMPEG_RTSP_TRANSPORT` environment variable, which is process-wide and read on a worker thread while the source loads. `QPlaybackOptions` has no transport. | `loadMedia()` in `plugins/multimedia/ffmpeg/playbackengine/qffmpegmediadataholder.cpp` | `setRtspTransport()` in `../QtMultimedia/QtMultimediaVideoReceiver.cc` sets the variable before an open that needs another transport than it names, so receivers that open at the same time can get each other's transport. | `QPlaybackOptions` carries the transport. The receiver then sets it there. |
 
 This project has reported none of these to Qt. As of November 2026:

@@ -63,6 +63,19 @@ VideoReceiver* VideoBackend::createReceiver(QObject* parent)
     return new QtMultimediaVideoReceiver(parent);
 }
 
+void VideoBackend::configureQtMultimedia()
+{
+#ifdef Q_OS_ANDROID
+    // Qt defect, seen in Qt 6.12.1 on Android: the recorder can't encode the frames of a MediaCodec decoder, which
+    // exist only on the decoder's surface, so a stream QtMultimediaVideoReceiver plays couldn't be recorded. Its player
+    // decodes in software where no device type is named; it has no setting of its own for that. The user's value wins.
+    constexpr const char* kDecodingDevicesEnv = "QT_FFMPEG_DECODING_HW_DEVICE_TYPES";
+    if (!qEnvironmentVariableIsSet(kDecodingDevicesEnv)) {
+        (void) qputenv(kDecodingDevicesEnv, ",");
+    }
+#endif
+}
+
 bool VideoBackend::disabledForUnitTests()
 {
     return qgcApp() && QGC::runningUnitTests();

@@ -33,8 +33,8 @@ constexpr qint64 kMaxStreamStepUs = 1000000;
 /// keyframe it starts on. FFmpeg needs 2048 bytes to tell a format.
 /// Not for MPEG-TS, whose streams FFmpeg finds by reading it: a read too short to meet the video plays none.
 constexpr int kDescribedStreamProbeBytes = 8192;
-/// Android keeps FFmpeg's default, untried: its MediaCodec decoders are given the picture size as they are created,
-/// which is before a short read has met it.
+/// Android keeps FFmpeg's default, untried: a MediaCodec decoder, which the user can still ask Qt for
+/// (VideoBackend::configureQtMultimedia()), is given the picture size as it is created, before a short read has met it.
 #ifdef Q_OS_ANDROID
 constexpr bool kShortProbe = false;
 #else
