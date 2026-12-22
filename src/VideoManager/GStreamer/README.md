@@ -146,7 +146,7 @@ it has no element factory.
     memory to square pixels; nothing in the bin scales GPU memory (d3d12convert aside), so a decoder whose pixels
     aren't square negotiates system memory.
   - With `gpuZeroCopy`, ahead of it, only the GPU memory the renderer Qt Quick uses can import. Under OpenGL: DMA_DRM
-    and DMABuf on EGL while the DMABuf import works (see
+    and DMABuf on EGL while the stream's DMABuf import works (see
     [DMABuf zero-copy diagnostics](#dmabuf-zero-copy-diagnostics)), AHardwareBuffer on EGL (Android), and GLMemory,
     which reaches Qt through the GL share group, on EGL or GLX. Under Direct3D11: D3D11Memory, and ahead of it NV12
     and P010 D3D12Memory once Qt's device is known to open it (see D3D12 frames under Direct3D 11). Under
@@ -476,10 +476,10 @@ textures, and then until the GPU has finished drawing with them where EGL export
   auxiliary planes (Intel CCS, AMD DCC, Arm AFBC, Qualcomm UBWC) don't. Buffers negotiated with plain
   `memory:DMABuf` caps import without a modifier, leaving the layout to the driver.
 - An import Qt calls unrecoverable (`EGL_BAD_MATCH` from a broken EGL/driver pairing, QTBUG-112312, and some
-  `EGL_BAD_PARAMETER`), or 30 failed imports in a row of one layout (modifier,
-  format and size, so that another stream's imports don't end the run), turn the path off until the scene graph is
-  recreated: the sink stops offering DMABuf and DMA_DRM caps and asks upstream to renegotiate. Until upstream has,
-  LINEAR frames take the CPU path. An import the driver refused counts, and so does any failed import of a tiled
+  `EGL_BAD_PARAMETER`), or 30 failed imports in a row, turn the path off for the stream's layout (modifier, format and
+  size) until the scene graph is recreated: the sinks of streams in that layout stop offering DMABuf and DMA_DRM caps
+  and ask upstream to renegotiate, and other streams go on importing. Until upstream has, LINEAR frames take the CPU
+  path. An import the driver refused counts, and so does any failed import of a tiled
   frame, which nothing else can show.
 - A tiled frame (a DMA_DRM modifier other than LINEAR) has no CPU layout: when no import takes it, it is dropped rather
   than shown scrambled, and counted in the sink's `tiled-drops` frame stat. One whose import fails on the render

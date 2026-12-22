@@ -278,10 +278,10 @@ void* dmaBufImportDisplay() noexcept
 #endif
 }
 
-bool dmaBufImportDisabled() noexcept
+bool dmaBufImportDisabled([[maybe_unused]] const GstHw::DmaBufLayout& layout) noexcept
 {
 #if defined(QGC_HAS_GST_DMABUF_GPU_PATH)
-    return GstDmaBufVideoBuffer::importDisabled();
+    return GstDmaBufVideoBuffer::importDisabled(layout);
 #else
     return false;
 #endif

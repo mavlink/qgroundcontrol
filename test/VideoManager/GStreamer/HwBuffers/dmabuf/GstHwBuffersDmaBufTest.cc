@@ -567,17 +567,16 @@ void GstHwBuffersDmaBufTest::_testDmaBufTiledFrameDroppedWithoutImport()
 
     GstDmaBufVideoBuffer::resetCachedState();
     const auto resetLatch = qScopeGuard([] { GstDmaBufVideoBuffer::resetCachedState(); });
-    if (importDisabled) {
-        expectLogMessage("Video.GStreamer.HwBuffers.GstDmaBuf", QtWarningMsg, QRegularExpression(QStringLiteral("EGL_BAD_MATCH")));
-        GstDmaBufVideoBuffer::recordImportFailureForTest(/*unrecoverable=*/true);
-        verifyExpectedLogMessage();
-        ignoreLogMessage("Video.GStreamer.HwBuffers.Factory", QtWarningMsg, QRegularExpression(QStringLiteral("plane-handle validation")));
-    }
-
     GstVideoInfo info;
     const QByteArray caps = QStringLiteral("video/x-raw(memory:DMABuf),format=DMA_DRM,drm-format=%1,width=64,height=64").arg(drmFormat).toLatin1();
     const GstTest::SamplePtr sample = makeMemfdDmaBufSample(GST_VIDEO_FORMAT_NV12, info, caps.constData());
     QVERIFY(sample);
+    if (importDisabled) {
+        expectLogMessage("Video.GStreamer.HwBuffers.GstDmaBuf", QtWarningMsg, QRegularExpression(QStringLiteral("EGL_BAD_MATCH")));
+        GstDmaBufVideoBuffer::recordImportFailureForTest(GstHw::dmaBufLayout(gst_sample_get_caps(sample.get()), info));
+        verifyExpectedLogMessage();
+        ignoreLogMessage("Video.GStreamer.HwBuffers.Factory", QtWarningMsg, QRegularExpression(QStringLiteral("plane-handle validation")));
+    }
 
     HwVideoBufferContext context;
     context.gpuEnabled = true;
@@ -674,6 +673,7 @@ void GstHwBuffersDmaBufTest::_testDmaBufImportFailureLatch()
         makeMemfdDmaBufSample(GST_VIDEO_FORMAT_NV12, info, tiled ? "video/x-raw(memory:DMABuf),format=DMA_DRM,drm-format=NV12:0x0100000000000002,width=64,height=64" : nullptr);
     QVERIFY(sample);
     const GstDmaBufVideoBuffer frame(sample.get(), info, QVideoFrameFormat(QSize(64, 64), QVideoFrameFormat::Format_NV12), EGL_NO_DISPLAY);
+    const GstHw::DmaBufLayout layout = GstHw::dmaBufLayout(gst_sample_get_caps(sample.get()), info);
     sample.reset();
     GstVideoInfo otherInfo;
     GstTest::SamplePtr otherSample = makeMemfdDmaBufSample(GST_VIDEO_FORMAT_RGBA, otherInfo);
@@ -691,7 +691,7 @@ void GstHwBuffersDmaBufTest::_testDmaBufImportFailureLatch()
         if (disables) {
             verifyExpectedLogMessage();
         }
-        QCOMPARE(GstDmaBufVideoBuffer::importDisabled(), disables);
+        QCOMPARE(HwBuffers::dmaBufImportDisabled(layout), disables);
         if (importedBetween == int(ImportedBetween::OtherStream)) {
             otherStream.noteImportOutcomeForTest(Outcome::Imported);
         } else if (importedBetween == int(ImportedBetween::SameStream)) {
@@ -701,6 +701,7 @@ void GstHwBuffersDmaBufTest::_testDmaBufImportFailureLatch()
     if (failuresToDisable > 0) {
         QVERIFY2(!frame.validatePlaneHandles(), "A disabled importer must send frames to the CPU path");
     }
+    QVERIFY2(otherStream.validatePlaneHandles(), "One stream's failed imports must not disable another's");
 }
 
 void GstHwBuffersDmaBufTest::_testDmaBufProducerWaitNeedsSignalledFences_data()

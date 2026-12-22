@@ -16,7 +16,7 @@
 #include "common/GstHwFrameMapping.h"   // GstHw::FrameMapping, the CPU frame map
 #include "common/GstHwPathTelemetry.h"  // the GPU path statistics
 #include "common/GstHwTypes.h"          // HwVideoBufferPath, HwVideoBufferContext
-#include "common/GstHwVideoInfo.h"      // GstHw::dmaDrmAwareVideoInfo()
+#include "common/GstHwVideoInfo.h"      // GstHw::dmaDrmAwareVideoInfo(), DmaBufLayout
 #include "dmabuf/GstDmaDrmCaps.h"       // the DMA_DRM sink caps, with the DMABuf path only
 
 class GstHwVideoBuffer;
@@ -99,9 +99,9 @@ void* qtEglDisplay() noexcept;
 /// Safe off the GUI thread.
 void* dmaBufImportDisplay() noexcept;
 
-/// True once an import failure has disabled the DMABuf path, until resetCachedGpuResources(): nothing imports with
-/// its display meanwhile. Safe off the GUI thread.
-bool dmaBufImportDisabled() noexcept;
+/// True once failed imports have disabled the DMABuf path for frames of @p layout, until resetCachedGpuResources().
+/// Safe off the GUI thread.
+bool dmaBufImportDisabled(const GstHw::DmaBufLayout& layout) noexcept;
 
 /// The DXGI adapter of the Direct3D device Qt Quick renders with, as the decoders' "adapter-luid" names theirs; 0
 /// until the scene graph publishes that device, and for any other renderer. Safe off the GUI thread.

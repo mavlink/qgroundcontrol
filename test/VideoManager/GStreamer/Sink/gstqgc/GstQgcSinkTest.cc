@@ -981,20 +981,40 @@ void GstQgcSinkTest::_testQgcQVideoSinkReconfiguresOnDmaBufImportChange()
     QCOMPARE(harness.pushFrame(GST_SECOND), GST_FLOW_OK);
     QVERIFY(!harness.takeReconfigure());
 
+    const auto failImport = [this](int width) {
+        expectLogMessage("Video.GStreamer.HwBuffers.GstDmaBuf", QtWarningMsg, QRegularExpression(QStringLiteral("EGL_BAD_MATCH")));
+        GstDmaBufVideoBuffer::recordImportFailureForTest({.format = GST_VIDEO_FORMAT_BGRA, .width = width, .height = GstQgcTest::SinkHarness::kHeight});
+        verifyExpectedLogMessage();
+    };
+    // Another stream's failure is none of this one's.
+    failImport(640);
+    QCOMPARE(harness.pushFrame(GST_SECOND), GST_FLOW_OK);
+    QVERIFY(!harness.takeReconfigure());
+    QVERIFY(offersDmaBuf(harness.element()));
+
     // An import failure no later frame avoids: the sink must stop offering DMABuf (DMA_DRM included) at once, or a
     // tiled stream would stay negotiated and its frames could only be dropped.
-    expectLogMessage("Video.GStreamer.HwBuffers.GstDmaBuf", QtWarningMsg, QRegularExpression(QStringLiteral("EGL_BAD_MATCH")));
-    GstDmaBufVideoBuffer::recordImportFailureForTest(/*unrecoverable=*/true);
-    verifyExpectedLogMessage();
+    failImport(GstQgcTest::SinkHarness::kWidth);
     QCOMPARE(harness.pushFrame(2 * GST_SECOND), GST_FLOW_OK);
     QVERIFY2(harness.takeReconfigure(), "disabling the DMABuf import must ask upstream to renegotiate");
     QVERIFY(!offersDmaBuf(harness.element()));
     QCOMPARE(harness.pushFrame(3 * GST_SECOND), GST_FLOW_OK);
     QVERIFY2(!harness.takeReconfigure(), "one change must ask for one renegotiation");
 
+    // What upstream renegotiates to is another layout, by which the sink must not offer DMABuf again.
+    constexpr int kNewWidth = 2 * GstQgcTest::SinkHarness::kWidth;
+    constexpr gsize kNewFrameBytes = 2 * GstQgcTest::SinkHarness::kFrameBytes;
+    const GStreamer::GstCapsPtr renegotiated = GStreamer::adoptCaps(gst_caps_new_simple(
+        "video/x-raw", "format", G_TYPE_STRING, "BGRA", "width", G_TYPE_INT, kNewWidth, "height", G_TYPE_INT, GstQgcTest::SinkHarness::kHeight, "framerate", GST_TYPE_FRACTION, 30,
+        1, nullptr));
+    QVERIFY(harness.pushEvent(gst_event_new_caps(renegotiated.get())));
+    QCOMPARE(harness.pushFrame(4 * GST_SECOND, kNewFrameBytes), GST_FLOW_OK);
+    QVERIFY(!harness.takeReconfigure());
+    QVERIFY(!offersDmaBuf(harness.element()));
+
     // A recreated scene graph clears the latch.
     GstDmaBufVideoBuffer::resetCachedState();
-    QCOMPARE(harness.pushFrame(4 * GST_SECOND), GST_FLOW_OK);
+    QCOMPARE(harness.pushFrame(5 * GST_SECOND, kNewFrameBytes), GST_FLOW_OK);
     QVERIFY(harness.takeReconfigure());
     QVERIFY(offersDmaBuf(harness.element()));
 }

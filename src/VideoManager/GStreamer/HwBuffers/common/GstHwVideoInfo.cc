@@ -46,6 +46,21 @@ bool hasCpuLayout([[maybe_unused]] GstCaps* caps)
     return true;
 }
 
+DmaBufLayout dmaBufLayout([[maybe_unused]] GstCaps* caps, const GstVideoInfo& info)
+{
+    DmaBufLayout layout{.format = GST_VIDEO_INFO_FORMAT(&info), .width = GST_VIDEO_INFO_WIDTH(&info), .height = GST_VIDEO_INFO_HEIGHT(&info)};
+#if GST_CHECK_VERSION(1, 24, 0)
+    if (caps && gst_video_is_dma_drm_caps(caps)) {
+        GstVideoInfoDmaDrm drmInfo;
+        gst_video_info_dma_drm_init(&drmInfo);
+        if (gst_video_info_dma_drm_from_caps(&drmInfo, caps)) {
+            layout.modifier = drmInfo.drm_modifier;
+        }
+    }
+#endif
+    return layout;
+}
+
 int planeHeight(const GstVideoInfo& info, int plane)
 {
     const int component = firstComponentOf(info, plane);
