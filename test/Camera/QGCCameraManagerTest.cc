@@ -29,7 +29,7 @@ void QGCCameraManagerTest::_testCameraList()
 ///
 /// In production this is reached when a camera reappears after a silent period (which
 /// re-requests camera info with infoReceived still true) and then goes silent again for
-/// kSilentTimeoutMs while the request is pending. The test shortcuts the two 5 second
+/// _silentTimeoutMs while the request is pending. The test shortcuts the two 5 second
 /// silent periods by performing the same cleanup _checkForLostCameras() does (take from
 /// _cameraInfoRequest + delete) while the request is pending.
 ///
@@ -112,6 +112,7 @@ void QGCCameraManagerTest::_testLostCurrentCameraIsAnnounced()
     // It sends no more heartbeats, so it is taken for lost: the stand-in camera is the current one again, at the
     // same index.
     QSignalSpy currentCameraSpy(cameraManager, &QGCCameraManager::currentCameraChanged);
+    cameraManager->_silentTimeoutMs = 100;
     QTRY_COMPARE_WITH_TIMEOUT(cameraManager->currentCameraInstance(), standIn, TestTimeout::longMs());
     QCOMPARE(cameraManager->currentCamera(), 0);
     QCOMPARE(currentCameraSpy.count(), 1);

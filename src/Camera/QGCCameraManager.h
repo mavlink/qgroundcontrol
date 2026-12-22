@@ -155,6 +155,7 @@ private:
     QHash<uint8_t, CameraInfoRequestContext*> _cameraInfoContexts;
     static QVariantList _cameraList;
     bool _initialConnectComplete = false;
+    int _silentTimeoutMs = 5000;  ///< A camera without heartbeats for this long is lost. Shortened by tests.
 
     QHash<int, double> _aspectByCompId;
 };

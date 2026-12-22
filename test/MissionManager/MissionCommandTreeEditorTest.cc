@@ -1,10 +1,11 @@
 #include "MissionCommandTreeEditorTest.h"
 
+#include <memory>
 #include <utility>
 
 #include <QtCore/QRegularExpression>
-#include <QtCore/QScopeGuard>
 #include <QtQml/QQmlApplicationEngine>
+#include <QtQml/QQmlComponent>
 #include <QtQml/QQmlContext>
 
 #include "AppSettings.h"
@@ -14,6 +15,22 @@
 #include "QGCCorePlugin.h"
 #include "SettingsManager.h"
 #include "SimpleMissionItem.h"
+
+void MissionCommandTreeEditorTest::initTestCase()
+{
+    UnitTest::initTestCase();
+    _engine = QGCCorePlugin::instance()->createQmlApplicationEngine(this);
+    QVERIFY(_engine);
+}
+
+void MissionCommandTreeEditorTest::cleanupTestCase()
+{
+    if (_engine) {
+        QGCCorePlugin::instance()->destroyQmlApplicationEngine(_engine);
+        _engine = nullptr;
+    }
+    UnitTest::cleanupTestCase();
+}
 
 void MissionCommandTreeEditorTest::_testEditors_data()
 {
@@ -56,13 +73,13 @@ void MissionCommandTreeEditorTest::_testEditors()
         missionItems.append(QVariant::fromValue(simpleItem));
     }
 
-    QQmlApplicationEngine* const qmlAppEngine = QGCCorePlugin::instance()->createQmlApplicationEngine(this);
-    const auto destroyEngine = qScopeGuard([qmlAppEngine]() { QGCCorePlugin::instance()->destroyQmlApplicationEngine(qmlAppEngine); });
-    qmlAppEngine->rootContext()->setContextProperty("planMasterController", &masterController);
-    qmlAppEngine->rootContext()->setContextProperty("missionItems", missionItems);
-    qmlAppEngine->load(QUrl(QStringLiteral("qrc:/qml/MissionCommandTreeEditorTestWindow.qml")));
-    QCOMPARE(qmlAppEngine->rootObjects().size(), 1);
-    QTRY_COMPARE_WITH_TIMEOUT(qmlAppEngine->rootObjects().constFirst()->property("loadedEditorCount").toInt(), missionItems.size(), TestTimeout::mediumMs());
+    QQmlContext context(_engine->rootContext());
+    context.setContextProperty(QStringLiteral("planMasterController"), &masterController);
+    context.setContextProperty(QStringLiteral("missionItems"), missionItems);
+    QQmlComponent component(_engine, QUrl(QStringLiteral("qrc:/qml/MissionCommandTreeEditorTestWindow.qml")));
+    const std::unique_ptr<QObject> window(component.create(&context));
+    QVERIFY2(window, qPrintable(component.errorString()));
+    QTRY_COMPARE_WITH_TIMEOUT(window->property("loadedEditorCount").toInt(), missionItems.size(), TestTimeout::mediumMs());
 }
 
 UT_REGISTER_TEST(MissionCommandTreeEditorTest)

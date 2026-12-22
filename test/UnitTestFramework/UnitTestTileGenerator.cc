@@ -1,5 +1,7 @@
 #include "UnitTestTileGenerator.h"
 
+#include <array>
+
 #include <QtCore/QAtomicInt>
 #include <QtCore/QBuffer>
 #include <QtCore/QFile>
@@ -58,14 +60,20 @@ QByteArray _syntheticTerrariumTileData(int x, int y, int zoom)
     const QPointF minCorner = TileMath::tileMinCorner({x, y, zoom});
     const double span = TileMath::tileSpanAtZoom(zoom);
 
+    // World x maps to longitude alone and y to latitude alone
+    std::array<double, kSize> longitudes;
+    for (int col = 0; col < kSize; col++) {
+        longitudes[col] = TileMath::worldToGeo(QPointF(minCorner.x() + span * ((col + 0.5) / kSize), minCorner.y())).longitude();
+    }
+
     QImage image(kSize, kSize, QImage::Format_RGB888);
     for (int row = 0; row < kSize; row++) {
         // Slippy row 0 is the tile's north edge; world y grows north
         const double worldY = minCorner.y() + span * (1.0 - ((row + 0.5) / kSize));
+        const double latitude = TileMath::worldToGeo(QPointF(minCorner.x(), worldY)).latitude();
         uchar* line = image.scanLine(row);
         for (int col = 0; col < kSize; col++) {
-            const double worldX = minCorner.x() + span * ((col + 0.5) / kSize);
-            const double height = UnitTestTerrainData::heightAt(TileMath::worldToGeo(QPointF(worldX, worldY)));
+            const double height = UnitTestTerrainData::heightAt(QGeoCoordinate(latitude, longitudes[col]));
             // Terrarium: height = (R*256 + G + B/256) - 32768, i.e. 1/256 m quanta,
             // clamped to the 24-bit representable range
             const qint64 q = qBound(Q_INT64_C(0), qRound64((height + 32768.0) * 256.0), Q_INT64_C(0xFFFFFF));
@@ -77,7 +85,7 @@ QByteArray _syntheticTerrariumTileData(int x, int y, int zoom)
 
     QByteArray data;
     QBuffer buffer(&data);
-    if (!buffer.open(QIODevice::WriteOnly) || !image.save(&buffer, "PNG")) {
+    if (!buffer.open(QIODevice::WriteOnly) || !image.save(&buffer, "PNG", 100 /* uncompressed */)) {
         qFatal("UnitTestTileGenerator: failed to encode synthetic terrarium tile PNG");
     }
     return data;

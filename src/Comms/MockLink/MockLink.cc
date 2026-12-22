@@ -3808,7 +3808,7 @@ void MockLink::_apmCompassCalWorker()
 
         _apmCompassCalProgress = -1;  // deactivate
     } else {
-        _apmCompassCalProgress = qMin(pct + 5, 100);
+        _apmCompassCalProgress = qMin(pct + 10, 100);
     }
 }
 

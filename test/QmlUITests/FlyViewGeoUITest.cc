@@ -1,5 +1,6 @@
 #include "FlyViewGeoUITest.h"
 
+#include <chrono>
 #include <cmath>
 #include <functional>
 #include <optional>
@@ -32,6 +33,7 @@
 #include "FlyViewSettings.h"
 #include "GPSManager.h"
 #include "GPSProtocolMath.h"
+#include "GPSSourceHealth.h"
 #include "GeoMapCamera.h"
 #include "GeoMapItem.h"
 #include "GeoMapProjectedPath.h"
@@ -106,6 +108,10 @@ void FlyViewGeoUITest::_testStationaryGcsMarker()
     auto* const manager = GPSManager::instance()->positionManager();
     GPSTest::PositionSource source;
     const GPSTest::ScopedPositionSource binding(*manager, source);
+    auto* const health = manager->findChild<GPSSourceHealth*>(Qt::FindDirectChildrenOnly);
+    QVERIFY(health);
+    health->setFreshnessTimeout(std::chrono::milliseconds(500));
+    const auto restoreFreshness = qScopeGuard([health] { health->setFreshnessTimeout(GPSSourceHealth::FRESHNESS_TIMEOUT); });
     QGeoPositionInfo fix(kMapCenter, QDateTime::currentDateTimeUtc());
     fix.setAttribute(QGeoPositionInfo::HorizontalAccuracy, 3);
     source.publish(fix);

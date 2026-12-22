@@ -203,7 +203,7 @@ void OnboardLogUITest::_ftpFullPageUITest()
             // to outlast the 500ms progress-status throttle.
             const QList<MockLinkFTP::LogFile> logFiles = {
                 {QStringLiteral("log_old.ulg"), 4000, 1700000000},
-                {QStringLiteral("log_new.ulg"), 150000, 1700086400},
+                {QStringLiteral("log_new.ulg"), 80000, 1700086400},
             };
             mockLink->mockLinkFTP()->setLogFiles(logFiles);
             mockLink->mockLinkFTP()->setBurstReadDelayMs(20);
@@ -245,7 +245,7 @@ void OnboardLogUITest::_ftpFullPageUITest()
             QGCFileDialogController::setTestNextFileForAccept(multiDir.path());
             QVERIFY(clickButton(QStringLiteral("onboardLog_downloadButton")));
 
-            // Row 0 (log_new, 150KB) downloads first while row 1 queues as Waiting
+            // Row 0 (log_new, 80KB) downloads first while row 1 queues as Waiting
             QQuickItem* const statusLabel1 = findVisibleItem(_rootItem, QStringLiteral("onboardLogStatus_1"));
             QVERIFY(statusLabel1);
             QTRY_COMPARE_WITH_TIMEOUT(statusLabel1->property("text").toString(), QStringLiteral("Waiting"), TestTimeout::longMs());
