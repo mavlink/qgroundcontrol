@@ -70,8 +70,8 @@ public:
     /// Compressed video received over the last few seconds, in kbit/s; -1 for a source that can't count it (Qt
     /// Multimedia's player, a USB camera).
     double bitrateKbps = 0.0;
-    /// Since the stream started: frames the display dropped to keep up with the stream; -1 for a USB camera, whose
-    /// frames nothing counts before they are shown.
+    /// Since the stream started: frames dropped to keep up with the stream, by the display or ahead of the decoder; -1
+    /// for a USB camera, whose frames nothing counts before they are shown.
     qint64 framesDropped = 0;
     /// RTP packets lost since the stream started.
     qint64 packetsLost = -1;

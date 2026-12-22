@@ -17,6 +17,8 @@ target_sources(
         StreamSupervisor.h
         StreamWatchdog.cc
         StreamWatchdog.h
+        UdpReceiveBuffer.cc
+        UdpReceiveBuffer.h
         VideoReceiver.cc
         VideoReceiver.h
         VideoBackend.cc

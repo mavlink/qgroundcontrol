@@ -46,9 +46,11 @@ decoder threads and the RTP jitter latency for it as for GStreamer, in a build w
   hand-off of each frame to the output's `QVideoSink`. Its base class `../Receiver/SessionVideoReceiver`, shared with
   the Qt Multimedia receiver, starts and ends the sessions: states and reconnects (`StreamSupervisor`) and the
   watchdog (`StreamWatchdog`).
-- `FFmpegStreamSession`: one connection, on a thread of its own: opens the stream with libavformat, reads it, decodes
+- `FFmpegStreamSession`: one connection. A thread opens the stream with libavformat and reads it; a second one decodes
   it with libavcodec while an output displays it, and hands over each frame as it is decoded. A stop interrupts a
   blocking open or read through FFmpeg's interrupt callback.
+- `FFmpegDecodeQueue`: the packets between the two, so that a slow decoder doesn't hold up the reading and the
+  recording. A decoder more than a second behind skips to a keyframe, or goes on without one after two seconds.
 - `FFmpegStreamRecorder`: a recording, on a thread of its own: the packets the sessions hand it, copied into
   Matroska, MP4 or MOV.
 - `FFmpegQtInternals`: the only file that uses Qt's FFmpeg plugin implementation (below).

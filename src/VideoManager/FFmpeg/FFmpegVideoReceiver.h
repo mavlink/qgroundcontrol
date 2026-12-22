@@ -22,7 +22,7 @@ Q_DECLARE_LOGGING_CATEGORY(FFmpegVideoReceiverLog)
 /// receivers play (VideoStreamUri::ffmpegSource()): RTSP, also over TCP (rtspt://), H.264 or H.265 RTP over UDP with
 /// payload type 96, and MPEG-TS over UDP or TCP.
 ///
-/// Each connection is an FFmpegStreamSession, which opens, reads and decodes the stream on a thread of its own and
+/// Each connection is an FFmpegStreamSession, which opens, reads and decodes the stream on threads of its own and
 /// hands each decoded frame to this receiver; a frame not yet shown when the next one arrives is dropped. Streaming
 /// once the stream's first video packet arrives; decoding while frames reach the output. A session that fails, or gets
 /// no packet, or no frame while displaying, for the config's timeout (5 s more for a server's first packet, and for the

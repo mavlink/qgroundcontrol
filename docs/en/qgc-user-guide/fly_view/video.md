@@ -109,7 +109,7 @@ dropdown shows, about once a second:
   user name, password or query values.
 - **Camera stream**: the name of the stream a MAVLink camera advertises.
 - **Frame rate**: frames shown per second, averaged over the last three seconds.
-- **Dropped**: frames dropped since the stream started because display couldn't keep up.
+- **Dropped**: frames dropped since the stream started because decoding or display couldn't keep up.
 - **Bitrate**: compressed video received, averaged over the last three seconds.
 - **Video**: resolution and video format, such as H.264.
 - **Keyframe interval**: the time between the last two keyframes. A long interval makes the picture take longer to

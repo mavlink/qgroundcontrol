@@ -11,6 +11,7 @@
 #include <QtCore/QUrl>
 
 #include "QGCNetworkHelper.h"
+#include "UdpReceiveBuffer.h"
 
 namespace GStreamer::SourceFactory {
 

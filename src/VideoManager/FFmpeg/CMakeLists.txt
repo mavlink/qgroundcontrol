@@ -221,6 +221,8 @@ set_target_properties(
 target_sources(
     ${CMAKE_PROJECT_NAME}
     PRIVATE
+        FFmpegDecodeQueue.cc
+        FFmpegDecodeQueue.h
         FFmpegPointers.cc
         FFmpegPointers.h
         FFmpegQtInternals.cc

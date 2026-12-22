@@ -63,9 +63,8 @@ if(QGC_ENABLE_GST_VIDEOSTREAMING)
     add_qgc_test_suites(Receiver/VideoReceiverContractTest LABELS Integration SHARDS 3)
 endif()
 
-# The experimental FFmpeg receiver's streams are sent by GStreamer too.
 get_property(_qgc_ffmpeg_video_built GLOBAL PROPERTY QGC_FFMPEG_VIDEO_BUILT)
-if(_qgc_ffmpeg_video_built AND QGC_ENABLE_GST_VIDEOSTREAMING)
+if(_qgc_ffmpeg_video_built)
     target_link_libraries(
         QGCUnitTests
         PRIVATE
@@ -73,6 +72,11 @@ if(_qgc_ffmpeg_video_built AND QGC_ENABLE_GST_VIDEOSTREAMING)
             FFmpeg::avcodec
             FFmpeg::avutil
     )
+    add_qgc_test_suites(FFmpeg/FFmpegDecodeQueueTest LABELS Unit)
+endif()
+
+# The experimental FFmpeg receiver's streams are sent by GStreamer too.
+if(_qgc_ffmpeg_video_built AND QGC_ENABLE_GST_VIDEOSTREAMING)
     # Its leak check keeps FFmpeg's allocations in: the receiver's, and the test's own, are among them.
     set(_ffmpeg_receiver_env_mod "")
     if(QGC_ENABLE_ASAN)

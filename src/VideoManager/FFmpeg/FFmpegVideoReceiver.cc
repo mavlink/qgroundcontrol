@@ -196,7 +196,7 @@ void FFmpegVideoReceiver::sampleSession()
     meterCounters.bytesReceived = counters.bytes;
     {
         const QMutexLocker locker(&_frameMutex);
-        meterCounters.framesDropped = _framesDropped;
+        meterCounters.framesDropped = _framesDropped + counters.framesSkipped;
     }
     if (_statsSampler.sample(meterCounters, stats, _recording ? &*_recording : nullptr)) {
         setStats(_statsSampler.stats());

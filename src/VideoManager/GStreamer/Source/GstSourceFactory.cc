@@ -10,7 +10,6 @@
 #include <gst/gst.h>
 
 #include <QtCore/QByteArray>
-#include <QtCore/QFile>
 #include <QtCore/QUrl>
 #include <QtNetwork/QHostAddress>
 
@@ -21,6 +20,7 @@
 #include "GstScoped.h"
 #include "QGCLoggingCategory.h"
 #include "QGCNetworkHelper.h"
+#include "UdpReceiveBuffer.h"
 #include "VideoStreamUri.h"
 
 QGC_LOGGING_CATEGORY(GstSourceFactoryLog, "Video.GStreamer.GstSourceFactory")
@@ -29,7 +29,6 @@ namespace {
 
 using namespace GStreamer;
 
-constexpr int kUdpBufferSizeBytes = 8 * 1024 * 1024;
 // tcpclientsrc connects inside the state change, on the receiver's worker, and without a timeout waits as long as the
 // OS does (minutes for a host that drops the SYN). The same time bounds a read, which is how long the receiver waits
 // for a TCP stream that went silent anyway.
@@ -609,32 +608,6 @@ void exposeRtspAudioPad(GstElement* element, GstPad* pad)
 bool isAudioPad(GstPad* pad)
 {
     return pad && (g_strcmp0(GST_PAD_NAME(pad), kAudioPadName) == 0);
-}
-
-int udpReceiveBufferSize()
-{
-    // SO_RCVBUF above net.core.rmem_max needs CAP_NET_ADMIN; without it gstudpsrc fails with EPERM
-    // (scary warning) then clamps. Request the kernel-permitted max instead (Linux/Android only).
-    int udpBufferSize = kUdpBufferSizeBytes;
-#ifdef Q_OS_LINUX
-    // Read once and cached: rmem_max is normally set at boot (0 = unreadable, leave the request unclamped).
-    static const int s_rmemMax = [] {
-        QFile rmemMaxFile(QStringLiteral("/proc/sys/net/core/rmem_max"));
-        if (rmemMaxFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
-            bool ok = false;
-            const int sysMax = rmemMaxFile.readAll().trimmed().toInt(&ok);
-            if (ok && (sysMax > 0)) {
-                return sysMax;
-            }
-        }
-        return 0;
-    }();
-    if ((s_rmemMax > 0) && (s_rmemMax < udpBufferSize)) {
-        qCDebug(GstSourceFactoryLog) << "Clamping UDP buffer-size from" << udpBufferSize << "to net.core.rmem_max" << s_rmemMax;
-        udpBufferSize = s_rmemMax;
-    }
-#endif
-    return udpBufferSize;
 }
 
 void reportDroppedPackets(GstElement* jitterBuffer)

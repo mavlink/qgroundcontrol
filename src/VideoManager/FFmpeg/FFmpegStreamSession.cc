@@ -15,6 +15,7 @@
 #include "FFmpegVideoReceiver.h"
 #include "QGCLoggingCategory.h"
 #include "StreamWatchdog.h"
+#include "UdpReceiveBuffer.h"
 
 extern "C" {
 #include <libavcodec/avcodec.h>
@@ -242,6 +243,7 @@ FFmpegStreamSession::Counters FFmpegStreamSession::counters() const
     return {.packets = _packets.load(),
             .bytes = _bytes.load(),
             .framesDecoded = _framesDecoded.load(),
+            .framesSkipped = _decodeQueue.skipped(),
             .hardwareFrames = _hardwareFrames.load(),
             .keyframeIntervalMs = _keyframes.intervalMs()};
 }
@@ -258,8 +260,10 @@ void FFmpegStreamSession::_run()
     if (_stopRequested.load()) {
         failure.reset();
     }
-    _decoder.reset();
-    _hardwareFramesContext.reset();
+    _decodeQueue.close();
+    if (_decodeThread.joinable()) {
+        _decodeThread.join();
+    }
     _listener.onSessionEnded(_id, failure);
 }
 
@@ -275,6 +279,9 @@ std::optional<FFmpegStreamSession::Failure> FFmpegStreamSession::_receive()
         options.set("allowed_media_types", "video");
         // How long a packet that arrives out of order is waited for, as GStreamer's RTP jitter buffer would.
         options.set("max_delay", _settings.lowLatency ? int64_t{0} : int64_t{_settings.rtpJitterLatencyMs} * 1000);
+    }
+    if (rtp || (source.transport == Transport::MpegTsUdp)) {
+        options.set("buffer_size", int64_t{udpReceiveBufferSize()});
     }
     if (source.rtspOverTcp) {
         options.set("rtsp_transport", "tcp");
@@ -359,47 +366,47 @@ void FFmpegStreamSession::_onVideoPacket(const AVStream& stream, AVPacket& packe
     if (((packet.flags & AV_PKT_FLAG_KEY) != 0) && (timestamp != AV_NOPTS_VALUE) && (stream.time_base.den > 0)) {
         _keyframes.note(std::chrono::nanoseconds(av_rescale_q(timestamp, stream.time_base, AVRational{1, 1000000000})));
     }
-    if (!_recordedStream) {
-        auto recorded = std::make_shared<FFmpegStreamRecorder::Stream>();
-        recorded->parameters.reset(avcodec_parameters_alloc());
-        if (recorded->parameters && (avcodec_parameters_copy(recorded->parameters.get(), stream.codecpar) >= 0)) {
-            recorded->timeBaseNum = stream.time_base.num;
-            recorded->timeBaseDen = stream.time_base.den;
-            _recordedStream = std::move(recorded);
+    if (!_stream) {
+        auto received = std::make_shared<FFmpegStreamRecorder::Stream>();
+        received->parameters.reset(avcodec_parameters_alloc());
+        if (!received->parameters || (avcodec_parameters_copy(received->parameters.get(), stream.codecpar) < 0)) {
+            return;
         }
+        received->timeBaseNum = stream.time_base.num;
+        received->timeBaseDen = stream.time_base.den;
+        _stream = std::move(received);
+        _decodeThread = std::thread([this] { _runDecoder(); });
     }
-    if (_recordedStream) {
-        _recorder.write(_id, _recordedStream, packet);
+    _recorder.write(_id, _stream, packet);
+    if (_decodingWanted.load()) {
+        _decodeQueue.push(packet, std::chrono::steady_clock::now());
+    } else {
+        _decodeQueue.drop();
     }
-    _decode(stream, packet);
 }
 
-void FFmpegStreamSession::_decode(const AVStream& stream, AVPacket& packet)
+void FFmpegStreamSession::_runDecoder()
 {
-    if (!_decodingWanted.load()) {
-        _awaitingKeyframe = true;
-        return;
-    }
-    if (_decoderFailed) {
-        return;
-    }
-    if (_awaitingKeyframe) {
-        if ((packet.flags & AV_PKT_FLAG_KEY) == 0) {
-            return;
-        }
-        _awaitingKeyframe = false;
-        if (_decoder) {
+    while (const std::optional<FFmpegDecodeQueue::Entry> entry = _decodeQueue.pop()) {
+        if (!_decoder) {
+            if (const std::optional<QString> error = _openDecoder(*entry->packet)) {
+                qCWarning(FFmpegVideoReceiverLog) << "Can't decode" << _settings.redactedUri << ":" << *error;
+                _decodeQueue.close();
+                _listener.onSessionDecoderFailed(_id, *error);
+                break;
+            }
+            _decodeQueue.noteDecoderOpened();
+        } else if (entry->afterGap) {
             avcodec_flush_buffers(_decoder.get());
         }
+        _decode(*entry->packet);
     }
-    if (!_decoder) {
-        if (const std::optional<QString> error = _openDecoder(stream, packet)) {
-            _decoderFailed = true;
-            qCWarning(FFmpegVideoReceiverLog) << "Can't decode" << _settings.redactedUri << ":" << *error;
-            _listener.onSessionDecoderFailed(_id, *error);
-            return;
-        }
-    }
+    _decoder.reset();
+    _hardwareFramesContext.reset();
+}
+
+void FFmpegStreamSession::_decode(const AVPacket& packet)
+{
     int sent = avcodec_send_packet(_decoder.get(), &packet);
     // A decoder that gives its frames when they are ready takes no packet while it is full of them.
     for (int attempt = 1; (sent == AVERROR(EAGAIN)) && (attempt < kFFmpegSendAttempts) && !_stopRequested.load(); ++attempt) {
@@ -411,7 +418,7 @@ void FFmpegStreamSession::_decode(const AVStream& stream, AVPacket& packet)
         qCDebug(FFmpegVideoReceiverLog) << "Decoder refused a packet:" << ffmpegErrorString(sent);
         if (sent == AVERROR(EAGAIN)) {
             // Without this packet the pictures that follow are damaged, up to the next keyframe.
-            _awaitingKeyframe = true;
+            _decodeQueue.skipToKeyframe();
         }
     }
     if (_framesComeLater && (sent >= 0)) {
@@ -437,18 +444,19 @@ void FFmpegStreamSession::_awaitFrame()
     }
 }
 
-std::optional<QString> FFmpegStreamSession::_openDecoder(const AVStream& stream, const AVPacket& keyframe)
+std::optional<QString> FFmpegStreamSession::_openDecoder(const AVPacket& keyframe)
 {
-    const AVCodec* const standard = avcodec_find_decoder(stream.codecpar->codec_id);
+    const AVCodecParameters& received = *_stream->parameters;
+    const AVCodec* const standard = avcodec_find_decoder(received.codec_id);
 
-    const auto open = [this, &stream, &keyframe](const AVCodec* codec, AVHWDeviceType device) -> FFmpegPointers::CodecContext {
-        const AVCodecParameters* parameters = stream.codecpar;
+    const auto open = [this, &received, &keyframe](const AVCodec* codec, AVHWDeviceType device) -> FFmpegPointers::CodecContext {
+        const AVCodecParameters* parameters = &received;
         FFmpegPointers::CodecParameters completed;
         if (device == AV_HWDEVICE_TYPE_MEDIACODEC) {
             // MediaCodec is set up with the picture's size and parameter sets, which the parameters of a stream
             // that wasn't probed (_receive()) lack.
             completed.reset(avcodec_parameters_alloc());
-            if (!completed || (avcodec_parameters_copy(completed.get(), stream.codecpar) < 0)) {
+            if (!completed || (avcodec_parameters_copy(completed.get(), &received) < 0)) {
                 return {};
             }
             FFmpegStreamRecorder::completeParameters(*completed, keyframe);
@@ -458,7 +466,7 @@ std::optional<QString> FFmpegStreamSession::_openDecoder(const AVStream& stream,
         if (!context || (avcodec_parameters_to_context(context.get(), parameters) < 0)) {
             return {};
         }
-        context->pkt_timebase = stream.time_base;
+        context->pkt_timebase = AVRational{_stream->timeBaseNum, _stream->timeBaseDen};
         if (device != AV_HWDEVICE_TYPE_NONE) {
 #ifdef Q_OS_ANDROID
             // FFmpeg reaches MediaCodec through the Java VM. Qt's FFmpeg plugin gives it one as it is loaded; given
@@ -496,7 +504,7 @@ std::optional<QString> FFmpegStreamSession::_openDecoder(const AVStream& stream,
     DecoderInfo info;
     if (_settings.hardwareDecoding) {
         for (const AVHWDeviceType device : kFFmpegHardwareDevices) {
-            const AVCodec* const codec = ffmpegHardwareDevicePresent(device) ? ffmpegDecoderOn(stream.codecpar->codec_id, device) : nullptr;
+            const AVCodec* const codec = ffmpegHardwareDevicePresent(device) ? ffmpegDecoderOn(received.codec_id, device) : nullptr;
             if (!codec) {
                 continue;
             }
@@ -515,7 +523,7 @@ std::optional<QString> FFmpegStreamSession::_openDecoder(const AVStream& stream,
     }
     if (!_decoder) {
         if (!standard) {
-            return ffmpegTranslate("no decoder for %1").arg(QString::fromUtf8(avcodec_get_name(stream.codecpar->codec_id)));
+            return ffmpegTranslate("no decoder for %1").arg(QString::fromUtf8(avcodec_get_name(received.codec_id)));
         }
         info.name = QString::fromUtf8(standard->name);
         _decoder = open(standard, AV_HWDEVICE_TYPE_NONE);
