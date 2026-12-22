@@ -17,7 +17,7 @@ class SerialPortManager;
 /// - source: an input of corrections (NTRIP, UDP, the local receiver) or of positions (receiver, device, vehicle).
 /// - receiver / position receiver: the GPSReceiver of the GNSS Receiver settings, which may be an RTK base station
 ///   and is the local receiver of the corrections and of NTRIP's GGA, and a second GPSReceiver that is never
-///   configured, forwards no corrections and only provides the ground station position. While the position receiver
+///   configured, forwards no corrections, though it may be sent them, and only provides the ground station position. While the position receiver
 ///   is in use, it alone is PositionManager's receiver source.
 /// - session: one connection's lifetime: GPSReceiverSession for a receiver, NTRIPHttpSession for a caster.
 /// - worker: GPSReceiverWorker, the thread that runs one receiver session's I/O; everything else is on the main thread.

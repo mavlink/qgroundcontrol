@@ -235,6 +235,7 @@ void GPSCorrectionManager::_submit(GPSCorrectionSettings::CorrectionSource sourc
             emit vehicleBytesSubmittedChanged();
         }
         _forwardToUdpOutput(data);
+        emit correctionRouted(source, data);
     }
     _scheduleRefresh();
 }

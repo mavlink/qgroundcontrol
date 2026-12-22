@@ -1409,6 +1409,55 @@ void GPSReceiverTest::_passiveForwardingRegistersCorrections()
     QCOMPARE(routed.isEmpty(), !forward);
 }
 
+void GPSReceiverTest::_receivesSelectedCorrections_data()
+{
+    QTest::addColumn<bool>("passive");
+    QTest::addColumn<bool>("send");
+    QTest::addColumn<RTKSettings::ConnectionType>("connection");
+    QTest::newRow("passive") << true << true << RTKSettings::Tcp;
+    QTest::newRow("off") << true << false << RTKSettings::Tcp;
+    QTest::newRow("receive-only-link") << true << true << RTKSettings::Udp;
+    QTest::newRow("base") << false << true << RTKSettings::Tcp;
+}
+
+void GPSReceiverTest::_receivesSelectedCorrections()
+{
+    QFETCH(bool, passive);
+    QFETCH(bool, send);
+    QFETCH(RTKSettings::ConnectionType, connection);
+    GPSCorrectionManager corrections;
+    ScriptedGPSReceiver harness(nullptr, {.corrections = &corrections});
+    auto configuration = passive ? receiverConfiguration(kPassiveManufacturer) : receiverConfiguration();
+    useTcp(configuration);
+    configuration.connectionType = connection;
+    configuration.udpPort = 14401;
+    configuration.sendCorrections = send;
+    configuration.forwardReceiverRtcm = true;
+    harness.receiver.setConfiguration(configuration);
+    QVERIFY(harness.receiver.connectReceiver());
+    auto* const worker = harness.workers.current();
+    QVERIFY(worker);
+    worker->ready();
+    QSignalSpy sent(worker, &GPSReceiverWorker::correctionQueued);
+    const auto frame = GPSTest::rtcmMessage(1005, 20);
+    {
+        const auto ntrip = corrections.openSource(GPSCorrectionSettings::Ntrip, QStringLiteral("caster"));
+        ntrip->submit(frame, GPSTest::nowMs());
+    }
+    const bool expected = passive && send && connection == RTKSettings::Tcp;
+    QCOMPARE(sent.size(), expected ? 1 : 0);
+    if (expected) {
+        QCOMPARE(sent.first().first().toByteArray(), frame);
+    }
+
+    // Its own output goes to vehicles only.
+    QList<QByteArray> routed;
+    captureVehiclePackets(corrections, routed);
+    worker->rtcm(frame, GPSTest::nowMs());
+    QCOMPARE(routed.size(), 1);
+    QCOMPARE(sent.size(), expected ? 1 : 0);
+}
+
 void GPSReceiverTest::_passiveInputStatus_data()
 {
     QTest::addColumn<GPSInputProblem>("problem");

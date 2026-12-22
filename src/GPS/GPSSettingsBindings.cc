@@ -116,6 +116,7 @@ void readConnection(ReceiverConfig& configuration, Settings* settings, FactReade
     configuration.udpPort = read(settings->udpPort()).toUInt();
     configuration.serialDevice = read(settings->serialDevice()).toString();
     configuration.serialBaudRate = read(settings->serialBaudRate()).toUInt();
+    configuration.sendCorrections = read(settings->sendCorrections()).toBool();
 }
 
 ReceiverConfig receiverFromSettings(RTKSettings* settings, FactReader& read)

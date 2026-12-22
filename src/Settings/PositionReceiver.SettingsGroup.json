@@ -68,6 +68,14 @@
             "max": 4000000,
             "decimalPlaces": 0,
             "label": "Baud rate"
+        },
+        {
+            "name": "sendCorrections",
+            "shortDesc": "Sends the RTK corrections selected for vehicles to this receiver as well, for a more accurate ground station position. The receiver must support RTK and accept RTCM on this connection.",
+            "type": "bool",
+            "default": false,
+            "label": "Send corrections to this receiver",
+            "keywords": "rtk,rover,ntrip,rtcm,corrections"
         }
     ]
 }

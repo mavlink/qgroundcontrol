@@ -141,6 +141,7 @@ struct DualReceivers
         saved.setFactValue(position->connectionType(), RTKSettings::Tcp);
         saved.setFactValue(position->tcpHost(), QStringLiteral("position.test"));
         saved.setFactValue(position->tcpPort(), 2102);
+        saved.setFactValue(position->sendCorrections(), true);
 
         positions->setPlatformSourceFactory([this](QObject*) { return &device; });
         manager.receiver()->setWorkerFactory(baseWorkers.workerFactory());
@@ -326,7 +327,7 @@ void GPSManagerTest::_gcsSatellitesFollowReceiver()
     pair.positionWorkers.finishRetired();
 }
 
-void GPSManagerTest::_positionReceiverIgnoresCorrections()
+void GPSManagerTest::_positionReceiverOnlyTakesCorrections()
 {
     DualReceivers pair;
     QVERIFY(pair.startBase());
@@ -343,7 +344,10 @@ void GPSManagerTest::_positionReceiverIgnoresCorrections()
     pair.positionWorkers.current()->rtcm(frame, pair.scheduler.nowMs());
     QVERIFY(pair.scheduler.advanceBy(1s));
     QCOMPARE(corrections->state(), GPSCorrectionManager::State::Waiting);
+    // The base's corrections also make the position receiver a rover.
+    QSignalSpy sent(pair.positionWorkers.current(), &GPSReceiverWorker::correctionQueued);
     pair.baseWorkers.current()->rtcm(frame, pair.scheduler.nowMs());
+    QCOMPARE(sent.size(), 1);
     QVERIFY(pair.scheduler.advanceBy(1s));
     QCOMPARE(corrections->state(), GPSCorrectionManager::State::Fresh);
 }

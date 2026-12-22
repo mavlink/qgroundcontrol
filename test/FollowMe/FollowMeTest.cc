@@ -156,6 +156,7 @@ void FollowMeTest::_motionPolicyReports()
     if (qIsFinite(speed)) {
         observation.position.setAttribute(QGeoPositionInfo::GroundSpeed, speed);
     }
+    observation.velocityDownMetersPerSecond = -0.5;
     FollowMe follow;
     QVERIFY(QMetaObject::invokeMethod(&follow, "_settingsChanged", Qt::DirectConnection, Q_ARG(QVariant, QVariant(1))));
     if (hasPreviousReport) {
@@ -189,6 +190,8 @@ void FollowMeTest::_motionPolicyReports()
         QCOMPARE(report.lat, 470000000);
         QCOMPARE(report.lon, 80000000);
         QCOMPARE(report.alt, static_cast<int32_t>(vehicle()->homePosition().altitude() * 1000));
+        // Its altitude is the home altitude, which does not climb with the ground station.
+        QCOMPARE(report.vz, int16_t(0));
         const uint16_t headingWithoutCourse = hasPreviousReport ? 27000 : UINT16_MAX;
         QCOMPARE(report.hdg, reliableCourse ? uint16_t(9000) : headingWithoutCourse);
     } else {
@@ -202,6 +205,7 @@ void FollowMeTest::_motionPolicyReports()
         QVERIFY(qAbs(report.vel[0]) < 0.0001);
         QCOMPARE(report.vel[1], reliableCourse ? float(speed) : 0.0f);
         const bool hasMsl = datum == GPSAltitudeDatum::MeanSeaLevel && qIsFinite(altitude);
+        QCOMPARE(report.vel[2], hasMsl && reliableCourse ? -0.5f : 0.0f);
         QCOMPARE(report.position_cov[2], hasMsl && qIsFinite(verticalAccuracy) ? float(verticalAccuracy) : 0.0f);
         QCOMPARE(report.alt, float(hasMsl ? altitude : vehicle()->homePosition().altitude()));
         if (!hasMsl) {

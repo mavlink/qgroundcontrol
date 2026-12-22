@@ -1205,7 +1205,7 @@ void APMFirmwarePlugin::sendGCSMotionReport(Vehicle* vehicle, const FollowMe::GC
         static_cast<int32_t>(0),                                         /*< [mm] Altitude above home*/
         static_cast<int16_t>(motionReport.vxMetersPerSec * 100),         /*< [cm/s] Ground X Speed (Latitude, positive north)*/
         static_cast<int16_t>(motionReport.vyMetersPerSec * 100),         /*< [cm/s] Ground Y Speed (Longitude, positive east)*/
-        static_cast<int16_t>(motionReport.vzMetersPerSec * 100),         /*< [cm/s] Ground Z Speed (Altitude, positive down)*/
+        static_cast<int16_t>(0),                                         /*< [cm/s] Ground Z Speed, zero like the fixed altitude it would change*/
         heading                                                          /*< [cdeg] Heading, or UINT16_MAX if unknown*/
     };
 

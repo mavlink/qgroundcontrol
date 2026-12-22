@@ -64,6 +64,8 @@ public:
         RTKSettings::ReceiverRole role = RTKSettings::ConfiguredBase;
         /// The receiver's RTCM output is a correction source.
         bool forwardsCorrections = true;
+        /// The receiver is sent the corrections selected for vehicles; only a passive one takes them.
+        bool receivesCorrections = false;
         GPSReceiverConfig config{};
         /// Serial device whose removal ends the session; empty for network receivers.
         QString serialDevice;
@@ -77,7 +79,8 @@ public:
     ~GPSReceiverSession() override;
 
     void markCorrectionsInterrupted();
-    /// Forwards the receiver's RTCM as the local correction source when the connection asks for it.
+    /// Forwards the receiver's RTCM as the local correction source, and sends it the selected corrections, as the
+    /// connection asks.
     void registerCorrections(GPSCorrectionManager* manager);
     /// Creates the worker, with a real worker for an empty @a factory, and starts it. False when none is created.
     bool start(const GPSReceiverWorkerFactory& factory, GPSReceiverWorker::TransportFactory transportFactory);

@@ -216,6 +216,7 @@ void independentValidity(GPSTestClock& clock)
             QVERIFY(matches(position.navigation.verticalAccuracyMeters, expected.verticalAccuracy));
             if (expected.velocityAvailable) {
                 QVERIFY(matches(position.navigation.speedMetersPerSecond, std::hypot(static_cast<float>(expected.north), static_cast<float>(expected.east))));
+                QVERIFY(matches(position.navigation.velocityDownMetersPerSecond, expected.down));
             }
             QVERIFY(matches(position.navigation.courseRadians, expected.course));
             // Base stations output only PVTGeodetic; DOP and attitude blocks in the capture are ignored.

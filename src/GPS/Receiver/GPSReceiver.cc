@@ -894,6 +894,7 @@ bool GPSReceiver::_connectReceiver(GPSType type, GPSReceiverWorker::TransportFac
         {.type = type,
          .role = role,
          .forwardsCorrections = !_positionOnly && (role == RTKSettings::ConfiguredBase || _configuration.forwardReceiverRtcm),
+         .receivesCorrections = passive && _configuration.sendCorrections && effectiveConnectionType() != RTKSettings::Udp,
          .config = std::move(config),
          .serialDevice = serialDevice,
          .endpoint = endpoint,

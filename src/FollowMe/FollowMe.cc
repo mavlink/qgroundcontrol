@@ -139,10 +139,6 @@ void FollowMe::_sendGCSMotionReport()
         motionReport.pos_std_dev[2] = geoPositionInfo.attribute(QGeoPositionInfo::VerticalAccuracy);
     }
 
-    if (geoPositionInfo.hasAttribute(QGeoPositionInfo::VerticalSpeed)) {
-        motionReport.vzMetersPerSec = geoPositionInfo.attribute(QGeoPositionInfo::VerticalSpeed);
-    }
-
     if (geoPositionInfo.hasAttribute(QGeoPositionInfo::Direction) && geoPositionInfo.hasAttribute(QGeoPositionInfo::GroundSpeed)) {
         estimationCapabilities |= (1 << VEL);
 
@@ -151,6 +147,9 @@ void FollowMe::_sendGCSMotionReport()
 
         motionReport.vxMetersPerSec = cos(direction) * velocity;
         motionReport.vyMetersPerSec = sin(direction) * velocity;
+        if (altitudeMsl) {
+            motionReport.vzMetersPerSec = observation->velocityDownMetersPerSecond.value_or(0);
+        }
     } else {
         motionReport.vxMetersPerSec = 0;
         motionReport.vyMetersPerSec = 0;

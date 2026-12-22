@@ -7,6 +7,7 @@
 #include <functional>
 #include <iterator>
 #include <limits>
+#include <numbers>
 #include <optional>
 #include <span>
 #include <string>
@@ -533,7 +534,9 @@ void navigationFixFlags(GPSTestClock& clock)
             pvt[21] = static_cast<uint8_t>(flags);
             (void) LittleEndian::write<int32_t>(pvt, 24, 80000000);
             (void) LittleEndian::write<int32_t>(pvt, 28, 470000000);
+            (void) LittleEndian::write<int32_t>(pvt, 56, -1500);
             (void) LittleEndian::write<int32_t>(pvt, 60, 12000);
+            (void) LittleEndian::write<uint32_t>(pvt, 72, 4500000);
             QVERIFY(driver.decode(ubxFrame(Msg::NAV_PVT.value(), pvt)).events.empty());
             Bytes end(4);
             (void) LittleEndian::write<uint32_t>(end, 0, 1000);
@@ -544,6 +547,8 @@ void navigationFixFlags(GPSTestClock& clock)
             QCOMPARE(fix.velocityValid, (expected != Fix::NoFix && expected != Fix::Unknown));
             QVERIFY(fix.navigation.latitudeDegrees == 47 && fix.navigation.longitudeDegrees == 8);
             QVERIFY(std::abs(fix.navigation.speedMetersPerSecond - 12) < 1e-5f);
+            QVERIFY(std::abs(fix.navigation.velocityDownMetersPerSecond + 1.5f) < 1e-5f);
+            QVERIFY(std::abs(fix.navigation.courseAccuracyRadians - (std::numbers::pi_v<float> / 4)) < 1e-5f);
         }
     }
 }

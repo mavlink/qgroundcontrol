@@ -229,6 +229,8 @@ public:
     Q_INVOKABLE static QString sourceName(int source);
 
 signals:
+    /// One frame of the selected stream, for receivers that take corrections.
+    void correctionRouted(GPSCorrectionSettings::CorrectionSource source, const QByteArray& frame);
     void stateChanged();
     void selectedBytesPerSecondChanged();
     void messageCountsChanged();

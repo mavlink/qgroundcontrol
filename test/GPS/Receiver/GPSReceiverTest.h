@@ -46,6 +46,8 @@ private slots:
     void _udpPositionOnlyReceiver();
     void _passiveForwardingRegistersCorrections_data();
     void _passiveForwardingRegistersCorrections();
+    void _receivesSelectedCorrections_data();
+    void _receivesSelectedCorrections();
     void _passiveInputStatus_data();
     void _passiveInputStatus();
     void _openFailureNamesCause();

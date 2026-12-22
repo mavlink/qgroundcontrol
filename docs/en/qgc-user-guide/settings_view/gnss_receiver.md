@@ -255,7 +255,7 @@ The comparison clears when the base disconnects, after five seconds without corr
 ### Passive Receiver {#passive}
 
 An external GNSS receiver connected over serial, TCP or UDP can provide the ground station position.
-The _Passive_ role uses the receiver's existing output without configuring it or sending it anything:
+The _Passive_ role uses the receiver's existing output without configuring it. QGC sends it nothing unless you turn on **Send corrections to this receiver**:
 
 - The receiver may output standard NMEA, u-blox UBX or Septentrio SBF; QGC identifies the protocol from the data and shows it as _Detected_ in the receiver status.
   When a receiver sends both NMEA and a binary protocol, positions come from the one recognized first, until it stops reporting positions.
@@ -270,10 +270,14 @@ The _Passive_ role uses the receiver's existing output without configuring it or
   QGroundControl ignores out-of-order fixes and loss reports while the receiver clock is current.
   After five seconds without a timed navigation message, QGroundControl accepts a change in receiver time, even if the clock moved backward.
 - Turn off **Forward receiver RTCM** to use the receiver only for the ground station position.
+- <a id="send_corrections"></a>Turn on **Send corrections to this receiver** (_Serial_ and _TCP_) to improve the ground station position with the [RTK corrections](ntrip_rtk.md) selected for vehicles.
+  The receiver must support RTK and accept RTCM on this connection. The receiver status shows _RTK float_ or _RTK fixed_ once it uses them.
+  With **Connect only with a vehicle** on, NTRIP corrections arrive only then.
+  QGC never sends a receiver its own RTCM output. If the connection is too slow, QGC leaves out corrections and the position keeps updating.
 - Select the connection (**Serial** with the receiver's baud rate, **TCP**, or **UDP** with the port QGC listens on).
   With the baud rate on **Auto**, QGC listens at 115200, 9600, 38400, 4800, 57600, 19200, 230400, 460800 and 921600 baud, for up to 2.2 seconds each, until NMEA, UBX, SBF, or RTCM data arrives.
   On reconnect, QGC listens at the last rate that worked for passive input on that port first.
-  QGC sends nothing to the receiver.
+  QGC sends nothing to the receiver while it listens.
   The status shows the current rate and its place in the list, skipping rates the link cannot use.
   After connecting, _Receiver_ shows the rate that worked.
   When no rate carries such data, connecting fails after about 20 seconds and names the rates that were tried.
@@ -317,6 +321,7 @@ To allow discovery to use it as a base, disconnect the position receiver and sel
 You can also select a different serial device to replace the saved one.
 
 The position receiver never forwards RTCM to vehicles.
+It can receive corrections, including those from your own RTK base: turn on [Send corrections to this receiver](#send_corrections).
 For NTRIP GGA reporting, the ground station source follows **GCS Position**, while the RTK receiver source still uses the main receiver.
 
 ## GCS Position {#gcs_position}

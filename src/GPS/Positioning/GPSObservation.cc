@@ -36,14 +36,16 @@ GPSObservation GPSObservation::fromNavigation(const GPSNavigationValues& navigat
     setAttribute(QGeoPositionInfo::HorizontalAccuracy, accuracy(navigation.horizontalAccuracyMeters, navigation.horizontalDop), false);
     setAttribute(QGeoPositionInfo::VerticalAccuracy, accuracy(navigation.verticalAccuracyMeters, navigation.verticalDop), false);
     setAttribute(QGeoPositionInfo::GroundSpeed, navigation.speedMetersPerSecond, true);
-    // TODO: Set VerticalSpeed once the receiver drivers decode it. Follow Me sends it to ArduPilot as positive down, and Qt
-    // does not define its sign.
     if (qIsFinite(navigation.courseRadians)) {
         const double degrees = std::fmod(qRadiansToDegrees(static_cast<double>(navigation.courseRadians)), 360.0);
         observation.position.setAttribute(QGeoPositionInfo::Direction, degrees < 0 ? degrees + 360.0 : degrees);
+        setAttribute(QGeoPositionInfo::DirectionAccuracy, qRadiansToDegrees(static_cast<double>(navigation.courseAccuracyRadians)), true);
     }
     if (qIsFinite(navigation.altitudeEllipsoidMeters)) {
         observation.altitudeEllipsoidMeters = navigation.altitudeEllipsoidMeters;
+    }
+    if (qIsFinite(navigation.velocityDownMetersPerSecond)) {
+        observation.velocityDownMetersPerSecond = navigation.velocityDownMetersPerSecond;
     }
     if (navigation.satellitesUsed) {
         observation.satellitesUsed = static_cast<int>(*navigation.satellitesUsed);

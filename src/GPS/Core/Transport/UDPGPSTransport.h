@@ -27,6 +27,8 @@ public:
     GPSOpenResult open() override;
     bool fatalError() const override;
 
+    bool queueCorrection(QByteArrayView) override { return false; }
+
     /// Datagrams carry no line rate; drivers see the bridge rate.
     unsigned fixedBaudrate() const override { return BRIDGE_BAUDRATE; }
 

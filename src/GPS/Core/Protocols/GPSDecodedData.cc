@@ -15,6 +15,8 @@ GPSPositionReport position(const GPSDecodedPosition& source, const GPSIntegrityR
     if (!source.velocityValid) {
         navigation.speedMetersPerSecond = NAN;
         navigation.courseRadians = NAN;
+        navigation.courseAccuracyRadians = NAN;
+        navigation.velocityDownMetersPerSecond = NAN;
     }
     auto& integrity = result.integrity;
     integrity.jamming.state = GPSIntegrityReport::jammingStateFromValue(static_cast<int>(diagnostic.jamming.state));

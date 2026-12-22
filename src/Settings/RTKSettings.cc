@@ -255,6 +255,7 @@ bool RTKSettings::_writeBasePosition(const RTKBaseSite* position, const QList<RT
 
 DECLARE_SETTINGSFACT(RTKSettings, receiverRole)
 DECLARE_SETTINGSFACT(RTKSettings, forwardReceiverRtcm)
+DECLARE_SETTINGSFACT(RTKSettings, sendCorrections)
 DECLARE_SETTINGSFACT(RTKSettings, baseReceiverManufacturers)
 DECLARE_SETTINGSFACT(RTKSettings, surveyInAccuracyLimit)
 DECLARE_SETTINGSFACT(RTKSettings, surveyInMinObservationDuration)

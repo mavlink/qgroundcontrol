@@ -279,6 +279,8 @@ bool Protocol::_applyPVTGeodetic(const SBF::PVTGeodetic& pvt, GPSDecodedPosition
     position.navigation.speedMetersPerSecond = sqrtf(pvt.vn * pvt.vn + pvt.ve * pvt.ve);
     position.navigation.courseRadians = std::isfinite(pvt.cog) && pvt.cog >= 0.0f && pvt.cog <= 360.0f ? static_cast<float>(pvt.cog * GPSProtocolMath::DEG_TO_RAD) : NAN;
 
+    position.navigation.velocityDownMetersPerSecond = -pvt.vu;
+
     // WNc/TOW is GNSS system time, not UTC. Without receiver UTC/leap information,
     // retain the epoch key internally and let the facade use reception UTC.
     position.navigation.utcTimeUs = 0;

@@ -31,7 +31,8 @@ class SerialPortManager;
 /// Services a GPSReceiver uses, which must outlive it.
 struct GPSReceiverDependencies
 {
-    /// Receives a forwarding receiver's RTCM output as the local correction source.
+    /// Receives a forwarding receiver's RTCM output as the local correction source, and supplies the corrections sent to
+    /// a passive receiver.
     GPSCorrectionManager* corrections = nullptr;
     /// Ready receivers publish their solution here.
     PositionManager* positions = nullptr;

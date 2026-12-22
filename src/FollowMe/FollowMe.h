@@ -28,7 +28,7 @@ public:
         double headingDegrees;  // Course over ground in degrees, the last known one while standing still, or NaN
         double vxMetersPerSec;  // X velocity in NED frame in meter / s
         double vyMetersPerSec;  // Y velocity in NED frame in meter / s
-        double vzMetersPerSec;  // Z velocity in NED frame in meter / s
+        double vzMetersPerSec;  // Z velocity in NED frame in meter / s, zero unless altMetersAMSL is the ground station's
         double pos_std_dev[3];
     };
 

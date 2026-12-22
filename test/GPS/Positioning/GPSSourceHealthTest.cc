@@ -525,6 +525,8 @@ void GPSSourceHealthTest::_navigationObservation()
     navigation.horizontalDop = 0.8f;
     navigation.speedMetersPerSecond = 2;
     navigation.courseRadians = -std::numbers::pi_v<float> / 2;
+    navigation.courseAccuracyRadians = std::numbers::pi_v<float> / 18;
+    navigation.velocityDownMetersPerSecond = -0.5f;
     navigation.satellitesUsed = 18;
     const auto observation = GPSObservation::fromNavigation(navigation, 1234);
     QVERIFY(observation.usable());
@@ -538,6 +540,10 @@ void GPSSourceHealthTest::_navigationObservation()
     QCOMPARE(observation.horizontalDop, std::optional<double>(0.8f));
     QCOMPARE(observation.satellitesUsed, std::optional<int>(18));
     QVERIFY(qAbs(observation.heading() - 270) < 1e-3);
+    QCOMPARE(observation.velocityDownMetersPerSecond, std::optional<double>(-0.5));
+    // A receiver that does not know its direction of travel reports a wide accuracy with it.
+    navigation.courseAccuracyRadians = std::numbers::pi_v<float>;
+    QVERIFY(qIsNaN(GPSObservation::fromNavigation(navigation, 1235).heading()));
 
     // NMEA receivers without GST report only DOP.
     navigation.fixType = GPSFixQuality::Differential;

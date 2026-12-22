@@ -40,6 +40,8 @@ struct GPSObservation
     std::optional<int> satellitesUsed;
     std::optional<double> horizontalDop;
     std::optional<double> altitudeEllipsoidMeters;
+    /// Kept apart from QGeoPositionInfo::VerticalSpeed, whose sign Qt does not define.
+    std::optional<double> velocityDownMetersPerSecond;
 
     /// Converts a native receiver solution that arrived at receivedAtUs on the monotonic clock.
     static GPSObservation fromNavigation(const GPSNavigationValues& navigation, quint64 receivedAtUs);

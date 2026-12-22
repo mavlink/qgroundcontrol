@@ -15,10 +15,12 @@
 /// The receiver configuration the application's settings binding supplies as values.
 struct GPSReceiverConfiguration
 {
-    /// Only a configured base is written to by QGroundControl.
+    /// Only a configured base is configured by QGroundControl.
     RTKSettings::ReceiverRole receiverRole = RTKSettings::ConfiguredBase;
     /// A passive receiver's RTCM output becomes a correction source for vehicles.
     bool forwardReceiverRtcm = true;
+    /// A passive receiver is sent the corrections selected for vehicles, over serial or TCP.
+    bool sendCorrections = false;
     /// A GPSReceiverDescriptor manufacturer, or GPS_AUTOMATIC_MANUFACTURER to detect the family on every connect.
     int baseReceiverManufacturer = GPS_AUTOMATIC_MANUFACTURER;
     RTKSettings::ConnectionType connectionType = RTKSettings::Serial;

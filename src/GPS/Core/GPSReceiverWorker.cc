@@ -114,6 +114,18 @@ void GPSReceiverWorker::_runSession()
     if (cancelToken.isCancelled()) {
         return;
     }
+    // Runs on this thread while a read waits, and never after the transport is gone.
+    QObject correctionContext;
+    if (_type == GPSType::passive) {
+        (void) connect(
+            this, &GPSReceiverWorker::correctionQueued, &correctionContext,
+            [link = transport.get(), dropped = false](const QByteArray& frame) mutable {
+                if (!link->queueCorrection(frame) && !std::exchange(dropped, true)) {
+                    qCWarning(GPSReceiverWorkerLog) << "The link to the receiver is too slow for all corrections; leaving some out";
+                }
+            },
+            Qt::QueuedConnection);
+    }
     emit receiverReady(driver.receiverIdentity(), driver.configuredBaudRate());
 
     usefulDataReceived();

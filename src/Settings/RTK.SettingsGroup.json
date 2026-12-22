@@ -20,6 +20,14 @@
             "label": "Forward receiver RTCM"
         },
         {
+            "name": "sendCorrections",
+            "shortDesc": "Sends the RTK corrections selected for vehicles to this receiver as well, for a more accurate ground station position. The receiver must support RTK and accept RTCM on this connection.",
+            "type": "bool",
+            "default": false,
+            "label": "Send corrections to this receiver",
+            "keywords": "rtk,rover,ntrip,rtcm,corrections"
+        },
+        {
             "name": "baseReceiverManufacturers",
             "shortDesc": "Detect automatically identifies the receiver each time it connects, by listening to its output and sending read-only identification queries. Until then the settings of every supported receiver are shown.",
             "longDesc": "Detect automatically identifies the receiver family on every connection: QGroundControl listens to the receiver's output and sends read-only identification queries at each supported baud rate, then configures the family it found. Until then the settings of every supported receiver are shown. Select a manufacturer to configure only that receiver family.",

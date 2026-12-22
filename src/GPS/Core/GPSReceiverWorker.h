@@ -53,6 +53,9 @@ public:
     /// once the session started, as its worker reads the setting.
     void setEndsWhenIdle(bool endsWhenIdle);
 
+    /// Sends one RTCM frame to a ready passive receiver; dropped for any other. Never waits.
+    void sendCorrection(const QByteArray& frame) { emit correctionQueued(frame); }
+
     /// Sampled by the receiver's existing poll, without queueing a signal for every message.
     qint64 lastMessageMs() const { return _lastMessageMs.load(std::memory_order_relaxed); }
 
@@ -65,6 +68,8 @@ public:
 
 signals:
     void transportOpened();
+    /// Carries sendCorrection() to the session thread.
+    void correctionQueued(const QByteArray& frame);
     void satelliteInfoUpdated(const GPSSatelliteReport& message);
     void positionUpdated(const GPSPositionReport& report);
     /// RTCM output the receiver sent, stamped with the steady clock when it was read.

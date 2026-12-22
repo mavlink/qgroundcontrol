@@ -9,6 +9,8 @@
 #include <QtCore/QRegularExpression>
 #include <QtCore/QSemaphore>
 #include <QtCore/QThread>
+#include <QtNetwork/QTcpServer>
+#include <QtNetwork/QTcpSocket>
 #include <QtTest/QSignalSpy>
 
 #include "GPSCancellation.h"
@@ -24,6 +26,7 @@
 #include "Protocols/Support/ReceiverBench.h"
 #include "Protocols/Support/SBFReceiverModel.h"
 #include "Protocols/Support/ScriptedReceiver.h"
+#include "TCPGPSTransport.h"
 #ifndef QGC_NO_SERIAL_LINK
 #include "SerialPortManager.h"
 #endif
@@ -188,6 +191,36 @@ void GPSReceiverWorkerTest::_workerLifecycle()
     QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, TestTimeout::shortMs());
     QVERIFY(!worker->_thread->isRunning());
     worker.reset();
+}
+
+void GPSReceiverWorkerTest::_sendsCorrectionsToPassiveReceiver()
+{
+    QTcpServer server;
+    QVERIFY(server.listen(QHostAddress::LocalHost));
+    GPSReceiverWorker worker(
+        [port = server.serverPort()](GPSCancelToken cancelToken) { return std::make_unique<TCPGPSTransport>(QStringLiteral("127.0.0.1"), port, std::move(cancelToken)); },
+        GPSType::passive, {.baudRate = GPSTransport::BRIDGE_BAUDRATE});
+    worker.setEndsWhenIdle(false);
+    QSignalSpy ready(&worker, &GPSReceiverWorker::receiverReady);
+    QSignalSpy positions(&worker, &GPSReceiverWorker::positionUpdated);
+    QSignalSpy errors(&worker, &GPSReceiverWorker::connectionError);
+    worker.start();
+    QTRY_VERIFY_WITH_TIMEOUT(server.hasPendingConnections() && ready.size() == 1, TestTimeout::mediumMs());
+    QTcpSocket* const receiver = server.nextPendingConnection();
+    QVERIFY(receiver);
+
+    // The receiver is silent, so the frame must not wait for its next output.
+    const QByteArray frame = rtcmMessage(1005, 20);
+    worker.sendCorrection(frame);
+    QTRY_COMPARE_WITH_TIMEOUT(receiver->bytesAvailable(), frame.size(), TestTimeout::shortMs());
+    QCOMPARE(receiver->readAll(), frame);
+
+    receiver->write(nmeaBytes("GPGGA,092750.000,5321.6802,N,00630.3372,W,4,8,1.03,61.7,M,55.2,M,,"));
+    QTRY_VERIFY_WITH_TIMEOUT(!positions.isEmpty(), TestTimeout::mediumMs());
+    worker.stop();
+    QVERIFY(worker.wait(TestTimeout::shortDuration()));
+    worker.sendCorrection(frame);
+    QVERIFY(errors.isEmpty());
 }
 
 UT_REGISTER_TEST_LIGHTWEIGHT(GPSReceiverWorkerTest, TestLabel::Unit)

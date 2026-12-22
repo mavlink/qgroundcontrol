@@ -120,10 +120,20 @@ void GPSReceiverSession::markCorrectionsInterrupted()
 
 void GPSReceiverSession::registerCorrections(GPSCorrectionManager* manager)
 {
-    if (_retired || !_connection.forwardsCorrections || !manager) {
+    if (_retired || !manager) {
         return;
     }
-    _correction = manager->openSource(GPSCorrectionSettings::LocalReceiver, _connection.sourceInstance);
+    if (_connection.forwardsCorrections) {
+        _correction = manager->openSource(GPSCorrectionSettings::LocalReceiver, _connection.sourceInstance);
+    }
+    if (_connection.receivesCorrections) {
+        (void) connect(manager, &GPSCorrectionManager::correctionRouted, this, [this](GPSCorrectionSettings::CorrectionSource source, const QByteArray& frame) {
+            const bool ownOutput = source == GPSCorrectionSettings::LocalReceiver && _connection.forwardsCorrections;
+            if (!_retired && _worker && !ownOutput) {
+                _worker->sendCorrection(frame);
+            }
+        });
+    }
 }
 
 bool GPSReceiverSession::start(const GPSReceiverWorkerFactory& factory, GPSReceiverWorker::TransportFactory transportFactory)

@@ -1548,7 +1548,9 @@ void GPSReceiverSettingsTest::_roleSelectsFields()
     auto* device = panel.find("rtkSerialDevice");
     auto* autoConnect = panel.find("rtkAutoConnect");
     auto* connect = panel.find("rtkConnectButton");
-    QVERIFY(role && manufacturer && survey && udpPort && udpExplanation && device && autoConnect && connect);
+    auto* sendCorrections = panel.find("rtkSendCorrections");
+    QVERIFY(role && manufacturer && survey && udpPort && udpExplanation && device && autoConnect && connect && sendCorrections);
+    QVERIFY(!sendCorrections->isVisible());
     RTKSettings* const settings = panel.settings.settings;
     GPSReceiver& receiver = panel.receiver.gps;
     QVERIFY(role->isVisible() && manufacturer->isVisible() && survey->isVisible());
@@ -1563,8 +1565,10 @@ void GPSReceiverSettingsTest::_roleSelectsFields()
     QCOMPARE(device->isVisible(), receiver.serialSupported());
     QVERIFY(autoConnect->isVisible());
     QVERIFY(connect->isEnabled());
+    QVERIFY(sendCorrections->isVisible());
 
     settings->connectionType()->setRawValue(RTKSettings::Udp);
+    QVERIFY(!sendCorrections->isVisible());
     QVERIFY(udpPort->isVisible() && udpExplanation->isVisible());
     QVERIFY(!device->isVisible());
     QVERIFY(autoConnect->isVisible());

@@ -49,7 +49,7 @@ GPSManager::GPSManager(QObject* parent, RuntimeScheduler* scheduler, SerialPortM
     , _scheduler(RuntimeScheduler::orDefault(scheduler, nullptr))
     , _corrections(new GPSCorrectionManager(this, _scheduler))
     , _positionManager(new PositionManager(this, _scheduler))
-    , _positionReceiver(new GPSReceiver(this, _scheduler, receiverDependencies({.positions = _positionManager, .positionOnly = true}, serialPorts)))
+    , _positionReceiver(new GPSReceiver(this, _scheduler, receiverDependencies({.corrections = _corrections, .positions = _positionManager, .positionOnly = true}, serialPorts)))
     , _receiver(new GPSReceiver(this, _scheduler, receiverDependencies({.corrections = _corrections, .positions = _positionManager}, serialPorts)))
     , _ntripManager(new NTRIPManager(this, _scheduler, {.corrections = _corrections, .network = new QGCNetworkAvailabilityMonitor(this)}))
     , _vehicleGga(new NTRIPVehicleGgaSource(_scheduler, this))

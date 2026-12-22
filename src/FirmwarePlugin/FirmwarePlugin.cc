@@ -499,6 +499,7 @@ void FirmwarePlugin::sendGCSMotionReport(Vehicle* vehicle, const FollowMe::GCSMo
     follow_target.lon = motionReport.lon_int;
     follow_target.vel[0] = static_cast<float>(motionReport.vxMetersPerSec);
     follow_target.vel[1] = static_cast<float>(motionReport.vyMetersPerSec);
+    follow_target.vel[2] = static_cast<float>(motionReport.vzMetersPerSec);
 
     mavlink_message_t message{};
     mavlink_msg_follow_target_encode_chan(

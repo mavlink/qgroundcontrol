@@ -82,8 +82,8 @@ void GPSPositionReceiverTest::_showsConnectionOnceInUse()
     // Out of use, as a new installation has it, the section is its switch: there is nothing to connect.
     QVERIFY(toggle->isVisible());
     QVERIFY(!toggle->property("checked").toBool());
-    for (const char* control : {"positionReceiverConnectionType", "positionReceiverTcpHost", "positionReceiverTcpPort", "positionReceiverUdpPort", "positionReceiverSerialPort",
-                                "positionReceiverOutputNote"}) {
+    for (const char* control : {"positionReceiverSendCorrections", "positionReceiverConnectionType", "positionReceiverTcpHost", "positionReceiverTcpPort",
+                                "positionReceiverUdpPort", "positionReceiverSerialPort", "positionReceiverOutputNote"}) {
         QVERIFY2(!section.shows(control), control);
     }
     QVERIFY(!section.find("positionReceiverStatus"));
@@ -107,9 +107,15 @@ void GPSPositionReceiverTest::_showsConnectionOnceInUse()
     section.settings.connectionType()->setRawValue(RTKSettings::Tcp);
     QVERIFY(section.shows("positionReceiverTcpHost") && section.shows("positionReceiverTcpPort"));
     QVERIFY(!section.shows("positionReceiverSerialPort") && !section.shows("positionReceiverUdpPort"));
+    // Off until chosen: a receiver is sent nothing by default.
+    QVERIFY(section.shows("positionReceiverSendCorrections"));
+    QVERIFY(!section.receiver.configuration().sendCorrections);
+    QVERIFY(QMetaObject::invokeMethod(section.find("positionReceiverSendCorrections"), "click"));
+    QVERIFY(section.receiver.configuration().sendCorrections);
     section.settings.connectionType()->setRawValue(RTKSettings::Udp);
     QVERIFY(section.shows("positionReceiverUdpPort"));
     QVERIFY(!section.shows("positionReceiverTcpHost") && !section.shows("positionReceiverSerialPort"));
+    QVERIFY(!section.shows("positionReceiverSendCorrections"));
     // UDP only receives, which is all a receiver that is never configured needs.
     QVERIFY(section.find("positionReceiverConnectButton")->isEnabled());
 }

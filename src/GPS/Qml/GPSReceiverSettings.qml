@@ -135,6 +135,14 @@ QGCGroupBox {
         toggle.enabled: root._editable
     }
 
+    GPSFactSwitchField {
+        fact: root.settings.sendCorrections
+        note: root.settings.sendCorrections.shortDescription
+        shown: !root.configuredBase && root.receiver.effectiveConnectionType !== RTKSettings.Udp
+        toggle.objectName: "rtkSendCorrections"
+        toggle.enabled: root._editable
+    }
+
     GPSFactComboField {
         fact: root.settings.baseReceiverManufacturers
         shown: root.configuredBase

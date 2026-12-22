@@ -39,6 +39,14 @@ QGCGroupBox {
         serialBaudRate: root.settings.serialBaudRate
     }
 
+    GPSFactSwitchField {
+        fact: root.settings.sendCorrections
+        note: root.settings.sendCorrections.shortDescription
+        shown: root._inUse && root.receiver.effectiveConnectionType !== RTKSettings.Udp
+        toggle.objectName: "positionReceiverSendCorrections"
+        toggle.enabled: root._editable
+    }
+
     GPSDescriptionLabel {
         visible: forgetDevice.visible
         text: qsTr("Automatic RTK base discovery skips %1 even when the position receiver is off.").arg(root.settings.serialDevice.rawValue)

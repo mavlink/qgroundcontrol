@@ -308,6 +308,8 @@ void Protocol::_decodeEpoch(uint16_t message, std::span<const uint8_t> payload, 
         }
         navigation.speedMetersPerSecond = static_cast<float>(pvt.gSpeed) * 1e-3f;
         navigation.courseRadians = static_cast<float>(pvt.headMot * 1e-5 * GPSProtocolMath::DEG_TO_RAD);
+        navigation.courseAccuracyRadians = static_cast<float>(pvt.headAcc * 1e-5 * GPSProtocolMath::DEG_TO_RAD);
+        navigation.velocityDownMetersPerSecond = static_cast<float>(pvt.velD) * 1e-3f;
         // Receiver time that is not valid publishes 0, the defined "unavailable" value, so a receiver that lost
         // time never keeps reporting the last known time.
         const bool timeValid = (pvt.valid & PVT_VALID_DATE) && (pvt.valid & PVT_VALID_TIME) && (pvt.valid & PVT_FULLY_RESOLVED);

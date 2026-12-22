@@ -164,6 +164,8 @@ struct GPSNavigationValues
     // Unavailable when the producer rejects its velocity solution, even with a valid position fix.
     float speedMetersPerSecond = std::numeric_limits<float>::quiet_NaN();
     float courseRadians = std::numeric_limits<float>::quiet_NaN();
+    float courseAccuracyRadians = std::numeric_limits<float>::quiet_NaN();
+    float velocityDownMetersPerSecond = std::numeric_limits<float>::quiet_NaN();
     std::optional<uint8_t> satellitesUsed = std::nullopt;
 };
 
