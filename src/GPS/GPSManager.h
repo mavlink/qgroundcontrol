@@ -91,6 +91,7 @@ private:
     /// position reaches a caster as the ground station's. Must precede NTRIPManager::init().
     void _initGgaSources();
     void _updateBaseStart();
+    void _updateNtripReceiver();
 
     RuntimeScheduler* const _scheduler;
     GPSCorrectionManager* const _corrections;

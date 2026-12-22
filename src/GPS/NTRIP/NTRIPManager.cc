@@ -540,7 +540,21 @@ bool NTRIPManager::_deferReconnect()
 
 void NTRIPManager::setVehicleConnected(bool connected)
 {
-    if (_shutdown || std::exchange(_vehicleConnected, connected) == connected) {
+    _setConnected(connected, _receiverConnected);
+}
+
+void NTRIPManager::setReceiverConnected(bool connected)
+{
+    _setConnected(_vehicleConnected, connected);
+}
+
+void NTRIPManager::_setConnected(bool vehicle, bool receiver)
+{
+    const bool connected = vehicle || receiver;
+    const bool changed = connected != (_vehicleConnected || _receiverConnected);
+    _vehicleConnected = vehicle;
+    _receiverConnected = receiver;
+    if (_shutdown || !changed) {
         return;
     }
     if (connected) {

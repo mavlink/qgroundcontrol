@@ -99,6 +99,8 @@ public:
 
     bool forwardsCorrections() const { return _connection.forwardsCorrections; }
 
+    bool receivesCorrections() const { return _connection.receivesCorrections; }
+
     /// A configured base sends compact (MSM4) observations.
     bool compactObservations() const { return _connection.config.base.compactObservations; }
 

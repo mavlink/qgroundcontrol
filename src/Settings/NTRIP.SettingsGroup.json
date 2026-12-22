@@ -116,8 +116,8 @@
         },
         {
             "name": "ntripRequireVehicle",
-            "shortDesc": "Connect only while a vehicle is connected",
-            "longDesc": "Start streaming when a vehicle connects. Pause 10 seconds after the last vehicle disconnects.",
+            "shortDesc": "Connect only while a vehicle, or a GNSS receiver that takes corrections, is connected",
+            "longDesc": "Start streaming when a vehicle connects, or a GNSS receiver with Send corrections to this receiver turned on. Pause 10 seconds after the last one disconnects.",
             "type": "bool",
             "default": false,
             "label": "Connect only with a vehicle"

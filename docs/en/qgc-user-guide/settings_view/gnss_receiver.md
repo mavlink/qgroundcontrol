@@ -237,7 +237,6 @@ If RTK corrections are available, such as from an [NTRIP](ntrip_rtk.md) service,
 
 1. Place the antenna where the base will be. It must not move afterwards.
 2. Connect the receiver with the [Passive](#passive) role and turn on **Send corrections to this receiver**. A [position receiver](#position_receiver) also works.
-   For NTRIP without a vehicle, turn off **Connect only with a vehicle**.
 3. Wait until **Receiver Fix** shows _3D RTK GPS Lock (fixed)_, then select **Average position for a base site**.
    Averaging takes one minute. It stops if the RTK fix is lost or the position moves by more than 25 cm.
 4. Enter a **Site name** and select **Save Site**. This does not change the current fixed position.
@@ -300,7 +299,7 @@ The _Passive_ role uses the receiver's existing output without configuring it. Q
 - Turn off **Forward receiver RTCM** to use the receiver only for the ground station position.
 - <a id="send_corrections"></a>Turn on **Send corrections to this receiver** (_Serial_ and _TCP_) to improve the ground station position with the [RTK corrections](ntrip_rtk.md) selected for vehicles.
   The receiver must support RTK and accept RTCM on this connection. The receiver status shows _RTK float_ or _RTK fixed_ once it uses them.
-  With **Connect only with a vehicle** on, NTRIP corrections arrive only then.
+  A connected receiver with this option on also starts NTRIP when **Connect only with a vehicle** is on.
   QGC never sends a receiver its own RTCM output. If the connection is too slow, QGC leaves out corrections and the position keeps updating.
 - Select the connection (**Serial** with the receiver's baud rate, **TCP**, or **UDP** with the port QGC listens on).
   With the baud rate on **Auto**, QGC listens at 115200, 9600, 38400, 4800, 57600, 19200, 230400, 460800 and 921600 baud, for up to 2.2 seconds each, until NMEA, UBX, SBF, or RTCM data arrives.

@@ -102,7 +102,7 @@ public:
         TransportFatalError,  ///< NTRIPTransport emitted a non-retryable error.
         ReconnectDue,         ///< The reconnect delay elapsed or the network returned.
         ReconnectGaveUp,      ///< The reconnect attempt ceiling was reached.
-        NoVehicle,            ///< Vehicle-only streaming has no connected vehicle.
+        NoVehicle,            ///< Vehicle-only streaming has no connected vehicle or receiver that takes corrections.
         HotReconfigure,       ///< Transport-affecting setting changed while connected; reconnect in place.
     };
     Q_ENUM(Event)
@@ -148,6 +148,9 @@ public:
 
     /// Reports whether any vehicle is connected, independently of the active GGA source.
     void setVehicleConnected(bool connected);
+    /// Reports whether a ground station receiver that takes corrections is connected. It counts like a vehicle for
+    /// Configuration::requireVehicle.
+    void setReceiverConnected(bool connected);
     /// One reason per saved caster in priority order. Empty entries are ready for failover.
     QStringList failoverIssues() const { return _failoverIssues; }
     QString activeBackup() const { return _connectionStatus == ConnectionStatus::Connected && _casters.savedCaster() ? _casters.savedCaster()->name : QString(); }
@@ -253,7 +256,8 @@ private:
     void _expireRetryDelays();
 
     static constexpr std::chrono::seconds VEHICLE_HOLD{10};
-    bool _shouldWaitForVehicle() const { return _configuration.requireVehicle && !_vehicleConnected; }
+    bool _shouldWaitForVehicle() const { return _configuration.requireVehicle && !_vehicleConnected && !_receiverConnected; }
+    void _setConnected(bool vehicle, bool receiver);
     bool _deferReconnect();
     void _resumeReconnect();
 
@@ -312,6 +316,7 @@ private:
     bool _streamServed = false;          ///< By the caster in use.
     bool _correctionsDelivered = false;  ///< By any caster since the connection was started or reconfigured.
     bool _vehicleConnected = false;
+    bool _receiverConnected = false;
     bool _reconfigureStream = false;
     bool _initialized = false;
     bool _shutdown = false;

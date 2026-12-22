@@ -248,6 +248,7 @@ GPSReceiver::ReceiverState GPSReceiver::_receiverState() const
             .role = activeRole(),
             .forwardingCorrections = forwardingCorrections(),
             .fixedBaseMismatch = fixedBaseMismatch(),
+            .takesCorrections = takesCorrections(),
             .correctionOutputWarning = correctionOutputWarning()};
 }
 
@@ -643,6 +644,11 @@ RTKSettings::ReceiverRole GPSReceiver::activeRole() const
 bool GPSReceiver::forwardingCorrections() const
 {
     return _session && _session->forwardsCorrections();
+}
+
+bool GPSReceiver::takesCorrections() const
+{
+    return _session && _session->receivesCorrections() && _facts->telemetryAvailable();
 }
 
 GPSReceiverPresentation GPSReceiver::activePresentation() const

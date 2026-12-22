@@ -61,6 +61,9 @@ GPSManager::GPSManager(QObject* parent, RuntimeScheduler* scheduler, SerialPortM
     for (const auto signal : {&GPSReceiver::receiverChanged, &GPSReceiver::errorMessageChanged, &GPSReceiver::configurationChanged}) {
         connect(_receiver, signal, this, &GPSManager::_updateBaseStart);
     }
+    for (GPSReceiver* const receiver : {_receiver, _positionReceiver}) {
+        connect(receiver, &GPSReceiver::receiverChanged, this, &GPSManager::_updateNtripReceiver);
+    }
     _positionManager->setPlatformSourceFactory([](QObject* sourceParent) { return QGCCorePlugin::instance()->createPositionSource(sourceParent); });
     if (!scheduler) {
         // The last child, so the services it runs are destroyed before it.
@@ -130,6 +133,11 @@ void GPSManager::_updateBaseStart()
     if (std::exchange(_baseStartFailed, failed) != failed) {
         emit baseStartFailedChanged();
     }
+}
+
+void GPSManager::_updateNtripReceiver()
+{
+    _ntripManager->setReceiverConnected(_receiver->takesCorrections() || _positionReceiver->takesCorrections());
 }
 
 void GPSManager::init()

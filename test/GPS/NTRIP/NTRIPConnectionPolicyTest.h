@@ -9,6 +9,7 @@ class NTRIPConnectionPolicyTest : public GPSTest::NTRIPTestBase
 private slots:
     void _vehicleGateWaitsForAVehicle();
     void _vehicleGateHoldsThroughAShortLoss();
+    void _vehicleGateCountsAReceiver();
     void _vehicleGateFollowsTheOption();
     void _vehicleGateWaitsInsteadOfRetrying();
     void _vehicleAndNetworkAvailability_data();

@@ -15,6 +15,8 @@ private slots:
     void _positionReceiverGivesGcsPosition();
     void _gcsSatellitesFollowReceiver();
     void _positionReceiverOnlyTakesCorrections();
+    void _receiverStartsVehicleOnlyNtrip_data();
+    void _receiverStartsVehicleOnlyNtrip();
     void _positionReceiverReconnects_data();
     void _positionReceiverReconnects();
     void _positionReceiverGga_data();

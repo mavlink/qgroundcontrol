@@ -24,6 +24,7 @@
 #include "ManualScheduler.h"
 #include "NMEASentence.h"
 #include "NTRIP/Support/MockNTRIPTransport.h"
+#include "NTRIP/Support/NTRIPTestBase.h"
 #include "NTRIPManager.h"
 #include "NTRIPSettings.h"
 #include "NTRIPVehicleGgaSource.h"
@@ -347,6 +348,34 @@ void GPSManagerTest::_positionReceiverOnlyTakesCorrections()
     QCOMPARE(sent.size(), 1);
     QVERIFY(pair.scheduler.advanceBy(1s));
     QCOMPARE(corrections->state(), GPSCorrectionManager::State::Fresh);
+}
+
+void GPSManagerTest::_receiverStartsVehicleOnlyNtrip_data()
+{
+    QTest::addColumn<bool>("sendCorrections");
+    QTest::newRow("takes-corrections") << true;
+    QTest::newRow("position-only") << false;
+}
+
+void GPSManagerTest::_receiverStartsVehicleOnlyNtrip()
+{
+    QFETCH(bool, sendCorrections);
+    DualReceivers pair;
+    pair.position->sendCorrections()->setRawValue(sendCorrections);
+    auto* const ntrip = pair.manager.ntrip();
+    const GPSTest::NTRIPAttempts attempts(*ntrip, true);
+    ntrip->setConfiguration(GPSTest::vehicleGateConfiguration());
+    QVERIFY(pair.startBase());
+    QCOMPARE(ntrip->statusMessage(), GPSTest::kWaitingForVehicle);
+
+    // The base gives corrections and takes none; only the position receiver can want them.
+    QVERIFY(pair.enablePosition());
+    QCOMPARE(attempts.hosts.size(), sendCorrections ? 1 : 0);
+    QCOMPARE(ntrip->connectionStatus(), sendCorrections ? NTRIPManager::ConnectionStatus::Connected : NTRIPManager::ConnectionStatus::Reconnecting);
+
+    pair.position->enabled()->setRawValue(false);
+    QVERIFY(pair.runFor(GPSTest::VEHICLE_HOLD));
+    QCOMPARE(ntrip->statusMessage(), GPSTest::kWaitingForVehicle);
 }
 
 void GPSManagerTest::_positionReceiverReconnects_data()

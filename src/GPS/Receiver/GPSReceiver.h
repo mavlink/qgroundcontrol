@@ -208,6 +208,8 @@ public:
     RTKSettings::ReceiverRole activeRole() const;
 
     bool forwardingCorrections() const;
+    /// The connected receiver is sent the corrections selected for vehicles.
+    bool takesCorrections() const;
 
     bool persistentChangesAllowed() const { return _persistentChangesAllowed; }
 
@@ -261,6 +263,7 @@ private:
         RTKSettings::ReceiverRole role = RTKSettings::ConfiguredBase;
         bool forwardingCorrections = false;
         bool fixedBaseMismatch = false;
+        bool takesCorrections = false;
         QString correctionOutputWarning;
         bool operator==(const ReceiverState&) const = default;
     };
