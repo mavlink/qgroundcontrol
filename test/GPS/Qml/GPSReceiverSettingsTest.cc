@@ -1392,9 +1392,13 @@ void GPSReceiverSettingsTest::_copyConnectionDetails()
     worker->recordDecodedMessage(scheduler.nowMs());
     worker->position(fixReport(GPSFixQuality::Fix3D, 47.123456, 8.654321));
 
+    GPSTest::QmlWindowFixture window;
     GPSTest::QmlEngine engine;
     auto panel = createReceiverStatus(engine, &receiver);
     QVERIFY2(panel, qPrintable(engine.lastError()));
+    auto* root = qobject_cast<QQuickItem*>(panel.get());
+    QVERIFY(root);
+    root->setParentItem(window.contentItem());
     auto* show = panel->findChild<QQuickItem*>(QStringLiteral("gpsShowConnectionDetails"));
     auto* copy = panel->findChild<QQuickItem*>(QStringLiteral("gpsCopyConnectionDetails"));
     QVERIFY(show && copy);
@@ -1412,6 +1416,17 @@ void GPSReceiverSettingsTest::_copyConnectionDetails()
     QVERIFY(!text.contains(configuration.tcpHost));
     QVERIFY(!text.contains(QStringLiteral("47.123456")));
     QVERIFY(!text.contains(QStringLiteral("8.654321")));
+
+    ++configuration.tcpPort;
+    receiver.setConfiguration(configuration);
+    receiver.disconnectReceiver();
+    QVERIFY(receiver.connectReceiver());
+    QVERIFY(show->isVisible());
+    QVERIFY(show->setProperty("checked", true));
+    QVERIFY(copy->isVisible());
+    QVERIFY(QMetaObject::invokeMethod(copy, "click"));
+    QCOMPARE(clipboard->text(), receiver.connectionReport());
+    QVERIFY(!clipboard->text().contains(QStringLiteral("Connection lost")));
 }
 
 void GPSReceiverSettingsTest::_unstableConnectionWarning()

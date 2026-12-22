@@ -236,6 +236,19 @@ void GPSReceiverConnectionPolicyTest::_retainedSurveyPausesRetries()
     harness.worker()->detected(GPSType::ublox);
     harness.worker()->fail(GPSConnectionError::ConsentRequired, detail);
     QVERIFY(receiver.surveyDecisionRequired());
+    QCOMPARE(receiver.diagnostics().failures.size(), 1);
+    receiver.clearConnectionHistory();
+    QVERIFY(receiver.diagnostics().failures.isEmpty());
+    QVERIFY(receiver.surveyDecisionRequired());
+    QCOMPARE(receiver.errorMessage(), detail);
+    QVERIFY(receiver.connectionReport().startsWith(GPSReceiver::tr("Survey decision pending")));
+    QVERIFY(!receiver.reconnecting());
+    QCOMPARE(receiver.diagnostics().retrySeconds, -1);
+    QVERIFY(harness.scheduler.advanceBy(std::chrono::minutes(1)));
+    harness.update();
+    QCOMPARE(harness.attempts(), 3);
+    QVERIFY(receiver.surveyDecisionRequired());
+
     configuration.tcpHost = QStringLiteral("different.test");
     receiver.setConfiguration(configuration);
     QVERIFY(!receiver.surveyDecisionRequired());
@@ -296,6 +309,38 @@ void GPSReceiverConnectionPolicyTest::_connectionDiagnostics()
     receiver.setConfiguration(configuration);
     QCOMPARE(receiver.diagnostics().attempts, 0);
     QVERIFY(receiver.diagnostics().failures.isEmpty());
+}
+
+void GPSReceiverConnectionPolicyTest::_switchReceiverClearsDiagnostics()
+{
+    auto configuration = tcpConfiguration();
+    PolicyHarness harness(configuration);
+    auto& receiver = harness.receiver;
+    harness.update();
+    for (int attempt = 0; attempt < 3; ++attempt) {
+        _failSession(harness.worker(), GPSConnectionError::OpenFailed);
+        receiver.retryNow();
+    }
+    QVERIFY(receiver.diagnostics().unstable);
+    QVERIFY(!receiver.diagnostics().guidance.isEmpty());
+    const auto report = receiver.connectionReport();
+    QVERIFY(report.contains(GPSReceiver::tr("Unstable connection")));
+    QVERIFY(report.contains(GPSReceiver::tr("Open failed")));
+
+    // A saved endpoint change takes effect on the next connection.
+    configuration.tcpHost = QStringLiteral("other.test");
+    receiver.setConfiguration(configuration);
+    QCOMPARE(receiver.connectionReport(), report);
+    receiver.disconnectReceiver();
+    QVERIFY(receiver.connectReceiver());
+    QCOMPARE(receiver.activeEndpoint(), QStringLiteral("other.test:2101"));
+    QCOMPARE(receiver.diagnostics().attempts, 1);
+    QVERIFY(!receiver.diagnostics().unstable);
+    QVERIFY(receiver.diagnostics().guidance.isEmpty());
+    QVERIFY(receiver.diagnostics().failures.isEmpty());
+    const auto freshReport = receiver.connectionReport();
+    QVERIFY(!freshReport.contains(GPSReceiver::tr("Unstable connection")));
+    QVERIFY(!freshReport.contains(GPSReceiver::tr("Open failed")));
 }
 
 void GPSReceiverConnectionPolicyTest::_retryNow()

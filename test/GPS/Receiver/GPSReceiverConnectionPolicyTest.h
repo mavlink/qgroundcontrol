@@ -20,6 +20,7 @@ private slots:
     void _expiredDetectionHistory();
     void _retainedSurveyPausesRetries();
     void _connectionDiagnostics();
+    void _switchReceiverClearsDiagnostics();
     void _retryNow();
     void _lostConnectionRetriesWithBackoff();
     void _observerActsOnLoss_data();
