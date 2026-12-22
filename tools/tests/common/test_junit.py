@@ -28,6 +28,52 @@ ASAN_FAILURE = """PASS   : VehicleLinkManagerTest::initTestCase()
 
 SUMMARY: AddressSanitizer: heap-use-after-free src/Comms/LinkInterface.cc:88
 """
+GDB_CRASH = """PASS   : ATest::initTestCase()
+Received signal 11 (SIGSEGV), code SEGV_MAPERR, at instruction address 0x5e85, accessing address 0x8
+         _test function time: 0ms, total time: 412ms
+
+=== Stack trace ===
+[New LWP 89226]
+Thread 2 (Thread 0x707e (LWP 89226) "Worker"):
+#0  0x00007c03 in Worker::run (this=0x5d3f) at ../src/Worker.cc:133
+
+Thread 1 (Thread 0x707f (LWP 89220) "QGroundControl"):
+#0  0x00007c03 in wait4 (pid=1) at ../sysdeps/wait4.c:30
+#1  0x00007c04 in <signal handler called> () at /usr/lib/libc.so.6
+#2  __GI_raise (sig=sig@entry=6) at ../sysdeps/posix/raise.c:26
+#3  0x00007c05 in qAbort () at /home/qt/src/qassert.cpp:47
+#4  0x00005d3e in (anonymous namespace)::load (path=...) at ../src/Vehicle.cc:112
+#5  0x00005d3f in Vehicle::qt_static_metacall (_o=0x5d) at moc_Vehicle.cpp:9
+#6  0x00005d40 in ATest::_test (this=0x5d3f) at ../test/ATest.cc:7
+#7  0x00007c06 in QTest::qExec (testObject=0x7ffc) at /home/qt/src/qtestcase.cpp:2622
+#8  0x00005d41 in main (argc=2) at ../src/main.cc:9
+
+"""
+LLDB_CRASH = """Received signal 6 (SIGABRT)
+
+=== Stack trace ===
+* thread #1, queue = 'com.apple.main-thread', stop reason = signal SIGSTOP
+  * frame #0: 0x0000000181a libsystem_kernel.dylib`__wait4 + 8
+    frame #1: 0x0000000181b libsystem_platform.dylib`_sigtramp + 56
+    frame #2: 0x0000000181c libsystem_c.dylib`abort + 124
+    frame #3: 0x0000000104d QGroundControl`Vehicle::load(this=0x6000, path=(d = 0x1)) at Vehicle.cc:112:5
+  thread #2, name = 'Worker'
+    frame #0: 0x0000000181d QGroundControl`Worker::run(this=0x6001) at Worker.cc:133:5
+"""
+WINDOWS_CRASH = """QFATAL : ATest::_test() ASSERT failure in clamp: "min <= max"
+A crash occurred in C:\\QGroundControl.exe.
+While testing _test
+
+Stack:
+#  1: QTest::CrashHandler::windowsFaultHandler() - 0x00007FF6
+#  2: printFatalStack() - 0x00007FF7
+#  3: testCaptureHandler() - 0x00007FF8
+#  4: qt_message_output() - 0x00007FF9
+#  5: QMessageLogger::fatal() - 0x00007FFA
+#  6: Vehicle::load() - 0x00007FFB
+#  7: Unable to obtain symbol
+
+"""
 TIMEOUT_OUTPUT = """PASS   : FTPManagerTest::initTestCase()
 QDEBUG : FTPManagerTest::_testLsList() Waiting for burst read
 QDEBUG : FTPManagerTest::_testLsList() Waiting for burst read
@@ -68,6 +114,34 @@ def test_failure_excerpt_prefers_test_reports_over_output_tail() -> None:
     assert failure_excerpt("Failed", ASAN_FAILURE)[0].startswith("==4242==ERROR: AddressSanitizer")
     assert failure_excerpt("Failed", "a\n\nb\n") == ("a", "b")
     assert failure_excerpt("Timeout", "") == ("Timeout",)
+
+
+@pytest.mark.parametrize(
+    ("output", "first", "frames"),
+    [
+        (
+            GDB_CRASH,
+            "Received signal 11 (SIGSEGV)",
+            [
+                "   (anonymous namespace)::load at ../src/Vehicle.cc:112",
+                "   ATest::_test at ../test/ATest.cc:7",
+            ],
+        ),
+        (
+            LLDB_CRASH,
+            "Received signal 6 (SIGABRT)",
+            ["   Vehicle::load at Vehicle.cc:112:5"],
+        ),
+        (WINDOWS_CRASH, "QFATAL : ATest::_test()", ["   Vehicle::load"]),
+    ],
+    ids=["gdb", "lldb", "windows"],
+)
+def test_failure_excerpt_of_a_crash_ends_with_the_stack_of_the_crashed_thread(
+    output: str, first: str, frames: list[str]
+) -> None:
+    excerpt = failure_excerpt("", output)
+    assert excerpt[0].startswith(first)
+    assert list(excerpt[excerpt.index("Stack:") + 1 :]) == frames
 
 
 def test_parse_junit_clips_long_names_and_reads_errors(tmp_path: Path) -> None:

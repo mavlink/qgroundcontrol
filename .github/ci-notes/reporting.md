@@ -65,6 +65,8 @@ review.
   blanks its rows. Single-ABI PR APKs are not compared with multi-ABI release APKs.
 - WIP and optional pre-commit failures do not change the verdict.
 - Coverage counts `src/` only, as on Codecov. Names from pull requests are escaped.
+- Tests that got slower than in the base build are listed for information and never change the
+  verdict. Runners differ, so one run is a hint, not a measurement.
 
 **Triggers.** Dependency Review, Check Links, and Docs do not trigger the comment (`REFRESHED_BY`
 in `test_platform_workflow_names.py`). They only add a status and finish before CodeQL, which runs

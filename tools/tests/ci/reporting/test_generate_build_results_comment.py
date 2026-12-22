@@ -755,7 +755,70 @@ def test_tests_that_passed_on_retry_are_flagged_not_failed(tmp_path: Path) -> No
         "<details><summary>Tests: 1,327 passed, 0 failed, 1 skipped in 7 suites; "
         "1 passed on retry; 1 added, 1 removed vs base</summary>"
     ) in comment
-    assert "Passed on retry: `MissionControllerTest` (linux-coverage-integration)" in comment
+    assert (
+        "Passed on retry, after this first failure:\n\n"
+        "- `MissionControllerTest` (linux-coverage-integration): `FAIL! : MissionControllerTest::"
+        "_testGimbalRecalc() Compared values are not the same Actual (visualItems->count()): 3`"
+    ) in comment
+
+
+def test_functions_skipped_in_tests_that_ran_are_counted(tmp_path: Path) -> None:
+    env = write_scenario(tmp_path, "all-passed")
+    output = "SKIP   : ATest::_a() No adapter\nTotals: 1 passed, 0 failed, 2 skipped, 0 blacklisted, 1ms\n"
+    write_files(
+        tmp_path,
+        {
+            "artifacts/test-results-linux-coverage-integration/junit.xml": junit_xml(
+                [("ATest", "passed", 1.0, "", output)], 1.0
+            )
+        },
+    )
+    comment = generate_comment(env, tmp_path, NOW)
+    assert "| `linux-coverage-integration` | Linux | 1 | 0 | 0 (2 functions) |" in comment
+
+
+@pytest.mark.parametrize(
+    ("base", "head", "listed"),
+    [
+        pytest.param([("A", 10.0)], [("A", 14.0)], "`A` 10s → 14s (linux)", id="both-exceeded"),
+        pytest.param([("A", 100.0)], [("A", 110.0)], "", id="relative-too-small"),
+        pytest.param([("A", 1.0)], [("A", 3.5)], "", id="absolute-too-small"),
+        pytest.param(
+            [("A.1", 5.0), ("A.2", 5.0)],
+            [("A.1", 4.0), ("A.2", 3.0), ("A.3", 3.5)],
+            "",
+            id="resharded",
+        ),
+        pytest.param(
+            [("A.1", 6.0), ("A.2", 6.0)],
+            [("A", 20.0)],
+            "`A` 12s → 20s (linux, shards 2 → 1)",
+            id="resharded-and-slower",
+        ),
+        pytest.param([("A.1", 5.0), ("A.2", 5.0)], [("A.1", 30.0), ("A.2", -1.0)], "", id="failed"),
+        pytest.param(
+            [(f"T{i:02d}", 10.0) for i in range(12)],
+            [(f"T{i:02d}", 20.0) for i in range(12)],
+            "12 slower (many at once: a shared cause or a slower runner)",
+            id="all-together",
+        ),
+    ],
+)
+def test_tests_slower_than_the_base_build(
+    tmp_path: Path, base: list[tuple[str, float]], head: list[tuple[str, float]], listed: str
+) -> None:
+    for root, cases in (("base-artifacts", base), ("artifacts", head)):
+        # A negative time stands for a failed test.
+        rows = [
+            (name, "passed" if seconds >= 0 else "failed", abs(seconds), "", "")
+            for name, seconds in cases
+        ]
+        write_files(tmp_path, {f"{root}/test-results-linux/junit.xml": junit_xml(rows, 1)})
+    comment = generate_comment({}, tmp_path, NOW)
+    if listed:
+        assert listed in comment
+    else:
+        assert "slower" not in comment.lower()
 
 
 def test_base_line_names_each_platforms_base_run(tmp_path: Path) -> None:

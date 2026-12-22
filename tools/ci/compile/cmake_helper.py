@@ -70,7 +70,12 @@ from qgc_tools.build_errors import (
 )
 from qgc_tools.build_profile import parse_ninja_log, snapshot_summary, write_snapshot
 from qgc_tools.cmake_configure import CMakeConfig, configure
-from qgc_tools.compiler_cache import ccache_facts, ccache_stats, sccache_facts, sccache_stats
+from qgc_tools.compiler_cache import (
+    ccache_facts,
+    ccache_stats,
+    sccache_facts,
+    sccache_stats,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -694,12 +699,15 @@ def cmd_ctest(args: argparse.Namespace) -> int:
         gh_error(str(error))
         return 1
     # CTest keeps 300 KiB of a failed test's output, by default its start. "middle" also keeps the
-    # end, where a sanitizer report is, for the JUnit report.
+    # end, where a sanitizer report is, for the JUnit report. For a passed test the default is 1 KiB,
+    # too little for the reasons of skipped functions.
     runner = [
         "ctest",
         "--output-on-failure",
         "--test-output-truncation",
         "middle",
+        "--test-output-size-passed",
+        "16384",
         "--parallel",
         str(jobs),
     ]

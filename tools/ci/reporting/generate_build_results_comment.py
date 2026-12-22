@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import logging
 import os
+import re
 import sys
 from collections import Counter
 from dataclasses import dataclass
@@ -32,12 +33,29 @@ from common.analysis_diagnostics import (
     load_analysis_commit,
     load_unique_warnings,
 )
-from common.coverage_summary import CoverageSummary, CoverageSummaryError, read_gcovr_summary
-from common.format import clip, format_bytes, format_count, format_duration, format_percent
+from common.coverage_summary import (
+    CoverageSummary,
+    CoverageSummaryError,
+    read_gcovr_summary,
+)
+from common.format import (
+    clip,
+    format_bytes,
+    format_count,
+    format_duration,
+    format_percent,
+)
 from common.gh_actions import parse_github_timestamp, write_step_summary
 from common.io import read_json
 from common.junit import JUnitCase, parse_junit
-from common.markdown import code_block, code_span, details, escape_text, md_table, more_items
+from common.markdown import (
+    code_block,
+    code_span,
+    details,
+    escape_text,
+    md_table,
+    more_items,
+)
 from common.xml import XMLParseError
 
 from ci.reporting.junit_report import passed_on_retry
@@ -51,6 +69,13 @@ MAX_COMMENT_CHARS = 60_000
 # SIZE_WARN_MIN_BYTES, is flagged.
 SIZE_WARN_PERCENT = 1.0
 SIZE_WARN_MIN_BYTES = 1024 * 1024
+# A test is slower than in the base build when both thresholds are exceeded. From SLOW_TOGETHER_COUNT
+# slower tests in one suite on, the cause is likely shared, or the runner slower.
+SLOW_WARN_PERCENT = 25.0
+SLOW_WARN_MIN_SECONDS = 3.0
+SLOW_TOGETHER_COUNT = 10
+# add_qgc_test() names the CTest entries of a sharded test Name.1, Name.2, ...
+_SHARD_SUFFIX = re.compile(r"\.\d+$")
 # Coverage covers the application only; Codecov also ignores test/.
 COVERAGE_PREFIX = "src/"
 
@@ -129,7 +154,12 @@ class Suite:
     cases: tuple[JUnitCase, ...]
     wall_seconds: float | None
     # Tests that failed and then passed on CI's single retry; cases counts them as passed.
-    retried: tuple[str, ...] = ()
+    retried: tuple[JUnitCase, ...] = ()
+
+    @property
+    def skipped_functions(self) -> int:
+        """Test functions that tests which ran skipped."""
+        return sum(case.skipped_functions for case in self.cases)
 
     def count(self, outcome: str) -> int:
         return sum(case.outcome == outcome for case in self.cases)
@@ -225,6 +255,18 @@ class TestChanges:
 
 
 @dataclass(frozen=True)
+class Slowdown:
+    """A test that takes longer than in the base build's same suite, its shards summed."""
+
+    name: str
+    suite: str
+    base_seconds: float
+    seconds: float
+    base_shards: int
+    shards: int
+
+
+@dataclass(frozen=True)
 class Report:
     platforms: tuple[dict[str, Any], ...]
     precommit_run: dict[str, Any] | None
@@ -232,6 +274,7 @@ class Report:
     others: tuple[dict[str, Any], ...]
     suites: tuple[Suite, ...]
     test_changes: TestChanges | None
+    slowdowns: tuple[Slowdown, ...]
     coverage: Coverage | None
     sizes: tuple[ArtifactSize, ...]
     base: Base | None
@@ -341,12 +384,12 @@ def load_suites(artifacts_dir: Path) -> list[Suite]:
             continue
         name = clip(directory.name.removeprefix("test-results-"))
         cases: list[JUnitCase] = []
-        retried: list[str] = []
+        retried: list[JUnitCase] = []
         wall: float | None = None
         for junit in sorted(directory.glob("*.xml")):
             try:
                 found, seconds = parse_junit(junit, name)
-                retried += [case.name for case in passed_on_retry(junit)]
+                retried += passed_on_retry(junit)
             except (OSError, XMLParseError):
                 logger.warning("Failed to parse JUnit results from %s", junit, exc_info=True)
                 continue
@@ -537,6 +580,40 @@ def _manifest_entries(env: Mapping[str, str], base_dir: Path, *, expired: bool) 
     return listed
 
 
+def _test_times(suite: Suite) -> dict[str, tuple[float, int]]:
+    """Return each test's time and shard count, leaving out tests with a shard that did not pass at once."""
+    times: dict[str, tuple[float, int]] = {}
+    unreliable = {_SHARD_SUFFIX.sub("", case.name) for case in suite.retried}
+    for case in suite.cases:
+        name = _SHARD_SUFFIX.sub("", case.name)
+        if case.outcome != "passed":
+            unreliable.add(name)
+        seconds, shards = times.get(name, (0.0, 0))
+        times[name] = (seconds + case.seconds, shards + 1)
+    return {name: found for name, found in times.items() if name not in unreliable}
+
+
+def compare_times(suites: list[Suite], base_suites: list[Suite]) -> tuple[Slowdown, ...]:
+    """Return the tests that got slower than in the base build, the largest increase first."""
+    base = {suite.name: _test_times(suite) for suite in base_suites}
+    slower: list[Slowdown] = []
+    for suite in suites:
+        before = base.get(suite.name, {})
+        for name, (seconds, shards) in _test_times(suite).items():
+            if name not in before:
+                continue
+            base_seconds, base_shards = before[name]
+            increase = seconds - base_seconds
+            if (
+                increase > SLOW_WARN_MIN_SECONDS
+                and increase > base_seconds * SLOW_WARN_PERCENT / 100
+            ):
+                slower.append(
+                    Slowdown(name, suite.name, base_seconds, seconds, base_shards, shards)
+                )
+    return tuple(sorted(slower, key=lambda item: (item.base_seconds - item.seconds, item.name)))
+
+
 def collect_report(env: Mapping[str, str], base_dir: Path, now: datetime) -> Report:
     status = _load_json(_input_path(env, base_dir, "BUILD_STATUS_JSON"), "status")
     if not isinstance(status, dict):
@@ -555,6 +632,7 @@ def collect_report(env: Mapping[str, str], base_dir: Path, now: datetime) -> Rep
         others=tuple(others),
         suites=tuple(suites),
         test_changes=compare_tests(suites, base_suites),
+        slowdowns=compare_times(suites, base_suites),
         coverage=load_coverage(env, base_dir),
         sizes=tuple(load_sizes(env, base_dir)),
         base=load_base(env, base_dir),
@@ -956,6 +1034,34 @@ def _test_name_lines(label: str, names: dict[str, tuple[str, ...]], limit: int) 
     return f"{label}: " + "; ".join(shown)
 
 
+def _retried_lines(retried: list[tuple[JUnitCase, str]], limit: int) -> str:
+    lines = [
+        f"- {code_span(case.name)} ({escape_text(suite)})"
+        + (f": {code_span(clip(' '.join(case.excerpt[:2]), 300))}" if case.excerpt else "")
+        for case, suite in retried[:limit]
+    ]
+    if len(retried) > limit:
+        lines.append(f"- {more_items(len(retried) - limit)}")
+    return "Passed on retry, after this first failure:\n\n" + "\n".join(lines)
+
+
+def _slower_lines(slowdowns: tuple[Slowdown, ...], limit: int) -> str:
+    shown = []
+    for item in slowdowns[:limit]:
+        shards = (
+            f", shards {item.base_shards} → {item.shards}"
+            if item.shards != item.base_shards
+            else ""
+        )
+        shown.append(
+            f"{code_span(item.name)} {format_duration(item.base_seconds)} → "
+            f"{format_duration(item.seconds)} ({escape_text(item.suite)}{shards})"
+        )
+    if len(slowdowns) > limit:
+        shown.append(more_items(len(slowdowns) - limit))
+    return "Slower: " + "; ".join(shown)
+
+
 def render_tests(report: Report, limits: Limits) -> str:
     if not report.suites:
         return ""
@@ -966,7 +1072,12 @@ def render_tests(report: Report, limits: Limits) -> str:
             escape_text(suite.workflow) or "—",
             format_count(suite.count("passed")),
             f"**{format_count(suite.count('failed'))}**" if suite.count("failed") else "0",
-            format_count(suite.count("skipped")),
+            format_count(suite.count("skipped"))
+            + (
+                f" ({format_count(suite.skipped_functions)} functions)"
+                if suite.skipped_functions
+                else ""
+            ),
             format_duration(
                 suite.wall_seconds
                 if suite.wall_seconds is not None
@@ -993,13 +1104,10 @@ def render_tests(report: Report, limits: Limits) -> str:
         f"Tests: {format_count(passed)} passed, {format_count(failed)} failed, "
         f"{format_count(skipped)} skipped in {_plural(len(report.suites), 'suite')}"
     )
-    retried: dict[str, tuple[str, ...]] = {}
-    for suite in report.suites:
-        for name in suite.retried:
-            retried[name] = (*retried.get(name, ()), suite.name)
+    retried = [(case, suite.name) for suite in report.suites for case in suite.retried]
     if retried:
         summary += f"; {format_count(len(retried))} passed on retry"
-        body += f"\n\n{_test_name_lines('Passed on retry', retried, limits.test_names)}"
+        body += f"\n\n{_retried_lines(retried, limits.test_names)}"
     if changes is not None and changes.compared:
         summary += (
             f"; {format_count(len(changes.added))} added, "
@@ -1013,6 +1121,12 @@ def render_tests(report: Report, limits: Limits) -> str:
                 body += f"\n\n{line}"
     elif report.base is not None:
         body += "\n\nThe base build has no test results to compare with."
+    if report.slowdowns:
+        summary += f"; {format_count(len(report.slowdowns))} slower"
+        together = Counter(item.suite for item in report.slowdowns)
+        if max(together.values()) >= SLOW_TOGETHER_COUNT:
+            summary += " (many at once: a shared cause or a slower runner)"
+        body += f"\n\n{_slower_lines(report.slowdowns, limits.test_names)}"
     return details(summary, body)
 
 

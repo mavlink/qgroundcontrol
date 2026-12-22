@@ -106,6 +106,16 @@ def test_summary_names_tests_that_passed_on_retry(
     assert capsys.readouterr().out.count("::error ") == errors
 
 
+def test_summary_lists_the_functions_that_tests_skipped(tmp_path: Path, gh_summary: Path) -> None:
+    output = "SKIP   : ATest::_a(row) No adapter\nTotals: 1 passed, 0 failed, 2 skipped, 0 blacklisted, 1ms\n"
+    path = _write(tmp_path, [("ATest", "passed", 1.0, "", output), STABLE])
+    assert mod.main(["--junit-path", str(path)]) == 0
+    summary = gh_summary.read_text(encoding="utf-8")
+    assert "| 2 passed, 0 failed, 0 skipped (and 2 functions in tests that ran) |" in summary
+    assert "<details><summary>Skipped test functions (2)</summary>" in summary
+    assert "- `ATest`: 2\n  - `_a(row) No adapter`" in summary
+
+
 def test_failures_are_capped_in_annotations_and_the_list(
     tmp_path: Path, gh_summary: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
