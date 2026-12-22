@@ -375,7 +375,6 @@ void OnboardLogFtpDownloadTest::_ftpListAndDownloadTest()
     QCOMPARE(firstLog->time(), QDateTime::fromSecsSinceEpoch(1700000000, QTimeZone::UTC));
     QCOMPARE(secondLog->time(), QDateTime::fromSecsSinceEpoch(1700086400, QTimeZone::UTC));
 
-
     firstLog->setSelected(true);
     QVERIFY(downloadAndWaitForComplete(controller, multiSpy, tempDirPath()));
 
@@ -628,7 +627,6 @@ void OnboardLogFtpDownloadTest::_ftpMultiDownloadAndDedupTest()
     QVERIFY(createControllerAndList(this, controller, multiSpy));
     QmlObjectListModel* const model = controller->_getModel();
     QCOMPARE(model->count(), 3);
-
 
     // Pre-existing file with the same name as a remote log must not be overwritten
     const QByteArray junk = QByteArrayLiteral("do not overwrite");

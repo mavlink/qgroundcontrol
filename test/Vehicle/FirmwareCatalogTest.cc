@@ -214,11 +214,11 @@ void FirmwareCatalogTest::_arduPilotSharedBoardId()
     catalog._arduPilotManifestDownloadComplete(
         true,
         writeTempFile(QStringLiteral("catalog.json"),
-                         manifest({
-                             manifestFirmware(Bootloader::boardIDPX4FMUV2, "fmuv2", "OFFICIAL", "V4.7.3", "aaaaaaaa11"),
-                             manifestFirmware(Bootloader::boardIDPX4FMUV2, "fmuv3", "OFFICIAL", "V4.7.3", "aaaaaaaa11"),
-                             manifestFirmware(Bootloader::boardIDPX4FMUV2, "CubeBlack", "OFFICIAL", "V4.7.3", "aaaaaaaa11"),
-                         })),
+                      manifest({
+                          manifestFirmware(Bootloader::boardIDPX4FMUV2, "fmuv2", "OFFICIAL", "V4.7.3", "aaaaaaaa11"),
+                          manifestFirmware(Bootloader::boardIDPX4FMUV2, "fmuv3", "OFFICIAL", "V4.7.3", "aaaaaaaa11"),
+                          manifestFirmware(Bootloader::boardIDPX4FMUV2, "CubeBlack", "OFFICIAL", "V4.7.3", "aaaaaaaa11"),
+                      })),
         QString());
 
     const auto names = [&catalog](uint32_t boardId) {
@@ -235,12 +235,12 @@ void FirmwareCatalogTest::_arduPilotVersionForCommit()
     catalog._arduPilotManifestDownloadComplete(
         true,
         writeTempFile(QStringLiteral("catalog.json"),
-                         manifest({
-                             manifestFirmware(140, "CubeOrange", "OFFICIAL", "V4.7.3", "d9c5097c3d83"),
-                             manifestFirmware(140, "CubeOrange-bdshot", "OFFICIAL", "4.7.3", "d9c5097c3d83"),
-                             manifestFirmware(140, "CubeOrange", "DEV", "V4.8.0-dev", "5813fd62841f"),
-                             manifestFirmware(140, "Other", "DEV", "V1.9.0-dev", "5813fd62841f"),
-                         })),
+                      manifest({
+                          manifestFirmware(140, "CubeOrange", "OFFICIAL", "V4.7.3", "d9c5097c3d83"),
+                          manifestFirmware(140, "CubeOrange-bdshot", "OFFICIAL", "4.7.3", "d9c5097c3d83"),
+                          manifestFirmware(140, "CubeOrange", "DEV", "V4.8.0-dev", "5813fd62841f"),
+                          manifestFirmware(140, "Other", "DEV", "V1.9.0-dev", "5813fd62841f"),
+                      })),
         QString());
 
     QCOMPARE(catalog.arduPilotVersionForCommit(QStringLiteral("d9c5097c"), 140), QStringLiteral("4.7.3"));
@@ -257,8 +257,8 @@ void FirmwareCatalogTest::_px4ReleaseNotes()
 
     catalog._px4ReleasesDownloadComplete(
         true,
-        writeTempFile(
-            QStringLiteral("catalog.json"), QByteArray(R"([{"tag_name": "v1.18.0", "prerelease": false, "body": "## New!!\n!![shot](http://example.com/a.png) <img src=x> a < b <https://px4.io>"},
+        writeTempFile(QStringLiteral("catalog.json"),
+                      QByteArray(R"([{"tag_name": "v1.18.0", "prerelease": false, "body": "## New!!\n!![shot](http://example.com/a.png) <img src=x> a < b <https://px4.io>"},
                                               {"tag_name": "v1.18.0-rc3", "prerelease": true, "body": "Candidate"},
                                               {"tag_name": "v1.17.0", "prerelease": false, "body": null}])")),
         QString());
@@ -318,7 +318,8 @@ void FirmwareCatalogTest::_arduPilotNotesPerVehicle()
     FirmwareCatalog catalog;
     QSignalSpy notesSpy(&catalog, &FirmwareCatalog::arduPilotNotesChanged);
 
-    catalog._arduPilotNotesDownloadComplete(QStringLiteral("ArduCopter"), true, writeTempFile(QStringLiteral("catalog.json"), "Release 4.7.3 14-November-2026\r\nFor copters\r\n"), QString());
+    catalog._arduPilotNotesDownloadComplete(
+        QStringLiteral("ArduCopter"), true, writeTempFile(QStringLiteral("catalog.json"), "Release 4.7.3 14-November-2026\r\nFor copters\r\n"), QString());
 
     QCOMPARE(notesSpy.size(), 1);
     const auto notes = [&catalog](Controller::FirmwareVehicleType_t vehicleType) {

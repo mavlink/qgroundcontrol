@@ -931,7 +931,9 @@ void LogFileParserTest::_gpsGroundPointIsOfLastParsedLog()
     const QString landedLog = writeTempFile(QStringLiteral("landedLog.ulg"), buildGroundPointULog(true, {{0.5, 1}}, PathAltitude::Finite));
 
     // No position topic at all
-    const QString pathlessLog = writeTempFile(QStringLiteral("pathlessLog.ulg"), buildULog(
+    const QString pathlessLog = writeTempFile(
+        QStringLiteral("pathlessLog.ulg"),
+        buildULog(
             [](ulog_cpp::Writer& w) { w.messageFormat(ulog_cpp::MessageFormat{"sensor_combined", {ulog_cpp::Field{"uint64_t", "timestamp"}, ulog_cpp::Field{"float", "gyro"}}}); },
             [](ulog_cpp::Writer& w) {
                 w.addLoggedMessage(ulog_cpp::AddLoggedMessage{0, 1, "sensor_combined"});

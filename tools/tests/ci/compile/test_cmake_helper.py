@@ -32,13 +32,13 @@ from ci.reporting.junit_report import passed_on_retry
 from common.junit import parse_junit
 
 from ..._helpers import REPO_ROOT, get_step, get_steps, load_action, read_github_file
+from ...common.test_junit import ASAN_FAILURE, QT_FAILURE, junit_xml
 from ...qgc_tools.test_build_errors import (
     GCC_BUILD,
     GRADLE_BUILD,
     VALIJSON_CLONE_CONFIGURE,
     ZSTD_ASM_CONFIGURE,
 )
-from ...common.test_junit import ASAN_FAILURE, QT_FAILURE, junit_xml
 
 if TYPE_CHECKING:
     from qgc_tools.cmake_configure import CMakeConfig

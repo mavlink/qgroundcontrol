@@ -64,7 +64,9 @@ _REPEAT = {"paramPrefix": "BATT", "probePostfix": "_MONITOR"}
             lambda d: d.update(sections=42), "must be a JSON array", id="non-array-sections"
         ),
         pytest.param(
-            lambda d: d.update(params=["PARAM_ONE"]), "must be a JSON object", id="non-object-params"
+            lambda d: d.update(params=["PARAM_ONE"]),
+            "must be a JSON object",
+            id="non-object-params",
         ),
         # The error must identify WHICH param entry is wrong-shaped
         pytest.param(

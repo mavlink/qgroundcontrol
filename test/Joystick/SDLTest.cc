@@ -45,8 +45,7 @@ void SDLTest::_platformDetectionTest()
     QString platform = SDLPlatform::getPlatform();
     QVERIFY2(!platform.isEmpty(), "Platform name should not be empty");
     // Exactly one platform is detected, and it is the one this was built for
-    const QList<bool> detected{SDLPlatform::isAndroid(), SDLPlatform::isWindows(), SDLPlatform::isMacOS(),
-                               SDLPlatform::isLinux(), SDLPlatform::isIOS()};
+    const QList<bool> detected{SDLPlatform::isAndroid(), SDLPlatform::isWindows(), SDLPlatform::isMacOS(), SDLPlatform::isLinux(), SDLPlatform::isIOS()};
     QCOMPARE(detected.count(true), 1);
 #if defined(Q_OS_ANDROID)
     QVERIFY(SDLPlatform::isAndroid());

@@ -15,7 +15,6 @@ import zipfile
 from concurrent.futures import Executor, Future, ThreadPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
 from email.message import Message
-from pathlib import Path
 from typing import TYPE_CHECKING, ParamSpec, TypeVar
 from urllib.error import HTTPError
 
@@ -47,7 +46,7 @@ from terrain import (  # noqa: E402
     validate,
 )
 
-from .._helpers import TOOLS_DIR
+from .._helpers import TOOLS_DIR  # noqa: E402
 
 TILE_SIZE = tilemath.TILE_SIZE
 TileKey = tilemath.TileKey
@@ -58,6 +57,7 @@ OSLO_JOB = TileKey(generate.JOB_ZOOM, 270, 148)
 if TYPE_CHECKING:
     from collections.abc import Callable
     from multiprocessing.context import BaseContext
+    from pathlib import Path
 
 
 def ramp(lon, lat):

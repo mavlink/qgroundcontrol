@@ -54,9 +54,7 @@ def test_cleanup_only_owns_successfully_created_vm(
 ) -> None:
     log = _fake_client(
         tmp_path,
-        f"info) exit {0 if exists else 1};;\n"
-        f"launch) exit {launch_rc};;\n"
-        "exec) exit 8;;\n",
+        f"info) exit {0 if exists else 1};;\nlaunch) exit {launch_rc};;\nexec) exit 8;;\n",
     )
     assert _run(tmp_path, MP_NAME="existing-user-vm").returncode == expected_rc
     calls = log.read_text().splitlines()

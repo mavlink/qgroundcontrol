@@ -1316,7 +1316,14 @@ def test_cli_list_outputs(stock_setup: tuple[Path, Path], tmp_path: Path, monkey
         tmp_path,
         {"App": [_bool_fact("x")]},
     )
-    _set_cli(monkeypatch, pages_path.parent, "--list-outputs", "--custom-pages-dir", custom_dir, settings_dir=settings_dir)
+    _set_cli(
+        monkeypatch,
+        pages_path.parent,
+        "--list-outputs",
+        "--custom-pages-dir",
+        custom_dir,
+        settings_dir=settings_dir,
+    )
     assert settings_generator.main() == 0
     lines = capsys.readouterr().out.strip().splitlines()
     assert lines == ["Alpha.qml", "Gamma.qml", "SettingsPagesModel.qml"]
@@ -1348,7 +1355,16 @@ def test_cli_collision_rejected_without_generated_pages(
         custom_settings_root,
         {"App": [_bool_fact("z")]},
     )
-    _set_cli(monkeypatch, pages_path.parent, "--list-outputs", "--custom-pages-dir", custom_dir, "--custom-settings-dir", custom_settings_dir, settings_dir=settings_dir)
+    _set_cli(
+        monkeypatch,
+        pages_path.parent,
+        "--list-outputs",
+        "--custom-pages-dir",
+        custom_dir,
+        "--custom-settings-dir",
+        custom_settings_dir,
+        settings_dir=settings_dir,
+    )
     with pytest.raises(ValueError, match="appSettings"):
         settings_generator.main()
 
@@ -1361,7 +1377,15 @@ def test_cli_generates_custom_page(stock_setup: tuple[Path, Path], tmp_path: Pat
         {"App": [_bool_fact("x")]},
     )
     output_dir = tmp_path / "generated"
-    _set_cli(monkeypatch, pages_path.parent, "--output-dir", output_dir, "--custom-pages-dir", custom_dir, settings_dir=settings_dir)
+    _set_cli(
+        monkeypatch,
+        pages_path.parent,
+        "--output-dir",
+        output_dir,
+        "--custom-pages-dir",
+        custom_dir,
+        settings_dir=settings_dir,
+    )
     assert settings_generator.main() == 0
     generated = sorted(p.name for p in output_dir.glob("*.qml"))
     assert generated == ["Alpha.qml", "Beta.qml", "Gamma.qml", "SettingsPagesModel.qml"]

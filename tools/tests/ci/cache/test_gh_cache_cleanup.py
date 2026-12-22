@@ -161,16 +161,12 @@ def test_list_caches_parses_json(monkeypatch) -> None:
     ("branch", "ref"),
     [("feature-x", "refs/heads/feature-x"), ("refs/pull/7/merge", "refs/pull/7/merge")],
 )
-def test_list_caches_passes_ref_filter(
-    gh_calls: list[list[str]], branch: str, ref: str
-) -> None:
+def test_list_caches_passes_ref_filter(gh_calls: list[list[str]], branch: str, ref: str) -> None:
     assert mod.list_caches("owner/repo", branch, 500) == []
     assert gh_calls[0][gh_calls[0].index("--ref") + 1] == ref
 
 
-def test_list_caches_limit_is_not_capped_at_100(
-    gh_calls: list[list[str]]
-) -> None:
+def test_list_caches_limit_is_not_capped_at_100(gh_calls: list[list[str]]) -> None:
     mod.list_caches("owner/repo", "refs/pull/7/merge", 500)
     assert gh_calls[0][gh_calls[0].index("--limit") + 1] == "500"
 
@@ -186,17 +182,13 @@ def test_delete_caches_counts_outcomes(monkeypatch) -> None:
     assert (deleted, failed) == (2, 1)
 
 
-def test_delete_caches_skips_empty_keys(
-    gh_calls: list[list[str]]
-) -> None:
+def test_delete_caches_skips_empty_keys(gh_calls: list[list[str]]) -> None:
     mod.delete_caches("owner/repo", "", ["", "x", ""])
     assert len(gh_calls) == 1
     assert gh_calls[0][:4] == ["gh", "cache", "delete", "x"]
 
 
-def test_delete_caches_scopes_to_ref(
-    gh_calls: list[list[str]]
-) -> None:
+def test_delete_caches_scopes_to_ref(gh_calls: list[list[str]]) -> None:
     assert mod.delete_caches("owner/repo", "refs/pull/7/merge", ["k"]) == (1, 0)
     assert gh_calls[0][gh_calls[0].index("--ref") + 1] == "refs/pull/7/merge"
 

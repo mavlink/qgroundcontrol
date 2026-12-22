@@ -1,6 +1,5 @@
 #include "VideoStreamStatsMeterTest.h"
 
-
 #include "RecordingPlan.h"
 #include "StreamSupervisor.h"
 #include "VideoStreamStats.h"

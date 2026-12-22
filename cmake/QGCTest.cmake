@@ -170,7 +170,11 @@ endfunction()
 function(qgc_generate_test_labels target)
     get_property(_entries GLOBAL PROPERTY QGC_TEST_LABEL_ENTRIES)
     configure_file("${CMAKE_SOURCE_DIR}/test/UnitTestFramework/UnitTestLabels.cc.in" "${CMAKE_CURRENT_BINARY_DIR}/UnitTestLabels.cc" @ONLY)
-    target_sources(${target} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/UnitTestLabels.cc")
+    target_sources(
+        ${target}
+        PRIVATE
+            "${CMAKE_CURRENT_BINARY_DIR}/UnitTestLabels.cc"
+    )
 endfunction()
 
 # ----------------------------------------------------------------------------

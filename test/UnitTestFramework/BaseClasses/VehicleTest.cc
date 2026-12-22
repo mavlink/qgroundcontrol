@@ -70,8 +70,8 @@ bool VehicleTest::waitForParametersReady(int timeoutMs)
         qCWarning(VehicleTestLog) << "waitForParametersReady: no vehicle or parameter manager";
         return false;
     }
-    return waitForCondition([this] { return _vehicle && _vehicle->parameterManager()->parametersReady(); }, (timeoutMs > 0) ? timeoutMs : TestTimeout::longMs(),
-                            QStringLiteral("parameters ready"));
+    return waitForCondition(
+        [this] { return _vehicle && _vehicle->parameterManager()->parametersReady(); }, (timeoutMs > 0) ? timeoutMs : TestTimeout::longMs(), QStringLiteral("parameters ready"));
 }
 
 bool VehicleTest::waitForInitialConnect(int timeoutMs)
@@ -80,8 +80,8 @@ bool VehicleTest::waitForInitialConnect(int timeoutMs)
         qCWarning(VehicleTestLog) << "waitForInitialConnect: no vehicle";
         return false;
     }
-    return waitForCondition([this] { return _vehicle && _vehicle->isInitialConnectComplete(); }, (timeoutMs > 0) ? timeoutMs : TestTimeout::longMs(),
-                            QStringLiteral("initial connect"));
+    return waitForCondition(
+        [this] { return _vehicle && _vehicle->isInitialConnectComplete(); }, (timeoutMs > 0) ? timeoutMs : TestTimeout::longMs(), QStringLiteral("initial connect"));
 }
 
 void VehicleTest::simulateCommLoss(bool lost)

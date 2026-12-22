@@ -1125,7 +1125,6 @@ void PlanMasterControllerTest::_testFailedLoadClearsFileAssociation()
         {"Malformed.plan", "{ not valid json"},         // JSON validation failure
     };
 
-
     for (const MalformedFileCase& malformedCase : malformedCases) {
         const QString context = QString::fromLatin1(malformedCase.fileName);
 

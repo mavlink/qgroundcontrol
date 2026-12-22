@@ -29,7 +29,9 @@ void showRebootAppMessage(const QString& message, const QString& title)
 
 #ifdef QGC_UNITTEST_BUILD
 namespace {
+
 bool s_runningUnitTests = false;
+
 }  // namespace
 
 bool runningUnitTests()

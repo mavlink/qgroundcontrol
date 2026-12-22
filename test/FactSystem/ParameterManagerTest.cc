@@ -928,8 +928,9 @@ void ParameterManagerTest::_FTPRequestsHeartbeatComponentParams()
     QFETCH(MAV_AUTOPILOT, firmwareType);
     QVERIFY_NO_FAILURE(_connectMockLink(
         [firmwareType] {
-            return (firmwareType == MAV_AUTOPILOT_PX4) ? MockLink::startPX4MockLink(MockConfiguration::OptionCompanionParams)
-                                                       : MockLink::startAPMArduPlaneMockLink(MockConfiguration::OptionCompanionParams);
+            return (firmwareType == MAV_AUTOPILOT_PX4)
+                ? MockLink::startPX4MockLink(MockConfiguration::OptionCompanionParams)
+                : MockLink::startAPMArduPlaneMockLink(MockConfiguration::OptionCompanionParams);
         },
         WaitFor::Parameters));
     QVERIFY(_mockLink->receivedMavlinkMessageCount(MAVLINK_MSG_ID_FILE_TRANSFER_PROTOCOL) > 0);

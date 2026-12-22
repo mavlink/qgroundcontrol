@@ -33,9 +33,4 @@ add_qgc_test_suites(
     LABELS Integration Vehicle
 )
 add_qgc_test_suites(HashCheckTest LABELS Integration Vehicle TIMEOUT ${QGC_TEST_TIMEOUT_EXTENDED})
-add_qgc_test(
-    ParameterManagerTest
-    LABELS Integration Vehicle
-    TIMEOUT ${QGC_TEST_TIMEOUT_EXTENDED}
-    SHARDS 3
-)
+add_qgc_test(ParameterManagerTest LABELS Integration Vehicle TIMEOUT ${QGC_TEST_TIMEOUT_EXTENDED} SHARDS 3)
