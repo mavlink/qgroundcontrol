@@ -212,6 +212,7 @@ protected:
     virtual const MockLink* keptMockLink() const { return nullptr; }
 
 private:
+    static QStringList _vehicleContext(Vehicle* vehicle, const Vehicle* activeVehicle);
     void _resetTestState();
     void _saveSettings();
     void _restoreSettings();

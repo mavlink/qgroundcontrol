@@ -20,6 +20,7 @@
 #include "AutoPilotPlugin.h"
 #include "Fact.h"
 #include "FirmwarePluginManager.h"
+#include "InitialConnectStateMachine.h"
 #include "LinkConfiguration.h"
 #include "LinkInterface.h"
 #include "LinkManager.h"
@@ -27,6 +28,7 @@
 #include "LogManager.h"
 #include "MockLink.h"
 #include "MultiVehicleManager.h"
+#include "ParameterManager.h"
 #include "QGCApplication.h"
 #include "QmlObjectListModel.h"
 #include "SettingsFact.h"
@@ -34,6 +36,7 @@
 #include "UnitTestLabels.h"
 #include "Vehicle.h"
 #include "VehicleComponent.h"
+#include "VehicleLinkManager.h"
 
 namespace {
 
@@ -663,6 +666,31 @@ QList<TestLogMessage> UnitTest::capturedLogMessages() const
     return messages;
 }
 
+QStringList UnitTest::_vehicleContext(Vehicle* vehicle, const Vehicle* activeVehicle)
+{
+    // The states the initial connect is in say what it is waiting for
+    QStringList initialConnect;
+    if (vehicle->isInitialConnectComplete()) {
+        initialConnect.append(QStringLiteral("complete"));
+    } else if (const auto* const machine = vehicle->findChild<InitialConnectStateMachine*>()) {
+        const QSet<QAbstractState*> states = machine->configuration();
+        for (const QAbstractState* const state : states) {
+            initialConnect.append(state->objectName());
+        }
+    }
+
+    const QString name = QStringLiteral("Vehicle %1%2").arg(vehicle->id()).arg((vehicle == activeVehicle) ? QStringLiteral(" (active)") : QString());
+    QStringList lines{QStringLiteral("%1: initialConnect=%2 parametersReady=%3 communicationLost=%4")
+                          .arg(name, initialConnect.join(QLatin1Char(',')))
+                          .arg(vehicle->parameterManager()->parametersReady())
+                          .arg(vehicle->vehicleLinkManager()->communicationLost())};
+    const QStringList commands = vehicle->pendingMavCommands();
+    for (const QString& command : commands) {
+        lines.append(QStringLiteral("%1 pending command: %2").arg(name, command));
+    }
+    return lines;
+}
+
 QString UnitTest::failureContextSummary() const
 {
     QStringList lines;
@@ -675,16 +703,20 @@ QString UnitTest::failureContextSummary() const
     MultiVehicleManager* vehicleManager = MultiVehicleManager::instance();
     QmlObjectListModel* vehicles = vehicleManager ? vehicleManager->vehicles() : nullptr;
     const int vehicleCount = vehicles ? vehicles->count() : 0;
-    Vehicle* activeVehicle = vehicleManager ? vehicleManager->activeVehicle() : nullptr;
+    const Vehicle* const activeVehicle = vehicleManager ? vehicleManager->activeVehicle() : nullptr;
 
     lines.append(QStringLiteral("MultiVehicleManager: vehicles=%1 activeVehicle=%2").arg(vehicleCount).arg(activeVehicle ? QStringLiteral("present") : QStringLiteral("null")));
-    if (activeVehicle) {
-        lines.append(QStringLiteral("Active vehicle: id=%1 initialConnectComplete=%2").arg(activeVehicle->id()).arg(activeVehicle->isInitialConnectComplete()));
+    for (int i = 0; i < vehicleCount; ++i) {
+        lines.append(_vehicleContext(vehicles->value<Vehicle*>(i), activeVehicle));
     }
 
     LinkManager* linkManager = LinkManager::instance();
-    const int linkCount = linkManager ? linkManager->links().count() : 0;
-    lines.append(QStringLiteral("LinkManager: links=%1").arg(linkCount));
+    const QList<SharedLinkInterfacePtr> links = linkManager ? linkManager->links() : QList<SharedLinkInterfacePtr>();
+    lines.append(QStringLiteral("LinkManager: links=%1").arg(links.count()));
+    for (const SharedLinkInterfacePtr& link : links) {
+        const SharedLinkConfigurationPtr config = link->linkConfiguration();
+        lines.append(QStringLiteral("Link %1: connected=%2").arg(config ? config->name() : QStringLiteral("(no configuration)")).arg(link->isConnected()));
+    }
 
     return lines.join('\n');
 }

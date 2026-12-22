@@ -296,16 +296,5 @@ QString VehicleTest::failureContextSummary() const
                      .arg(_vehicle ? QStringLiteral("present") : QStringLiteral("null"))
                      .arg(_mockLink ? QStringLiteral("present") : QStringLiteral("null")));
 
-    if (_vehicle) {
-        lines.append(QStringLiteral("VehicleTest: vehicle.id=%1 initialConnectComplete=%2").arg(_vehicle->id()).arg(_vehicle->isInitialConnectComplete()));
-        if (_vehicle->parameterManager()) {
-            lines.append(QStringLiteral("VehicleTest: parametersReady=%1").arg(_vehicle->parameterManager()->parametersReady()));
-        }
-    }
-
-    if (_mockLink) {
-        lines.append(QStringLiteral("VehicleTest: mockLink.connected=%1").arg(_mockLink->isConnected()));
-    }
-
     return lines.join('\n');
 }

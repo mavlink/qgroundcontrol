@@ -23,6 +23,13 @@ void TestBaseClassesTest::_testVehicleTestDerived()
     QVERIFY(vehicleTest.mockLink() != nullptr);
     // Verify vehicle properties
     QCOMPARE(vehicleTest.autopilotType(), MAV_AUTOPILOT_PX4);
+    // What the dump of a failed test says about the vehicle
+    Vehicle* const connected = vehicleTest.vehicle();
+    connected->sendMavCommand(connected->defaultComponentId(), MockLink::MAV_CMD_MOCKLINK_NO_RESPONSE, false /* showError */);
+    const QString context = vehicleTest.doFailureContextSummary();
+    for (const QString& expected : {QStringLiteral("(active): initialConnect=complete parametersReady="), QStringLiteral("pending command: ")}) {
+        QVERIFY2(context.contains(expected), qPrintable(context));
+    }
     // Cleanup using public wrapper
     vehicleTest.doCleanup();
     QVERIFY(vehicleTest.wasCleanupCalled());

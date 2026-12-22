@@ -42,6 +42,8 @@ public:
 
     void doCleanup() { cleanup(); }
 
+    QString doFailureContextSummary() const { return failureContextSummary(); }
+
 public slots:
 
     void init() override
