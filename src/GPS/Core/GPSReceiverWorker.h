@@ -83,6 +83,9 @@ signals:
     /// Delivered on this object's thread once the session thread has finished.
     void finished();
 
+protected:
+    void recordDecodedMessage(qint64 receivedAtMs) { _lastMessageMs.store(receivedAtMs, std::memory_order_relaxed); }
+
 private:
     void _runSession();
 

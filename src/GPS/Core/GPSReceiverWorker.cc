@@ -102,7 +102,7 @@ void GPSReceiverWorker::_runSession()
     // A receive can publish a report before it blocks again or ends in cancellation.
     // Timestamp decoded traffic independently of the stricter navigation liveness check.
     GPSDriverObserver observer;
-    observer.decoded = [this](const GPSProtocolEvent&) { _lastMessageMs.store(static_cast<qint64>(_clock.nowUs() / 1000), std::memory_order_relaxed); };
+    observer.decoded = [this](const GPSProtocolEvent&) { recordDecodedMessage(static_cast<qint64>(_clock.nowUs() / 1000)); };
     GPSDriver driver(_type, *transport, _config, std::move(sinks), _clock, std::move(observer));
 
     if (!driver.configure()) {

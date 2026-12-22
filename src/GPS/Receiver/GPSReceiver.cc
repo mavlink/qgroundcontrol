@@ -295,6 +295,7 @@ GPSReceiver::~GPSReceiver()
 GPSReceiver::ReceiverState GPSReceiver::_receiverState() const
 {
     return {.hasReceiver = hasReceiver(),
+            .canDisconnect = canDisconnect(),
             .baseMode = activeBaseMode(),
             .endpoint = activeEndpoint(),
             .identity = receiverIdentity(),
@@ -428,18 +429,19 @@ void GPSReceiver::_onInputProblem(GPSInputProblem problem)
 
 void GPSReceiver::_endSession(GPSConnectionError error, const QString& detail, bool portRemoved)
 {
-    if (error == GPSConnectionError::ConsentRequired) {
-        _history.pause(_scheduler->nowMs());
-    } else if (_session) {
-        GPSReceiverDiagnostics timings;
-        _session->updateTimings(timings);
-        _history.failed(_scheduler->nowMs(), error, portRemoved, detail, timings);
-    }
     // The family an Automatic session detected, else the selected one.
     const auto* family = _session ? gpsReceiverDescriptorForManufacturer(_session->manufacturer()) : nullptr;
     _setPersistentChangesAllowed(false);
     const bool protectSurvey = error == GPSConnectionError::ConsentRequired && family && family->type == GPSType::ublox;
     const auto outcome = protectSurvey ? GPSReceiverSessionOutcome::None : _connection->sessionEnded(portRemoved);
+    const auto failure = GPSReceiverMessages::sessionEnded(outcome, error, detail, portRemoved);
+    if (error == GPSConnectionError::ConsentRequired) {
+        _history.pause(_scheduler->nowMs());
+    } else if (_session) {
+        GPSReceiverDiagnostics timings;
+        _session->updateTimings(timings);
+        _history.failed(_scheduler->nowMs(), failure, detail, timings);
+    }
     if (portRemoved) {
         qCDebug(GPSReceiverLog) << "Receiver serial device removed";
     }
@@ -460,7 +462,7 @@ void GPSReceiver::_endSession(GPSConnectionError error, const QString& detail, b
         } else if (outcome == GPSReceiverSessionOutcome::None && !portRemoved) {
             logConnectionError(error, detail);
         }
-        _setError(GPSReceiverMessages::sessionEnded(outcome, error, detail, portRemoved));
+        _setError(failure.message);
     }
     if (_session) {
         _session->markCorrectionsInterrupted();
@@ -766,6 +768,11 @@ GPSReceiverPresentation GPSReceiver::capabilitiesFor(int role, int manufacturer)
 bool GPSReceiver::hasReceiver() const
 {
     return _session && _session->hasWorker();
+}
+
+bool GPSReceiver::canDisconnect() const
+{
+    return hasReceiver() || reconnecting() || (_connection && _connection->retrySeconds() >= 0);
 }
 
 int GPSReceiver::_activeManufacturer() const
@@ -1100,9 +1107,11 @@ bool GPSReceiver::_connectReceiver(GPSType type, GPSReceiverWorker::TransportFac
         _emitChanges();
     });
     if (!session->start(_workerFactory, std::move(transportFactory))) {
-        _history.failed(_scheduler->nowMs(), GPSConnectionError::OpenFailed, false, tr("Failed to create the receiver session."), {});
+        const QString detail = tr("Failed to create the receiver session.");
+        const auto failure = GPSReceiverMessages::sessionEnded(GPSReceiverSessionOutcome::None, GPSConnectionError::OpenFailed, detail, false);
+        _history.failed(_scheduler->nowMs(), failure, detail, {});
         _retireSession();
-        _setError(tr("Failed to create the receiver session."));
+        _setError(detail);
         return false;
     }
     _setPersistentChangesAllowed(false);

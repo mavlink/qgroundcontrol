@@ -1,6 +1,7 @@
 #include "GPSReceiverDiagnosticsTest.h"
 
 #include "GPSReceiverDiagnostics.h"
+#include "GPSReceiverMessages.h"
 #include "ManualScheduler.h"
 #include "Receiver/Support/GPSReceiverTestSupport.h"
 
@@ -14,14 +15,16 @@ void GPSReceiverDiagnosticsTest::_availabilityAndRecovery()
     QCOMPARE(history.snapshot(0).availabilityTenths, -1);
     QCOMPARE(history.snapshot(500).availabilityTenths, 0);
     history.ready(1000);
-    history.failed(5000, GPSConnectionError::DeviceError, true, {}, {});
+    const auto unplugged = GPSReceiverMessages::sessionEnded(GPSReceiverSessionOutcome::WaitingForPort, GPSConnectionError::DeviceError, {}, true);
+    history.failed(5000, unplugged, {}, {});
     const auto loss = history.snapshot(5000);
     QCOMPARE(loss.availabilityTenths, 800);
     QCOMPARE(loss.connectedSeconds, 4);
     QVERIFY(!loss.lastDisconnect.isEmpty());
     QCOMPARE(loss.interruptions, 1);
     history.start(6000, GPSType::ublox);
-    history.failed(6500, GPSConnectionError::OpenFailed, false, {}, {});
+    const auto failure = GPSReceiverMessages::sessionEnded(GPSReceiverSessionOutcome::Retrying, GPSConnectionError::OpenFailed, {}, false);
+    history.failed(6500, failure, {}, {});
     history.start(7000, GPSType::ublox);
     const auto waiting = history.snapshot(7999);
     QCOMPARE(waiting.interruptions, 1);
@@ -48,11 +51,12 @@ void GPSReceiverDiagnosticsTest::_availabilityAndRecovery()
 void GPSReceiverDiagnosticsTest::_unstableWindow()
 {
     GPSReceiverHistory history;
+    const auto failure = GPSReceiverMessages::sessionEnded(GPSReceiverSessionOutcome::Retrying, GPSConnectionError::OpenFailed, {}, false);
     for (int attempt = 0; attempt < 3; ++attempt) {
         const auto when = 1000 * attempt;
         history.start(when, GPSType::passive);
         QVERIFY(!history.snapshot(when).unstable);
-        history.failed(when, GPSConnectionError::OpenFailed, false, {}, {});
+        history.failed(when, failure, {}, {});
     }
     history.start(3000, GPSType::passive);
     history.ready(4000);
@@ -83,7 +87,9 @@ void GPSReceiverDiagnosticsTest::_failureAdvice()
     history.start(0, GPSType::automatic);
     history.detected(GPSType::ublox);
     const QString detail = QStringLiteral("private.example\n/dev/ttyUSB0\n<secret>");
-    history.failed(10, error, removed, detail, {});
+    const auto failure = GPSReceiverMessages::sessionEnded(GPSReceiverSessionOutcome::None, error, detail, removed);
+    QCOMPARE(failure.category, category);
+    history.failed(10, failure, detail, {});
     const auto stats = history.snapshot(10);
     QVERIFY(!stats.guidance.isEmpty());
     QCOMPARE(stats.failures.size(), 1);

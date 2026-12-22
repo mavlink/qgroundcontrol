@@ -6,39 +6,7 @@
 
 #include "GPSReceiver.h"
 #include "GPSReceiverDescriptor.h"
-
-namespace {
-
-struct FailureAdvice
-{
-    QString category;
-    QString action;
-};
-
-FailureAdvice failureAdvice(GPSConnectionError error, bool unplugged)
-{
-    if (unplugged) {
-        return {GPSReceiver::tr("Unplugged"), GPSReceiver::tr("Reconnect the receiver and check that the selected USB device returns.")};
-    }
-    switch (error) {
-    case GPSConnectionError::OpenFailed:
-        return {GPSReceiver::tr("Open failed"), GPSReceiver::tr("Check the address or serial port, access permissions and whether another program is using it.")};
-    case GPSConnectionError::DetectionFailed:
-        return {GPSReceiver::tr("Detection failed"), GPSReceiver::tr("Check the receiver type and baud rate. Select Passive to read an existing output stream.")};
-    case GPSConnectionError::ConfigFailed:
-        return {GPSReceiver::tr("Configuration failed"), GPSReceiver::tr("Check that the receiver supports the selected base mode and settings.")};
-    case GPSConnectionError::ProtocolError:
-        return {GPSReceiver::tr("Protocol error"), GPSReceiver::tr("Check the receiver's output protocol and baud rate.")};
-    case GPSConnectionError::DeviceError:
-        return {GPSReceiver::tr("Connection lost"), GPSReceiver::tr("Check receiver power, cabling and network connectivity.")};
-    case GPSConnectionError::None:
-    case GPSConnectionError::ConsentRequired:
-        return {};
-    }
-    return {};
-}
-
-}  // namespace
+#include "GPSReceiverMessages.h"
 
 void GPSReceiverHistory::start(qint64 now, GPSType type)
 {
@@ -79,7 +47,7 @@ void GPSReceiverHistory::pause(qint64 now)
     _lostMs = -1;
 }
 
-void GPSReceiverHistory::failed(qint64 now, GPSConnectionError error, bool unplugged, const QString& detail, const GPSReceiverDiagnostics& timings)
+void GPSReceiverHistory::failed(qint64 now, const GPSReceiverMessages::Failure& failure, const QString& detail, const GPSReceiverDiagnostics& timings)
 {
     if (_readyMs >= 0) {
         _endUptime(now);
@@ -90,17 +58,16 @@ void GPSReceiverHistory::failed(qint64 now, GPSConnectionError error, bool unplu
     }
     _stats.detectionMs = timings.detectionMs;
     _stats.configurationMs = timings.configurationMs;
-    const auto advice = failureAdvice(error, unplugged);
-    _stats.guidance = advice.action;
-    const QString label = GPSReceiver::tr("Attempt %1 — %2").arg(_stats.attempts).arg(advice.category);
+    _stats.guidance = failure.guidance;
+    const QString label = GPSReceiver::tr("Attempt %1 — %2").arg(_stats.attempts).arg(failure.category);
     _recent.prepend({now, label, detail.isEmpty() ? label : label + QStringLiteral(" — ") + detail});
     static constexpr qsizetype MAX_FAILURES = 5;
     if (_recent.size() > MAX_FAILURES) {
         _recent.removeLast();
     }
     _stats.failures.clear();
-    for (const auto& failure : std::as_const(_recent)) {
-        _stats.failures.append(failure.description);
+    for (const auto& entry : std::as_const(_recent)) {
+        _stats.failures.append(entry.description);
     }
 }
 

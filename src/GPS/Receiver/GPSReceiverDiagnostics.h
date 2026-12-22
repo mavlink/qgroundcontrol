@@ -5,8 +5,13 @@
 #include <QtCore/QStringList>
 #include <QtQmlIntegration/QtQmlIntegration>
 
-#include "GPSConnectionErrors.h"
 #include "GPSType.h"
+
+namespace GPSReceiverMessages {
+
+struct Failure;
+
+}
 
 /// One receiver's connection history and current attempt. Negative durations are unavailable.
 struct GPSReceiverDiagnostics
@@ -61,7 +66,7 @@ public:
     void start(qint64 now, GPSType type);
     void detected(GPSType type) { _type = type; }
     void ready(qint64 now);
-    void failed(qint64 now, GPSConnectionError error, bool unplugged, const QString& detail, const GPSReceiverDiagnostics& timings);
+    void failed(qint64 now, const GPSReceiverMessages::Failure& failure, const QString& detail, const GPSReceiverDiagnostics& timings);
     void pause(qint64 now);
     GPSReceiverDiagnostics snapshot(qint64 now) const;
     QString report(const GPSReceiverDiagnostics& diagnostics, bool positionOnly) const;

@@ -83,6 +83,7 @@ class GPSReceiver : public QObject, private GPSReceiverConnector
 
     Q_PROPERTY(QList<GPSSerialPortEntry>   serialPortEntries        READ serialPortEntries                                          NOTIFY serialPortEntriesChanged        FINAL)
     Q_PROPERTY(bool                        hasReceiver              READ hasReceiver                                                NOTIFY receiverChanged                 FINAL)
+    Q_PROPERTY(bool                        canDisconnect            READ canDisconnect                                              NOTIFY receiverChanged                 FINAL)
     Q_PROPERTY(QString                     errorMessage             READ errorMessage                                               NOTIFY errorMessageChanged             FINAL)
     Q_PROPERTY(int                         activeBaseMode           READ activeBaseMode                                             NOTIFY receiverChanged                 FINAL)
     Q_PROPERTY(QString                     activeEndpoint           READ activeEndpoint                                             NOTIFY receiverChanged                 FINAL)
@@ -180,6 +181,8 @@ public:
     GPSReceiverFactGroup* facts() const { return _facts; }
 
     bool hasReceiver() const override;
+    /// Disconnect also cancels pending retries for saved and automatically discovered receivers.
+    bool canDisconnect() const;
 
     bool serialSupported() const
     {
@@ -266,6 +269,7 @@ private:
     struct ReceiverState
     {
         bool hasReceiver = false;
+        bool canDisconnect = false;
         int baseMode = -1;
         QString endpoint;
         QString identity;

@@ -38,6 +38,8 @@ private slots:
     void _surveySaveOwnership();
     void _surveyDecision();
     void _connectionDetails();
+    void _copyConnectionDetails();
+    void _unstableConnectionWarning();
     void _reconnectingOffersDisconnect();
     void _tcpConnectionFields();
     void _roleSelectsFields();

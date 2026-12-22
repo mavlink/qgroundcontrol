@@ -919,10 +919,15 @@ void GPSReceiverConnectionPolicyTest::_discoveryWaitsAndReconnects()
     QVERIFY(_retryPending(receiver));
     QVERIFY(!receiver.reconnecting());
 
+    QVERIFY(receiver.canDisconnect());
+    QSignalSpy changes(&receiver, &GPSReceiver::receiverChanged);
+
     // A receiver unplugged while its retry waits is left to discovery.
     harness.serial.plug({});
     harness.update();
     QVERIFY(!_retryPending(receiver));
+    QVERIFY(!receiver.canDisconnect());
+    QCOMPARE(changes.size(), 1);
     QCOMPARE(harness.attempts(), 1);
     harness.serial.plug({rtkPort()});
     QVERIFY(harness.discover());

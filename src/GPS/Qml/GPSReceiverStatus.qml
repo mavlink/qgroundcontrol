@@ -27,8 +27,7 @@ QGCGroupBox {
     readonly property bool _surveySaved: root.facts.currentBasePositionSaved
 
     heading: qsTr("GNSS Receiver Status")
-    visible: root._connected || root.receiver.hasReceiver || root.receiver.reconnecting || root.receiver.surveyDecisionRequired
-             || root.receiver.diagnostics.retrySeconds >= 0 || root.showWhenDisconnected
+    visible: root._connected || root.receiver.canDisconnect || root.receiver.surveyDecisionRequired || root.showWhenDisconnected
 
     /// A status Fact, labelled with its description.
     component FactRow: LabelledLabel {

@@ -37,6 +37,9 @@ public:
 
     bool stopped() const { return _stopped; }
 
+    /// Advance the last decoded receipt without publishing a position or restarting the worker.
+    using GPSReceiverWorker::recordDecodedMessage;
+
     void opened()
     {
         emit transportOpened();

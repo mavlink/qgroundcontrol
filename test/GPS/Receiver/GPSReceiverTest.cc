@@ -491,11 +491,11 @@ void GPSReceiverTest::_messageAge()
     QVERIFY(worker);
     worker->ready();
     QCOMPARE(receiver.diagnostics().messageAgeSeconds, -1);
-    worker->_lastMessageMs = scheduler.nowMs();
+    worker->recordDecodedMessage(scheduler.nowMs());
     QVERIFY(scheduler.advanceBy(2999ms));
     receiver.tick();
     QCOMPARE(receiver.diagnostics().messageAgeSeconds, 2);
-    worker->_lastMessageMs = scheduler.nowMs();
+    worker->recordDecodedMessage(scheduler.nowMs());
     receiver.tick();
     QCOMPARE(receiver.diagnostics().messageAgeSeconds, 0);
 
@@ -503,7 +503,7 @@ void GPSReceiverTest::_messageAge()
     QCOMPARE(receiver.diagnostics().messageAgeSeconds, -1);
     QVERIFY(receiver.connectReceiver());
     harness.workers.current()->ready();
-    worker->_lastMessageMs = scheduler.nowMs();
+    worker->recordDecodedMessage(scheduler.nowMs());
     receiver.tick();
     QCOMPARE(receiver.diagnostics().messageAgeSeconds, -1);
 }
