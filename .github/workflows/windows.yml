@@ -236,16 +236,16 @@ jobs:
         timeout-minutes: 15
         uses: ./.github/actions/debug-runner
 
-  # The only Windows run of the GStreamer and video test classes: a Debug build with tests, which
+  # The only Windows run of the unit and integration tests, GStreamer's included: a Debug build, which
   # packages nothing.
-  gstreamer-tests:
-    name: GStreamer tests win64_msvc2022_64 Debug
+  debug-tests:
+    name: Tests win64_msvc2022_64 Debug
     needs: changes
     if: needs.changes.outputs.should_build == 'true'
     runs-on: >-
       ${{
         github.repository_owner == 'mavlink' &&
-        format('runs-on={0}-gstreamer-tests-{1}-{2}/{3}',
+        format('runs-on={0}-debug-tests-{1}-{2}/{3}',
           github.run_id, github.run_attempt, strategy.job-index,
           vars.RUNS_ON_WINDOWS_POOL != '' && format('pool={0}', vars.RUNS_ON_WINDOWS_POOL) ||
           'runner=windows-x64-builder/volume=130gb') ||
@@ -256,6 +256,10 @@ jobs:
     permissions:
       contents: read
       actions: read
+
+    env:
+      # Runners have no GPU: the D3D11 and D3D12 pixel tests' QRhi uses WARP.
+      QSG_RHI_PREFER_SOFTWARE_RENDERER: '1'
 
     defaults:
       run:
@@ -310,22 +314,12 @@ jobs:
           python3 "${GITHUB_WORKSPACE}/tools/ci/packaging/verify_executable.py"
           --build-dir "${RUNNER_TEMP}/build" --export-gstreamer-env
 
-      # QSG_RHI_PREFER_SOFTWARE_RENDERER makes the D3D11/D3D12 pixel tests' QRhi use WARP, as runners
-      # have no GPU. GStreamer.* are cmake/GStreamer's script tests, whose Windows-only branches only
-      # run here. The Qt Multimedia receiver, its recorder and shared frame, the USB camera classes and the reconnect
-      # and recording-part policies both receivers share run here too.
-      - name: Run GStreamer tests
+      - name: Run and report tests
         if: ${{ !cancelled() && steps.gst-env.outcome == 'success' }}
-        uses: ./.github/actions/run-unit-tests
-        env:
-          QSG_RHI_PREFER_SOFTWARE_RENDERER: '1'
+        uses: ./.github/actions/test-phase
         with:
-          include-labels: 'Unit|Integration'
-          tests-regex: '^(Gst|GStreamer[A-Z.]|Video|Subtitle|QGCVideo|QtMultimedia|QtVideo|UVC|StreamSupervisor|StreamWatchdog|KeyframeIntervalMeter|RecordingPlan|SharedVideoFrame|RtpPacketCounter)'
-          junit-output: junit-gstreamer.xml
-          ctest-output: gstreamer-output.txt
-          report-name: GStreamer tests (windows)
-          artifact-name: test-results-gstreamer-windows
+          suite: windows
+          integration-parallel: auto
 
       - name: Debug failed runner
         if: ${{ failure() && !cancelled() && inputs.debug_runner && github.ref_type == 'branch' }}
@@ -337,7 +331,7 @@ jobs:
   windows-ok:
     name: Windows
     if: always()
-    needs: [changes, build, gstreamer-tests]
+    needs: [changes, build, debug-tests]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
@@ -350,5 +344,5 @@ jobs:
       - name: Require every leg to pass
         uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
-          allowed-skips: build, gstreamer-tests
+          allowed-skips: build, debug-tests
           jobs: ${{ toJSON(needs) }}

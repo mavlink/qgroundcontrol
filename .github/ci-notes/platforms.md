@@ -47,7 +47,8 @@ settings, publishing, and signing. The [CI overview](../ci-overview.md) has the 
 See [test/README.md](../../test/README.md#running-tests) for how tests run and
 [reporting.md](reporting.md#test-results-and-coverage) for results. Per platform:
 
-- `test-phase` runs Unit and Integration for Linux Debug (coverage and sanitizers) and macOS Debug.
+- `test-phase` runs Unit and Integration for Linux Debug (coverage and sanitizers), macOS Debug, and
+  Windows Debug.
 - Every platform package runs `QGroundControl --simple-boot-test`, which includes the
   [GStreamer self-test](../../src/VideoManager/GStreamer/README.md#boot-self-test) and, on Android,
   the USB serial self-test.
@@ -57,9 +58,8 @@ See [test/README.md](../../test/README.md#running-tests) for how tests run and
 - Reproduce a Linux lane with `cmake --workflow --preset Linux-sanitizers` (or `Linux-coverage`).
 - Windows x64 and macOS Release run the portable utility tests (`QGC_BUILD_PORTABLE_TESTS=ON`,
   label `Portable`).
-- `windows.yml`'s `gstreamer-tests` job runs the GStreamer and video tests, and the only coverage
-  of `cmake/GStreamer`'s Windows script branches. It uses WARP
-  (`QSG_RHI_PREFER_SOFTWARE_RENDERER=1`) because runners have no GPU.
+- `windows.yml`'s `debug-tests` job is the only coverage of `cmake/GStreamer`'s Windows script
+  branches. It uses WARP (`QSG_RHI_PREFER_SOFTWARE_RENDERER=1`) because runners have no GPU.
 
 ## Platform Notes
 
