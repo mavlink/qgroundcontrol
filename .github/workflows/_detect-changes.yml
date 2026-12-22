@@ -12,7 +12,7 @@ on:
         description: 'Whether the caller should build: relevant PR changes, a Stable* release tag, or any other event'
         value: ${{ jobs.detect.outputs.should_build }}
       matrix:
-        description: 'Android and Docker build legs as a JSON include-list (empty for other platforms)'
+        description: 'Android, Windows and Docker build legs as a JSON include-list (empty for other platforms)'
         value: ${{ jobs.detect.outputs.matrix }}
 
 permissions:

@@ -21,7 +21,6 @@ from ..._helpers import load_workflow
             True,
             [
                 (LINUX_JOB, "arm64-v8a", "arm64-v8a"),
-                (MAC_JOB, "arm64-v8a", "arm64-v8a"),
                 (LINUX_EMULATOR_JOB, "x86_64", "x86_64"),
             ],
         ),
@@ -89,7 +88,7 @@ def test_workflow_upload_identity_tracks_configured_abis_without_renaming_payloa
     assert pr["linux"] == "QGroundControl-linux-arm64-v8a"
     assert push["linux"] == "QGroundControl-linux-arm64-v8a-armeabi-v7a"
     assert pr["linux"] != push["linux"]
-    assert pr["mac"] == push["mac"] == "QGroundControl-mac-arm64-v8a"
+    assert push["mac"] == "QGroundControl-mac-arm64-v8a"
 
 
 def test_legs_carry_runner_fields() -> None:

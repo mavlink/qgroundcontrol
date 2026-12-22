@@ -234,7 +234,7 @@ def test_detection_job_checks_out_and_passes_what_detect_builds_reads() -> None:
 
 
 # Workflows whose build legs come from the planner's matrix output.
-MATRIX_WORKFLOWS = {"android.yml", "docker.yml"}
+MATRIX_WORKFLOWS = {"android.yml", "docker.yml", "windows.yml"}
 
 
 def test_reusable_detection_callers_consume_should_build_and_planned_matrices() -> None:
@@ -250,11 +250,12 @@ def test_reusable_detection_callers_consume_should_build_and_planned_matrices() 
                     {"should_build", "matrix"} if workflow in MATRIX_WORKFLOWS else {"should_build"}
                 )
                 assert consumed == expected, workflow
-    assert {"linux.yml", "windows.yml", "macos.yml", "ios.yml", *MATRIX_WORKFLOWS} <= callers
+    assert {"linux.yml", "macos.yml", "ios.yml", *MATRIX_WORKFLOWS} <= callers
 
 
 @pytest.mark.parametrize(
-    ("workflow", "platform"), [("android.yml", "android"), ("docker.yml", "docker")]
+    ("workflow", "platform"),
+    [("android.yml", "android"), ("docker.yml", "docker"), ("windows.yml", "windows")],
 )
 def test_matrix_workflows_build_the_planned_legs(workflow: str, platform: str) -> None:
     jobs = load_workflow(workflow)["jobs"]

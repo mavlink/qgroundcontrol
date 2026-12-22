@@ -124,13 +124,26 @@ jobs:
         uses: ./.github/actions/cmake-configure
         with:
           preset: ${{ matrix.arch == 'linux_gcc_arm64' && 'Linux-arm64' || 'Linux' }}
-          extra-args: -DQGC_APPIMAGE_UPDATE_INFORMATION=${{ env.QGC_APPIMAGE_UPDATE_INFORMATION }}
+          extra-args: >-
+            -DQGC_APPIMAGE_UPDATE_INFORMATION=${{ env.QGC_APPIMAGE_UPDATE_INFORMATION }}
+            -DQGC_BUILD_PORTABLE_TESTS=${{ matrix.arch == 'linux_gcc_arm64' && 'ON' || 'OFF' }}
 
       - name: Build
         id: build
         uses: ./.github/actions/cmake-build
         with:
           reviewdog: ${{ github.event_name == 'pull_request' && 'true' || 'false' }}
+
+      # The Debug test legs are x64 only.
+      - name: Run portable tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.arch == 'linux_gcc_arm64' }}
+        uses: ./.github/actions/run-unit-tests
+        with:
+          include-labels: Portable
+          junit-output: junit-portable.xml
+          ctest-output: portable-output.txt
+          report-name: Portable tests (${{ matrix.host }})
+          artifact-name: test-results-portable-${{ matrix.host }}
 
       - name: Verify Executable
         uses: ./.github/actions/verify-executable
@@ -315,7 +328,6 @@ jobs:
         # Sanitizer runtime options come from CTest (cmake/QGCTest.cmake), as in local runs.
         with:
           suite: linux-${{ matrix.mode }}
-          integration-parallel: auto
           exclude-labels: ${{ matrix.mode == 'sanitizers' && 'Flaky|Network|NoSanitizer' || 'Flaky|Network' }}
           upload-codecov: ${{ vars.CODECOV_TEST_ANALYTICS == 'true' }}
 
@@ -453,8 +465,7 @@ jobs:
       - name: Configure
         uses: ./.github/actions/cmake-configure
         with:
-          preset: Linux-debug
-          extra-args: -DQGC_CUSTOM_DIR=custom-example
+          preset: Linux-custom
 
       - name: Build
         id: build

@@ -19,14 +19,14 @@ settings, publishing, and signing. The [CI overview](../ci-overview.md) has the 
   toolchain, dependency, and packaging changes (listed in `plan_docker_builds.py`) build all.
 - **Gate jobs**: Linux, Windows, MacOS, Android, and iOS end with a gate job named after the
   workflow. A ruleset should require these five checks, not build jobs: skipped matrix jobs report
-  unexpanded names, and Android's legs differ by event. `test_required_check_gates.py` enforces the
+  unexpanded names, and the legs of Android and Windows differ by event. `test_required_check_gates.py` enforces the
   names and that each gate needs every other job. Which checks are required is a repository ruleset
   setting; upstream's required none on 2026-11-12.
 
 ## Compiler Settings
 
-- **Unity builds**: Linux coverage and sanitizer builds, the iOS simulator build (preset
-  `lean-debug`), and the macOS Debug leg. A redefinition or ambiguity error means two `.cc` files
+- **Unity builds**: Linux coverage, sanitizer and custom builds, the iOS simulator build (preset
+  `lean-debug`), and the macOS and Windows Debug test legs (`*-ci-debug`). A redefinition or ambiguity error means two `.cc` files
   in one batch share file-local names or a file-scope `using namespace`: rename them or set
   `SKIP_UNITY_BUILD_INCLUSION`, and reproduce with `-DQGC_UNITY_BUILD=ON`. Apple batches differ
   from Linux, and adding or removing a source shifts later batches, so errors can appear in files
@@ -56,8 +56,8 @@ See [test/README.md](../../test/README.md#running-tests) for how tests run and
   `Linux-sanitizers` excludes `NoSanitizer`. ThreadSanitizer runs only on a Code Analysis dispatch.
 - Manual Linux coverage dispatches also run the `Network|Flaky` tests, which can fail the job.
 - Reproduce a Linux lane with `cmake --workflow --preset Linux-sanitizers` (or `Linux-coverage`).
-- Windows x64 and macOS Release run the portable utility tests (`QGC_BUILD_PORTABLE_TESTS=ON`,
-  label `Portable`).
+- Windows (not the cross build), macOS and Linux arm64 Release run the portable utility tests
+  (`QGC_BUILD_PORTABLE_TESTS=ON`, label `Portable`).
 - `windows.yml`'s `debug-tests` job is the only coverage of `cmake/GStreamer`'s Windows script
   branches. It uses WARP (`QSG_RHI_PREFER_SOFTWARE_RENDERER=1`) because runners have no GPU.
 
