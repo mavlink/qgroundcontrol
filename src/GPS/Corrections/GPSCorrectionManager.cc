@@ -10,6 +10,7 @@
 
 #include "AppMessages.h"
 #include "AudioOutput.h"
+#include "GPSEllipsoidCoordinate.h"
 #include "LinkConfiguration.h"
 #include "MultiVehicleManager.h"
 #include "QGCLoggingCategory.h"
@@ -362,8 +363,7 @@ void GPSCorrectionManager::_refresh(bool tick)
         const std::chrono::milliseconds age{std::max<qint64>(0, now - _streamContent.positionAtMs())};
         status.positionAgeSeconds = std::chrono::duration_cast<std::chrono::seconds>(age).count();
         if (age < RTCMStreamContent::POSITION_TIMEOUT) {
-            const auto& position = station->position;
-            base = QGeoCoordinate(position.latitudeDegrees, position.longitudeDegrees, position.altitudeMeters);
+            base = gpsEllipsoidCoordinate(station->position);
             status.antennaHeightMeters = _streamContent.antennaHeightMeters(now).value_or(-1);
             status.positionChangeMeters = _streamContent.positionChangeMeters(now).value_or(-1);
             status.nonPhysical = station->nonPhysical;

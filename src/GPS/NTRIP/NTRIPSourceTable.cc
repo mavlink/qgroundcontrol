@@ -137,13 +137,12 @@ std::optional<NTRIPMountpoint> NTRIPMountpoint::fromSourceTableLine(const QStrin
     mp.carrier = carrierOf(field(StrField::Carrier));
     mp.navSystem = text(StrField::NavSystem);
     mp.country = text(StrField::Country);
-    const auto parseCoord = [](const QString& s, double limit) -> double {
+    const auto degrees = [&field](StrField position) {
         bool ok = false;
-        const double v = s.trimmed().toDouble(&ok);
-        return (ok && qIsFinite(v) && qAbs(v) <= limit) ? v : qQNaN();
+        const double value = field(position).toDouble(&ok);
+        return ok ? value : qQNaN();
     };
-    mp.latitude = parseCoord(field(StrField::Latitude), 90.0);
-    mp.longitude = parseCoord(field(StrField::Longitude), 180.0);
+    mp.coordinate = QGeoCoordinate(degrees(StrField::Latitude), degrees(StrField::Longitude));
     mp.needsPosition = field(StrField::Nmea) == QLatin1String("1");
     mp.authentication = authenticationOf(field(StrField::Authentication));
     mp.bitrate = field(StrField::Bitrate).toInt();
@@ -152,12 +151,12 @@ std::optional<NTRIPMountpoint> NTRIPMountpoint::fromSourceTableLine(const QStrin
 
 void NTRIPMountpoint::updateDistance(const QGeoCoordinate& from)
 {
-    const QGeoCoordinate mountCoord(latitude, longitude);
-    if (!from.isValid() || !mountCoord.isValid() || (latitude == 0.0 && longitude == 0.0)) {
+    // Casters send 0, 0 for a mountpoint without a position.
+    if (!from.isValid() || !coordinate.isValid() || (coordinate.latitude() == 0.0 && coordinate.longitude() == 0.0)) {
         distanceKm = -1.0;
         return;
     }
-    distanceKm = from.distanceTo(mountCoord) / 1000.0;
+    distanceKm = from.distanceTo(coordinate) / 1000.0;
 }
 
 QString NTRIPMountpoint::details() const

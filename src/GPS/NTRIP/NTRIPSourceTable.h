@@ -70,8 +70,8 @@ public:
     Authentication authentication = Authentication::Unknown;
     int bitrate = 0;
     double distanceKm = -1.0;
-    double latitude = qQNaN();
-    double longitude = qQNaN();
+    /// Invalid when the row has no usable position.
+    QGeoCoordinate coordinate;
 
     /// Parses one source-table line ("STR;..."); none unless it is an STR row that names a mountpoint, by a name that
     /// shows as it is. The characters that would not show are left out of the other fields.

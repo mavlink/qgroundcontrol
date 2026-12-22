@@ -44,8 +44,7 @@ void NTRIPSourceTableTest::_parseSTRLine()
     QCOMPARE(mp.carrier, NTRIPMountpoint::Carrier::L1L2);
     QCOMPARE(mp.navSystem, QStringLiteral("GPS+GLO+GAL"));
     QCOMPARE(mp.country, QStringLiteral("USA"));
-    QVERIFY(qFuzzyCompare(mp.latitude, 40.0));
-    QVERIFY(qFuzzyCompare(mp.longitude, -74.0));
+    QCOMPARE(mp.coordinate, QGeoCoordinate(40, -74));
     QVERIFY(!mp.needsPosition);
     QCOMPARE(mp.authentication, NTRIPMountpoint::Authentication::Basic);
     QCOMPARE(mp.bitrate, 4800);

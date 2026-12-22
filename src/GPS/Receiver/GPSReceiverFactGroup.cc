@@ -4,6 +4,7 @@
 #include <limits>
 #include <utility>
 
+#include "GPSEllipsoidCoordinate.h"
 #include "GPSReceiverConfig.h"
 
 GPSReceiverFactGroup::GPSReceiverFactGroup(QObject* parent)
@@ -84,7 +85,7 @@ void GPSReceiverFactGroup::_setSurvey(const GPSSurveyReport& report)
     QGeoCoordinate position;
     QString saveProblem;
     if (report.isComplete()) {
-        position = QGeoCoordinate(report.position.latitudeDegrees, report.position.longitudeDegrees, report.position.altitudeMeters);
+        position = gpsEllipsoidCoordinate(report.position);
         const bool accuracyKnown = std::isfinite(accuracy) && accuracy >= 0;
         if (accuracyKnown && accuracy <= (std::numeric_limits<float>::max)()) {
             const GPSBaseStationConfig::Fixed fixed{.position = report.position, .accuracyMeters = static_cast<float>(accuracy)};

@@ -8,6 +8,7 @@ target_sources(
     PRIVATE
         DeviceSatellites.cc
         DeviceSatellites.h
+        GPSEllipsoidCoordinate.h
         GPSObservation.cc
         GPSObservation.h
         GPSSatelliteSummary.cc
