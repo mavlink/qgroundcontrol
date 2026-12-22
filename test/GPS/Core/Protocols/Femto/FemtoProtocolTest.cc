@@ -147,7 +147,7 @@ void FemtoProtocolTest::_receiverMode()
     QVERIFY(configured);
     QVERIFY(log.warnings().empty());
     QVERIFY(!receiver.sent("POSAVE OFF"));
-    QVERIFY(!receiver.sent("FIX NONE"));
+    QCOMPARE(receiver.sent("FIX NONE"), !fixed);
     QVERIFY(!receiver.sent("LOG UAVGPSB"));
     QCOMPARE(receiver.sent("UNDULATION USER 0"), fixed);
     QCOMPARE(receiver.sent("FIX POSITION 47.00000000 8.00000000"), fixed);

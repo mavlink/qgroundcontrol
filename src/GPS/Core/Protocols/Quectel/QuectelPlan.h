@@ -72,6 +72,7 @@ struct MessageRate
     unsigned rate = 1;
     /// Message version; standard NMEA messages have none.
     std::string_view version{};
+    bool required = true;
 };
 
 /// Base output: survey-in status, RTCM3 station coordinates and MSM observations.
@@ -79,6 +80,8 @@ inline constexpr std::array BASE_OUTPUT{
     MessageRate{.message = "PQTMSVINSTATUS", .version = "1"},
     MessageRate{.message = "RTCM3-1005"},
     MessageRate{.message = "RTCM3-107X", .version = "0"},
+    // GLONASS code-phase biases, which specification V1.3 added; older firmware rejects the message.
+    MessageRate{.message = "RTCM3-1230", .required = false},
 };
 
 /// NMEA output: position, position accuracy, satellites used and satellites in view, every second.

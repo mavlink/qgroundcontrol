@@ -16,7 +16,7 @@ GPSCommandSequence::RawReply reply(std::string_view accepted)
 
 GPSCommandSequence::Command command(const Command& entry)
 {
-    return gpsCommand(QByteArrayView(entry.line).toByteArray(), RESPONSE_TIMEOUT, reply(entry.accepted));
+    return gpsCommand(QByteArrayView(entry.line).toByteArray(), RESPONSE_TIMEOUT, reply(entry.accepted), {.required = entry.required});
 }
 
 }  // namespace

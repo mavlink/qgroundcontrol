@@ -272,8 +272,8 @@ GPSCommandSequence Protocol::_sequence(const QList<Plan::Command>& commands)
 {
     GPSCommandSequence result;
     for (const Plan::Command& command : commands) {
-        result.steps.push_back(
-            gpsCommand(command.text + "\r\n", Plan::COMMAND_TIMEOUT, [this, command](std::string_view line) { return _match(command, line); }, {.label = command.label}));
+        result.steps.push_back(gpsCommand(command.text + "\r\n", Plan::COMMAND_TIMEOUT, [this, command](std::string_view line) { return _match(command, line); },
+                                          {.required = command.required, .label = command.label}));
     }
     return result;
 }
