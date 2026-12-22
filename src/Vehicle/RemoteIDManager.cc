@@ -251,40 +251,39 @@ void RemoteIDManager::_sendOperatorID()
     }
 }
 
-void RemoteIDManager::_updateGcsPositionStatus(bool usable, const QString& error)
+void RemoteIDManager::_updateGcsPositionStatus(const QString& error, bool waiting)
 {
-    if (!error.isEmpty() && _gcsPositionError != error) {
+    if (_gcsPositionError != error) {
         _gcsPositionError = error;
-        qCWarning(RemoteIDManagerLog) << "GCS GPS error:" << error;
+        if (!error.isEmpty() && !waiting) {
+            qCWarning(RemoteIDManagerLog) << "GCS GPS error:" << error;
+        }
+        emit gcsPositionErrorChanged();
     }
+    const bool usable = error.isEmpty();
     if (_gcsPositionUsable != usable) {
         _gcsPositionUsable = usable;
-        if (usable) {
-            _gcsPositionError.clear();
-        }
         emit gcsPositionUsableChanged();
     }
 }
 
 void RemoteIDManager::_sendSystem()
 {
-    QGeoCoordinate gcsPosition(0, 0, 0);
-    const uint32_t locationType = _settings->locationType()->rawValue().toUInt();
-    // Location types:
-    // 0 -> TAKEOFF (not supported yet)
-    // 1 -> LIVE GNNS
-    // 2 -> FIXED
-    if (locationType == LocationTypes::FIXED) {
-        const double lat = _settings->latitudeFixed()->rawValue().toDouble();
-        const double lon = _settings->longitudeFixed()->rawValue().toDouble();
-        const double alt = _settings->altitudeFixed()->rawValue().toDouble();
-
-        // For FIXED location, we first check that the values are valid. Then we populate our position
-        if (lat >= -90.0 && lat <= 90.0 && lon >= -180.0 && lon <= 180.0) {
-            gcsPosition = QGeoCoordinate(lat, lon, alt);
-            _updateGcsPositionStatus(true);
+    const bool isFAARegion = _settings->region()->rawValue().toInt() == static_cast<int>(RemoteIDSettings::RegionOperation::FAA);
+    QGeoCoordinate gcsPosition;
+    bool sendPosition = false;
+    if (_settings->locationType()->rawValue().toUInt() == LocationTypes::FIXED) {
+        gcsPosition = QGeoCoordinate(
+            _settings->latitudeFixed()->rawValue().toDouble(), _settings->longitudeFixed()->rawValue().toDouble(), _settings->altitudeFixed()->rawValue().toDouble());
+        // MAVLink reserves 0, 0 for an unknown position, and it is also the settings' default
+        sendPosition = gcsPosition.isValid() && (gcsPosition.latitude() != 0. || gcsPosition.longitude() != 0.);
+        if (isFAARegion) {
+            // Still sent, so that a Remote ID device that needs an operator position keeps its arming state
+            _updateGcsPositionStatus(tr("The FAA region requires Live GNSS, not a fixed location"));
+        } else if (!sendPosition) {
+            _updateGcsPositionStatus(tr("The fixed location is not set"));
         } else {
-            _updateGcsPositionStatus(false, "The provided coordinates for FIXED position are invalid.");
+            _updateGcsPositionStatus(QString());
         }
     } else {
         PositionManager* positionManager = GPSManager::instance()->positionManager();
@@ -302,20 +301,19 @@ void RemoteIDManager::_sendSystem()
 
         const auto sourceStatus = positionManager->sourceStatus();
         const auto positioningError = positionManager->gcsPositioningError();
-        if (positioningError != QGeoPositionInfoSource::NoError && positioningError != QGeoPositionInfoSource::UpdateTimeoutError) {
-            _updateGcsPositionStatus(false, QString("GCS GPS data error: %1").arg(positioningError));
-        } else if (sourceStatus != PositionManager::SourceStatus::Active) {
+        if (sourceStatus != PositionManager::SourceStatus::Active) {
             const bool waiting = sourceStatus == PositionManager::SourceStatus::WaitingForFix || sourceStatus == PositionManager::SourceStatus::PermissionRequired;
-            _updateGcsPositionStatus(false, waiting ? QString() : positionManager->sourceStatusText());
-        } else if (!observation) {
-            _updateGcsPositionStatus(false, QStringLiteral("GCS GPS data is not valid."));
-        } else if (!gcsPosition.isValid() || gcsPosition.type() == QGeoCoordinate::InvalidCoordinate) {
-            _updateGcsPositionStatus(false, "GCS GPS data error: Invalid coordinate type.");
-        } else if (_settings->region()->rawValue().toInt() == static_cast<int>(RemoteIDSettings::RegionOperation::FAA) && gcsPosition.type() != QGeoCoordinate::Coordinate3D) {
-            _updateGcsPositionStatus(false, "GCS GPS data error: Altitude data is mandatory for FAA regions.");
+            _updateGcsPositionStatus(positionManager->sourceStatusText(), waiting);
+        } else if (positioningError != QGeoPositionInfoSource::NoError && positioningError != QGeoPositionInfoSource::UpdateTimeoutError) {
+            _updateGcsPositionStatus(tr("The position source reported an error"));
+        } else if (!observation || !gcsPosition.isValid()) {
+            _updateGcsPositionStatus(tr("The ground station position is out of date"));
+        } else if (isFAARegion && gcsPosition.type() != QGeoCoordinate::Coordinate3D) {
+            _updateGcsPositionStatus(tr("The FAA region requires a position with altitude"));
         } else {
-            _updateGcsPositionStatus(true);
+            _updateGcsPositionStatus(QString());
         }
+        sendPosition = _gcsPositionUsable;
     }
 
     WeakLinkInterfacePtr weakLink = _vehicle->vehicleLinkManager()->primaryLink();
@@ -327,9 +325,10 @@ void RemoteIDManager::_sendSystem()
         mavlink_msg_open_drone_id_system_pack_chan(
             MAVLinkProtocol::instance()->getSystemId(), MAVLinkProtocol::getComponentId(), sharedLink->mavlinkChannel(), &msg, _targetSystem, _targetComponent, _id_or_mac_unknown,
             _settings->locationType()->rawValue().toUInt(), _settings->classificationType()->rawValue().toUInt(),
-            _gcsPositionUsable ? (gcsPosition.latitude() * 1.0e7) : MAVLINK_UNKNOWN_LAT, _gcsPositionUsable ? (gcsPosition.longitude() * 1.0e7) : MAVLINK_UNKNOWN_LON, AREA_COUNT,
-            AREA_RADIUS, MAVLINK_UNKNOWN_METERS, MAVLINK_UNKNOWN_METERS, _settings->categoryEU()->rawValue().toUInt(), _settings->classEU()->rawValue().toUInt(),
-            _gcsPositionUsable && qIsFinite(gcsPosition.altitude()) ? gcsPosition.altitude() : MAVLINK_UNKNOWN_METERS, _timestamp2019());
+            sendPosition ? static_cast<int32_t>(gcsPosition.latitude() * 1.0e7) : MAVLINK_UNKNOWN_LAT,
+            sendPosition ? static_cast<int32_t>(gcsPosition.longitude() * 1.0e7) : MAVLINK_UNKNOWN_LON, AREA_COUNT, AREA_RADIUS, MAVLINK_UNKNOWN_METERS, MAVLINK_UNKNOWN_METERS,
+            _settings->categoryEU()->rawValue().toUInt(), _settings->classEU()->rawValue().toUInt(),
+            sendPosition && qIsFinite(gcsPosition.altitude()) ? static_cast<float>(gcsPosition.altitude()) : MAVLINK_UNKNOWN_METERS, _timestamp2019());
         _vehicle->sendMessageOnLinkThreadSafe(sharedLink.get(), msg);
     }
 }

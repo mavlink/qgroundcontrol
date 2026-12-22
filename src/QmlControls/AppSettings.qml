@@ -17,7 +17,6 @@ Rectangle {
     readonly property real _verticalMargin:     _defaultTextHeight / 2
 
     property bool _first: true
-    property bool _commingFromRIDSettings: false
     property int  _selectedPageIndex: -1
     property int  _selectedSectionIndex: -1
     property var  _expandedPages: ({})  // pageIndex -> bool
@@ -154,12 +153,17 @@ Rectangle {
         rightPanel.source = ""
     }
 
-    // settingsPage is the untranslated page name from SettingsPages.json
-    function showSettingsPage(settingsPage) {
+    // settingsPage is the untranslated page name from SettingsPages.json; settingsSection, when given, is the
+    // untranslated name of one of its sections
+    function showSettingsPage(settingsPage, settingsSection = "") {
         for (var i = 0; i < settingsPagesModel.count; i++) {
             var entry = settingsPagesModel.get(i)
             if (entry && entry.nameKey === settingsPage) {
-                _navigateTo(i, -1)
+                let section = _pageSections(entry).find(function(pageSection) { return pageSection.nameKey === settingsSection })
+                if (section) {
+                    _setExpanded(i, true)
+                }
+                _navigateTo(i, section ? section.index : -1)
                 break
             }
         }
@@ -173,11 +177,6 @@ Rectangle {
     QGCPalette { id: qgcPal }
 
     Component.onCompleted: {
-        if (globals.commingFromRIDIndicator) {
-            globals.commingFromRIDIndicator = false
-            showSettingsPage("Remote ID")
-        }
-
         if (_selectedPageIndex === -1) {
             _navigateToFirstAvailablePage()
         }

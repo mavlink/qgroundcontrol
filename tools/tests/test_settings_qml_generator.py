@@ -829,6 +829,7 @@ def _write_pages(tmp_path: Path, **root) -> Path:
         pytest.param(
             (
                 'name: qsTranslate("Test.SettingsUI.json", "Section A")',
+                'nameKey: "Section A"',
                 'name: qsTranslate("Test.SettingsUI.json", "Section B")',
             ),
             id="sections",

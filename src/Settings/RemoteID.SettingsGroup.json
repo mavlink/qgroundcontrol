@@ -148,8 +148,8 @@
             "shortDesc": "Source for operator location data (live GNSS or fixed coordinates).",
             "longDesc": "Operator location Type",
             "type": "uint8",
-            "enumStrings": "Takeoff(Not Supported),Live GNSS, Fixed (not for FAA)",
-            "enumValues": "0,1,2",
+            "enumStrings": "Live GNSS,Fixed (not for FAA)",
+            "enumValues": "1,2",
             "default": 1,
             "label": "Location Type",
             "keywords": "ground station,gcs location"
@@ -180,13 +180,13 @@
         },
         {
             "name": "altitudeFixed",
-            "shortDesc": "Fixed altitude for operator location when not using live GNSS.",
-            "longDesc": "Fixed Altitude to send on SYSTEM message",
+            "shortDesc": "Fixed altitude above the WGS84 ellipsoid for operator location when not using live GNSS.",
+            "longDesc": "Fixed altitude to send on SYSTEM message, above the WGS84 ellipsoid. It can differ from the altitude above sea level by tens of meters.",
             "type": "double",
             "units": "vertical m",
             "decimalPlaces": 1,
             "default": 0,
-            "label": "Altitude Fixed",
+            "label": "Altitude Fixed (WGS84 ellipsoid)",
             "keywords": "altitude,fixed position"
         },
         {

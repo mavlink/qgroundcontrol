@@ -258,8 +258,6 @@ void RemoteIDSettingsUITest::_testLocationTypeShowsItsRows()
     QVERIFY(verifyRows(false, true, QStringLiteral("LIVE location")));
     settings->locationType()->setRawValue(static_cast<int>(RemoteIDSettings::LocationType::FIXED));
     QVERIFY(verifyRows(true, false, QStringLiteral("FIXED location")));
-    settings->locationType()->setRawValue(static_cast<int>(RemoteIDSettings::LocationType::TAKEOFF));
-    QVERIFY(verifyRows(false, false, QStringLiteral("TAKEOFF location")));
 
     stopUI();
 }
