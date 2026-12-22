@@ -3,13 +3,6 @@
 # Tests for PX4ULogUtility (PX4 ULog parsing)
 # ============================================================================
 
-target_sources(
-    QGCUnitTests
-    PRIVATE
-        PX4ULogUtilityTest.cc
-        PX4ULogUtilityTest.h
-)
-
 target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
-add_qgc_test(PX4ULogUtilityTest LABELS Unit Utilities)
+add_qgc_test_suites(PX4ULogUtilityTest LABELS Unit Utilities)

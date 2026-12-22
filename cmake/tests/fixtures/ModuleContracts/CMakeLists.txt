@@ -795,6 +795,29 @@ if(TEST_CASE MATCHES "^qgc-test-")
         endif()
     elseif(TEST_CASE STREQUAL "qgc-test-invalid-shards")
         add_qgc_test(InvalidShards SHARDS 1)
+    elseif(TEST_CASE STREQUAL "qgc-test-suites")
+        add_library(QGCUnitTests OBJECT)
+        add_qgc_test_suites(
+            FirstTest
+            Nested/SecondTest
+            LABELS Unit Vehicle
+            TIMEOUT 7
+        )
+        foreach(_suite FirstTest SecondTest)
+            get_test_property(${_suite} LABELS _labels)
+            get_test_property(${_suite} TIMEOUT _timeout)
+            if(NOT _labels STREQUAL "Unit;Vehicle" OR NOT _timeout STREQUAL "7")
+                message(FATAL_ERROR "${_suite} was not registered with its options: ${_labels}, ${_timeout}")
+            endif()
+        endforeach()
+        get_target_property(_sources QGCUnitTests SOURCES)
+        if(NOT _sources STREQUAL "FirstTest.cc;FirstTest.h;Nested/SecondTest.cc;Nested/SecondTest.h")
+            message(FATAL_ERROR "The suites' sources were not added: ${_sources}")
+        endif()
+        # The files do not exist, so the target must not reach the generate step.
+        set_property(TARGET QGCUnitTests PROPERTY SOURCES main.cpp)
+    elseif(TEST_CASE STREQUAL "qgc-test-suites-without-labels")
+        add_qgc_test_suites(UnlabelledTest)
     else()
         message(FATAL_ERROR "Unknown QGC test TEST_CASE: ${TEST_CASE}")
     endif()

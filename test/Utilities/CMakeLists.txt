@@ -17,21 +17,6 @@ add_subdirectory(StateMachine)
 add_subdirectory(Timing)
 add_subdirectory(Standalone)
 
-target_sources(
-    QGCUnitTests
-    PRIVATE
-        DataRateTrackerTest.cc
-        DataRateTrackerTest.h
-        QGCCommandLineParserTest.cc
-        QGCCommandLineParserTest.h
-        QGCMathTest.cc
-        QGCMathTest.h
-        QGCVersionCheckTest.cc
-        QGCVersionCheckTest.h
-        SecureMemoryTest.cc
-        SecureMemoryTest.h
-)
-
 target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 # ----------------------------------------------------------------------------
@@ -44,8 +29,11 @@ qt_add_resources(
         arducopter.apj
 )
 
-add_qgc_test(DataRateTrackerTest LABELS Unit Utilities)
-add_qgc_test(QGCCommandLineParserTest LABELS Unit Utilities)
-add_qgc_test(QGCMathTest LABELS Unit Utilities)
-add_qgc_test(QGCVersionCheckTest LABELS Unit Utilities)
-add_qgc_test(SecureMemoryTest LABELS Unit Utilities)
+add_qgc_test_suites(
+    DataRateTrackerTest
+    QGCCommandLineParserTest
+    QGCMathTest
+    QGCVersionCheckTest
+    SecureMemoryTest
+    LABELS Unit Utilities
+)

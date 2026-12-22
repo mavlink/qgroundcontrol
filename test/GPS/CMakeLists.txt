@@ -4,21 +4,13 @@
 # Support/ beside the suites that share them; includes are rooted here.
 # ============================================================================
 
-# Adds each suite, <path>.cc and <path>.h, to the application and registers it with CTest under its file name and
-# @a labels. File-local helpers reuse names across suites (Receiver, SCENARIOS, ...), so the suites stay out of unity
-# batches. The GPS label is passed explicitly: the directory's label does not reach add_qgc_test(); a check below
-# enforces it.
+# Adds each suite with add_qgc_test_suites(), under @a labels. File-local helpers reuse names across suites (Receiver,
+# SCENARIOS, ...), so the suites stay out of unity batches. The GPS label is passed explicitly: the directory's label
+# does not reach add_qgc_test(); a check below enforces it.
 function(qgc_add_gps_suites labels)
+    add_qgc_test_suites(${ARGN} LABELS ${labels} GPS)
     foreach(_suite IN LISTS ARGN)
-        get_filename_component(_suite_name "${_suite}" NAME)
-        target_sources(
-            QGCUnitTests
-            PRIVATE
-                ${_suite}.cc
-                ${_suite}.h
-        )
         set_property(SOURCE ${_suite}.cc TARGET_DIRECTORY QGCUnitTests PROPERTY SKIP_UNITY_BUILD_INCLUSION ON)
-        add_qgc_test(${_suite_name} LABELS ${labels} GPS)
     endforeach()
 endfunction()
 
