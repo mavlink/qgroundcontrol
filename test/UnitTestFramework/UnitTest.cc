@@ -820,6 +820,12 @@ void UnitTest::init()
     // GL bridge disables itself and falls back to software decode — by design in tests.
     ignoreLogMessage("Video.GStreamer.HwBuffers.GstGlBridge", QtWarningMsg, QRegularExpression(QStringLiteral("GL bridge disabled")));
 
+    // On Android, qtandroidextensions tells of loading each kind of lock, once per process: with the first test that
+    // connects a vehicle or records.
+    for (const QtMsgType type : {QtInfoMsg, QtDebugMsg}) {
+        ignoreLogMessage("default", type, QRegularExpression(QStringLiteral("^(Preloading jni for|Ready to create jni object) \"ru/dublgis/androidhelpers/")));
+    }
+
     // Start capturing log messages for this test (cleared from previous test)
     LogManager::clearCapturedMessages();
     LogManager::setCaptureEnabled(true);

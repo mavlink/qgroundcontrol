@@ -101,8 +101,9 @@ void VideoStreamOutputRenderTest::_testPictureIsDrawnWhereFitted()
 
     // A frame whose top-left quadrant is red and the rest blue.
     VideoTestHelpers::showFrame(view->findChild<QQuickItem*>(QStringLiteral("output")), VideoTestHelpers::redTopLeftQuadrant());
-    // The view as Qt Quick draws it into a texture, one pixel for each of its own. Not QQuickWindow::grabWindow(): the
-    // offscreen platform's window isn't on screen, and on a desktop's X server its picture often came back empty.
+    // The view as Qt Quick draws it into a texture, which Qt enlarges by the screen's scale. Not
+    // QQuickWindow::grabWindow(): the offscreen platform's window isn't on screen, and on a desktop's X server its
+    // picture often came back empty.
     QImage shown;
     const auto grab = [&view, &shown] {
         const QSharedPointer<QQuickItemGrabResult> result = view->grabToImage(QSize(400, 400));
@@ -116,7 +117,10 @@ void VideoStreamOutputRenderTest::_testPictureIsDrawnWhereFitted()
         shown = result->image();
         return true;
     };
-    const auto colourAt = [&shown](qreal x, qreal y) { return shown.pixelColor(qRound(x), qRound(y)); };
+    const auto colourAt = [&shown](qreal x, qreal y) {
+        const qreal scale = shown.devicePixelRatio();
+        return shown.pixelColor(qRound(x * scale), qRound(y * scale));
+    };
     const qreal height = bottom - top;
     QTRY_VERIFY_WITH_TIMEOUT(grab() && drawnRed(colourAt(100, top + (height / 4))), TestTimeout::mediumMs());
 

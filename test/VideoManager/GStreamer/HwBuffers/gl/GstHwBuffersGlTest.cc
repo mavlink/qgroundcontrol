@@ -32,9 +32,6 @@ void GstHwBuffersGlTest::_testGlMemoryDispatch_data()
 void GstHwBuffersGlTest::_testGlMemoryDispatch()
 {
     QFETCH(int, mode);
-#if defined(Q_OS_MACOS) || defined(Q_OS_WIN)
-    ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("This plugin does not support createPlatformOpenGLContext")));
-#endif
 #ifdef Q_OS_MACOS
     // GStreamer-GL emits an NSApplication warning on macOS when running outside the main thread.
     ignoreLogMessage("Video.GStreamer.GStreamerLogging", QtWarningMsg, QRegularExpression(QStringLiteral("An NSApplication needs to be running")));
@@ -126,6 +123,9 @@ void GstHwBuffersGlTest::_testGlUploadBinTakesSoftwareFrames()
     QFETCH(QString, format);
     QFETCH(QString, pixelAspectRatio);
     const GstQgc::SinkEnvironment environment{.target = {.backend = GstQgc::RenderBackend::OpenGL, .egl = true}, .gpuBin = {.mode = static_cast<GstQgc::GpuBinMode>(mode)}};
+
+    // Where gst-gl gets a context, as on Android, Qt has none here to share with it. Warned once per process.
+    ignoreLogMessage("Video.GStreamer.HwBuffers.GstGlBuf", QtWarningMsg, QRegularExpression(QStringLiteral("doesn't share with Qt's")));
 
     QVideoSink videoSink;
     const QByteArray capsLine = QStringLiteral("video/x-raw,format=%1,width=320,height=240,pixel-aspect-ratio=%2,framerate=30/1").arg(format, pixelAspectRatio).toLatin1();
