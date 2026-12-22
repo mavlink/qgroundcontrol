@@ -6,10 +6,8 @@
 #include <QtCore/QRegularExpression>
 #include <QtCore/QSettings>
 #include <QtQml/QQmlComponent>
-#include <QtQml/QQmlEngine>
 #include <QtQuick/QQuickItem>
 
-#include "ColoredSvgImageProvider.h"
 #include "Joystick.h"
 #include "JoystickSDL.h"
 #include "JoystickSettings.h"
@@ -18,11 +16,9 @@
 
 namespace {
 
-std::unique_ptr<QQuickItem> createButtonAssignmentEditor(QQmlEngine& engine, Joystick* joystick, QString& error)
+std::unique_ptr<QQuickItem> createButtonAssignmentEditor(Joystick* joystick, QString& error)
 {
-    engine.addImportPath(QStringLiteral("qrc:/qml"));
-    engine.addImageProvider(QLatin1String(ColoredSvgImageProvider::ProviderId), new ColoredSvgImageProvider());
-    QQmlComponent component(&engine, QUrl(QStringLiteral("qrc:/qml/QGroundControl/VehicleSetup/JoystickComponentButtons.qml")));
+    QQmlComponent component(UnitTest::sharedQmlEngine(), QUrl(QStringLiteral("qrc:/qml/QGroundControl/VehicleSetup/JoystickComponentButtons.qml")));
     std::unique_ptr<QObject> object(component.createWithInitialProperties({
         {QStringLiteral("joystick"), QVariant::fromValue<QObject*>(joystick)},
         {QStringLiteral("controller"), QVariant::fromValue<QObject*>(nullptr)},
@@ -585,9 +581,8 @@ void JoystickTest::_buttonAssignmentEditorListsAssignedButtonsInOrderTest()
     js->setButtonAction(5, QStringLiteral("Arm"));
     js->setButtonAction(1, QStringLiteral("Disarm"));
 
-    QQmlEngine engine;
     QString error;
-    const auto editor = createButtonAssignmentEditor(engine, js, error);
+    const auto editor = createButtonAssignmentEditor(js, error);
     QVERIFY2(editor, qPrintable(error));
 
     // Assigned behind the editor's back: the row must land between the existing ones
@@ -628,9 +623,8 @@ void JoystickTest::_buttonAssignmentEditorAddAssignsSelectedButtonTest()
     JoystickSDL* const js = _createDiscovered(QStringLiteral("Assignment Add"), 4, 8, 0);
     QVERIFY(js);
 
-    QQmlEngine engine;
     QString error;
-    const auto editor = createButtonAssignmentEditor(engine, js, error);
+    const auto editor = createButtonAssignmentEditor(js, error);
     QVERIFY2(editor, qPrintable(error));
     QVERIFY(findButtonEditorItems(editor.get(), kAssignmentRow).isEmpty());
 
@@ -661,9 +655,8 @@ void JoystickTest::_buttonAssignmentEditorRowEditsApplyImmediatelyTest()
     const QString nonRepeatable = QStringLiteral("Arm");
     js->setButtonAction(buttonIndex, repeatable);
 
-    QQmlEngine engine;
     QString error;
-    const auto editor = createButtonAssignmentEditor(engine, js, error);
+    const auto editor = createButtonAssignmentEditor(js, error);
     QVERIFY2(editor, qPrintable(error));
 
     QQuickItem* const row = findButtonEditorItem(editor.get(), kAssignmentRow);
@@ -716,9 +709,8 @@ void JoystickTest::_buttonAssignmentEditorFollowsJoystickChangeTest()
     largeJs->setButtonAction(12, QStringLiteral("Disarm"));
     smallJs->setButtonAction(2, QStringLiteral("Trigger Camera"));
 
-    QQmlEngine engine;
     QString error;
-    const auto editor = createButtonAssignmentEditor(engine, largeJs, error);
+    const auto editor = createButtonAssignmentEditor(largeJs, error);
     QVERIFY2(editor, qPrintable(error));
     QCOMPARE(findButtonEditorItems(editor.get(), kAssignmentRow).count(), 2);
 

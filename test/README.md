@@ -217,6 +217,7 @@ earlier emission.
 ### QML tests
 
 The CTest entry `QmlQuickTests` runs the `tst_*.qml` files in the separate `QGCQmlQuickTests` executable; put real QML tests there.
+A C++ suite that makes QML items makes them in `UnitTest::sharedQmlEngine()`, not in an engine for each function.
 
 ### Portable utility tests
 

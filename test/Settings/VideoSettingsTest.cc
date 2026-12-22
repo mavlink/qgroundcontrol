@@ -5,7 +5,6 @@
 #include <QtTest/QSignalSpy>
 #include <QtTest/QTest>
 
-#include "ColoredSvgImageProvider.h"
 #include "QtVideoRecorder.h"
 #include "VideoManager/VideoTestHelpers.h"
 #include "VideoSettings.h"
@@ -72,8 +71,6 @@ void VideoSettingsTest::_videoSourcesFollowCameras()
     QVERIFY(fixedSources.contains(QString::fromLatin1(VideoSettings::videoSourceRTSP)));
 
     VideoTestHelpers::InlineQmlEngine engine;
-    // For the combo box's arrow.
-    engine.addImageProvider(QLatin1String(ColoredSvgImageProvider::ProviderId), new ColoredSvgImageProvider());
     const std::unique_ptr<QObject> comboBox = engine.create(kVideoSourceComboBoxQml, {{QStringLiteral("fact"), QVariant::fromValue(videoSource)}});
     QVERIFY2(comboBox, qPrintable(engine.error()));
 

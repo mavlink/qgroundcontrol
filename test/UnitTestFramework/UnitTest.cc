@@ -16,10 +16,12 @@
 #include <QtCore/QMetaMethod>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QSettings>
+#include <QtQml/QQmlEngine>
 #include <QtTest/QSignalSpy>
 #include <QtTest/QTest>
 
 #include "AutoPilotPlugin.h"
+#include "ColoredSvgImageProvider.h"
 #include "Fact.h"
 #include "FatalStack.h"
 #include "FirmwarePluginManager.h"
@@ -44,6 +46,8 @@
 namespace {
 
 constexpr int kFileCompareBufferSize = 8192;
+
+std::unique_ptr<QQmlEngine> s_qmlEngine;
 
 }  // anonymous namespace
 
@@ -159,6 +163,16 @@ void UnitTest::setVerbose(bool verbose)
 bool UnitTest::isVerbose()
 {
     return TestDebug::isVerbose();
+}
+
+QQmlEngine* UnitTest::sharedQmlEngine()
+{
+    if (!s_qmlEngine) {
+        s_qmlEngine = std::make_unique<QQmlEngine>();
+        s_qmlEngine->addImportPath(QStringLiteral("qrc:/qml"));
+        s_qmlEngine->addImageProvider(QLatin1String(ColoredSvgImageProvider::ProviderId), new ColoredSvgImageProvider());
+    }
+    return s_qmlEngine.get();
 }
 
 VehicleComponent* UnitTest::findVehicleComponent(Vehicle* vehicle, const QString& name)
@@ -316,6 +330,8 @@ int UnitTest::run(QStringView singleTest, const QString& outputFile, const QStri
         testTimer.start();
 
         const int testResult = QTest::qExec(test, args);
+        // Not left to the end of the process, where the application it uses is gone
+        s_qmlEngine.reset();
 
         const qint64 elapsed = testTimer.elapsed();
 

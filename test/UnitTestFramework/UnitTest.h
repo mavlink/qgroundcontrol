@@ -15,6 +15,7 @@
 #include "UnitTestBase.h"
 
 class MockLink;
+class QQmlEngine;
 class QRegularExpression;
 
 // ============================================================================
@@ -123,6 +124,11 @@ public:
 
     /// Check if verbose mode is enabled
     static bool isVerbose();
+
+    /// The QML engine that a suite's functions share, made when first asked for and deleted once the suite is done:
+    /// loading the application's QML modules anew for each function takes seconds in a Windows Debug build. It has those
+    /// modules and the colored SVG images QGC controls use. A function sets context properties in a context of its own.
+    static QQmlEngine* sharedQmlEngine();
 
     /// Find a vehicle setup component (e.g. "Frame", "Sensors", "Radio") by display name.
     /// Returns nullptr if not found.

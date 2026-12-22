@@ -3,7 +3,6 @@
 #include <memory>
 
 #include <QtQml/QQmlComponent>
-#include <QtQml/QQmlEngine>
 
 #include "SettingsManager.h"
 #include "UnitsSettings.h"
@@ -55,9 +54,7 @@ void ScaleBarUnitsTest::_scaleTextFollowsUnitsChange()
     controller.setViewportSize(QSizeF(800.0, 600.0));
     controller.lookAt(QVector3D(0, 0, 0), 0.0, 60.0, 1000.0);
 
-    QQmlEngine engine;
-    engine.addImportPath(QStringLiteral("qrc:/qml"));
-    QQmlComponent component(&engine);
+    QQmlComponent component(sharedQmlEngine());
     component.setData(qml, QUrl());
     QVariantMap properties;
     if (viewer3D) {
