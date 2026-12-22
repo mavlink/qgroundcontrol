@@ -36,6 +36,7 @@ private slots:
     void _deviceRunsUnlessReceiverOnly();
     void _accuracyNotifiesOnlyChanges();
     void _destructionStopsDevice();
+    void _compassHeading();
     void _qmlPositionProperties();
     void _permissionGatesPlatformSourceFactory();
     void _shutdownReleasesSources();

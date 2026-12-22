@@ -6,6 +6,7 @@
 
 #include <QtTest/QSignalSpy>
 
+#include "GeomagneticField.h"
 #include "ManualScheduler.h"
 #include "PositionManager.h"
 #include "Support/GPSQmlTestHelpers.h"
@@ -801,6 +802,43 @@ void PositionManagerTest::_destructionStopsDevice()
     // The surviving producer and registration no longer reach the destroyed service.
     receiver.updateObservation(fix(scheduler));
     registration.reset();
+}
+
+void PositionManagerTest::_compassHeading()
+{
+    ManualScheduler scheduler;
+    PositionSource device;
+    PositionManager service(nullptr, &scheduler);
+    service.setInternalPositionSource(&device, Status::WaitingForFix);
+    auto moving = fix(scheduler).position;
+    const auto earth = geomagneticField(moving.coordinate(), QDateTime::currentDateTimeUtc());
+    QVERIFY(earth && earth->declination > 1);
+    service.setCompassReading(359, earth->strength);
+    QVERIFY(qIsNaN(service.gcsHeading()));
+
+    // Course over ground wins while the device moves.
+    device.publish(moving);
+    QCOMPARE(service.gcsHeading(), 90);
+
+    QSignalSpy headings(&service, &PositionManager::gcsHeadingChanged);
+    auto still = moving;
+    still.setAttribute(QGeoPositionInfo::GroundSpeed, 0);
+    device.publish(still);
+    QCOMPARE_LT(qAbs(service.gcsHeading() - (earth->declination - 1)), 0.001);
+    QCOMPARE(headings.size(), 1);
+
+    // A still device can stop reporting its position, which leaves the map marker.
+    QVERIFY(scheduler.advanceBy(5s));
+    QCOMPARE(service.sourceStatus(), Status::Stale);
+    service.setCompassReading(100, earth->strength);
+    QCOMPARE_LT(qAbs(service.gcsHeading() - (earth->declination + 100)), 0.001);
+    service.setCompassReading(100, {.horizontal = earth->strength.horizontal * 1.5, .down = earth->strength.down});
+    QVERIFY(qIsNaN(service.gcsHeading()));
+    service.setCompassReading(qQNaN(), earth->strength);
+    QVERIFY(qIsNaN(service.gcsHeading()));
+
+    device.publish(moving);
+    QCOMPARE(service.gcsHeading(), 90);
 }
 
 void PositionManagerTest::_qmlPositionProperties()

@@ -1,8 +1,10 @@
 #include "PositionManager.h"
 
+#include <cmath>
 #include <utility>
 
 #include <QtCore/QCoreApplication>
+#include <QtCore/QDateTime>
 #include <QtCore/QPermissions>
 #include <QtCore/QSignalBlocker>
 
@@ -320,7 +322,31 @@ void PositionManager::_update(SelectedSource reporter)
     // A stationary device can go silent after its first fix. Only the marker may outlive that fix's freshness.
     const bool keepMarker = _selectedSource == SelectedSource::Internal && _sourceStatus == SourceStatus::Stale;
     _published.markerPosition = keepMarker ? previousMarker : _published.position;
+    _updateHeading();
     _emitChanges();
+}
+
+void PositionManager::setCompassReading(qreal heading, const MagneticFieldStrength& field)
+{
+    if (_shutdown) {
+        return;
+    }
+    _compassHeading = heading;
+    _compassField = field;
+    _updateHeading();
+    _emitChanges();
+}
+
+void PositionManager::_updateHeading()
+{
+    _published.heading = _published.course;
+    if (qIsFinite(_published.course) || !qIsFinite(_compassHeading)) {
+        return;
+    }
+    const auto earth = geomagneticField(_published.markerPosition, QDateTime::currentDateTimeUtc());
+    if (earth && earth->matches(_compassField)) {
+        _published.heading = std::fmod(_compassHeading + earth->declination + 360., 360.);
+    }
 }
 
 PositionManager::SelectedSource PositionManager::_choose()
@@ -376,7 +402,7 @@ void PositionManager::_republish()
     }
     _setPositioningError(QGeoPositionInfoSource::NoError);
     _published = {
-        .position = accepted->position.coordinate(), .heading = accepted->heading(), .horizontalAccuracy = accepted->position.attribute(QGeoPositionInfo::HorizontalAccuracy)};
+        .position = accepted->position.coordinate(), .course = accepted->heading(), .horizontalAccuracy = accepted->position.attribute(QGeoPositionInfo::HorizontalAccuracy)};
 }
 
 void PositionManager::_updateStatus()

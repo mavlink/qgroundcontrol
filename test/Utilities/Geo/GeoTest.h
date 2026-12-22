@@ -9,6 +9,10 @@ class GeoTest : public PortableTest
     Q_OBJECT
 
 private slots:
+    void _geomagneticField_data();
+    void _geomagneticField();
+    void _magneticDisturbance_data();
+    void _magneticDisturbance();
     void _convertGeoToNed_test();
     void _convertGeoToNedAtOrigin_test();
     void _convertNedToGeo_test();

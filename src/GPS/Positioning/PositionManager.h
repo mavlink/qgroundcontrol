@@ -14,6 +14,7 @@
 #include <QtQmlIntegration/QtQmlIntegration>
 
 #include "GPSSourceHealth.h"
+#include "GeomagneticField.h"
 #include "ScheduledTask.h"
 
 class GPSPositionSourceHandle;
@@ -136,6 +137,11 @@ public:
     /// For the map marker only: retains the last published device position while the source is stale.
     QGeoCoordinate gcsMarkerPosition() const { return _published.markerPosition; }
 
+    /// The direction this device faces, in degrees clockwise from magnetic north, or NaN while it is unknown, and the
+    /// magnetic field it was measured in. The heading is used only where that field matches the Earth's.
+    void setCompassReading(qreal heading, const MagneticFieldStrength& field);
+
+    /// Course over ground while moving, otherwise the direction this device faces; NaN when neither is known.
     qreal gcsHeading() const { return _published.heading; }
 
     qreal gcsPositionHorizontalAccuracy() const { return _published.horizontalAccuracy; }
@@ -157,6 +163,7 @@ private:
     {
         QGeoCoordinate position;
         QGeoCoordinate markerPosition{};
+        qreal course = qQNaN();
         qreal heading = qQNaN();
         qreal horizontalAccuracy = std::numeric_limits<qreal>::infinity();
     };
@@ -178,6 +185,7 @@ private:
     void _republish();
     void _updateStatus();
     bool _usingDeviceFallback() const;
+    void _updateHeading();
     void _emitChanges();
     void _setPositioningError(QGeoPositionInfoSource::Error error);
     std::optional<GPSObservation> _accepted(SelectedSource kind, GPSObservation::PositionUse use = GPSObservation::PositionUse::GroundStation,
@@ -221,6 +229,8 @@ private:
     SourceStatus _sourceStatus = SourceStatus::NoSource;
     QGeoPositionInfoSource::Error _gcsPositioningError = QGeoPositionInfoSource::NoError;
     Publication _published;
+    qreal _compassHeading = qQNaN();
+    MagneticFieldStrength _compassField;
 
     struct Notified
     {
