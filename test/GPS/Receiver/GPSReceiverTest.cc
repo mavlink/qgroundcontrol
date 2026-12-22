@@ -1578,6 +1578,10 @@ void GPSReceiverTest::_serialPortEntries()
          .boardName = QStringLiteral("SiK Radio")},
         serialPort(QStringLiteral("/dev/ttyS0")),
     });
+    const auto forget = qScopeGuard([] {
+        QSettings().remove(QStringLiteral("GPS/BaseReceiver"));
+        QSettings().remove(QStringLiteral("GPS/Detection"));
+    });
     ScriptedGPSReceiver harness(nullptr, {.serialPorts = &serial.manager});
     GPSReceiver& receiver = harness.receiver;
     auto configuration = serialConfiguration(kPassiveManufacturer, QStringLiteral("/dev/ttyACM0"), 115200);
@@ -1618,6 +1622,20 @@ void GPSReceiverTest::_serialPortEntries()
     QCOMPARE(entries(&GPSSerialPortEntry::label).first(), QStringLiteral("u-blox GNSS receiver – /dev/ttyACM0 (USB 3-9.3)"));
     harness.workers.finishRetired();
     QVERIFY(!serial.manager.isPortReserved(QStringLiteral("/dev/ttyACM0")));
+
+    // A receiver set up as a base there is listed by its model from then on, which tells receivers of one make apart.
+    configuration.receiverRole = RTKSettings::ConfiguredBase;
+    configuration.baseReceiverManufacturer = gpsReceiverManufacturerForType(GPSType::ublox);
+    receiver.setConfiguration(configuration);
+    QVERIFY(receiver.connectReceiver());
+    harness.workers.current()->ready(QStringLiteral("ZED-F9P HPG 1.51"), 115200);
+    const QString model = QStringLiteral("ZED-F9P HPG 1.51 (last used here) – /dev/ttyACM0 (USB 3-9.3)");
+    QCOMPARE(entries(&GPSSerialPortEntry::label).first(), model);
+    receiver.disconnectReceiver();
+    harness.workers.finishRetired();
+    serial.manager.rescan();
+    QCOMPARE(entries(&GPSSerialPortEntry::label).first(), model);
+    QCOMPARE(entries(&GPSSerialPortEntry::label).at(1), QStringLiteral("CubeOrange+ – /dev/ttyACM1"));
 }
 
 void GPSReceiverTest::_serialPortEntryValue_data()

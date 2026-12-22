@@ -8,6 +8,7 @@
 #include <QtCore/QSettings>
 
 #include "GPSReceiverConfig.h"
+#include "GPSReceiverMemory.h"
 #include "GPSTransport.h"
 #include "QGCFileHelper.h"
 #ifndef QGC_NO_SERIAL_LINK
@@ -256,7 +257,13 @@ bool GPSReceiverSerialPorts::updateEntries(const QString& savedDevice)
     entries.reserve(available.size());
     for (const auto& port : available) {
         // The USB product string, else the name of a known board.
-        const QString name = port.description.trimmed().isEmpty() ? port.boardName : port.description.trimmed();
+        QString name = port.description.trimmed().isEmpty() ? port.boardName : port.description.trimmed();
+        // Receivers of one make share a USB name. Another one may be plugged into the same socket by now.
+        const QString lastBase = otherBoard(port.systemLocation) ? QString() : GPSReceiverMemory(detectionSource(port.systemLocation), false).base(GPSType::automatic).identity;
+        if (!lastBase.isEmpty()) {
+            //: %1 is a GNSS receiver's model and firmware, such as ZED-F9P HPG 1.51
+            name = tr("%1 (last used here)").arg(lastBase);
+        }
         //: %1 is a serial device's name, such as u-blox GNSS receiver; %2 its path, such as /dev/ttyACM0 or COM3
         QString label = name.isEmpty() ? port.systemLocation : tr("%1 – %2").arg(name, port.systemLocation);
         if (port.physicalDeviceId.startsWith(QStringLiteral("/sys/"))) {

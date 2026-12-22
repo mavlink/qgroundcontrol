@@ -876,6 +876,9 @@ bool GPSReceiver::_connectReceiver(GPSType type, GPSReceiverWorker::TransportFac
         }
         if (!passive) {
             memory.saveBase({session->family(), session->identity()});
+            if (!_serial->entries().isEmpty()) {
+                _updateSerialPortEntries();
+            }
         }
         _onGPSConnect();
     });

@@ -80,6 +80,7 @@ The settings are:
     Set a bridge to 115200 baud for a configured base or to the existing rate for a passive receiver.
   - **Receiver UDP port:** The local port the receiver's output arrives on. The first sender is used until it stops sending.
   - **Serial device:** The receiver's port. The list names each port by its USB description, such as _u-blox GNSS receiver – /dev/ttyACM0_, and marks ports another connection, such as a vehicle link, uses as _(in use)_.
+    Once a receiver has been set up as a base on a port, the list shows its model instead, such as _ZED-F9P HPG 1.51 (last used here)_. Without a unique serial number, another receiver may be plugged into that USB socket by now.
     On Linux, after connecting to a selected port, QGC saves a persistent USB link when available so it can follow a change in port number.
     It prefers a link tied to a unique serial number. Otherwise it follows the USB socket, so keep the receiver plugged into the same socket.
     If a different model answers where the RTK base was, QGC leaves it unchanged until you choose **Connect**. It cannot tell apart two receivers of the same model without serial numbers.
