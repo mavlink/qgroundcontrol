@@ -1,0 +1,48 @@
+name: Scan image
+description: Write a container image's SBOM to image-sbom.cdx.json and upload its Grype findings to code scanning
+inputs:
+  image:
+    description: Local image reference
+    required: true
+  category:
+    description: Code scanning category, unique per image
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Install Syft
+      id: install-syft
+      shell: bash
+      run: python3 "${GITHUB_WORKSPACE}/tools/ci/security/install_anchore_tool.py" syft
+
+    - name: Generate image SBOM
+      uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+      with:
+        image: ${{ inputs.image }}
+        syft-version: v${{ steps.install-syft.outputs.version }}
+        format: cyclonedx-json
+        output-file: image-sbom.cdx.json
+        upload-artifact: false
+        upload-release-assets: false
+
+    - name: Install Grype
+      id: install-grype
+      shell: bash
+      run: python3 "${GITHUB_WORKSPACE}/tools/ci/security/install_anchore_tool.py" grype
+
+    - name: Scan image
+      id: grype
+      uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+      with:
+        grype-version: ${{ steps.install-grype.outputs.version }}
+        sbom: image-sbom.cdx.json
+        fail-build: false
+        severity-cutoff: high
+        only-fixed: true
+        output-format: sarif
+
+    - name: Upload image scan to GitHub Security
+      uses: github/codeql-action/upload-sarif@v4
+      with:
+        sarif_file: ${{ steps.grype.outputs.sarif }}
+        category: ${{ inputs.category }}

@@ -33,6 +33,7 @@ merge commit (zizmor's `self-repository` audit is disabled).
 | `qt-install` | Reuse or install the pinned Qt (QGC's installer or aqtinstall via `QGC_QT_INSTALLER`), with caching |
 | `run-unit-tests` | Run CTest, summarize and upload results, Codecov test analytics |
 | `save-build-cache` | Save compiler and moc caches once per job |
+| `scan-image` | Write a container image's SBOM and upload its Grype findings to code scanning |
 | `setup-python` | Set up uv and sync `tools/uv.lock` groups into `tools/.venv` |
 | `test-phase` | Unit then Integration suites through `run-unit-tests` |
 | `verify-executable` | Boot-test a binary, AppImage, DMG (bundle audited first), or Windows executable |

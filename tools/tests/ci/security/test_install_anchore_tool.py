@@ -17,7 +17,8 @@ from ci.security import install_anchore_tool as installer
 from common.build_config import pinned_release
 from common.io import sha256_file
 
-from ..._helpers import get_steps, load_action, load_workflow, read_github_file
+from ..._helpers import get_step, read_github_file
+from .._workflows import local_action, step_groups, uses_action
 
 SYFT = pinned_release("syft")
 
@@ -158,32 +159,41 @@ def test_grype_brings_its_database_and_retries_the_download(tmp_path, monkeypatc
     assert commands == [[str(tmp_path / "grype"), "db", "update"]] * 2
 
 
+def _steps_using(action):
+    """Every step that uses *action*, with the steps of its job or composite action."""
+    for _, _, steps in step_groups():
+        for step in steps:
+            if uses_action(step, action):
+                yield step, steps
+
+
 @pytest.mark.parametrize(
-    ("load", "syft_steps", "grype_steps"),
+    ("tool", "action", "version"),
     [
-        (lambda: load_workflow("docker.yml")["jobs"]["build"]["steps"], 1, 2),
-        (lambda: load_workflow("devcontainer.yml")["jobs"]["build"]["steps"], 1, 1),
-        (lambda: get_steps(load_action("attest-and-upload")), 1, 0),
+        ("syft", "anchore/sbom-action", "v${{ steps.install-syft.outputs.version }}"),
+        ("grype", "anchore/scan-action", "${{ steps.install-grype.outputs.version }}"),
     ],
-    ids=["docker", "devcontainer", "attest-and-upload"],
 )
-def test_every_scan_reuses_the_verified_tool(load, syft_steps, grype_steps):
-    steps = load()
-    for tool, action, version, count in (
-        ("syft", "anchore/sbom-action@", "v${{ steps.install-syft.outputs.version }}", syft_steps),
-        (
-            "grype",
-            "anchore/scan-action@",
-            "${{ steps.install-grype.outputs.version }}",
-            grype_steps,
-        ),
-    ):
-        scans = [step for step in steps if step.get("uses", "").startswith(action)]
-        assert len(scans) == count
-        for scan in scans:
-            install = next(step for step in steps if step.get("id") == f"install-{tool}")
-            assert re.search(rf"install_anchore_tool\.py\"? {tool}$", install["run"])
-            assert not install.get("continue-on-error", False)
-            assert install["if"] == scan["if"]
-            assert steps.index(install) < steps.index(scan)
-            assert scan["with"][f"{tool}-version"] == version
+def test_every_scan_reuses_the_verified_tool(tool, action, version):
+    scans = list(_steps_using(action))
+    assert scans
+    for scan, steps in scans:
+        install = get_step(steps, f"install-{tool}")
+        assert re.search(rf"install_anchore_tool\.py\"? {tool}$", install["run"])
+        assert not install.get("continue-on-error", False)
+        assert install.get("if") == scan.get("if")
+        assert steps.index(install) < steps.index(scan)
+        assert scan["with"][f"{tool}-version"] == version
+
+
+def test_pull_requests_skip_the_image_scans():
+    scans = [
+        step
+        for _, _, steps in step_groups()
+        for step in steps
+        if local_action(step) == "scan-image"
+    ]
+    assert scans
+    assert {step["if"] for step in scans} == {"github.event_name != 'pull_request'"}
+    categories = [step["with"]["category"] for step in scans]
+    assert len(set(categories)) == len(categories)
