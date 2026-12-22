@@ -43,8 +43,4 @@ public:
 
     /// Checks if a parameter exists
     bool parameterExists(const QString& name, int componentId = -1) const;
-
-protected:
-    /// Waits for a specific parameter to be updated
-    bool waitForParameterUpdate(const QString& name, int timeoutMs = 0);
 };

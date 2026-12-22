@@ -3,13 +3,6 @@
 # Tests for Follow Me mode and vehicle tracking
 # ============================================================================
 
-target_sources(
-    QGCUnitTests
-    PRIVATE
-        FollowMeTest.cc
-        FollowMeTest.h
-)
-
 target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
-add_qgc_test(FollowMeTest LABELS Integration Vehicle)
+add_qgc_test_suites(FollowMeTest LABELS Integration Vehicle)

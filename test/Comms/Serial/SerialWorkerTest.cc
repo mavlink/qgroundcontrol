@@ -1,36 +1,16 @@
 #include "SerialWorkerTest.h"
 
-#include <cstdlib>
-#include <fcntl.h>
 #include <sys/stat.h>
-#include <unistd.h>
 
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
-#include <QtCore/QScopeGuard>
 #include <QtCore/QTemporaryDir>
 #include <QtTest/QSignalSpy>
 
 #include "SerialLink.h"
+#include "Transport/Support/PseudoTerminal.h"
 
 namespace {
-
-QString openPseudoTerminal(QFile& master)
-{
-    const int descriptor = ::posix_openpt(O_RDWR | O_NOCTTY | O_CLOEXEC | O_NONBLOCK);
-    if (descriptor < 0) {
-        return {};
-    }
-    if (!master.open(descriptor, QIODevice::ReadWrite | QIODevice::Unbuffered, QFileDevice::AutoCloseHandle)) {
-        ::close(descriptor);
-        return {};
-    }
-    if (::grantpt(descriptor) != 0 || ::unlockpt(descriptor) != 0) {
-        return {};
-    }
-    const char* name = ::ptsname(descriptor);
-    return name ? QString::fromLocal8Bit(name) : QString();
-}
 
 /// Whether @a descriptor is open on the device file at @a path.
 bool isOpenOn(int descriptor, const QString& path)
@@ -52,14 +32,9 @@ void SerialWorkerTest::_occupiedPort_data()
 void SerialWorkerTest::_occupiedPort()
 {
     QFETCH(bool, autoConnect);
-    const int master = ::posix_openpt(O_RDWR | O_NOCTTY);
-    QVERIFY(master >= 0);
-    const auto closeMaster = qScopeGuard([master] { ::close(master); });
-    QCOMPARE(::grantpt(master), 0);
-    QCOMPARE(::unlockpt(master), 0);
-    const char* name = ::ptsname(master);
-    QVERIFY(name);
-    const QString portName = QString::fromLocal8Bit(name);
+    const GPSTest::PseudoTerminal terminal;
+    QVERIFY(terminal.isValid());
+    const QString portName = terminal.slavePath();
     QSerialPort occupied(portName);
     QVERIFY(occupied.open(QIODevice::ReadWrite));
 
@@ -89,9 +64,9 @@ UT_REGISTER_TEST(SerialWorkerTest, TestLabel::Unit, TestLabel::Comms)
 
 void SerialWorkerTest::_settingsSnapshotAndAvailability()
 {
-    QFile master;
-    const QString name = openPseudoTerminal(master);
-    QVERIFY(!name.isEmpty());
+    const GPSTest::PseudoTerminal terminal;
+    QVERIFY(terminal.isValid());
+    const QString name = terminal.slavePath();
     SerialConfiguration config(QStringLiteral("Snapshot"));
     config.setPortName(name);
     config.setBaud(115200);
@@ -126,9 +101,9 @@ void SerialWorkerTest::_configurationFailure_data()
 void SerialWorkerTest::_configurationFailure()
 {
     QFETCH(bool, forceDtrLow);
-    QFile master;
-    const QString name = openPseudoTerminal(master);
-    QVERIFY(!name.isEmpty());
+    const GPSTest::PseudoTerminal terminal;
+    QVERIFY(terminal.isValid());
+    const QString name = terminal.slavePath();
     SerialConnectionSettings settings;
     settings.portName = name;
     settings.dtrForceLow = forceDtrLow;
@@ -169,12 +144,11 @@ void SerialWorkerTest::_reservationLifetime()
 void SerialWorkerTest::_linkRetargetedWhileOpen()
 {
 #if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
-    QFile firstMaster;
-    QFile secondMaster;
-    const QString first = openPseudoTerminal(firstMaster);
-    const QString second = openPseudoTerminal(secondMaster);
-    QVERIFY(!first.isEmpty());
-    QVERIFY(!second.isEmpty());
+    const GPSTest::PseudoTerminal firstTerminal;
+    const GPSTest::PseudoTerminal secondTerminal;
+    QVERIFY(firstTerminal.isValid() && secondTerminal.isValid());
+    const QString first = firstTerminal.slavePath();
+    const QString second = secondTerminal.slavePath();
     QTemporaryDir dir;
     QVERIFY(dir.isValid());
     const QString alias = dir.filePath(QStringLiteral("pixhawk"));

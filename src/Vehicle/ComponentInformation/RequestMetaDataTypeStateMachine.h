@@ -24,11 +24,13 @@ public:
         int compInfoRequest;
         int metaDataDownload;
         int translation;
+        /// How long an FTP download runs before its projected duration is trusted to abort it as too slow
+        int slowDownloadCheck;
     };
 
     /// Vehicle gives a message request up by itself, after three command attempts and the wait for the message
     /// at the latest (about 6.7 s). The request timeout is a backstop above that.
-    static constexpr Timeouts defaultTimeouts{8000, 30000, 15000};
+    static constexpr Timeouts defaultTimeouts{8000, 30000, 15000, 5000};
 
     explicit RequestMetaDataTypeStateMachine(ComponentInformationManager* compMgr, QObject* parent = nullptr, const Timeouts& timeouts = defaultTimeouts);
     ~RequestMetaDataTypeStateMachine() override;
@@ -102,6 +104,7 @@ private:
     bool _jsonMetadataCrcValid = false;
     QString _jsonTranslationFileName;
 
+    const int _slowDownloadCheckMs;
     Transfer _transferInFlight = Transfer::None;
     QElapsedTimer _downloadStartTime;
     MetadataSource _metadataSource = MetadataSource::None;

@@ -1,6 +1,5 @@
 #include "FlyViewCameraZoomUITest.h"
 
-#include <QtCore/QScopeGuard>
 #include <QtGui/QPointingDevice>
 #include <QtQuick/QQuickItem>
 #include <QtQuick/QQuickWindow>
@@ -14,6 +13,7 @@
 #include "MockLink.h"
 #include "QGCCameraManager.h"
 #include "QGCMAVLink.h"
+#include "RAIIFixtures.h"
 #include "SettingsManager.h"
 #include "Vehicle.h"
 #include "VideoSettings.h"
@@ -68,10 +68,7 @@ void FlyViewCameraZoomUITest::_testZoomSliderTracksCameraWithoutEcho()
         [] { return MockLink::startPX4MockLink(MockConfiguration::OptionEnableCamera); },
         [this](QPointer<MockLink> mockLink, Vehicle* vehicle) {
             MavlinkCameraControlInterface* camera = nullptr;
-            _selectZoomCamera(vehicle, camera);
-            if (QTest::currentTestFailed()) {
-                return;
-            }
+            QVERIFY_NO_FAILURE(_selectZoomCamera(vehicle, camera));
 
             const QString sliderName = QStringLiteral("photoVideoControl_zoomSlider");
             QVERIFY2(findVisibleItem(_rootItem, sliderName, TestTimeout::mediumMs()), "Zoom slider never became visible");
@@ -109,19 +106,15 @@ void FlyViewCameraZoomUITest::_testPinchOnFullSizeVideoStepsZoom()
 {
     // A configured video stream is what makes the Fly View offer the video
     Fact* const videoSource = SettingsManager::instance()->videoSettings()->videoSource();
-    const auto restoreVideoSource = qScopeGuard([videoSource, saved = videoSource->rawValue()] { videoSource->setRawValue(saved); });
-    videoSource->setRawValue(QString::fromLatin1(VideoSettings::videoSourceUDPH264));
+    TestFixtures::SettingsFixture saved;
+    saved.setFactValue(videoSource, QString::fromLatin1(VideoSettings::videoSourceUDPH264));
     Fact* const virtualJoystick = SettingsManager::instance()->appSettings()->virtualJoystick();
-    const auto restoreVirtualJoystick = qScopeGuard([virtualJoystick, saved = virtualJoystick->rawValue()] { virtualJoystick->setRawValue(saved); });
-    virtualJoystick->setRawValue(true);
+    saved.setFactValue(virtualJoystick, true);
 
     runWithMockLink([] { return MockLink::startPX4MockLink(MockConfiguration::OptionEnableCamera); },
                     [this](QPointer<MockLink> mockLink, Vehicle* vehicle) {
                         MavlinkCameraControlInterface* camera = nullptr;
-                        _selectZoomCamera(vehicle, camera);
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(_selectZoomCamera(vehicle, camera));
 
                         // The video's mouse area handles presses only while the video has the full view
                         const QString pipName = QStringLiteral("flyViewPipView");
@@ -159,10 +152,7 @@ void FlyViewCameraZoomUITest::_testPinchOnFullSizeVideoStepsZoom()
                             touch.stationary(0).press(1, center + QPoint(50, 0)).commit();
                             QTRY_VERIFY(mouseArea->property("_pinched").toBool());
                             for (int i = 1; i <= 10; i++) {
-                                commitTouchMove(touch.move(0, center + QPoint(-50 - (i * 10), 0)).move(1, center + QPoint(50 + (i * 10), 0)));
-                                if (QTest::currentTestFailed()) {
-                                    return;
-                                }
+                                QVERIFY_NO_FAILURE(commitTouchMove(touch.move(0, center + QPoint(-50 - (i * 10), 0)).move(1, center + QPoint(50 + (i * 10), 0))));
                                 QVERIFY(!mouseArea->property("_dragging").toBool());
                             }
                             touch.release(0, center + QPoint(-150, 0)).release(1, center + QPoint(150, 0)).commit();
@@ -176,10 +166,7 @@ void FlyViewCameraZoomUITest::_testPinchOnFullSizeVideoStepsZoom()
                         {
                             QTest::QTouchEventSequence touch = QTest::touchEvent(_window, touchScreen, false);
                             touch.press(0, center).commit();
-                            commitTouchMove(touch.move(0, center + QPoint(40, 0)));
-                            if (QTest::currentTestFailed()) {
-                                return;
-                            }
+                            QVERIFY_NO_FAILURE(commitTouchMove(touch.move(0, center + QPoint(40, 0))));
                             QTRY_VERIFY(mouseArea->property("_dragging").toBool());
                             touch.release(0, center + QPoint(40, 0)).commit();
                         }
@@ -238,17 +225,11 @@ void FlyViewCameraZoomUITest::_testVirtualJoystickThrottleFollowsLayout()
     }
 
     AppSettings* const settings = SettingsManager::instance()->appSettings();
-    Fact* const virtualJoystick = settings->virtualJoystick();
     Fact* const leftHanded = settings->virtualJoystickLeftHandedMode();
-    Fact* const autoCenter = settings->virtualJoystickAutoCenterThrottle();
-    const auto restoreSettings = qScopeGuard(
-        [virtualJoystick, leftHanded, autoCenter, joystickValue = virtualJoystick->rawValue(), handedValue = leftHanded->rawValue(), centerValue = autoCenter->rawValue()] {
-            virtualJoystick->setRawValue(joystickValue);
-            leftHanded->setRawValue(handedValue);
-            autoCenter->setRawValue(centerValue);
-        });
-    virtualJoystick->setRawValue(true);
-    autoCenter->setRawValue(setting);
+    TestFixtures::SettingsFixture saved;
+    saved.setFactValue(settings->virtualJoystick(), true);
+    saved.restoreOnExit(leftHanded);
+    saved.setFactValue(settings->virtualJoystickAutoCenterThrottle(), setting);
 
     runWithMockLink([] { return MockLink::startPX4MockLink(); },
                     [this, leftHanded, centers](QPointer<MockLink>, Vehicle*) {

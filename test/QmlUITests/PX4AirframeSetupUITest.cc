@@ -13,10 +13,7 @@ UT_REGISTER_TEST(PX4AirframeSetupUITest, TestLabel::Integration)
 
 void PX4AirframeSetupUITest::_navigateToAirframePanel()
 {
-    navigateToConfigureView();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(navigateToConfigureView());
 
     QQuickItem* airframeBtn = findVisibleItem(_rootItem, QStringLiteral("vehicleConfig_comp_Airframe"), 2000);
     QVERIFY2(airframeBtn, "vehicleConfig_comp_Airframe button not found");
@@ -26,10 +23,7 @@ void PX4AirframeSetupUITest::_navigateToAirframePanel()
     (void) QTest::qWaitFor([&] { return !airframeBtn->property("setupComplete").toBool(); }, 3000);
     QVERIFY2(!airframeBtn->property("setupComplete").toBool(), "Airframe button does not show config required after SYS_AUTOSTART reset");
 
-    clickSidebarButton(QStringLiteral("vehicleConfig_comp_Airframe"));
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(clickSidebarButton(QStringLiteral("vehicleConfig_comp_Airframe")));
 
     QVERIFY2(QTest::qWaitFor([&] { return airframeBtn->property("checked").toBool(); }, 3000), "Airframe button not selected after clicking it");
 
@@ -71,9 +65,7 @@ void PX4AirframeSetupUITest::_navigateToAirframePanel()
 void PX4AirframeSetupUITest::_verifyAirframePrereq(const QString& compObjectName, bool expectPrereqShown, const QString& checkedSectionObjectName)
 {
     QQuickItem* compBtn = clickSidebarButton(compObjectName);
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE();
 
     QQuickItem* messagePanel = findVisibleItem(_rootItem, QStringLiteral("vehicleConfig_messagePanel"), expectPrereqShown ? 3000 : 0);
     if (expectPrereqShown) {
@@ -106,10 +98,7 @@ void PX4AirframeSetupUITest::_testNavigateToAirframe()
                         // Reset all params including SYS_AUTOSTART so the test starts with no
                         // airframe configured
                         mockLink->setResetSysAutostartOnParamReset(true);
-                        resetParamsToFirmwareDefaults(vehicle, QStringLiteral("SYS_AUTOSTART"));
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(resetParamsToFirmwareDefaults(vehicle, QStringLiteral("SYS_AUTOSTART")));
 
                         _navigateToAirframePanel();
                     });
@@ -119,15 +108,9 @@ void PX4AirframeSetupUITest::_testCurrentAirframeCategorySelected()
 {
     runWithMockLink([] { return MockLink::startPX4MockLink(); },
                     [&](QPointer<MockLink>, Vehicle*) {
-                        navigateToConfigureView();
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(navigateToConfigureView());
 
-                        clickSidebarButton(QStringLiteral("vehicleConfig_comp_Airframe"));
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(clickSidebarButton(QStringLiteral("vehicleConfig_comp_Airframe")));
 
                         // The MockLink keeps its default SYS_AUTOSTART, a Quadrotor x, so the
                         // page opens on the Copter tab with that frame type selected
@@ -147,15 +130,9 @@ void PX4AirframeSetupUITest::_testPendingAirframeDiscarded()
     runWithMockLink([] { return MockLink::startPX4MockLink(); },
                     [&](QPointer<MockLink> mockLink, Vehicle* vehicle) {
                         mockLink->setResetSysAutostartOnParamReset(true);
-                        resetParamsToFirmwareDefaults(vehicle, QStringLiteral("SYS_AUTOSTART"));
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(resetParamsToFirmwareDefaults(vehicle, QStringLiteral("SYS_AUTOSTART")));
 
-                        _navigateToAirframePanel();
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(_navigateToAirframePanel());
 
                         const QString flickable = QStringLiteral("setupPage_flickable");
                         const auto pendingButtonsShown = [&](bool shown) {
@@ -189,15 +166,9 @@ void PX4AirframeSetupUITest::_testAirframePrereqPages()
                     [&](QPointer<MockLink> mockLink, Vehicle* vehicle) {
                         // Reset all params including SYS_AUTOSTART so Airframe setup is incomplete
                         mockLink->setResetSysAutostartOnParamReset(true);
-                        resetParamsToFirmwareDefaults(vehicle, QStringLiteral("SYS_AUTOSTART"));
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(resetParamsToFirmwareDefaults(vehicle, QStringLiteral("SYS_AUTOSTART")));
 
-                        navigateToConfigureView();
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(navigateToConfigureView());
 
                         // With Airframe setup incomplete, PX4AutoPilotPlugin::prerequisiteSetup()
                         // requires Airframe first for Sensors, ESC, Battery, Return & Land, Collision, PID Tuning and
@@ -225,10 +196,7 @@ void PX4AirframeSetupUITest::_testAirframePrereqPages()
     };
                         // clang-format on
                         for (const PrereqCheck& check : checks) {
-                            _verifyAirframePrereq(QLatin1String(check.objectName), check.expectPrereqShown, QLatin1String(check.checkedSectionObjectName));
-                            if (QTest::currentTestFailed()) {
-                                return;
-                            }
+                            QVERIFY_NO_FAILURE(_verifyAirframePrereq(QLatin1String(check.objectName), check.expectPrereqShown, QLatin1String(check.checkedSectionObjectName)));
                         }
                     });
 }
@@ -241,15 +209,9 @@ void PX4AirframeSetupUITest::_testApplyAirframe()
             // Reset all params including SYS_AUTOSTART so the test starts with no
             // airframe configured
             mockLink->setResetSysAutostartOnParamReset(true);
-            resetParamsToFirmwareDefaults(vehicle, QStringLiteral("SYS_AUTOSTART"));
-            if (QTest::currentTestFailed()) {
-                return;
-            }
+            QVERIFY_NO_FAILURE(resetParamsToFirmwareDefaults(vehicle, QStringLiteral("SYS_AUTOSTART")));
 
-            _navigateToAirframePanel();
-            if (QTest::currentTestFailed()) {
-                return;
-            }
+            QVERIFY_NO_FAILURE(_navigateToAirframePanel());
 
             // Select the Quadrotor x airframe type box
             QQuickItem* typeBox = findVisibleItem(_rootItem, QStringLiteral("airframeTypeBox_0"), 3000);

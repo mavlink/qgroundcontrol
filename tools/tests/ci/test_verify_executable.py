@@ -22,8 +22,9 @@ from ci.packaging.verify_executable import (
     _verify,
     _verify_appimage_update_information,
 )
+from common.proc import wait_until
 
-from .._helpers import load_action, load_workflow, read_github_file
+from .._helpers import load_action, load_workflow, process_alive, read_github_file
 
 pytestmark = pytest.mark.windows
 
@@ -225,21 +226,6 @@ def test_verify_appimage_update_information_rejects_mismatch_or_missing_sidecar(
         _verify_appimage_update_information(appimage, "expected")
 
 
-def _process_gone(pid: int) -> bool:
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return True
-    if not Path("/proc").is_dir():
-        return False
-    try:
-        state = Path(f"/proc/{pid}/stat").read_text().split(")")[-1].split()[0]
-    except (FileNotFoundError, ProcessLookupError):
-        # Reaped between the liveness probe and the read (ESRCH when it exits mid-read).
-        return True
-    return state == "Z"
-
-
 class TestExecute:
     def test_returns_exit_code_and_combined_output(self, tmp_path: Path) -> None:
         code = "import sys; print('out'); print('err', file=sys.stderr); sys.exit(3)"
@@ -271,10 +257,7 @@ class TestExecute:
         assert exit_code == BOOT_TIMEOUT_EXIT_CODE
         assert "started" in output
         grandchild = int(pid_file.read_text())
-        deadline = time.monotonic() + 5
-        while not _process_gone(grandchild) and time.monotonic() < deadline:
-            time.sleep(0.05)
-        assert _process_gone(grandchild)
+        wait_until(lambda: not process_alive(grandchild), timeout=5, interval=0.05)
 
 
 def test_tool_timeout_becomes_failed_result(monkeypatch):
@@ -835,19 +818,16 @@ def test_execute_runs_timeout_hook_before_killing(tmp_path: Path) -> None:
     def capture(pid):
         # A process killed before the hook would be a zombie well within this pause.
         time.sleep(0.3)
-        alive.append((pid, _process_gone(pid)))
+        alive.append((pid, process_alive(pid)))
 
     exit_code, output = _execute(
         ["sh", "-c", "echo started; sleep 60"], dict(os.environ), tmp_path, 2, capture
     )
     assert exit_code == BOOT_TIMEOUT_EXIT_CODE
     assert "started" in output
-    ((pid, gone),) = alive
-    assert not gone
-    deadline = time.monotonic() + 5
-    while not _process_gone(pid) and time.monotonic() < deadline:
-        time.sleep(0.05)
-    assert _process_gone(pid)
+    ((pid, running),) = alive
+    assert running
+    wait_until(lambda: not process_alive(pid), timeout=5, interval=0.05)
 
 
 @pytest.mark.skipif(os.name == "nt", reason="liveness probe uses POSIX signals")
@@ -860,10 +840,7 @@ def test_execute_kills_even_when_the_timeout_hook_fails(tmp_path: Path) -> None:
 
     with pytest.raises(RuntimeError, match="stack capture broke"):
         _execute(["sleep", "60"], dict(os.environ), tmp_path, 1, fail)
-    deadline = time.monotonic() + 5
-    while not _process_gone(pids[0]) and time.monotonic() < deadline:
-        time.sleep(0.05)
-    assert _process_gone(pids[0])
+    wait_until(lambda: not process_alive(pids[0]), timeout=5, interval=0.05)
 
 
 class TestCaptureStacks:

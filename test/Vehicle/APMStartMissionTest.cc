@@ -58,10 +58,7 @@ void APMStartMissionTest::_verifyNoMissionStartSent()
 
 void APMStartMissionTest::_flyingCopterSwitchesToAuto()
 {
-    _connectAPMVehicle(false /* plane */);
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_connectAPMVehicle(false /* plane */));
 
     // Takeoff raises the mock altitude, which drives both underway signals (HEARTBEAT
     // MAV_STATE_ACTIVE for ArduPilot and EXTENDED_SYS_STATE IN_AIR).
@@ -80,10 +77,7 @@ void APMStartMissionTest::_flyingCopterSwitchesToAuto()
 
 void APMStartMissionTest::_disarmedCopterArmsInGuidedThenMissionStart()
 {
-    _connectAPMVehicle(false /* plane */);
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_connectAPMVehicle(false /* plane */));
 
     QVERIFY(!vehicle()->armed());
     vehicle()->startMission();
@@ -97,10 +91,7 @@ void APMStartMissionTest::_disarmedCopterArmsInGuidedThenMissionStart()
 
 void APMStartMissionTest::_armedCopterSendsMissionStart()
 {
-    _connectAPMVehicle(false /* plane */);
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_connectAPMVehicle(false /* plane */));
 
     _setArmedOnGround();
     const QString flightModeBefore = vehicle()->flightMode();
@@ -114,10 +105,7 @@ void APMStartMissionTest::_armedCopterSendsMissionStart()
 
 void APMStartMissionTest::_disarmedPlaneSwitchesToAutoThenArms()
 {
-    _connectAPMVehicle(true /* plane */);
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_connectAPMVehicle(true /* plane */));
 
     QVERIFY(!vehicle()->armed());
     vehicle()->startMission();
@@ -129,10 +117,7 @@ void APMStartMissionTest::_disarmedPlaneSwitchesToAutoThenArms()
 
 void APMStartMissionTest::_armedPlaneSwitchesToAuto()
 {
-    _connectAPMVehicle(true /* plane */);
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_connectAPMVehicle(true /* plane */));
 
     _setArmedOnGround();
 

@@ -128,10 +128,7 @@ void MavlinkLogTest::_armedLogSavedWhileConnected_test()
     const auto restoreUmask = qScopeGuard([previousUmask] { (void) ::umask(previousUmask); });
 #endif
 
-    _connectAndArm();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_connectAndArm());
 
     // The log already has its final name, so a crash from here on needs no recovery.
     QVERIFY_TRUE_WAIT(telemetryLogNames(savedTelemetryLogFilter).count() == 1, TestTimeout::mediumMs());
@@ -165,10 +162,7 @@ void MavlinkLogTest::_saveTurnedOnWhileConnected_test()
 {
     SettingsManager::instance()->mavlinkSettings()->telemetrySave()->setRawValue(false);
 
-    _connectAndArm();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_connectAndArm());
     QCOMPARE(telemetryLogNames(inProgressTelemetryLogFilter).count(), 1);
     QCOMPARE(telemetryLogNames(savedTelemetryLogFilter).count(), 0);
 
@@ -182,10 +176,7 @@ void MavlinkLogTest::_saveTurnedOnWhileConnected_test()
 
 void MavlinkLogTest::_saveTurnedOffWhileConnected_test()
 {
-    _connectAndArm();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_connectAndArm());
     QVERIFY_TRUE_WAIT(telemetryLogNames(savedTelemetryLogFilter).count() == 1, TestTimeout::mediumMs());
 
     SettingsManager::instance()->mavlinkSettings()->telemetrySave()->setRawValue(false);
@@ -241,10 +232,7 @@ void MavlinkLogTest::_replayArmedStateNotInherited_test()
     QVERIFY(pausedSpy.wait(TestTimeout::mediumMs()));
     QCOMPARE(heartbeatSpy.count(), 2);
 
-    _connectMockLink();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_connectMockLink());
     QVERIFY(!_vehicle->armed());
     QCOMPARE(telemetryLogNames(inProgressTelemetryLogFilter).count(), 1);
     QCOMPARE(telemetryLogNames(savedTelemetryLogFilter).count(), 0);
@@ -252,10 +240,7 @@ void MavlinkLogTest::_replayArmedStateNotInherited_test()
 
 void MavlinkLogTest::_foreignArmedHeartbeatIgnored_test()
 {
-    _connectMockLink();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_connectMockLink());
     QVERIFY(!_vehicle->armed());
     QCOMPARE(telemetryLogNames(inProgressTelemetryLogFilter).count(), 1);
 
@@ -321,4 +306,4 @@ void MavlinkLogTest::_removeOrphanedLogFiles_test()
     QCOMPARE(telemetryLogNames(inProgressTelemetryLogFilter).count(), 0);
 }
 
-UT_REGISTER_TEST(MavlinkLogTest, TestLabel::Integration, TestLabel::AnalyzeView, TestLabel::Vehicle, TestLabel::Serial)
+UT_REGISTER_TEST(MavlinkLogTest, TestLabel::Integration, TestLabel::AnalyzeView, TestLabel::Vehicle)

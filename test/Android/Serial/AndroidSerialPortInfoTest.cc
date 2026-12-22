@@ -227,4 +227,4 @@ void AndroidSerialPortInfoTest::_portInfoIsFoundByTheStableNameOfAPort()
     QVERIFY(QSerialPortInfo(QString()).isNull());
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(AndroidSerialPortInfoTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(AndroidSerialPortInfoTest, TestLabel::Unit, TestLabel::Comms)

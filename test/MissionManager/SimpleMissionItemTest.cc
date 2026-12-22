@@ -280,13 +280,13 @@ void SimpleMissionItemTest::_testSignals()
     missionItem.setParam1(missionItem.param1() + 1);
     QVERIFY(_spyVisualItem->emitted("dirtyChanged"));
     _spyVisualItem->clearAllSignals();
-    missionItem.setParam1(missionItem.param2() + 1);
+    missionItem.setParam2(missionItem.param2() + 1);
     QVERIFY(_spyVisualItem->emitted("dirtyChanged"));
     _spyVisualItem->clearAllSignals();
-    missionItem.setParam1(missionItem.param3() + 1);
+    missionItem.setParam3(missionItem.param3() + 1);
     QVERIFY(_spyVisualItem->emitted("dirtyChanged"));
     _spyVisualItem->clearAllSignals();
-    missionItem.setParam1(missionItem.param4() + 1);
+    missionItem.setParam4(missionItem.param4() + 1);
     QVERIFY(_spyVisualItem->emitted("dirtyChanged"));
     _spyVisualItem->clearAllSignals();
     // Changing altitude frame should emit these signals (may also emit other related signals)

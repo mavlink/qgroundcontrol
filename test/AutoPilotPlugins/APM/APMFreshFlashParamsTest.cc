@@ -71,10 +71,7 @@ void APMFreshFlashParamsTest::_testFreshFlashParams()
     // Fresh-flash vehicles must show the setup-incomplete app message on connect
     expectAppMessage(QRegularExpression(QStringLiteral("Configuration tasks remain before this vehicle is ready to fly")));
 
-    _connectAPMMockLink(vehicleKey, MockConfiguration::OptionAPMStartFreshParams);
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_connectAPMMockLink(vehicleKey, MockConfiguration::OptionAPMStartFreshParams));
     verifyExpectedLogMessage();
 
     ParameterManager* mgr = _vehicle->parameterManager();
@@ -157,10 +154,7 @@ void APMFreshFlashParamsTest::_testNormalConnectNoSetupRequiredMessage()
 
     // A normal (calibrated) connect must NOT pop the setup-required app message.
     // Strict log capture fails this test if any unexpected app message fires.
-    _connectAPMMockLink(QStringLiteral("Copter"), MockConfiguration::OptionNone);
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_connectAPMMockLink(QStringLiteral("Copter"), MockConfiguration::OptionNone));
 
     VehicleComponent* sensorsComp = findVehicleComponent(_vehicle, QStringLiteral("Sensors"));
     QVERIFY2(sensorsComp, "Sensors component not found");

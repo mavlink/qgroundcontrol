@@ -2,6 +2,7 @@
 
 #include <QtCore/QDateTime>
 #include <QtCore/QFile>
+#include <QtCore/QMap>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QSettings>
 #include <QtCore/QTemporaryDir>
@@ -1520,316 +1521,88 @@ void QGCTileCacheDatabaseTest::_testCreateTileSetTypeStoredAsInteger()
     QVERIFY(found);
 }
 
-void QGCTileCacheDatabaseTest::_testTablesExist()
+void QGCTileCacheDatabaseTest::_testSchema()
 {
     QTemporaryDir tempDir;
     auto db = _createInitializedDB(tempDir);
     QVERIFY(db);
 
-    QSqlQuery query(db->database());
-    QVERIFY(query.exec("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name"));
-
-    QStringList tables;
-    while (query.next()) {
-        tables << query.value(0).toString();
-    }
-
-    const QStringList expected = {
-        QStringLiteral("DataVersions"), QStringLiteral("SetTiles"), QStringLiteral("Tiles"), QStringLiteral("TilesDownload"), QStringLiteral("TileSets"),
-    };
-    QCOMPARE(tables.size(), expected.size());
-    for (const auto& name : expected) {
-        QVERIFY2(tables.contains(name), qPrintable(QStringLiteral("Missing table: %1").arg(name)));
-    }
-}
-
-void QGCTileCacheDatabaseTest::_testTilesTableColumns()
-{
-    QTemporaryDir tempDir;
-    auto db = _createInitializedDB(tempDir);
-    QVERIFY(db);
-
-    QSqlQuery query(db->database());
-    QVERIFY(query.exec("PRAGMA table_info(Tiles)"));
-
-    struct ColInfo
+    struct Column
     {
-        QString name;
-        QString type;
-        bool notnull;
-        QString dflt;
-        bool pk;
+        const char* name;
+        const char* type;
+        bool notNull = false;
+        const char* defaultValue = "";
+        bool primaryKey = false;
     };
 
-    QList<ColInfo> cols;
-    while (query.next()) {
-        cols.append({query.value(1).toString(), query.value(2).toString(), query.value(3).toBool(), query.value(4).toString(), query.value(5).toBool()});
-    }
+    const QMap<QString, QList<Column>> tables = {
+        {QStringLiteral("Tiles"),
+         {{"tileID", "INTEGER", true, "", true},
+          {"hash", "TEXT", true},
+          {"format", "TEXT", true},
+          {"tile", "BLOB"},
+          {"size", "INTEGER"},
+          {"type", "INTEGER"},
+          {"date", "INTEGER", false, "0"}}},
+        {QStringLiteral("TileSets"),
+         {{"setID", "INTEGER", true, "", true},
+          {"name", "TEXT", true},
+          {"typeStr", "TEXT"},
+          {"topleftLat", "REAL", false, "0.0"},
+          {"topleftLon", "REAL", false, "0.0"},
+          {"bottomRightLat", "REAL", false, "0.0"},
+          {"bottomRightLon", "REAL", false, "0.0"},
+          {"minZoom", "INTEGER", false, "3"},
+          {"maxZoom", "INTEGER", false, "3"},
+          {"type", "INTEGER", false, "-1"},
+          {"numTiles", "INTEGER", false, "0"},
+          {"defaultSet", "INTEGER", false, "0"},
+          {"date", "INTEGER", false, "0"}}},
+        {QStringLiteral("SetTiles"), {{"setID", "INTEGER", true}, {"tileID", "INTEGER", true}}},
+        {QStringLiteral("TilesDownload"),
+         {{"setID", "INTEGER", true}, {"hash", "TEXT", true}, {"type", "INTEGER"}, {"x", "INTEGER"}, {"y", "INTEGER"}, {"z", "INTEGER"}, {"state", "INTEGER", false, "0"}}},
+    };
 
-    QCOMPARE(cols.size(), 7);
-
-    auto findCol = [&](const QString& name) -> const ColInfo* {
-        for (const auto& c : cols) {
-            if (c.name == name) {
-                return &c;
+    QSqlQuery query(db->database());
+    const auto namesOf = [&query](const QString& select) {
+        QStringList names;
+        if (query.exec(select)) {
+            while (query.next()) {
+                names << query.value(0).toString();
             }
         }
-        return nullptr;
+        names.sort();
+        return names;
     };
 
-    const ColInfo* c = findCol(QStringLiteral("tileID"));
-    QVERIFY(c);
-    QCOMPARE(c->type, QStringLiteral("INTEGER"));
-    QVERIFY(c->pk);
-    QVERIFY(c->notnull);
+    QStringList expectedTables = tables.keys();
+    expectedTables << QStringLiteral("DataVersions");
+    expectedTables.sort();
+    QCOMPARE(namesOf(QStringLiteral("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")), expectedTables);
 
-    c = findCol(QStringLiteral("hash"));
-    QVERIFY(c);
-    QCOMPARE(c->type, QStringLiteral("TEXT"));
-    QVERIFY(c->notnull);
-
-    c = findCol(QStringLiteral("format"));
-    QVERIFY(c);
-    QCOMPARE(c->type, QStringLiteral("TEXT"));
-    QVERIFY(c->notnull);
-
-    c = findCol(QStringLiteral("tile"));
-    QVERIFY(c);
-    QCOMPARE(c->type, QStringLiteral("BLOB"));
-
-    c = findCol(QStringLiteral("size"));
-    QVERIFY(c);
-    QCOMPARE(c->type, QStringLiteral("INTEGER"));
-
-    c = findCol(QStringLiteral("type"));
-    QVERIFY(c);
-    QCOMPARE(c->type, QStringLiteral("INTEGER"));
-
-    c = findCol(QStringLiteral("date"));
-    QVERIFY(c);
-    QCOMPARE(c->type, QStringLiteral("INTEGER"));
-    QCOMPARE(c->dflt, QStringLiteral("0"));
-}
-
-void QGCTileCacheDatabaseTest::_testTileSetsTableColumns()
-{
-    QTemporaryDir tempDir;
-    auto db = _createInitializedDB(tempDir);
-    QVERIFY(db);
-
-    QSqlQuery query(db->database());
-    QVERIFY(query.exec("PRAGMA table_info(TileSets)"));
-
-    struct ColInfo
-    {
-        QString name;
-        QString type;
-        bool notnull;
-        QString dflt;
-        bool pk;
-    };
-
-    QList<ColInfo> cols;
-    while (query.next()) {
-        cols.append({query.value(1).toString(), query.value(2).toString(), query.value(3).toBool(), query.value(4).toString(), query.value(5).toBool()});
-    }
-
-    QCOMPARE(cols.size(), 13);
-
-    auto findCol = [&](const QString& name) -> const ColInfo* {
-        for (const auto& c : cols) {
-            if (c.name == name) {
-                return &c;
-            }
-        }
-        return nullptr;
-    };
-
-    const ColInfo* c = findCol(QStringLiteral("setID"));
-    QVERIFY(c);
-    QCOMPARE(c->type, QStringLiteral("INTEGER"));
-    QVERIFY(c->pk);
-    QVERIFY(c->notnull);
-
-    c = findCol(QStringLiteral("name"));
-    QVERIFY(c);
-    QCOMPARE(c->type, QStringLiteral("TEXT"));
-    QVERIFY(c->notnull);
-
-    c = findCol(QStringLiteral("typeStr"));
-    QVERIFY(c);
-    QCOMPARE(c->type, QStringLiteral("TEXT"));
-
-    c = findCol(QStringLiteral("topleftLat"));
-    QVERIFY(c);
-    QCOMPARE(c->type, QStringLiteral("REAL"));
-    QCOMPARE(c->dflt, QStringLiteral("0.0"));
-
-    c = findCol(QStringLiteral("topleftLon"));
-    QVERIFY(c);
-    QCOMPARE(c->type, QStringLiteral("REAL"));
-    QCOMPARE(c->dflt, QStringLiteral("0.0"));
-
-    c = findCol(QStringLiteral("bottomRightLat"));
-    QVERIFY(c);
-    QCOMPARE(c->type, QStringLiteral("REAL"));
-    QCOMPARE(c->dflt, QStringLiteral("0.0"));
-
-    c = findCol(QStringLiteral("bottomRightLon"));
-    QVERIFY(c);
-    QCOMPARE(c->type, QStringLiteral("REAL"));
-    QCOMPARE(c->dflt, QStringLiteral("0.0"));
-
-    c = findCol(QStringLiteral("minZoom"));
-    QVERIFY(c);
-    QCOMPARE(c->type, QStringLiteral("INTEGER"));
-    QCOMPARE(c->dflt, QStringLiteral("3"));
-
-    c = findCol(QStringLiteral("maxZoom"));
-    QVERIFY(c);
-    QCOMPARE(c->type, QStringLiteral("INTEGER"));
-    QCOMPARE(c->dflt, QStringLiteral("3"));
-
-    c = findCol(QStringLiteral("type"));
-    QVERIFY(c);
-    QCOMPARE(c->type, QStringLiteral("INTEGER"));
-    QCOMPARE(c->dflt, QStringLiteral("-1"));
-
-    c = findCol(QStringLiteral("numTiles"));
-    QVERIFY(c);
-    QCOMPARE(c->type, QStringLiteral("INTEGER"));
-    QCOMPARE(c->dflt, QStringLiteral("0"));
-
-    c = findCol(QStringLiteral("defaultSet"));
-    QVERIFY(c);
-    QCOMPARE(c->type, QStringLiteral("INTEGER"));
-    QCOMPARE(c->dflt, QStringLiteral("0"));
-
-    c = findCol(QStringLiteral("date"));
-    QVERIFY(c);
-    QCOMPARE(c->type, QStringLiteral("INTEGER"));
-    QCOMPARE(c->dflt, QStringLiteral("0"));
-}
-
-void QGCTileCacheDatabaseTest::_testSetTilesTableColumns()
-{
-    QTemporaryDir tempDir;
-    auto db = _createInitializedDB(tempDir);
-    QVERIFY(db);
-
-    QSqlQuery query(db->database());
-    QVERIFY(query.exec("PRAGMA table_info(SetTiles)"));
-
-    struct ColInfo
-    {
-        QString name;
-        QString type;
-        bool notnull;
-    };
-
-    QList<ColInfo> cols;
-    while (query.next()) {
-        cols.append({query.value(1).toString(), query.value(2).toString(), query.value(3).toBool()});
-    }
-
-    QCOMPARE(cols.size(), 2);
-
-    QCOMPARE(cols[0].name, QStringLiteral("setID"));
-    QCOMPARE(cols[0].type, QStringLiteral("INTEGER"));
-    QVERIFY(cols[0].notnull);
-
-    QCOMPARE(cols[1].name, QStringLiteral("tileID"));
-    QCOMPARE(cols[1].type, QStringLiteral("INTEGER"));
-    QVERIFY(cols[1].notnull);
-}
-
-void QGCTileCacheDatabaseTest::_testTilesDownloadTableColumns()
-{
-    QTemporaryDir tempDir;
-    auto db = _createInitializedDB(tempDir);
-    QVERIFY(db);
-
-    QSqlQuery query(db->database());
-    QVERIFY(query.exec("PRAGMA table_info(TilesDownload)"));
-
-    struct ColInfo
-    {
-        QString name;
-        QString type;
-        bool notnull;
-        QString dflt;
-    };
-
-    QList<ColInfo> cols;
-    while (query.next()) {
-        cols.append({query.value(1).toString(), query.value(2).toString(), query.value(3).toBool(), query.value(4).toString()});
-    }
-
-    QCOMPARE(cols.size(), 7);
-
-    auto findCol = [&](const QString& name) -> const ColInfo* {
-        for (const auto& c : cols) {
-            if (c.name == name) {
-                return &c;
-            }
-        }
-        return nullptr;
-    };
-
-    const ColInfo* c = findCol(QStringLiteral("setID"));
-    QVERIFY(c);
-    QCOMPARE(c->type, QStringLiteral("INTEGER"));
-    QVERIFY(c->notnull);
-
-    c = findCol(QStringLiteral("hash"));
-    QVERIFY(c);
-    QCOMPARE(c->type, QStringLiteral("TEXT"));
-    QVERIFY(c->notnull);
-
-    c = findCol(QStringLiteral("type"));
-    QVERIFY(c);
-    QCOMPARE(c->type, QStringLiteral("INTEGER"));
-
-    c = findCol(QStringLiteral("x"));
-    QVERIFY(c);
-    QCOMPARE(c->type, QStringLiteral("INTEGER"));
-
-    c = findCol(QStringLiteral("y"));
-    QVERIFY(c);
-    QCOMPARE(c->type, QStringLiteral("INTEGER"));
-
-    c = findCol(QStringLiteral("z"));
-    QVERIFY(c);
-    QCOMPARE(c->type, QStringLiteral("INTEGER"));
-
-    c = findCol(QStringLiteral("state"));
-    QVERIFY(c);
-    QCOMPARE(c->type, QStringLiteral("INTEGER"));
-    QCOMPARE(c->dflt, QStringLiteral("0"));
-}
-
-void QGCTileCacheDatabaseTest::_testIndexesExist()
-{
-    QTemporaryDir tempDir;
-    auto db = _createInitializedDB(tempDir);
-    QVERIFY(db);
-
-    QSqlQuery query(db->database());
-    QVERIFY(query.exec("SELECT name FROM sqlite_master WHERE type='index' AND sql IS NOT NULL ORDER BY name"));
-
-    QStringList indexes;
-    while (query.next()) {
-        indexes << query.value(0).toString();
-    }
-
-    const QStringList expected = {
+    const QStringList expectedIndexes = {
         QStringLiteral("idx_settiles_setid"), QStringLiteral("idx_settiles_tileid"),          QStringLiteral("idx_settiles_unique"),           QStringLiteral("idx_tiles_date"),
         QStringLiteral("idx_tiles_type"),     QStringLiteral("idx_tilesdownload_setid_hash"), QStringLiteral("idx_tilesdownload_setid_state"),
     };
+    QCOMPARE(namesOf(QStringLiteral("SELECT name FROM sqlite_master WHERE type='index' AND sql IS NOT NULL")), expectedIndexes);
 
-    QCOMPARE(indexes.size(), expected.size());
-    for (const auto& name : expected) {
-        QVERIFY2(indexes.contains(name), qPrintable(QStringLiteral("Missing index: %1").arg(name)));
+    const auto describe = [](const QString& name, const QString& type, bool notNull, const QString& defaultValue, bool primaryKey) {
+        return QStringLiteral("%1 %2 notNull=%3 default=%4 primaryKey=%5").arg(name, type).arg(notNull).arg(defaultValue).arg(primaryKey);
+    };
+    for (const auto& [table, columns] : tables.asKeyValueRange()) {
+        QStringList expected;
+        for (const Column& column : columns) {
+            expected << describe(QLatin1String(column.name), QLatin1String(column.type), column.notNull, QLatin1String(column.defaultValue), column.primaryKey);
+        }
+        QStringList actual;
+        QVERIFY(query.exec(QStringLiteral("PRAGMA table_info(%1)").arg(table)));
+        while (query.next()) {
+            actual << describe(query.value(1).toString(), query.value(2).toString(), query.value(3).toBool(), query.value(4).toString(), query.value(5).toBool());
+        }
+        expected.sort();
+        actual.sort();
+        QVERIFY2(actual == expected, qPrintable(QStringLiteral("%1 has: %2").arg(table, actual.join(QStringLiteral(", ")))));
     }
 }
 

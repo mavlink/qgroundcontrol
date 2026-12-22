@@ -101,10 +101,7 @@ bool RemoteIDSettingsUITest::_typeIntoField(QQuickItem* field, const QString& te
 
 void RemoteIDSettingsUITest::_testInvalidOperatorIDShowsError()
 {
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
 
     QVERIFY(_navigateToRemoteIDPage());
 
@@ -132,10 +129,7 @@ void RemoteIDSettingsUITest::_testInvalidOperatorIDShowsError()
 
 void RemoteIDSettingsUITest::_testValidOperatorIDClearsErrorAndSanitizes()
 {
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
 
     QVERIFY(_navigateToRemoteIDPage());
 
@@ -160,10 +154,7 @@ void RemoteIDSettingsUITest::_testValidOperatorIDClearsErrorAndSanitizes()
 
 void RemoteIDSettingsUITest::_testMaximumLengthEnforced()
 {
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
 
     QVERIFY(_navigateToRemoteIDPage());
 
@@ -183,10 +174,7 @@ void RemoteIDSettingsUITest::_testMaximumLengthEnforced()
 // which field is visible and each field keeps its own stored value.
 void RemoteIDSettingsUITest::_testRegionSwitchSwapsOperatorIDFields()
 {
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
 
     QVERIFY(_navigateToRemoteIDPage());
 
@@ -228,10 +216,7 @@ void RemoteIDSettingsUITest::_testRegionSwitchSwapsOperatorIDFields()
 // Switching to FAA forces live GNSS location, which disables the fixed-position fields
 void RemoteIDSettingsUITest::_testFAARegionForcesLiveLocationInUI()
 {
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
 
     QVERIFY(_navigateToRemoteIDPage());
 
@@ -253,10 +238,7 @@ void RemoteIDSettingsUITest::_testFAARegionForcesLiveLocationInUI()
 // Live GNSS sends only for live GNSS; the GNSS Receiver page chooses that position's source.
 void RemoteIDSettingsUITest::_testLocationTypeShowsItsRows()
 {
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
 
     QVERIFY(_navigateToRemoteIDPage());
 
@@ -285,10 +267,7 @@ void RemoteIDSettingsUITest::_testLocationTypeShowsItsRows()
 // The EU Vehicle Info group is only shown in the EU region
 void RemoteIDSettingsUITest::_testEUVehicleInfoGroupFollowsRegion()
 {
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
 
     QVERIFY(_navigateToRemoteIDPage());
 
@@ -310,10 +289,7 @@ void RemoteIDSettingsUITest::_testEUVehicleInfoGroupFollowsRegion()
 // checkbox on and disables it so the user cannot turn it off
 void RemoteIDSettingsUITest::_testEURegionForcesOperatorIDBroadcastInUI()
 {
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
 
     QVERIFY(_navigateToRemoteIDPage());
 

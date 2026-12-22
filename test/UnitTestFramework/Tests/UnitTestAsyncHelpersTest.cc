@@ -100,4 +100,4 @@ void UnitTestAsyncHelpersTest::_testWaitMacros()
 
 #include "UnitTestAsyncHelpersTest.moc"
 
-UT_REGISTER_TEST(UnitTestAsyncHelpersTest, TestLabel::Unit)
+UT_REGISTER_TEST(UnitTestAsyncHelpersTest, TestLabel::Unit, TestLabel::Utilities)

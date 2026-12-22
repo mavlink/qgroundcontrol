@@ -194,10 +194,7 @@ MavlinkCameraControlInterface* VehicleCameraControlTest::_firstCamera()
 
 void VehicleCameraControlTest::_testConstructorBuildsCacheFileFromBoundedNames()
 {
-    _connectVehicle(newMockConfiguration(QStringLiteral("CameraCacheFileTest")));
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_connectVehicle(newMockConfiguration(QStringLiteral("CameraCacheFileTest"))));
 
     const QString cacheDir = SettingsManager::instance()->appSettings()->parameterSavePath();
     QVERIFY(!cacheDir.isEmpty());
@@ -226,10 +223,7 @@ void VehicleCameraControlTest::_testConstructorBuildsCacheFileFromBoundedNames()
 
 void VehicleCameraControlTest::_testFtpDefinitionDownloadRefusedFallsBack()
 {
-    _connectVehicle(newMockConfiguration(QStringLiteral("CameraFtpFallbackTest")));
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_connectVehicle(newMockConfiguration(QStringLiteral("CameraFtpFallbackTest"))));
 
     // parameterSavePath() is empty when the save root does not exist. Point the save path
     // at a temporary root and remove it, rather than clearing the setting, which would
@@ -290,10 +284,7 @@ void VehicleCameraControlTest::_testFtpDefinitionDownloadIsSavedAsCacheFile()
     QFETCH(QString, vehiclePath);
     QFETCH(QString, compressedSuffix);
 
-    _connectVehicle(newMockConfiguration(QStringLiteral("CameraFtpCacheNameTest")));
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_connectVehicle(newMockConfiguration(QStringLiteral("CameraFtpCacheNameTest"))));
 
     QTemporaryDir saveRoot;
     QVERIFY(saveRoot.isValid());
@@ -369,120 +360,42 @@ void VehicleCameraControlTest::cleanup()
     UnitTest::cleanup();
 }
 
-void VehicleCameraControlTest::_testCameraCapFlags_data()
-{
-    // MockConfiguration camera flags
-    QTest::addColumn<bool>("captureVideo");
-    QTest::addColumn<bool>("captureImage");
-    QTest::addColumn<bool>("hasModes");
-    QTest::addColumn<bool>("hasVideoStream");
-    QTest::addColumn<bool>("canCaptureImageInVideoMode");
-    QTest::addColumn<bool>("canCaptureVideoInImageMode");
-    QTest::addColumn<bool>("hasBasicZoom");
-    QTest::addColumn<bool>("hasTrackingPoint");
-    QTest::addColumn<bool>("hasTrackingRectangle");
-
-    // Expected VehicleCameraControl properties
-    QTest::addColumn<bool>("expectedCanRecordVideo");
-    QTest::addColumn<bool>("expectedCanTakePhoto");
-    QTest::addColumn<bool>("expectedHasModes");
-    QTest::addColumn<bool>("expectedHasZoom");
-    QTest::addColumn<bool>("expectedHasVideoStream");
-    QTest::addColumn<bool>("expectedPhotosInVideoMode");
-    QTest::addColumn<bool>("expectedVideoInPhotoMode");
-    QTest::addColumn<bool>("expectedHasTracking");
-
-    // Note: xCapVid and xCapImg (canRecordVideo/canTakePhoto) are "virtual" capabilities that account for
-    // local gstreamer support. When a camera has a video stream (HAS_VIDEO_STREAM), QGC can locally record
-    // video via gstreamer and screen-grab photos from the stream, even if the camera itself doesn't support
-    // native video recording or photo capture. See "video-stream-only" and "stream-no-native-capture" rows.
-
-    //                                       capVid   capImg   modes    stream   imgInVid vidInImg zoom     trkPt    trkRect   xCapVid  xCapImg  xModes   xZoom    xStream  xImgVid
-    //                                       xVidImg  xTrack
-    QTest::newRow("all-caps") << true << true << true << true << true << true << true << true << true << true << true << true << true << true << true << true << true;
-    QTest::newRow("no-caps") << false << false << false << false << false << false << false << false << false << false << false << false << false << false << false << false
-                             << false;
-    QTest::newRow("photo-only") << false << true << false << false << false << false << false << false << false << false << true << false << false << false << false << false
-                                << false;
-    QTest::newRow("video-only") << true << false << false << false << false << false << false << false << false << true << false << false << false << false << false << false
-                                << false;
-    QTest::newRow("video-stream-only") << false << false << false << true << false << false << false << false << false << true << true << false << false << true << false << false
-                                       << false;
-    QTest::newRow("modes-zoom") << false << true << true << false << false << false << true << false << false << false << true << true << true << false << false << false << false;
-    QTest::newRow("tracking-point") << false << true << false << false << false << false << false << true << false << false << true << false << false << false << false << false
-                                    << true;
-    QTest::newRow("tracking-rect") << false << true << false << false << false << false << false << false << true << false << true << false << false << false << false << false
-                                   << true;
-    QTest::newRow("tracking-both") << false << true << false << false << false << false << false << true << true << false << true << false << false << false << false << false
-                                   << true;
-    QTest::newRow("image-in-video") << true << true << true << false << true << false << false << false << false << true << true << true << false << false << true << false
-                                    << false;
-    QTest::newRow("video-in-image") << true << true << true << false << false << true << false << false << false << true << true << true << false << false << false << true
-                                    << false;
-    QTest::newRow("stream-no-native-capture") << false << false << false << true << false << false << false << false << false << true << true << false << false << true << false
-                                              << false << false;
-    QTest::newRow("stream-plus-photo") << false << true << false << true << false << false << false << false << false << true << true << false << false << true << false << false
-                                       << false;
-}
-
 void VehicleCameraControlTest::_testCameraCapFlags()
 {
-    // Fetch test data
-    QFETCH(bool, captureVideo);
-    QFETCH(bool, captureImage);
-    QFETCH(bool, hasModes);
-    QFETCH(bool, hasVideoStream);
-    QFETCH(bool, canCaptureImageInVideoMode);
-    QFETCH(bool, canCaptureVideoInImageMode);
-    QFETCH(bool, hasBasicZoom);
-    QFETCH(bool, hasTrackingPoint);
-    QFETCH(bool, hasTrackingRectangle);
+    QVERIFY_NO_FAILURE(_connectVehicle(newMockConfiguration(QStringLiteral("CameraCapFlagsTest"))));
 
-    QFETCH(bool, expectedCanRecordVideo);
-    QFETCH(bool, expectedCanTakePhoto);
-    QFETCH(bool, expectedHasModes);
-    QFETCH(bool, expectedHasZoom);
-    QFETCH(bool, expectedHasVideoStream);
-    QFETCH(bool, expectedPhotosInVideoMode);
-    QFETCH(bool, expectedVideoInPhotoMode);
-    QFETCH(bool, expectedHasTracking);
+    constexpr uint32_t kVideo = CAMERA_CAP_FLAGS_CAPTURE_VIDEO;
+    constexpr uint32_t kImage = CAMERA_CAP_FLAGS_CAPTURE_IMAGE;
+    constexpr uint32_t kModes = CAMERA_CAP_FLAGS_HAS_MODES;
+    constexpr uint32_t kStream = CAMERA_CAP_FLAGS_HAS_VIDEO_STREAM;
+    constexpr uint32_t kImageInVideo = CAMERA_CAP_FLAGS_CAN_CAPTURE_IMAGE_IN_VIDEO_MODE;
+    constexpr uint32_t kVideoInImage = CAMERA_CAP_FLAGS_CAN_CAPTURE_VIDEO_IN_IMAGE_MODE;
+    constexpr uint32_t kZoom = CAMERA_CAP_FLAGS_HAS_BASIC_ZOOM;
+    constexpr uint32_t kFocus = CAMERA_CAP_FLAGS_HAS_BASIC_FOCUS;
+    constexpr uint32_t kTrackPoint = CAMERA_CAP_FLAGS_HAS_TRACKING_POINT;
+    constexpr uint32_t kTrackRect = CAMERA_CAP_FLAGS_HAS_TRACKING_RECTANGLE;
 
-    // Create MockConfiguration with camera enabled and custom flags
-    auto* mockConfig = newMockConfiguration(QStringLiteral("CameraCapFlagsTest"));
-    mockConfig->setEnableCamera(true);
-    mockConfig->setCameraCaptureVideo(captureVideo);
-    mockConfig->setCameraCaptureImage(captureImage);
-    mockConfig->setCameraHasModes(hasModes);
-    mockConfig->setCameraHasVideoStream(hasVideoStream);
-    mockConfig->setCameraCanCaptureImageInVideoMode(canCaptureImageInVideoMode);
-    mockConfig->setCameraCanCaptureVideoInImageMode(canCaptureVideoInImageMode);
-    mockConfig->setCameraHasBasicZoom(hasBasicZoom);
-    mockConfig->setCameraHasTrackingPoint(hasTrackingPoint);
-    mockConfig->setCameraHasTrackingRectangle(hasTrackingRectangle);
+    for (const uint32_t flags : {0u, kImage, kVideo, kStream, kImage | kModes | kZoom, kImage | kTrackPoint, kImage | kTrackRect, kImage | kTrackPoint | kTrackRect,
+                                 kVideo | kImage | kModes | kImageInVideo, kVideo | kImage | kModes | kVideoInImage, kStream | kImage, kImage | kFocus,
+                                 kVideo | kImage | kModes | kStream | kImageInVideo | kVideoInImage | kZoom | kTrackPoint | kTrackRect}) {
+        mavlink_camera_information_t info{};
+        info.flags = flags;
+        const CameraControlProbe camera(&info, _vehicle, MAV_COMP_ID_CAMERA6);
+        const QByteArray context = QByteArray("flags 0x") + QByteArray::number(flags, 16);
 
-    _connectVehicle(mockConfig);
-    if (QTest::currentTestFailed()) {
-        return;
+        // QGC can record a stream and grab photos from it, even if the camera itself can't do either
+        QVERIFY2(camera.canRecordVideo() == bool(flags & (kVideo | kStream)), context.constData());
+        QVERIFY2(camera.canTakePhoto() == bool(flags & (kImage | kStream)), context.constData());
+        QVERIFY2(camera.hasImageCapture() == bool(flags & kImage), context.constData());
+        QVERIFY2(camera.hasVideoCapture() == bool(flags & kVideo), context.constData());
+        QVERIFY2(camera.hasModes() == bool(flags & kModes), context.constData());
+        QVERIFY2(camera.hasZoom() == bool(flags & kZoom), context.constData());
+        QVERIFY2(camera.hasFocus() == bool(flags & kFocus), context.constData());
+        QVERIFY2(camera.hasVideoStream() == bool(flags & kStream), context.constData());
+        QVERIFY2(camera.photosInVideoMode() == bool(flags & kImageInVideo), context.constData());
+        QVERIFY2(camera.videoInPhotoMode() == bool(flags & kVideoInImage), context.constData());
+        QVERIFY2(camera.hasTracking() == bool(flags & (kTrackPoint | kTrackRect)), context.constData());
     }
-
-    // Camera 1 has our configured flags. Camera 2 is always photo-only and not what we're testing.
-    MavlinkCameraControlInterface* const camera = _firstCamera();
-    QVERIFY2(camera, "Camera 1 (MAV_COMP_ID_CAMERA) not found in camera list");
-
-    // Verify capability properties match expected values
-    QCOMPARE(camera->canRecordVideo(), expectedCanRecordVideo);
-    QCOMPARE(camera->canTakePhoto(), expectedCanTakePhoto);
-    QCOMPARE(camera->hasImageCapture(), captureImage);
-    QCOMPARE(camera->hasVideoCapture(), captureVideo);
-    QCOMPARE(camera->hasModes(), expectedHasModes);
-    QCOMPARE(camera->hasZoom(), expectedHasZoom);
-    QCOMPARE(camera->hasVideoStream(), expectedHasVideoStream);
-    QCOMPARE(camera->photosInVideoMode(), expectedPhotosInVideoMode);
-    QCOMPARE(camera->videoInPhotoMode(), expectedVideoInPhotoMode);
-    QCOMPARE(camera->hasTracking(), expectedHasTracking);
-
-    // hasFocus is always false since MockLinkCamera doesn't support CAMERA_CAP_FLAGS_HAS_BASIC_FOCUS
-    QCOMPARE(camera->hasFocus(), false);
 }
 
 void VehicleCameraControlTest::_testZoomTriggersCameraSettingsRequest()
@@ -496,10 +409,7 @@ void VehicleCameraControlTest::_testZoomTriggersCameraSettingsRequest()
     mockConfig->setCameraCaptureImage(true);
     mockConfig->setCameraHasBasicZoom(true);
 
-    _connectVehicle(mockConfig);
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_connectVehicle(mockConfig));
 
     MavlinkCameraControlInterface* const camera = _firstCamera();
     QVERIFY2(camera, "Camera 1 (MAV_COMP_ID_CAMERA) not found in camera list");
@@ -537,10 +447,7 @@ void VehicleCameraControlTest::_testExtraStreamsStartAndStop()
     mockConfig->setEnableCamera(true);
     mockConfig->setCameraHasVideoStream(true);
 
-    _connectVehicle(mockConfig);
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_connectVehicle(mockConfig));
 
     MavlinkCameraControlInterface* const camera = _firstCamera();
     QVERIFY2(camera, "Camera 1 (MAV_COMP_ID_CAMERA) not found in camera list");
@@ -655,10 +562,7 @@ void VehicleCameraControlTest::_testThermalStreamStartsOnceNamed()
     mockConfig->setCameraHasVideoStream(true);
     mockConfig->setCameraThermalStream(thermalStream);
 
-    _connectVehicle(mockConfig);
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_connectVehicle(mockConfig));
 
     MavlinkCameraControlInterface* const firstCamera = _firstCamera();
     QVERIFY2(firstCamera, "Camera 1 (MAV_COMP_ID_CAMERA) not found in camera list");
@@ -706,10 +610,7 @@ void VehicleCameraControlTest::_testStreamAnnouncedAnewIsUpdated()
     mockConfig->setEnableCamera(true);
     mockConfig->setCameraHasVideoStream(true);
 
-    _connectVehicle(mockConfig);
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_connectVehicle(mockConfig));
 
     MavlinkCameraControlInterface* const camera = _firstCamera();
     QVERIFY2(camera, "Camera 1 (MAV_COMP_ID_CAMERA) not found in camera list");

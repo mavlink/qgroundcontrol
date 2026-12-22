@@ -16,7 +16,7 @@ private slots:
     void init() override;
     void cleanup() override;
 
-    UT_PARAMETERIZED_TEST(_testCameraCapFlags);
+    void _testCameraCapFlags();
     void _testZoomTriggersCameraSettingsRequest();
     void _testExtraStreamsStartAndStop();
     void _testThermalStreamStartsOnceNamed_data();

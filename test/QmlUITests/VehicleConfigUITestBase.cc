@@ -130,19 +130,13 @@ void VehicleConfigUITestBase::clickThroughAllComponents(Vehicle* vehicle, const 
         QQuickItem* btn = findVisibleItem(_rootItem, buttonName, 2000);
         QVERIFY2(btn, qPrintable(QStringLiteral("%1Sidebar button %2 not visible").arg(prefix, buttonName)));
 
-        clickSidebarButton(buttonName);
-        if (QTest::currentTestFailed()) {
-            return;
-        }
+        QVERIFY_NO_FAILURE(clickSidebarButton(buttonName));
 
         QQuickItem* loader = findVisibleItem(_rootItem, QStringLiteral("vehicleConfig_panelLoader"), 2000);
         QVERIFY2(loader, qPrintable(QStringLiteral("%1vehicleConfig_panelLoader not found after clicking %2").arg(prefix, comp->name())));
         QVERIFY2(loader->property("item").value<QQuickItem*>() != nullptr, qPrintable(QStringLiteral("%1Panel loader has no item after clicking %2").arg(prefix, comp->name())));
 
-        verifyPanelContentVisible(prefix + comp->name());
-        if (QTest::currentTestFailed()) {
-            return;
-        }
+        QVERIFY_NO_FAILURE(verifyPanelContentVisible(prefix + comp->name()));
 
         // Click each section button in the expanded tree and verify the page
         // shows content for that section. A single section gets no sub-items (hasSections).
@@ -166,14 +160,8 @@ void VehicleConfigUITestBase::clickThroughAllComponents(Vehicle* vehicle, const 
             if (!sectionButton->isVisible()) {
                 continue;
             }
-            clickSidebarButton(sectionButtonName);
-            if (QTest::currentTestFailed()) {
-                return;
-            }
-            verifyPanelContentVisible(prefix + comp->name() + QStringLiteral(" / ") + sectionId);
-            if (QTest::currentTestFailed()) {
-                return;
-            }
+            QVERIFY_NO_FAILURE(clickSidebarButton(sectionButtonName));
+            QVERIFY_NO_FAILURE(verifyPanelContentVisible(prefix + comp->name() + QStringLiteral(" / ") + sectionId));
         }
     }
 }
@@ -230,23 +218,14 @@ void VehicleConfigUITestBase::clickThroughAllComponentsAllLocales(Vehicle* vehic
         expectRestartNotice();
         languageFact->setRawValue(QLocale::English);
         QVERIFY2(acceptDialog(5000), "Restart-required dialog never shown after switching language to English");
-        verifyExpectedLogMessage();
-        if (QTest::currentTestFailed()) {
-            return;
-        }
+        QVERIFY_NO_FAILURE(verifyExpectedLogMessage());
     }
 
-    clickThroughAllComponents(vehicle, vehicleName);
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(clickThroughAllComponents(vehicle, vehicleName));
 
     // Language anchor: capture live English text so the switch can be verified
     // to actually retranslate the UI (not just flip the setting)
-    clickSidebarButton(QStringLiteral("vehicleConfig_comp_Sensors"));
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(clickSidebarButton(QStringLiteral("vehicleConfig_comp_Sensors")));
     QPointer<QQuickItem> anchor = findVisibleItem(_rootItem, languageAnchorObjectName(), 3000);
     QVERIFY2(anchor, "Language anchor not found");
     const QString englishAnchorText = anchor->property("text").toString();
@@ -255,20 +234,14 @@ void VehicleConfigUITestBase::clickThroughAllComponentsAllLocales(Vehicle* vehic
     expectRestartNotice();
     languageFact->setRawValue(QLocale::Chinese);
     QVERIFY2(acceptDialog(5000), "Restart-required dialog never shown after switching language to Chinese");
-    verifyExpectedLogMessage();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(verifyExpectedLogMessage());
 
     QVERIFY2(anchor, "Language anchor destroyed during language switch");
     QVERIFY2(QTest::qWaitFor([&] { return anchor && (anchor->property("text").toString() != englishAnchorText); }, 3000),
              qPrintable(QStringLiteral("UI text did not change after switching to Chinese (still '%1')").arg(englishAnchorText)));
 
     const QString zhPrefix = vehicleName.isEmpty() ? QStringLiteral("zh_CN") : vehicleName + QStringLiteral(" zh_CN");
-    clickThroughAllComponents(vehicle, zhPrefix);
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(clickThroughAllComponents(vehicle, zhPrefix));
 
     // No restore needed when the saved language was already Chinese (no change, no dialog)
     if (languageFact->rawValue() != savedLanguage) {
@@ -311,15 +284,10 @@ void VehicleConfigUITestBase::waitForParamRefreshQuiet(Vehicle* vehicle)
 
 void VehicleConfigUITestBase::navigateToAPMSensorsPage()
 {
-    navigateToConfigureView();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(navigateToConfigureView());
 
     QQuickItem* sensorsBtn = clickSidebarButton(QStringLiteral("vehicleConfig_comp_Sensors"));
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE();
 
     // The Sensors component has no sub-sections on APM; clicking the button opens the page.
     // The Accelerometer indicator button must appear.

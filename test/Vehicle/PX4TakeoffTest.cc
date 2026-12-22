@@ -55,10 +55,7 @@ void PX4TakeoffTest::_takeoffAfterRejectedTakeoff()
     QFETCH(bool, guidedTakeoff);
     QFETCH(int, expectedArmCommands);
 
-    _prepareTakeoff();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_prepareTakeoff());
 
     mockLink()->setTakeoffFailureMode(MockLink::FailTakeoffRejected);
     expectAppMessage(QRegularExpression(QStringLiteral("NAV_TAKEOFF.*temporarily rejected")));
@@ -82,10 +79,7 @@ void PX4TakeoffTest::_takeoffAfterRejectedTakeoff()
 
 void PX4TakeoffTest::_repeatedTakeoffWhilePendingArmsOnce()
 {
-    _prepareTakeoff();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_prepareTakeoff());
 
     vehicle()->guidedModeTakeoff(kTakeoffAltitudeRel);
     // The second request fails as a duplicate. The first one is still waiting for its ack.
@@ -99,10 +93,7 @@ void PX4TakeoffTest::_repeatedTakeoffWhilePendingArmsOnce()
 
 void PX4TakeoffTest::_guidedTakeoffWhileOtherTakeoffPendingDoesNotArm()
 {
-    _prepareTakeoff();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_prepareTakeoff());
 
     // Stands in for a NAV_TAKEOFF from another code path, such as a MAVLink action
     vehicle()->sendMavCommand(vehicle()->defaultComponentId(), MAV_CMD_NAV_TAKEOFF, false /* showError */, NAN, NAN, 0, NAN, NAN, NAN, static_cast<float>(kTakeoffAltitudeRel));
@@ -117,10 +108,7 @@ void PX4TakeoffTest::_guidedTakeoffWhileOtherTakeoffPendingDoesNotArm()
 
 void PX4TakeoffTest::_takeoffNoResponseDoesNotArm()
 {
-    _prepareTakeoff();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_prepareTakeoff());
 
     const TestFixtures::MavCommandAckTimeoutFixture shortAckTimeout;
     mockLink()->setTakeoffFailureMode(MockLink::FailTakeoffNoResponse);

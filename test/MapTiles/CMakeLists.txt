@@ -3,31 +3,15 @@
 # Tests for tile cache database operations
 # ============================================================================
 
-target_sources(
-    QGCUnitTests
-    PRIVATE
-        MapProviderTest.cc
-        MapProviderTest.h
-        QGCMapEngineManagerTest.cc
-        QGCMapEngineManagerTest.h
-        QGCCachedTileSetTest.cc
-        QGCCachedTileSetTest.h
-        QGCCacheWorkerTest.cc
-        QGCCacheWorkerTest.h
-        QGCTileCacheDatabaseTest.cc
-        QGCTileCacheDatabaseTest.h
-        QGCTileSetTest.cc
-        QGCTileSetTest.h
-        UrlFactoryTest.cc
-        UrlFactoryTest.h
-)
-
 target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
-add_qgc_test(MapProviderTest LABELS Unit)
-add_qgc_test(QGCCacheWorkerTest LABELS Unit)
-add_qgc_test(QGCCachedTileSetTest LABELS Unit)
-add_qgc_test(QGCMapEngineManagerTest LABELS Unit RESOURCE_LOCK TempFiles)
-add_qgc_test(QGCTileCacheDatabaseTest LABELS Unit)
-add_qgc_test(QGCTileSetTest LABELS Unit)
-add_qgc_test(UrlFactoryTest LABELS Unit)
+add_qgc_test_suites(
+    MapProviderTest
+    QGCCacheWorkerTest
+    QGCCachedTileSetTest
+    QGCMapEngineManagerTest
+    QGCTileCacheDatabaseTest
+    QGCTileSetTest
+    UrlFactoryTest
+    LABELS Unit
+)

@@ -62,6 +62,22 @@ def completed(
     return subprocess.CompletedProcess(args=[], returncode=returncode, stdout=stdout, stderr=stderr)
 
 
+def process_alive(pid: int) -> bool:
+    """Whether *pid* still runs; a zombie awaiting its reaper does not. POSIX only."""
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    if not Path("/proc").is_dir():
+        return True
+    try:
+        stat = Path(f"/proc/{pid}/stat").read_text()
+    # A process reaped between the open and the read raises ESRCH instead.
+    except (FileNotFoundError, ProcessLookupError):
+        return False
+    return stat.rsplit(")", 1)[1].split()[0] != "Z"
+
+
 def git(repo: Path, *args: str) -> str:
     """Run git in *repo*, isolated from user config and any enclosing repository; return stdout."""
     env = {key: value for key, value in os.environ.items() if key not in GIT_REPO_VARS}

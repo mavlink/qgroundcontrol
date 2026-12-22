@@ -58,9 +58,6 @@ protected:
     /// Clears the current mission
     void clearMission();
 
-    /// Clears all plan data (mission, geofence, rally points)
-    void clearAllPlanData();
-
     /// Sets whether to use fly view mode (default: false = plan view)
     void setFlyView(bool flyView) { _flyView = flyView; }
 
@@ -110,12 +107,6 @@ protected slots:
     void cleanup() override;
 
 protected:
-    /// Sets the offline firmware type
-    void setOfflineFirmwareType(MAV_AUTOPILOT firmwareType) { _offlineFirmwareType = firmwareType; }
-
-    /// Sets the offline vehicle type
-    void setOfflineVehicleType(MAV_TYPE vehicleType) { _offlineVehicleType = vehicleType; }
-
     /// Clears the current mission
     void clearMission();
 
@@ -132,6 +123,4 @@ protected:
 
 private:
     PlanMasterController* _planController = nullptr;
-    MAV_AUTOPILOT _offlineFirmwareType = MAV_AUTOPILOT_PX4;
-    MAV_TYPE _offlineVehicleType = MAV_TYPE_QUADROTOR;
 };

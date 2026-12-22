@@ -2,7 +2,6 @@
 
 #include <QGCLoggingCategory.h>
 #include <QtCore/QDateTime>
-#include <QtCore/QTimer>
 
 #include "MAVLinkLib.h"
 
@@ -65,8 +64,9 @@ bool StatusText::severityIsWarning() const
     }
 }
 
-StatusTextHandler::StatusTextHandler(QObject* parent)
+StatusTextHandler::StatusTextHandler(QObject* parent, RuntimeScheduler* scheduler)
     : QObject(parent)
+    , m_scheduler(RuntimeScheduler::orDefault(scheduler, this))
 {
     // qCDebug(StatusTextHandlerLog) << Q_FUNC_INFO << this;
 }
@@ -323,13 +323,8 @@ void StatusTextHandler::_handleStatusText(const mavlink_message_t& message)
         chunks[statustext.chunk_seq] = chunkBytes;
 
         if (!includesNullTerminator) {
-            if (!chunkedInfo.timer) {
-                chunkedInfo.timer = new QTimer(this);
-                chunkedInfo.timer->setSingleShot(true);
-                chunkedInfo.timer->setInterval(kChunkedStatusTextTimeoutMs);
-                (void) connect(chunkedInfo.timer, &QTimer::timeout, this, [this, compId]() { _chunkedStatusTextIncomplete(compId); });
-            }
-            chunkedInfo.timer->start();
+            m_scheduler->cancel(chunkedInfo.timeoutTask);
+            chunkedInfo.timeoutTask = m_scheduler->schedule(this, kChunkedStatusTextTimeout, [this, compId]() { _chunkedStatusTextIncomplete(compId); });
         }
     }
 
@@ -368,10 +363,7 @@ void StatusTextHandler::_chunkedStatusTextCompleted(MAV_COMPONENT compId)
     }
     (void) messageText.append(QString::fromUtf8(pendingBytes));
 
-    if (chunkedInfo.timer) {
-        chunkedInfo.timer->stop();
-        chunkedInfo.timer->deleteLater();
-    }
+    m_scheduler->cancel(chunkedInfo.timeoutTask);
     (void) m_chunkedStatusTextInfoMap.remove(compId);
 
     emit textMessageReceived(compId, severity, messageText, "");

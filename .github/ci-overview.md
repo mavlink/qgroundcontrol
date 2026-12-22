@@ -1,6 +1,6 @@
 # CI Overview
 
-What CI runs on a pull request, the rules it relies on, and how to do the common jobs. Commands:
+What CI runs on a pull request, the rules it relies on, and how to do common jobs. Commands:
 [AGENTS.md](../AGENTS.md), [tools/README.md](../tools/README.md). Design notes:
 [caching](ci-notes/caching.md), [runners](ci-notes/runners.md),
 [reporting](ci-notes/reporting.md), [platforms and workflows](ci-notes/platforms.md),
@@ -9,10 +9,10 @@ What CI runs on a pull request, the rules it relies on, and how to do the common
 
 ## What Runs on a Pull Request
 
-Linux, Windows, MacOS, Android, and iOS start on every pull request and merge group. Their first
-job (`changes`, `_detect-changes.yml`) decides from the changed files whether the build jobs run
-(`tools/ci/planning/detect_changes.py`); Docker plans its legs the same way. Pushes (unless only
-`docs/` changed), release tags, merge groups, and manual runs build everything.
+Linux, Windows, MacOS, Android, and iOS start on every pull request and merge group. Change
+detection (`tools/ci/planning/detect_changes.py`) decides from the changed files whether they
+build; Docker plans its legs the same way. Pushes (unless only `docs/` changed), release tags,
+merge groups, and manual runs build everything.
 
 | A pull request that changes | Builds |
 | --- | --- |
@@ -23,13 +23,11 @@ job (`changes`, `_detect-changes.yml`) decides from the changed files whether th
 | `android/`, `custom-example/`, `deploy/<platform>/`, `.github/workflows/<platform>.yml` | That platform (`custom-example/`: Linux), and Docker's leg for `android/` and `deploy/linux/` |
 | Markdown, `docs/`, anything else | Nothing |
 
-A failed check blocks a merge only once a ruleset requires it, an admin setting that no file
-here records; upstream required none in November 2026. What the repository provides: each
-platform workflow ends in an `if: always()` gate job named after it (`Linux`, `Windows`, `MacOS`,
-`Android`, `iOS`) that fails when change detection or any leg fails or is cancelled, and passes
-when the builds are skipped. A ruleset should name these, not build jobs (a skipped matrix job
-reports its unexpanded name), and cannot require a path-filtered workflow, which reports nothing
-on a pull request that does not trigger it.
+A failed check blocks a merge only if a ruleset requires it. That is an admin setting no file here
+records; upstream required none in November 2026. A ruleset should require the gate jobs (`Linux`,
+`Windows`, `MacOS`, `Android`, `iOS`), which fail when change detection or any leg fails or is
+cancelled and pass when the builds are skipped. Do not require build jobs (a skipped matrix job
+reports its unexpanded name) or path-filtered workflows (they report nothing when not triggered).
 
 | Workflow | Runs on a pull request | Reproduce locally |
 | --- | --- | --- |
@@ -52,9 +50,9 @@ on a pull request that does not trigger it.
 
 ## Workflows
 
-PR = `pull_request`, MG = merge group, push = `master` and `Stable*` unless noted, tag = release
-tag `vX.Y.Z`, manual = `workflow_dispatch`, all = those five; "(paths)" marks a path filter.
-Packages = files that `publish.yml` publishes.
+PR = `pull_request`, MG = merge group, push = `master` and `Stable*` unless noted, tag = `vX.Y.Z`,
+manual = `workflow_dispatch`, all = those five; "(paths)" = path filter. Packages = files that
+`publish.yml` publishes.
 
 | Workflow | Triggers | Purpose | Publishes |
 | --- | --- | --- | --- |
@@ -120,98 +118,86 @@ Rules CI relies on, each with the test that fails when it breaks. Tests are in
 | The locked local CMake has the major version CI pins | `test_cmake_version_alignment.py::test_the_locked_cmake_has_the_major_version_ci_pins` |
 | `just test-python` and CI install the same dependency groups | `test_ci_scripts_workflow.py::test_just_test_python_installs_the_dependency_groups_ci_does` |
 | Every file the CI Scripts jobs check out also triggers the workflow | `test_ci_scripts_workflow.py::test_every_file_the_test_jobs_check_out_triggers_the_workflow` |
-| Android's USB serial C++ and Java agree on the JNI methods and fields they bind, their result codes, resource error reasons, flow control codes and control line codes, the prefix of a stable port name, and the read size C++ accepts; C++ sends the USB serial library's numbers for data bits, stop bits and parity, which a Java test checks in the library | `test_android_serial_jni_contract.py` |
+| Android's USB serial C++ and Java agree on the JNI bindings, codes, and constants they share | `test_android_serial_jni_contract.py` |
 | The CI Scripts Linux job checks out the C++ and Java sources that test reads | `test_ci_scripts_workflow.py::test_linux_tests_check_out_and_follow_the_android_serial_jni_sources` |
 | Every Codecov upload, in workflows and in run-unit-tests, uses OIDC, disables the default file search, passes no token, and names its files | `test_run_unit_tests_action.py::test_codecov_uploads_use_oidc_and_only_the_named_reports` |
 | No build workflow, and no action a build uses, holds AWS credentials | `test_workflow_security_policy.py::test_only_publishing_and_infrastructure_workflows_hold_aws_credentials` |
 | `publish.yml` follows and requires exactly the workflows that mark a package | `test_published_builds.py::test_publish_follows_and_requires_exactly_the_workflows_that_mark_packages` |
 
-The other contract files hold one subject each: planners against their workflows
-(`test_analysis_workflow.py`, `test_build_setup_action.py`, `test_cache_contracts.py`), script
-steps (`test_script_steps.py`), presets (`test_cmake_presets.py`), runner pools
-(`test_runs_on_config.py`), reporting (`test_build_results_workflow.py`,
-`test_pages_workflow.py`), publishing (`test_publish_workflow.py`), packaging
-(`test_native_packaging_contract.py`, `test_ios_packaging_contract.py`), and deploy scripts run
-without containers or VMs (`test_deploy_scripts.py`, `test_vm_build_vagrant.py`).
-
 ## How-Tos
 
 ### A check failed
 
-1. Read the PR's **Build Results** comment: a verdict, a table of every workflow, and a
-   Failures section linking each failed step's log and quoting each failed test
-   ([reporting.md](ci-notes/reporting.md#build-results)).
-2. Open the failed job's summary. It reads top-down (Setup, Configure, Build, tests, package, boot
-   test); the failing section quotes the first errors, which are also annotations.
-3. `⚠️ N passed on retry` is not a failure: CI reran a failed test once and it passed. The test
-   still has a bug ([test/README.md](../test/README.md#ci-retries-and-the-flaky-label)).
-4. **pre-commit**: the output and the job summary end with the command to repeat the run and the
-   recipe to apply fixes, `just format-fix` (clang-format) or `just format-fix-python` (Ruff).
-   Add `--hook <id>` to the command in the table above to run one hook.
-5. **CI Scripts**: `just test-python`. A failing run prints `--randomly-seed=N`; replay its order
-   with `just test-python -n 0 --randomly-seed=N`.
+1. Read the PR's **Build Results** comment: verdict, every workflow, and a Failures section with
+   log links and failed tests ([reporting.md](ci-notes/reporting.md#build-results)).
+2. Open the failed job's summary. The failing section quotes the first errors.
+3. `⚠️ N passed on retry` is not a failure, but the test still has a bug
+   ([test/README.md](../test/README.md#ci-retries-and-the-flaky-label)).
+4. **pre-commit**: the output ends with the command to repeat the run. Apply fixes with
+   `just format-fix` (clang-format) or `just format-fix-python` (Ruff). Add `--hook <id>` to the
+   command in the table above to run one hook.
+5. **CI Scripts**: `just test-python`. Replay a failing order with the printed seed:
+   `just test-python -n 0 --randomly-seed=N`.
 6. **Unit or integration test**: `just configure && just build`, then
    `ctest --test-dir build -R <name> --output-on-failure`; `just test` runs CI's selection.
 7. **Sanitizers** (needs `QT_ROOT_DIR`): `cmake --workflow --preset Linux-sanitizers`, then
    `ctest --preset Linux-sanitizers -R <name>`. **Coverage**: `just coverage`.
 8. A redefinition error in an untouched file is a unity-build collision
-   ([platforms.md](ci-notes/platforms.md#compiler-settings)). To inspect a failed runner, dispatch
-   the workflow with `debug_runner` ([runners.md](ci-notes/runners.md#build-timelines-and-runner-debugging)).
-9. **Publish Builds** fails apart from the builds. Its summary says why; re-run its failed
-   jobs ([platforms.md](ci-notes/platforms.md#publish-builds)). For a failed S3 job, see
-   [AWS setup](ci-notes/platforms.md#aws-setup).
+   ([platforms.md](ci-notes/platforms.md#compiler-settings)).
+9. To inspect a failed runner, dispatch the workflow with `debug_runner`
+   ([runners.md](ci-notes/runners.md#build-timelines-and-runner-debugging)).
+10. **Publish Builds** fails apart from the builds. Its summary says why; re-run its failed jobs
+    ([platforms.md](ci-notes/platforms.md#publish-builds)). For a failed S3 job, see
+    [AWS setup](ci-notes/platforms.md#aws-setup).
 
 ### Add or change a workflow
 
-1. **Gate job**: in a platform workflow, add a new job to the gate's `needs`, and to its
-   `allowed-skips` when the job has an `if`.
-2. **Concurrency**: `cancel-in-progress: ${{ github.event_name == 'pull_request' }}`, with the
-   group `${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref ||
-   github.run_id }}`, so a push gets its own group and is neither cancelled nor replaced.
-   Workflows whose pushes feed or overwrite per-ref publish targets (`linux`, `windows`, `macos`,
-   `android`, `docker`, `devcontainer`, `docs`) group by `github.ref` instead: a ref's runs take
-   turns and are never cancelled, but a waiting run gives way to a newer one. All but `docs` give
-   a run started by hand its own group (`github.run_id`). `ios.yml` groups a tag's push runs by
-   ref, every other run by run.
+1. **Gate job**: add a new platform job to the gate's `needs`, and to its `allowed-skips` if the
+   job has an `if`.
+2. **Concurrency**: `cancel-in-progress: ${{ github.event_name == 'pull_request' }}` with group
+   `${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref ||
+   github.run_id }}`, so a push is neither cancelled nor replaced. Exceptions: workflows whose
+   pushes write per-ref publish targets (`linux`, `windows`, `macos`, `android`, `docker`,
+   `devcontainer`, `docs`) group by `github.ref`, so runs take turns (a waiting run gives way to a
+   newer one). All but `docs` give manual runs their own group (`github.run_id`). `ios.yml` groups
+   only a tag's push runs by ref.
 3. **Every job**: `timeout-minutes`; harden-runner first (`if: runner.environment ==
    'github-hosted'` where the job can run on RunsOn); least-privilege `permissions`;
-   `persist-credentials: false` on checkouts. Pin a third-party action to its release's commit
-   SHA with the version in a comment; GitHub's own take a version tag
-   ([how](ci-notes/dependencies.md#github-actions)).
+   `persist-credentials: false` on checkouts. Pin actions per the
+   [reference policy](actions/README.md#external-action-reference-policy).
 4. **Sparse checkouts** list directories, not scripts: `tools/_bootstrap.py`, `tools/ci`,
    `tools/common`, `tools/qgc_tools`, plus `.github/actions`, `tools/setup`, and the Python
    environment files when the job uses `setup-python`, with `sparse-checkout-cone-mode: false`
    ([details](../tools/ci/README.md#shared-code-and-bootstrapping)).
-5. **Triggers**: give `pull_request` and `push` the same `paths`; add a workflow with a
-   `pull_request` trigger to `build-results.yml`'s `workflow_run` list (or to `REFRESHED_BY` in
+5. **Triggers**: give `pull_request` and `push` the same `paths`. Add a new `pull_request`
+   workflow to `build-results.yml`'s `workflow_run` list (or to `REFRESHED_BY` in
    `test_platform_workflow_names.py`, with the evidence
-   [reporting.md](ci-notes/reporting.md#build-results) asks for); add a new build input to the
+   [reporting.md](ci-notes/reporting.md#build-results) asks for). Add new build inputs to the
    patterns in `detect_changes.py`.
 6. **Scripts**: put logic in `tools/ci/<package>/<script>.py` with
-   `tools/tests/ci/test_<script>.py`. Regenerate the script index, which lists each script's
-   callers, when a script is added, moved, or redescribed, or a workflow or action starts or
-   stops calling one: `uv run --frozen --project tools python tools/ci_script_index.py`.
+   `tools/tests/ci/test_<script>.py`. When a script is added, moved, redescribed, or gains or loses
+   a caller, regenerate the index:
+   `uv run --frozen --project tools python tools/ci_script_index.py`.
 7. **Contract tests** (`tools/tests/ci/contracts/`) must state a cross-file invariant, sweep every
    workflow or action, or run code, and match actions by name, never by version
    ([policy](../tools/ci/README.md#tests)). Add a new invariant to the table above.
-8. **Published packages**: [add, rename, or
-   remove](ci-notes/platforms.md#changing-the-published-packages).
+8. **Published packages**: see
+   [add, rename, or remove](ci-notes/platforms.md#changing-the-published-packages).
 9. Validate: `uv run --frozen --project tools --group dev prek run --files <changed files>`
    (actionlint, zizmor, yamllint) and `just test-python`. Declare a new `vars.*` name in
-   `.github/actionlint.yml`, or actionlint reports it.
+   `.github/actionlint.yml`.
 
 ### Add a C++ dependency
 
-1. Declare it where it is used, with the fields in an order Renovate's CPM manager matches:
+1. Declare it where it is used, with fields in the order Renovate's CPM manager matches:
    `CPMAddPackage(NAME foo GITHUB_REPOSITORY owner/foo VERSION 1.2.3 GIT_TAG v1.2.3 ...)`.
 2. If its tags are not `vX.Y.Z`, add a `packageRules` entry with `extractVersion` to
    `.github/renovate.json`. A commit pin cannot be tracked: add it to `UNTRACKED` in
    `test_renovate_cpm_pins.py` with the reason.
-3. Leave the cache keys alone: `tools/ci/cache/cpm_helper.py` fingerprints every CMake file that
-   declares a dependency, so the key changes by itself and builds fetch the sources until a
-   Release job saves the new snapshot ([caching.md](ci-notes/caching.md#cpm-and-gstreamer-sdk-caches)).
-4. Validate with `just configure && just build`, then `just test-python`. Renovate opens each
-   later update as its own PR, after approval on the Dependency Dashboard.
+3. Leave the cache keys alone; they fingerprint every CMake file that declares a dependency
+   ([caching.md](ci-notes/caching.md#cpm-and-gstreamer-sdk-caches)).
+4. Validate with `just configure && just build`, then `just test-python`. Later updates arrive as
+   separate Renovate PRs after approval on the Dependency Dashboard.
 
 ### Add a Python dependency
 
@@ -221,30 +207,32 @@ without containers or VMs (`test_deploy_scripts.py`, `test_vm_build_vagrant.py`)
    ([dependencies.md](ci-notes/dependencies.md#python-groups-in-ci)). A script that runs before
    `setup-python` cannot import third-party packages.
 4. Sync and validate: `uv run --frozen --project tools python tools/setup/install_python.py dev`,
-   `just test-python`, and prek on both files (Ruff, Pyright, and import-linter recheck the tree).
+   `just test-python`, and prek on both files (Ruff, Pyright, import-linter).
 
 ### Bump a pinned tool
 
 1. Change the version in `.github/build-config.json` ([schema](build-config.schema.json)).
 2. Replace its SHA-256 digests by hand, one per listed OS and architecture; nothing computes them.
-3. Run `just validate-configs` and `just test-python`; the latter fails a CMake pin above the
+3. Run `just validate-configs` and `just test-python`. The CMake pin cannot exceed the
    `lukka/get-cmake` version ([dependencies.md](ci-notes/dependencies.md#cmake-ninja-and-qt-in-ci)).
-4. Of the pins Renovate tracks, those with digests wait for approval on the Dependency
-   Dashboard, and their PR changes only the version: push the digests to it. Untracked pins are
-   bumped by hand, and a new pin needs a schema entry
-   ([dependencies.md](ci-notes/dependencies.md#renovate)).
-5. An action is bumped at its `uses:` lines, the commit SHA and the version comment together;
-   Renovate does it weekly ([dependencies.md](ci-notes/dependencies.md#github-actions)).
+4. Renovate's PR for a pin with digests waits for approval on the Dependency Dashboard and changes
+   only the version: push the digests to it. Bump untracked pins by hand; a new pin needs a schema
+   entry ([dependencies.md](ci-notes/dependencies.md#renovate)).
+5. For actions, change the commit SHA and version comment together
+   ([how](ci-notes/dependencies.md#github-actions)).
 
 ### Cut a release
 
-Follow the [Release Checklist](../docs/en/qgc-dev-guide/release_branching_process.md). A
-`vX.Y.Z` tag on a `Stable*` branch publishes to Docker Hub, the Play Store (20% production
-rollout), TestFlight, and `ghcr.io/mavlink/qgc-dev:vX.Y.Z`; the store steps run for the tag's
-push only and are skipped without failing when their secrets or variables are unset. Once
-Linux, Windows, MacOS, and Android pass, Publish Builds uploads their packages to S3
-`builds/vX.Y.Z/`, to `latest/` unless it holds a newer release and only once `latest/` has its
-record (Release Checklist, pre-flight), and to the draft release. Re-pushing a tag queues a
-second release run instead of cancelling the first
-([platforms.md](ci-notes/platforms.md#release-tags)). Release builds compile without the compiler
-and moc caches, so each takes a cold build's time ([caching.md](ci-notes/caching.md#release-tags)).
+Follow the [Release Checklist](../docs/en/qgc-dev-guide/release_branching_process.md). A `vX.Y.Z`
+tag on a `Stable*` branch publishes to Docker Hub, the Play Store (20% production rollout),
+TestFlight, and `ghcr.io/mavlink/qgc-dev:vX.Y.Z`.
+
+- Store steps run only for the tag's push, and are skipped without failing when their secrets or
+  variables are unset.
+- Once Linux, Windows, MacOS, and Android pass, Publish Builds uploads to S3 `builds/vX.Y.Z/`, to
+  the draft release, and to `latest/` (unless it holds a newer release, and only once `latest/` has
+  its record; see the checklist's pre-flight).
+- Re-pushing a tag queues a second run instead of cancelling the first
+  ([platforms.md](ci-notes/platforms.md#release-tags)).
+- Release builds use no compiler or moc cache, so they take cold-build time
+  ([caching.md](ci-notes/caching.md#release-tags)).

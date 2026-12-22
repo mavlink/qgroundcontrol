@@ -50,51 +50,30 @@ bool AppCloseWarningUITest::_forcePlanViewMissionDirty()
 
 void AppCloseWarningUITest::_testCloseWarningMatrix_data()
 {
-    // Each row sets up some combination of the three close-warning conditions and
-    // chooses where to reject. The three dialogs always appear in the fixed order
-    // Unsaved Mission -> Pending Parameter Updates -> Active Vehicle Connections.
+    // Each row sets up some combination of the three close-warning conditions. The
+    // dialogs always appear in the fixed order Unsaved Mission -> Pending Parameter
+    // Updates -> Active Vehicle Connections. Pressing No in any of them cancels the
+    // close and changes nothing, so a row rejects each dialog in turn before it
+    // accepts them all, which must close the app.
     //
     //   mission       (M): force the Plan view mission dirty-for-save.
     //   pendingWrites (P): force a vehicle parameter pending-write (requires a
     //                      connection, since pending writes belong to a vehicle).
     //   connection    (C): keep a MockLink connected.
-    //   rejectAtStep     : 1-based index into the *shown* dialog list at which to
-    //                      press No (cancel close). 0 means accept every dialog,
-    //                      which must close the app.
     //
     // Rows with P set but C clear are impossible (pending writes cannot outlive
     // their vehicle) and are therefore omitted.
     QTest::addColumn<bool>("mission");
     QTest::addColumn<bool>("pendingWrites");
     QTest::addColumn<bool>("connection");
-    QTest::addColumn<int>("rejectAtStep");
 
     // No conditions: closing must proceed immediately with no warning dialog.
-    QTest::newRow("none-acceptAll") << false << false << false << 0;
-
-    // Connection only.
-    QTest::newRow("C-acceptAll") << false << false << true << 0;
-    QTest::newRow("C-rejectConnection") << false << false << true << 1;
-
-    // Pending writes + connection.
-    QTest::newRow("PC-acceptAll") << false << true << true << 0;
-    QTest::newRow("PC-rejectPending") << false << true << true << 1;
-    QTest::newRow("PC-rejectConnection") << false << true << true << 2;
-
-    // Mission only (offline, no connection).
-    QTest::newRow("M-acceptAll") << true << false << false << 0;
-    QTest::newRow("M-rejectMission") << true << false << false << 1;
-
-    // Mission + connection.
-    QTest::newRow("MC-acceptAll") << true << false << true << 0;
-    QTest::newRow("MC-rejectMission") << true << false << true << 1;
-    QTest::newRow("MC-rejectConnection") << true << false << true << 2;
-
-    // Mission + pending writes + connection (all three dialogs).
-    QTest::newRow("MPC-acceptAll") << true << true << true << 0;
-    QTest::newRow("MPC-rejectMission") << true << true << true << 1;
-    QTest::newRow("MPC-rejectPending") << true << true << true << 2;
-    QTest::newRow("MPC-rejectConnection") << true << true << true << 3;
+    QTest::newRow("none") << false << false << false;
+    QTest::newRow("C") << false << false << true;
+    QTest::newRow("PC") << false << true << true;
+    QTest::newRow("M") << true << false << false;
+    QTest::newRow("MC") << true << false << true;
+    QTest::newRow("MPC") << true << true << true;
 }
 
 void AppCloseWarningUITest::_testCloseWarningMatrix()
@@ -102,7 +81,6 @@ void AppCloseWarningUITest::_testCloseWarningMatrix()
     QFETCH(bool, mission);
     QFETCH(bool, pendingWrites);
     QFETCH(bool, connection);
-    QFETCH(int, rejectAtStep);
 
     // Pending writes belong to a vehicle, so they can only exist alongside a
     // connection. The data set never produces this combination.
@@ -111,19 +89,16 @@ void AppCloseWarningUITest::_testCloseWarningMatrix()
     // Incidental one-time startup message when the map cache DB is upgraded.
     ignoreLogMessage("API.QGCApplication.AppMessage", QtDebugMsg, QRegularExpression(QStringLiteral("Offline Map Cache database has been upgraded")));
 
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
 
     QPointer<MockLink> mockLink;
     Vehicle* vehicle = nullptr;
     bool appClosed = false;
 
-    // Teardown: on reject paths the window is still open and any MockLink is still
-    // connected, so disconnect before tearing down (matching runWithMockLink). On
-    // accept-all paths finishCloseProcess() has already shut the links down and
-    // closed the window, so only the engine needs destroying.
+    // Teardown: if the test fails before the app closes, the window is still open and any
+    // MockLink still connected, so disconnect before tearing down (matching runWithMockLink).
+    // Otherwise finishCloseProcess() has already shut the links down and closed the window,
+    // so only the engine needs destroying.
     const auto guard = qScopeGuard([&] {
         if (!appClosed) {
             disconnectMockLink(mockLink);
@@ -150,8 +125,6 @@ void AppCloseWarningUITest::_testCloseWarningMatrix()
         vehicle->parameterManager()->setPendingWritesForTest(true);
     }
 
-    QVERIFY2(clickToolSelectDropdownButton(QStringLiteral("toolbar_viewClose")), "Failed to click Close button in tool select dropdown");
-
     // The dialogs that should appear, in their fixed presentation order.
     QStringList expectedDialogs;
     if (mission) {
@@ -164,25 +137,31 @@ void AppCloseWarningUITest::_testCloseWarningMatrix()
         expectedDialogs << QStringLiteral("Active Vehicle Connections");
     }
 
-    for (int step = 0; step < expectedDialogs.size(); ++step) {
-        const QString& title = expectedDialogs.at(step);
-        QVERIFY2(waitForDialog(title), qPrintable(QStringLiteral("Expected close-warning dialog not shown: %1").arg(title)));
-
-        const bool rejectHere = (rejectAtStep != 0) && (step == rejectAtStep - 1);
-        if (rejectHere) {
-            QVERIFY2(rejectDialog(), qPrintable(QStringLiteral("Failed to reject dialog: %1").arg(title)));
-
-            // Rejecting cancels the close: the window must stay open and no later
-            // dialog in the sequence may appear.
-            QVERIFY2(_window && _window->isVisible(), qPrintable(QStringLiteral("Window closed after rejecting dialog: %1").arg(title)));
-            if (step + 1 < expectedDialogs.size()) {
-                QVERIFY2(!dialogVisible(expectedDialogs.at(step + 1)), qPrintable(QStringLiteral("Later dialog shown after a reject: %1").arg(expectedDialogs.at(step + 1))));
-            }
-            return;
+    // Closes the app and accepts the first acceptCount dialogs
+    const auto closeAndAccept = [&](qsizetype acceptCount) {
+        QVERIFY2(clickToolSelectDropdownButton(QStringLiteral("toolbar_viewClose")), "Failed to click Close button in tool select dropdown");
+        for (qsizetype step = 0; step < acceptCount; ++step) {
+            const QString& title = expectedDialogs.at(step);
+            QVERIFY2(waitForDialog(title), qPrintable(QStringLiteral("Expected close-warning dialog not shown: %1").arg(title)));
+            QVERIFY2(acceptDialog(), qPrintable(QStringLiteral("Failed to accept dialog: %1").arg(title)));
         }
+    };
 
-        QVERIFY2(acceptDialog(), qPrintable(QStringLiteral("Failed to accept dialog: %1").arg(title)));
+    for (qsizetype rejected = 0; rejected < expectedDialogs.size(); ++rejected) {
+        QVERIFY_NO_FAILURE(closeAndAccept(rejected));
+        const QString& title = expectedDialogs.at(rejected);
+        QVERIFY2(waitForDialog(title), qPrintable(QStringLiteral("Expected close-warning dialog not shown: %1").arg(title)));
+        QVERIFY2(rejectDialog(), qPrintable(QStringLiteral("Failed to reject dialog: %1").arg(title)));
+
+        // Rejecting cancels the close: the window must stay open and no later
+        // dialog in the sequence may appear.
+        QVERIFY2(_window && _window->isVisible(), qPrintable(QStringLiteral("Window closed after rejecting dialog: %1").arg(title)));
+        if (rejected + 1 < expectedDialogs.size()) {
+            QVERIFY2(!dialogVisible(expectedDialogs.at(rejected + 1)), qPrintable(QStringLiteral("Later dialog shown after a reject: %1").arg(expectedDialogs.at(rejected + 1))));
+        }
     }
+
+    QVERIFY_NO_FAILURE(closeAndAccept(expectedDialogs.size()));
 
     // Every shown dialog (if any) was accepted, so the app must finish closing.
     QVERIFY2(QTest::qWaitFor([this] { return _window && !_window->isVisible(); }, 3000), "App did not close after accepting all close-warning dialogs");
@@ -324,10 +303,7 @@ void AppCloseWarningUITest::_testCloseNeedsConfirmation()
     // Incidental one-time startup message when the map cache DB is upgraded.
     ignoreLogMessage("API.QGCApplication.AppMessage", QtDebugMsg, QRegularExpression(QStringLiteral("Offline Map Cache database has been upgraded")));
 
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
 
     QPointer<MockLink> mockLink;
     const auto guard = qScopeGuard([&] {

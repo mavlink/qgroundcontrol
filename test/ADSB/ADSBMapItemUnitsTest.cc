@@ -2,11 +2,11 @@
 
 #include <memory>
 
-#include <QtCore/QScopeGuard>
 #include <QtPositioning/QGeoCoordinate>
 #include <QtQml/QQmlComponent>
 #include <QtQml/QQmlEngine>
 
+#include "RAIIFixtures.h"
 #include "SettingsManager.h"
 #include "UnitsSettings.h"
 
@@ -30,9 +30,8 @@ QString labelText(QObject* item)
 void ADSBMapItemUnitsTest::_altitudeLabelFollowsUnitsChange()
 {
     Fact* const verticalUnitsFact = SettingsManager::instance()->unitsSettings()->verticalDistanceUnits();
-    const QVariant savedUnits = verticalUnitsFact->rawValue();
-    const auto restoreUnits = qScopeGuard([verticalUnitsFact, savedUnits] { verticalUnitsFact->setRawValue(savedUnits); });
-    verticalUnitsFact->setRawValue(UnitsSettings::VerticalDistanceUnitsMeters);
+    TestFixtures::SettingsFixture saved;
+    saved.setFactValue(verticalUnitsFact, UnitsSettings::VerticalDistanceUnitsMeters);
 
     QQmlEngine engine;
     engine.addImportPath(QStringLiteral("qrc:/qml"));

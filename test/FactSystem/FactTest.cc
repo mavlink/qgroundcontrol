@@ -2,11 +2,11 @@
 
 #include <cstdlib>
 
-#include <QtCore/QScopeGuard>
 #include <QtTest/QSignalSpy>
 
 #include "Fact.h"
 #include "FactMetaData.h"
+#include "RAIIFixtures.h"
 #include "SettingsManager.h"
 #include "UnitsSettings.h"
 
@@ -136,9 +136,8 @@ void FactTest::_rawToCooked_test()
 void FactTest::_appSettingsUnitsChanged_test()
 {
     Fact* const verticalUnitsFact = SettingsManager::instance()->unitsSettings()->verticalDistanceUnits();
-    const QVariant savedUnits = verticalUnitsFact->rawValue();
-    const auto restoreUnits = qScopeGuard([verticalUnitsFact, savedUnits] { verticalUnitsFact->setRawValue(savedUnits); });
-    verticalUnitsFact->setRawValue(UnitsSettings::VerticalDistanceUnitsMeters);
+    TestFixtures::SettingsFixture saved;
+    saved.setFactValue(verticalUnitsFact, UnitsSettings::VerticalDistanceUnitsMeters);
 
     Fact fact(0, "Altitude", FactMetaData::valueTypeDouble);
     fact.metaData()->setRawUnits("vertical m");

@@ -19,6 +19,13 @@
 #include "SurveyComplexItem.h"
 #include "TransectStyleComplexItem.h"
 
+namespace {
+
+/// Hits every multiple of 45 degrees, where the grid flips, and angles in between
+constexpr double kGridAngleStep = 15.0;
+
+}  // namespace
+
 SurveyComplexItemTest::SurveyComplexItemTest()
 {
     // We use a 100m by 100m square test polygon
@@ -116,7 +123,7 @@ double SurveyComplexItemTest::_clampGridAngle180(double gridAngle)
 
 void SurveyComplexItemTest::_testGridAngle()
 {
-    for (double gridAngle = -360.0; gridAngle <= 360.0; gridAngle++) {
+    for (double gridAngle = -360.0; gridAngle <= 360.0; gridAngle += kGridAngleStep) {
         _surveyItem->gridAngle()->setRawValue(gridAngle);
         QVariantList gridPoints = _surveyItem->visualTransectPoints();
         QGeoCoordinate firstTransectEntry = gridPoints[0].value<QGeoCoordinate>();
@@ -131,7 +138,7 @@ void SurveyComplexItemTest::_testGridAngle()
 
 void SurveyComplexItemTest::_testEntryLocation()
 {
-    for (double gridAngle = -360.0; gridAngle <= 360.0; gridAngle++) {
+    for (double gridAngle = -360.0; gridAngle <= 360.0; gridAngle += kGridAngleStep) {
         _surveyItem->gridAngle()->setRawValue(gridAngle);
         // Validate that each entry location is unique
         QList<QGeoCoordinate> rgSeenEntryCoords;

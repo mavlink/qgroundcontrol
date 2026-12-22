@@ -3,17 +3,6 @@
 # Tests for QGCCompression (format detection, ZIP, GZIP, XZ)
 # ============================================================================
 
-target_sources(
-    QGCUnitTests
-    PRIVATE
-        QGCArchiveModelTest.cc
-        QGCArchiveModelTest.h
-        QGCCompressionTest.cc
-        QGCCompressionTest.h
-        QGCStreamingDecompressionTest.cc
-        QGCStreamingDecompressionTest.h
-)
-
 target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 # ----------------------------------------------------------------------------
@@ -38,6 +27,9 @@ qt_add_resources(
         ${_compression_test_files}
 )
 
-add_qgc_test(QGCArchiveModelTest LABELS Unit Utilities)
-add_qgc_test(QGCCompressionTest LABELS Unit Utilities RESOURCE_LOCK TempFiles)
-add_qgc_test(QGCStreamingDecompressionTest LABELS Unit Utilities)
+add_qgc_test_suites(
+    QGCArchiveModelTest
+    QGCCompressionTest
+    QGCStreamingDecompressionTest
+    LABELS Unit Utilities
+)

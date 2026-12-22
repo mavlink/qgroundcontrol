@@ -31,15 +31,12 @@ namespace TestFixtures {
 // SettingsFixture - RAII wrapper for settings save/restore
 // ============================================================================
 
-/// RAII fixture that saves settings on construction and restores them on destruction
-/// Prevents test settings from polluting subsequent tests
+/// Restores the Facts changed or registered through it on destruction. The offline vehicle's classes need no
+/// fixture for that: UnitTest::init() resets them before every test function.
 class SettingsFixture
 {
 public:
-    /// Save current settings state
-    SettingsFixture();
-
-    /// Restore original settings
+    SettingsFixture() = default;
     ~SettingsFixture();
 
     // Non-copyable
@@ -49,10 +46,10 @@ public:
     /// Set offline editing firmware type
     void setOfflineFirmware(MAV_AUTOPILOT autopilot);
 
-    /// Set offline editing vehicle type
-    void setOfflineVehicleType(MAV_TYPE vehicleType);
+    /// Restore the Fact's current value on destruction if it still exists.
+    void restoreOnExit(Fact* fact);
 
-    /// Restore the Fact's original value on destruction if it still exists.
+    /// restoreOnExit(), then set the Fact to \a value.
     void setFactValue(Fact* fact, const QVariant& value);
 
 private:
@@ -63,9 +60,6 @@ private:
     };
 
     QList<SavedFact> _savedFacts;
-
-    MAV_AUTOPILOT _originalFirmware;
-    MAV_TYPE _originalVehicleType;
 };
 
 // ============================================================================

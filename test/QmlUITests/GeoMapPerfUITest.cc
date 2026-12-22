@@ -24,10 +24,7 @@ const QGeoCoordinate kBenchCenter(47.6329078, -122.0876875);
 
 void GeoMapPerfUITest::_benchmark()
 {
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
 
     QQuickItem* const viewport = findVisibleItem(_rootItem, QStringLiteral("geoMapViewport"), 10000);
     QVERIFY2(viewport, "GeoMap 3D viewport not visible");

@@ -6,20 +6,8 @@
 target_sources(
     QGCUnitTests
     PRIVATE
-        DataFlashParserTest.cc
-        DataFlashParserTest.h
         DataFlashTestGenerator.cc
         DataFlashTestGenerator.h
-        ExifParserTest.cc
-        ExifParserTest.h
-        GeoTagControllerTest.cc
-        GeoTagControllerTest.h
-        GeoTagDataTest.cc
-        GeoTagDataTest.h
-        GeoTagImageModelTest.cc
-        GeoTagImageModelTest.h
-        ULogParserTest.cc
-        ULogParserTest.h
         ULogTestGenerator.cc
         ULogTestGenerator.h
 )
@@ -37,9 +25,12 @@ qt_add_resources(
         DSCN0010.jpg
 )
 
-add_qgc_test(DataFlashParserTest LABELS Integration AnalyzeView RESOURCE_LOCK TempFiles)
-add_qgc_test(ExifParserTest LABELS Integration AnalyzeView RESOURCE_LOCK TempFiles)
-add_qgc_test(GeoTagControllerTest LABELS Unit AnalyzeView RESOURCE_LOCK TempFiles)
-add_qgc_test(GeoTagDataTest LABELS Unit AnalyzeView)
-add_qgc_test(GeoTagImageModelTest LABELS Unit AnalyzeView)
-add_qgc_test(ULogParserTest LABELS Integration AnalyzeView RESOURCE_LOCK TempFiles)
+add_qgc_test_suites(
+    DataFlashParserTest
+    ExifParserTest
+    ULogParserTest
+    GeoTagControllerTest
+    GeoTagDataTest
+    GeoTagImageModelTest
+    LABELS Unit AnalyzeView
+)

@@ -351,7 +351,7 @@ void SerialGPSTransportTest::_openRetriesUntilTimeout()
         QCOMPARE(::chmod(path.constData(), 0), 0);
     }
     // Both refusals read as a device still settling after startup, so open() retries them until its timeout.
-    SerialGPSTransport transport(terminal.slavePath(), GPSCancelToken{}, TestTimeout::shortDuration());
+    SerialGPSTransport transport(terminal.slavePath(), GPSCancelToken{}, std::chrono::milliseconds{200});
     expectLogMessage("GPS.Transport.SerialGPSTransport", QtWarningMsg, QRegularExpression(QStringLiteral("Failed to open Serial Device")));
     const GPSOpenResult result = transport.open();
     verifyExpectedLogMessage();

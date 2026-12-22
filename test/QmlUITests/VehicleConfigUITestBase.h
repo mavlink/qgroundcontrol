@@ -9,7 +9,7 @@ class Vehicle;
 ///
 /// Adds the navigation and parameter-reset helpers shared by the vehicle
 /// config tests on top of QmlUITestBase. All helpers use QVERIFY internally —
-/// check QTest::currentTestFailed() on return to propagate failures to the
+/// wrap calls in QVERIFY_NO_FAILURE() to propagate failures to the
 /// calling test slot.
 class VehicleConfigUITestBase : public QmlUITestBase
 {
@@ -62,7 +62,7 @@ protected:
     /// Wait for _refreshParams() traffic to settle so link teardown doesn't cut
     /// off in-flight PARAM_REQUEST_READs (which can log warnings that fail
     /// strict mode). Fails the test if traffic is still active after 10s;
-    /// callers must check QTest::currentTestFailed() after calling.
+    /// callers must use QVERIFY_NO_FAILURE().
     void waitForParamRefreshQuiet(Vehicle* vehicle);
 
     /// Counts the items in the window whose objectName starts with \a prefix, leaving out the names in \a excluded.

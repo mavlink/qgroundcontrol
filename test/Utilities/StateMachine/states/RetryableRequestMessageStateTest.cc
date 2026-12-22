@@ -134,23 +134,24 @@ void RetryableRequestMessageStateTest::_testRetryAfterTimeout()
     int handlerCallCount = 0;
     // One retry, as the initial connect sequence uses
     const int maxRetries = 1;
+    const int attemptTimeoutMs = TestTimeout::shortMs() / 2;
     auto* requestState = new RetryableRequestMessageState(
         QStringLiteral("RequestDebug"), &machine, MAVLINK_MSG_ID_DEBUG, [&handlerCallCount](Vehicle*, const mavlink_message_t&) { handlerCallCount++; }, maxRetries,
-        MAV_COMP_ID_AUTOPILOT1, TestTimeout::shortMs());
+        MAV_COMP_ID_AUTOPILOT1, attemptTimeoutMs);
     finishOn(machine, requestState, &QGCState::advance);
 
     QSignalSpy finishedSpy(&machine, &QStateMachine::finished);
     expectLogMessage("Utilities.StateMachine.QGCStateMachine", QtWarningMsg, QRegularExpression("^Timeout \"TestMachine:RequestDebug\""));
     machine.start();
 
-    QVERIFY_TRUE_WAIT(requestState->retryCount() == 1, TestTimeout::shortMs() + TestTimeout::mediumMs());
+    QVERIFY_TRUE_WAIT(requestState->retryCount() == 1, attemptTimeoutMs + TestTimeout::mediumMs());
     verifyExpectedLogMessage();
     QCOMPARE(finishedSpy.count(), 0);
     QCOMPARE(_mockLink->receivedRequestMessageCount(MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_DEBUG), 1);
 
     if (afterSecondTimeoutInterval) {
         // Vehicle still tracks the first request, so the retry cannot be sent yet and must not be given up
-        QVERIFY_NO_SIGNAL_WAIT(finishedSpy, TestTimeout::shortMs() * 5 / 4);
+        QVERIFY_NO_SIGNAL_WAIT(finishedSpy, attemptTimeoutMs * 5 / 4);
         QCOMPARE(requestState->retryCount(), 1);
         QCOMPARE(_mockLink->receivedRequestMessageCount(MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_DEBUG), 1);
     }

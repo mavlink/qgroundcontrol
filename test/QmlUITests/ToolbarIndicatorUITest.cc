@@ -20,6 +20,7 @@
 #include "MockLink.h"
 #include "MultiVehicleManager.h"
 #include "QGCPalette.h"
+#include "RAIIFixtures.h"
 #include "SettingsManager.h"
 #include "Vehicle.h"
 
@@ -500,14 +501,10 @@ void ToolbarIndicatorUITest::_testDisarmReachableWithoutParameters()
     }
 
     Fact* const noInitialDownload = SettingsManager::instance()->mavlinkSettings()->noInitialDownloadWhenArmed();
-    const QVariant savedNoInitialDownload = noInitialDownload->rawValue();
-    const auto restoreSetting = qScopeGuard([=] { noInitialDownload->setRawValue(savedNoInitialDownload); });
-    noInitialDownload->setRawValue(true);
+    TestFixtures::SettingsFixture saved;
+    saved.setFactValue(noInitialDownload, true);
 
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
 
     QSignalSpy spyVehicle(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged);
     QVERIFY(spyVehicle.isValid());
@@ -729,9 +726,8 @@ void ToolbarIndicatorUITest::_testMockLinkBootStatusTextShowsNonCriticalIndicato
 void ToolbarIndicatorUITest::_testChecklistBadgeShownBesideOtherProblems()
 {
     Fact* const useChecklist = SettingsManager::instance()->appSettings()->useChecklist();
-    const QVariant savedUseChecklist = useChecklist->rawValue();
-    const auto restoreSetting = qScopeGuard([=] { useChecklist->setRawValue(savedUseChecklist); });
-    useChecklist->setRawValue(true);
+    TestFixtures::SettingsFixture saved;
+    saved.setFactValue(useChecklist, true);
 
     runWithMockLink(
         [] { return MockLink::startPX4MockLink(); },
@@ -847,9 +843,8 @@ void ToolbarIndicatorUITest::_testChecklistProgressPersistsAcrossDropdownCloseAn
 {
     AppSettings* const appSettings = SettingsManager::instance()->appSettings();
     Fact* const useChecklist = appSettings->useChecklist();
-    const QVariant savedUseChecklist = useChecklist->rawValue();
-    const auto restoreSetting = qScopeGuard([=] { useChecklist->setRawValue(savedUseChecklist); });
-    useChecklist->setRawValue(true);
+    TestFixtures::SettingsFixture saved;
+    saved.setFactValue(useChecklist, true);
 
     QPointer<MockLink> mockLink;
     Vehicle* vehicle = nullptr;
@@ -1038,15 +1033,11 @@ void ToolbarIndicatorUITest::_testPreVehicleChecklistSurvivesConnectAndDisconnec
 {
     AppSettings* const appSettings = SettingsManager::instance()->appSettings();
     Fact* const useChecklist = appSettings->useChecklist();
-    const QVariant savedUseChecklist = useChecklist->rawValue();
-    const auto restoreSetting = qScopeGuard([=] { useChecklist->setRawValue(savedUseChecklist); });
-    useChecklist->setRawValue(true);
+    TestFixtures::SettingsFixture saved;
+    saved.setFactValue(useChecklist, true);
     QVERIFY(_usePreVehicleChecksFixture());
 
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
     QPointer<MockLink> mockLink;
     Vehicle* vehicle = nullptr;
     auto cleanup = qScopeGuard([&] {
@@ -1084,10 +1075,7 @@ void ToolbarIndicatorUITest::_testPreVehicleChecklistSurvivesConnectAndDisconnec
     mockLink = connectMockLinkAndWaitReady([] { return MockLink::startPX4MockLink(); }, vehicle);
     QVERIFY(mockLink);
     QVERIFY2(_openChecklistTab(), "Checklist tab not shown after connecting");
-    verifyNamesPassed(QStringLiteral("when a vehicle connected"));
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(verifyNamesPassed(QStringLiteral("when a vehicle connected")));
     QVERIFY2(vehicle->checkListState() != Vehicle::CheckListPassed, "Vehicle checks are still pending, but the vehicle reports a passed checklist");
 
     QVERIFY2(_closeIndicatorDrawer(), "Drawer did not close on Escape");
@@ -1100,9 +1088,8 @@ void ToolbarIndicatorUITest::_testPreVehicleChecklistLocksVehicleChecks()
 {
     AppSettings* const appSettings = SettingsManager::instance()->appSettings();
     Fact* const useChecklist = appSettings->useChecklist();
-    const QVariant savedUseChecklist = useChecklist->rawValue();
-    const auto restoreSetting = qScopeGuard([=] { useChecklist->setRawValue(savedUseChecklist); });
-    useChecklist->setRawValue(true);
+    TestFixtures::SettingsFixture saved;
+    saved.setFactValue(useChecklist, true);
     QVERIFY(_usePreVehicleChecksFixture());
 
     QPointer<MockLink> mockLink;
@@ -1127,15 +1114,11 @@ void ToolbarIndicatorUITest::_testPreVehicleChecklistResetsAfterFlight()
 {
     AppSettings* const appSettings = SettingsManager::instance()->appSettings();
     Fact* const useChecklist = appSettings->useChecklist();
-    const QVariant savedUseChecklist = useChecklist->rawValue();
-    const auto restoreSetting = qScopeGuard([=] { useChecklist->setRawValue(savedUseChecklist); });
-    useChecklist->setRawValue(true);
+    TestFixtures::SettingsFixture saved;
+    saved.setFactValue(useChecklist, true);
     QVERIFY(_usePreVehicleChecksFixture());
 
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
     QPointer<MockLink> mockLink;
     Vehicle* vehicle = nullptr;
     auto cleanup = qScopeGuard([&] {
@@ -1232,15 +1215,11 @@ void ToolbarIndicatorUITest::_testAutomaticPreVehicleChecksPassOnLoad()
 {
     AppSettings* const appSettings = SettingsManager::instance()->appSettings();
     Fact* const useChecklist = appSettings->useChecklist();
-    const QVariant savedUseChecklist = useChecklist->rawValue();
-    const auto restoreSetting = qScopeGuard([=] { useChecklist->setRawValue(savedUseChecklist); });
-    useChecklist->setRawValue(true);
+    TestFixtures::SettingsFixture saved;
+    saved.setFactValue(useChecklist, true);
     QVERIFY(_usePreVehicleChecksFixture(kAutomaticPreVehicleChecksFixture));
 
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
 
     QVERIFY2(_openChecklistTab(), "Checklist tab not shown while disconnected");
     QQuickItem* const tabBadge = findVisibleItem(_rootItem, QStringLiteral("mainStatusChecklistTabBadge"), TestTimeout::mediumMs());

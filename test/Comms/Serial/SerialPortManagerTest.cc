@@ -291,7 +291,7 @@ void SerialPortManagerTest::_portLinksLeadToListedPorts()
 #endif
 }
 
-UT_REGISTER_TEST(SerialPortManagerTest, TestLabel::Unit)
+UT_REGISTER_TEST(SerialPortManagerTest, TestLabel::Unit, TestLabel::Comms)
 
 void SerialPortManagerTest::_inventoryNotificationsAndBaudRates()
 {

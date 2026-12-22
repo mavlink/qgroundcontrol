@@ -6,56 +6,14 @@
 target_sources(
     QGCUnitTests
     PRIVATE
-        CameraCalcTest.cc
-        CameraCalcTest.h
-        CameraSectionTest.cc
-        CameraSectionTest.h
-        CameraSpecTest.cc
-        CameraSpecTest.h
-        CorridorScanComplexItemTest.cc
-        CorridorScanComplexItemTest.h
-        FWLandingPatternTest.cc
-        FWLandingPatternTest.h
-        GeoFenceControllerTest.cc
-        GeoFenceControllerTest.h
-        LandingComplexItemTest.cc
-        LandingComplexItemTest.h
-        MissionCommandTreeEditorTest.cc
-        MissionCommandTreeEditorTest.h
-        MissionCommandTreeTest.cc
-        MissionCommandTreeTest.h
         MissionControllerManagerTest.cc
         MissionControllerManagerTest.h
-        MissionControllerTest.cc
-        MissionControllerTest.h
-        MissionItemTest.cc
-        MissionItemTest.h
-        MissionManagerTest.cc
-        MissionManagerTest.h
-        MissionSettingsTest.cc
-        MissionSettingsTest.h
-        PlanMasterControllerTest.cc
-        PlanMasterControllerTest.h
-        QGCMapPolygonTest.cc
-        QGCMapPolygonTest.h
-        QGCMapPolylineTest.cc
-        QGCMapPolylineTest.h
-        RallyPointTest.cc
-        RallyPointTest.h
+        MissionControllerTestBase.cc
+        MissionControllerTestBase.h
         SectionTest.cc
         SectionTest.h
-        SimpleMissionItemTest.cc
-        SimpleMissionItemTest.h
-        SpeedSectionTest.cc
-        SpeedSectionTest.h
-        StructureScanComplexItemTest.cc
-        StructureScanComplexItemTest.h
-        SurveyComplexItemTest.cc
-        SurveyComplexItemTest.h
         TransectStyleComplexItemTestBase.cc
         TransectStyleComplexItemTestBase.h
-        TransectStyleComplexItemTest.cc
-        TransectStyleComplexItemTest.h
         VisualMissionItemTest.cc
         VisualMissionItemTest.h
 )
@@ -114,39 +72,35 @@ qt_add_resources(
         ${_manualTestPlans}
 )
 
-# TODO: Enable QML module for mission manager tests
-# qt_add_library(MissionManagerTestModule STATIC)
-#
-# qt_add_qml_module(MissionManagerTestModule
-#     URI QGroundControl.Test.MissionManager
-#     VERSION 1.0
-#     RESOURCE_PREFIX /unittest
-#     QML_FILES
-#         MissionCommandTreeEditorTestWindow.qml
-#     NO_PLUGIN
-# )
-#
-# target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE MissionManagerTestModule)
-
-add_qgc_test(CameraCalcTest LABELS Unit MissionManager)
-add_qgc_test(CameraSectionTest LABELS Unit MissionManager)
-add_qgc_test(CameraSpecTest LABELS Unit MissionManager)
-add_qgc_test(CorridorScanComplexItemTest LABELS Unit MissionManager RESOURCE_LOCK PlanViewSettings)
-add_qgc_test(FWLandingPatternTest LABELS Unit MissionManager)
-add_qgc_test(GeoFenceControllerTest LABELS Integration MissionManager)
-add_qgc_test(LandingComplexItemTest LABELS Unit MissionManager)
-add_qgc_test(MissionCommandTreeEditorTest LABELS Integration MissionManager TIMEOUT ${QGC_TEST_TIMEOUT_EXTENDED})
-add_qgc_test(MissionCommandTreeTest LABELS Unit MissionManager)
-add_qgc_test(MissionControllerTest LABELS Integration MissionManager)
-add_qgc_test(MissionItemTest LABELS Unit MissionManager)
-add_qgc_test(MissionManagerTest LABELS Integration MissionManager)
-add_qgc_test(MissionSettingsTest LABELS Unit MissionManager)
-add_qgc_test(PlanMasterControllerTest LABELS Integration MissionManager)
-add_qgc_test(QGCMapPolygonTest LABELS Unit MissionManager)
-add_qgc_test(QGCMapPolylineTest LABELS Unit MissionManager)
-add_qgc_test(RallyPointTest LABELS Unit MissionManager)
-add_qgc_test(SimpleMissionItemTest LABELS Unit MissionManager)
-add_qgc_test(SpeedSectionTest LABELS Unit MissionManager)
-add_qgc_test(StructureScanComplexItemTest LABELS Unit MissionManager RESOURCE_LOCK PlanViewSettings)
-add_qgc_test(SurveyComplexItemTest LABELS Unit MissionManager RESOURCE_LOCK PlanViewSettings)
-add_qgc_test(TransectStyleComplexItemTest LABELS Unit MissionManager RESOURCE_LOCK PlanViewSettings)
+add_qgc_test_suites(
+    CameraCalcTest
+    CameraSectionTest
+    CameraSpecTest
+    CorridorScanComplexItemTest
+    FWLandingPatternTest
+    LandingComplexItemTest
+    MissionCommandTreeTest
+    MissionItemTest
+    MissionSettingsTest
+    QGCMapPolygonTest
+    QGCMapPolylineTest
+    RallyPointTest
+    SimpleMissionItemTest
+    SpeedSectionTest
+    StructureScanComplexItemTest
+    SurveyComplexItemTest
+    TransectStyleComplexItemTest
+    LABELS Unit MissionManager
+)
+add_qgc_test_suites(
+    GeoFenceControllerTest
+    MissionControllerFlightPathTest
+    MissionControllerHomeTest
+    MissionControllerSplineTest
+    MissionControllerTakeoffTest
+    MissionControllerTest
+    MissionManagerTest
+    PlanMasterControllerTest
+    LABELS Integration MissionManager
+)
+add_qgc_test_suites(MissionCommandTreeEditorTest LABELS Integration MissionManager TIMEOUT ${QGC_TEST_TIMEOUT_EXTENDED})

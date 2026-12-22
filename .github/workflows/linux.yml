@@ -315,8 +315,7 @@ jobs:
         # Sanitizer runtime options come from CTest (cmake/QGCTest.cmake), as in local runs.
         with:
           suite: linux-${{ matrix.mode }}
-          # Instrumented integration tests run slower; at one per CPU MissionControllerTest exceeds its timeout.
-          integration-parallel: ${{ matrix.mode == 'coverage' && '2' || 'auto' }}
+          integration-parallel: auto
           exclude-labels: ${{ matrix.mode == 'sanitizers' && 'Flaky|Network|NoSanitizer' || 'Flaky|Network' }}
           upload-codecov: ${{ vars.CODECOV_TEST_ANALYTICS == 'true' }}
 

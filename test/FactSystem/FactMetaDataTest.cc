@@ -6,10 +6,10 @@
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonObject>
 #include <QtCore/QRegularExpression>
-#include <QtCore/QScopeGuard>
 #include <QtCore/QtNumeric>
 
 #include "FactMetaData.h"
+#include "RAIIFixtures.h"
 #include "SettingsManager.h"
 #include "UnitsSettings.h"
 
@@ -352,9 +352,8 @@ void FactMetaDataTest::_verticalMetersUnitsFeetTranslation_test()
     // With vertical distance units set to feet, a double fact must translate to "ft"
     // and the artificial-unit fallback must not clobber the translated units
     Fact* const vertUnitsFact = SettingsManager::instance()->unitsSettings()->verticalDistanceUnits();
-    const QVariant savedUnits = vertUnitsFact->rawValue();
-    const auto restoreUnits = qScopeGuard([vertUnitsFact, savedUnits] { vertUnitsFact->setRawValue(savedUnits); });
-    vertUnitsFact->setRawValue(UnitsSettings::VerticalDistanceUnitsFeet);
+    TestFixtures::SettingsFixture saved;
+    saved.setFactValue(vertUnitsFact, UnitsSettings::VerticalDistanceUnitsFeet);
 
     FactMetaData meta(FactMetaData::valueTypeDouble);
     meta.setRawUnits("vertical m");
@@ -367,9 +366,8 @@ void FactMetaDataTest::_verticalMetersUnitsFeetTranslation_test()
 void FactMetaDataTest::_copiedMetaDataTracksUnitsChange_test()
 {
     Fact* const vertUnitsFact = SettingsManager::instance()->unitsSettings()->verticalDistanceUnits();
-    const QVariant savedUnits = vertUnitsFact->rawValue();
-    const auto restoreUnits = qScopeGuard([vertUnitsFact, savedUnits] { vertUnitsFact->setRawValue(savedUnits); });
-    vertUnitsFact->setRawValue(UnitsSettings::VerticalDistanceUnitsMeters);
+    TestFixtures::SettingsFixture saved;
+    saved.setFactValue(vertUnitsFact, UnitsSettings::VerticalDistanceUnitsMeters);
 
     FactMetaData meta(FactMetaData::valueTypeDouble);
     meta.setRawUnits("vertical m");

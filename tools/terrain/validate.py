@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import math
 import statistics
 from concurrent.futures import ProcessPoolExecutor
@@ -12,7 +13,6 @@ from typing import TYPE_CHECKING
 import numpy as np
 import rasterio
 from common.net import fetch_bytes
-from rasterio.windows import Window
 
 from . import terrarium
 from .check import east_of, edge_findings, own_findings, south_of
@@ -73,6 +73,8 @@ MAX_FIT_POINTS = 1_000_000
 # shift to be told from a vertical bias, as on a plane or flat ground.
 MAX_FIT_CONDITION = 100.0
 _LATTICE_TOLERANCE = 1e-6
+# Raster blocks a SourceSampler keeps: 128 MiB of Copernicus's 1024 pixel float blocks.
+_CACHED_BLOCKS = 32
 
 
 def read_job_heights(out: Path, job: TileKey) -> np.ndarray:
@@ -110,8 +112,11 @@ class SourceSampler:
     def __init__(self, cells: Mapping[tuple[int, int], str]) -> None:
         self._cells = cells
         self._open: dict[tuple[int, int], DatasetReader | None] = {}
+        # A rasterio read per pixel costs far more than the pixel itself.
+        self._block = functools.lru_cache(maxsize=_CACHED_BLOCKS)(self._read_block)
 
     def close(self) -> None:
+        self._block.cache_clear()
         for dataset in self._open.values():
             if dataset is not None:
                 dataset.close()
@@ -121,6 +126,9 @@ class SourceSampler:
             url = self._cells.get(key)
             self._open[key] = rasterio.open(url) if url else None
         return self._open[key]
+
+    def _read_block(self, dataset: DatasetReader, block_row: int, block_col: int) -> np.ndarray:
+        return dataset.read(1, window=dataset.block_window(1, block_row, block_col))
 
     def _lattice_value(self, key: tuple[int, int], col: int, row: int) -> float | None:
         dataset = self._dataset(key)
@@ -145,8 +153,10 @@ class SourceSampler:
             if max(abs(col_f - round(col_f)), abs(row_f - round(row_f))) > _LATTICE_TOLERANCE:
                 return None
             dataset, col, row = neighbor, round(col_f), round(row_f)
-        window = Window.from_slices((row, row + 1), (col, col + 1))
-        value = float(dataset.read(1, window=window)[0, 0])
+        block_height, block_width = dataset.block_shapes[0]
+        block_row, row = divmod(row, block_height)
+        block_col, col = divmod(col, block_width)
+        value = float(self._block(dataset, block_row, block_col)[row, col])
         return value if value >= MIN_VALID_HEIGHT else None
 
     def height(self, lon: float, lat: float) -> float | None:

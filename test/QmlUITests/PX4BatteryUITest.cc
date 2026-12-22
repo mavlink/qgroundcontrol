@@ -32,10 +32,7 @@ void PX4BatteryUITest::_setBattery1Source(Vehicle* vehicle, int source)
 
 void PX4BatteryUITest::_openBatteryPage()
 {
-    navigateToConfigureView();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(navigateToConfigureView());
     QVERIFY(clickSidebarButton(QStringLiteral("vehicleConfig_comp_Battery")));
 }
 
@@ -47,14 +44,8 @@ void PX4BatteryUITest::_lateParamShownAndFilterChosenOnceLoaded()
                     [&](QPointer<MockLink> /*mockLink*/, Vehicle* vehicle) {
                         ParameterManager* const parameterManager = vehicle->parameterManager();
                         QVERIFY(!parameterManager->parameterExists(ParameterManager::defaultComponentId, QStringLiteral("BAT2_SOURCE")));
-                        _setBattery1Source(vehicle, -1);
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
-                        _openBatteryPage();
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(_setBattery1Source(vehicle, -1));
+                        QVERIFY_NO_FAILURE(_openBatteryPage());
 
                         QVERIFY(findVisibleItem(_rootItem, QStringLiteral("battery_row_battery2"), 5000));
                         QTRY_VERIFY_WITH_TIMEOUT(!findVisibleItem(_rootItem, QStringLiteral("battery_loading"), 0), 5000);
@@ -70,14 +61,8 @@ void PX4BatteryUITest::_filterTogglesUnusedBattery()
     runWithMockLink(
         [] { return MockLink::startPX4MockLink(); },
         [&](QPointer<MockLink> /*mockLink*/, Vehicle* vehicle) {
-            _setBattery1Source(vehicle, -1);
-            if (QTest::currentTestFailed()) {
-                return;
-            }
-            _openBatteryPage();
-            if (QTest::currentTestFailed()) {
-                return;
-            }
+            QVERIFY_NO_FAILURE(_setBattery1Source(vehicle, -1));
+            QVERIFY_NO_FAILURE(_openBatteryPage());
 
             QQuickItem* const filterBar = findVisibleItem(_rootItem, QStringLiteral("battery_filter"), 3000);
             QVERIFY(filterBar);
@@ -110,14 +95,8 @@ void PX4BatteryUITest::_unclaimedBatteryNoteDoesNotWidenPage()
         [&](QPointer<MockLink> /*mockLink*/, Vehicle* vehicle) {
             // An External battery cannot be matched to the telemetry it reports, so that telemetry is listed under
             // Other Reported Batteries
-            _setBattery1Source(vehicle, 1);
-            if (QTest::currentTestFailed()) {
-                return;
-            }
-            _openBatteryPage();
-            if (QTest::currentTestFailed()) {
-                return;
-            }
+            QVERIFY_NO_FAILURE(_setBattery1Source(vehicle, 1));
+            QVERIFY_NO_FAILURE(_openBatteryPage());
             QTRY_VERIFY_WITH_TIMEOUT(!findVisibleItem(_rootItem, QStringLiteral("battery_loading"), 0), 5000);
             QTRY_VERIFY_WITH_TIMEOUT(countRows(QStringLiteral("battery_other_")).second > 0, 5000);
 
@@ -134,14 +113,8 @@ void PX4BatteryUITest::_rowSeparatorsFollowTheShownRows()
 {
     runWithMockLink([] { return MockLink::startPX4MockLink(); },
                     [&](QPointer<MockLink> /*mockLink*/, Vehicle* vehicle) {
-                        _setBattery1Source(vehicle, -1);
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
-                        _openBatteryPage();
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(_setBattery1Source(vehicle, -1));
+                        QVERIFY_NO_FAILURE(_openBatteryPage());
 
                         // In Use hides the disabled battery 1, so battery 2 is the first battery row shown
                         const QString separatorName = QStringLiteral("configRowSeparator");
@@ -170,14 +143,8 @@ void PX4BatteryUITest::_reportedBatteryDotFollowsTheReportedVoltage()
 {
     runWithMockLink([] { return MockLink::startPX4MockLink(); },
                     [&](QPointer<MockLink> /*mockLink*/, Vehicle* vehicle) {
-                        _setBattery1Source(vehicle, 1);
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
-                        _openBatteryPage();
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(_setBattery1Source(vehicle, 1));
+                        QVERIFY_NO_FAILURE(_openBatteryPage());
                         QTRY_VERIFY_WITH_TIMEOUT(!findVisibleItem(_rootItem, QStringLiteral("battery_loading"), 0), 5000);
 
                         QQuickItem* const withValues = findVisibleItem(_rootItem, QStringLiteral("battery_other_1"), 5000);
@@ -212,10 +179,7 @@ void PX4BatteryUITest::_setupCompleteIgnoresCellsForExternalBattery()
                         QVERIFY(cellsAckSpy.wait(5000));
                         QVERIFY(!batteryComponent->setupComplete());
 
-                        _setBattery1Source(vehicle, 1);
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(_setBattery1Source(vehicle, 1));
                         QVERIFY(batteryComponent->setupComplete());
                     });
 }

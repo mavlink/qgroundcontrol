@@ -152,41 +152,6 @@ public:
     int uniqueSignalsEmitted() const;
     void printState() const;
 
-    // ------------------------------------------------------------------------
-    // Fluent API
-    // ------------------------------------------------------------------------
-
-    class Expectation
-    {
-    public:
-        Expectation(MultiSignalSpy& spy, const char* signalName)
-            : _spy(spy)
-            , _signalName(signalName)
-        {}
-
-        bool once() const { return _spy.emittedOnce(_signalName); }
-
-        bool atLeastOnce() const { return _spy.emitted(_signalName); }
-
-        bool times(int n) const { return _spy.count(_signalName) == n; }
-
-        bool never() const { return _spy.notEmitted(_signalName); }
-
-        bool onlyOnce() const { return _spy.onlyEmittedOnce(_signalName); }
-
-        bool wait(std::chrono::milliseconds timeout) const { return _spy.waitForSignal(_signalName, timeout); }
-
-        bool wait(int msec = TestTimeout::mediumMs()) const { return _spy.waitForSignal(_signalName, msec); }
-
-        void clear() { _spy.clearSignal(_signalName); }
-
-    private:
-        MultiSignalSpy& _spy;
-        const char* _signalName;
-    };
-
-    Expectation expect(const char* signalName) { return Expectation(*this, signalName); }
-
 private slots:
     void _onEmitterDestroyed();
 
@@ -207,9 +172,6 @@ private:
 // Verification Macros
 // ============================================================================
 
-#define QVERIFY_SIGNAL(spy, signalName) \
-    QVERIFY2((spy).emittedOnce(signalName), qPrintable(QStringLiteral("Signal '%1' not emitted exactly once. %2").arg(signalName, (spy).summary())))
-
 #define QVERIFY_SIGNAL_EMITTED(spy, signalName) QVERIFY2((spy).emitted(signalName), qPrintable(QStringLiteral("Signal '%1' not emitted. %2").arg(signalName, (spy).summary())))
 
 #define QVERIFY_ONLY_SIGNAL(spy, signalName) QVERIFY2((spy).onlyEmittedOnce(signalName), qPrintable(QStringLiteral("Expected only '%1'. %2").arg(signalName, (spy).summary())))
@@ -218,7 +180,5 @@ private:
     QVERIFY2((spy).notEmitted(signalName), qPrintable(QStringLiteral("Signal '%1' unexpectedly emitted. %2").arg(signalName, (spy).summary())))
 
 #define QVERIFY_NO_SIGNALS(spy) QVERIFY2((spy).noneEmitted(), qPrintable(QStringLiteral("Expected no signals: %1").arg((spy).summary())))
-
-#define QVERIFY_SIGNAL_COUNT(spy, signalName, expectedCount) QCOMPARE((spy).count(signalName), expectedCount)
 
 #define QVERIFY_WAIT_SIGNAL(spy, signalName, timeout) QVERIFY2((spy).waitForSignal(signalName, timeout), qPrintable(QStringLiteral("Timeout waiting for '%1'").arg(signalName)))

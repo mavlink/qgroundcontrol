@@ -43,30 +43,24 @@ GeoFenceControllerTest::GeoFenceControllerTest(QObject* parent)
     setAutopilotType(MAV_AUTOPILOT_ARDUPILOTMEGA);
 }
 
-void GeoFenceControllerTest::_testHomeCircleSupportedVersion_data()
-{
-    QTest::addColumn<int>("major");
-    QTest::addColumn<int>("minor");
-    QTest::addColumn<int>("patch");
-    QTest::addColumn<bool>("supported");
-
-    QTest::newRow("4.7.9") << 4 << 7 << 9 << false;
-    QTest::newRow("4.8.0") << 4 << 8 << 0 << true;
-    QTest::newRow("5.0.0") << 5 << 0 << 0 << true;
-}
-
 void GeoFenceControllerTest::_testHomeCircleSupportedVersion()
 {
-    QFETCH(int, major);
-    QFETCH(int, minor);
-    QFETCH(int, patch);
-    QFETCH(bool, supported);
+    struct Version
+    {
+        int major;
+        int minor;
+        int patch;
+        bool supported;
+    };
 
     QSignalSpy spy(geoFenceController(), &GeoFenceController::homeCircleSupportedChanged);
-    vehicle()->setFirmwareVersion(major, minor, patch);
-    QVERIFY(spy.count() >= 1);
-    QCOMPARE(geoFenceController()->homeCircleSupported(), supported);
-    QVERIFY(!vehicle()->firmwarePlugin()->supportsFenceHomeCircle(nullptr));
+    for (const Version& version : {Version{4, 7, 9, false}, Version{4, 8, 0, true}, Version{5, 0, 0, true}}) {
+        spy.clear();
+        vehicle()->setFirmwareVersion(version.major, version.minor, version.patch);
+        QVERIFY(spy.count() >= 1);
+        QVERIFY2(geoFenceController()->homeCircleSupported() == version.supported, qPrintable(QStringLiteral("%1.%2.%3").arg(version.major).arg(version.minor).arg(version.patch)));
+        QVERIFY(!vehicle()->firmwarePlugin()->supportsFenceHomeCircle(nullptr));
+    }
 }
 
 void GeoFenceControllerTest::_testHomeCircleVehicleRoundTrip()

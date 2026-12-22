@@ -25,28 +25,8 @@ namespace TestFixtures {
 // SettingsFixture Implementation
 // ============================================================================
 
-SettingsFixture::SettingsFixture()
-{
-    AppSettings* appSettings = SettingsManager::instance()->appSettings();
-
-    // Save original values
-    _originalFirmware =
-        static_cast<MAV_AUTOPILOT>(QGCMAVLink::firmwareClassToAutopilot(static_cast<QGCMAVLink::FirmwareClass_t>(appSettings->offlineEditingFirmwareClass()->rawValue().toInt())));
-
-    _originalVehicleType =
-        static_cast<MAV_TYPE>(QGCMAVLink::vehicleClassToMavType(static_cast<QGCMAVLink::VehicleClass_t>(appSettings->offlineEditingVehicleClass()->rawValue().toInt())));
-}
-
 SettingsFixture::~SettingsFixture()
 {
-    // Restore original settings
-    AppSettings* appSettings = SettingsManager::instance()->appSettings();
-
-    appSettings->offlineEditingFirmwareClass()->setRawValue(QGCMAVLink::firmwareClass(_originalFirmware));
-
-    appSettings->offlineEditingVehicleClass()->setRawValue(QGCMAVLink::vehicleClass(_originalVehicleType));
-
-    // Restore any saved Fact values
     for (const SavedFact& saved : _savedFacts) {
         if (saved.fact) {
             saved.fact->setRawValue(saved.originalValue);
@@ -56,27 +36,27 @@ SettingsFixture::~SettingsFixture()
 
 void SettingsFixture::setOfflineFirmware(MAV_AUTOPILOT autopilot)
 {
-    AppSettings* appSettings = SettingsManager::instance()->appSettings();
-    appSettings->offlineEditingFirmwareClass()->setRawValue(QGCMAVLink::firmwareClass(autopilot));
+    setFactValue(SettingsManager::instance()->appSettings()->offlineEditingFirmwareClass(), QGCMAVLink::firmwareClass(autopilot));
 }
 
-void SettingsFixture::setOfflineVehicleType(MAV_TYPE vehicleType)
-{
-    AppSettings* appSettings = SettingsManager::instance()->appSettings();
-    appSettings->offlineEditingVehicleClass()->setRawValue(QGCMAVLink::vehicleClass(vehicleType));
-}
-
-void SettingsFixture::setFactValue(Fact* fact, const QVariant& value)
+void SettingsFixture::restoreOnExit(Fact* fact)
 {
     if (!fact) {
-        qCWarning(RAIIFixturesLog) << "setFactValue: null Fact";
+        qCWarning(RAIIFixturesLog) << "restoreOnExit: null Fact";
         return;
     }
 
     if (std::ranges::none_of(_savedFacts, [fact](const SavedFact& saved) { return saved.fact == fact; })) {
         _savedFacts.append({fact, fact->rawValue()});
     }
-    fact->setRawValue(value);
+}
+
+void SettingsFixture::setFactValue(Fact* fact, const QVariant& value)
+{
+    restoreOnExit(fact);
+    if (fact) {
+        fact->setRawValue(value);
+    }
 }
 
 // ============================================================================

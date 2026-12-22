@@ -308,7 +308,9 @@ void RequestMetaDataTypeStateMachineTest::_slowFtpDownloadAbortsEarly()
     ignoreLogMessage("Vehicle.StandardModes", QtWarningMsg, QRegularExpression("Failed to retrieve available modes"));
     expectLogMessage(category, QtDebugMsg, QRegularExpression("Slow download, aborting"));
 
-    RequestMetaDataTypeStateMachine requestMachine(manager, this);
+    RequestMetaDataTypeStateMachine::Timeouts timeouts = RequestMetaDataTypeStateMachine::defaultTimeouts;
+    timeouts.slowDownloadCheck = 500;
+    RequestMetaDataTypeStateMachine requestMachine(manager, this, timeouts);
     QSignalSpy completeSpy(&requestMachine, &RequestMetaDataTypeStateMachine::requestComplete);
     QVERIFY(completeSpy.isValid());
 
@@ -320,10 +322,9 @@ void RequestMetaDataTypeStateMachineTest::_slowFtpDownloadAbortsEarly()
     _mockLink->mockLinkFTP()->setBurstReadDelayMs(0);
 
     verifyExpectedLogMessage();
-    // Abort fires on the first progress report 5s after the first data packet; well under the old fixed 10s,
-    // with slack for CI load
-    const qint64 maxAbortMs = TestTimeout::isCI() ? 15000 : 10000;
-    QVERIFY2(elapsedMs < maxAbortMs, qPrintable(QStringLiteral("Slow download ran %1 ms before aborting").arg(elapsedMs)));
+    // Abort fires on the first progress report after the check interval, long before the projected end of the download
+    QCOMPARE_GE(elapsedMs, timeouts.slowDownloadCheck);
+    QCOMPARE_LT(elapsedMs, TestTimeout::mediumMs());
     QVERIFY(!requestMachine.inProgress());
 }
 
@@ -649,10 +650,7 @@ void RequestMetaDataTypeStateMachineTest::_metadataIsTranslatedForSystemLocale()
         QVERIFY(server.listen(QHostAddress::LocalHost));
         translationUrl = QStringLiteral("http://127.0.0.1:%1/translation.ts").arg(server.serverPort());
     }
-    _setUpTranslatedParameterMetadata(metadataServer, summaryServer, translationUrl);
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_setUpTranslatedParameterMetadata(metadataServer, summaryServer, translationUrl));
 
     RequestMetaDataTypeStateMachine requestMachine(manager, this);
     QSignalSpy completeSpy(&requestMachine, &RequestMetaDataTypeStateMachine::requestComplete);
@@ -689,10 +687,7 @@ void RequestMetaDataTypeStateMachineTest::_translationDownloadEndsWithItsState()
 
     TestFixtures::LocalHttpTestServer metadataServer;
     TestFixtures::LocalHttpTestServer summaryServer;
-    _setUpTranslatedParameterMetadata(metadataServer, summaryServer, QStringLiteral("http://127.0.0.1:%1/translation.ts").arg(server.serverPort()));
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_setUpTranslatedParameterMetadata(metadataServer, summaryServer, QStringLiteral("http://127.0.0.1:%1/translation.ts").arg(server.serverPort())));
 
     RequestMetaDataTypeStateMachine::Timeouts timeouts = RequestMetaDataTypeStateMachine::defaultTimeouts;
     timeouts.translation = 500;

@@ -22,10 +22,7 @@ const QString kDialogTitle = QStringLiteral("Reboot to ROM Bootloader");
 
 void RebootToRomBootloaderUITest::_showVehicleActions()
 {
-    navigateToConfigureView();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(navigateToConfigureView());
     QVERIFY(clickSidebarButton(QStringLiteral("vehicleConfig_firmwareButton")));
     QVERIFY(findVisibleItem(_rootItem, QStringLiteral("setupPage_advancedCheckBox"), 3000));
     QVERIFY(clickButton(QStringLiteral("setupPage_advancedCheckBox")));
@@ -55,10 +52,7 @@ void RebootToRomBootloaderUITest::_vehicleActionsFollowFirmware()
 
     runWithMockLink([ardupilot] { return ardupilot ? MockLink::startAPMArduCopterMockLink() : MockLink::startPX4MockLink(); },
                     [&](QPointer<MockLink> /*mockLink*/, Vehicle* /*vehicle*/) {
-                        _showVehicleActions();
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(_showVehicleActions());
                         QVERIFY(verifyEnabled(kRebootButton, true, QStringLiteral("disarmed")));
                         // Flashing the ChibiOS bootloader is ArduPilot only
                         QVERIFY(verifyVisibility(kFlashBootloaderButton, ardupilot, QStringLiteral("firmware")));
@@ -73,10 +67,7 @@ void RebootToRomBootloaderUITest::_buttonDisabledWhileArmed()
 
     runWithMockLink([] { return MockLink::startAPMArduCopterMockLink(); },
                     [&](QPointer<MockLink> mockLink, Vehicle* vehicle) {
-                        _showVehicleActions();
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(_showVehicleActions());
                         QVERIFY(verifyEnabled(kRebootButton, true, QStringLiteral("disarmed")));
 
                         mockLink->setArmed(true);
@@ -101,22 +92,13 @@ void RebootToRomBootloaderUITest::_rebootSentOnlyWhenConfirmed()
                         QSignalSpy spyReboot(mockLink, &MockLink::rebootShutdownCommandReceived);
                         QVERIFY(spyReboot.isValid());
 
-                        _showVehicleActions();
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(_showVehicleActions());
 
-                        _openConfirmDialog();
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(_openConfirmDialog());
                         QVERIFY(rejectDialog());
                         QTRY_VERIFY(!dialogVisible(kDialogTitle));
 
-                        _openConfirmDialog();
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(_openConfirmDialog());
                         QVERIFY(acceptDialog());
 
                         // The accepted reboot closes the vehicle, so the single command is the confirmed one
@@ -134,19 +116,10 @@ void RebootToRomBootloaderUITest::_vehicleGoneBeforeConfirmIsHarmless()
 
     runWithMockLink([] { return MockLink::startAPMArduCopterMockLink(); },
                     [&](QPointer<MockLink> mockLink, Vehicle* /*vehicle*/) {
-                        _showVehicleActions();
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
-                        _openConfirmDialog();
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(_showVehicleActions());
+                        QVERIFY_NO_FAILURE(_openConfirmDialog());
 
-                        disconnectMockLink(mockLink);
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
+                        QVERIFY_NO_FAILURE(disconnectMockLink(mockLink));
 
                         // Accepting must not touch the vehicle which is gone: a QML error fails the test
                         QVERIFY(dialogVisible(kDialogTitle));

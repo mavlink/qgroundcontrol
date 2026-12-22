@@ -1,6 +1,5 @@
 #include "GimbalControllerBasicsTest.h"
 
-#include <QtCore/QScopeGuard>
 #include <QtTest/QSignalSpy>
 #include <QtTest/QTest>
 
@@ -15,6 +14,7 @@
 #include "MultiSignalSpy.h"
 #include "MultiVehicleManager.h"
 #include "QmlObjectListModel.h"
+#include "RAIIFixtures.h"
 #include "SettingsManager.h"
 #include "UnitTest.h"
 #include "Vehicle.h"
@@ -48,10 +48,7 @@ void GimbalControllerBasicsTest::_testDiscovery()
 
 void GimbalControllerBasicsTest::_testCapabilityFlags()
 {
-    _disconnectMockLink();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_disconnectMockLink());
 
     QSignalSpy spyVehicle(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged);
     MockConfiguration* const config = new MockConfiguration(QStringLiteral("Gimbal caps MockLink"));
@@ -124,9 +121,8 @@ void GimbalControllerBasicsTest::_testWideGcsSystemIdBlocksControl()
     GimbalController* const controller = gimbalController();
     MockLinkGimbal* const mock = mockGimbal();
     Fact* const gcsSystemId = SettingsManager::instance()->mavlinkSettings()->gcsMavlinkSystemID();
-    const QVariant previousSystemId = gcsSystemId->rawValue();
-    const auto restoreSystemId = qScopeGuard([gcsSystemId, previousSystemId]() { gcsSystemId->setRawValue(previousSystemId); });
-    gcsSystemId->setRawValue(0x800001ffU);
+    TestFixtures::SettingsFixture saved;
+    saved.setFactValue(gcsSystemId, 0x800001ffU);
 
     const int configureBefore = _mockLink->receivedMavCommandCount(MAV_CMD_DO_GIMBAL_MANAGER_CONFIGURE);
     const int pitchYawBefore = mock->lastPitchYawCommand().count;
@@ -332,9 +328,8 @@ void GimbalControllerBasicsTest::_testCenterAndTilt90YawLock()
     Gimbal* const gimbal = activeGimbal();
     MockLinkGimbal* const mock = mockGimbal();
     Fact* const preserveFact = SettingsManager::instance()->gimbalControllerSettings()->preserveYawLockOnPositionCommands();
-    const QVariant previousPreserve = preserveFact->rawValue();
-    const auto restorePreserve = qScopeGuard([preserveFact, previousPreserve]() { preserveFact->setRawValue(previousPreserve); });
-    preserveFact->setRawValue(preserveYawLock);
+    TestFixtures::SettingsFixture saved;
+    saved.setFactValue(preserveFact, preserveYawLock);
 
     PUSH_ATTITUDE(kVehicleHeadingDeg, kGimbalBodyYawDeg, MockLinkGimbal::DeltaYawMode::Unknown, 0.0f);
     controller->acquireGimbalControl();

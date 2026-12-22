@@ -109,29 +109,20 @@ cmake-format and cmake-lint remain the enforced checks.
 
 ## Tests
 
-After configuring a build with tests enabled, run the shared-module (`tests/`) and GStreamer (`GStreamer/tests/`,
-also labelled `GStreamer`) script and fixture tests with:
+With tests enabled, `ctest --test-dir build --output-on-failure -L CMake` runs the script and fixture tests of the
+shared modules (`tests/`) and of GStreamer (`GStreamer/tests/`, also labelled `GStreamer`).
 
-```bash
-ctest --test-dir build --output-on-failure -L CMake
-```
-
-Use `just configure`, `just build`, and the relevant CTest labels for the final validation described
-in the root [AGENTS.md](../AGENTS.md).
-
-`QGCTest.cmake` provides `add_qgc_test()` (see [test/README.md](../test/README.md#register-in-cmakeliststxt)), the
-`check*` convenience targets, and these cache options:
+`QGCTest.cmake` provides `add_qgc_test_suites()` and `add_qgc_test()`
+([registering a test](../test/README.md#register-in-cmakeliststxt)), the `check*` targets, and these cache options.
+The timeouts and sanitizer behavior are described in [test/README.md](../test/README.md#labels-and-timeouts).
 
 | Option | Default | Purpose |
 | --- | --- | --- |
-| `QGC_TEST_TIMEOUT_UNIT`, `_INTEGRATION`, `_SLOW`, `_DEFAULT` | 60, 120, 180, 90 | Per-label CTest timeouts in seconds; sanitizer builds raise them |
+| `QGC_TEST_TIMEOUT_UNIT`, `_INTEGRATION`, `_SLOW`, `_DEFAULT` | 60, 120, 180, 90 | CTest timeouts in seconds; sanitizer and coverage builds raise them |
 | `QGC_TEST_PARALLEL_LEVEL` | Logical cores | Parallelism of the `check*` targets |
 | `QGC_TEST_FLAKY_REPEAT` | 3 | `check-flaky` repeat count |
 | `QGC_TEST_ONSCREEN` | `OFF` | Run tests on the native display instead of offscreen |
 | `QGC_TEST_DETECT_LEAKS` | `OFF` | Let ASan run LSan leak detection, which needs `ptrace` permission |
-
-Sanitizer builds set each enabled sanitizer's `*SAN_OPTIONS` (with `halt_on_error=1`) on every CTest test, so
-findings fail the test; the values replace any set in the calling environment.
 
 ## GStreamer
 

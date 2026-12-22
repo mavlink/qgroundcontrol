@@ -25,6 +25,9 @@ def test_uv_lock_in_sync_with_pyproject() -> None:
         text=True,
         check=False,
     )
+    # uv rejects a version outside required-version before it looks at the lockfile.
+    if "Required uv version" in result.stderr:
+        pytest.fail(f"The uv on PATH cannot check tools/uv.lock.\n\n{result.stderr}")
     if result.returncode != 0:
         pytest.fail(
             "tools/uv.lock is out of sync with tools/pyproject.toml.\n"

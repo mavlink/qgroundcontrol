@@ -74,6 +74,28 @@ def local_action(step: dict[str, Any]) -> str | None:
     return uses.removeprefix(LOCAL_ACTION).strip("/") if uses.startswith(LOCAL_ACTION) else None
 
 
+def strings(node: Any) -> Iterator[str]:
+    """Every string value in a parsed YAML node."""
+    if isinstance(node, str):
+        yield node
+    elif isinstance(node, dict):
+        for value in node.values():
+            yield from strings(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from strings(value)
+
+
+def expanded_steps(
+    steps: Iterable[dict[str, Any]] | None, seen: tuple[str, ...] = ()
+) -> Iterator[dict[str, Any]]:
+    """Yield each step, followed by those of the local action it runs, at any depth."""
+    for step in steps or ():
+        yield step
+        if (name := local_action(step)) and name not in seen:
+            yield from expanded_steps(get_steps(load_action(name)), (*seen, name))
+
+
 def path_filter_covers(path: str, patterns: Iterable[str]) -> bool:
     """Whether a trigger's `paths` patterns match the file *path*, or everything in that directory."""
     return any(

@@ -15,6 +15,8 @@ public:
     SettingsPageWidthUITest() = default;
 
 private slots:
-    void _testPageFitsHerelinkWidth_data();
-    void _testPageFitsHerelinkWidth();
+    void _testPagesFitHerelinkWidth();
+
+private:
+    void _verifyPageFits(const QString& pageName);
 };

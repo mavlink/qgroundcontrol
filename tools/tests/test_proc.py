@@ -20,6 +20,8 @@ from common.proc import (
     wait_until,
 )
 
+from ._helpers import process_alive
+
 if TYPE_CHECKING:
     from pathlib import Path
 
@@ -262,12 +264,6 @@ def test_tree_killing_run_matches_subprocess_run() -> None:
         proc._run_killing_tree(command, capture_output=True, check=True, timeout=30)
 
 
-def _process_gone(pid: int) -> bool:
-    """A process that no longer exists or is only a zombie awaiting its reaper."""
-    state = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True)
-    return state.returncode != 0 or state.stdout.strip().startswith("Z")
-
-
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX process groups; Windows uses taskkill")
 def test_timeout_kills_grandchildren(tmp_path: Path) -> None:
     pid_file = tmp_path / "grandchild.pid"
@@ -283,7 +279,7 @@ def test_timeout_kills_grandchildren(tmp_path: Path) -> None:
             [sys.executable, "-c", script], max_attempts=1, timeout=3, kill_tree_on_timeout=True
         )
     grandchild = int(pid_file.read_text())
-    wait_until(lambda: _process_gone(grandchild), timeout=10, interval=0.1)
+    wait_until(lambda: not process_alive(grandchild), timeout=10, interval=0.1)
 
 
 def test_windows_kills_the_tree_with_taskkill(monkeypatch: pytest.MonkeyPatch) -> None:

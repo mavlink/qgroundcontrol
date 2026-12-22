@@ -1,5 +1,6 @@
 #include "GstVideoReceiverStatsTest.h"
 
+#include <chrono>
 #include <memory>
 
 #include <QtCore/QScopeGuard>
@@ -15,6 +16,9 @@ using GstReceiverTest::loopbackUri;
 using GstReceiverTest::Receiver;
 using GstReceiverTest::State;
 using GstReceiverTest::udpListenUri;
+
+// The worker measures at each look at its stream. A sample still spans a few frames of the test stream.
+constexpr GstReceiverTimings kStatsTimings{.watchdogInterval = std::chrono::milliseconds(200)};
 
 }  // namespace
 
@@ -47,7 +51,7 @@ void GstVideoReceiverStatsTest::_testStatsMeasureStream()
     const GstTest::DecoderRankSnapshot decoderRanks;
     GStreamer::setCodecPriorities(VideoDecoderOption::Software);
 
-    Receiver receiving(uri, /*autoReconnect=*/false, kWatchdogTimeout, stream);
+    Receiver receiving(kStatsTimings, uri, /*autoReconnect=*/false, kWatchdogTimeout, stream);
     QVERIFY2(receiving.sender.error().isEmpty(), qPrintable(receiving.sender.error()));
     VideoReceiver::Config config = receiving.receiver->config();
     config.lowLatency = lowLatency;
@@ -107,7 +111,7 @@ void GstVideoReceiverStatsTest::_testStatsMeasureStream()
 
 void GstVideoReceiverStatsTest::_testFramesLateForTheClockAreDisplayed()
 {
-    Receiver receiving;
+    Receiver receiving(kStatsTimings);
     QVERIFY2(receiving.sender.error().isEmpty(), qPrintable(receiving.sender.error()));
     QVERIFY(receiving.startStreaming());
     QVERIFY(receiving.display());
@@ -125,7 +129,7 @@ void GstVideoReceiverStatsTest::_testFramesLateForTheClockAreDisplayed()
 
 void GstVideoReceiverStatsTest::_testStatsCountFramesTheDisplayQueueLeaks()
 {
-    Receiver receiving;
+    Receiver receiving(kStatsTimings);
     QVERIFY2(receiving.sender.error().isEmpty(), qPrintable(receiving.sender.error()));
     receiving.window.show();
     receiving.receiver->setVideoOutput(receiving.output);
@@ -159,7 +163,7 @@ void GstVideoReceiverStatsTest::_testStatsCountLostPackets()
     // One buffer or buffer list of RTP packets in seven never arrives.
     constexpr int kDropOneIn = 7;
 
-    Receiver receiving;
+    Receiver receiving(kStatsTimings);
     QVERIFY2(receiving.sender.error().isEmpty(), qPrintable(receiving.sender.error()));
     VideoReceiver::Config config = receiving.receiver->config();
     config.lowLatency = lowLatency;
@@ -188,7 +192,7 @@ void GstVideoReceiverStatsTest::_testStatsCountNoLossWhenTheSenderStartsOver()
     // Few enough for a jitter buffer to count them as packets lost on the way.
     constexpr quint16 kSequenceNumbersSkipped = 300;
 
-    Receiver receiving;
+    Receiver receiving(kStatsTimings);
     QVERIFY2(receiving.sender.error().isEmpty(), qPrintable(receiving.sender.error()));
     VideoReceiver::Config config = receiving.receiver->config();
     config.lowLatency = lowLatency;
@@ -200,9 +204,9 @@ void GstVideoReceiverStatsTest::_testStatsCountNoLossWhenTheSenderStartsOver()
     // A camera whose encoder starts over, as for another resolution, soon enough for the receiver to keep listening.
     QVERIFY(receiving.sender.restartAfterSkipping(receiving.udpPort(), kSequenceNumbersSkipped));
     QVERIFY(receiving.framesSent(GstReceiverTest::kFrameRate));
-    // Two samples from here, the new sender's packets are in the statistics.
+    // A second of samples from here, the new sender's packets are in the statistics.
     QSignalSpy statsSpy(receiving.receiver.get(), &VideoReceiver::statsChanged);
-    QVERIFY_TRUE_WAIT(statsSpy.count() >= 2, TestTimeout::mediumMs());
+    QVERIFY_TRUE_WAIT(statsSpy.count() >= (std::chrono::seconds{1} / kStatsTimings.watchdogInterval), TestTimeout::mediumMs());
 
     const VideoStreamStats stats = receiving.receiver->stats();
     QVERIFY(stats.valid);

@@ -16,7 +16,7 @@ from ..._helpers import (
     load_yaml,
     workflow_names,
 )
-from .._workflows import local_action, step_groups, uses_action, uses_lines, uses_references
+from .._workflows import expanded_steps, step_groups, uses_action, uses_lines, uses_references
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -178,14 +178,6 @@ def test_the_pin_policy_reads_each_reference_with_its_version_comment(
     assert (not _pin_problem(uses, comment)) is allowed
 
 
-def _steps_with_local_actions(steps: list[dict[str, Any]]) -> Iterator[dict[str, Any]]:
-    """The steps, followed by those of every local action they run, at any depth."""
-    for step in steps:
-        yield step
-        if name := local_action(step):
-            yield from _steps_with_local_actions(get_steps(load_action(name)))
-
-
 def test_privileged_workflows_check_out_only_their_own_ref() -> None:
     # These jobs' checkouts must stay the default: the base branch for pull_request_target, the
     # default branch for workflow_run. Another ref or repository could bring in a pull request's
@@ -197,7 +189,7 @@ def test_privileged_workflows_check_out_only_their_own_ref() -> None:
         if not PRIVILEGED_TRIGGERS & set([triggers] if isinstance(triggers, str) else triggers):
             continue
         for job_id, job in workflow["jobs"].items():
-            for step in _steps_with_local_actions(job.get("steps") or []):
+            for step in expanded_steps(job.get("steps")):
                 if uses_action(step, "actions/checkout"):
                     options = step.get("with") or {}
                     assert not {"ref", "repository"} & set(options), f"{name}:{job_id}"

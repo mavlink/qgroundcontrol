@@ -438,7 +438,7 @@ void SigningTest::_testSigningStreamCount()
     const QByteArray rawKey(32, '\x30');
     QVERIFY(ch.init(MAVLINK_COMM_0, rawKey, MAVLinkSigning::insecureConnectionAcceptUnsignedCallback));
 
-    const int countBefore = MAVLinkSigning::signingStreamCount(MAVLINK_COMM_0);
+    QCOMPARE(MAVLinkSigning::signingStreamCount(MAVLINK_COMM_0), 0);
 
     const mavlink_heartbeat_t heartbeat{};
     mavlink_message_t message;
@@ -455,7 +455,7 @@ void SigningTest::_testSigningStreamCount()
         }
     }
 
-    QVERIFY(MAVLinkSigning::signingStreamCount(MAVLINK_COMM_0) >= countBefore);
+    QCOMPARE(MAVLinkSigning::signingStreamCount(MAVLINK_COMM_0), 1);
 
     QVERIFY(ch.init(MAVLINK_COMM_0, QByteArrayView(), nullptr));
 }
@@ -588,7 +588,7 @@ void SigningTest::_testTryDetectKeyCooldown()
     QVERIFY(MAVLinkSigningKeys::instance()->tryDetectKey(&ctrl, message).isEmpty());
     QVERIFY(!ctrl.isEnabled());
 
-    QTest::qWait(SigningChannel::kDetectCooldownMs + 200);
+    QTRY_VERIFY_WITH_TIMEOUT(!ctrl.channel().isInDetectCooldown(), TestTimeout::shortMs());
     QCOMPARE(MAVLinkSigningKeys::instance()->tryDetectKey(&ctrl, message), QStringLiteral("CooldownKey"));
     QVERIFY(ctrl.isEnabled());
 

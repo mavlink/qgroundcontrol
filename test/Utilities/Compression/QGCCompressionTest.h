@@ -68,23 +68,12 @@ private slots:
 
     // Boundary conditions
     void _testEmptyArchive();
-    void _testSingleByteFile();
-    void _testLargeFileDecompression();
-    void _testMaxEntriesArchive();
+    void _testDecompressSizeLimit();
 
     // Cross-platform path handling
-    void _testWindowsPathSeparators();
     void _testExtractArchiveToSymlinkedOutputPath();
     void _testSpecialCharactersInPath();
     void _testUnicodePaths();
-
-    // Benchmarks (run with --benchmark flag)
-    void _benchmarkExtractZip();
-    void _benchmarkExtract7z();
-    void _benchmarkDecompressGzip();
-    void _benchmarkDecompressXz();
-    void _benchmarkConcurrentExtraction();
-    void _benchmarkListArchive();
 
 private:
     bool _compareFiles(const QString& file1, const QString& file2);

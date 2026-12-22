@@ -3,13 +3,6 @@
 # Tests for FlyView QML support objects
 # ============================================================================
 
-target_sources(
-    QGCUnitTests
-    PRIVATE
-        ProximityRadarValuesTest.cc
-        ProximityRadarValuesTest.h
-)
-
 target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
-add_qgc_test(ProximityRadarValuesTest LABELS Integration Vehicle)
+add_qgc_test_suites(ProximityRadarValuesTest LABELS Integration Vehicle)

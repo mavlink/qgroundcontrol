@@ -1,19 +1,18 @@
 #include "QmlUnitsConversionTest.h"
 
-#include <QtCore/QScopeGuard>
 #include <QtTest/QSignalSpy>
 
 #include "FactMetaData.h"
 #include "QmlUnitsConversion.h"
+#include "RAIIFixtures.h"
 #include "SettingsManager.h"
 #include "UnitsSettings.h"
 
 void QmlUnitsConversionTest::_unitsChangedSignal_test()
 {
     Fact* const horizontalUnitsFact = SettingsManager::instance()->unitsSettings()->horizontalDistanceUnits();
-    const QVariant savedUnits = horizontalUnitsFact->rawValue();
-    const auto restoreUnits = qScopeGuard([horizontalUnitsFact, savedUnits] { horizontalUnitsFact->setRawValue(savedUnits); });
-    horizontalUnitsFact->setRawValue(UnitsSettings::HorizontalDistanceUnitsMeters);
+    TestFixtures::SettingsFixture saved;
+    saved.setFactValue(horizontalUnitsFact, UnitsSettings::HorizontalDistanceUnitsMeters);
 
     QmlUnitsConversion unitsConversion;
     QCOMPARE(unitsConversion.appSettingsHorizontalDistanceUnitsString(), QStringLiteral("m"));

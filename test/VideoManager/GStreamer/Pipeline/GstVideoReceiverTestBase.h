@@ -146,12 +146,12 @@ inline bool holdAtSink(GstElement* element, const std::shared_ptr<Gate>& gate)
 }
 
 /// A GstVideoReceiver receiving @p uri, with spies on its signals, a VideoOutput in a shown window, and a sender of the
-/// test stream @p stream for its UDP port.
+/// test stream @p stream for its UDP port. Its worker looks at the stream more often than the app's, so that tests wait less.
 struct Receiver
 {
     explicit Receiver(const QString& uri = udpListenUri(), bool autoReconnect = false, std::chrono::seconds timeout = kWatchdogTimeout,
                       const QString& stream = QString::fromLatin1(GstTest::kH264Stream))
-        : Receiver(GstReceiverTimings{}, uri, autoReconnect, timeout, stream)
+        : Receiver(GstReceiverTimings{.watchdogInterval = std::chrono::milliseconds(100)}, uri, autoReconnect, timeout, stream)
     {}
 
     /// With @p timings in place of the app's, for a test that would have to wait one of them out.

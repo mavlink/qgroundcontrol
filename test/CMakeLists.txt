@@ -52,14 +52,15 @@ include(QGCTest)
 include(Coverage)
 include(Sanitizers)
 
-# Sanitizers add significant runtime overhead; expand CTest per-test limits to
-# avoid false timeout failures in CI sanitizer jobs.
+# Sanitizers and coverage add significant runtime overhead; expand CTest per-test limits to
+# avoid false timeout failures in the CI jobs that use them.
 if(QGC_ENABLE_ASAN
    OR QGC_ENABLE_UBSAN
    OR QGC_ENABLE_TSAN
    OR QGC_ENABLE_MSAN
+   OR QGC_ENABLE_COVERAGE
 )
-    # Preserve longer user timeouts while allowing for sanitizer overhead.
+    # Preserve longer user timeouts while allowing for the instrumentation.
     macro(_qgc_raise_test_timeout variable minimum description)
         if(${variable} LESS ${minimum})
             set(${variable}

@@ -38,6 +38,7 @@ QString metadataUriFromField(const char (&field)[Length])
 RequestMetaDataTypeStateMachine::RequestMetaDataTypeStateMachine(ComponentInformationManager* compMgr, QObject* parent, const Timeouts& timeouts)
     : QGCStateMachine("RequestMetaDataType", compMgr->vehicle(), parent)
     , _compMgr(compMgr)
+    , _slowDownloadCheckMs(timeouts.slowDownloadCheck)
 {
     qCDebug(RequestMetaDataTypeStateMachineLog) << Q_FUNC_INFO << this;
 
@@ -569,14 +570,13 @@ void RequestMetaDataTypeStateMachine::_ftpDownloadProgress(float progress)
         return;
     }
 
-    int elapsedSec = _downloadStartTime.elapsed() / 1000;
-    float totalDownloadTime = elapsedSec / progress;
+    const qint64 elapsedMs = _downloadStartTime.elapsed();
+    const double totalDownloadTime = (static_cast<double>(elapsedMs) / 1000.0) / progress;
 
     // Abort download if it's too slow (e.g. over telemetry link) and use the fallback. This sits in front of
     // parameter load, so decide as soon as the projection is trustworthy rather than after a fixed 10s.
-    const int minElapsedSec = 5;
     const int maxDownloadTimeSec = 40;
-    if (elapsedSec > minElapsedSec && progress < 0.5 && totalDownloadTime > maxDownloadTimeSec) {
+    if (elapsedMs > _slowDownloadCheckMs && progress < 0.5 && totalDownloadTime > maxDownloadTimeSec) {
         qCDebug(RequestMetaDataTypeStateMachineLog) << "Slow download, aborting. Total time (s):" << totalDownloadTime;
         _compInfo->vehicle->ftpManager()->cancelDownload();
     }

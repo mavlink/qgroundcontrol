@@ -3,13 +3,6 @@
 # Tests for DataFlashUtility (general-purpose DataFlash parsing)
 # ============================================================================
 
-target_sources(
-    QGCUnitTests
-    PRIVATE
-        APMDataFlashUtilityTest.cc
-        APMDataFlashUtilityTest.h
-)
-
 target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
-add_qgc_test(APMDataFlashUtilityTest LABELS Unit Utilities)
+add_qgc_test_suites(APMDataFlashUtilityTest LABELS Unit Utilities)

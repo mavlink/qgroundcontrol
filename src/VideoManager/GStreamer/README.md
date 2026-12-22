@@ -602,79 +602,63 @@ withdrawn with a warning and the parser finds the frames' ends itself, as it doe
 
 ### Automated tests
 
-A test is in `test/VideoManager` at the path its source has in `src/VideoManager`
-([the video module's README](../README.md#tests)). Code in a `common` folder is tested from its parent's folder.
-Support that several folders share is in their nearest common parent: `GStreamerTestBase` and `GStreamerTestHelpers`
-in `test/VideoManager/GStreamer/`, `VideoTestHelpers.h` in `test/VideoManager/`. A GPU path's tests are in that path's
-folder (`HwBuffers/dmabuf/GstHwBuffersDmaBufTest.cc`), in a class that is built only where the path is compiled: a test
-that skips tells of the host, not of the build. Where a class tests several paths, the slots of one are under that
-path's definition in its header.
+Tests mirror the source paths under `test/VideoManager` ([the video module's README](../README.md#tests)); code in a
+`common` folder is tested from its parent's folder, and shared support (`GStreamerTestBase`, `GStreamerTestHelpers`,
+`VideoTestHelpers.h`) sits in the nearest common parent. A GPU path's tests are in a class built only where the path is
+compiled, so a skip tells of the host, not the build.
 
-Each class has a line here; the comment on the class in its header says more.
+Each class has a line here (the header comment says more); `windows.yml`'s test regex must match every name.
 
 | Test | Label | Covers |
 | --- | --- | --- |
-| `GStreamerEnvironmentTest` | Unit | The environment `prepareEnvironment()` sets, and the bundled runtime's private plugin registry. |
-| `GStreamerInitTest` | Unit | Init policy: log routing, missing elements, decoder ranks, and the boot self-test's verdict on the plugin scanner and a bundle's plugins. |
-| `GStreamerTest` | Unit | The `GStreamer` facade without a running pipeline: decoder classification, init and the `VideoBackend` that forwards to it. |
-| `GstQgcSinkTest` | Unit | `qgcqvideosink` and the sink bin as elements, without a pipeline, and the sink's parts on their own: the GPU bin's choice, a frame's geometry. |
-| `GstQgcSinkControllerTest` | Unit | `QGCQVideoSinkController` binding `qgcqvideosink` to a `QVideoSink`. |
+| `GStreamerEnvironmentTest` | Unit | `prepareEnvironment()` and the bundled runtime's private plugin registry. |
+| `GStreamerInitTest` | Unit | Init policy: log routing, missing elements, decoder ranks, the self-test's plugin verdicts. |
+| `GStreamerTest` | Unit | The `GStreamer` facade and `VideoBackend` without a running pipeline. |
+| `GstQgcSinkTest` | Unit | `qgcqvideosink`, the sink bin and the sink's parts, without a pipeline. |
+| `GstQgcSinkControllerTest` | Unit | `QGCQVideoSinkController` binding the sink to a `QVideoSink`. |
 | `GstQgcVideoFormatsTest` | Unit | The sink's format tables. |
 | `GstSourceFactoryTest` | Unit | The source bin built for each URI, without a stream. |
-| `RtpPacketCounterTest` | Unit | `RtpPacketCounter` on sequence numbers, timestamps and arrival times given by hand. |
-| `GstHwBuffersTest` | Unit | What the `HwBuffers` paths share, without a pipeline or a GPU. |
-| `GstHwFrameTexturesTest` | Unit | The textures a GPU path hands Qt through its native handles, on the Null QRhi. Built with any GPU path. |
-| `GstHwBuffersDmaBufTest` | Unit | The DMABuf path without a pipeline or a GPU. Built with the path. |
-| `GstQgcSinkHarnessTest` | Unit | The sink bin under GstHarness, bound to a `QVideoSink`. |
-| `GstSourceFactoryHarnessTest` | Unit | The parameter-set gate under GstHarness: on NAL units pushed by hand, and on a real H.264/H.265 depayloader. |
-| `GstVideoReceiverComponentsTest` | Unit | The receiver's components on their own, without a running pipeline. |
-| `GstQgcSinkPipelineTest` | Integration | `videotestsrc` pipelines played into the sink bin bound to a `QVideoSink`. |
-| `GstSourceFactoryStreamTest` | Integration | Source bins receiving real streams on loopback. |
-| `GstRecordingSinkTest` | Integration | The recording file sink fed by running pipelines, with each file played back. |
-| `GStreamerHelpersTest` | Integration | The pipeline helpers, and the `TeeBranchHead` every tee branch starts with. |
-| `GstSelfTestPipelineTest` | Integration | The [boot self-test](#boot-self-test) against the GStreamer the tests run on. |
-| `GstHwBuffersGlTest` | Integration, GPU | gst-gl pipelines into the sink: GLMemory, and software frames through the glupload bin. |
-| `GstHwBuffersDmaBufPipelineTest` | Integration, GPU | The DMABuf path fed by pipelines. Built with the path. |
-| `GstHwBuffersD3DTest` | Integration, GPU | The Direct3D 11 and 12 paths fed by pipelines. Built on Windows with the Direct3D path. |
-| `GstHwBuffersIOSurfaceTest` | Integration, GPU | The IOSurface path fed by VideoToolbox. Built on macOS with the path. |
-| `GstHwBuffersGlReadbackTest` | Integration, GPU | GPU frames imported into a GL QRhi and read back (xcb with `xcb_egl`). Built on Linux with the DMABuf or the GLMemory path. |
-| `GstHwBuffersRhiCaptureTest` | Integration | `QGCRhiCapture` under a real scene graph (OpenGL, threaded render loop): the device is published again when the scene graph is initialised anew, and the decoders wait for it while the scene graph is down. Built on Linux with a GPU path. |
-| `GstHwBuffersVulkanReadbackTest` | Integration, GPU | DMABuf frames imported into a Vulkan QRhi (xcb). Built with the DMABuf import under Vulkan. |
-| `GstVideoReceiverPipelineTest` | Integration | `GstVideoReceiver` end to end: states, display, restarts, decoders and screenshots. |
-| `GstVideoReceiverReconnectTest` | Integration | How `GstVideoReceiver` gives up on, or reconnects to, a stream that fails or stops, and what it reports of a stuck worker. |
-| `GstVideoReceiverRecordingTest` | Integration | `GstVideoReceiver`'s recordings: playable files across errors, reconnects, slow or hung storage and teardown. |
-| `GstVideoReceiverStatsTest` | Integration | The stream statistics measured from real H.264 and H.265 streams. |
-
-A build without GStreamer (`QGC_ENABLE_GST_VIDEOSTREAMING=OFF`) has none of these classes:
-`test/VideoManager/GStreamer` isn't added to it. The classes derived from `GStreamerTestBase` fail in `initTestCase()`
-when `GStreamer::completeInit()` fails, as it does when an element video needs is missing, and their tests skip where
-GStreamer can't be initialized at all. A test skips, rather than fails, when an optional
-element it uses is missing (`GSTTEST_SKIP_UNLESS_FACTORIES` in `GStreamerTestHelpers.h`). The two `*HarnessTest`
-classes use GstHarness from gst-check (`gstreamer-check-1.0`), which test builds request as an optional GStreamer
-component (`Check`); they compile only where the SDK or distribution ships it. Receivers and servers in every
-`GstVideoReceiver*Test` listen on port 0, so parallel runs never collide. Each class runs in its own process, so a
-crash in a GPU path only fails its own class; `-LE GPU` leaves out the classes that use the host's GPU.
-
-No test needs a software encoder: the streams they send are the short 320x240 H.264 and H.265 files, and a 160x120
-H.264 one a stream switches to mid-way, in [`SelfTest/Media/`](SelfTest/Media/), which the app's self-test embeds too
-(its `generate.sh` regenerates them), split into access units and paced through `appsrc`. Only three cases encode in
-software: `GstVideoReceiverPipelineTest`'s `_testDecodesMockLinkStreams` and `_testDecoderThreads`, as MockLink's
-stream server does (`openh264enc`, falling back to `x264enc`; `x265enc` for H.265), and
-`GstVideoReceiverRecordingTest::_testCodecMp4CannotHoldIsRecordedAsMatroska`, which sends MPEG-2 video (libav's
-`avenc_mpeg2video`) and skips without that encoder; the VA-API cases encode with the host's `vah264enc`.
+| `RtpPacketCounterTest` | Unit | `RtpPacketCounter` on hand-given packets. |
+| `GstHwBuffersTest` | Unit | What the `HwBuffers` paths share, without a pipeline or GPU. |
+| `GstHwFrameTexturesTest` | Unit | Textures handed to Qt through native handles, on the Null QRhi. Built with any GPU path. |
+| `GstHwBuffersDmaBufTest` | Unit | The DMABuf path without a pipeline or GPU. |
+| `GstQgcSinkHarnessTest` | Unit | The sink bin under GstHarness. |
+| `GstSourceFactoryHarnessTest` | Unit | The parameter-set gate under GstHarness. |
+| `GstVideoReceiverComponentsTest` | Unit | The receiver's components without a running pipeline. |
+| `GstAudioBranchTest` | Integration | `AudioBranch` in a running pipeline, fed by hand. |
+| `GstQgcSinkPipelineTest` | Integration | `videotestsrc` pipelines into the sink bin. |
+| `GstSourceFactoryStreamTest` | Integration | Source bins receiving real loopback streams. |
+| `GstRecordingSinkTest` | Integration | The recording file sink; each file is played back. |
+| `GStreamerHelpersTest` | Integration | Pipeline helpers and `TeeBranchHead`. |
+| `GstSelfTestPipelineTest` | Integration | The [boot self-test](#boot-self-test). |
+| `GstHwBuffersGlTest` | Integration, GPU | GLMemory and glupload pipelines into the sink. |
+| `GstHwBuffersDmaBufPipelineTest` | Integration, GPU | The DMABuf path fed by pipelines. |
+| `GstHwBuffersD3DTest` | Integration, GPU | Direct3D 11 and 12 paths (Windows). |
+| `GstHwBuffersIOSurfaceTest` | Integration, GPU | The IOSurface path fed by VideoToolbox (macOS). |
+| `GstHwBuffersGlReadbackTest` | Integration, GPU | GPU frames imported into a GL QRhi and read back (Linux, xcb with `xcb_egl`). |
+| `GstHwBuffersRhiCaptureTest` | Integration | `QGCRhiCapture` across scene graph re-initialisation (Linux with a GPU path). |
+| `GstHwBuffersVulkanReadbackTest` | Integration, GPU | DMABuf frames imported into a Vulkan QRhi (xcb). |
+| `GstVideoReceiverPipelineTest` | Integration | `GstVideoReceiver` end to end: states, display, restarts, decoders, screenshots. |
+| `GstVideoReceiverReconnectTest` | Integration | Giving up on or reconnecting to a failing stream; stuck-worker reports. |
+| `GstVideoReceiverRecordingTest` | Integration | Recordings stay playable across errors, reconnects, slow storage and teardown. |
+| `GstVideoReceiverStatsTest` | Integration | Stream statistics from real H.264 and H.265 streams. |
 
 ```bash
-ctest --test-dir build -R '^(GStreamer|Gst|RtpPacketCounter)[A-Za-z0-9]*Test(\.[0-9]+)?$' --output-on-failure
+ctest --test-dir build -R '^(GStreamer|Gst|RtpPacketCounter)[A-Za-z0-9]*Test(\.[0-9]+)?$' --output-on-failure  # -LE GPU skips GPU classes
 ```
 
-CI runs these classes in the Linux coverage and sanitizer jobs and the macOS Debug leg with the rest of the suite, and
-on Windows in `windows.yml`'s `gstreamer-tests` job, a Debug build that runs only the GStreamer and video classes
-against the SDK's shipped plugins plus the sources and encoders the tests send streams with, with the D3D tests on WARP.
-The packages are checked beyond their boot test: every DLL the Windows install imports must ship or come with Windows
-(`pe_dependency_audit.py`), every library a Mach-O file in the macOS bundle loads must resolve inside the bundle or to
-macOS (`macho_bundle_audit.py`), and the AppImage must boot in clean Ubuntu 24.04 and Debian 13 containers without
-GStreamer or Qt (`appimage_container_boot.py`); see
-[`.github/ci-notes/platforms.md`](../../../.github/ci-notes/platforms.md#platform-notes).
+- Builds with `QGC_ENABLE_GST_VIDEOSTREAMING=OFF` have none of these classes. `GStreamerTestBase` classes fail when
+  `GStreamer::completeInit()` fails and skip when GStreamer can't initialize at all; tests needing an optional element
+  skip (`GSTTEST_SKIP_UNLESS_FACTORIES`).
+- The `*HarnessTest` classes compile only where gst-check (optional component `Check`) is available.
+- Receivers and servers in `GstVideoReceiver*Test` listen on port 0, so parallel runs don't collide.
+- No test needs a software encoder: they stream the sample files in [`SelfTest/Media/`](SelfTest/Media/) (regenerate with
+  its `generate.sh`) through `appsrc`. The exceptions are `_testDecodesMockLinkStreams` and `_testDecoderThreads`
+  (`openh264enc`/`x264enc`, `x265enc`), `_testCodecMp4CannotHoldIsRecordedAsMatroska` (`avenc_mpeg2video`, else skips)
+  and the VA-API cases (`vah264enc`).
+- CI runs these classes in the Linux coverage and sanitizer jobs, the macOS Debug leg, and `windows.yml`'s
+  `gstreamer-tests` job (Debug, D3D tests on WARP). Package checks beyond the boot test are in the
+  [platform notes](../../../.github/ci-notes/platforms.md#platform-notes).
 
 ### Boot self-test
 

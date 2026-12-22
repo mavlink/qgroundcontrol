@@ -51,6 +51,7 @@
 #include "QGCMapCircle.h"
 #include "QGroundControlQmlGlobal.h"
 #include "QmlObjectListModel.h"
+#include "RAIIFixtures.h"
 #include "RTCM/Support/RTCMTestFrames.h"
 #include "SettingsManager.h"
 #include "SimpleMissionItem.h"
@@ -101,10 +102,7 @@ std::optional<double> radiusToleranceMeters(const GeoMapCamera* cam, const QGeoC
 
 void FlyViewGeoUITest::_testStationaryGcsMarker()
 {
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
     QQuickItem* const viewport = findVisibleItem(_rootItem, QStringLiteral("geoMapViewport"), kItemAppearTimeoutMs);
     QVERIFY(viewport);
     auto* const marker = viewport->parentItem()->findChild<QQuickItem*>(QStringLiteral("geoMapGcsIndicator"));
@@ -135,9 +133,8 @@ void FlyViewGeoUITest::_testStationaryGcsMarker()
 void FlyViewGeoUITest::_testEngineEnabledAtStartup()
 {
     Fact* const debugUIFact = SettingsManager::instance()->flyViewSettings()->geoMapDebugUI();
-    const QVariant savedDebugUI = debugUIFact->rawValue();
-    const auto debugUIGuard = qScopeGuard([debugUIFact, savedDebugUI] { debugUIFact->setRawValue(savedDebugUI); });
-    debugUIFact->setRawValue(false);
+    TestFixtures::SettingsFixture saved;
+    saved.setFactValue(debugUIFact, false);
 
     // Seed a non-default saved map view (QGroundControlQmlGlobal settings). The
     // adapter writes these same values, so expectations are constants, not read-backs.
@@ -172,10 +169,7 @@ void FlyViewGeoUITest::_testEngineEnabledAtStartup()
         }
     });
 
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
 
     // GeoMap is the Fly View map
     QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("flyViewGeoMapAdapter"), kItemAppearTimeoutMs), "GeoMap adapter not visible");
@@ -257,10 +251,7 @@ void FlyViewGeoUITest::_testCameraViewRestoredAtStartup()
     setSavedSharedMapHeading(kSavedHeading);
     flyViewSettings->geoMapCameraTilt()->setRawValue(30.0);
 
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
 
     QQuickItem* const viewport = findVisibleItem(_rootItem, QStringLiteral("geoMapViewport"), kItemAppearTimeoutMs);
     QVERIFY2(viewport, "GeoMap 3D viewport not visible");
@@ -286,14 +277,10 @@ void FlyViewGeoUITest::_testCameraViewSavedOutsidePip()
     FlyViewSettings* const flyViewSettings = SettingsManager::instance()->flyViewSettings();
     // A configured video stream is what makes the Fly View offer PiP
     Fact* const videoSource = SettingsManager::instance()->videoSettings()->videoSource();
-    const QVariant savedVideoSource = videoSource->rawValue();
-    const auto videoGuard = qScopeGuard([videoSource, savedVideoSource] { videoSource->setRawValue(savedVideoSource); });
-    videoSource->setRawValue(QString::fromLatin1(VideoSettings::videoSourceUDPH264));
+    TestFixtures::SettingsFixture saved;
+    saved.setFactValue(videoSource, QString::fromLatin1(VideoSettings::videoSourceUDPH264));
 
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
 
     QQuickItem* const adapter = findVisibleItem(_rootItem, QStringLiteral("flyViewGeoMapAdapter"), kItemAppearTimeoutMs);
     QVERIFY2(adapter, "GeoMap adapter not visible");
@@ -358,14 +345,10 @@ void FlyViewGeoUITest::_testCloseInPipKeepsSavedCameraView()
     FlyViewSettings* const flyViewSettings = SettingsManager::instance()->flyViewSettings();
     // A configured video stream is what makes the Fly View offer PiP
     Fact* const videoSource = SettingsManager::instance()->videoSettings()->videoSource();
-    const QVariant savedVideoSource = videoSource->rawValue();
-    const auto videoGuard = qScopeGuard([videoSource, savedVideoSource] { videoSource->setRawValue(savedVideoSource); });
-    videoSource->setRawValue(QString::fromLatin1(VideoSettings::videoSourceUDPH264));
+    TestFixtures::SettingsFixture saved;
+    saved.setFactValue(videoSource, QString::fromLatin1(VideoSettings::videoSourceUDPH264));
 
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
 
     QQuickItem* const adapter = findVisibleItem(_rootItem, QStringLiteral("flyViewGeoMapAdapter"), kItemAppearTimeoutMs);
     QVERIFY2(adapter, "GeoMap adapter not visible");
@@ -412,10 +395,7 @@ void FlyViewGeoUITest::_testCloseInPipKeepsSavedCameraView()
 // two-finger twist).
 void FlyViewGeoUITest::_testCameraGestures()
 {
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
 
     QQuickItem* const viewport = findVisibleItem(_rootItem, QStringLiteral("geoMapViewport"), kItemAppearTimeoutMs);
     QVERIFY2(viewport, "GeoMap 3D viewport not visible");
@@ -570,10 +550,7 @@ void FlyViewGeoUITest::_testCameraGestures()
         QTest::QTouchEventSequence touch = QTest::touchEvent(_window, touchDevice);
         touch.press(0, center + QPoint(-50, 0)).press(1, center + QPoint(50, 0)).commit();
         for (int i = 1; i <= 10; i++) {
-            commitTouchMove(touch.move(0, center + QPoint(-50 - (i * 10), 0)).move(1, center + QPoint(50 + (i * 10), 0)));
-            if (QTest::currentTestFailed()) {
-                return;
-            }
+            QVERIFY_NO_FAILURE(commitTouchMove(touch.move(0, center + QPoint(-50 - (i * 10), 0)).move(1, center + QPoint(50 + (i * 10), 0))));
         }
         touch.release(0, center + QPoint(-150, 0)).release(1, center + QPoint(150, 0)).commit();
     }
@@ -591,10 +568,7 @@ void FlyViewGeoUITest::_testCameraGestures()
         for (int i = 1; i <= 18; i++) {
             const qreal a = -(i * 5) * M_PI / 180.0;  // decreasing angle = visual CCW with y down
             const QPoint d(qRound(r * qCos(a)), qRound(r * qSin(a)));
-            commitTouchMove(touch.move(0, center - d).move(1, center + d));
-            if (QTest::currentTestFailed()) {
-                return;
-            }
+            QVERIFY_NO_FAILURE(commitTouchMove(touch.move(0, center - d).move(1, center + d)));
         }
         touch.release(0, center + QPoint(0, r)).release(1, center + QPoint(0, -r)).commit();
     }
@@ -609,10 +583,7 @@ void FlyViewGeoUITest::_testCameraGestures()
 // control animates heading back to north-up
 void FlyViewGeoUITest::_testModeToggleAndCompass()
 {
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
 
     QQuickItem* const viewport = findVisibleItem(_rootItem, QStringLiteral("geoMapViewport"), kItemAppearTimeoutMs);
     QVERIFY2(viewport, "GeoMap 3D viewport not visible");
@@ -669,10 +640,7 @@ void FlyViewGeoUITest::_testModeToggleAndCompass()
 // elevations).
 void FlyViewGeoUITest::_testDebugHillsToggle()
 {
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
 
     QQuickItem* const viewport = findVisibleItem(_rootItem, QStringLiteral("geoMapViewport"), kItemAppearTimeoutMs);
     QVERIFY2(viewport, "GeoMap 3D viewport not visible");
@@ -735,10 +703,7 @@ void FlyViewGeoUITest::_testCircleEditHandles()
     QFETCH(qreal, distance);
     QFETCH(double, altitude);
 
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
 
     QQuickItem* const viewport = findVisibleItem(_rootItem, QStringLiteral("geoMapViewport"), kItemAppearTimeoutMs);
     QVERIFY2(viewport, "GeoMap 3D viewport not visible");
@@ -932,10 +897,7 @@ void FlyViewGeoUITest::_testLoiterRadiusEdit()
 // directions via QGroundControl.flightMapPosition/Zoom
 void FlyViewGeoUITest::_testMapViewSharedWithPlanView()
 {
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
 
     QQuickItem* const viewport = findVisibleItem(_rootItem, QStringLiteral("geoMapViewport"), kItemAppearTimeoutMs);
     QVERIFY2(viewport, "GeoMap 3D viewport not visible");
@@ -972,10 +934,7 @@ void FlyViewGeoUITest::_testMapViewSharedWithPlanView()
 // the tilt are each view's own
 void FlyViewGeoUITest::_testHeadingSharedWithPlanViewModeAndTiltAreNot()
 {
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
 
     QQuickItem* const viewport = findVisibleItem(_rootItem, QStringLiteral("geoMapViewport"), kItemAppearTimeoutMs);
     QVERIFY2(viewport, "GeoMap 3D viewport not visible");
@@ -1015,10 +974,7 @@ void FlyViewGeoUITest::_testHeadingSharedWithPlanViewModeAndTiltAreNot()
 // shared with Plan view still matches what the Fly View shows
 void FlyViewGeoUITest::_testResizeKeepsSharedZoom()
 {
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
 
     QQuickItem* const viewport = findVisibleItem(_rootItem, QStringLiteral("geoMapViewport"), kItemAppearTimeoutMs);
     QVERIFY2(viewport, "GeoMap 3D viewport not visible");
@@ -1046,14 +1002,10 @@ void FlyViewGeoUITest::_testPipExitAppliesSharedZoom()
 {
     // A configured video stream is what makes the Fly View offer PiP
     Fact* const videoSource = SettingsManager::instance()->videoSettings()->videoSource();
-    const QVariant savedVideoSource = videoSource->rawValue();
-    const auto videoGuard = qScopeGuard([videoSource, savedVideoSource] { videoSource->setRawValue(savedVideoSource); });
-    videoSource->setRawValue(QString::fromLatin1(VideoSettings::videoSourceUDPH264));
+    TestFixtures::SettingsFixture saved;
+    saved.setFactValue(videoSource, QString::fromLatin1(VideoSettings::videoSourceUDPH264));
 
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
 
     QQuickItem* const adapter = findVisibleItem(_rootItem, QStringLiteral("flyViewGeoMapAdapter"), kItemAppearTimeoutMs);
     QVERIFY2(adapter, "GeoMap adapter not visible");
@@ -1171,10 +1123,7 @@ void FlyViewGeoUITest::_testCenterRtkBaseWithoutVehicle()
 {
     TestFixtures::SettingsFixture saved;
     saved.setFactValue(SettingsManager::instance()->flyViewSettings()->showRtkBaseStation(), true);
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
     QVERIFY(!MultiVehicleManager::instance()->activeVehicle());
     auto* adapter = findVisibleItem(_rootItem, QStringLiteral("flyViewGeoMapAdapter"), kItemAppearTimeoutMs);
     QVERIFY(adapter);
@@ -1277,8 +1226,8 @@ void FlyViewGeoUITest::_testZoomToMissionFromVehicle()
 
     // A configured video stream is what makes the Fly View offer PiP
     Fact* const videoSource = SettingsManager::instance()->videoSettings()->videoSource();
-    const QVariant savedVideoSource = videoSource->rawValue();
-    const auto videoGuard = qScopeGuard([videoSource, savedVideoSource] { videoSource->setRawValue(savedVideoSource); });
+    TestFixtures::SettingsFixture saved;
+    saved.restoreOnExit(videoSource);
     if (inPip) {
         videoSource->setRawValue(QString::fromLatin1(VideoSettings::videoSourceUDPH264));
     }
@@ -1562,9 +1511,8 @@ void FlyViewGeoUITest::_testMissionLoiterCircleIsNotEditable()
 void FlyViewGeoUITest::_testVehicleMarkerGimbalAzimuth()
 {
     Fact* const showAzimuth = SettingsManager::instance()->gimbalControllerSettings()->showAzimuthIndicatorOnMap();
-    const QVariant savedShowAzimuth = showAzimuth->rawValue();
-    const auto showAzimuthGuard = qScopeGuard([showAzimuth, savedShowAzimuth] { showAzimuth->setRawValue(savedShowAzimuth); });
-    showAzimuth->setRawValue(true);
+    TestFixtures::SettingsFixture saved;
+    saved.setFactValue(showAzimuth, true);
 
     runWithMockLink([] { return MockLink::startPX4MockLink(MockConfiguration::OptionEnableGimbal); },
                     [this, showAzimuth](QPointer<MockLink>, Vehicle* vehicle) {

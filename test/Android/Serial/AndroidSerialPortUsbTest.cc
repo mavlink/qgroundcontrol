@@ -939,4 +939,4 @@ void AndroidSerialPortUsbTest::_clearDiscardsWhatTheDeviceHoldsInTheDirectionsGi
     QCOMPARE(java().purgedDirections, QSerialPort::Directions(directions));
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(AndroidSerialPortUsbTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(AndroidSerialPortUsbTest, TestLabel::Unit, TestLabel::Comms)

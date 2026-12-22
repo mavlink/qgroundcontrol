@@ -35,10 +35,7 @@ bool NTRIPSettingsUITest::_navigateToNtripPage()
 
 void NTRIPSettingsUITest::_testControlsGated()
 {
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
 
     QVERIFY(_navigateToNtripPage());
     QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("settingsTextField_ntripServerHostAddress")), "Host field not found on NTRIP page");

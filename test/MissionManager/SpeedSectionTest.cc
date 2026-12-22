@@ -166,54 +166,23 @@ void SpeedSectionTest::_testScanForSection()
     visualItems.clear();
     scanIndex = 0;
     // Flight speed command but incorrect settings
-    simpleMissionItem = validSpeedItem;
-    simpleMissionItem.setParam1(_controllerVehicle->multiRotor() ? 0 : 1);
-    visualItems.append(&simpleItem);
-    QCOMPARE(_speedSection->scanForSection(&visualItems, scanIndex), false);
-    QCOMPARE(visualItems.count(), 1);
-    QCOMPARE(_speedSection->settingsSpecified(), false);
-    visualItems.clear();
-    scanIndex = 0;
-    simpleMissionItem = validSpeedItem;
-    simpleMissionItem.setParam3(50);
-    visualItems.append(&simpleItem);
-    QCOMPARE(_speedSection->scanForSection(&visualItems, scanIndex), false);
-    QCOMPARE(visualItems.count(), 1);
-    QCOMPARE(_speedSection->settingsSpecified(), false);
-    visualItems.clear();
-    scanIndex = 0;
-    simpleMissionItem = validSpeedItem;
-    simpleMissionItem.setParam4(1);
-    visualItems.append(&simpleItem);
-    QCOMPARE(_speedSection->scanForSection(&visualItems, scanIndex), false);
-    QCOMPARE(visualItems.count(), 1);
-    QCOMPARE(_speedSection->settingsSpecified(), false);
-    visualItems.clear();
-    scanIndex = 0;
-    simpleMissionItem = validSpeedItem;
-    simpleMissionItem.setParam5(1);
-    visualItems.append(&simpleItem);
-    QCOMPARE(_speedSection->scanForSection(&visualItems, scanIndex), false);
-    QCOMPARE(visualItems.count(), 1);
-    QCOMPARE(_speedSection->settingsSpecified(), false);
-    visualItems.clear();
-    scanIndex = 0;
-    simpleMissionItem = validSpeedItem;
-    simpleMissionItem.setParam6(1);
-    visualItems.append(&simpleItem);
-    QCOMPARE(_speedSection->scanForSection(&visualItems, scanIndex), false);
-    QCOMPARE(visualItems.count(), 1);
-    QCOMPARE(_speedSection->settingsSpecified(), false);
-    visualItems.clear();
-    scanIndex = 0;
-    simpleMissionItem = validSpeedItem;
-    simpleMissionItem.setParam7(1);
-    visualItems.append(&simpleItem);
-    QCOMPARE(_speedSection->scanForSection(&visualItems, scanIndex), false);
-    QCOMPARE(visualItems.count(), 1);
-    QCOMPARE(_speedSection->settingsSpecified(), false);
-    visualItems.clear();
-    scanIndex = 0;
+    struct InvalidParam
+    {
+        void (MissionItem::*setParam)(double);
+        double value;
+    };
+
+    for (const InvalidParam& invalid :
+         {InvalidParam{&MissionItem::setParam1, _controllerVehicle->multiRotor() ? 0. : 1.}, InvalidParam{&MissionItem::setParam3, 50}, InvalidParam{&MissionItem::setParam4, 1},
+          InvalidParam{&MissionItem::setParam5, 1}, InvalidParam{&MissionItem::setParam6, 1}, InvalidParam{&MissionItem::setParam7, 1}}) {
+        simpleMissionItem = validSpeedItem;
+        (simpleMissionItem.*invalid.setParam)(invalid.value);
+        visualItems.append(&simpleItem);
+        QCOMPARE(_speedSection->scanForSection(&visualItems, scanIndex), false);
+        QCOMPARE(visualItems.count(), 1);
+        QCOMPARE(_speedSection->settingsSpecified(), false);
+        visualItems.clear();
+    }
     // Valid item in wrong position
     MissionItem waypointMissionItem(0, MAV_CMD_NAV_WAYPOINT, MAV_FRAME_GLOBAL_RELATIVE_ALT, 0, 0, 0, 0, 0, 0, 0, true, false);
     SimpleMissionItem simpleWaypointItem(planController(), false /* flyView */, waypointMissionItem);

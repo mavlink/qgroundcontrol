@@ -3,6 +3,7 @@
 #include <QtCore/QSettings>
 #include <QtTest/QSignalSpy>
 
+#include "Fact.h"
 #include "RemoteIDSettings.h"
 #include "SettingsManager.h"
 
@@ -22,34 +23,17 @@ void RemoteIDSettingsTest::init()
     RemoteIDSettings* settings = SettingsManager::instance()->remoteIDSettings();
     QVERIFY(settings);
 
-    _savedOperatorIDEU = settings->operatorIDEU()->rawValue();
-    _savedOperatorIDFAA = settings->operatorIDFAA()->rawValue();
-    _savedOperatorIDType = settings->operatorIDType()->rawValue();
-    _savedRegion = settings->region()->rawValue();
-    _savedSendOperatorID = settings->sendOperatorID()->rawValue();
-    _savedLocationType = settings->locationType()->rawValue();
-    _savedBasicID = settings->basicID()->rawValue();
-    _savedBasicIDType = settings->basicIDType()->rawValue();
-    _savedBasicIDUaType = settings->basicIDUaType()->rawValue();
+    // Region is restored first: its change handler writes sendOperatorID and locationType
+    _savedSettings.emplace();
+    for (Fact* const fact : {settings->region(), settings->operatorIDType(), settings->operatorIDEU(), settings->operatorIDFAA(), settings->sendOperatorID(),
+                             settings->locationType(), settings->basicID(), settings->basicIDType(), settings->basicIDUaType()}) {
+        _savedSettings->restoreOnExit(fact);
+    }
 }
 
 void RemoteIDSettingsTest::cleanup()
 {
-    RemoteIDSettings* settings = SettingsManager::instance()->remoteIDSettings();
-    QVERIFY(settings);
-
-    // Restore region first: its change handler writes sendOperatorID/locationType,
-    // which are restored to their saved values afterwards.
-    settings->region()->setRawValue(_savedRegion);
-    settings->operatorIDType()->setRawValue(_savedOperatorIDType);
-    settings->operatorIDEU()->setRawValue(_savedOperatorIDEU);
-    settings->operatorIDFAA()->setRawValue(_savedOperatorIDFAA);
-    settings->sendOperatorID()->setRawValue(_savedSendOperatorID);
-    settings->locationType()->setRawValue(_savedLocationType);
-    settings->basicID()->setRawValue(_savedBasicID);
-    settings->basicIDType()->setRawValue(_savedBasicIDType);
-    settings->basicIDUaType()->setRawValue(_savedBasicIDUaType);
-
+    _savedSettings.reset();
     UnitTest::cleanup();
 }
 

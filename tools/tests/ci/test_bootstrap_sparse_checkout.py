@@ -12,8 +12,8 @@ import fnmatch
 import re
 from typing import TYPE_CHECKING, Any
 
-from .._helpers import REPO_ROOT, TOOLS_DIR, get_steps, load_action
-from ._workflows import local_action, step_groups, uses_action
+from .._helpers import REPO_ROOT, TOOLS_DIR
+from ._workflows import expanded_steps, local_action, step_groups, strings, uses_action
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -29,33 +29,21 @@ NAMED_FILE = re.compile(
 PYTHON_VERSION_PIN = {"tools/uv.lock": "tools/.python-version"}
 
 
-def _strings(value: Any) -> Iterator[str]:
-    if isinstance(value, str):
-        yield value
-    elif isinstance(value, dict):
-        for child in value.values():
-            yield from _strings(child)
-    elif isinstance(value, list):
-        for child in value:
-            yield from _strings(child)
-
-
 def _step_files(step: dict[str, Any]) -> set[str]:
     """Files the step's script or inputs name; a checkout's inputs list what it fetches instead."""
     if uses_action(step, "actions/checkout"):
         return set()
-    texts = _strings([step.get("run"), step.get("with")])
+    texts = strings([step.get("run"), step.get("with")])
     return {name for text in texts for name in NAMED_FILE.findall(text)}
 
 
 def _named_files(steps: list[dict[str, Any]]) -> set[str]:
     """Files the steps name, with each local action they use and what its steps name in turn."""
     named: set[str] = set()
-    for step in steps:
+    for step in expanded_steps(steps):
         named |= _step_files(step)
         if name := local_action(step):
             named.add(f".github/actions/{name}/action.yml")
-            named |= _named_files(get_steps(load_action(name)))
     return named
 
 

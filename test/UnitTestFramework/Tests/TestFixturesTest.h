@@ -12,12 +12,8 @@ public:
 
 private slots:
     // Coordinate Fixtures
-    void _testCoordOrigin();
-    void _testCoordStandardLocations();
-    void _testCoordEdgeCases();
     void _testCoordinateComparisons_data();
     void _testCoordinateComparisons();
-    void _testCoordPolygon();
     void _testCoordWaypointPath();
 
     // TempFile/TempDir Fixtures

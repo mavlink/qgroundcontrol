@@ -3,19 +3,6 @@
 # Tests for geographic calculations, shapefile parsing, and KML handling
 # ============================================================================
 
-target_sources(
-    QGCUnitTests
-    PRIVATE
-        GeoTest.cc
-        GeoTest.h
-        KMLDomDocumentTest.cc
-        KMLDomDocumentTest.h
-        PlanarGeometryTest.cc
-        PlanarGeometryTest.h
-        ShapeTest.cc
-        ShapeTest.h
-)
-
 target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 # ----------------------------------------------------------------------------
@@ -37,7 +24,10 @@ qt_add_resources(
         polygon.kml
 )
 
-add_qgc_test(GeoTest LABELS Unit Utilities)
-add_qgc_test(KMLDomDocumentTest LABELS Unit Utilities)
-add_qgc_test(PlanarGeometryTest LABELS Unit Utilities)
-add_qgc_test(ShapeTest LABELS Unit Utilities)
+add_qgc_test_suites(
+    GeoTest
+    KMLDomDocumentTest
+    PlanarGeometryTest
+    ShapeTest
+    LABELS Unit Utilities
+)

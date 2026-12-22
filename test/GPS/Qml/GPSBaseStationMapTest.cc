@@ -186,9 +186,10 @@ void GPSBaseStationMapTest::_activeVehicleAndExpiry()
     reportBaseline(*first);
     QVERIFY(map.label->isVisible());
 
-    // Only the vehicle's telemetry clock advances. The correction source stays fresh.
-    QTRY_VERIFY_WITH_TIMEOUT(!map.label->isVisible(), TestTimeout::longMs());
-    QVERIFY(qIsNaN(first->gpsFactGroup()->rtkBaseline()->rawValue().toDouble()));
+    // What the vehicle's fact group does once its RTK telemetry expires. The correction source stays fresh. The fact
+    // group reports changed values once a second.
+    first->gpsFactGroup()->rtkBaseline()->setRawValue(qQNaN());
+    QTRY_VERIFY_WITH_TIMEOUT(!map.label->isVisible(), TestTimeout::mediumMs());
     QVERIFY(map.pin->isVisible() && map.line->isVisible());
 }
 

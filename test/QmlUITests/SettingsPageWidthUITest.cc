@@ -15,32 +15,16 @@ constexpr qreal kWidthTolerancePx = 1;
 
 }  // namespace
 
-void SettingsPageWidthUITest::_testPageFitsHerelinkWidth_data()
+void SettingsPageWidthUITest::_testPagesFitHerelinkWidth()
 {
-    QTest::addColumn<QString>("pageName");
-
     // Pages generated from *.SettingsUI.json that are always available
-    QTest::newRow("General") << QStringLiteral("General");
-    QTest::newRow("Fly View") << QStringLiteral("Fly View");
-    QTest::newRow("Plan View") << QStringLiteral("Plan View");
-    QTest::newRow("ADSB Server") << QStringLiteral("ADSB Server");
-    QTest::newRow("Comm Links") << QStringLiteral("Comm Links");
-    QTest::newRow("App Logging") << QStringLiteral("App Logging");
-    QTest::newRow("Maps") << QStringLiteral("Maps");
-    QTest::newRow("GNSS Receiver") << QStringLiteral("GNSS Receiver");
-    QTest::newRow("RTK Corrections") << QStringLiteral("RTK Corrections");
-    QTest::newRow("Remote ID") << QStringLiteral("Remote ID");
-    QTest::newRow("Telemetry") << QStringLiteral("Telemetry");
-}
+    const QStringList pageNames = {
+        QStringLiteral("General"),         QStringLiteral("Fly View"),    QStringLiteral("Plan View"), QStringLiteral("ADSB Server"),
+        QStringLiteral("Comm Links"),      QStringLiteral("App Logging"), QStringLiteral("Maps"),      QStringLiteral("GNSS Receiver"),
+        QStringLiteral("RTK Corrections"), QStringLiteral("Remote ID"),   QStringLiteral("Telemetry"),
+    };
 
-void SettingsPageWidthUITest::_testPageFitsHerelinkWidth()
-{
-    QFETCH(QString, pageName);
-
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
 
     // MainWindowSavedState sets a minimum size that onscreen platforms enforce
     _window->setMinimumWidth(0);
@@ -48,6 +32,15 @@ void SettingsPageWidthUITest::_testPageFitsHerelinkWidth()
     _window->resize(kHerelinkWidth, kHerelinkHeight);
     QTRY_COMPARE_WITH_TIMEOUT(_rootItem->width(), qreal(kHerelinkWidth), TestTimeout::shortMs());
 
+    for (const QString& pageName : pageNames) {
+        QVERIFY_NO_FAILURE(_verifyPageFits(pageName));
+    }
+
+    stopUI();
+}
+
+void SettingsPageWidthUITest::_verifyPageFits(const QString& pageName)
+{
     QVERIFY(openSettingsPage(pageName));
 
     QQuickItem* const flickable = findVisibleItem(_rootItem, QStringLiteral("settingsPageFlickable"));
@@ -55,7 +48,8 @@ void SettingsPageWidthUITest::_testPageFitsHerelinkWidth()
 
     QTRY_VERIFY2_WITH_TIMEOUT(
         flickable->property("contentWidth").toReal() <= flickable->width() + kWidthTolerancePx,
-        qPrintable(QStringLiteral("contentWidth %1 exceeds flickable width %2").arg(flickable->property("contentWidth").toReal()).arg(flickable->width())), TestTimeout::shortMs());
+        qPrintable(QStringLiteral("%1: contentWidth %2 exceeds flickable width %3").arg(pageName).arg(flickable->property("contentWidth").toReal()).arg(flickable->width())),
+        TestTimeout::shortMs());
 
     // contentWidth is capped by construction, so also check no child is wider than the layout
     QQuickItem* const layout = findItem(_rootItem, QStringLiteral("settingsPageLayout"));
@@ -67,10 +61,9 @@ void SettingsPageWidthUITest::_testPageFitsHerelinkWidth()
         }
         const qreal childRight = child->mapToScene(QPointF(child->width(), 0)).x();
         QVERIFY2(childRight <= rightEdge + kWidthTolerancePx,
-                 qPrintable(QStringLiteral("%1 extends %2 px past the page")
+                 qPrintable(QStringLiteral("%1: %2 extends %3 px past the page")
+                                .arg(pageName)
                                 .arg(child->objectName().isEmpty() ? QStringLiteral("<unnamed child>") : child->objectName())
                                 .arg(childRight - rightEdge)));
     }
-
-    stopUI();
 }

@@ -1,8 +1,9 @@
 #pragma once
 
-#include <QtCore/QVariant>
+#include <optional>
 
 #include "BaseClasses/VehicleTest.h"
+#include "RAIIFixtures.h"
 
 class RemoteIDManagerTest : public VehicleTestNoInitialConnect
 {
@@ -28,10 +29,5 @@ private slots:
     void _liveGpsArrivalBudget();
 
 private:
-    QVariant _savedOperatorIDEU;
-    QVariant _savedOperatorIDFAA;
-    QVariant _savedOperatorIDType;
-    QVariant _savedRegion;
-    QVariant _savedSendOperatorID;
-    QVariant _savedLocationType;
+    std::optional<TestFixtures::SettingsFixture> _savedSettings;
 };
