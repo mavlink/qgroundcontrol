@@ -113,4 +113,4 @@ void VehicleEstimatorStatusFactGroupTest::_estimatorStatusPreferred()
     QCOMPARE(factGroup.horizPosAccuracy()->rawValue().toFloat(), 1.5f);
 }
 
-UT_REGISTER_TEST(VehicleEstimatorStatusFactGroupTest, TestLabel::Unit, TestLabel::Vehicle)
+UT_REGISTER_TEST_LIGHTWEIGHT(VehicleEstimatorStatusFactGroupTest)

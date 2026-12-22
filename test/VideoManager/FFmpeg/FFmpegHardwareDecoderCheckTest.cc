@@ -58,4 +58,4 @@ void FFmpegHardwareDecoderCheckTest::_testWorkedAfterEnoughPictures()
     QVERIFY(check.worked());
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(FFmpegHardwareDecoderCheckTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(FFmpegHardwareDecoderCheckTest)

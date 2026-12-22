@@ -273,4 +273,4 @@ void NTRIPDataUsageTest::_limitEditedDuringBackoff()
     QCOMPARE(manager.dataUsage(), QStringLiteral("2.00 of 10 MB"));
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(NTRIPDataUsageTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(NTRIPDataUsageTest)

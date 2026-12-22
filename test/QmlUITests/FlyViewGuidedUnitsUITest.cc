@@ -7,12 +7,11 @@
 #include "Fact.h"
 #include "FlyViewSettings.h"
 #include "MockLink.h"
-#include "RAIIFixtures.h"
 #include "SettingsManager.h"
 #include "UnitsSettings.h"
 #include "Vehicle.h"
 
-UT_REGISTER_TEST(FlyViewGuidedUnitsUITest, TestLabel::Integration)
+UT_REGISTER_TEST(FlyViewGuidedUnitsUITest)
 
 namespace {
 
@@ -23,8 +22,7 @@ constexpr double kFeetToMeters = 0.3048;
 void FlyViewGuidedUnitsUITest::_testSliderFollowsUnitsChange()
 {
     Fact* const verticalUnitsFact = SettingsManager::instance()->unitsSettings()->verticalDistanceUnits();
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(verticalUnitsFact, UnitsSettings::VerticalDistanceUnitsMeters);
+    verticalUnitsFact->setRawValue(UnitsSettings::VerticalDistanceUnitsMeters);
 
     runWithMockLink(
         [] { return MockLink::startPX4MockLink(); },
@@ -32,9 +30,6 @@ void FlyViewGuidedUnitsUITest::_testSliderFollowsUnitsChange()
             // Home position arrives on MockLink's first 1Hz tick and is required for the PX4 AMSL conversion
             QVERIFY_TRUE_WAIT(vehicle->homePosition().isValid() && !qIsNaN(vehicle->homePosition().altitude()), TestTimeout::shortMs());
 
-            // The airborne transition creates QGCPressure, which warns on hosts without a pressure backend
-            ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Failed to connect to pressure backend")));
-            ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Error Initializing Pressure Sensor")));
             vehicle->sendMavCommand(vehicle->defaultComponentId(), MAV_CMD_NAV_TAKEOFF, false /* showError */, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 10.0f /* altitude */);
             QVERIFY_TRUE_WAIT(vehicle->airborne(), TestTimeout::longMs());
 
@@ -71,7 +66,7 @@ void FlyViewGuidedUnitsUITest::_testSliderFollowsUnitsChange()
             mockLink->clearReceivedMavCommandCounts();
 
             // Confirm by emitting the delay button's activated signal instead of simulating press-and-hold
-            QQuickItem* const confirmButton = findVisibleItem(_rootItem, QStringLiteral("guidedActionConfirmButton"), 3000);
+            QQuickItem* const confirmButton = findVisibleItem(_rootItem, QStringLiteral("guidedActionConfirmButton"));
             QVERIFY2(confirmButton, "Guided action confirm button never became visible");
             QVERIFY(QMetaObject::invokeMethod(confirmButton, "activated"));
 

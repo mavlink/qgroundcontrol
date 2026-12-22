@@ -11,7 +11,6 @@
 
 #include "Corrections/Support/CorrectionFixture.h"
 #include "Fact.h"
-#include "Fixtures/RAIIFixtures.h"
 #include "GPSCorrectionManager.h"
 #include "GPSManager.h"
 #include "GPSReceiver.h"
@@ -133,8 +132,8 @@ void GPSIndicatorTest::_pageFitsWidth()
     QVERIFY(status->mapRectToItem(item, status->boundingRect()).right() <= width + 1);
 
     QVERIFY(base.connect());
-    settings.saved.setFactValue(facts->numSatellites(), 12);
-    settings.saved.setFactValue(facts->numSatellitesUsed(), 7);
+    facts->numSatellites()->setRawValue(12);
+    facts->numSatellitesUsed()->setRawValue(7);
     facts->numSatellites()->sendDeferredValueChangedSignal();
     facts->numSatellitesUsed()->sendDeferredValueChangedSignal();
     QVERIFY(satellites->isVisible() && usage->isVisible());
@@ -246,10 +245,9 @@ void GPSIndicatorTest::_pageCorrectionsFitWidth()
 
 void GPSIndicatorTest::_pageOffersNtripConnect()
 {
-    TestFixtures::SettingsFixture saved;
     NTRIPSettings* ntrip = SettingsManager::instance()->ntripSettings();
-    saved.setFactValue(ntrip->ntripServerConnectEnabled(), false);
-    saved.setFactValue(ntrip->ntripServerHostAddress(), QString());
+    ntrip->ntripServerConnectEnabled()->setRawValue(false);
+    ntrip->ntripServerHostAddress()->setRawValue(QString());
     GPSTest::QmlWindowFixture window;
     GPSTest::QmlEngine engine;
     std::unique_ptr<QObject> page = createIndicatorPage(engine, window, nullptr);
@@ -267,10 +265,9 @@ void GPSIndicatorTest::_pageOffersNtripConnect()
 
 void GPSIndicatorTest::_pageVehicleMeasurements()
 {
-    TestFixtures::SettingsFixture saved;
     UnitsSettings* const units = SettingsManager::instance()->unitsSettings();
-    saved.setFactValue(units->horizontalDistanceUnits(), UnitsSettings::HorizontalDistanceUnitsMeters);
-    saved.setFactValue(units->verticalDistanceUnits(), UnitsSettings::VerticalDistanceUnitsFeet);
+    units->horizontalDistanceUnits()->setRawValue(UnitsSettings::HorizontalDistanceUnitsMeters);
+    units->verticalDistanceUnits()->setRawValue(UnitsSettings::VerticalDistanceUnitsFeet);
     Vehicle vehicle(MAV_AUTOPILOT_PX4, MAV_TYPE_QUADROTOR);
     auto* gps = vehicle.gpsFactGroup();
     QVERIFY(gps);
@@ -328,7 +325,7 @@ void GPSIndicatorTest::_pageFixLabelsFit()
     RTKSettingsFixture settings(gpsReceiverManufacturerForType(GPSType::ublox));
     AppReceiver base;
     QVERIFY(base.connect());
-    settings.saved.setFactValue(base.facts()->fixType(), static_cast<int>(GPSFixQuality::RTKFloat));
+    base.facts()->fixType()->setRawValue(static_cast<int>(GPSFixQuality::RTKFloat));
     Vehicle vehicle(MAV_AUTOPILOT_PX4, MAV_TYPE_QUADROTOR);
     auto* gps = vehicle.gpsFactGroup();
     QVERIFY(gps);
@@ -351,7 +348,7 @@ void GPSIndicatorTest::_pageFixLabelsFit()
 void GPSIndicatorTest::_pageSurveyPreview()
 {
     RTKSettingsFixture settings(gpsReceiverManufacturerForType(GPSType::ublox));
-    settings.saved.setFactValue(SettingsManager::instance()->unitsSettings()->verticalDistanceUnits(), UnitsSettings::VerticalDistanceUnitsFeet);
+    SettingsManager::instance()->unitsSettings()->verticalDistanceUnits()->setRawValue(UnitsSettings::VerticalDistanceUnitsFeet);
     AppReceiver base;
     QVERIFY(base.connect());
     GPSTest::QmlWindowFixture window(200, 900);
@@ -697,9 +694,8 @@ void GPSIndicatorTest::_overdueSurvey()
 
 void GPSIndicatorTest::_fixedBaseMismatch()
 {
-    TestFixtures::SettingsFixture saved;
     Fact* const distanceUnits = SettingsManager::instance()->unitsSettings()->horizontalDistanceUnits();
-    saved.setFactValue(distanceUnits, UnitsSettings::HorizontalDistanceUnitsMeters);
+    distanceUnits->setRawValue(UnitsSettings::HorizontalDistanceUnitsMeters);
     ScriptedGPSReceiver harness;
     auto config = receiverConfiguration();
     config.base.mode = GPSBaseStationConfig::Fixed{.position = kSurveyedPosition, .accuracyMeters = 0.5f};
@@ -829,4 +825,4 @@ void GPSIndicatorTest::_receiverAntennaWarning()
     QCOMPARE(colorOf(label), palette.textPrimary());
 }
 
-UT_REGISTER_TEST(GPSIndicatorTest, TestLabel::Unit)
+UT_REGISTER_TEST(GPSIndicatorTest)

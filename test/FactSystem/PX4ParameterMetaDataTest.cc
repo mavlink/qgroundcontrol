@@ -353,18 +353,14 @@ void PX4ParameterMetaDataTest::_getParameterMetaDataVersionInfo()
 {
     // Schema-only version (no parameter_version_major/minor) → null
     const QByteArray schemaData = QJsonDocument(_makeRoot({}, 1)).toJson(QJsonDocument::Compact);
-    QTemporaryFile schemaFile;
-    QVERIFY(writeJsonToTempFile(schemaFile, schemaData));
-    QVERIFY(ParameterMetaData::versionFromMetaDataFile(schemaFile.fileName()).isNull());
+    QVERIFY(ParameterMetaData::versionFromMetaDataFile(writeTempFile(QStringLiteral("schema.json"), schemaData)).isNull());
 
     // Explicit parameter catalog version → extracted
     QJsonObject versioned = _makeRoot({}, 1);
     versioned[u"parameter_version_major"_s] = 1;
     versioned[u"parameter_version_minor"_s] = 15;
     const QByteArray versionedData = QJsonDocument(versioned).toJson(QJsonDocument::Compact);
-    QTemporaryFile versionedFile;
-    QVERIFY(writeJsonToTempFile(versionedFile, versionedData));
-    const QVersionNumber version = ParameterMetaData::versionFromMetaDataFile(versionedFile.fileName());
+    const QVersionNumber version = ParameterMetaData::versionFromMetaDataFile(writeTempFile(QStringLiteral("versioned.json"), versionedData));
     QCOMPARE(version.majorVersion(), 1);
     QCOMPARE(version.minorVersion(), 15);
 }
@@ -400,13 +396,7 @@ void PX4ParameterMetaDataTest::_getVersionInfoMissingFile()
 
 void PX4ParameterMetaDataTest::_getVersionInfoInvalidJson()
 {
-    QTemporaryFile tmpFile;
-    tmpFile.setFileTemplate(QStringLiteral("XXXXXX.json"));
-    QVERIFY(tmpFile.open());
-    tmpFile.write("not valid json{{{");
-    tmpFile.close();
-
-    const QVersionNumber version = ParameterMetaData::versionFromMetaDataFile(tmpFile.fileName());
+    const QVersionNumber version = ParameterMetaData::versionFromMetaDataFile(writeTempFile(QStringLiteral("invalid.json"), "not valid json{{{"));
     QVERIFY(version.isNull());
 }
 
@@ -586,4 +576,4 @@ void PX4ParameterMetaDataTest::_versionFromJsonDataNoVersion()
     QVERIFY(ParameterMetaData::versionFromJsonData("not json{{{").isNull());
 }
 
-UT_REGISTER_TEST(PX4ParameterMetaDataTest, TestLabel::Unit)
+UT_REGISTER_TEST(PX4ParameterMetaDataTest)

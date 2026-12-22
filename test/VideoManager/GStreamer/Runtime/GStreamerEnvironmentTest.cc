@@ -12,7 +12,6 @@
 #include <QtCore/QProcessEnvironment>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QSysInfo>
-#include <QtCore/QTemporaryDir>
 
 #include "Fixtures/RAIIFixtures.h"
 #include "GStreamerEnvironment.h"
@@ -68,15 +67,13 @@ bool setModificationTime(const QString& path, const QDateTime& time)
 void GStreamerEnvironmentTest::_testPrivateRegistry()
 {
     const ManagedEnvGuard guard;
-    QTemporaryDir root;
-    QVERIFY(root.isValid());
-    const QString stablePlugins = root.filePath(QStringLiteral("stable/lib/gstreamer-1.0"));
-    const QString dailyPlugins = root.filePath(QStringLiteral("daily/lib/gstreamer-1.0"));
+    const QString stablePlugins = tempFilePath(QStringLiteral("stable/lib/gstreamer-1.0"));
+    const QString dailyPlugins = tempFilePath(QStringLiteral("daily/lib/gstreamer-1.0"));
 
     QVERIFY(GStreamer::Environment::usePrivateRegistry(QString(), stablePlugins).isEmpty());
     QVERIFY(!qEnvironmentVariableIsSet("GST_REGISTRY"));
 
-    const QString cacheDir = QDir::cleanPath(root.filePath(QStringLiteral("cache/QGroundControl")));
+    const QString cacheDir = QDir::cleanPath(tempFilePath(QStringLiteral("cache/QGroundControl")));
     guint major = 0;
     guint minor = 0;
     guint micro = 0;
@@ -132,15 +129,13 @@ void GStreamerEnvironmentTest::_testPrivateRegistryStableInstall()
     QFETCH(bool, shared);
 
     const ManagedEnvGuard guard;
-    QTemporaryDir cacheDir;
-    QVERIFY(cacheDir.isValid());
     const auto registryFor = [&](const QString& mount, const QString& path) {
         qunsetenv("GST_REGISTRY");
         if (!appImage.isEmpty()) {
             qputenv("APPIMAGE", appImage.toUtf8());
             qputenv("APPDIR", mount.toUtf8());
         }
-        return GStreamer::Environment::usePrivateRegistry(cacheDir.path(), path);
+        return GStreamer::Environment::usePrivateRegistry(tempDirPath(), path);
     };
 
     const QString first = registryFor(firstMount, firstPath);
@@ -152,23 +147,21 @@ void GStreamerEnvironmentTest::_testPrivateRegistryStableInstall()
 void GStreamerEnvironmentTest::_testPrivateRegistryPrunesUnusedRegistries()
 {
     const ManagedEnvGuard guard;
-    QTemporaryDir cacheDir;
-    QVERIFY(cacheDir.isValid());
-    const QString plugins = cacheDir.filePath(QStringLiteral("install/lib/gstreamer-1.0"));
-    const QString registry = GStreamer::Environment::usePrivateRegistry(cacheDir.path(), plugins);
+    const QString plugins = tempFilePath(QStringLiteral("install/lib/gstreamer-1.0"));
+    const QString registry = GStreamer::Environment::usePrivateRegistry(tempDirPath(), plugins);
     QVERIFY(!registry.isEmpty());
 
     const QDateTime unusedTime = QDateTime::currentDateTimeUtc().addDays(-31);
-    const QString unused = cacheDir.filePath(QStringLiteral("gstreamer-1.20.0-x86_64.bin"));
-    const QString recent = cacheDir.filePath(QStringLiteral("gstreamer-1.28.4-x86_64-0123abcd.bin"));
-    const QString unrelated = cacheDir.filePath(QStringLiteral("other.bin"));
+    const QString unused = tempFilePath(QStringLiteral("gstreamer-1.20.0-x86_64.bin"));
+    const QString recent = tempFilePath(QStringLiteral("gstreamer-1.28.4-x86_64-0123abcd.bin"));
+    const QString unrelated = tempFilePath(QStringLiteral("other.bin"));
     for (const QString& path : {registry, unused, unrelated}) {
         QVERIFY2(setModificationTime(path, unusedTime), qPrintable(path));
     }
     QVERIFY(setModificationTime(recent, QDateTime::currentDateTimeUtc()));
 
     qunsetenv("GST_REGISTRY");
-    QCOMPARE(GStreamer::Environment::usePrivateRegistry(cacheDir.path(), plugins), registry);
+    QCOMPARE(GStreamer::Environment::usePrivateRegistry(tempDirPath(), plugins), registry);
     QVERIFY(!QFileInfo::exists(unused));
     QVERIFY(QFileInfo::exists(recent));
     QVERIFY(QFileInfo::exists(unrelated));
@@ -188,13 +181,11 @@ void GStreamerEnvironmentTest::_testPrivateRegistryKeepsUserRegistry()
 {
     QFETCH(QByteArray, variable);
     const ManagedEnvGuard guard;
-    QTemporaryDir root;
-    QVERIFY(root.isValid());
-    const QString userRegistry = root.filePath(QStringLiteral("user.bin"));
+    const QString userRegistry = tempFilePath(QStringLiteral("user.bin"));
     qputenv(variable.constData(), userRegistry.toUtf8());
 
-    const QString cacheDir = root.filePath(QStringLiteral("cache"));
-    QVERIFY(GStreamer::Environment::usePrivateRegistry(cacheDir, root.filePath(QStringLiteral("plugins"))).isEmpty());
+    const QString cacheDir = tempFilePath(QStringLiteral("cache"));
+    QVERIFY(GStreamer::Environment::usePrivateRegistry(cacheDir, tempFilePath(QStringLiteral("plugins"))).isEmpty());
     QCOMPARE(qEnvironmentVariable(variable.constData()), userRegistry);
     if (variable != QByteArrayLiteral("GST_REGISTRY")) {
         QVERIFY(!qEnvironmentVariableIsSet("GST_REGISTRY"));
@@ -268,14 +259,12 @@ void GStreamerEnvironmentTest::_testBundledRuntime()
     qputenv("PYTHONPATH", QByteArrayLiteral("/qgc-test/python"));
 
     // An app in <root>/bin with its runtime in <root>/lib and <root>/libexec, as the desktop installs lay it out.
-    QTemporaryDir root;
-    QVERIFY(root.isValid());
-    const QString appDir = root.filePath(QStringLiteral("bin"));
-    const QString pluginDir = root.filePath(QStringLiteral("lib/gstreamer-1.0"));
+    const QString appDir = tempFilePath(QStringLiteral("bin"));
+    const QString pluginDir = tempFilePath(QStringLiteral("lib/gstreamer-1.0"));
 #ifdef Q_OS_WIN
-    const QString scanner = root.filePath(QStringLiteral("libexec/gstreamer-1.0/gst-plugin-scanner.exe"));
+    const QString scanner = tempFilePath(QStringLiteral("libexec/gstreamer-1.0/gst-plugin-scanner.exe"));
 #else
-    const QString scanner = root.filePath(QStringLiteral("libexec/gstreamer-1.0/gst-plugin-scanner"));
+    const QString scanner = tempFilePath(QStringLiteral("libexec/gstreamer-1.0/gst-plugin-scanner"));
 #endif
     for (const QString& dir : {appDir, pluginDir, QFileInfo(scanner).absolutePath()}) {
         QVERIFY(QDir().mkpath(dir));
@@ -284,7 +273,7 @@ void GStreamerEnvironmentTest::_testBundledRuntime()
     QVERIFY(scannerFile.open(QIODevice::WriteOnly));
     scannerFile.close();
     QVERIFY(scannerFile.setPermissions(scannerFile.permissions() | QFileDevice::ExeOwner));
-    const QString gioModuleDir = gioModules ? root.filePath(QStringLiteral("lib/gio/modules")) : QString();
+    const QString gioModuleDir = gioModules ? tempFilePath(QStringLiteral("lib/gio/modules")) : QString();
     if (gioModules) {
         QVERIFY(QDir().mkpath(gioModuleDir));
     }
@@ -345,9 +334,7 @@ void GStreamerEnvironmentTest::_testEnvironmentSetup()
 
 void GStreamerEnvironmentTest::_testWriteIfChanged()
 {
-    QTemporaryDir root;
-    QVERIFY(root.isValid());
-    const QString path = root.filePath(QStringLiteral("ssl/certs/ca-certificates.crt"));
+    const QString path = tempFilePath(QStringLiteral("ssl/certs/ca-certificates.crt"));
     const auto content = [&path] {
         QFile file(path);
         return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
@@ -367,4 +354,4 @@ void GStreamerEnvironmentTest::_testWriteIfChanged()
     QCOMPARE(content(), QByteArrayLiteral("other bundle"));
 }
 
-UT_REGISTER_TEST(GStreamerEnvironmentTest, TestLabel::Unit)
+UT_REGISTER_TEST(GStreamerEnvironmentTest)

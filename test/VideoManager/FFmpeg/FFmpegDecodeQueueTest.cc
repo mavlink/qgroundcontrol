@@ -161,4 +161,4 @@ void FFmpegDecodeQueueTest::_testCloseEndsPop()
     QVERIFY(!queue.pop());
 }
 
-UT_REGISTER_TEST(FFmpegDecodeQueueTest, TestLabel::Unit)
+UT_REGISTER_TEST(FFmpegDecodeQueueTest)

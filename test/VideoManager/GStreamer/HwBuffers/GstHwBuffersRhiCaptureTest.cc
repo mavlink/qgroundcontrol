@@ -45,4 +45,4 @@ void GstHwBuffersRhiCaptureTest::_testDevicePublishedAfterSceneGraphReinitialise
     QTRY_VERIFY_WITH_TIMEOUT(HwBuffers::graphicsDeviceSettled(), TestTimeout::mediumMs());
 }
 
-UT_REGISTER_TEST(GstHwBuffersRhiCaptureTest, TestLabel::Integration)
+UT_REGISTER_TEST(GstHwBuffersRhiCaptureTest)

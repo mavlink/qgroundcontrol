@@ -112,4 +112,4 @@ void PX4RepositionTest::_changeAltitudeAfterPauseSendsCommandInt()
     _verifyRepositionCommandInt(qQNaN(), static_cast<float>(expectedAltitude));
 }
 
-UT_REGISTER_TEST(PX4RepositionTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(PX4RepositionTest)

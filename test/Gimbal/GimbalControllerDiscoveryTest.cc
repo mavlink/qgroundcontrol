@@ -32,11 +32,6 @@ constexpr int kNoNewRequestWindowMs = 300;       // spans several MockLink heart
 
 void GimbalControllerDiscoveryTest::_startGimbalMockLink(const std::function<void(MockConfiguration*)>& configure, const std::function<void(MockLinkGimbal*)>& prepareGimbal)
 {
-    QVERIFY2(!_mockLink, "MockLink already connected");
-
-    QSignalSpy spyVehicle(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged);
-    QVERIFY(spyVehicle.isValid());
-
     MockConfiguration* const config = new MockConfiguration(QStringLiteral("Gimbal discovery MockLink"));
     config->setFirmwareType(MAV_AUTOPILOT_PX4);
     config->setVehicleType(MAV_TYPE_QUADROTOR);
@@ -45,18 +40,14 @@ void GimbalControllerDiscoveryTest::_startGimbalMockLink(const std::function<voi
         configure(config);
     }
 
-    _mockLink = MockLink::startMockLink(config);
-    QVERIFY(_mockLink);
-    (void) connect(_mockLink, &QObject::destroyed, this, [this]() { _mockLink = nullptr; });
-    QVERIFY(mockGimbal());
-    if (prepareGimbal) {
-        prepareGimbal(mockGimbal());
-    }
-
-    QVERIFY2(UnitTest::waitForSignal(spyVehicle, TestTimeout::longMs(), QStringLiteral("activeVehicleChanged")), "Timeout waiting for vehicle connection");
-    _vehicle = MultiVehicleManager::instance()->activeVehicle();
-    QVERIFY(_vehicle);
-    QVERIFY_TRUE_WAIT(_vehicle->isInitialConnectComplete(), TestTimeout::longMs());
+    _connectMockLink([config, &prepareGimbal]() -> MockLink* {
+        MockLink* const link = MockLink::startMockLink(config);
+        MockLinkGimbal* const gimbal = link ? link->mockLinkGimbal() : nullptr;
+        if (gimbal && prepareGimbal) {
+            prepareGimbal(gimbal);
+        }
+        return gimbal ? link : nullptr;
+    });
 }
 
 GimbalController* GimbalControllerDiscoveryTest::gimbalController() const
@@ -271,4 +262,4 @@ void GimbalControllerDiscoveryTest::_testStatusIntervalRetryFallback()
     QCOMPARE(requests[kIgnoredRequests], kStatusIntervalFallbackUs);
 }
 
-UT_REGISTER_TEST(GimbalControllerDiscoveryTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(GimbalControllerDiscoveryTest)

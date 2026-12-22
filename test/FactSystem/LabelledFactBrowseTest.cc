@@ -55,4 +55,4 @@ void LabelledFactBrowseTest::_longPathStaysWithinContainer_test()
     }
 }
 
-UT_REGISTER_TEST(LabelledFactBrowseTest, TestLabel::Unit)
+UT_REGISTER_TEST(LabelledFactBrowseTest)

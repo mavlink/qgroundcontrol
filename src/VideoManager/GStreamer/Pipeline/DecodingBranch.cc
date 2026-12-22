@@ -381,7 +381,9 @@ void DecodingBranch::_removeDecoder()
     if (_decoder) {
         _decoderPadAdded.disconnect();
         _decoderElementAdded.disconnect();
-        GStreamer::disposeChild(_decoder.get());
+        // Flushed: vtdec, when it failed to open its session, may leave its output thread waiting for frames, for which
+        // going NULL would wait forever.
+        GStreamer::flushAndDisposeChild(_decoder.get());
         _decoder.reset();
         _pluggedDecoder.reset();
         _hardwareDecoder = false;
@@ -480,7 +482,9 @@ GstPadProbeReturn DecodingBranch::_gateProbe(GstPad* /*pad*/, GstPadProbeInfo* i
         const quint64 leaked = self->_overruns.exchange(0, std::memory_order_relaxed);
         (void) self->_framesDropped.fetch_add(leaked, std::memory_order_relaxed);
         if ((leaked > 0) && !self->_gateClosed.exchange(true, std::memory_order_relaxed)) {
-            self->_gateClosedAtMs.store(StreamWatchdog::now(), std::memory_order_relaxed);
+            const qint64 now = StreamWatchdog::now();
+            self->_gateClosedAtMs.store(now, std::memory_order_relaxed);
+            self->_gateExcusedToMs = now;
             self->_context.post([self]() { self->_head.requestKeyframe(); });
         }
     } else {
@@ -495,7 +499,7 @@ GstPadProbeReturn DecodingBranch::_gateProbe(GstPad* /*pad*/, GstPadProbeInfo* i
             (void) self->_framesDropped.fetch_add(1, std::memory_order_relaxed);
             // The gate's time is not the decoder's: with the shortest stream timeout the decoder counts as stalled
             // after as long as the gate may stay closed.
-            self->_context.watchdog->excuseSinkSilence(now);
+            self->_context.watchdog->pauseSinkClock(now - std::exchange(self->_gateExcusedToMs, now));
             return GST_PAD_PROBE_DROP;
         }
         // Told once at a level that shows: the same holds for every later request to this stream's sender.

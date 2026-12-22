@@ -55,10 +55,9 @@ environments.
 ## Build Timelines and Runner Debugging
 
 - Build and test jobs register `Kesin11/actions-timeline` (queueing and step timing in the job
-  summary), except Windows `gstreamer-tests` and Linux `appimage-distros`. A timeline is a snapshot
-  at that job's completion.
+  summary), except Linux `appimage-distros`. A timeline is a snapshot at that job's completion.
 - **Debug a failed runner**: dispatch a platform or Docker workflow with `debug_runner`. Each failed
-  job with a timeline, and `gstreamer-tests`, opens an actor-only `mxschmitt/action-tmate` session.
+  job with a timeline opens an actor-only `mxschmitt/action-tmate` session.
   Connect with the SSH command in the step log and a key registered to your account; run
   `touch continue` in the checkout to finish. Setup plus session time out after 15 minutes.
   - Such a run has its own concurrency group.

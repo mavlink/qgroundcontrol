@@ -13,17 +13,7 @@
 
 void ProximityRadarValuesTest::_testRadarValues()
 {
-    QVERIFY2(!_mockLink, "MockLink already connected");
-
-    QSignalSpy activeVehicleSpy(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged);
-    QVERIFY(activeVehicleSpy.isValid());
-
-    _mockLink = MockLink::startPX4MockLink(MockConfiguration::OptionEnableProximity);
-    QVERIFY(_mockLink);
-
-    QVERIFY_SIGNAL_WAIT(activeVehicleSpy, TestTimeout::longMs());
-    _vehicle = MultiVehicleManager::instance()->activeVehicle();
-    QVERIFY(_vehicle);
+    QVERIFY_NO_FAILURE(_connectMockLink([] { return MockLink::startPX4MockLink(MockConfiguration::OptionEnableProximity); }, WaitFor::Vehicle));
 
     QQmlEngine engine;
     engine.addImportPath(QStringLiteral("qrc:/qml"));
@@ -73,4 +63,4 @@ void ProximityRadarValuesTest::_testRadarValues()
     _disconnectMockLink();
 }
 
-UT_REGISTER_TEST(ProximityRadarValuesTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(ProximityRadarValuesTest)

@@ -730,10 +730,11 @@ void GstVideoReceiverRecordingTest::_testStopRecordsFramesStillQueued()
     QVERIFY(gate->waitUntilReached(TestTimeout::mediumDuration()));
     QVERIFY_TRUE_WAIT(queued.load(std::memory_order_relaxed) >= (recorded.load(std::memory_order_relaxed) + kFrameRate), TestTimeout::mediumMs());
 
+    // Counted ahead of the stop: a frame that arrives behind it doesn't belong to the recording.
+    const int queuedAtStop = queued.load(std::memory_order_relaxed);
     stream.receiver->stopRecording();
     // The worker got to the request.
     QVERIFY(runOnPipeline(stream.receiver.get(), [](GstElement*) {}));
-    const int queuedAtStop = queued.load(std::memory_order_relaxed);
     QVERIFY(recorded.load(std::memory_order_relaxed) < queuedAtStop);
     QVERIFY(stream.recordingFinishedSpy.isEmpty());
 
@@ -1084,4 +1085,4 @@ void GstVideoReceiverRecordingTest::_testDestroyWithHungRecorderIsBounded()
         TestTimeout::mediumDuration(), u"abandoned pipeline released"));
 }
 
-UT_REGISTER_TEST(GstVideoReceiverRecordingTest, TestLabel::Integration)
+UT_REGISTER_TEST(GstVideoReceiverRecordingTest)

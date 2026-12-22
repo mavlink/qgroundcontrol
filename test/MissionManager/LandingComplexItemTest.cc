@@ -460,4 +460,4 @@ void SimpleLandingComplexItem::_updateFlightPathSegmentsDontCallDirectly()
     _masterController->missionController()->recalcTerrainProfile();
 }
 
-UT_REGISTER_TEST(LandingComplexItemTest, TestLabel::Unit, TestLabel::MissionManager)
+UT_REGISTER_TEST(LandingComplexItemTest)

@@ -64,6 +64,7 @@ set_target_properties(
     PROPERTIES
         AUTOMOC ON
 )
+target_include_directories(QGCUtilityLibraryTest PRIVATE ../../UnitTestFramework)
 target_link_libraries(
     QGCUtilityLibraryTest
     PRIVATE

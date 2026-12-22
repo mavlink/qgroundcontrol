@@ -104,6 +104,7 @@ Change detection and build-matrix planners.
 | `planning/detect_changes.py` | Decide which platforms the current GitHub event builds, for plan_platform.py. | `planning/plan_docker_builds.py`, `planning/plan_platform.py` |
 | `planning/plan_docker_builds.py` | Select the Docker workflow's build legs for plan_platform.py. | `planning/plan_platform.py` |
 | `planning/plan_platform.py` | Plan a platform workflow's builds for the current GitHub event. | `_detect-changes.yml` |
+| `planning/windows_matrix.py` | The Windows workflow's package legs, for plan_platform.py. | `planning/plan_platform.py` |
 
 ### `publish/`
 
@@ -198,9 +199,9 @@ interpreter versions are in [runners.md](../../.github/ci-notes/runners.md#the-r
 
 Run CI's suite with `just test-python`; it installs CI's dependency groups, so nothing skips for lack of them.
 
-- Every production script needs `tools/tests/ci/test_<script>.py`, and every test there must match a script.
-  Entry scripts define `main(argv)` so tests call it instead of patching `sys.argv`.
-- **Contract tests** (workflows, actions, presets, deploy files) go in `tools/tests/ci/contracts/`. One must
+- Every production script needs `tools/tests/ci/<package>/test_<script>.py`, and every test there must match a
+  script. Entry scripts define `main(argv)` so tests call it instead of patching `sys.argv`.
+- **Contract tests** (workflows, actions, presets, packaging) go in `tools/tests/ci/contracts/`. One must
   state a cross-file invariant, sweep every workflow or action, or run code; restating one workflow's steps,
   names, or conditions is not accepted. Match actions by name, never by version
   (`uses_action(step, "actions/checkout")`). Sweep helpers are in [`_workflows.py`](../tests/ci/_workflows.py);

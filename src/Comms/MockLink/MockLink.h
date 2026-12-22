@@ -101,6 +101,20 @@ public:
     /// Test API: makes the simulated vehicle refuse motor tests, as ArduPilot does when its checks fail
     void setMotorTestRejected(bool rejected) { _motorTestRejected = rejected; }
 
+    /// Test API: what a test can change in the simulated vehicle
+    struct TestState
+    {
+        QMap<int, QMap<QString, QVariant>> params;
+        uint8_t baseMode = 0;
+        uint32_t customMode = 0;
+    };
+    TestState testState() const { return {_mapParamName2Value, _mavBaseMode, _mavCustomMode}; }
+
+    /// Test API: puts @a state back, ends the failures simulated by MockLink itself and forgets what was received, for a
+    /// test fixture which keeps one vehicle for several tests. The FTP server, camera, gimbal, calibration pose and
+    /// signing are not touched.
+    void restoreTestState(const TestState& state);
+
     MockLinkFTP* mockLinkFTP() const;
     MockLinkGimbal* mockLinkGimbal() const { return _mockLinkGimbal; }
 

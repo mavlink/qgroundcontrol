@@ -3,7 +3,7 @@
 #include "SensorsComponentController.h"
 #include "Vehicle.h"
 
-UT_REGISTER_TEST_LIGHTWEIGHT(SensorsComponentControllerTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(SensorsComponentControllerTest)
 
 void SensorsComponentControllerTest::_largeVehicleCalibrationResult_data()
 {

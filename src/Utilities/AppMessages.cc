@@ -27,10 +27,22 @@ void showRebootAppMessage(const QString& message, const QString& title)
     }
 }
 
+#ifdef QGC_UNITTEST_BUILD
+namespace {
+
+bool s_runningUnitTests = false;
+
+}  // namespace
+
 bool runningUnitTests()
 {
-    auto* const app = qgcApp();
-    return app && app->runningUnitTests();
+    return s_runningUnitTests;
 }
+
+void setRunningUnitTests()
+{
+    s_runningUnitTests = true;
+}
+#endif
 
 }  // namespace QGC

@@ -22,15 +22,6 @@ protected slots:
     void cleanup() override;
 
 protected:
-    // Shared timeouts (file-local constants would collide across suites in a unity build).
-    // Patch timeout: tile counting and the map scale need the map's corner picks, which land
-    // once the first terrain patches of a freshly opened map exist.
-    static constexpr int kItemAppearTimeoutMs = 10000;
-    static constexpr int kSettleTimeoutMs = 5000;
-    static constexpr int kPatchTimeoutMs = 15000;
-    static constexpr int kDownloadTimeoutMs = 10000;
-    static constexpr int kActionTimeoutMs = 15000;
-
     struct SeededTileSet
     {
         QString name;

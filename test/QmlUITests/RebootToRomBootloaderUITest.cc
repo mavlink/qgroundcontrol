@@ -10,7 +10,7 @@
 #include "MultiVehicleManager.h"
 #include "Vehicle.h"
 
-UT_REGISTER_TEST(RebootToRomBootloaderUITest, TestLabel::Integration)
+UT_REGISTER_TEST(RebootToRomBootloaderUITest)
 
 namespace {
 
@@ -24,9 +24,9 @@ void RebootToRomBootloaderUITest::_showVehicleActions()
 {
     QVERIFY_NO_FAILURE(navigateToConfigureView());
     QVERIFY(clickSidebarButton(QStringLiteral("vehicleConfig_firmwareButton")));
-    QVERIFY(findVisibleItem(_rootItem, QStringLiteral("setupPage_advancedCheckBox"), 3000));
+    QVERIFY(findVisibleItem(_rootItem, QStringLiteral("setupPage_advancedCheckBox")));
     QVERIFY(clickButton(QStringLiteral("setupPage_advancedCheckBox")));
-    QVERIFY(findVisibleItem(_rootItem, kRebootButton, 3000));
+    QVERIFY(findVisibleItem(_rootItem, kRebootButton));
 }
 
 void RebootToRomBootloaderUITest::_openConfirmDialog()
@@ -90,7 +90,6 @@ void RebootToRomBootloaderUITest::_rebootSentOnlyWhenConfirmed()
                     [&](QPointer<MockLink> mockLink, Vehicle* /*vehicle*/) {
                         mockLink->setRebootToRomBootloaderResult(MAV_RESULT_ACCEPTED);
                         QSignalSpy spyReboot(mockLink, &MockLink::rebootShutdownCommandReceived);
-                        QVERIFY(spyReboot.isValid());
 
                         QVERIFY_NO_FAILURE(_showVehicleActions());
 

@@ -9,7 +9,6 @@
 #include <QtCore/QRegularExpression>
 #include <QtCore/QScopeGuard>
 #include <QtCore/QSettings>
-#include <QtCore/QTemporaryDir>
 #include <QtTest/QSignalSpy>
 
 #include "Fact.h"
@@ -113,23 +112,22 @@ void GPSReceiverSettingsBindingTest::_receiverSettingsMapping()
     QFETCH(int, baseMode);
     QFETCH(bool, accepted);
     RTKSettings settings;
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(settings.receiverRole(), RTKSettings::ConfiguredBase);
-    saved.setFactValue(settings.baseReceiverManufacturers(), manufacturer);
-    saved.setFactValue(settings.connectionType(), RTKSettings::Tcp);
-    saved.setFactValue(settings.tcpHost(), QStringLiteral("rtk.test"));
-    saved.setFactValue(settings.tcpPort(), 2101);
-    saved.setFactValue(settings.autoConnect(), false);
-    saved.setFactValue(settings.useFixedBasePosition(), baseMode);
-    saved.setFactValue(settings.fixedBasePositionLatitude(), 47.5);
-    saved.setFactValue(settings.fixedBasePositionLongitude(), 8.25);
-    saved.setFactValue(settings.fixedBasePositionAltitude(), 512.0);
-    saved.setFactValue(settings.fixedBaseAntennaHeight(), 1.25);
-    saved.setFactValue(settings.fixedBasePositionAccuracy(), 1.5);
-    saved.setFactValue(settings.surveyInAccuracyLimit(), 1.75);
-    saved.setFactValue(settings.surveyInMinObservationDuration(), 195);
-    saved.setFactValue(settings.receiverAveragingDuration(), 321);
-    saved.setFactValue(settings.compactRtcmCorrections(), true);
+    settings.receiverRole()->setRawValue(RTKSettings::ConfiguredBase);
+    settings.baseReceiverManufacturers()->setRawValue(manufacturer);
+    settings.connectionType()->setRawValue(RTKSettings::Tcp);
+    settings.tcpHost()->setRawValue(QStringLiteral("rtk.test"));
+    settings.tcpPort()->setRawValue(2101);
+    settings.autoConnect()->setRawValue(false);
+    settings.useFixedBasePosition()->setRawValue(baseMode);
+    settings.fixedBasePositionLatitude()->setRawValue(47.5);
+    settings.fixedBasePositionLongitude()->setRawValue(8.25);
+    settings.fixedBasePositionAltitude()->setRawValue(512.0);
+    settings.fixedBaseAntennaHeight()->setRawValue(1.25);
+    settings.fixedBasePositionAccuracy()->setRawValue(1.5);
+    settings.surveyInAccuracyLimit()->setRawValue(1.75);
+    settings.surveyInMinObservationDuration()->setRawValue(195);
+    settings.receiverAveragingDuration()->setRawValue(321);
+    settings.compactRtcmCorrections()->setRawValue(true);
     const auto type = gpsReceiverTypeForManufacturer(manufacturer);
     QVERIFY(type);
     ScriptedGPSReceiver harness;
@@ -290,12 +288,11 @@ void GPSReceiverSettingsBindingTest::_connectedSerialDeviceTakesPersistentName()
     const QString location = QStringLiteral("/test/usb/001/004");
     const bool discovered = saved.isEmpty();
     RTKSettings settings;
-    TestFixtures::SettingsFixture fixture;
-    fixture.setFactValue(settings.receiverRole(), RTKSettings::ConfiguredBase);
-    fixture.setFactValue(settings.baseReceiverManufacturers(), gpsReceiverManufacturerForType(GPSType::ublox));
-    fixture.setFactValue(settings.connectionType(), RTKSettings::Serial);
-    fixture.setFactValue(settings.serialDevice(), saved);
-    fixture.setFactValue(settings.autoConnect(), discovered);
+    settings.receiverRole()->setRawValue(RTKSettings::ConfiguredBase);
+    settings.baseReceiverManufacturers()->setRawValue(gpsReceiverManufacturerForType(GPSType::ublox));
+    settings.connectionType()->setRawValue(RTKSettings::Serial);
+    settings.serialDevice()->setRawValue(saved);
+    settings.autoConnect()->setRawValue(discovered);
     const auto listed = [&location, twin](const QString& stableName) {
         SerialPortManager::Port port = rtkPort(location);
         port.stableName = stableName;
@@ -342,10 +339,9 @@ void GPSReceiverSettingsBindingTest::_positionReceiverKeepsActiveSerialDevice()
     const QString second = QStringLiteral("/test/tty1");
     const QString alias = QStringLiteral("usb:1546:01a9:R1");
     PositionReceiverSettings settings;
-    TestFixtures::SettingsFixture fixture;
-    fixture.setFactValue(settings.enabled(), true);
-    fixture.setFactValue(settings.connectionType(), RTKSettings::Serial);
-    fixture.setFactValue(settings.serialDevice(), alias);
+    settings.enabled()->setRawValue(true);
+    settings.connectionType()->setRawValue(RTKSettings::Serial);
+    settings.serialDevice()->setRawValue(alias);
     TestSerialPorts ports({usbPort(first, alias), serialPort(second)});
     ScriptedGPSReceiver harness(nullptr, {.positionOnly = true, .serialPorts = &ports.manager});
     GPSReceiver& receiver = harness.receiver;
@@ -384,11 +380,10 @@ void GPSReceiverSettingsBindingTest::_fixedRatePassiveUsb()
     const auto device = QStringLiteral("/test/tty-passive");
     const auto alias = QStringLiteral("usb:1546:01a9:passive");
     PositionReceiverSettings settings;
-    TestFixtures::SettingsFixture fixture;
-    fixture.setFactValue(settings.enabled(), true);
-    fixture.setFactValue(settings.connectionType(), RTKSettings::Serial);
-    fixture.setFactValue(settings.serialDevice(), device);
-    fixture.setFactValue(settings.serialBaudRate(), 38400);
+    settings.enabled()->setRawValue(true);
+    settings.connectionType()->setRawValue(RTKSettings::Serial);
+    settings.serialDevice()->setRawValue(device);
+    settings.serialBaudRate()->setRawValue(38400);
     TestSerialPorts ports({usbPort(device, alias)});
     ScriptedGPSReceiver harness(nullptr, {.positionOnly = true, .serialPorts = &ports.manager});
     GPSReceiver& receiver = harness.receiver;
@@ -443,12 +438,10 @@ void GPSReceiverSettingsBindingTest::_baseReceiverFollowsUsbLink()
 {
     QFETCH(UsbLinkCase, scenario);
     const bool unique = scenario != UsbLinkCase::Socket;
-    QTemporaryDir directory;
-    QVERIFY(directory.isValid());
-    const auto first = directory.filePath(QStringLiteral("ttyACM0"));
-    const auto second = directory.filePath(QStringLiteral("ttyACM1"));
-    const auto byId = directory.filePath(QStringLiteral("by-id"));
-    const auto byPath = directory.filePath(QStringLiteral("by-path"));
+    const auto first = tempFilePath(QStringLiteral("ttyACM0"));
+    const auto second = tempFilePath(QStringLiteral("ttyACM1"));
+    const auto byId = tempFilePath(QStringLiteral("by-id"));
+    const auto byPath = tempFilePath(QStringLiteral("by-path"));
     const auto device = byId + QStringLiteral("/receiver");
     const auto socket = byPath + QStringLiteral("/socket");
     const auto cleanup = qScopeGuard([&device] { QSettings().remove(QStringLiteral("GPS/SharedUsb/") + QGCFileHelper::computeHash(device.toUtf8())); });
@@ -460,12 +453,11 @@ void GPSReceiverSettingsBindingTest::_baseReceiverFollowsUsbLink()
     QVERIFY(QFile::link(first, socket));
 
     RTKSettings settings;
-    TestFixtures::SettingsFixture fixture;
-    fixture.setFactValue(settings.receiverRole(), RTKSettings::ConfiguredBase);
-    fixture.setFactValue(settings.baseReceiverManufacturers(), GPS_AUTOMATIC_MANUFACTURER);
-    fixture.setFactValue(settings.connectionType(), RTKSettings::Serial);
-    fixture.setFactValue(settings.serialDevice(), first);
-    fixture.setFactValue(settings.autoConnect(), true);
+    settings.receiverRole()->setRawValue(RTKSettings::ConfiguredBase);
+    settings.baseReceiverManufacturers()->setRawValue(GPS_AUTOMATIC_MANUFACTURER);
+    settings.connectionType()->setRawValue(RTKSettings::Serial);
+    settings.serialDevice()->setRawValue(first);
+    settings.autoConnect()->setRawValue(true);
     auto port = rtkPort(first);
     if (unique) {
         port.physicalDeviceId = QStringLiteral("1546:01a9:123");
@@ -473,7 +465,7 @@ void GPSReceiverSettingsBindingTest::_baseReceiverFollowsUsbLink()
     TestSerialPorts ports({port, rtkPort(second)});
     ScriptedGPSReceiver harness(nullptr, {.serialPorts = &ports.manager});
     GPSReceiver& receiver = harness.receiver;
-    receiver._usbLinkDirectory = directory.path();
+    receiver._usbLinkDirectory = tempDirPath();
     GPSSettingsBindings::bindReceiver(&settings, &receiver);
     receiver.tick();
     QCOMPARE(receiver.activeEndpoint(), first);
@@ -518,7 +510,7 @@ void GPSReceiverSettingsBindingTest::_baseReceiverFollowsUsbLink()
         // A fresh receiver and port inventory only see the remaining twin.
         TestSerialPorts afterRestart({moved});
         ScriptedGPSReceiver restarted(nullptr, {.serialPorts = &afterRestart.manager});
-        restarted.receiver._usbLinkDirectory = directory.path();
+        restarted.receiver._usbLinkDirectory = tempDirPath();
         restarted.receiver.setConfiguration(receiver.configuration());
         restarted.receiver.tick();
         QCOMPARE(restarted.workers.count(), 0);
@@ -541,13 +533,11 @@ void GPSReceiverSettingsBindingTest::_baseReceiverFollowsUsbLink()
 
 void GPSReceiverSettingsBindingTest::_sharedSerialHistoryFollowsSocket()
 {
-    QTemporaryDir directory;
-    QVERIFY(directory.isValid());
-    QVERIFY(QDir(directory.path()).mkdir(QStringLiteral("by-path")));
-    const auto first = directory.filePath(QStringLiteral("ttyACM0"));
-    const auto second = directory.filePath(QStringLiteral("ttyACM1"));
-    const auto left = directory.filePath(QStringLiteral("by-path/left"));
-    const auto right = directory.filePath(QStringLiteral("by-path/right"));
+    QVERIFY(QDir(tempDirPath()).mkdir(QStringLiteral("by-path")));
+    const auto first = tempFilePath(QStringLiteral("ttyACM0"));
+    const auto second = tempFilePath(QStringLiteral("ttyACM1"));
+    const auto left = tempFilePath(QStringLiteral("by-path/left"));
+    const auto right = tempFilePath(QStringLiteral("by-path/right"));
     QVERIFY(QFile(first).open(QIODevice::WriteOnly));
     QVERIFY(QFile(second).open(QIODevice::WriteOnly));
     QVERIFY(QFile::link(first, left));
@@ -559,7 +549,7 @@ void GPSReceiverSettingsBindingTest::_sharedSerialHistoryFollowsSocket()
     ports.manager.rescan();
     ScriptedGPSReceiver harness(nullptr, {.serialPorts = &ports.manager});
     GPSReceiver& receiver = harness.receiver;
-    receiver._usbLinkDirectory = directory.path();
+    receiver._usbLinkDirectory = tempDirPath();
     const auto leftKey = receiver._detectionKey(true, {}, first);
     const auto rightKey = receiver._detectionKey(true, {}, second);
     const auto cleanup = qScopeGuard([&] {
@@ -594,25 +584,22 @@ void GPSReceiverSettingsBindingTest::_sharedSerialHistoryFollowsSocket()
 
 void GPSReceiverSettingsBindingTest::_positionReceiverFollowsUsbSocket()
 {
-    QTemporaryDir directory;
-    QVERIFY(directory.isValid());
-    const auto first = directory.filePath(QStringLiteral("ttyACM0"));
-    const auto second = directory.filePath(QStringLiteral("ttyACM1"));
-    QVERIFY(QDir(directory.path()).mkdir(QStringLiteral("by-path")));
-    const auto socket = directory.filePath(QStringLiteral("by-path/usb-position"));
+    const auto first = tempFilePath(QStringLiteral("ttyACM0"));
+    const auto second = tempFilePath(QStringLiteral("ttyACM1"));
+    QVERIFY(QDir(tempDirPath()).mkdir(QStringLiteral("by-path")));
+    const auto socket = tempFilePath(QStringLiteral("by-path/usb-position"));
     QVERIFY(QFile(first).open(QIODevice::WriteOnly));
     QVERIFY(QFile(second).open(QIODevice::WriteOnly));
     QVERIFY(QFile::link(first, socket));
 
     PositionReceiverSettings settings;
-    TestFixtures::SettingsFixture fixture;
-    fixture.setFactValue(settings.enabled(), true);
-    fixture.setFactValue(settings.connectionType(), RTKSettings::Serial);
-    fixture.setFactValue(settings.serialDevice(), first);
+    settings.enabled()->setRawValue(true);
+    settings.connectionType()->setRawValue(RTKSettings::Serial);
+    settings.serialDevice()->setRawValue(first);
     TestSerialPorts ports({rtkPort(first), rtkPort(second)});
     ScriptedGPSReceiver harness(nullptr, {.positionOnly = true, .serialPorts = &ports.manager});
     GPSReceiver& receiver = harness.receiver;
-    receiver._usbLinkDirectory = directory.path();
+    receiver._usbLinkDirectory = tempDirPath();
     GPSSettingsBindings::bindPositionReceiver(&settings, &receiver);
     receiver.tick();
     QCOMPARE(receiver.activeEndpoint(), first);
@@ -633,7 +620,7 @@ void GPSReceiverSettingsBindingTest::_positionReceiverFollowsUsbSocket()
     // Even disabled, the saved socket protects every interface of its current device from base discovery.
     settings.enabled()->setRawValue(false);
     harness.workers.finishRetired();
-    auto sibling = rtkPort(directory.filePath(QStringLiteral("ttyACM2")));
+    auto sibling = rtkPort(tempFilePath(QStringLiteral("ttyACM2")));
     auto position = rtkPort(second);
     auto other = rtkPort(first);
     sibling.physicalDeviceId = position.physicalDeviceId = QStringLiteral("/sys/devices/usb3/3-1");
@@ -786,9 +773,8 @@ void GPSReceiverSettingsBindingTest::_runtimeSettingsDoNotRequireAppRestart()
 
 void GPSReceiverSettingsBindingTest::_ntripSettingsBinding()
 {
-    TestFixtures::SettingsFixture saved;
     auto* settings = SettingsManager::instance()->ntripSettings();
-    saved.setFactValue(settings->ntripServerConnectEnabled(), false);
+    settings->ntripServerConnectEnabled()->setRawValue(false);
 
     const NTRIPManager::Configuration expected{
         .connection = {.host = QStringLiteral("caster.example.com"),
@@ -804,22 +790,22 @@ void GPSReceiverSettingsBindingTest::_ntripSettingsBinding()
         .version1Casters = QStringLiteral("https://caster.example.com:443/"),
         .requireVehicle = true,
         .dataCapMB = 32};
-    saved.setFactValue(settings->ntripServerHostAddress(), expected.connection.host);
-    saved.setFactValue(settings->ntripServerPort(), expected.connection.port);
-    saved.setFactValue(settings->ntripUsername(), expected.connection.username);
-    saved.setFactValue(settings->ntripPassword(), expected.connection.password);
-    saved.setFactValue(settings->ntripMountpoint(), expected.connection.mountpoint);
-    saved.setFactValue(settings->ntripUseTls(), expected.connection.useTls);
-    saved.setFactValue(settings->ntripAllowSelfSignedCerts(), expected.connection.allowSelfSignedCerts);
-    saved.setFactValue(settings->ntripPinnedCertificate(), expected.connection.pinnedCertificate);
-    saved.setFactValue(settings->ntripWhitelist(), expected.filter.whitelist);
-    saved.setFactValue(settings->ntripGgaPositionSource(), static_cast<int>(expected.gga.source));
-    saved.setFactValue(settings->ntripRequireVehicle(), expected.requireVehicle);
-    saved.setFactValue(settings->ntripDataCapMB(), expected.dataCapMB);
-    saved.setFactValue(settings->ntripFailoverEnabled(), false);
-    saved.setFactValue(settings->ntripSavedCasters(), QString());
-    saved.setFactValue(settings->ntripVersion1Casters(), expected.version1Casters);
-    saved.setFactValue(settings->ntripGgaIntervalSec(), 7);
+    settings->ntripServerHostAddress()->setRawValue(expected.connection.host);
+    settings->ntripServerPort()->setRawValue(expected.connection.port);
+    settings->ntripUsername()->setRawValue(expected.connection.username);
+    settings->ntripPassword()->setRawValue(expected.connection.password);
+    settings->ntripMountpoint()->setRawValue(expected.connection.mountpoint);
+    settings->ntripUseTls()->setRawValue(expected.connection.useTls);
+    settings->ntripAllowSelfSignedCerts()->setRawValue(expected.connection.allowSelfSignedCerts);
+    settings->ntripPinnedCertificate()->setRawValue(expected.connection.pinnedCertificate);
+    settings->ntripWhitelist()->setRawValue(expected.filter.whitelist);
+    settings->ntripGgaPositionSource()->setRawValue(static_cast<int>(expected.gga.source));
+    settings->ntripRequireVehicle()->setRawValue(expected.requireVehicle);
+    settings->ntripDataCapMB()->setRawValue(expected.dataCapMB);
+    settings->ntripFailoverEnabled()->setRawValue(false);
+    settings->ntripSavedCasters()->setRawValue(QString());
+    settings->ntripVersion1Casters()->setRawValue(expected.version1Casters);
+    settings->ntripGgaIntervalSec()->setRawValue(7);
 
     NTRIPManager manager;
     GPSSettingsBindings::bindNtrip(settings, &manager);
@@ -916,9 +902,8 @@ void GPSReceiverSettingsBindingTest::_settingsLogRedactsSecrets()
     QFETCH(QVariant, value);
     QFETCH(QVariant, changed);
     QFETCH(bool, redacted);
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(SettingsManager::instance()->ntripSettings()->ntripServerConnectEnabled(), false);
-    saved.setFactValue(fact, value);
+    SettingsManager::instance()->ntripSettings()->ntripServerConnectEnabled()->setRawValue(false);
+    fact->setRawValue(value);
     const QString boundValue = fact->rawValue().toString();
     const QString category = QStringLiteral("GPS.GPSSettingsBindings");
     const TestFixtures::LoggingCategoryFixture logging(category);
@@ -978,4 +963,4 @@ void GPSReceiverSettingsBindingTest::_settingsBindingsCoverEveryFact()
     }
 }
 
-UT_REGISTER_TEST(GPSReceiverSettingsBindingTest, TestLabel::Unit)
+UT_REGISTER_TEST(GPSReceiverSettingsBindingTest)

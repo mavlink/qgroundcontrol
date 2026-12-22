@@ -22,9 +22,10 @@ cmake_host_system_information(RESULT _num_cores QUERY NUMBER_OF_LOGICAL_CORES)
 if(NOT _num_cores MATCHES "^[1-9][0-9]*$")
     set(_num_cores 1)
 endif()
+math(EXPR _num_slots "2 * ${_num_cores}")
 set(QGC_TEST_PARALLEL_LEVEL
-    ${_num_cores}
-    CACHE STRING "Number of parallel test jobs"
+    ${_num_slots}
+    CACHE STRING "CTest slots of the check targets; see PROCESSORS of add_qgc_test()"
 )
 
 set(QGC_TEST_TIMEOUT_UNIT
@@ -166,19 +167,29 @@ function(qgc_track_test_moc_sources target)
     )
 endfunction()
 
+# Call after registering the suites. Tells the test runner the labels that add_qgc_test() was given.
+function(qgc_generate_test_labels target)
+    get_property(_entries GLOBAL PROPERTY QGC_TEST_LABEL_ENTRIES)
+    configure_file("${CMAKE_SOURCE_DIR}/test/UnitTestFramework/UnitTestLabels.cc.in" "${CMAKE_CURRENT_BINARY_DIR}/UnitTestLabels.cc" @ONLY)
+    target_sources(
+        ${target}
+        PRIVATE
+            "${CMAKE_CURRENT_BINARY_DIR}/UnitTestLabels.cc"
+    )
+endfunction()
+
 # ----------------------------------------------------------------------------
 # add_qgc_test()
 # ----------------------------------------------------------------------------
 # Registers a test with CTest and configures properties.
 #
 # Arguments:
-#   test_name           - Name of the test (must match UnitTestList registration)
+#   test_name           - Class name given to UT_REGISTER_TEST
 #   LABELS label...     - Test labels for filtering (Unit, Integration, Slow, etc.)
 #   TIMEOUT seconds     - Override default timeout
 #   RESOURCE_LOCK res.. - Resources that prevent parallel execution
-#   SERIAL              - Run this test alone (CTest RUN_SERIAL) in sanitizer and coverage builds, whose CPU
-#                         starvation delays these timing-sensitive tests past their timeouts; elsewhere it
-#                         reserves two CTest processors instead
+#   PROCESSORS count    - CTest slots the test takes, of which CI and `just test` have two per CPU (default 1, for the
+#                         many tests that mostly wait; QGC_TEST_PROCESSORS sets a directory's default)
 #   SHARDS count        - Split the test functions across count CTest entries
 #                         (<test_name>.1 .. <test_name>.<count>) that can run in parallel
 #
@@ -191,11 +202,11 @@ endfunction()
 #   NoSanitizer - Tests incompatible with ASan/UBSan (excluded from sanitizer CI)
 #
 # Example:
-#   add_qgc_test(ParameterManagerTest LABELS Integration Vehicle SERIAL)
+#   add_qgc_test(ParameterManagerTest LABELS Integration Vehicle SHARDS 3)
 function(add_qgc_test test_name)
     # Argument validation and per-shard registration keep this public entry point long.
     # cmake-lint: disable=R0912,R0915
-    cmake_parse_arguments(PARSE_ARGV 1 ARG "SERIAL" "TIMEOUT;SHARDS" "LABELS;RESOURCE_LOCK;SKIP_REGEX;ENV_MODIFICATION")
+    cmake_parse_arguments(PARSE_ARGV 1 ARG "" "TIMEOUT;SHARDS;PROCESSORS" "LABELS;RESOURCE_LOCK;SKIP_REGEX;ENV_MODIFICATION")
 
     if(NOT test_name)
         message(FATAL_ERROR "add_qgc_test: test name is required")
@@ -209,15 +220,26 @@ function(add_qgc_test test_name)
     if(ARG_UNPARSED_ARGUMENTS)
         message(FATAL_ERROR "add_qgc_test(${test_name}): unknown arguments: ${ARG_UNPARSED_ARGUMENTS}")
     endif()
-    if(ARG_SERIAL AND ARG_RESOURCE_LOCK)
-        message(FATAL_ERROR "add_qgc_test(${test_name}): SERIAL and RESOURCE_LOCK are mutually exclusive")
-    endif()
     if(DEFINED ARG_TIMEOUT AND NOT ARG_TIMEOUT MATCHES "^[0-9]+$")
         message(FATAL_ERROR "add_qgc_test(${test_name}): TIMEOUT must be a non-negative integer")
     endif()
     if(DEFINED ARG_SHARDS AND (NOT ARG_SHARDS MATCHES "^[0-9]+$" OR ARG_SHARDS LESS 2))
         message(FATAL_ERROR "add_qgc_test(${test_name}): SHARDS must be an integer greater than 1")
     endif()
+
+    if(NOT DEFINED ARG_PROCESSORS)
+        set(ARG_PROCESSORS 1)
+        if(DEFINED QGC_TEST_PROCESSORS)
+            set(ARG_PROCESSORS ${QGC_TEST_PROCESSORS})
+        endif()
+    endif()
+    if(NOT ARG_PROCESSORS MATCHES "^[1-9][0-9]*$")
+        message(FATAL_ERROR "add_qgc_test(${test_name}): PROCESSORS must be a positive integer")
+    endif()
+
+    list(TRANSFORM ARG_LABELS REPLACE "(.+)" "QStringLiteral(\"\\1\")" OUTPUT_VARIABLE _label_literals)
+    list(JOIN _label_literals ", " _label_literals)
+    set_property(GLOBAL APPEND_STRING PROPERTY QGC_TEST_LABEL_ENTRIES "        {QStringLiteral(\"${test_name}\"), {${_label_literals}}},\n")
 
     set(_test_command $<TARGET_FILE:${CMAKE_PROJECT_NAME}> --unittest:${test_name} --allow-multiple)
     if(QGC_TEST_ONSCREEN)
@@ -254,6 +276,13 @@ function(add_qgc_test test_name)
             cmake_path(NATIVE_PATH _gst_path _gst_path)
             list(APPEND ARG_ENV_MODIFICATION "PATH=path_list_prepend:${_gst_path}")
         endforeach()
+    endif()
+
+    # Qt Test aborts when a test function runs this long, and the stacks are printed. That must come before CTest kills
+    # the suite without a trace, but after a wait of TestTimeout::longMs(), a minute on CI, has reported its failure.
+    if(_timeout GREATER 0)
+        math(EXPR _function_timeout_ms "${_timeout} * 1000 / 2 + 5000")
+        list(APPEND _base_test_env "QTEST_FUNCTION_TIMEOUT=${_function_timeout_ms}")
     endif()
 
     # Shard index 0 registers the unsharded test
@@ -296,6 +325,7 @@ function(add_qgc_test test_name)
             ${_ctest_name}
             PROPERTIES
                 TIMEOUT ${_timeout}
+                PROCESSORS ${ARG_PROCESSORS}
                 ENVIRONMENT "${_test_env}"
                 FAIL_REGULAR_EXPRESSION "FAIL!;Segmentation fault"
         )
@@ -313,18 +343,7 @@ function(add_qgc_test test_name)
         endif()
 
         # Resource locking for tests that can't run in parallel
-        if(ARG_SERIAL)
-            if(QGC_ENABLE_ASAN
-               OR QGC_ENABLE_UBSAN
-               OR QGC_ENABLE_TSAN
-               OR QGC_ENABLE_MSAN
-               OR QGC_ENABLE_COVERAGE
-            )
-                set_tests_properties(${_ctest_name} PROPERTIES RUN_SERIAL TRUE)
-            else()
-                set_tests_properties(${_ctest_name} PROPERTIES PROCESSORS 2)
-            endif()
-        elseif(ARG_RESOURCE_LOCK)
+        if(ARG_RESOURCE_LOCK)
             set_tests_properties(${_ctest_name} PROPERTIES RESOURCE_LOCK "${ARG_RESOURCE_LOCK}")
         endif()
     endforeach()

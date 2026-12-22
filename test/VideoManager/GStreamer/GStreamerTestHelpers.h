@@ -266,6 +266,7 @@ enum class StubDecoderFailure
     None,          ///< It takes the stream and gives nothing back, no frame and no message either.
     AtFirstFrame,  ///< It posts an error for the first frame.
     AtCaps,        ///< It refuses the stream's caps with an error, as one whose hardware session can't be created.
+    AtStop,        ///< As AtCaps, and then it doesn't stop before it is flushed, or for a long time.
 };
 
 /// Registers the stub decoder, unranked, and returns its factory: an H.264 "hardware" decoder (so says its klass) that

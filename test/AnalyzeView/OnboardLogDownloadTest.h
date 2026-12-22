@@ -10,6 +10,13 @@ class OnboardLogDownloadTest : public VehicleTest
 {
     Q_OBJECT
 
+public:
+    explicit OnboardLogDownloadTest(QObject* parent = nullptr)
+        : VehicleTest(parent)
+    {
+        setShareVehicle();
+    }
+
 private slots:
     void _downloadTest();
     void _selectAllTest();

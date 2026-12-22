@@ -1,13 +1,12 @@
 #include "FirmwareCatalogTest.h"
 
-#include <QtCore/QFile>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
-#include <QtCore/QTemporaryDir>
 #include <QtTest/QSignalSpy>
 
 #include "Bootloader.h"
+#include "FileFixtures.h"
 #include "FirmwareCatalog.h"
 
 namespace {
@@ -15,15 +14,6 @@ namespace {
 using Controller = FirmwareUpgradeController;
 
 constexpr const char* kCatalogLog = "Vehicle.VehicleSetup.FirmwareCatalog";
-
-QString writeCatalogFile(const QTemporaryDir& dir, const QByteArray& contents)
-{
-    QFile file(dir.filePath(QStringLiteral("catalog.json")));
-    if (file.open(QIODevice::WriteOnly)) {
-        file.write(contents);
-    }
-    return file.fileName();
-}
 
 QJsonObject manifestFirmware(int boardId, const QString& platform, const QString& type, const QString& version, const QString& commit)
 {
@@ -100,10 +90,9 @@ void FirmwareCatalogTest::_px4LatestVersions()
     QFETCH(QString, stable);
     QFETCH(QString, beta);
     QFETCH(bool, betaOlder);
-    QTemporaryDir tempDir;
     FirmwareCatalog catalog;
 
-    catalog._px4ReleasesDownloadComplete(true, writeCatalogFile(tempDir, releases), QString());
+    catalog._px4ReleasesDownloadComplete(true, writeTempFile(QStringLiteral("catalog.json"), releases), QString());
 
     QCOMPARE(catalog.px4Version(Controller::StableFirmware), stable);
     QCOMPARE(catalog.px4Version(Controller::BetaFirmware), beta);
@@ -123,12 +112,11 @@ void FirmwareCatalogTest::_px4BadReleasesKeepVersions()
 {
     QFETCH(QByteArray, contents);
     QFETCH(QString, warning);
-    QTemporaryDir tempDir;
     FirmwareCatalog catalog;
     catalog._px4StableVersion = QStringLiteral("v1.0.0");
 
     expectLogMessage(kCatalogLog, QtWarningMsg, QRegularExpression(warning));
-    catalog._px4ReleasesDownloadComplete(true, writeCatalogFile(tempDir, contents), QString());
+    catalog._px4ReleasesDownloadComplete(true, writeTempFile(QStringLiteral("catalog.json"), contents), QString());
     verifyExpectedLogMessage();
 
     QCOMPARE(catalog.px4Version(Controller::StableFirmware), QStringLiteral("v1.0.0"));
@@ -165,7 +153,6 @@ void FirmwareCatalogTest::_arduPilotFailureEndsDownload()
     FirmwareCatalog catalog;
     catalog._setDownloadingArduPilotManifest(true);
     QSignalSpy downloadingSpy(&catalog, &FirmwareCatalog::downloadingArduPilotManifestChanged);
-    QVERIFY(downloadingSpy.isValid());
 
     expectLogMessage(kCatalogLog, QtWarningMsg, QRegularExpression(warning));
     catalog._arduPilotManifestDownloadComplete(downloaded, QStringLiteral("noSuchFile.json"), QStringLiteral("simulated error"));
@@ -183,13 +170,12 @@ void FirmwareCatalogTest::_arduPilotEntries()
     brandedBeta["brand_name"] = "Cube Orange";
     QJsonObject nuttx = manifestFirmware(140, "px4-v4", "OFFICIAL", "V3.6.0", "cccccccc11");
     nuttx["format"] = "px4";
-    QTemporaryDir tempDir;
     FirmwareCatalog catalog;
 
     catalog._arduPilotManifestDownloadComplete(
         true,
-        writeCatalogFile(
-            tempDir,
+        writeTempFile(
+            QStringLiteral("catalog.json"),
             manifest({
                 branded,
                 brandedBeta,
@@ -224,16 +210,15 @@ void FirmwareCatalogTest::_arduPilotEntries()
 
 void FirmwareCatalogTest::_arduPilotSharedBoardId()
 {
-    QTemporaryDir tempDir;
     FirmwareCatalog catalog;
     catalog._arduPilotManifestDownloadComplete(
         true,
-        writeCatalogFile(tempDir,
-                         manifest({
-                             manifestFirmware(Bootloader::boardIDPX4FMUV2, "fmuv2", "OFFICIAL", "V4.7.3", "aaaaaaaa11"),
-                             manifestFirmware(Bootloader::boardIDPX4FMUV2, "fmuv3", "OFFICIAL", "V4.7.3", "aaaaaaaa11"),
-                             manifestFirmware(Bootloader::boardIDPX4FMUV2, "CubeBlack", "OFFICIAL", "V4.7.3", "aaaaaaaa11"),
-                         })),
+        writeTempFile(QStringLiteral("catalog.json"),
+                      manifest({
+                          manifestFirmware(Bootloader::boardIDPX4FMUV2, "fmuv2", "OFFICIAL", "V4.7.3", "aaaaaaaa11"),
+                          manifestFirmware(Bootloader::boardIDPX4FMUV2, "fmuv3", "OFFICIAL", "V4.7.3", "aaaaaaaa11"),
+                          manifestFirmware(Bootloader::boardIDPX4FMUV2, "CubeBlack", "OFFICIAL", "V4.7.3", "aaaaaaaa11"),
+                      })),
         QString());
 
     const auto names = [&catalog](uint32_t boardId) {
@@ -246,17 +231,16 @@ void FirmwareCatalogTest::_arduPilotSharedBoardId()
 
 void FirmwareCatalogTest::_arduPilotVersionForCommit()
 {
-    QTemporaryDir tempDir;
     FirmwareCatalog catalog;
     catalog._arduPilotManifestDownloadComplete(
         true,
-        writeCatalogFile(tempDir,
-                         manifest({
-                             manifestFirmware(140, "CubeOrange", "OFFICIAL", "V4.7.3", "d9c5097c3d83"),
-                             manifestFirmware(140, "CubeOrange-bdshot", "OFFICIAL", "4.7.3", "d9c5097c3d83"),
-                             manifestFirmware(140, "CubeOrange", "DEV", "V4.8.0-dev", "5813fd62841f"),
-                             manifestFirmware(140, "Other", "DEV", "V1.9.0-dev", "5813fd62841f"),
-                         })),
+        writeTempFile(QStringLiteral("catalog.json"),
+                      manifest({
+                          manifestFirmware(140, "CubeOrange", "OFFICIAL", "V4.7.3", "d9c5097c3d83"),
+                          manifestFirmware(140, "CubeOrange-bdshot", "OFFICIAL", "4.7.3", "d9c5097c3d83"),
+                          manifestFirmware(140, "CubeOrange", "DEV", "V4.8.0-dev", "5813fd62841f"),
+                          manifestFirmware(140, "Other", "DEV", "V1.9.0-dev", "5813fd62841f"),
+                      })),
         QString());
 
     QCOMPARE(catalog.arduPilotVersionForCommit(QStringLiteral("d9c5097c"), 140), QStringLiteral("4.7.3"));
@@ -267,15 +251,14 @@ void FirmwareCatalogTest::_arduPilotVersionForCommit()
 
 void FirmwareCatalogTest::_px4ReleaseNotes()
 {
-    QTemporaryDir tempDir;
     FirmwareCatalog catalog;
     const auto notes = [&catalog](const QString& version) { return catalog.releaseNotes(Controller::AutoPilotStackPX4, Controller::DefaultVehicleFirmware, version); };
     QVERIFY(notes(QStringLiteral("v1.18.0")).text.isEmpty());
 
     catalog._px4ReleasesDownloadComplete(
         true,
-        writeCatalogFile(
-            tempDir, QByteArray(R"([{"tag_name": "v1.18.0", "prerelease": false, "body": "## New!!\n!![shot](http://example.com/a.png) <img src=x> a < b <https://px4.io>"},
+        writeTempFile(QStringLiteral("catalog.json"),
+                      QByteArray(R"([{"tag_name": "v1.18.0", "prerelease": false, "body": "## New!!\n!![shot](http://example.com/a.png) <img src=x> a < b <https://px4.io>"},
                                               {"tag_name": "v1.18.0-rc3", "prerelease": true, "body": "Candidate"},
                                               {"tag_name": "v1.17.0", "prerelease": false, "body": null}])")),
         QString());
@@ -332,12 +315,11 @@ void FirmwareCatalogTest::_arduPilotNotesForVersion()
 
 void FirmwareCatalogTest::_arduPilotNotesPerVehicle()
 {
-    QTemporaryDir tempDir;
     FirmwareCatalog catalog;
     QSignalSpy notesSpy(&catalog, &FirmwareCatalog::arduPilotNotesChanged);
-    QVERIFY(notesSpy.isValid());
 
-    catalog._arduPilotNotesDownloadComplete(QStringLiteral("ArduCopter"), true, writeCatalogFile(tempDir, "Release 4.7.3 14-November-2026\r\nFor copters\r\n"), QString());
+    catalog._arduPilotNotesDownloadComplete(
+        QStringLiteral("ArduCopter"), true, writeTempFile(QStringLiteral("catalog.json"), "Release 4.7.3 14-November-2026\r\nFor copters\r\n"), QString());
 
     QCOMPARE(notesSpy.size(), 1);
     const auto notes = [&catalog](Controller::FirmwareVehicleType_t vehicleType) {
@@ -376,4 +358,4 @@ void FirmwareCatalogTest::_arduPilotNotesFailure()
     QVERIFY(catalog._arduPilotNotes.isEmpty());
 }
 
-UT_REGISTER_TEST(FirmwareCatalogTest, TestLabel::Unit, TestLabel::Vehicle)
+UT_REGISTER_TEST(FirmwareCatalogTest)

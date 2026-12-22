@@ -19,7 +19,9 @@ private slots:
     void _testCommsTestDerived();
     void _testTestFunctionNamesAndShards();
     void _testTestOutputFileName();
+    void _testSlowestFunctions();
     void _testLightweightSelection();
+    void _testLabelsMatchCTest();
 };
 
 /// Simple derived class to test VehicleTest base
@@ -40,6 +42,8 @@ public:
     void doInit() { init(); }
 
     void doCleanup() { cleanup(); }
+
+    QString doFailureContextSummary() const { return failureContextSummary(); }
 
 public slots:
 

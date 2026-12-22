@@ -318,4 +318,4 @@ void StructureScanComplexItemTest::_testSquareOnCameraWithoutWPNextOffset()
     }
 }
 
-UT_REGISTER_TEST(StructureScanComplexItemTest, TestLabel::Unit, TestLabel::MissionManager)
+UT_REGISTER_TEST(StructureScanComplexItemTest)

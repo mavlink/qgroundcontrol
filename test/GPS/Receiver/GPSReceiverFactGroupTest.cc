@@ -375,4 +375,4 @@ void GPSReceiverFactGroupTest::_summaryLabel()
     QCOMPARE(receiver.summaryLabel(), GPSReceiver::tr("Base"));
 }
 
-UT_REGISTER_TEST(GPSReceiverFactGroupTest, TestLabel::Unit)
+UT_REGISTER_TEST(GPSReceiverFactGroupTest)

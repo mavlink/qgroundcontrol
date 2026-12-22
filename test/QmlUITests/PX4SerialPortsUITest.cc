@@ -6,7 +6,7 @@
 
 #include "MockLink.h"
 
-UT_REGISTER_TEST(PX4SerialPortsUITest, TestLabel::Integration)
+UT_REGISTER_TEST(PX4SerialPortsUITest)
 
 // MockLink runs MAVLink on TELEM1 and leaves TELEM2 unused. The page opens on In Use since a port is in use.
 void PX4SerialPortsUITest::_inUseFilterHidesUnusedPorts()
@@ -18,12 +18,11 @@ void PX4SerialPortsUITest::_inUseFilterHidesUnusedPorts()
 
     runWithMockLink([] { return MockLink::startPX4MockLink(); },
                     [&](QPointer<MockLink> /*mockLink*/, Vehicle* /*vehicle*/) {
-                        QVERIFY_NO_FAILURE(navigateToConfigureView());
-                        QVERIFY(clickSidebarButton(QStringLiteral("vehicleConfig_comp_Ports")));
+                        QVERIFY(openComponentPage(QStringLiteral("vehicleConfig_comp_Ports")));
 
-                        QQuickItem* const filterBar = findVisibleItem(_rootItem, QStringLiteral("ports_filter"), 3000);
+                        QQuickItem* const filterBar = findVisibleItem(_rootItem, QStringLiteral("ports_filter"));
                         QVERIFY(filterBar);
-                        QVERIFY(findVisibleItem(_rootItem, telem1, 3000));
+                        QVERIFY(findVisibleItem(_rootItem, telem1));
                         QVERIFY(!findVisibleItem(_rootItem, telem2, 0));
                         QVERIFY(findItem(_rootItem, telem2));
 

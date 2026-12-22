@@ -12,7 +12,6 @@
 #include <QtTest/QSignalSpy>
 
 #include "Fact.h"
-#include "Fixtures/RAIIFixtures.h"
 #include "GPSFixedBaseEcef.h"
 #include "GPSManager.h"
 #include "GPSProtocolMath.h"
@@ -658,8 +657,8 @@ void GPSReceiverSettingsTest::_baseSitePreviewAndReplacement()
     Panel panel(gpsReceiverManufacturerForType(GPSType::ublox));
     RTKSettings* const settings = panel.settings.settings;
     auto* const units = SettingsManager::instance()->unitsSettings();
-    panel.settings.saved.setFactValue(units->horizontalDistanceUnits(), UnitsSettings::HorizontalDistanceUnitsMeters);
-    panel.settings.saved.setFactValue(units->verticalDistanceUnits(), UnitsSettings::VerticalDistanceUnitsFeet);
+    units->horizontalDistanceUnits()->setRawValue(UnitsSettings::HorizontalDistanceUnitsMeters);
+    units->verticalDistanceUnits()->setRawValue(UnitsSettings::VerticalDistanceUnitsFeet);
     settings->useFixedBasePosition()->setRawValue(static_cast<int>(BaseModeDefinition::Mode::BaseFixed));
     RTKBaseSite site{.name = QStringLiteral("North"), .latitude = 47.123456789, .longitude = -8.987654321, .altitude = 123.456, .accuracy = 0.3, .antennaHeight = 1.524};
     QVERIFY(settings->saveBaseSite(site));
@@ -783,8 +782,7 @@ void GPSReceiverSettingsTest::_surveyProgress()
     QFETCH(bool, durationTarget);
     QFETCH(bool, durationBar);
     QFETCH(bool, accuracyTarget);
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(SettingsManager::instance()->unitsSettings()->horizontalDistanceUnits(), UnitsSettings::HorizontalDistanceUnitsMeters);
+    SettingsManager::instance()->unitsSettings()->horizontalDistanceUnits()->setRawValue(UnitsSettings::HorizontalDistanceUnitsMeters);
     ScriptedGPSReceiver harness;
     GPSReceiver& receiver = harness.receiver;
     // The application defers normal telemetry. Survey rows must still match the status on the same report.
@@ -864,8 +862,7 @@ void GPSReceiverSettingsTest::_surveyProgress()
 void GPSReceiverSettingsTest::_surveyProgressFitsDrawer()
 {
     using namespace std::chrono_literals;
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(SettingsManager::instance()->unitsSettings()->horizontalDistanceUnits(), UnitsSettings::HorizontalDistanceUnitsFeet);
+    SettingsManager::instance()->unitsSettings()->horizontalDistanceUnits()->setRawValue(UnitsSettings::HorizontalDistanceUnitsFeet);
     ScriptedGPSReceiver harness;
     QVERIFY(connectOverTcp(harness.receiver));
     harness.workers.current()->ready();
@@ -887,7 +884,7 @@ void GPSReceiverSettingsTest::_surveyProgressFitsDrawer()
 void GPSReceiverSettingsTest::_surveyResult()
 {
     RTKSettingsFixture settings(gpsReceiverManufacturerForType(GPSType::ublox));
-    settings.saved.setFactValue(SettingsManager::instance()->unitsSettings()->verticalDistanceUnits(), UnitsSettings::VerticalDistanceUnitsMeters);
+    SettingsManager::instance()->unitsSettings()->verticalDistanceUnits()->setRawValue(UnitsSettings::VerticalDistanceUnitsMeters);
     AppReceiver base;
     QVERIFY(base.connect());
     base.facts()->fixType()->setRawValue(static_cast<int>(GPSFixQuality::Fix3D));
@@ -1212,6 +1209,8 @@ void GPSReceiverSettingsTest::_surveySaveOwnership()
     GPSTest::QmlEngine engine;
     auto status = createReceiverStatus(engine, &other.receiver);
     QVERIFY2(status, qPrintable(engine.lastError()));
+    // Only Qt's debug build warns
+    ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("Property \"facts\" invalid, read-only or does not exist")));
     QVERIFY(!status->setProperty("facts", QVariant::fromValue(base.facts())));
     QCOMPARE(status->property("facts").value<GPSReceiverFactGroup*>(), other.receiver.facts());
     auto* accuracy = status->findChild<QQuickItem*>(QStringLiteral("rtkSurveyAccuracy"));
@@ -1905,9 +1904,8 @@ void GPSReceiverSettingsTest::_serialSelectionTracksFacts()
 
 void GPSReceiverSettingsTest::_horizontalAccuracyLabel()
 {
-    TestFixtures::SettingsFixture saved;
     Fact* const units = SettingsManager::instance()->unitsSettings()->horizontalDistanceUnits();
-    saved.setFactValue(units, UnitsSettings::HorizontalDistanceUnitsMeters);
+    units->setRawValue(UnitsSettings::HorizontalDistanceUnitsMeters);
     GPSTest::QmlEngine engine;
     std::unique_ptr<QObject> panel = engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/GcsPositionStatus.qml")),
                                                    {{QStringLiteral("gcsPosition"), QVariant::fromValue(QGeoCoordinate(47.0, 8.0))}, {QStringLiteral("horizontalAccuracy"), 5.1}});
@@ -1928,4 +1926,4 @@ void GPSReceiverSettingsTest::_horizontalAccuracyLabel()
     QVERIFY(!accuracy->property("visible").toBool());
 }
 
-UT_REGISTER_TEST(GPSReceiverSettingsTest, TestLabel::Unit)
+UT_REGISTER_TEST(GPSReceiverSettingsTest)

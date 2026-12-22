@@ -40,6 +40,7 @@ private slots:
     void _testLinkActiveStableAcrossReconnect();
     void _testUdpUnresolvedHostFailsConnect();
     void _testUdpUnresolvedHostAllowedStaysConnected();
+    void _testUdpEmptyDatagramKeepsReceiving();
     void _testUdpBindFailureDisconnects();
     void _testUdpAutoConnectBindFailureReusesConfig();
     void _testForwardingLinkUnresolvedHostRetries();

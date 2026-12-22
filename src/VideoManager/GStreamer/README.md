@@ -641,7 +641,7 @@ ctest --test-dir build -R '^(GStreamer|Gst|RtpPacketCounter)[A-Za-z0-9]*Test(\.[
   (`openh264enc`/`x264enc`, `x265enc`), `_testCodecMp4CannotHoldIsRecordedAsMatroska` (`avenc_mpeg2video`, else skips)
   and the VA-API cases (`vah264enc`).
 - CI runs these classes in the Linux coverage and sanitizer jobs, the macOS Debug leg, and `windows.yml`'s
-  `gstreamer-tests` job (Debug, D3D tests on WARP). Package checks beyond the boot test are in the
+  `debug-tests` job (D3D tests on WARP). Package checks beyond the boot test are in the
   [platform notes](../../../.github/ci-notes/platforms.md#platform-notes).
 
 ### Boot self-test

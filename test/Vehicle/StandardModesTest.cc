@@ -209,4 +209,4 @@ void StandardModesTest::_duplicateDeliveryDoesNotDuplicateModes()
     QVERIFY2(!renamedDuplicate.match(_vehicle->flightMode()).hasMatch(), qPrintable(_vehicle->flightMode()));
 }
 
-UT_REGISTER_TEST(StandardModesTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(StandardModesTest)

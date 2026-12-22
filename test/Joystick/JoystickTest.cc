@@ -6,10 +6,8 @@
 #include <QtCore/QRegularExpression>
 #include <QtCore/QSettings>
 #include <QtQml/QQmlComponent>
-#include <QtQml/QQmlEngine>
 #include <QtQuick/QQuickItem>
 
-#include "ColoredSvgImageProvider.h"
 #include "Joystick.h"
 #include "JoystickSDL.h"
 #include "JoystickSettings.h"
@@ -18,11 +16,9 @@
 
 namespace {
 
-std::unique_ptr<QQuickItem> createButtonAssignmentEditor(QQmlEngine& engine, Joystick* joystick, QString& error)
+std::unique_ptr<QQuickItem> createButtonAssignmentEditor(Joystick* joystick, QString& error)
 {
-    engine.addImportPath(QStringLiteral("qrc:/qml"));
-    engine.addImageProvider(QLatin1String(ColoredSvgImageProvider::ProviderId), new ColoredSvgImageProvider());
-    QQmlComponent component(&engine, QUrl(QStringLiteral("qrc:/qml/QGroundControl/VehicleSetup/JoystickComponentButtons.qml")));
+    QQmlComponent component(UnitTest::sharedQmlEngine(), QUrl(QStringLiteral("qrc:/qml/QGroundControl/VehicleSetup/JoystickComponentButtons.qml")));
     std::unique_ptr<QObject> object(component.createWithInitialProperties({
         {QStringLiteral("joystick"), QVariant::fromValue<QObject*>(joystick)},
         {QStringLiteral("controller"), QVariant::fromValue<QObject*>(nullptr)},
@@ -79,17 +75,19 @@ void JoystickTest::initTestCase()
     QVERIFY(JoystickSDL::init());
 }
 
-void JoystickTest::init()
-{
-    UnitTest::init();
-}
-
 void JoystickTest::cleanup()
 {
     // Clear references before mock teardown — joysticks are managed by JoystickSDL::discover()'s
     // static 'previous' map and may be deleted when the mock device is removed.
     _discoveredJoysticks.clear();
     _mockJoystick.reset();
+    for (const int instanceId : std::as_const(_virtualIds)) {
+        SDLJoystick::destroyVirtualJoystick(instanceId);
+    }
+    _virtualIds.clear();
+    // Flush the discovery cache so a later test can't be handed a cached joystick of the same name
+    SDLJoystick::pumpEvents();
+    (void) JoystickSDL::discover();
     UnitTest::cleanup();
 }
 
@@ -105,9 +103,27 @@ JoystickSDL* JoystickTest::_findJoystickByInstanceId(int instanceId)
     return nullptr;
 }
 
-void JoystickTest::_pumpEvents()
+JoystickSDL* JoystickTest::_discover(int instanceId)
 {
     SDLJoystick::pumpEvents();
+    _discoveredJoysticks = JoystickSDL::discover();
+    return _findJoystickByInstanceId(instanceId);
+}
+
+JoystickSDL* JoystickTest::_createDiscovered(const QString& name, int axisCount, int buttonCount, int hatCount)
+{
+    _mockJoystick.reset(MockJoystick::create(name, axisCount, buttonCount, hatCount));
+    return _mockJoystick ? _discover(_mockJoystick->instanceId()) : nullptr;
+}
+
+JoystickSDL* JoystickTest::_createVirtualGamepad(const QString& name, quint16 vendorId, quint16 productId)
+{
+    const int instanceId = SDLJoystick::createVirtualJoystick(name, 6, 8, 0, vendorId, productId, SDLJoystick::kSixAxisGamepadMask);
+    if (instanceId < 0) {
+        return nullptr;
+    }
+    _virtualIds.append(instanceId);
+    return _discover(instanceId);
 }
 
 // Seeds a stored button action assignment as if it was saved by a previous session
@@ -134,14 +150,16 @@ void JoystickTest::_seedRawJoystickSetting(const QString& joystickName, bool raw
 //-----------------------------------------------------------------------------
 void JoystickTest::_discoverVirtualJoystickTest()
 {
-    _mockJoystick = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Test Controller"), 6, 16, 1));
-    QVERIFY(_mockJoystick->isValid());
-    _pumpEvents();
-    _discoveredJoysticks = JoystickSDL::discover();
-    QVERIFY(!_discoveredJoysticks.isEmpty());
-    JoystickSDL* js = _findJoystickByInstanceId(_mockJoystick->instanceId());
-    QVERIFY(js != nullptr);
+    JoystickSDL* js = _createDiscovered(QStringLiteral("Test Controller"), 6, 16, 2);
+    QVERIFY(js);
     QCOMPARE(js->name(), QStringLiteral("Test Controller"));
+    // Virtual joysticks have vendor/product ID of 0
+    QCOMPARE(js->vendorId(), static_cast<quint16>(0));
+    QCOMPARE(js->productId(), static_cast<quint16>(0));
+    QVERIFY(js->isVirtual());
+    QCOMPARE(js->axisCount(), 6);
+    // SDL3 adds virtual buttons for hats, so this is a minimum
+    QVERIFY(js->buttonCount() >= 16);
 }
 
 void JoystickTest::_multipleJoysticksTest()
@@ -151,10 +169,8 @@ void JoystickTest::_multipleJoysticksTest()
     QVERIFY(mock1->isValid());
     QVERIFY(mock2->isValid());
     QVERIFY(mock1->instanceId() != mock2->instanceId());
-    _pumpEvents();
-    _discoveredJoysticks = JoystickSDL::discover();
+    JoystickSDL* js1 = _discover(mock1->instanceId());
     QVERIFY(_discoveredJoysticks.size() >= 2);
-    JoystickSDL* js1 = _findJoystickByInstanceId(mock1->instanceId());
     JoystickSDL* js2 = _findJoystickByInstanceId(mock2->instanceId());
     QVERIFY(js1 != nullptr);
     QVERIFY(js2 != nullptr);
@@ -163,15 +179,11 @@ void JoystickTest::_multipleJoysticksTest()
 
 void JoystickTest::_discoverOffMainThreadTest()
 {
-    _mockJoystick = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Off Thread Controller"), 4, 8, 1));
-    QVERIFY(_mockJoystick->isValid());
-    _pumpEvents();
-    _discoveredJoysticks = JoystickSDL::discover();
-    QVERIFY(_findJoystickByInstanceId(_mockJoystick->instanceId()) != nullptr);
+    QVERIFY(_createDiscovered(QStringLiteral("Off Thread Controller"), 4, 8, 1));
 
     // A discovery would now drop the joystick
     _mockJoystick.reset();
-    _pumpEvents();
+    SDLJoystick::pumpEvents();
 
     expectLogMessage("Joystick.JoystickSDL", QtCriticalMsg, QRegularExpression(QStringLiteral("off the main thread")));
     QMap<QString, Joystick*> offThreadResult;
@@ -184,76 +196,19 @@ void JoystickTest::_discoverOffMainThreadTest()
 }
 
 //-----------------------------------------------------------------------------
-// Identity Tests
-//-----------------------------------------------------------------------------
-void JoystickTest::_joystickIdentityTest()
-{
-    _mockJoystick = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Identity Test Controller"), 6, 16, 1));
-    QVERIFY(_mockJoystick->isValid());
-    _pumpEvents();
-    _discoveredJoysticks = JoystickSDL::discover();
-    JoystickSDL* js = _findJoystickByInstanceId(_mockJoystick->instanceId());
-    QVERIFY(js != nullptr);
-    // Virtual joysticks have vendor/product ID of 0
-    QCOMPARE(js->vendorId(), static_cast<quint16>(0));
-    QCOMPARE(js->productId(), static_cast<quint16>(0));
-    // Virtual joysticks may not have a GUID in SDL3 (empty string is acceptable)
-    // Just verify the function doesn't crash
-    (void) js->guid();
-    // Virtual joystick should report as virtual
-    QVERIFY(js->isVirtual());
-    // Name should match
-    QCOMPARE(js->name(), QStringLiteral("Identity Test Controller"));
-}
-
-void JoystickTest::_joystickCapabilitiesTest()
-{
-    _mockJoystick = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Capabilities Test"), 6, 16, 2));
-    QVERIFY(_mockJoystick->isValid());
-    _pumpEvents();
-    _discoveredJoysticks = JoystickSDL::discover();
-    JoystickSDL* js = _findJoystickByInstanceId(_mockJoystick->instanceId());
-    QVERIFY(js != nullptr);
-    // Verify axis counts match
-    QCOMPARE(js->axisCount(), 6);
-    // SDL3 adds virtual buttons for hats (4 buttons per hat for directions)
-    // So buttonCount = physical buttons + (hats * 4)
-    // With 16 buttons and 2 hats, expect 16 + 8 = 24 buttons
-    QVERIFY(js->buttonCount() >= 16);
-    // Open the joystick so hasAxis/hasButton work (they need SDL handles)
-    QVERIFY(js->_open());
-    // Test hasAxis/hasButton bounds checking
-    QVERIFY(js->hasAxis(0));
-    QVERIFY(js->hasAxis(5));
-    QVERIFY(!js->hasAxis(6));   // Out of range
-    QVERIFY(!js->hasAxis(-1));  // Negative
-    QVERIFY(js->hasButton(0));
-    QVERIFY(js->hasButton(15));
-    // Note: Can't test !hasButton(16) since SDL may have added virtual hat buttons
-    QVERIFY(!js->hasButton(-1));  // Negative
-    js->_close();
-    // Virtual joysticks don't require calibration (they're gamepads)
-    // Actually this depends on whether SDL recognizes it as a gamepad
-}
-
-//-----------------------------------------------------------------------------
 // Axis Tests - Using MockJoystick to set values, verify SDL reads them
 //-----------------------------------------------------------------------------
 void JoystickTest::_readAxisValuesTest()
 {
-    _mockJoystick = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Axis Read Test"), 6, 16, 1));
-    QVERIFY(_mockJoystick->isValid());
-    _pumpEvents();
-    _discoveredJoysticks = JoystickSDL::discover();
-    JoystickSDL* js = _findJoystickByInstanceId(_mockJoystick->instanceId());
-    QVERIFY(js != nullptr);
+    JoystickSDL* js = _createDiscovered(QStringLiteral("Axis Read Test"), 6, 16, 1);
+    QVERIFY(js);
     // Open the joystick so we can read values (friend access)
     QVERIFY(js->_open());
     // Set axis values via mock
     QVERIFY(_mockJoystick->setAxis(0, 16000));
     QVERIFY(_mockJoystick->setAxis(1, -8000));
     QVERIFY(_mockJoystick->setAxis(2, 0));
-    _pumpEvents();
+    SDLJoystick::pumpEvents();
     // Update and read values (friend access to private methods)
     QVERIFY(js->_update());
     // Verify axis values match what we set
@@ -261,22 +216,6 @@ void JoystickTest::_readAxisValuesTest()
     QCOMPARE(js->_getAxisValue(1), -8000);
     QCOMPARE(js->_getAxisValue(2), 0);
     js->_close();
-}
-
-void JoystickTest::_axisRangeTest()
-{
-    _mockJoystick = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Axis Range Test"), 6, 16, 1));
-    QVERIFY(_mockJoystick->isValid());
-    // Test that setting extreme values doesn't crash
-    for (int axis = 0; axis < 6; ++axis) {
-        QVERIFY(_mockJoystick->setAxis(axis, Joystick::AxisMin));
-        QVERIFY(_mockJoystick->setAxis(axis, Joystick::AxisMax));
-        QVERIFY(_mockJoystick->setAxis(axis, 0));
-    }
-    _pumpEvents();
-    _discoveredJoysticks = JoystickSDL::discover();
-    JoystickSDL* js = _findJoystickByInstanceId(_mockJoystick->instanceId());
-    QVERIFY(js != nullptr);
 }
 
 void JoystickTest::_axisUpdateDueTest()
@@ -291,12 +230,8 @@ void JoystickTest::_axisUpdateDueTest()
 //-----------------------------------------------------------------------------
 void JoystickTest::_readButtonStatesTest()
 {
-    _mockJoystick = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Button Read Test"), 4, 16, 1));
-    QVERIFY(_mockJoystick->isValid());
-    _pumpEvents();
-    _discoveredJoysticks = JoystickSDL::discover();
-    JoystickSDL* js = _findJoystickByInstanceId(_mockJoystick->instanceId());
-    QVERIFY(js != nullptr);
+    JoystickSDL* js = _createDiscovered(QStringLiteral("Button Read Test"), 4, 16, 1);
+    QVERIFY(js);
     // SDL3 adds virtual buttons for hats, so check minimum button count
     QVERIFY(js->buttonCount() >= 16);
     // Open joystick (friend access)
@@ -308,7 +243,7 @@ void JoystickTest::_readButtonStatesTest()
     // Press some buttons
     QVERIFY(_mockJoystick->pressButton(0));
     QVERIFY(_mockJoystick->pressButton(5));
-    _pumpEvents();
+    SDLJoystick::pumpEvents();
     js->_update();
     // Verify buttons are pressed
     QVERIFY(js->_getButton(0));
@@ -317,7 +252,7 @@ void JoystickTest::_readButtonStatesTest()
     // Release buttons
     QVERIFY(_mockJoystick->releaseButton(0));
     QVERIFY(_mockJoystick->releaseButton(5));
-    _pumpEvents();
+    SDLJoystick::pumpEvents();
     js->_update();
     // Verify buttons are released
     QVERIFY(!js->_getButton(0));
@@ -325,94 +260,13 @@ void JoystickTest::_readButtonStatesTest()
     js->_close();
 }
 
-void JoystickTest::_buttonPressReleaseSequenceTest()
-{
-    _mockJoystick = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Button Sequence Test"), 4, 16, 1));
-    QVERIFY(_mockJoystick->isValid());
-    _pumpEvents();
-    _discoveredJoysticks = JoystickSDL::discover();
-    JoystickSDL* js = _findJoystickByInstanceId(_mockJoystick->instanceId());
-    QVERIFY(js != nullptr);
-    // Simulate rapid button presses
-    for (int btn = 0; btn < 8; ++btn) {
-        QVERIFY(_mockJoystick->pressButton(btn));
-        _pumpEvents();
-        QVERIFY(_mockJoystick->releaseButton(btn));
-        _pumpEvents();
-    }
-    // Test releasing all buttons
-    _mockJoystick->releaseAllButtons();
-    _pumpEvents();
-}
-
-//-----------------------------------------------------------------------------
-// Hat Tests
-//-----------------------------------------------------------------------------
-void JoystickTest::_readHatDirectionsTest()
-{
-    _mockJoystick = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Hat Direction Test"), 4, 12, 2));
-    QVERIFY(_mockJoystick->isValid());
-    _pumpEvents();
-    _discoveredJoysticks = JoystickSDL::discover();
-    JoystickSDL* js = _findJoystickByInstanceId(_mockJoystick->instanceId());
-    QVERIFY(js != nullptr);
-    // Test all hat directions
-    const Joystick::HatDirection directions[] = {Joystick::HatUp,        Joystick::HatRight,  Joystick::HatDown,     Joystick::HatLeft,    Joystick::HatRightUp,
-                                                 Joystick::HatRightDown, Joystick::HatLeftUp, Joystick::HatLeftDown, Joystick::HatCentered};
-    for (const auto dir : directions) {
-        QVERIFY(_mockJoystick->setHat(0, dir));
-        _pumpEvents();
-    }
-    // Test second hat if present
-    QVERIFY(_mockJoystick->setHat(1, Joystick::HatUp));
-    QVERIFY(_mockJoystick->centerHat(1));
-    _pumpEvents();
-}
-
-//-----------------------------------------------------------------------------
-// Polling/Integration Tests
-//-----------------------------------------------------------------------------
-void JoystickTest::_pollingUpdatesValuesTest()
-{
-    _mockJoystick = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Polling Test"), 6, 16, 1));
-    QVERIFY(_mockJoystick->isValid());
-    _pumpEvents();
-    _discoveredJoysticks = JoystickSDL::discover();
-    JoystickSDL* js = _findJoystickByInstanceId(_mockJoystick->instanceId());
-    QVERIFY(js != nullptr);
-    // Simulate a typical control sequence
-    _mockJoystick->centerAllAxes();
-    _pumpEvents();
-    // Left stick movement
-    QVERIFY(_mockJoystick->setLeftStick(20000, -15000));
-    _pumpEvents();
-    // Right stick movement
-    QVERIFY(_mockJoystick->setRightStick(-10000, 10000));
-    _pumpEvents();
-    // Trigger pulls
-    QVERIFY(_mockJoystick->setLeftTrigger(16000));
-    QVERIFY(_mockJoystick->setRightTrigger(32000));
-    _pumpEvents();
-    // Button combo
-    QVERIFY(_mockJoystick->pressButton(Joystick::ButtonA));
-    QVERIFY(_mockJoystick->pressButton(Joystick::ButtonB));
-    _pumpEvents();
-    // Reset everything
-    _mockJoystick->reset();
-    _pumpEvents();
-}
-
 //-----------------------------------------------------------------------------
 // Calibration Tests
 //-----------------------------------------------------------------------------
 void JoystickTest::_calibrationDataTest()
 {
-    _mockJoystick = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Calibration Test"), 6, 16, 1));
-    QVERIFY(_mockJoystick->isValid());
-    _pumpEvents();
-    _discoveredJoysticks = JoystickSDL::discover();
-    JoystickSDL* js = _findJoystickByInstanceId(_mockJoystick->instanceId());
-    QVERIFY(js != nullptr);
+    JoystickSDL* js = _createDiscovered(QStringLiteral("Calibration Test"), 6, 16, 1);
+    QVERIFY(js);
     // Test default calibration values
     Joystick::AxisCalibration_t cal = js->getAxisCalibration(0);
     QCOMPARE(cal.min, Joystick::AxisMin);
@@ -420,21 +274,7 @@ void JoystickTest::_calibrationDataTest()
     QCOMPARE(cal.center, 0);
     QCOMPARE(cal.deadband, 0);
     QCOMPARE(cal.reversed, false);
-    // Test setting calibration
-    Joystick::AxisCalibration_t newCal;
-    newCal.min = -30000;
-    newCal.max = 30000;
-    newCal.center = 500;
-    newCal.deadband = 1000;
-    newCal.reversed = true;
-    js->setAxisCalibration(0, newCal);
-    Joystick::AxisCalibration_t readBack = js->getAxisCalibration(0);
-    QCOMPARE(readBack.min, newCal.min);
-    QCOMPARE(readBack.max, newCal.max);
-    QCOMPARE(readBack.center, newCal.center);
-    QCOMPARE(readBack.deadband, newCal.deadband);
-    QCOMPARE(readBack.reversed, newCal.reversed);
-    // Test calibration for multiple axes
+    // Every field of every axis reads back
     for (int axis = 0; axis < js->axisCount(); ++axis) {
         Joystick::AxisCalibration_t axisCal;
         axisCal.min = -32000 + axis * 100;
@@ -457,12 +297,8 @@ void JoystickTest::_calibrationDataTest()
 
 void JoystickTest::_adjustRangeTest()
 {
-    _mockJoystick = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Adjust Range Test"), 6, 16, 1));
-    QVERIFY(_mockJoystick->isValid());
-    _pumpEvents();
-    _discoveredJoysticks = JoystickSDL::discover();
-    JoystickSDL* js = _findJoystickByInstanceId(_mockJoystick->instanceId());
-    QVERIFY(js != nullptr);
+    JoystickSDL* js = _createDiscovered(QStringLiteral("Adjust Range Test"), 6, 16, 1);
+    QVERIFY(js);
     QVERIFY(js->_open());
     // Set up a known calibration
     Joystick::AxisCalibration_t cal;
@@ -474,16 +310,16 @@ void JoystickTest::_adjustRangeTest()
     js->setAxisCalibration(0, cal);
     // Test center value maps to 0
     QVERIFY(_mockJoystick->setAxis(0, 0));
-    _pumpEvents();
+    SDLJoystick::pumpEvents();
     QVERIFY(js->_update());
     QCOMPARE(js->_getAxisValue(0), 0);
     // Test extreme values
     QVERIFY(_mockJoystick->setAxis(0, Joystick::AxisMax));
-    _pumpEvents();
+    SDLJoystick::pumpEvents();
     QVERIFY(js->_update());
     QCOMPARE(js->_getAxisValue(0), Joystick::AxisMax);
     QVERIFY(_mockJoystick->setAxis(0, Joystick::AxisMin));
-    _pumpEvents();
+    SDLJoystick::pumpEvents();
     QVERIFY(js->_update());
     QCOMPARE(js->_getAxisValue(0), Joystick::AxisMin);
 
@@ -508,544 +344,10 @@ void JoystickTest::_adjustRangeTest()
     js->_close();
 }
 
-//-----------------------------------------------------------------------------
-// Error Handling Tests
-//-----------------------------------------------------------------------------
-void JoystickTest::_invalidAxisIndexTest()
-{
-    _mockJoystick = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Invalid Axis Test"), 4, 8, 1));
-    QVERIFY(_mockJoystick->isValid());
-    _pumpEvents();
-    _discoveredJoysticks = JoystickSDL::discover();
-    JoystickSDL* js = _findJoystickByInstanceId(_mockJoystick->instanceId());
-    QVERIFY(js != nullptr);
-    QVERIFY(js->_open());
-    // Test hasAxis bounds
-    const int axisCount = js->axisCount();
-    QVERIFY(axisCount > 0);
-    QVERIFY(js->hasAxis(0));
-    QVERIFY(js->hasAxis(axisCount - 1));
-    QVERIFY(!js->hasAxis(axisCount));
-    QVERIFY(!js->hasAxis(axisCount + 96));
-    QVERIFY(!js->hasAxis(-1));
-    QVERIFY(!js->hasAxis(-100));
-    // Test getAxisCalibration with invalid index returns default calibration
-    expectLogMessage("Joystick.Joystick", QtWarningMsg, QRegularExpression("Invalid axis index"));
-    Joystick::AxisCalibration_t cal = js->getAxisCalibration(100);
-    verifyExpectedLogMessage();
-    QCOMPARE(cal.min, Joystick::AxisMin);
-    QCOMPARE(cal.max, Joystick::AxisMax);
-    QCOMPARE(cal.center, 0);
-    js->_close();
-}
-
-void JoystickTest::_invalidButtonIndexTest()
-{
-    _mockJoystick = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Invalid Button Test"), 4, 8, 0));
-    QVERIFY(_mockJoystick->isValid());
-    _pumpEvents();
-    _discoveredJoysticks = JoystickSDL::discover();
-    JoystickSDL* js = _findJoystickByInstanceId(_mockJoystick->instanceId());
-    QVERIFY(js != nullptr);
-    QVERIFY(js->_open());
-    // Test hasButton bounds
-    QVERIFY(js->hasButton(0));
-    QVERIFY(js->hasButton(7));
-    QVERIFY(!js->hasButton(100));
-    QVERIFY(!js->hasButton(-1));
-    QVERIFY(!js->hasButton(-100));
-    // Test _getButton with invalid index doesn't crash
-    QVERIFY(!js->_getButton(100));
-    QVERIFY(!js->_getButton(-1));
-    js->_close();
-}
-
-void JoystickTest::_zeroCapabilityJoystickTest()
-{
-    // Test joystick with minimum capabilities (1 axis, 1 button, 0 hats)
-    auto minimalMock = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Minimal Joystick"), 1, 1, 0));
-    QVERIFY(minimalMock->isValid());
-    _pumpEvents();
-    _discoveredJoysticks = JoystickSDL::discover();
-    JoystickSDL* js = _findJoystickByInstanceId(minimalMock->instanceId());
-    QVERIFY(js != nullptr);
-    QVERIFY(js->axisCount() >= 1);
-    QVERIFY(js->buttonCount() >= 1);
-    QVERIFY(js->_open());
-    // Test the single axis
-    QVERIFY(minimalMock->setAxis(0, 16000));
-    _pumpEvents();
-    QVERIFY(js->_update());
-    QCOMPARE(js->_getAxisValue(0), 16000);
-    // Test the single button
-    QVERIFY(minimalMock->pressButton(0));
-    _pumpEvents();
-    QVERIFY(js->_update());
-    QVERIFY(js->_getButton(0));
-    js->_close();
-}
-
-//-----------------------------------------------------------------------------
-// Hot-plug Tests
-//-----------------------------------------------------------------------------
-void JoystickTest::_joystickDisconnectTest()
-{
-    _mockJoystick = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Disconnect Test"), 4, 8, 1));
-    QVERIFY(_mockJoystick->isValid());
-    int instanceId = _mockJoystick->instanceId();
-    _pumpEvents();
-    // Verify joystick is discovered
-    _discoveredJoysticks = JoystickSDL::discover();
-    JoystickSDL* js = _findJoystickByInstanceId(instanceId);
-    QVERIFY(js != nullptr);
-    // Simulate disconnect by destroying the mock
-    _mockJoystick.reset();
-    _pumpEvents();
-    // Re-discover - the joystick should be gone
-    _discoveredJoysticks = JoystickSDL::discover();
-    JoystickSDL* jsAfter = _findJoystickByInstanceId(instanceId);
-    QVERIFY(jsAfter == nullptr);
-}
-
-void JoystickTest::_instanceIdReuseNameMismatchTest()
-{
-    _mockJoystick = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Old Controller"), 4, 8, 1));
-    QVERIFY(_mockJoystick->isValid());
-    _pumpEvents();
-    _discoveredJoysticks = JoystickSDL::discover();
-    JoystickSDL* cachedJoystick = _findJoystickByInstanceId(_mockJoystick->instanceId());
-    QVERIFY(cachedJoystick != nullptr);
-    QPointer<QObject> staleGuard(cachedJoystick);
-
-    _mockJoystick.reset();
-    _pumpEvents();
-    _discoveredJoysticks = JoystickSDL::discover();
-
-    auto replacement = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Replacement Controller"), 4, 8, 1));
-    QVERIFY(replacement->isValid());
-
-    // Force an instance-id collision to exercise stale-cache eviction path.
-    cachedJoystick->setInstanceId(replacement->instanceId());
-
-    _mockJoystick = std::move(replacement);
-    _pumpEvents();
-    _discoveredJoysticks = JoystickSDL::discover();
-
-    JoystickSDL* discovered = _findJoystickByInstanceId(_mockJoystick->instanceId());
-    QVERIFY(discovered != nullptr);
-    QCOMPARE(discovered->name(), QStringLiteral("Replacement Controller"));
-    QVERIFY(discovered != cachedJoystick);
-
-    QVERIFY(UnitTest::waitForDeleted(staleGuard, TestTimeout::shortMs(), QStringLiteral("stale cached joystick after id/name mismatch")));
-}
-
-void JoystickTest::_staleCacheDeletedAfterRediscoverTest()
-{
-    _mockJoystick = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Stale Cache Controller"), 4, 8, 1));
-    QVERIFY(_mockJoystick->isValid());
-    _pumpEvents();
-    _discoveredJoysticks = JoystickSDL::discover();
-    JoystickSDL* discovered = _findJoystickByInstanceId(_mockJoystick->instanceId());
-    QVERIFY(discovered != nullptr);
-    const int staleInstanceId = discovered->instanceId();
-    QPointer<QObject> staleGuard(discovered);
-
-    _mockJoystick.reset();
-    _pumpEvents();
-    _discoveredJoysticks = JoystickSDL::discover();
-    QVERIFY(_findJoystickByInstanceId(staleInstanceId) == nullptr);
-
-    QVERIFY(UnitTest::waitForDeleted(staleGuard, TestTimeout::shortMs(), QStringLiteral("stale cached joystick after rediscover")));
-}
-
-//-----------------------------------------------------------------------------
-// Hat-to-Button Mapping Tests
-//-----------------------------------------------------------------------------
-void JoystickTest::_hatButtonMappingTest()
-{
-    // Create joystick with 2 hats to verify button count increases
-    _mockJoystick = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Hat Button Test"), 4, 8, 2));
-    QVERIFY(_mockJoystick->isValid());
-    _pumpEvents();
-    _discoveredJoysticks = JoystickSDL::discover();
-    JoystickSDL* js = _findJoystickByInstanceId(_mockJoystick->instanceId());
-    QVERIFY(js != nullptr);
-    // SDL3 adds 4 virtual buttons per hat for D-pad directions
-    // With 8 physical buttons and 2 hats, expect at least 8 + (2 * 4) = 16 buttons
-    QVERIFY(js->buttonCount() >= 8);
-    QVERIFY(js->_open());
-    // _getHat takes (hat, idx) where idx maps to: 0=UP, 1=DOWN, 2=LEFT, 3=RIGHT
-    constexpr int HatIdxUp = 0;
-    constexpr int HatIdxDown = 1;
-    constexpr int HatIdxLeft = 2;
-    constexpr int HatIdxRight = 3;
-    // Test that hat directions are correctly read
-    QVERIFY(_mockJoystick->setHat(0, Joystick::HatUp));
-    _pumpEvents();
-    QVERIFY(js->_update());
-    QVERIFY(js->_getHat(0, HatIdxUp));
-    QVERIFY(!js->_getHat(0, HatIdxDown));
-    QVERIFY(_mockJoystick->setHat(0, Joystick::HatDown));
-    _pumpEvents();
-    QVERIFY(js->_update());
-    QVERIFY(js->_getHat(0, HatIdxDown));
-    QVERIFY(!js->_getHat(0, HatIdxUp));
-    // Test diagonal (right + up)
-    QVERIFY(_mockJoystick->setHat(0, Joystick::HatRightUp));
-    _pumpEvents();
-    QVERIFY(js->_update());
-    QVERIFY(js->_getHat(0, HatIdxRight));
-    QVERIFY(js->_getHat(0, HatIdxUp));
-    QVERIFY(!js->_getHat(0, HatIdxDown));
-    QVERIFY(!js->_getHat(0, HatIdxLeft));
-    // Test centered (no directions active)
-    QVERIFY(_mockJoystick->centerHat(0));
-    _pumpEvents();
-    QVERIFY(js->_update());
-    QVERIFY(!js->_getHat(0, HatIdxUp));
-    QVERIFY(!js->_getHat(0, HatIdxDown));
-    QVERIFY(!js->_getHat(0, HatIdxLeft));
-    QVERIFY(!js->_getHat(0, HatIdxRight));
-    js->_close();
-}
-
-void JoystickTest::_hatMutualExclusionTest()
-{
-    // Test hat state changes through normal hat operations
-    constexpr int HatIdxUp = 0;
-    constexpr int HatIdxDown = 1;
-    constexpr int HatIdxLeft = 2;
-    constexpr int HatIdxRight = 3;
-    _mockJoystick = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Hat Mutual Exclusion Test"), 4, 8, 2));
-    QVERIFY(_mockJoystick->isValid());
-    _pumpEvents();
-    _discoveredJoysticks = JoystickSDL::discover();
-    JoystickSDL* js = _findJoystickByInstanceId(_mockJoystick->instanceId());
-    QVERIFY(js != nullptr);
-    QVERIFY(js->_open());
-    // Set hat 0 to UP and verify via _getHat
-    QVERIFY(_mockJoystick->setHat(0, Joystick::HatUp));
-    _pumpEvents();
-    QVERIFY(js->_update());
-    QVERIFY(js->_getHat(0, HatIdxUp));
-    QVERIFY(!js->_getHat(0, HatIdxDown));
-    // Set hat 0 to DOWN
-    QVERIFY(_mockJoystick->setHat(0, Joystick::HatDown));
-    _pumpEvents();
-    QVERIFY(js->_update());
-    QVERIFY(js->_getHat(0, HatIdxDown));
-    QVERIFY(!js->_getHat(0, HatIdxUp));
-    // Test diagonal (UP and RIGHT)
-    QVERIFY(_mockJoystick->setHat(0, Joystick::HatRightUp));
-    _pumpEvents();
-    QVERIFY(js->_update());
-    QVERIFY(js->_getHat(0, HatIdxUp));
-    QVERIFY(js->_getHat(0, HatIdxRight));
-    QVERIFY(!js->_getHat(0, HatIdxDown));
-    QVERIFY(!js->_getHat(0, HatIdxLeft));
-    // Test that hat 1 is independent
-    QVERIFY(_mockJoystick->setHat(1, Joystick::HatLeft));
-    _pumpEvents();
-    QVERIFY(js->_update());
-    QVERIFY(js->_getHat(1, HatIdxLeft));
-    // Hat 0 should still be diagonal
-    QVERIFY(js->_getHat(0, HatIdxUp));
-    QVERIFY(js->_getHat(0, HatIdxRight));
-    // Center both hats
-    QVERIFY(_mockJoystick->centerHat(0));
-    QVERIFY(_mockJoystick->centerHat(1));
-    _pumpEvents();
-    QVERIFY(js->_update());
-    QVERIFY(!js->_getHat(0, HatIdxUp));
-    QVERIFY(!js->_getHat(0, HatIdxDown));
-    QVERIFY(!js->_getHat(0, HatIdxLeft));
-    QVERIFY(!js->_getHat(0, HatIdxRight));
-    QVERIFY(!js->_getHat(1, HatIdxLeft));
-    js->_close();
-}
-
-//-----------------------------------------------------------------------------
-// Button Action Tests
-//-----------------------------------------------------------------------------
-void JoystickTest::_buttonActionAssignmentTest()
-{
-    _mockJoystick = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Button Action Test"), 4, 16, 1));
-    QVERIFY(_mockJoystick->isValid());
-    _pumpEvents();
-    _discoveredJoysticks = JoystickSDL::discover();
-    JoystickSDL* js = _findJoystickByInstanceId(_mockJoystick->instanceId());
-    QVERIFY(js != nullptr);
-    // Test default button action is "No Action"
-    QString defaultAction = js->getButtonAction(0);
-    QCOMPARE(defaultAction, js->buttonActionNone());
-    // Test setting a button action
-    js->setButtonAction(0, QStringLiteral("Arm"));
-    QCOMPARE(js->getButtonAction(0), QStringLiteral("Arm"));
-    // Test setting action on different button
-    js->setButtonAction(1, QStringLiteral("Disarm"));
-    QCOMPARE(js->getButtonAction(1), QStringLiteral("Disarm"));
-    // Verify first button action unchanged
-    QCOMPARE(js->getButtonAction(0), QStringLiteral("Arm"));
-    // Test clearing action
-    js->setButtonAction(0, js->buttonActionNone());
-    QCOMPARE(js->getButtonAction(0), js->buttonActionNone());
-    // Test button repeat settings - must have action assigned first for repeat to work
-    js->setButtonAction(2, QStringLiteral("Trigger Camera"));
-    QVERIFY(!js->getButtonRepeat(2));  // Default is no repeat
-    js->setButtonRepeat(2, true);
-    QVERIFY(js->getButtonRepeat(2));
-    js->setButtonRepeat(2, false);
-    QVERIFY(!js->getButtonRepeat(2));
-}
-
-void JoystickTest::_buttonAssignmentEditorListsAssignedButtonsInOrderTest()
-{
-    _mockJoystick = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Assignment List"), 4, 8, 0));
-    QVERIFY(_mockJoystick->isValid());
-    _pumpEvents();
-    _discoveredJoysticks = JoystickSDL::discover();
-    JoystickSDL* const js = _findJoystickByInstanceId(_mockJoystick->instanceId());
-    QVERIFY(js);
-    js->setButtonAction(5, QStringLiteral("Arm"));
-    js->setButtonAction(1, QStringLiteral("Disarm"));
-
-    QQmlEngine engine;
-    QString error;
-    const auto editor = createButtonAssignmentEditor(engine, js, error);
-    QVERIFY2(editor, qPrintable(error));
-
-    // Assigned behind the editor's back: the row must land between the existing ones
-    js->setButtonAction(3, QStringLiteral("Trigger Camera"));
-
-    const QList<std::pair<int, QString>> expected = {
-        {1, QStringLiteral("Disarm")},
-        {3, QStringLiteral("Trigger Camera")},
-        {5, QStringLiteral("Arm")},
-    };
-    const QList<QQuickItem*> rows = findButtonEditorItems(editor.get(), kAssignmentRow);
-    QCOMPARE(rows.count(), expected.count());
-    const int selectableActionCount = js->assignableActionTitles().count() - 1;
-    for (int i = 0; i < expected.count(); i++) {
-        QCOMPARE(rows[i]->property("buttonIndex").toInt(), expected[i].first);
-        QQuickItem* const actionCombo = findButtonEditorItem(rows[i], kActionCombo);
-        QVERIFY(actionCombo);
-        QCOMPARE(actionCombo->property("currentText").toString(), expected[i].second);
-        QCOMPARE(actionCombo->property("count").toInt(), selectableActionCount);
-        QCOMPARE(buttonEditorComboFind(actionCombo, js->buttonActionNone()), -1);
-    }
-
-    QQuickItem* const newActionCombo = findButtonEditorItem(editor.get(), kNewActionCombo);
-    QVERIFY(newActionCombo);
-    QCOMPARE(newActionCombo->property("count").toInt(), selectableActionCount);
-    QCOMPARE(buttonEditorComboFind(newActionCombo, js->buttonActionNone()), -1);
-
-    QQuickItem* const newButtonCombo = findButtonEditorItem(editor.get(), kNewButtonCombo);
-    QVERIFY(newButtonCombo);
-    QCOMPARE(newButtonCombo->property("count").toInt(), js->buttonCount() - expected.count());
-    for (const auto& assignment : expected) {
-        QCOMPARE(buttonEditorComboFind(newButtonCombo, QString::number(assignment.first)), -1);
-    }
-}
-
-void JoystickTest::_buttonAssignmentEditorAddAssignsSelectedButtonTest()
-{
-    _mockJoystick = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Assignment Add"), 4, 8, 0));
-    QVERIFY(_mockJoystick->isValid());
-    _pumpEvents();
-    _discoveredJoysticks = JoystickSDL::discover();
-    JoystickSDL* const js = _findJoystickByInstanceId(_mockJoystick->instanceId());
-    QVERIFY(js);
-
-    QQmlEngine engine;
-    QString error;
-    const auto editor = createButtonAssignmentEditor(engine, js, error);
-    QVERIFY2(editor, qPrintable(error));
-    QVERIFY(findButtonEditorItems(editor.get(), kAssignmentRow).isEmpty());
-
-    QQuickItem* const newButtonCombo = findButtonEditorItem(editor.get(), kNewButtonCombo);
-    QQuickItem* const newActionCombo = findButtonEditorItem(editor.get(), kNewActionCombo);
-    QQuickItem* const addButton = findButtonEditorItem(editor.get(), kAddButton);
-    QVERIFY(newButtonCombo && newActionCombo && addButton);
-
-    constexpr int buttonIndex = 4;
-    const QString action = QStringLiteral("Trigger Camera");
-    QVERIFY(newButtonCombo->setProperty("currentIndex", buttonEditorComboFind(newButtonCombo, QString::number(buttonIndex))));
-    QVERIFY(newActionCombo->setProperty("currentIndex", buttonEditorComboFind(newActionCombo, action)));
-    QVERIFY(QMetaObject::invokeMethod(addButton, "click"));
-
-    QCOMPARE(js->getButtonAction(buttonIndex), action);
-    const QList<QQuickItem*> rows = findButtonEditorItems(editor.get(), kAssignmentRow);
-    QCOMPARE(rows.count(), 1);
-    QCOMPARE(rows[0]->property("buttonIndex").toInt(), buttonIndex);
-    QCOMPARE(buttonEditorComboFind(newButtonCombo, QString::number(buttonIndex)), -1);
-}
-
-void JoystickTest::_buttonAssignmentEditorRowEditsApplyImmediatelyTest()
-{
-    _mockJoystick = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Assignment Edit"), 4, 8, 0));
-    QVERIFY(_mockJoystick->isValid());
-    _pumpEvents();
-    _discoveredJoysticks = JoystickSDL::discover();
-    JoystickSDL* const js = _findJoystickByInstanceId(_mockJoystick->instanceId());
-    QVERIFY(js);
-    constexpr int buttonIndex = 2;
-    const QString repeatable = QStringLiteral("Step Zoom In");
-    const QString nonRepeatable = QStringLiteral("Arm");
-    js->setButtonAction(buttonIndex, repeatable);
-
-    QQmlEngine engine;
-    QString error;
-    const auto editor = createButtonAssignmentEditor(engine, js, error);
-    QVERIFY2(editor, qPrintable(error));
-
-    QQuickItem* const row = findButtonEditorItem(editor.get(), kAssignmentRow);
-    QVERIFY(row);
-    QQuickItem* const actionCombo = findButtonEditorItem(row, kActionCombo);
-    QQuickItem* const repeatCheckBox = findButtonEditorItem(row, kRepeatCheckBox);
-    QQuickItem* const deleteButton = findButtonEditorItem(row, kDeleteButton);
-    QVERIFY(actionCombo && repeatCheckBox && deleteButton);
-
-    QVERIFY(repeatCheckBox->isVisible());
-    QVERIFY(!repeatCheckBox->property("checked").toBool());
-    QVERIFY(QMetaObject::invokeMethod(repeatCheckBox, "click"));
-    QVERIFY(repeatCheckBox->property("checked").toBool());
-    QVERIFY(js->getButtonRepeat(buttonIndex));
-
-    QVERIFY(QMetaObject::invokeMethod(actionCombo, "activated", Q_ARG(int, buttonEditorComboFind(actionCombo, nonRepeatable))));
-    QCOMPARE(js->getButtonAction(buttonIndex), nonRepeatable);
-    QCOMPARE(actionCombo->property("currentText").toString(), nonRepeatable);
-    QVERIFY(!repeatCheckBox->isVisible());
-
-    // Repeat was dropped with the non-repeatable action, so it must not come back checked
-    QVERIFY(QMetaObject::invokeMethod(actionCombo, "activated", Q_ARG(int, buttonEditorComboFind(actionCombo, repeatable))));
-    QCOMPARE(js->getButtonAction(buttonIndex), repeatable);
-    QVERIFY(repeatCheckBox->isVisible());
-    QVERIFY(!repeatCheckBox->property("checked").toBool());
-
-    QQuickItem* const newButtonCombo = findButtonEditorItem(editor.get(), kNewButtonCombo);
-    QVERIFY(newButtonCombo);
-    QCOMPARE(buttonEditorComboFind(newButtonCombo, QString::number(buttonIndex)), -1);
-    QCOMPARE(newButtonCombo->property("count").toInt(), js->buttonCount() - 1);
-
-    QVERIFY(QMetaObject::invokeMethod(deleteButton, "click"));
-    QCOMPARE(js->getButtonAction(buttonIndex), js->buttonActionNone());
-    QVERIFY(findButtonEditorItems(editor.get(), kAssignmentRow).isEmpty());
-    QCOMPARE(buttonEditorComboFind(newButtonCombo, QString::number(buttonIndex)), buttonIndex);
-    QCOMPARE(newButtonCombo->property("count").toInt(), js->buttonCount());
-}
-
-void JoystickTest::_buttonAssignmentEditorFollowsJoystickChangeTest()
-{
-    auto largeMock = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Assignment Large"), 4, 16, 0));
-    auto smallMock = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Assignment Small"), 4, 4, 0));
-    QVERIFY(largeMock->isValid());
-    QVERIFY(smallMock->isValid());
-    _pumpEvents();
-    _discoveredJoysticks = JoystickSDL::discover();
-    JoystickSDL* const largeJs = _findJoystickByInstanceId(largeMock->instanceId());
-    JoystickSDL* const smallJs = _findJoystickByInstanceId(smallMock->instanceId());
-    QVERIFY(largeJs && smallJs);
-    largeJs->setButtonAction(0, QStringLiteral("Arm"));
-    // Beyond the small joystick's button count
-    largeJs->setButtonAction(12, QStringLiteral("Disarm"));
-    smallJs->setButtonAction(2, QStringLiteral("Trigger Camera"));
-
-    QQmlEngine engine;
-    QString error;
-    const auto editor = createButtonAssignmentEditor(engine, largeJs, error);
-    QVERIFY2(editor, qPrintable(error));
-    QCOMPARE(findButtonEditorItems(editor.get(), kAssignmentRow).count(), 2);
-
-    QVERIFY(editor->setProperty("joystick", QVariant::fromValue<QObject*>(smallJs)));
-
-    const QList<QQuickItem*> rows = findButtonEditorItems(editor.get(), kAssignmentRow);
-    QCOMPARE(rows.count(), 1);
-    QCOMPARE(rows[0]->property("buttonIndex").toInt(), 2);
-    QQuickItem* const actionCombo = findButtonEditorItem(rows[0], kActionCombo);
-    QVERIFY(actionCombo);
-    QCOMPARE(actionCombo->property("currentText").toString(), QStringLiteral("Trigger Camera"));
-    QQuickItem* const newButtonCombo = findButtonEditorItem(editor.get(), kNewButtonCombo);
-    QVERIFY(newButtonCombo);
-    QCOMPARE(newButtonCombo->property("count").toInt(), smallJs->buttonCount() - 1);
-}
-
-//-----------------------------------------------------------------------------
-// Connection State Tests
-//-----------------------------------------------------------------------------
-void JoystickTest::_connectionStateTest()
-{
-    _mockJoystick = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Connection State Test"), 6, 16, 1));
-    QVERIFY(_mockJoystick->isValid());
-    _pumpEvents();
-    _discoveredJoysticks = JoystickSDL::discover();
-    JoystickSDL* js = _findJoystickByInstanceId(_mockJoystick->instanceId());
-    QVERIFY(js != nullptr);
-    // Query connection state using SDLJoystick utility
-    QString connectionState = SDLJoystick::getConnectionStateForInstanceId(_mockJoystick->instanceId());
-    QVERIFY2(!connectionState.isEmpty(), "Connection state should be a non-empty string");
-    // Virtual joysticks typically report as "Unknown" connection state
-    // Just verify the API works without crashing
-}
-
-//-----------------------------------------------------------------------------
-// Player Index Tests
-//-----------------------------------------------------------------------------
-void JoystickTest::_playerIndexTest()
-{
-    _mockJoystick = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Player Index Test"), 6, 16, 1));
-    QVERIFY(_mockJoystick->isValid());
-    _pumpEvents();
-    _discoveredJoysticks = JoystickSDL::discover();
-    JoystickSDL* js = _findJoystickByInstanceId(_mockJoystick->instanceId());
-    QVERIFY(js != nullptr);
-    // Query player index using SDLJoystick utility
-    int playerIndex = SDLJoystick::getPlayerIndexForInstanceId(_mockJoystick->instanceId());
-    // Virtual joysticks typically have player index -1 (not set)
-    QVERIFY(playerIndex >= -1);
-    // Test getInstanceIdFromPlayerIndex - returns -1 when no joystick mapped to that player index
-    int instanceFromPlayer = SDLJoystick::getInstanceIdFromPlayerIndex(-1);
-    QCOMPARE(instanceFromPlayer, -1);
-}
-
-//-----------------------------------------------------------------------------
-// Gamepad Binding Query Tests
-//-----------------------------------------------------------------------------
-void JoystickTest::_gamepadBindingQueryTest()
-{
-    _mockJoystick = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Binding Query Test"), 6, 16, 1));
-    QVERIFY(_mockJoystick->isValid());
-    _pumpEvents();
-    _discoveredJoysticks = JoystickSDL::discover();
-    JoystickSDL* js = _findJoystickByInstanceId(_mockJoystick->instanceId());
-    QVERIFY(js != nullptr);
-    QVERIFY(js->_open());
-    // Test GUID retrieval - virtual joysticks may have empty GUID in some SDL versions
-    QString guid = js->guid();
-    Q_UNUSED(guid);
-    // Test querying joystick type via SDLJoystick
-    QString type = SDLJoystick::getTypeForInstanceId(_mockJoystick->instanceId());
-    QVERIFY(!type.isEmpty());
-    QString realType = SDLJoystick::getRealTypeForInstanceId(_mockJoystick->instanceId());
-    QVERIFY(!realType.isEmpty());
-    // Test vendor/product ID queries
-    int vendor = SDLJoystick::getVendorForInstanceId(_mockJoystick->instanceId());
-    int product = SDLJoystick::getProductForInstanceId(_mockJoystick->instanceId());
-    int version = SDLJoystick::getProductVersionForInstanceId(_mockJoystick->instanceId());
-    // Virtual joysticks have 0 for these values
-    QCOMPARE(vendor, 0);
-    QCOMPARE(product, 0);
-    QVERIFY(version >= 0);
-    js->_close();
-}
-
 void JoystickTest::_adjustRangeToRcOverridePwmTest()
 {
-    _mockJoystick = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("RC Override PWM Test"), 6, 16, 1));
-    QVERIFY(_mockJoystick->isValid());
-    _pumpEvents();
-    _discoveredJoysticks = JoystickSDL::discover();
-    JoystickSDL* js = _findJoystickByInstanceId(_mockJoystick->instanceId());
-    QVERIFY(js != nullptr);
+    JoystickSDL* js = _createDiscovered(QStringLiteral("RC Override PWM Test"), 6, 16, 1);
+    QVERIFY(js);
     QVERIFY(js->_open());
 
     // Normal two-sided axis: center=0, min=AxisMin, max=AxisMax
@@ -1097,6 +399,334 @@ void JoystickTest::_adjustRangeToRcOverridePwmTest()
     js->_close();
 }
 
+//-----------------------------------------------------------------------------
+// Error Handling Tests
+//-----------------------------------------------------------------------------
+void JoystickTest::_invalidIndexTest()
+{
+    JoystickSDL* js = _createDiscovered(QStringLiteral("Invalid Index Test"), 4, 8, 0);
+    QVERIFY(js);
+    QVERIFY(js->_open());
+    const int axisCount = js->axisCount();
+    QVERIFY(axisCount > 0);
+    QVERIFY(js->hasAxis(0));
+    QVERIFY(js->hasAxis(axisCount - 1));
+    QVERIFY(!js->hasAxis(axisCount));
+    QVERIFY(!js->hasAxis(axisCount + 96));
+    QVERIFY(!js->hasAxis(-1));
+    QVERIFY(!js->hasAxis(-100));
+    QVERIFY(js->hasButton(0));
+    QVERIFY(js->hasButton(7));
+    QVERIFY(!js->hasButton(100));
+    QVERIFY(!js->hasButton(-1));
+    QVERIFY(!js->hasButton(-100));
+    QVERIFY(!js->_getButton(100));
+    QVERIFY(!js->_getButton(-1));
+    // An invalid axis calibration request returns the default calibration
+    expectLogMessage("Joystick.Joystick", QtWarningMsg, QRegularExpression("Invalid axis index"));
+    const Joystick::AxisCalibration_t cal = js->getAxisCalibration(100);
+    verifyExpectedLogMessage();
+    QCOMPARE(cal.min, Joystick::AxisMin);
+    QCOMPARE(cal.max, Joystick::AxisMax);
+    QCOMPARE(cal.center, 0);
+    js->_close();
+}
+
+void JoystickTest::_zeroCapabilityJoystickTest()
+{
+    // Test joystick with minimum capabilities (1 axis, 1 button, 0 hats)
+    auto minimalMock = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Minimal Joystick"), 1, 1, 0));
+    QVERIFY(minimalMock->isValid());
+    JoystickSDL* js = _discover(minimalMock->instanceId());
+    QVERIFY(js != nullptr);
+    QVERIFY(js->axisCount() >= 1);
+    QVERIFY(js->buttonCount() >= 1);
+    QVERIFY(js->_open());
+    // Test the single axis
+    QVERIFY(minimalMock->setAxis(0, 16000));
+    SDLJoystick::pumpEvents();
+    QVERIFY(js->_update());
+    QCOMPARE(js->_getAxisValue(0), 16000);
+    // Test the single button
+    QVERIFY(minimalMock->pressButton(0));
+    SDLJoystick::pumpEvents();
+    QVERIFY(js->_update());
+    QVERIFY(js->_getButton(0));
+    js->_close();
+}
+
+//-----------------------------------------------------------------------------
+// Hot-plug Tests
+//-----------------------------------------------------------------------------
+void JoystickTest::_instanceIdReuseNameMismatchTest()
+{
+    JoystickSDL* cachedJoystick = _createDiscovered(QStringLiteral("Old Controller"), 4, 8, 1);
+    QVERIFY(cachedJoystick);
+    QPointer<QObject> staleGuard(cachedJoystick);
+
+    // No rediscovery between removal and replacement: the old joystick must still be cached when its id is reused
+    _mockJoystick.reset(MockJoystick::create(QStringLiteral("Replacement Controller"), 4, 8, 1));
+    QVERIFY(_mockJoystick);
+    cachedJoystick->setInstanceId(_mockJoystick->instanceId());
+
+    JoystickSDL* discovered = _discover(_mockJoystick->instanceId());
+    QVERIFY(discovered);
+    QCOMPARE(discovered->name(), QStringLiteral("Replacement Controller"));
+    QVERIFY(discovered != cachedJoystick);
+
+    QVERIFY(UnitTest::waitForDeleted(staleGuard, TestTimeout::shortMs(), QStringLiteral("stale cached joystick after id/name mismatch")));
+}
+
+void JoystickTest::_staleCacheDeletedAfterRediscoverTest()
+{
+    JoystickSDL* discovered = _createDiscovered(QStringLiteral("Stale Cache Controller"), 4, 8, 1);
+    QVERIFY(discovered);
+    const int staleInstanceId = discovered->instanceId();
+    QPointer<QObject> staleGuard(discovered);
+
+    _mockJoystick.reset();
+    QVERIFY(!_discover(staleInstanceId));
+
+    QVERIFY(UnitTest::waitForDeleted(staleGuard, TestTimeout::shortMs(), QStringLiteral("stale cached joystick after rediscover")));
+}
+
+//-----------------------------------------------------------------------------
+// Hat-to-Button Mapping Tests
+//-----------------------------------------------------------------------------
+void JoystickTest::_hatMutualExclusionTest()
+{
+    constexpr int HatIdxUp = 0;
+    constexpr int HatIdxDown = 1;
+    constexpr int HatIdxLeft = 2;
+    constexpr int HatIdxRight = 3;
+    JoystickSDL* js = _createDiscovered(QStringLiteral("Hat Mutual Exclusion Test"), 4, 8, 2);
+    QVERIFY(js);
+    QVERIFY(js->buttonCount() >= 8);
+    QVERIFY(js->_open());
+    // Set hat 0 to UP and verify via _getHat
+    QVERIFY(_mockJoystick->setHat(0, Joystick::HatUp));
+    SDLJoystick::pumpEvents();
+    QVERIFY(js->_update());
+    QVERIFY(js->_getHat(0, HatIdxUp));
+    QVERIFY(!js->_getHat(0, HatIdxDown));
+    // Set hat 0 to DOWN
+    QVERIFY(_mockJoystick->setHat(0, Joystick::HatDown));
+    SDLJoystick::pumpEvents();
+    QVERIFY(js->_update());
+    QVERIFY(js->_getHat(0, HatIdxDown));
+    QVERIFY(!js->_getHat(0, HatIdxUp));
+    // Test diagonal (UP and RIGHT)
+    QVERIFY(_mockJoystick->setHat(0, Joystick::HatRightUp));
+    SDLJoystick::pumpEvents();
+    QVERIFY(js->_update());
+    QVERIFY(js->_getHat(0, HatIdxUp));
+    QVERIFY(js->_getHat(0, HatIdxRight));
+    QVERIFY(!js->_getHat(0, HatIdxDown));
+    QVERIFY(!js->_getHat(0, HatIdxLeft));
+    // Test that hat 1 is independent
+    QVERIFY(_mockJoystick->setHat(1, Joystick::HatLeft));
+    SDLJoystick::pumpEvents();
+    QVERIFY(js->_update());
+    QVERIFY(js->_getHat(1, HatIdxLeft));
+    // Hat 0 should still be diagonal
+    QVERIFY(js->_getHat(0, HatIdxUp));
+    QVERIFY(js->_getHat(0, HatIdxRight));
+    // Center both hats
+    QVERIFY(_mockJoystick->centerHat(0));
+    QVERIFY(_mockJoystick->centerHat(1));
+    SDLJoystick::pumpEvents();
+    QVERIFY(js->_update());
+    QVERIFY(!js->_getHat(0, HatIdxUp));
+    QVERIFY(!js->_getHat(0, HatIdxDown));
+    QVERIFY(!js->_getHat(0, HatIdxLeft));
+    QVERIFY(!js->_getHat(0, HatIdxRight));
+    QVERIFY(!js->_getHat(1, HatIdxLeft));
+    js->_close();
+}
+
+//-----------------------------------------------------------------------------
+// Button Action Tests
+//-----------------------------------------------------------------------------
+void JoystickTest::_buttonActionAssignmentTest()
+{
+    JoystickSDL* js = _createDiscovered(QStringLiteral("Button Action Test"), 4, 16, 1);
+    QVERIFY(js);
+    // Test default button action is "No Action"
+    QString defaultAction = js->getButtonAction(0);
+    QCOMPARE(defaultAction, js->buttonActionNone());
+    // Test setting a button action
+    js->setButtonAction(0, QStringLiteral("Arm"));
+    QCOMPARE(js->getButtonAction(0), QStringLiteral("Arm"));
+    // Test setting action on different button
+    js->setButtonAction(1, QStringLiteral("Disarm"));
+    QCOMPARE(js->getButtonAction(1), QStringLiteral("Disarm"));
+    // Verify first button action unchanged
+    QCOMPARE(js->getButtonAction(0), QStringLiteral("Arm"));
+    // Test clearing action
+    js->setButtonAction(0, js->buttonActionNone());
+    QCOMPARE(js->getButtonAction(0), js->buttonActionNone());
+    // Test button repeat settings - must have action assigned first for repeat to work
+    js->setButtonAction(2, QStringLiteral("Trigger Camera"));
+    QVERIFY(!js->getButtonRepeat(2));  // Default is no repeat
+    js->setButtonRepeat(2, true);
+    QVERIFY(js->getButtonRepeat(2));
+    js->setButtonRepeat(2, false);
+    QVERIFY(!js->getButtonRepeat(2));
+}
+
+void JoystickTest::_buttonAssignmentEditorListsAssignedButtonsInOrderTest()
+{
+    JoystickSDL* const js = _createDiscovered(QStringLiteral("Assignment List"), 4, 8, 0);
+    QVERIFY(js);
+    js->setButtonAction(5, QStringLiteral("Arm"));
+    js->setButtonAction(1, QStringLiteral("Disarm"));
+
+    QString error;
+    const auto editor = createButtonAssignmentEditor(js, error);
+    QVERIFY2(editor, qPrintable(error));
+
+    // Assigned behind the editor's back: the row must land between the existing ones
+    js->setButtonAction(3, QStringLiteral("Trigger Camera"));
+
+    const QList<std::pair<int, QString>> expected = {
+        {1, QStringLiteral("Disarm")},
+        {3, QStringLiteral("Trigger Camera")},
+        {5, QStringLiteral("Arm")},
+    };
+    const QList<QQuickItem*> rows = findButtonEditorItems(editor.get(), kAssignmentRow);
+    QCOMPARE(rows.count(), expected.count());
+    const int selectableActionCount = js->assignableActionTitles().count() - 1;
+    for (int i = 0; i < expected.count(); i++) {
+        QCOMPARE(rows[i]->property("buttonIndex").toInt(), expected[i].first);
+        QQuickItem* const actionCombo = findButtonEditorItem(rows[i], kActionCombo);
+        QVERIFY(actionCombo);
+        QCOMPARE(actionCombo->property("currentText").toString(), expected[i].second);
+        QCOMPARE(actionCombo->property("count").toInt(), selectableActionCount);
+        QCOMPARE(buttonEditorComboFind(actionCombo, js->buttonActionNone()), -1);
+    }
+
+    QQuickItem* const newActionCombo = findButtonEditorItem(editor.get(), kNewActionCombo);
+    QVERIFY(newActionCombo);
+    QCOMPARE(newActionCombo->property("count").toInt(), selectableActionCount);
+    QCOMPARE(buttonEditorComboFind(newActionCombo, js->buttonActionNone()), -1);
+
+    QQuickItem* const newButtonCombo = findButtonEditorItem(editor.get(), kNewButtonCombo);
+    QVERIFY(newButtonCombo);
+    QCOMPARE(newButtonCombo->property("count").toInt(), js->buttonCount() - expected.count());
+    for (const auto& assignment : expected) {
+        QCOMPARE(buttonEditorComboFind(newButtonCombo, QString::number(assignment.first)), -1);
+    }
+}
+
+void JoystickTest::_buttonAssignmentEditorAddAssignsSelectedButtonTest()
+{
+    JoystickSDL* const js = _createDiscovered(QStringLiteral("Assignment Add"), 4, 8, 0);
+    QVERIFY(js);
+
+    QString error;
+    const auto editor = createButtonAssignmentEditor(js, error);
+    QVERIFY2(editor, qPrintable(error));
+    QVERIFY(findButtonEditorItems(editor.get(), kAssignmentRow).isEmpty());
+
+    QQuickItem* const newButtonCombo = findButtonEditorItem(editor.get(), kNewButtonCombo);
+    QQuickItem* const newActionCombo = findButtonEditorItem(editor.get(), kNewActionCombo);
+    QQuickItem* const addButton = findButtonEditorItem(editor.get(), kAddButton);
+    QVERIFY(newButtonCombo && newActionCombo && addButton);
+
+    constexpr int buttonIndex = 4;
+    const QString action = QStringLiteral("Trigger Camera");
+    QVERIFY(newButtonCombo->setProperty("currentIndex", buttonEditorComboFind(newButtonCombo, QString::number(buttonIndex))));
+    QVERIFY(newActionCombo->setProperty("currentIndex", buttonEditorComboFind(newActionCombo, action)));
+    QVERIFY(QMetaObject::invokeMethod(addButton, "click"));
+
+    QCOMPARE(js->getButtonAction(buttonIndex), action);
+    const QList<QQuickItem*> rows = findButtonEditorItems(editor.get(), kAssignmentRow);
+    QCOMPARE(rows.count(), 1);
+    QCOMPARE(rows[0]->property("buttonIndex").toInt(), buttonIndex);
+    QCOMPARE(buttonEditorComboFind(newButtonCombo, QString::number(buttonIndex)), -1);
+}
+
+void JoystickTest::_buttonAssignmentEditorRowEditsApplyImmediatelyTest()
+{
+    JoystickSDL* const js = _createDiscovered(QStringLiteral("Assignment Edit"), 4, 8, 0);
+    QVERIFY(js);
+    constexpr int buttonIndex = 2;
+    const QString repeatable = QStringLiteral("Step Zoom In");
+    const QString nonRepeatable = QStringLiteral("Arm");
+    js->setButtonAction(buttonIndex, repeatable);
+
+    QString error;
+    const auto editor = createButtonAssignmentEditor(js, error);
+    QVERIFY2(editor, qPrintable(error));
+
+    QQuickItem* const row = findButtonEditorItem(editor.get(), kAssignmentRow);
+    QVERIFY(row);
+    QQuickItem* const actionCombo = findButtonEditorItem(row, kActionCombo);
+    QQuickItem* const repeatCheckBox = findButtonEditorItem(row, kRepeatCheckBox);
+    QQuickItem* const deleteButton = findButtonEditorItem(row, kDeleteButton);
+    QVERIFY(actionCombo && repeatCheckBox && deleteButton);
+
+    QVERIFY(repeatCheckBox->isVisible());
+    QVERIFY(!repeatCheckBox->property("checked").toBool());
+    QVERIFY(QMetaObject::invokeMethod(repeatCheckBox, "click"));
+    QVERIFY(repeatCheckBox->property("checked").toBool());
+    QVERIFY(js->getButtonRepeat(buttonIndex));
+
+    QVERIFY(QMetaObject::invokeMethod(actionCombo, "activated", Q_ARG(int, buttonEditorComboFind(actionCombo, nonRepeatable))));
+    QCOMPARE(js->getButtonAction(buttonIndex), nonRepeatable);
+    QCOMPARE(actionCombo->property("currentText").toString(), nonRepeatable);
+    QVERIFY(!repeatCheckBox->isVisible());
+
+    // Repeat was dropped with the non-repeatable action, so it must not come back checked
+    QVERIFY(QMetaObject::invokeMethod(actionCombo, "activated", Q_ARG(int, buttonEditorComboFind(actionCombo, repeatable))));
+    QCOMPARE(js->getButtonAction(buttonIndex), repeatable);
+    QVERIFY(repeatCheckBox->isVisible());
+    QVERIFY(!repeatCheckBox->property("checked").toBool());
+
+    QQuickItem* const newButtonCombo = findButtonEditorItem(editor.get(), kNewButtonCombo);
+    QVERIFY(newButtonCombo);
+    QCOMPARE(buttonEditorComboFind(newButtonCombo, QString::number(buttonIndex)), -1);
+    QCOMPARE(newButtonCombo->property("count").toInt(), js->buttonCount() - 1);
+
+    QVERIFY(QMetaObject::invokeMethod(deleteButton, "click"));
+    QCOMPARE(js->getButtonAction(buttonIndex), js->buttonActionNone());
+    QVERIFY(findButtonEditorItems(editor.get(), kAssignmentRow).isEmpty());
+    QCOMPARE(buttonEditorComboFind(newButtonCombo, QString::number(buttonIndex)), buttonIndex);
+    QCOMPARE(newButtonCombo->property("count").toInt(), js->buttonCount());
+}
+
+void JoystickTest::_buttonAssignmentEditorFollowsJoystickChangeTest()
+{
+    auto largeMock = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Assignment Large"), 4, 16, 0));
+    auto smallMock = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Assignment Small"), 4, 4, 0));
+    QVERIFY(largeMock->isValid());
+    QVERIFY(smallMock->isValid());
+    JoystickSDL* const largeJs = _discover(largeMock->instanceId());
+    JoystickSDL* const smallJs = _findJoystickByInstanceId(smallMock->instanceId());
+    QVERIFY(largeJs && smallJs);
+    largeJs->setButtonAction(0, QStringLiteral("Arm"));
+    // Beyond the small joystick's button count
+    largeJs->setButtonAction(12, QStringLiteral("Disarm"));
+    smallJs->setButtonAction(2, QStringLiteral("Trigger Camera"));
+
+    QString error;
+    const auto editor = createButtonAssignmentEditor(largeJs, error);
+    QVERIFY2(editor, qPrintable(error));
+    QCOMPARE(findButtonEditorItems(editor.get(), kAssignmentRow).count(), 2);
+
+    QVERIFY(editor->setProperty("joystick", QVariant::fromValue<QObject*>(smallJs)));
+
+    const QList<QQuickItem*> rows = findButtonEditorItems(editor.get(), kAssignmentRow);
+    QCOMPARE(rows.count(), 1);
+    QCOMPARE(rows[0]->property("buttonIndex").toInt(), 2);
+    QQuickItem* const actionCombo = findButtonEditorItem(rows[0], kActionCombo);
+    QVERIFY(actionCombo);
+    QCOMPARE(actionCombo->property("currentText").toString(), QStringLiteral("Trigger Camera"));
+    QQuickItem* const newButtonCombo = findButtonEditorItem(editor.get(), kNewButtonCombo);
+    QVERIFY(newButtonCombo);
+    QCOMPARE(newButtonCombo->property("count").toInt(), smallJs->buttonCount() - 1);
+}
+
 // Regression test for #13918: stored button assignments whose action is not in the
 // currently-available actions list (e.g. flight-mode actions saved while a vehicle was
 // connected) must NOT be scrubbed when the joystick is created without a vehicle. The
@@ -1120,12 +750,8 @@ void JoystickTest::_buttonActionUnknownActionPreservedTest()
     _seedButtonActionSetting(joystickName, 2, knownAction2);
 
     // Create the joystick with no active vehicle: flight-mode actions are not in the available list
-    _mockJoystick = std::unique_ptr<MockJoystick>(MockJoystick::create(joystickName, 4, 16, 1));
-    QVERIFY(_mockJoystick->isValid());
-    _pumpEvents();
-    _discoveredJoysticks = JoystickSDL::discover();
-    JoystickSDL* js = _findJoystickByInstanceId(_mockJoystick->instanceId());
-    QVERIFY(js != nullptr);
+    JoystickSDL* js = _createDiscovered(joystickName, 4, 16, 1);
+    QVERIFY(js);
 
     // Known actions must be assigned in memory
     QCOMPARE(js->getButtonAction(0), knownAction1);
@@ -1139,80 +765,30 @@ void JoystickTest::_buttonActionUnknownActionPreservedTest()
     // assignment combo in the UI always shows the real assignment.
     QVERIFY(js->assignableActionTitles().contains(vehicleOnlyAction));
 
-    // THE BUG (#13918): loading must not permanently delete the stored assignment for the
-    // vehicle-only action. It must still be present in settings so it comes back when a
-    // vehicle next provides that flight mode.
-    {
+    // The available list is rebuilt on vehicle and flight mode changes; assignment and list entry must survive
+    js->_buildAvailableButtonsActionList(nullptr);
+    QCOMPARE(js->getButtonAction(1), vehicleOnlyAction);
+    QVERIFY(js->assignableActionTitles().contains(vehicleOnlyAction));
+
+    // THE BUG (#13918): neither loading nor a full save cycle (clear, then rewrite from memory) may
+    // delete the stored assignment for the vehicle-only action
+    const auto storedAction = [&]() {
         QSettings settings;
         settings.beginGroup(settingsGroup);
         settings.beginGroup(buttonArrayGroup);
         settings.beginGroup(QStringLiteral("1"));
-        QCOMPARE(settings.value(actionNameKey).toString(), vehicleOnlyAction);
-    }
-}
-
-// Companion to _buttonActionUnknownActionPreservedTest: a full save cycle
-// (_saveFromCalibrationDataIntoSettings does _clearButtonSettings + _saveButtonSettings)
-// must not lose an assignment whose action is not currently available.
-void JoystickTest::_buttonActionUnknownActionSaveRoundTripTest()
-{
-    const QString joystickName = QStringLiteral("Save Round Trip Test");
-    const QString settingsGroup = QStringLiteral("JoystickSettingsV2/%1").arg(joystickName);
-    const QString buttonArrayGroup = QStringLiteral("JoystickButtonActionSettingsArray");
-    const QString actionNameKey = QStringLiteral("actionName");
-    const QString vehicleOnlyAction = QStringLiteral("Position");
-
-    _seedButtonActionSetting(joystickName, 1, vehicleOnlyAction);
-
-    _mockJoystick = std::unique_ptr<MockJoystick>(MockJoystick::create(joystickName, 4, 16, 1));
-    QVERIFY(_mockJoystick->isValid());
-    _pumpEvents();
-    _discoveredJoysticks = JoystickSDL::discover();
-    JoystickSDL* js = _findJoystickByInstanceId(_mockJoystick->instanceId());
-    QVERIFY(js != nullptr);
-    QCOMPARE(js->getButtonAction(1), vehicleOnlyAction);
-
-    // Full save cycle: clears the settings group and rewrites it from in-memory data
+        return settings.value(actionNameKey).toString();
+    };
+    QCOMPARE(storedAction(), vehicleOnlyAction);
     js->_saveFromCalibrationDataIntoSettings();
-
-    QSettings settings;
-    settings.beginGroup(settingsGroup);
-    settings.beginGroup(buttonArrayGroup);
-    settings.beginGroup(QStringLiteral("1"));
-    QCOMPARE(settings.value(actionNameKey).toString(), vehicleOnlyAction);
-}
-
-// The available actions list is rebuilt whenever the vehicle changes or the vehicle's
-// flight modes change (standard modes protocol). Assigned actions must survive the
-// rebuild so the UI combo always contains them.
-void JoystickTest::_buttonActionAvailableListRebuildTest()
-{
-    const QString joystickName = QStringLiteral("List Rebuild Test");
-    const QString vehicleOnlyAction = QStringLiteral("Position");
-
-    _seedButtonActionSetting(joystickName, 1, vehicleOnlyAction);
-
-    _mockJoystick = std::unique_ptr<MockJoystick>(MockJoystick::create(joystickName, 4, 16, 1));
-    QVERIFY(_mockJoystick->isValid());
-    _pumpEvents();
-    _discoveredJoysticks = JoystickSDL::discover();
-    JoystickSDL* js = _findJoystickByInstanceId(_mockJoystick->instanceId());
-    QVERIFY(js != nullptr);
-    QVERIFY(js->assignableActionTitles().contains(vehicleOnlyAction));
-
-    // Simulate the rebuild that happens on vehicle change / flightModesChanged
-    js->_buildAvailableButtonsActionList(nullptr);
-
-    // Assignment and its presence in the available list must both survive
-    QCOMPARE(js->getButtonAction(1), vehicleOnlyAction);
-    QVERIFY(js->assignableActionTitles().contains(vehicleOnlyAction));
+    QCOMPARE(storedAction(), vehicleOnlyAction);
 }
 
 //-----------------------------------------------------------------------------
 // Raw Joystick Mode Tests (#11017)
 //-----------------------------------------------------------------------------
 
-// Shared by the tests using the reserved RC transmitter test VID:PID: SDL registers the synthesized
+// Tests using the reserved RC transmitter test VID:PID: SDL registers the synthesized
 // gamepad mapping under the CRC-masked GUID (bus + VID:PID) and reports the mapping's name for any
 // later device with the same ids, so these tests must agree on one name (kVirtualRCRadioName,
 // shared through MockJoystick.h with every suite in the process)
@@ -1222,30 +798,20 @@ void JoystickTest::_buttonActionAvailableListRebuildTest()
 // real hardware that may be attached.
 void JoystickTest::_rcTransmitterForcedRawModeTest()
 {
-    const int instanceId = SDLJoystick::createVirtualJoystick(kVirtualRCRadioName, 6, 8, 0, 0x0F0F, 0x0F0F, SDLJoystick::kSixAxisGamepadMask);
-    QVERIFY(instanceId >= 0);
-    _pumpEvents();
-    _discoveredJoysticks = JoystickSDL::discover();
-    JoystickSDL* js = _findJoystickByInstanceId(instanceId);
-    QVERIFY(js != nullptr);
+    JoystickSDL* js = _createVirtualGamepad(kVirtualRCRadioName, 0x0F0F, 0x0F0F);
+    QVERIFY(js);
     QVERIFY(js->gamepadMappingAvailable());
     QVERIFY(js->rawJoystickMode());
     QVERIFY(!js->isGamepad());
     QVERIFY(js->requiresCalibration());
     QCOMPARE(js->axisCount(), 6);
 
-    {
-        // The list decision is pinned at first discovery so later stored state (e.g. button
-        // assignments made in raw mode) can't be mistaken for legacy gamepad settings
-        QSettings settings;
-        settings.beginGroup(JoystickSettings::settingsGroupName(kVirtualRCRadioName));
-        QVERIFY(settings.contains(JoystickSettings::rawJoystickName));
-        QVERIFY(settings.value(JoystickSettings::rawJoystickName).toBool());
-    }
-
-    SDLJoystick::destroyVirtualJoystick(instanceId);
-    _pumpEvents();
-    _discoveredJoysticks = JoystickSDL::discover();
+    // The list decision is pinned at first discovery so later stored state (e.g. button
+    // assignments made in raw mode) can't be mistaken for legacy gamepad settings
+    QSettings settings;
+    settings.beginGroup(JoystickSettings::settingsGroupName(kVirtualRCRadioName));
+    QVERIFY(settings.contains(JoystickSettings::rawJoystickName));
+    QVERIFY(settings.value(JoystickSettings::rawJoystickName).toBool());
 }
 
 // Setting the per-device rawJoystick override recreates the joystick through the raw joystick
@@ -1253,12 +819,9 @@ void JoystickTest::_rcTransmitterForcedRawModeTest()
 void JoystickTest::_rawJoystickUserOverrideTest()
 {
     const QString name = QStringLiteral("Override Gamepad");
-    const int instanceId = SDLJoystick::createVirtualJoystick(name, 6, 8, 0, 0, 0, SDLJoystick::kSixAxisGamepadMask);
-    QVERIFY(instanceId >= 0);
-    _pumpEvents();
-    _discoveredJoysticks = JoystickSDL::discover();
-    QPointer<JoystickSDL> gamepadJs = _findJoystickByInstanceId(instanceId);
+    QPointer<JoystickSDL> gamepadJs = _createVirtualGamepad(name);
     QVERIFY(gamepadJs != nullptr);
+    const int instanceId = gamepadJs->instanceId();
     QVERIFY(gamepadJs->gamepadMappingAvailable());
     QVERIFY(gamepadJs->isGamepad());
     QVERIFY(!gamepadJs->rawJoystickMode());
@@ -1266,8 +829,7 @@ void JoystickTest::_rawJoystickUserOverrideTest()
 
     _seedRawJoystickSetting(name, true);
 
-    _discoveredJoysticks = JoystickSDL::discover();
-    QPointer<JoystickSDL> rawJs = _findJoystickByInstanceId(instanceId);
+    QPointer<JoystickSDL> rawJs = _discover(instanceId);
     QVERIFY(rawJs != nullptr);
     QVERIFY(rawJs.data() != gamepadJs.data());
     QVERIFY(rawJs->gamepadMappingAvailable());
@@ -1278,110 +840,48 @@ void JoystickTest::_rawJoystickUserOverrideTest()
 
     _seedRawJoystickSetting(name, false);
 
-    _discoveredJoysticks = JoystickSDL::discover();
-    JoystickSDL* gamepadAgainJs = _findJoystickByInstanceId(instanceId);
+    JoystickSDL* gamepadAgainJs = _discover(instanceId);
     QVERIFY(gamepadAgainJs != nullptr);
     QVERIFY(gamepadAgainJs != rawJs.data());
     QVERIFY(gamepadAgainJs->isGamepad());
     QVERIFY(!gamepadAgainJs->rawJoystickMode());
-
-    SDLJoystick::destroyVirtualJoystick(instanceId);
-    _pumpEvents();
-    _discoveredJoysticks = JoystickSDL::discover();
 }
 
-// An explicit rawJoystick=false setting takes precedence over the built-in VID:PID list
-void JoystickTest::_rawJoystickExplicitGamepadOverrideTest()
+// Each row is stored state that keeps a listed RC transmitter in gamepad mode: an explicit setting beats the
+// built-in VID:PID list, and a calibration or button assignment made before the list existed was made against
+// the gamepad axis/button layout. The decision is pinned so clearing that state can't flip the device to raw.
+void JoystickTest::_rawJoystickStoredStateKeepsGamepadModeTest_data()
 {
-    const QString name = kVirtualRCRadioName;
-    _seedRawJoystickSetting(name, false);
+    QTest::addColumn<QString>("key");
+    QTest::addColumn<QVariant>("value");
 
-    const int instanceId = SDLJoystick::createVirtualJoystick(name, 6, 8, 0, 0x0F0F, 0x0F0F, SDLJoystick::kSixAxisGamepadMask);
-    QVERIFY(instanceId >= 0);
-    _pumpEvents();
-    _discoveredJoysticks = JoystickSDL::discover();
-    JoystickSDL* js = _findJoystickByInstanceId(instanceId);
-    QVERIFY(js != nullptr);
+    QTest::newRow("explicit override") << QString::fromLatin1(JoystickSettings::rawJoystickName) << QVariant(false);
+    QTest::newRow("calibrated") << QString::fromLatin1(JoystickSettings::calibratedName) << QVariant(true);
+    QTest::newRow("button assigned") << QStringLiteral("%1/0/actionName").arg(JoystickSettings::buttonActionArrayGroup) << QVariant(QStringLiteral("Arm"));
+}
+
+void JoystickTest::_rawJoystickStoredStateKeepsGamepadModeTest()
+{
+    QFETCH(QString, key);
+    QFETCH(QVariant, value);
+    const QString name = kVirtualRCRadioName;
+    {
+        QSettings settings;
+        settings.beginGroup(JoystickSettings::settingsGroupName(name));
+        settings.setValue(key, value);
+    }
+
+    JoystickSDL* js = _createVirtualGamepad(name, 0x0F0F, 0x0F0F);
+    QVERIFY(js);
     QCOMPARE(js->name(), name);
-    QCOMPARE(js->instanceId(), instanceId);
     QVERIFY(js->gamepadMappingAvailable());
     QVERIFY(!js->rawJoystickMode());
     QVERIFY(js->isGamepad());
 
-    SDLJoystick::destroyVirtualJoystick(instanceId);
-    _pumpEvents();
-    _discoveredJoysticks = JoystickSDL::discover();
+    QSettings settings;
+    settings.beginGroup(JoystickSettings::settingsGroupName(name));
+    QVERIFY(settings.contains(JoystickSettings::rawJoystickName));
+    QVERIFY(!settings.value(JoystickSettings::rawJoystickName).toBool());
 }
 
-// A device calibrated before the built-in list existed (no stored rawJoystick key) was
-// calibrated in gamepad mode: it must stay there so the stored per-axis calibration keeps
-// matching the axis layout, instead of being flipped to raw mode by the list
-void JoystickTest::_rawJoystickCalibratedDeviceKeepsGamepadModeTest()
-{
-    const QString name = kVirtualRCRadioName;
-    {
-        QSettings settings;
-        settings.beginGroup(JoystickSettings::settingsGroupName(name));
-        settings.setValue(QStringLiteral("calibrated"), true);
-    }
-
-    const int instanceId = SDLJoystick::createVirtualJoystick(name, 6, 8, 0, 0x0F0F, 0x0F0F, SDLJoystick::kSixAxisGamepadMask);
-    QVERIFY(instanceId >= 0);
-    _pumpEvents();
-    _discoveredJoysticks = JoystickSDL::discover();
-    JoystickSDL* js = _findJoystickByInstanceId(instanceId);
-    QVERIFY(js != nullptr);
-    QVERIFY(js->gamepadMappingAvailable());
-    QVERIFY(!js->rawJoystickMode());
-    QVERIFY(js->isGamepad());
-
-    {
-        // The gamepad decision must be pinned explicitly: the calibrated flag is cleared by
-        // unrelated setting changes and losing it must not flip the device to raw mode
-        QSettings settings;
-        settings.beginGroup(JoystickSettings::settingsGroupName(name));
-        QVERIFY(settings.contains(JoystickSettings::rawJoystickName));
-        QVERIFY(!settings.value(JoystickSettings::rawJoystickName).toBool());
-    }
-
-    SDLJoystick::destroyVirtualJoystick(instanceId);
-    _pumpEvents();
-    _discoveredJoysticks = JoystickSDL::discover();
-}
-
-// A legacy device can have button assignments without ever being calibrated (buttons work
-// uncalibrated). Those assignments were made against the gamepad button layout, so the device
-// must stay in gamepad mode and have the decision pinned, instead of being flipped to raw mode
-// by the built-in list
-void JoystickTest::_rawJoystickButtonAssignedDeviceKeepsGamepadModeTest()
-{
-    const QString name = kVirtualRCRadioName;
-    {
-        QSettings settings;
-        settings.beginGroup(JoystickSettings::settingsGroupName(name));
-        settings.setValue(QStringLiteral("%1/0/actionName").arg(JoystickSettings::buttonActionArrayGroup), QStringLiteral("Arm"));
-    }
-
-    const int instanceId = SDLJoystick::createVirtualJoystick(name, 6, 8, 0, 0x0F0F, 0x0F0F, SDLJoystick::kSixAxisGamepadMask);
-    QVERIFY(instanceId >= 0);
-    _pumpEvents();
-    _discoveredJoysticks = JoystickSDL::discover();
-    JoystickSDL* js = _findJoystickByInstanceId(instanceId);
-    QVERIFY(js != nullptr);
-    QVERIFY(js->gamepadMappingAvailable());
-    QVERIFY(!js->rawJoystickMode());
-    QVERIFY(js->isGamepad());
-
-    {
-        QSettings settings;
-        settings.beginGroup(JoystickSettings::settingsGroupName(name));
-        QVERIFY(settings.contains(JoystickSettings::rawJoystickName));
-        QVERIFY(!settings.value(JoystickSettings::rawJoystickName).toBool());
-    }
-
-    SDLJoystick::destroyVirtualJoystick(instanceId);
-    _pumpEvents();
-    _discoveredJoysticks = JoystickSDL::discover();
-}
-
-UT_REGISTER_TEST(JoystickTest, TestLabel::Unit, TestLabel::Joystick)
+UT_REGISTER_TEST(JoystickTest)

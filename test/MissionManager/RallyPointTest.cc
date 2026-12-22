@@ -408,4 +408,4 @@ void RallyPointTest::_testExplicitAbsoluteRequestSwitchesFrameWhenTerrainFails()
     QVERIFY(!rp.terrainQueryFailed());
 }
 
-UT_REGISTER_TEST(RallyPointTest, TestLabel::Unit, TestLabel::MissionManager)
+UT_REGISTER_TEST(RallyPointTest)

@@ -16,9 +16,18 @@ public:
     JsonResourceAuditTest() = default;
 
 private slots:
+    void initTestCase() override;
     void _allResourceJsonParsesClean_test_data();
     void _allResourceJsonParsesClean_test();
 
 private:
+    struct ResourceFile
+    {
+        QString path;
+        QString fileType;
+    };
+
     void _collectWarnings(const QString& jsonPath, const QString& category, QStringList& failures);
+
+    QList<ResourceFile> _resourceFiles;
 };

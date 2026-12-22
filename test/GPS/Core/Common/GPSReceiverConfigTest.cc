@@ -430,4 +430,4 @@ void GPSReceiverConfigTest::_receiverDiagnostic()
     QCOMPARE(gpsReceiverConfigError(type, config), expected);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(GPSReceiverConfigTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(GPSReceiverConfigTest)

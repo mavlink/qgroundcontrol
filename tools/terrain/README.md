@@ -349,16 +349,16 @@ their tests when changing the pipeline.
 
 ## Unit Tests
 
-- [`../tests/test_terrain.py`](../tests/test_terrain.py) (stdlib only): tile math, cell selection,
+- [`../tests/terrain/test_terrain.py`](../tests/terrain/test_terrain.py) (stdlib only): tile math, cell selection,
   job scheduling, CLI checks, upload safeguards, `verify-upload` and `fetch`.
-- [`../tests/test_terrain_pipeline.py`](../tests/test_terrain_pipeline.py) (needs the `terrain`
+- [`../tests/terrain/test_terrain_pipeline.py`](../tests/terrain/test_terrain_pipeline.py) (needs the `terrain`
   group, skips without it): generation, validation, `check` and `diff`. Core tests generate from
   synthetic cells holding a linear height ramp, which bilinear interpolation reproduces exactly, so
   every output pixel is checked with no network.
-- [`../tests/test_net.py`](../tests/test_net.py): the download retry policy.
+- [`../tests/common/test_net.py`](../tests/common/test_net.py): the download retry policy.
 
 ```bash
-cd tools && uv run --group test --group terrain pytest -q tests/test_terrain.py tests/test_terrain_pipeline.py
+cd tools && uv run --group test --group terrain pytest -q tests/terrain/test_terrain.py tests/terrain/test_terrain_pipeline.py
 ```
 
 ## Open Items

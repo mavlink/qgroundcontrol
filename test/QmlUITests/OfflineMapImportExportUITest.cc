@@ -2,15 +2,15 @@
 
 #include <QtCore/QFile>
 #include <QtCore/QRegularExpression>
-#include <QtCore/QTemporaryDir>
 #include <QtQuick/QQuickItem>
 #include <QtTest/QTest>
 
+#include "FileFixtures.h"
 #include "QGCCachedTileSet.h"
 #include "QGCFileDialogController.h"
 #include "QGCMapEngineManager.h"
 
-UT_REGISTER_TEST(OfflineMapImportExportUITest, TestLabel::Integration)
+UT_REGISTER_TEST(OfflineMapImportExportUITest)
 
 void OfflineMapImportExportUITest::_exportedSetRoundTripsThroughImport()
 {
@@ -19,9 +19,7 @@ void OfflineMapImportExportUITest::_exportedSetRoundTripsThroughImport()
     const quint64 setID = seedTileSet(spec);
     QVERIFY(setID != 0);
 
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-    const QString exportPath = tempDir.filePath(QStringLiteral("exported_sets.qgctiledb"));
+    const QString exportPath = tempFilePath(QStringLiteral("exported_sets.qgctiledb"));
 
     QVERIFY_NO_FAILURE(startUI());
     QVERIFY(openSettingsPage(QStringLiteral("Maps")));
@@ -33,7 +31,7 @@ void OfflineMapImportExportUITest::_exportedSetRoundTripsThroughImport()
     QVERIFY(clickButton(QStringLiteral("offlineMaps_exportCheckbox_") + spec.name));
     QGCFileDialogController::setTestNextFileForAccept(exportPath);
     QVERIFY(acceptDialog());
-    QTRY_COMPARE_WITH_TIMEOUT(manager->importAction(), QGCMapEngineManager::ImportAction::ActionDone, kActionTimeoutMs);
+    QTRY_COMPARE_WITH_TIMEOUT(manager->importAction(), QGCMapEngineManager::ImportAction::ActionDone, TestTimeout::longMs());
     QVERIFY2(QFile::exists(exportPath), "exported file not written");
     QVERIFY2(manager->errorMessage().isEmpty(), qPrintable(manager->errorMessage()));
 
@@ -42,19 +40,19 @@ void OfflineMapImportExportUITest::_exportedSetRoundTripsThroughImport()
     QVERIFY(listed);
     manager->deleteTileSet(listed);
     untrackSet(setID);
-    QTRY_VERIFY2_WITH_TIMEOUT(!listedSetByName(spec.name), "deleted set still listed", kSettleTimeoutMs);
+    QTRY_VERIFY2_WITH_TIMEOUT(!listedSetByName(spec.name), "deleted set still listed", TestTimeout::mediumMs());
 
     QVERIFY(clickButtonScrolled(QStringLiteral("offlineMaps_importButton"), QStringLiteral("settingsPageFlickable")));
     QVERIFY(waitForDialog(QStringLiteral("Import TileSets")));
     QVERIFY(clickButton(QStringLiteral("offlineMaps_importReplaceRadio")));
-    QTRY_COMPARE_WITH_TIMEOUT(manager->property("importReplace").toBool(), true, kSettleTimeoutMs);
+    QTRY_COMPARE_WITH_TIMEOUT(manager->property("importReplace").toBool(), true, TestTimeout::mediumMs());
     QGCFileDialogController::setTestNextFileForAccept(exportPath);
     QVERIFY(acceptDialog());
-    QTRY_COMPARE_WITH_TIMEOUT(manager->importAction(), QGCMapEngineManager::ImportAction::ActionDone, kActionTimeoutMs);
+    QTRY_COMPARE_WITH_TIMEOUT(manager->importAction(), QGCMapEngineManager::ImportAction::ActionDone, TestTimeout::longMs());
     QVERIFY2(manager->errorMessage().isEmpty(), qPrintable(manager->errorMessage()));
 
     QGCCachedTileSet* imported = nullptr;
-    QTRY_VERIFY2_WITH_TIMEOUT((imported = listedSetByName(spec.name)) != nullptr, "imported set not listed", kSettleTimeoutMs);
+    QTRY_VERIFY2_WITH_TIMEOUT((imported = listedSetByName(spec.name)) != nullptr, "imported set not listed", TestTimeout::mediumMs());
     trackSetForCleanup(imported->id());
     QVERIFY(findVisibleItemScrolled(QStringLiteral("offlineMaps_setRow_") + spec.name, QStringLiteral("settingsPageFlickable")));
 
@@ -63,13 +61,9 @@ void OfflineMapImportExportUITest::_exportedSetRoundTripsThroughImport()
 
 void OfflineMapImportExportUITest::_importErrorShowsErrorDialog()
 {
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-    const QString bogusPath = tempDir.filePath(QStringLiteral("bogus.qgctiledb"));
+    const QString bogusPath = tempFilePath(QStringLiteral("bogus.qgctiledb"));
     {
-        QFile bogus(bogusPath);
-        QVERIFY(bogus.open(QIODevice::WriteOnly));
-        bogus.write("not a tile database");
+        QVERIFY(TestFixtures::writeFile(bogusPath, QByteArrayLiteral("not a tile database")));
     }
 
     QVERIFY_NO_FAILURE(startUI());

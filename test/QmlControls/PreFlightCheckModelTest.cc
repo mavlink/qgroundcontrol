@@ -4,7 +4,6 @@
 
 #include <QtCore/QMetaObject>
 #include <QtQml/QQmlComponent>
-#include <QtQml/QQmlEngine>
 
 namespace {
 
@@ -42,9 +41,7 @@ void PreFlightCheckModelTest::_groupLocks()
     QFETCH(bool, firstEnabled);
     QFETCH(bool, secondEnabled);
 
-    QQmlEngine engine;
-    engine.addImportPath(QStringLiteral("qrc:/qml"));
-    QQmlComponent component(&engine);
+    QQmlComponent component(sharedQmlEngine());
     component.setData(kModelQml, QUrl());
     QVariantMap properties;
     properties.insert(QStringLiteral("enforceOrder"), enforceOrder);
@@ -62,4 +59,4 @@ void PreFlightCheckModelTest::_groupLocks()
     QCOMPARE(second->property("enabled").toBool(), secondEnabled);
 }
 
-UT_REGISTER_TEST(PreFlightCheckModelTest, TestLabel::Unit)
+UT_REGISTER_TEST(PreFlightCheckModelTest)

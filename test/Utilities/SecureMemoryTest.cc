@@ -54,4 +54,4 @@ void SecureMemoryTest::_testSecureZeroStdArray()
     }
 }
 
-QGC_REGISTER_PORTABLE_TEST(SecureMemoryTest, TestLabel::Unit, TestLabel::Utilities)
+QGC_REGISTER_PORTABLE_TEST(SecureMemoryTest)

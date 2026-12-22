@@ -435,17 +435,11 @@ void UDPWorker::_onSocketReadyRead()
         return;
     }
 
-    const qint64 byteCount = _socket->pendingDatagramSize();
-    if (byteCount <= 0) {
-        emit errorOccurred(tr("Could Not Read Data - No Data Available!"));
-        return;
-    }
-
     QByteArray buffer;
     buffer.reserve(BUFFER_TRIGGER_SIZE);
     QElapsedTimer timer;
     timer.start();
-    bool received = false;
+    // The socket stays silent until its first pending datagram is read, so read one that has no data as well
     while (_socket->hasPendingDatagrams()) {
         const QNetworkDatagram datagramIn = _socket->receiveDatagram();
         if (datagramIn.isNull() || datagramIn.data().isEmpty()) {
@@ -455,7 +449,6 @@ void UDPWorker::_onSocketReadyRead()
         (void) buffer.append(datagramIn.data());
 
         if ((buffer.size() > BUFFER_TRIGGER_SIZE) || (timer.elapsed() > RECEIVE_TIME_LIMIT_MS)) {
-            received = true;
             emit dataReceived(buffer);
             buffer.clear();
             (void) timer.restart();
@@ -472,12 +465,9 @@ void UDPWorker::_onSocketReadyRead()
         locker.unlock();
     }
 
-    if (!received && buffer.isEmpty()) {
-        qCWarning(UDPLinkLog) << "No Data Available to Read!";
-        return;
+    if (!buffer.isEmpty()) {
+        emit dataReceived(buffer);
     }
-
-    emit dataReceived(buffer);
 }
 
 void UDPWorker::_onSocketBytesWritten(qint64 bytes)
@@ -487,6 +477,13 @@ void UDPWorker::_onSocketBytesWritten(qint64 bytes)
 
 void UDPWorker::_onSocketErrorOccurred(QUdpSocket::SocketError error)
 {
+    // Windows reports that nothing listens at an address sent to. The link still serves its other targets, and this
+    // one once it starts.
+    if (error == QUdpSocket::ConnectionRefusedError) {
+        qCDebug(UDPLinkLog) << "UDP target is not listening";
+        return;
+    }
+
     const QString errorString = _socket->errorString();
     qCWarning(UDPLinkLog) << "UDP Link error:" << error << _socket->errorString();
 

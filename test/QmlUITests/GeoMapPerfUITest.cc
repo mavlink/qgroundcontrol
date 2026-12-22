@@ -12,7 +12,7 @@
 #include "GeoMapCamera.h"
 #include "SurfacePatchModel.h"
 
-UT_REGISTER_TEST_STANDALONE(GeoMapPerfUITest, TestLabel::Integration)
+UT_REGISTER_TEST_STANDALONE(GeoMapPerfUITest)
 
 // Fixed benchmark pose: same land area with terrain relief the view starts on,
 // so imagery and elevation paths are exercised identically run to run
@@ -26,11 +26,8 @@ void GeoMapPerfUITest::_benchmark()
 {
     QVERIFY_NO_FAILURE(startUI());
 
-    QQuickItem* const viewport = findVisibleItem(_rootItem, QStringLiteral("geoMapViewport"), 10000);
-    QVERIFY2(viewport, "GeoMap 3D viewport not visible");
-
-    auto* const cam = viewport->parentItem()->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
-    QVERIFY2(cam, "GeoMapCamera not found");
+    const auto [viewport, geoMap, cam] = flyViewGeoMap();
+    QVERIFY_NO_FAILURE();
     auto* const patchModel = viewport->parentItem()->findChild<SurfacePatchModel*>(QStringLiteral("geoMapPatchModel"));
     QVERIFY2(patchModel, "SurfacePatchModel not found");
 
@@ -63,7 +60,7 @@ void GeoMapPerfUITest::_benchmark()
             pace(200);
         }
     };
-    const auto settle = [patchModel] { QTRY_COMPARE_WITH_TIMEOUT(patchModel->pendingCount(), 0, 30000); };
+    const auto settle = [patchModel] { QTRY_COMPARE_WITH_TIMEOUT(patchModel->pendingCount(), 0, TestTimeout::longMs()); };
 
     // Deterministic start pose: 3D mode at street zoom over the bench area.
     // debugHills replaces the terrain pipeline with analytic heights: the
@@ -71,7 +68,7 @@ void GeoMapPerfUITest::_benchmark()
     // flat), and hills give repeatable non-flat geometry everywhere.
     patchModel->setDebugHills(true);
     cam->setMode(GeoMapCamera::Mode::Mode3D);
-    QTRY_COMPARE_WITH_TIMEOUT(cam->tilt(), GeoMapCamera::kDefault3DTilt, 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(cam->tilt(), GeoMapCamera::kDefault3DTilt, TestTimeout::mediumMs());
     cam->lookAt(kBenchCenter, 0, GeoMapCamera::kDefault3DTilt, 1500);
     settle();
 

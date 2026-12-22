@@ -112,4 +112,4 @@ void GPSCorrectionLossAlertTest::_noRecoveryAfterDisconnect()
     QCOMPARE(alert.update(Stream::Fresh, {1}, LOSS_START + 2000 + HOLD_OFF), Event::None);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(GPSCorrectionLossAlertTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(GPSCorrectionLossAlertTest)

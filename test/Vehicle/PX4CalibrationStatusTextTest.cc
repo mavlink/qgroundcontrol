@@ -31,4 +31,4 @@ void PX4CalibrationStatusTextTest::_calibrationTextNotShownAsVehicleMessage()
     QVERIFY(received.contains(QStringLiteral("[cal] progress <10>")));
 }
 
-UT_REGISTER_TEST(PX4CalibrationStatusTextTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(PX4CalibrationStatusTextTest)

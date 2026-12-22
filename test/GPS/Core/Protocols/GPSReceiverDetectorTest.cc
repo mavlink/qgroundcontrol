@@ -353,4 +353,4 @@ void GPSReceiverDetectorTest::_cancellation()
     QCOMPARE(b->evidence().back().outcome, GPSCommandOutcome::Cancelled);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(GPSReceiverDetectorTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(GPSReceiverDetectorTest)

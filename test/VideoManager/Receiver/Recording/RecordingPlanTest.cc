@@ -1,7 +1,6 @@
 #include "RecordingPlanTest.h"
 
 #include <QtCore/QFile>
-#include <QtCore/QTemporaryDir>
 
 #include "RecordingPlan.h"
 
@@ -118,9 +117,7 @@ void RecordingPlanTest::_testPartDueAfterMaxDuration()
 
 void RecordingPlanTest::_testRecordingTimeAndSize()
 {
-    const QTemporaryDir dir;
-    QVERIFY(dir.isValid());
-    RecordingPlan plan(dir.filePath(QStringLiteral("clip.mkv")), VideoReceiver::FileFormat::Mkv);
+    RecordingPlan plan(tempFilePath(QStringLiteral("clip.mkv")), VideoReceiver::FileFormat::Mkv);
     const RecordingPlan::Clock::time_point start = RecordingPlan::Clock::now();
 
     QCOMPARE(plan.recordingMs(start), qint64(-1));
@@ -141,8 +138,8 @@ void RecordingPlanTest::_testRecordingTimeAndSize()
 
     // A closed part counts as it was, also once the storage limit removed it; another recording's file doesn't.
     QVERIFY(QFile::remove(part1));
-    plan.onFileClosed(dir.filePath(QStringLiteral("other.mkv")));
+    plan.onFileClosed(tempFilePath(QStringLiteral("other.mkv")));
     QCOMPARE(plan.bytesWritten(), qint64(150));
 }
 
-UT_REGISTER_TEST(RecordingPlanTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(RecordingPlanTest)

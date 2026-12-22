@@ -24,7 +24,6 @@ QGC_LOGGING_CATEGORY(CameraManagerLog, "Camera.QGCCameraManager")
 namespace {
 
 constexpr int kHeartbeatTickMs = 500;
-constexpr int kSilentTimeoutMs = 5000;
 constexpr int kMaxRetryCount = 10;
 
 }  // namespace
@@ -234,7 +233,7 @@ void QGCCameraManager::_handleHeartbeat(const mavlink_message_t& message)
         return;
     }
 
-    if (pInfo->lastHeartbeat.elapsed() > kSilentTimeoutMs) {
+    if (pInfo->lastHeartbeat.elapsed() > _silentTimeoutMs) {
         qCDebug(CameraManagerLog) << "Camera" << QGCMAVLink::compIdToString(message.compid) << "reappeared after being silent. Resetting retry count and requesting info.";
         pInfo->retryCount = 0;
         pInfo->backoffTimer.stop();
@@ -361,7 +360,7 @@ void QGCCameraManager::_checkForLostCameras()
     QList<QString> stale;
     for (auto it = _cameraInfoRequest.cbegin(), end = _cameraInfoRequest.cend(); it != end; ++it) {
         const auto* info = it.value();
-        if (info && info->infoReceived && (info->lastHeartbeat.elapsed() > kSilentTimeoutMs)) {
+        if (info && info->infoReceived && (info->lastHeartbeat.elapsed() > _silentTimeoutMs)) {
             stale.push_back(it.key());
         }
     }

@@ -177,4 +177,4 @@ void GPSReceiverDiagnosticsTest::_clearDuringRetry()
     QCOMPARE(receiver.diagnostics().attempts, 1);
 }
 
-UT_REGISTER_TEST(GPSReceiverDiagnosticsTest, TestLabel::Unit)
+UT_REGISTER_TEST(GPSReceiverDiagnosticsTest)

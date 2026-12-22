@@ -66,4 +66,4 @@ void GstHwBuffersIOSurfaceTest::_testIOSurfaceFrameToImage()
     QVERIFY2(mismatch.isEmpty(), qPrintable(mismatch));
 }
 
-UT_REGISTER_TEST(GstHwBuffersIOSurfaceTest, TestLabel::Integration)
+UT_REGISTER_TEST(GstHwBuffersIOSurfaceTest)

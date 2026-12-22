@@ -150,7 +150,6 @@ public:
     QString summary() const;
     int totalEmissions() const;
     int uniqueSignalsEmitted() const;
-    void printState() const;
 
 private slots:
     void _onEmitterDestroyed();

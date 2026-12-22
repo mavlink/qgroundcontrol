@@ -3,11 +3,11 @@
 #include <QtCore/QFile>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
-#include <QtCore/QTemporaryDir>
 #include <QtMath>
 #include <QtTest/QSignalSpy>
 
 #include "AppSettings.h"
+#include "FileFixtures.h"
 #include "FlightPathSegment.h"
 #include "MissionController.h"
 #include "MissionSettingsItem.h"
@@ -179,13 +179,8 @@ void MissionControllerSplineTest::_testSplineFollowsLoadedPlanVehicleType()
     QJsonObject mission = plan[PlanMasterController::kJsonMissionObjectKey].toObject();
     mission[QStringLiteral("vehicleType")] = static_cast<int>(MAV_TYPE_FIXED_WING);
     plan[PlanMasterController::kJsonMissionObjectKey] = mission;
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-    const QString filename = tempDir.filePath(QStringLiteral("SplinePlane.plan"));
-    QFile file(filename);
-    QVERIFY(file.open(QIODevice::WriteOnly));
-    QVERIFY(file.write(QJsonDocument(plan).toJson()) > 0);
-    file.close();
+    const QString filename = tempFilePath(QStringLiteral("SplinePlane.plan"));
+    QVERIFY(TestFixtures::writeFile(filename, QJsonDocument(plan).toJson()));
 
     _masterController->loadFromFile(filename);
     QCOMPARE(_masterController->controllerVehicle()->vehicleType(), MAV_TYPE_FIXED_WING);
@@ -686,4 +681,4 @@ void MissionControllerSplineTest::_testSplineTerrainProfile()
     QTRY_VERIFY_WITH_TIMEOUT(verticalLeg->terrainCollision(), TestTimeout::longMs());
 }
 
-UT_REGISTER_TEST(MissionControllerSplineTest, TestLabel::Integration, TestLabel::MissionManager)
+UT_REGISTER_TEST(MissionControllerSplineTest)

@@ -15,7 +15,7 @@ void StreamWatchdogTest::_testStallDetection_data()
     QTest::addColumn<uint>("timeoutSec");
     QTest::addColumn<qint64>("sourceFrameAgeMs");
     QTest::addColumn<qint64>("sinkFrameAgeMs");
-    QTest::addColumn<qint64>("withheldFrameAgeMs");
+    QTest::addColumn<qint64>("outputAgeMs");
     QTest::addColumn<bool>("decoding");
     QTest::addColumn<int>("expected");
 
@@ -31,9 +31,8 @@ void StreamWatchdogTest::_testStallDetection_data()
     QTest::newRow("sink past twice timeout") << 2u << qint64(0) << qint64(4001) << kWatchdogNoFrame << true << decoder;
     QTest::newRow("sink silence ignored when not decoding") << 2u << qint64(0) << qint64(60000) << kWatchdogNoFrame << false << none;
     QTest::newRow("source stall reported first") << 2u << qint64(3000) << qint64(60000) << kWatchdogNoFrame << true << source;
-    // The keyframe gate may keep the stream from the decoder for as long as the shortest timeout gives the decoder.
-    QTest::newRow("frames kept from the decoder are not its silence") << 1u << qint64(0) << qint64(2500) << qint64(500) << true << none;
-    QTest::newRow("sink past twice timeout since the last frame kept from the decoder") << 1u << qint64(0) << qint64(4500) << qint64(2001) << true << decoder;
+    QTest::newRow("no output is not the decoder's silence") << 1u << qint64(0) << qint64(2500) << qint64(500) << true << none;
+    QTest::newRow("sink past twice timeout since there is an output") << 1u << qint64(0) << qint64(4500) << qint64(2001) << true << decoder;
 }
 
 void StreamWatchdogTest::_testStallDetection()
@@ -41,7 +40,7 @@ void StreamWatchdogTest::_testStallDetection()
     QFETCH(uint, timeoutSec);
     QFETCH(qint64, sourceFrameAgeMs);
     QFETCH(qint64, sinkFrameAgeMs);
-    QFETCH(qint64, withheldFrameAgeMs);
+    QFETCH(qint64, outputAgeMs);
     QFETCH(bool, decoding);
     QFETCH(int, expected);
 
@@ -51,8 +50,8 @@ void StreamWatchdogTest::_testStallDetection()
     if (sinkFrameAgeMs != kWatchdogNoFrame) {
         (void) watchdog.noteSinkFrame(kWatchdogNowMs - sinkFrameAgeMs);
     }
-    if (withheldFrameAgeMs != kWatchdogNoFrame) {
-        watchdog.excuseSinkSilence(kWatchdogNowMs - withheldFrameAgeMs);
+    if (outputAgeMs != kWatchdogNoFrame) {
+        watchdog.excuseSinkSilence(kWatchdogNowMs - outputAgeMs);
     }
 
     QCOMPARE(int(watchdog.check(kWatchdogNowMs, decoding).stall), expected);
@@ -111,6 +110,21 @@ void StreamWatchdogTest::_testSinkSilenceCountsFromItsClock()
     QVERIFY2(watchdog.noteSinkFrame(kWatchdogNowMs + 2003), "A new decoder's first frame must be reported again");
 }
 
+void StreamWatchdogTest::_testPausedSinkClock()
+{
+    // The time a stream is kept from the decoder is not the decoder's silence, but doesn't undo the silence before.
+    StreamWatchdog watchdog;
+    watchdog.start(std::chrono::seconds(1));
+    watchdog.startSinkClock(kWatchdogNowMs);
+    (void) watchdog.noteSourceFrame(kWatchdogNowMs + 5000);
+    watchdog.pauseSinkClock(2000);
+    watchdog.pauseSinkClock(1000);
+    QCOMPARE(watchdog.check(kWatchdogNowMs + 5000, true).stall, StreamWatchdog::Stall::None);
+    const StreamWatchdog::Result result = watchdog.check(kWatchdogNowMs + 5001, true);
+    QCOMPARE(result.stall, StreamWatchdog::Stall::Decoder);
+    QCOMPARE(result.silentMs, qint64(2001));
+}
+
 void StreamWatchdogTest::_testSinkLimits()
 {
     using namespace std::chrono_literals;
@@ -142,4 +156,4 @@ void StreamWatchdogTest::_testSinkLimits()
     QCOMPARE(watchdog.check(kWatchdogNowMs + 37001, true).stall, StreamWatchdog::Stall::Decoder);
 }
 
-UT_REGISTER_TEST(StreamWatchdogTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(StreamWatchdogTest)

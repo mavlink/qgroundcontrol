@@ -113,4 +113,4 @@ void MAVLinkMessageTest::_updateFreqTest()
     QCOMPARE_FUZZY(message.actualRateHz(), 1.6, 1e-9);
 }
 
-UT_REGISTER_TEST(MAVLinkMessageTest, TestLabel::Unit, TestLabel::AnalyzeView)
+UT_REGISTER_TEST_LIGHTWEIGHT(MAVLinkMessageTest)

@@ -13,5 +13,6 @@ private slots:
     void _testFirstFrameGrace_data();
     void _testFirstFrameGrace();
     void _testSinkSilenceCountsFromItsClock();
+    void _testPausedSinkClock();
     void _testSinkLimits();
 };

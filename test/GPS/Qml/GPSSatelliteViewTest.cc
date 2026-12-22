@@ -271,7 +271,7 @@ void GPSSatelliteViewTest::_dualReceivers_data()
 void GPSSatelliteViewTest::_dualReceivers()
 {
     QFETCH(bool, disconnectBase);
-    QmlWindowFixture window(960, 960);
+    QmlWindowFixture window(960, 1200);  // Fits the taller text of a system without fonts
     QmlEngine engine;
     StatusPanel base;
     StatusPanel position;
@@ -316,4 +316,4 @@ void GPSSatelliteViewTest::_dualReceivers()
     QCOMPARE(remaining.harness.receiver.facts()->satellites().size(), 6);
 }
 
-UT_REGISTER_TEST(GPSSatelliteViewTest, TestLabel::Unit)
+UT_REGISTER_TEST(GPSSatelliteViewTest)

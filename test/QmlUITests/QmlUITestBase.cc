@@ -1,7 +1,10 @@
 #include "QmlUITestBase.h"
 
+#include <functional>
+
 #include <QtCore/QCoreApplication>
 #include <QtCore/QDeadlineTimer>
+#include <QtCore/QDir>
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QEventLoop>
 #include <QtCore/QRegularExpression>
@@ -9,6 +12,7 @@
 #include <QtCore/QSettings>
 #include <QtCore/QVariant>
 #include <QtCore/QtMath>
+#include <QtGui/QImage>
 #include <QtQml/QQmlApplicationEngine>
 #include <QtQml/QQmlIncubationController>
 #include <QtQuick/QQuickItem>
@@ -22,6 +26,7 @@
 #include "ColoredSvgImageProvider.h"
 #include "Fact.h"
 #include "FlyViewSettings.h"
+#include "GeoMapCamera.h"
 #include "MAVLinkProtocol.h"
 #include "MockLink.h"
 #include "MultiVehicleManager.h"
@@ -152,6 +157,9 @@ void QmlUITestBase::startUI()
         QQuickStyle::setStyle("Basic");
         s_styleSet = true;
     }
+    // Loading and first showing the views blocks the event loop, which on a slow host outlasts the usual ack timeout
+    _ackTimeout.emplace(TestTimeout::mediumMs());
+
     QGCCorePlugin::instance()->init();
     MAVLinkProtocol::instance()->init();
     MultiVehicleManager::instance()->init();
@@ -174,7 +182,7 @@ void QmlUITestBase::startUI()
     // Async QML incubation rides QQuickWindow's render-loop controller, which never pumps in
     // offscreen mode, so a component still incubating at engine teardown logs this.
     ignoreLogMessage("default", QtInfoMsg, QRegularExpression(QStringLiteral("Object or context destroyed during incubation")));
-    // The offscreen incubation drain in destroyUIEngine is best-effort.
+    // The offscreen incubation drain in stopUI is best-effort.
     ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("in the process of being created at engine destruction")));
 
 #ifdef QT_DEBUG
@@ -183,19 +191,10 @@ void QmlUITestBase::startUI()
     ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("Access to camera not granted")));
 #endif
 
-    _engine = QGCCorePlugin::instance()->createQmlApplicationEngine(this);
-    QVERIFY(_engine);
-
-    if (!_qmlUrlOverrides.isEmpty()) {
-        _qmlUrlInterceptor = std::make_unique<QmlFileOverrideInterceptor>(_qmlUrlOverrides);
-        _engine->addUrlInterceptor(_qmlUrlInterceptor.get());
-    }
-
-    _engine->addImageProvider(QStringLiteral("QGCImages"), new QGCImageProvider());
-    _engine->addImageProvider(QLatin1String(ColoredSvgImageProvider::ProviderId), new ColoredSvgImageProvider());
+    QVERIFY_NO_FAILURE(_createUIEngine());
 
     _engine->load(QUrl(QStringLiteral("qrc:/qml/QGroundControl/MainWindow.qml")));
-    QVERIFY(!_engine->rootObjects().isEmpty());
+    QCOMPARE(_engine->rootObjects().size(), 1);
 
     // Register the engine with the app so showAppMessage() reaches this MainWindow
     // and app message dialogs are shown for real during UI tests.
@@ -213,9 +212,35 @@ void QmlUITestBase::startUI()
     _rootItem = _window->contentItem();
 }
 
-void QmlUITestBase::closeUIWindow()
+void QmlUITestBase::_createUIEngine()
+{
+    if (!_qmlUrlOverrides.isEmpty()) {
+        _destroyUIEngine();  // It has already loaded the files that are overridden
+    }
+    if (_engine) {
+        return;
+    }
+
+    _engine = QGCCorePlugin::instance()->createQmlApplicationEngine(this);
+    QVERIFY(_engine);
+
+    if (!_qmlUrlOverrides.isEmpty()) {
+        _qmlUrlInterceptor = std::make_unique<QmlFileOverrideInterceptor>(_qmlUrlOverrides);
+        _engine->addUrlInterceptor(_qmlUrlInterceptor.get());
+    }
+
+    _engine->addImageProvider(QStringLiteral("QGCImages"), new QGCImageProvider());
+    _engine->addImageProvider(QLatin1String(ColoredSvgImageProvider::ProviderId), new ColoredSvgImageProvider());
+}
+
+void QmlUITestBase::stopUI()
 {
     if (_window) {
+        if (QTest::currentTestFailed()) {
+            // cleanup() comes too late for these
+            _saveFailureScreenshot();
+            dumpFailureContextIfTestFailed(QStringLiteral("before the window closes"));
+        }
         if (!_window->close()) {
             // MainWindow vetoed the close to prompt about unsaved work; the prompt is irrelevant to teardown
             _window->hide();
@@ -223,18 +248,13 @@ void QmlUITestBase::closeUIWindow()
         (void) QTest::qWaitFor([this] { return !_window->isVisible(); }, TestTimeout::shortMs());
         // No observable post-close condition: this is a bounded render/deferred-delete settle
         // drain (offscreen render loop never self-pumps). Drain real-time so queued
-        // deleteLater()/timer events fire before the engine is torn down.
+        // deleteLater()/timer events fire before the window is deleted.
         QElapsedTimer settle;
         settle.start();
         while (settle.elapsed() < kSettleDrainMs) {
             QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
         }
-    }
-}
 
-void QmlUITestBase::destroyUIEngine()
-{
-    if (_engine) {
         // Async incubation rides QQuickWindow's render-loop controller, which never
         // pumps in offscreen mode, so pending incubators stall mid-creation and the
         // engine warns "items still being created at engine destruction". Pump the
@@ -248,48 +268,91 @@ void QmlUITestBase::destroyUIEngine()
             }
         }
 
-        // Give asynchronous QML item creation/destruction a brief drain window
-        // before engine teardown to avoid strict-mode warnings at shutdown.
-        // No observable condition: bounded GC/event settle drain so the engine releases
-        // references to C++ singletons before teardown (see comment above).
-        QElapsedTimer gcSettle;
-        gcSettle.start();
-        while (gcSettle.elapsed() < kSettleDrainMs) {
-            _engine->collectGarbage();
-            QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
-        }
-
-        // Force GC and event processing so QML releases references to C++ singletons
-        // (e.g. SettingsFacts) before the engine is destroyed.  Without this,
-        // QQmlData attached to those objects fires stale binding updates during
-        // Q_APPLICATION_STATIC teardown and crashes.
-        _engine->collectGarbage();
-        QCoreApplication::processEvents();
-        _engine->clearComponentCache();
-        QCoreApplication::processEvents();
-
-        // Destroy the root window while the engine/context are still alive so a Loader
-        // stuck mid-incubation is cancelled here instead of crashing engine teardown.
+        // Deleting the window while the engine is alive cancels a Loader that is stuck mid-incubation
         delete _window;
-        _window = nullptr;
-        QCoreApplication::processEvents();
     }
+    _window = nullptr;
+    _rootItem = nullptr;
     qgcApp()->setQmlAppEngine(nullptr);
-    if (_engine && _qmlUrlInterceptor) {
+
+    if (_qmlUrlInterceptor) {
+        _destroyUIEngine();  // Later tests load the original files
+    } else if (_engine) {
+        // The next window gets new QML singletons
+        _engine->clearSingletons();
+        _engine->collectGarbage();
+    }
+    QCoreApplication::processEvents();
+}
+
+void QmlUITestBase::_destroyUIEngine()
+{
+    if (!_engine) {
+        return;
+    }
+
+    // Force GC and event processing so QML releases references to C++ singletons
+    // (e.g. SettingsFacts) before the engine is destroyed.  Without this,
+    // QQmlData attached to those objects fires stale binding updates during
+    // Q_APPLICATION_STATIC teardown and crashes. No observable condition: bounded settle drain.
+    QElapsedTimer gcSettle;
+    gcSettle.start();
+    while (gcSettle.elapsed() < kSettleDrainMs) {
+        _engine->collectGarbage();
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
+    }
+    _engine->clearComponentCache();
+    QCoreApplication::processEvents();
+
+    if (_qmlUrlInterceptor) {
         _engine->removeUrlInterceptor(_qmlUrlInterceptor.get());
     }
     QGCCorePlugin::instance()->destroyQmlApplicationEngine(_engine);
     _qmlUrlInterceptor.reset();
     _engine = nullptr;
-    _window = nullptr;
-    _rootItem = nullptr;
     QCoreApplication::processEvents();
 }
 
-void QmlUITestBase::stopUI()
+void QmlUITestBase::_saveFailureScreenshot()
 {
-    closeUIWindow();
-    destroyUIEngine();
+    QString name = QStringLiteral("%1_%2").arg(objectName(), QString::fromUtf8(QTest::currentTestFunction()));
+    if (const char* const row = QTest::currentDataTag()) {
+        name += QLatin1Char('_') + QString::fromUtf8(row);
+    }
+    static const QRegularExpression unsafeCharacters(QStringLiteral("[^A-Za-z0-9_.-]+"));
+    name.replace(unsafeCharacters, QStringLiteral("-"));
+
+    const QDir dir(QDir::temp().filePath(QStringLiteral("failure-screenshots")));
+    const QString path = dir.filePath(name + QStringLiteral(".png"));
+    if (dir.mkpath(QStringLiteral(".")) && _window->grabWindow().save(path)) {
+        qCWarning(UnitTestLog).noquote() << "Screenshot of the failed test:" << path;
+    } else {
+        qCWarning(UnitTestLog).noquote() << "Could not save a screenshot of the failed test to" << path;
+    }
+}
+
+QString QmlUITestBase::failureContextSummary() const
+{
+    QStringList lines{UnitTest::failureContextSummary()};
+    if (_window) {
+        const QRectF windowRect(QPointF(), _window->size());
+        QStringList names;
+        const std::function<void(const QQuickItem*)> addVisible = [&](const QQuickItem* item) {
+            if (!item->isVisible()) {
+                return;
+            }
+            if (!item->objectName().isEmpty() && windowRect.intersects(item->mapRectToScene(item->boundingRect()))) {
+                names.append(item->objectName());
+            }
+            const QList<QQuickItem*> children = item->childItems();
+            for (const QQuickItem* const child : children) {
+                addVisible(child);
+            }
+        };
+        addVisible(_window->contentItem());
+        lines.append(QStringLiteral("Items in view: %1").arg(names.join(QStringLiteral(", "))));
+    }
+    return lines.join(QLatin1Char('\n'));
 }
 
 void QmlUITestBase::_verifyFileDialogTestHookConsumed()
@@ -309,41 +372,56 @@ bool QmlUITestBase::clickButton(const QString& objectName)
     return _clickItemAt(btn, 0.5, 0.5, objectName);
 }
 
-bool QmlUITestBase::_clickItemAt(QQuickItem* item, qreal fractionX, qreal fractionY, const QString& objectName)
+bool QmlUITestBase::isItemLoaded(const QQuickItem* item)
 {
-    const QPointer<QQuickItem> guarded(item);
-
-    // A freshly-visible item can report a stale position: positioners lay out
-    // their children in a polish pass that has not necessarily run yet (e.g. layer
-    // switcher choices fading in inside a RightToLeft Row report the Row origin
-    // until polished). Clicking a stale position silently lands on the wrong item.
-    // Flush pending polish up the ancestor chain, then require the mapped scene
-    // position to be identical across two consecutive event-loop passes so
-    // animated reflows have finished too.
-    const auto scenePoint = [&]() -> QPointF {
-        for (QQuickItem* ancestor = guarded; ancestor; ancestor = ancestor->parentItem()) {
-            ancestor->ensurePolished();
+    for (const QQuickItem* parent = item->parentItem(); parent; parent = parent->parentItem()) {
+        // A Loader adds its content to the scene while it creates it, and sets its item once that is done
+        if (parent->inherits("QQuickLoader") && !parent->property("item").value<QObject*>()) {
+            return false;
         }
-        return guarded->mapToScene(QPointF(guarded->width() * fractionX, guarded->height() * fractionY));
-    };
+    }
+    return true;
+}
+
+// Scene position of a point in an item, given as fractions of its size. Positioners lay out their children in a polish
+// pass that has not necessarily run yet (e.g. layer switcher choices fading in inside a RightToLeft Row report the Row
+// origin until polished), so flush pending polish up the ancestor chain first.
+static QPointF _polishedScenePoint(QQuickItem* item, qreal fractionX, qreal fractionY)
+{
+    for (QQuickItem* ancestor = item; ancestor; ancestor = ancestor->parentItem()) {
+        ancestor->ensurePolished();
+    }
+    return item->mapToScene(QPointF(item->width() * fractionX, item->height() * fractionY));
+}
+
+bool QmlUITestBase::waitForItemReady(QQuickItem* item, const QString& objectName)
+{
+    // Input at a stale position silently lands on the wrong item, so require the position to be identical across two
+    // consecutive event-loop passes: animated reflows have finished then too.
+    const QPointer<QQuickItem> guarded(item);
     QPointF lastPos(qQNaN(), qQNaN());
-    const bool settled = waitForCondition(
+    const bool ready = waitForCondition(
         [&] {
             if (!guarded) {
-                return false;
+                return true;  // Reported below
             }
-            const QPointF pos = scenePoint();
+            const QPointF pos = _polishedScenePoint(guarded, 0.5, 0.5);
             const bool stable = (pos == lastPos);
             lastPos = pos;
-            return stable;
+            return stable && isItemLoaded(guarded);
         },
-        TestTimeout::shortMs(), QStringLiteral("%1 position settled").arg(objectName));
+        TestTimeout::mediumMs(), QStringLiteral("%1 ready for input").arg(objectName));
     if (!guarded) {
-        QTest::qFail(qPrintable(QStringLiteral("%1 destroyed while waiting to click it").arg(objectName)), __FILE__, __LINE__);
+        QTest::qFail(qPrintable(QStringLiteral("%1 destroyed while waiting until it is ready for input").arg(objectName)), __FILE__, __LINE__);
         return false;
     }
-    if (!settled) {
-        return false;  // waitForCondition already logged the timeout
+    return ready;  // waitForCondition has logged a timeout
+}
+
+bool QmlUITestBase::_clickItemAt(QQuickItem* item, qreal fractionX, qreal fractionY, const QString& objectName)
+{
+    if (!waitForItemReady(item, objectName)) {
+        return false;
     }
 
     // QTest::mouseClick warns and drops clicks outside the window (valid range is
@@ -352,7 +430,7 @@ bool QmlUITestBase::_clickItemAt(QQuickItem* item, qreal fractionX, qreal fracti
     // unrelated failure (or silent no-op) later in the test. Validate in
     // floating-point space and convert by truncation: rounding could push an
     // in-window position like x=799.6 in an 800px window to the invalid x=800.
-    const QPointF scenePos = scenePoint();
+    const QPointF scenePos = _polishedScenePoint(item, fractionX, fractionY);
     if (scenePos.x() < 0 || scenePos.x() >= _window->width() || scenePos.y() < 0 || scenePos.y() >= _window->height()) {
         QTest::qFail(qPrintable(QStringLiteral("%1 click point (%2, %3) is outside the window (%4x%5)")
                                     .arg(objectName)
@@ -382,6 +460,33 @@ bool QmlUITestBase::clickItemFraction(const QString& objectName, qreal fractionX
         return false;
     }
     return _clickItemAt(item, fractionX, fractionY, objectName);
+}
+
+QmlUITestBase::FlyViewGeoMap QmlUITestBase::flyViewGeoMap()
+{
+    FlyViewGeoMap geoMap;
+    geoMap.viewport = findVisibleItem(_rootItem, QStringLiteral("geoMapViewport"), TestTimeout::longMs());
+    if (geoMap.viewport) {
+        geoMap.map = geoMap.viewport->parentItem();
+        geoMap.camera = geoMap.map->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
+    }
+    if (!geoMap.camera) {
+        QTest::qFail(geoMap.viewport ? "Fly view has no GeoMapCamera" : "Fly view GeoMap viewport not visible", __FILE__, __LINE__);
+    }
+    return geoMap;
+}
+
+QmlUITestBase::PlanViewGeoMap QmlUITestBase::planViewGeoMap()
+{
+    PlanViewGeoMap geoMap;
+    geoMap.map = findVisibleItem(_rootItem, QStringLiteral("planView_map"), TestTimeout::longMs());
+    if (geoMap.map) {
+        geoMap.camera = geoMap.map->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
+    }
+    if (!geoMap.camera) {
+        QTest::qFail(geoMap.map ? "Plan view has no GeoMapCamera" : "planView_map not visible", __FILE__, __LINE__);
+    }
+    return geoMap;
 }
 
 QQuickItem* QmlUITestBase::findVisibleItemScrolled(const QString& objectName, const QString& flickableObjectName)
@@ -553,7 +658,7 @@ bool QmlUITestBase::_verifyItemProperty(const QString& objectName, const char* p
     // Item discovery is as asynchronous as state propagation (view transitions,
     // Loaders); poll for the item with the same ceiling as the state check.
     // findVisibleItem returns immediately once the item exists.
-    QQuickItem* item = findVisibleItem(_rootItem, objectName, 2000);
+    QQuickItem* item = findVisibleItem(_rootItem, objectName);
     if (!item) {
         QTest::qFail(qPrintable(QStringLiteral("%1: item not found: %2").arg(context, objectName)), __FILE__, __LINE__);
         return false;
@@ -570,8 +675,8 @@ bool QmlUITestBase::_verifyItemProperty(const QString& objectName, const char* p
     const QPointer<QQuickItem> guardedItem(item);
 
     // State changes propagate through bindings; allow them to settle
-    const bool matched = waitForCondition([guardedItem, propertyName, expectedValue] { return guardedItem && (guardedItem->property(propertyName) == expectedValue); }, 2000,
-                                          QStringLiteral("%1 %2 == %3").arg(objectName, QLatin1String(propertyName), _displayValue(expectedValue)));
+    const bool matched = waitForCondition([guardedItem, propertyName, expectedValue] { return guardedItem && (guardedItem->property(propertyName) == expectedValue); },
+                                          TestTimeout::mediumMs(), QStringLiteral("%1 %2 == %3").arg(objectName, QLatin1String(propertyName), _displayValue(expectedValue)));
     if (!matched) {
         QTest::qFail(qPrintable(QStringLiteral("%1: %2 expected %3=%4 but was %5")
                                     .arg(context, objectName, QLatin1String(propertyName), _displayValue(expectedValue),
@@ -594,8 +699,8 @@ bool QmlUITestBase::verifyProperty(const QString& objectName, const char* proper
 
 bool QmlUITestBase::verifyVisibility(const QString& objectName, bool expectedVisible, const QString& context)
 {
-    const bool result = waitForCondition([this, objectName, expectedVisible] { return (findVisibleItem(_rootItem, objectName, 0) != nullptr) == expectedVisible; }, 2000,
-                                         QStringLiteral("%1 %2").arg(objectName, expectedVisible ? QStringLiteral("visible") : QStringLiteral("absent")));
+    const bool result = waitForCondition([this, objectName, expectedVisible] { return (findVisibleItem(_rootItem, objectName, 0) != nullptr) == expectedVisible; },
+                                         TestTimeout::mediumMs(), QStringLiteral("%1 %2").arg(objectName, expectedVisible ? QStringLiteral("visible") : QStringLiteral("absent")));
     if (!result) {
         QTest::qFail(
             qPrintable(QStringLiteral("%1: %2 expected %3").arg(context, objectName, expectedVisible ? QStringLiteral("visible") : QStringLiteral("absent"))), __FILE__, __LINE__);
@@ -733,8 +838,7 @@ void QmlUITestBase::runWithMockLink(const std::function<MockLink*()>& factory, c
 
     const auto cleanup = qScopeGuard([&] {
         disconnectMockLink(mockLink);
-        closeUIWindow();
-        destroyUIEngine();
+        stopUI();
     });
 
     body(mockLink, vehicle);
@@ -742,6 +846,7 @@ void QmlUITestBase::runWithMockLink(const std::function<MockLink*()>& factory, c
 
 void QmlUITestBase::disconnectMockLink(QPointer<MockLink> mockLink)
 {
+    disconnectAdditionalVehicles();
     if (!mockLink) {
         return;
     }
@@ -755,12 +860,6 @@ void QmlUITestBase::disconnectMockLink(QPointer<MockLink> mockLink)
 QPointer<MockLink> QmlUITestBase::connectMockLinkAndWaitReady(const std::function<MockLink*()>& factory, Vehicle*& vehicleOut)
 {
     vehicleOut = nullptr;
-
-    QSignalSpy spyVehicle(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged);
-    if (!spyVehicle.isValid()) {
-        QTest::qFail("Failed to create spy for activeVehicleChanged", __FILE__, __LINE__);
-        return {};
-    }
 
     QPointer<MockLink> mockLink = factory();
     if (!mockLink) {
@@ -776,36 +875,16 @@ QPointer<MockLink> QmlUITestBase::connectMockLinkAndWaitReady(const std::functio
         return {};
     };
 
-    if (!waitForSignal(spyVehicle, 10000, QStringLiteral("activeVehicleChanged"))) {
+    const MultiVehicleManager* const vehicleMgr = MultiVehicleManager::instance();
+    if (!waitForCondition([vehicleMgr] { return vehicleMgr->activeVehicle() != nullptr; }, TestTimeout::longMs(), QStringLiteral("active vehicle"))) {
         return failAndDisconnect("Timeout waiting for vehicle connection");
     }
-
-    Vehicle* vehicle = MultiVehicleManager::instance()->activeVehicle();
-    if (!vehicle) {
-        return failAndDisconnect("No active vehicle after MockLink connection");
+    const QPointer<Vehicle> vehicle = vehicleMgr->activeVehicle();
+    if (!waitForCondition([&vehicle] { return vehicle && vehicle->isInitialConnectComplete(); }, TestTimeout::longMs(), QStringLiteral("initial connect"))) {
+        return failAndDisconnect("Timeout waiting for initial connect");
     }
-
-    QSignalSpy spyConnect(vehicle, &Vehicle::initialConnectComplete);
-    if (!spyConnect.isValid()) {
-        return failAndDisconnect("Failed to create spy for initialConnectComplete");
-    }
-    if (!vehicle->isInitialConnectComplete()) {
-        if (!waitForSignal(spyConnect, 10000, QStringLiteral("initialConnectComplete"))) {
-            return failAndDisconnect("Timeout waiting for initial connect");
-        }
-    }
-
-    QSignalSpy spyParamsReady(MultiVehicleManager::instance(), &MultiVehicleManager::parameterReadyVehicleAvailableChanged);
-    if (!spyParamsReady.isValid()) {
-        return failAndDisconnect("Failed to create spy for parameterReadyVehicleAvailableChanged");
-    }
-    if (!MultiVehicleManager::instance()->parameterReadyVehicleAvailable()) {
-        if (!waitForSignal(spyParamsReady, 15000, QStringLiteral("parameterReadyVehicleAvailableChanged"))) {
-            return failAndDisconnect("Timeout waiting for parameters to be ready");
-        }
-    }
-    if (!MultiVehicleManager::instance()->parameterReadyVehicleAvailable()) {
-        return failAndDisconnect("Parameters should be ready after signal");
+    if (!waitForCondition([vehicleMgr] { return vehicleMgr->parameterReadyVehicleAvailable(); }, TestTimeout::longMs(), QStringLiteral("parameters ready"))) {
+        return failAndDisconnect("Timeout waiting for parameters to be ready");
     }
 
     vehicleOut = vehicle;

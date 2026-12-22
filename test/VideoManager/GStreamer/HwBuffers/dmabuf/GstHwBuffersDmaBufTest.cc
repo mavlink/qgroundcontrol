@@ -937,5 +937,5 @@ void GstHwBuffersDmaBufTest::_testVulkanOwnedFrameTexturesReleaseOnDestroy()
 }
 #endif
 
-UT_REGISTER_TEST(GstHwBuffersDmaBufTest, TestLabel::Unit)
-UT_REGISTER_TEST(GstHwBuffersDmaBufPipelineTest, TestLabel::Integration)
+UT_REGISTER_TEST(GstHwBuffersDmaBufTest)
+UT_REGISTER_TEST(GstHwBuffersDmaBufPipelineTest)

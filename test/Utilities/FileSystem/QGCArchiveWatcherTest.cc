@@ -4,6 +4,7 @@
 #include <QtCore/QFile>
 #include <QtTest/QSignalSpy>
 
+#include "FileFixtures.h"
 #include "QGCArchiveWatcher.h"
 #include "QGCCompression.h"
 
@@ -155,10 +156,7 @@ void QGCArchiveWatcherTest::_testScanDirectory()
     _createTestArchive(_tempDir.filePath("test1.zip"));
     _createTestCompressedFile(_tempDir.filePath("test2.gz"));
     // Create a non-archive file
-    QFile nonArchive(_tempDir.filePath("readme.txt"));
-    QVERIFY(nonArchive.open(QIODevice::WriteOnly));
-    nonArchive.write("not an archive");
-    nonArchive.close();
+    QVERIFY(TestFixtures::writeFile(_tempDir.filePath("readme.txt"), QByteArrayLiteral("not an archive")));
     QGCArchiveWatcher watcher;
     watcher.setFilterMode(QGCArchiveWatcher::FilterMode::Both);
     const QStringList archives = watcher.scanDirectory(_tempDir.path());
@@ -329,4 +327,4 @@ void QGCArchiveWatcherTest::_testWatchEmptyPath()
     QVERIFY(watcher.watchedDirectories().isEmpty());
 }
 
-UT_REGISTER_TEST(QGCArchiveWatcherTest, TestLabel::Unit, TestLabel::Utilities)
+UT_REGISTER_TEST_LIGHTWEIGHT(QGCArchiveWatcherTest)

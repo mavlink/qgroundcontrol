@@ -392,4 +392,4 @@ void FlightPathGeometryTest::_anchorOverrideAnchorsOffsets()
     QCOMPARE(vertexAt(geometry.vertexData(), 0)[2], 0.0f);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(FlightPathGeometryTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(FlightPathGeometryTest)

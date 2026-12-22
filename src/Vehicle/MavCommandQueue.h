@@ -6,6 +6,7 @@
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QList>
 #include <QtCore/QObject>
+#include <QtCore/QStringList>
 #include <QtCore/QTimer>
 
 #include "VehicleTypes.h"
@@ -53,6 +54,9 @@ public:
 
     /// True if a matching (targetCompId, command) is already queued or awaiting ack.
     bool isPending(int targetCompId, MAV_CMD command) const;
+
+    /// The queued commands, awaiting an ack or a send. For test diagnostics.
+    QStringList pendingCommands() const;
 
     /// Index of a matching entry in the pending queue, or -1. Exposed for test use.
     int findEntryIndex(int targetCompId, MAV_CMD command) const;

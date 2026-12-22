@@ -220,4 +220,4 @@ void GPSBaseStationSettingsTest::_surveyUpdatesBasePosition()
     }
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(GPSBaseStationSettingsTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(GPSBaseStationSettingsTest)

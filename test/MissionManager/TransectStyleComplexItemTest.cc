@@ -337,4 +337,4 @@ void TestTransectStyleItem::adjustSurveyAreaPolygon()
     surveyAreaPolygon()->adjustVertex(0, vertex);
 }
 
-UT_REGISTER_TEST(TransectStyleComplexItemTest, TestLabel::Unit, TestLabel::MissionManager)
+UT_REGISTER_TEST(TransectStyleComplexItemTest)

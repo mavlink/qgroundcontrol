@@ -54,6 +54,11 @@ void StreamWatchdog::excuseSinkSilence(qint64 nowMs)
     _lastSinkFrameMs.store(nowMs, std::memory_order_relaxed);
 }
 
+void StreamWatchdog::pauseSinkClock(qint64 ms)
+{
+    (void) _lastSinkFrameMs.fetch_add(ms, std::memory_order_relaxed);
+}
+
 void StreamWatchdog::startSinkClock(qint64 nowMs)
 {
     _lastSinkFrameMs.store(nowMs, std::memory_order_relaxed);

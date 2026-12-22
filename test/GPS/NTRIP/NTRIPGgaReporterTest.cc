@@ -389,4 +389,4 @@ void NTRIPGgaReporterTest::_ggaFastRetryUntilFirstFix()
     provider.stop();
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(NTRIPGgaReporterTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(NTRIPGgaReporterTest)

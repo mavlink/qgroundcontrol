@@ -35,4 +35,4 @@ void StreamCertificateCheckTest::_testPassesOverSystemProxy()
     QCOMPARE(proxied.count(), 0);
 }
 
-UT_REGISTER_TEST(StreamCertificateCheckTest, TestLabel::Unit)
+UT_REGISTER_TEST(StreamCertificateCheckTest)

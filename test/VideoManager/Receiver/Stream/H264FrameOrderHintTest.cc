@@ -62,4 +62,4 @@ void H264FrameOrderHintTest::_testStopsAtReorderedFrames()
     QVERIFY(hint.follow(keyframe).isEmpty());
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(H264FrameOrderHintTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(H264FrameOrderHintTest)

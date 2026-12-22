@@ -95,4 +95,4 @@ void RecordingControllerTest::_testIgnoresReportsOnOtherFiles()
     QCOMPARE(recording.plan()->format(), FileFormat::Mp4);
 }
 
-UT_REGISTER_TEST(RecordingControllerTest, TestLabel::Unit)
+UT_REGISTER_TEST(RecordingControllerTest)

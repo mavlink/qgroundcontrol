@@ -4,7 +4,6 @@
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 #include <QtCore/QPointer>
-#include <QtCore/QTemporaryDir>
 #include <QtQuick/QQuickItem>
 #include <QtQuick/QQuickWindow>
 #include <QtTest/QTest>
@@ -22,7 +21,7 @@
 #include "Vehicle.h"
 #include "VehicleLinkManager.h"
 
-UT_REGISTER_TEST(FirmwareUpgradeUITest, TestLabel::Integration)
+UT_REGISTER_TEST(FirmwareUpgradeUITest)
 
 using Controller = FirmwareUpgradeController;
 
@@ -53,7 +52,7 @@ void FirmwareUpgradeUITest::_runOnPage(const std::function<void(FirmwareUpgradeC
                     [&](QPointer<MockLink> /*mockLink*/, Vehicle* /*vehicle*/) {
                         QVERIFY_NO_FAILURE(navigateToConfigureView());
                         QVERIFY(clickSidebarButton(QStringLiteral("vehicleConfig_firmwareButton")));
-                        QVERIFY(findVisibleItem(_rootItem, kPrimary, 3000));
+                        QVERIFY(findVisibleItem(_rootItem, kPrimary));
                         auto* const controller = _window->findChild<FirmwareUpgradeController*>(QStringLiteral("firmware_controller"));
                         QVERIFY(controller);
                         // The serial ports of this computer must not get into the test
@@ -344,8 +343,6 @@ void FirmwareUpgradeUITest::_releaseNotesFollowVersion()
 
 void FirmwareUpgradeUITest::_rejectedFileCanBeReplaced()
 {
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
     const QByteArray image(64, 'x');
     const QJsonObject json{
         {"board_id", kFmuV6XBoardId + 1},
@@ -353,7 +350,7 @@ void FirmwareUpgradeUITest::_rejectedFileCanBeReplaced()
         // Without the size which qCompress puts in front
         {"image", QString::fromLatin1(qCompress(image).mid(4).toBase64())},
     };
-    QFile file(tempDir.filePath(QStringLiteral("other.px4")));
+    QFile file(tempFilePath(QStringLiteral("other.px4")));
     QVERIFY(file.open(QIODevice::WriteOnly));
     file.write(QJsonDocument(json).toJson());
     file.close();
@@ -528,8 +525,7 @@ void FirmwareUpgradeUITest::_otherFileVersionIsShown()
         // Without the size which qCompress puts in front
         {"image", QString::fromLatin1(qCompress(image).mid(4).toBase64())},
     };
-    QTemporaryDir tempDir;
-    QFile file(tempDir.filePath(QStringLiteral("test.px4")));
+    QFile file(tempFilePath(QStringLiteral("test.px4")));
     QVERIFY(file.open(QIODevice::WriteOnly));
     file.write(QJsonDocument(json).toJson());
     file.close();

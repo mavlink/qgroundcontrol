@@ -190,4 +190,4 @@ void GPSProtocolMathTest::_fixedDecimals()
     QCOMPARE(gpsFixedDecimal(value, decimals), expected);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(GPSProtocolMathTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(GPSProtocolMathTest)

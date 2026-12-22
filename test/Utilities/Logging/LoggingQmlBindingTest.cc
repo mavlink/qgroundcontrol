@@ -138,4 +138,4 @@ void LoggingQmlBindingTest::_filterBindingsWork()
     QVERIFY(categories.size() >= 0);  // May be empty initially
 }
 
-UT_REGISTER_TEST(LoggingQmlBindingTest, TestLabel::Unit, TestLabel::Utilities)
+UT_REGISTER_TEST(LoggingQmlBindingTest)

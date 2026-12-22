@@ -657,4 +657,4 @@ void TerrainElevationTest::_testPendingRequestDoesNotCostAPollItsTile()
     QCOMPARE(answer->heights, QList<double>(coordinates.count(), 0.0));
 }
 
-UT_REGISTER_TEST(TerrainElevationTest, TestLabel::Integration, TestLabel::Terrain)
+UT_REGISTER_TEST(TerrainElevationTest)

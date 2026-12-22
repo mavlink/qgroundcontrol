@@ -17,8 +17,8 @@
 /// Records an FFmpegVideoReceiver's stream as it arrives: its video packets, copied without re-encoding into Matroska,
 /// MP4 or MOV with libavformat's muxers, one file at a time, each from a keyframe on, with the parameter sets the
 /// container needs taken from the stream. MP4 and MOV are fragmented at each keyframe (movflags frag_keyframe and
-/// empty_moov): a file cut short by a crash keeps every fragment but the last. A container that can't hold the
-/// stream's codec is reported, for the receiver to ask for Matroska.
+/// empty_moov), and all are flushed as packets arrive: a file cut short by a crash keeps the video up to its last
+/// keyframe. A container that can't hold the stream's codec is reported, for the receiver to ask for Matroska.
 ///
 /// The receiver says what to record (record(), stop()); it follows its RecordingPlan. A file of the same session is
 /// replaced at the session's next keyframe, so a recording continues in its next part without a gap; a file of another

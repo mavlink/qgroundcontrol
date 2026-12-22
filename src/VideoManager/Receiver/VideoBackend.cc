@@ -78,7 +78,7 @@ void VideoBackend::configureQtMultimedia()
 
 bool VideoBackend::disabledForUnitTests()
 {
-    return qgcApp() && QGC::runningUnitTests();
+    return QGC::runningUnitTests();
 }
 
 QString VideoBackend::initFailureMessage() const

@@ -186,6 +186,8 @@ private:
     std::atomic<bool> _gateClosed = false;
     /// When the gate closed, as StreamWatchdog::now() tells time.
     std::atomic<qint64> _gateClosedAtMs = 0;
+    /// Until when the watchdog was told of the time the gate is closed. Used by the queue's streaming thread only.
+    qint64 _gateExcusedToMs = 0;
     /// The gate already warned that it opened without a keyframe.
     std::atomic<bool> _gateTimeoutWarned = false;
     /// Frames the queue and the keyframe gate dropped.

@@ -241,4 +241,4 @@ void GstSourceFactoryHarnessTest::_testRepeatsKeyframeRequests()
     QCOMPARE(sent, requests);
 }
 
-UT_REGISTER_TEST(GstSourceFactoryHarnessTest, TestLabel::Unit)
+UT_REGISTER_TEST(GstSourceFactoryHarnessTest)

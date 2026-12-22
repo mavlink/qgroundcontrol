@@ -9,8 +9,10 @@
 #include <QtCore/QUrl>
 #include <QtQml/QQmlAbstractUrlInterceptor>
 
+#include "Fixtures/RAIIFixtures.h"
 #include "UnitTest.h"
 
+class GeoMapCamera;
 class MockLink;
 class QQmlApplicationEngine;
 class QQuickItem;
@@ -52,10 +54,20 @@ protected slots:
         stopUI();
         _qmlUrlOverrides.clear();
         _resetGeoMapCameraViews();
+        _ackTimeout.reset();
         UnitTest::cleanup();
     }
 
+    void cleanupTestCase() override
+    {
+        _destroyUIEngine();
+        UnitTest::cleanupTestCase();
+    }
+
 protected:
+    /// Adds the items in view to failure dumps.
+    QString failureContextSummary() const override;
+
     /// Boot the full QML UI (MainWindow). Initialises subsystems, suppresses
     /// first-run prompts, registers image providers, and waits for the window
     /// to be exposed. Uses QVERIFY internally — check QTest::currentTestFailed()
@@ -63,20 +75,14 @@ protected:
     void startUI();
 
     /// Makes the next startUI() load \a replacement wherever the UI loads \a original, so a test can stand in
-    /// for a QML file which custom builds override. Overrides are cleared after each test.
+    /// for a QML file which custom builds override. Such a test gets its own engine. Overrides are cleared after each test.
     void overrideQmlFile(const QUrl& original, const QUrl& replacement);
 
     /// Sets the map heading the views share, as an earlier run would have left it. Call before startUI().
     void setSavedSharedMapHeading(double heading);
 
-    /// Close the QML window and wait for it to settle.
-    void closeUIWindow();
-
-    /// Delete the QML engine and reset all pointers.
-    /// Must be called after closeUIWindow() (or via stopUI()).
-    void destroyUIEngine();
-
-    /// Convenience: closeUIWindow() followed by destroyUIEngine().
+    /// Close and delete the window. The suite's next startUI() creates a new one in the same QML engine, which has
+    /// the QML files loaded already.
     /// When a MockLink is active, call mockLink->disconnect() first so the
     /// window tears down with a null vehicle — this intentionally exposes
     /// null-reference bugs in QML bindings.
@@ -89,9 +95,35 @@ protected:
     /// failure stays in the offending test.
     void _verifyFileDialogTestHookConsumed();
 
+    struct FlyViewGeoMap
+    {
+        QQuickItem* viewport = nullptr;
+        QQuickItem* map = nullptr;
+        GeoMapCamera* camera = nullptr;
+    };
+
+    struct PlanViewGeoMap
+    {
+        QQuickItem* map = nullptr;
+        GeoMapCamera* camera = nullptr;
+    };
+
+    /// The GeoMap of the Fly or Plan view once it shows. Fails the test if it doesn't: call QVERIFY_NO_FAILURE().
+    FlyViewGeoMap flyViewGeoMap();
+    PlanViewGeoMap planViewGeoMap();
+
     /// Finds a visible QQuickItem by objectName in the visual tree, polling with
     /// 50ms intervals up to timeoutMs. Returns nullptr if not found within the timeout.
-    static QQuickItem* findVisibleItem(QQuickItem* root, const QString& objectName, int timeoutMs = 1000);
+    static QQuickItem* findVisibleItem(QQuickItem* root, const QString& objectName, int timeoutMs = TestTimeout::mediumMs());
+
+    /// Whether every Loader that holds \a item has finished. An asynchronous Loader shows its content while bindings
+    /// are still being evaluated and before its onLoaded handler has run.
+    static bool isItemLoaded(const QQuickItem* item);
+
+    /// Wait until \a item can take mouse input: it is loaded, and its scene position has settled (positioners and
+    /// animations may still move an item that has just become visible). clickButton() and clickItemFraction() do this
+    /// themselves; call it before a dragMouse() that starts on an item. Fails the test if the item is destroyed.
+    bool waitForItemReady(QQuickItem* item, const QString& objectName);
 
     /// Click the visible QQuickItem with \a objectName in the current window.
     /// Waits for the item's scene position to settle before clicking and fails
@@ -118,7 +150,7 @@ protected:
     /// objectName \a viewObjectName (e.g. "toolbar_viewPlan", "toolbar_viewClose").
     /// Clicks the Q logo, waits up to \a timeoutMs for the entry to appear, then
     /// clicks it. Returns false (after recording a test failure) if any step fails.
-    bool clickToolSelectDropdownButton(const QString& viewObjectName, int timeoutMs = 2000);
+    bool clickToolSelectDropdownButton(const QString& viewObjectName, int timeoutMs = TestTimeout::mediumMs());
 
     /// Open Settings and click the page button titled \a pageName (e.g. "Maps",
     /// "RTK Corrections"), then wait for that page to show. Returns false (after
@@ -131,7 +163,7 @@ protected:
     /// Wait up to \a timeoutMs for a QGCPopupDialog whose title contains
     /// \a titleSubstring to become visible. Matches against the dialog title
     /// label (objectName "popupDialog_title"). Returns true once found.
-    bool waitForDialog(const QString& titleSubstring, int timeoutMs = 3000);
+    bool waitForDialog(const QString& titleSubstring, int timeoutMs = TestTimeout::mediumMs());
 
     /// Returns true if a QGCPopupDialog whose title contains \a titleSubstring
     /// is currently visible. Does not wait — use to assert a dialog is absent.
@@ -139,14 +171,14 @@ protected:
 
     /// Wait up to \a timeoutMs for the popup dialog accept button to become
     /// visible, then click it. Returns false if the button never appears.
-    bool acceptDialog(int timeoutMs = 3000);
+    bool acceptDialog(int timeoutMs = TestTimeout::mediumMs());
 
     /// Wait up to \a timeoutMs for the popup dialog reject button to become
     /// visible, then click it. Returns false if the button never appears.
-    bool rejectDialog(int timeoutMs = 3000);
+    bool rejectDialog(int timeoutMs = TestTimeout::mediumMs());
 
     /// Verify the enabled state of a visible item found by \a objectName,
-    /// waiting up to 2 seconds for bindings to settle. Returns false (after
+    /// waiting up to TestTimeout::mediumMs() for bindings to settle. Returns false (after
     /// recording a test failure) if the item is missing or the enabled state
     /// does not match. \a context is prepended to failure messages.
     bool verifyEnabled(const QString& objectName, bool expectedEnabled, const QString& context);
@@ -163,13 +195,13 @@ protected:
     bool verifyText(const QString& objectName, const QString& expectedText, const QString& context);
 
     /// Verify an arbitrary property of a visible item found by \a objectName,
-    /// waiting up to 2 seconds for bindings to settle. Fails the test if the
+    /// waiting up to TestTimeout::mediumMs() for bindings to settle. Fails the test if the
     /// item is missing, the property does not exist, or the value never matches.
     bool verifyProperty(const QString& objectName, const char* propertyName, const QVariant& expectedValue, const QString& context);
 
     /// Verify that an item found by \a objectName is present-and-visible
     /// (\a expectedVisible true) or absent/hidden (false), waiting up to
-    /// 2 seconds. Fails the test on mismatch.
+    /// TestTimeout::mediumMs(). Fails the test on mismatch.
     bool verifyVisibility(const QString& objectName, bool expectedVisible, const QString& context);
 
     /// Qt Quick 3D requires an RHI-based scene graph backend. Where the test
@@ -196,22 +228,21 @@ protected:
     /// the flickable cannot be found.
     bool scrollIntoView(QQuickItem* item, const QString& flickableObjectName);
 
-    /// Shared click implementation: waits for the item's mapped scene position to
-    /// settle (positioners/animations may still be moving a freshly-visible item),
-    /// verifies the click point is inside the window, then clicks. Fails the test
+    /// Shared click implementation: waits until the item is ready, verifies the
+    /// click point is inside the window, then clicks. Fails the test
     /// and returns false if the point never lands inside the window.
     bool _clickItemAt(QQuickItem* item, qreal fractionX, qreal fractionY, const QString& objectName);
 
     /// Convenience wrapper: boots the UI, connects a MockLink, runs \a body
     /// with the active MockLink and Vehicle, then tears down in the correct
-    /// order (disconnect → closeUIWindow → destroyUIEngine).
+    /// order (disconnect → stopUI).
     ///
     /// \a body may use QVERIFY2/QFAIL; on failure the lambda returns early and
     /// teardown still runs via the scope guard.
     void runWithMockLink(const std::function<MockLink*()>& factory, const std::function<void(QPointer<MockLink>, Vehicle*)>& body);
 
     /// Disconnect a MockLink and wait for the active vehicle to clear.
-    /// Safe to call with a null pointer. Always call before closeUIWindow() so
+    /// Safe to call with a null pointer. Always call before stopUI() so
     /// QML handles a null vehicle while the window is still open, exposing
     /// binding bugs.
     void disconnectMockLink(QPointer<MockLink> mockLink);
@@ -222,8 +253,7 @@ protected:
     ///
     /// Returns null and marks the test failed on any error — check the return
     /// value before proceeding. The caller owns teardown: call
-    /// mockLink->disconnect(), closeUIWindow(), and destroyUIEngine() in that
-    /// order — disconnecting first forces QML to handle a null vehicle while
+    /// disconnectMockLink(), then stopUI() — disconnecting first forces QML to handle a null vehicle while
     /// the window is still open, exposing binding bugs.
     QPointer<MockLink> connectMockLinkAndWaitReady(const std::function<MockLink*()>& factory, Vehicle*& vehicleOut);
 
@@ -234,15 +264,23 @@ protected:
     int _pageDelay = 0;  ///< ms to pause between page switches when onscreen
 
 private:
+    std::optional<TestFixtures::MavCommandAckTimeoutFixture> _ackTimeout;
     QHash<QUrl, QUrl> _qmlUrlOverrides;
     std::unique_ptr<QQmlAbstractUrlInterceptor> _qmlUrlInterceptor;
 
+    /// Creates the engine unless the suite already has one that can be used
+    void _createUIEngine();
+    void _destroyUIEngine();
+
     void _resetGeoMapCameraViews();
+
+    /// Saves a picture of the window under the temporary directory, which CI uploads with the test results
+    void _saveFailureScreenshot();
 
     /// Shared implementation for the verify* helpers: find the visible item,
     /// guard against the property not existing (an invalid QVariant silently
     /// converts to false/"" which would make false/empty expectations pass
-    /// vacuously), then wait up to 2 seconds for the property to match.
+    /// vacuously), then wait up to TestTimeout::mediumMs() for the property to match.
     /// Exposed publicly as verifyProperty().
     bool _verifyItemProperty(const QString& objectName, const char* propertyName, const QVariant& expectedValue, const QString& context);
 };

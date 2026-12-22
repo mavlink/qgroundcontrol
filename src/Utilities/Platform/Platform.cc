@@ -368,14 +368,6 @@ std::optional<int> Platform::initialize(int argc, char* argv[], const QGCCommand
     disableAppNapViaInfoDict();
 #endif
 
-#ifdef QGC_UNITTEST_BUILD
-    if ((args.runningUnitTests || args.listTests) && !args.onscreen) {
-        if (!qEnvironmentVariableIsSet("QT_QPA_PLATFORM")) {
-            (void) qputenv("QT_QPA_PLATFORM", "offscreen");
-        }
-    }
-#endif
-
     // --- Qt attributes ---
     if (args.useSwRast) {
 #ifdef Q_OS_WIN

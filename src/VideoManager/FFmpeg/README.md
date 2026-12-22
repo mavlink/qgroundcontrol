@@ -85,8 +85,8 @@ decoder threads and the RTP jitter latency for it as for GStreamer, in a build w
   config's timeout. A UDP port nobody sends to yet is listened on for as long as it takes.
 - Records the stream as it arrives, without re-encoding (`encodesRecordings()` is false), from the next keyframe, also
   with no output. MP4 and MOV are fragmented at each keyframe
-  (`movflags +frag_keyframe+empty_moov+default_base_moof`), so a crash loses the last fragment only. A reconnect, and
-  each hour, continue the recording in the next part.
+  (`movflags +frag_keyframe+empty_moov+default_base_moof`), and every format is flushed as packets arrive, so a crash
+  loses the video since the last keyframe only. A reconnect, and each hour, continue the recording in the next part.
 - Statistics: frame rate, bitrate from the packets, frames dropped, codec, decoder, whether frames are in GPU memory,
   keyframe interval, latency from a frame's arrival (for MPEG-TS, from the demuxer) to its handover to the display, uptime
   and reconnects, recording time and size.

@@ -3,10 +3,12 @@
 #include <limits>
 
 #include <QtCore/QApplicationStatic>
+#include <QtCore/QCache>
 #include <QtCore/QCoreApplication>
 #include <QtCore/QFileInfo>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonParseError>
+#include <QtCore/QMutex>
 #include <QtCore/QObject>
 #include <QtCore/QTranslator>
 #include <QtPositioning/QGeoCoordinate>
@@ -15,6 +17,19 @@
 #include "QGCLoggingCategory.h"
 
 QGC_LOGGING_CATEGORY(JsonParsingLog, "Utilities.Parsing.Json")
+
+namespace {
+
+constexpr qsizetype kBuiltInFilesMaxBytes = 8 * 1024 * 1024;
+
+struct BuiltInFiles
+{
+    QMutex mutex;
+    QCache<QString, QJsonDocument> documents{kBuiltInFilesMaxBytes};
+};
+Q_GLOBAL_STATIC(BuiltInFiles, s_builtInFiles)
+
+}  // namespace
 
 namespace JsonParsing {
 
@@ -42,13 +57,30 @@ bool isJsonFile(const QByteArray& bytes, QJsonDocument& jsonDoc, QString& errorS
 
 bool isJsonFile(const QString& fileName, QJsonDocument& jsonDoc, QString& errorString)
 {
+    // The app's own files don't change while it runs, and each vehicle reads the same ones
+    const bool builtIn = fileName.startsWith(QLatin1String(":/"));
+    if (builtIn) {
+        const QMutexLocker locker(&s_builtInFiles->mutex);
+        if (const QJsonDocument* const cached = s_builtInFiles->documents.object(fileName)) {
+            jsonDoc = *cached;
+            return true;
+        }
+    }
+
     const QByteArray jsonBytes = QGCCompression::readFile(fileName, &errorString);
     if (jsonBytes.isEmpty() && !errorString.isEmpty()) {
         jsonDoc = {};
         return false;
     }
 
-    return isJsonFile(jsonBytes, jsonDoc, errorString);
+    if (!isJsonFile(jsonBytes, jsonDoc, errorString)) {
+        return false;
+    }
+    if (builtIn) {
+        const QMutexLocker locker(&s_builtInFiles->mutex);
+        (void) s_builtInFiles->documents.insert(fileName, new QJsonDocument(jsonDoc), jsonBytes.size());
+    }
+    return true;
 }
 
 double possibleNaNJsonValue(const QJsonValue& value)

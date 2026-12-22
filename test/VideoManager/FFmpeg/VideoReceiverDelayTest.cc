@@ -456,4 +456,4 @@ void VideoReceiverDelayTest::_testDelay()
     QVERIFY2(unreadable <= (kSettleFrames + plan.measuredFrames) / 20, qPrintable(QString::number(unreadable)));
 }
 
-UT_REGISTER_TEST(VideoReceiverDelayTest, TestLabel::Integration, TestLabel::Slow)
+UT_REGISTER_TEST(VideoReceiverDelayTest)

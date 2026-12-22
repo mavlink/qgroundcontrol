@@ -980,4 +980,4 @@ void GstSourceFactoryTest::_testStartsAccessUnit()
     QCOMPARE(actual, starts);
 }
 
-UT_REGISTER_TEST(GstSourceFactoryTest, TestLabel::Unit)
+UT_REGISTER_TEST(GstSourceFactoryTest)

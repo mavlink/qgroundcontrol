@@ -61,4 +61,4 @@ void Viewer3DTileQueryTest::_testTileCoordinateRoundTrip()
     }
 }
 
-UT_REGISTER_TEST(Viewer3DTileQueryTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(Viewer3DTileQueryTest)

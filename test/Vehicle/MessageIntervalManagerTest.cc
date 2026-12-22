@@ -363,4 +363,4 @@ void MessageIntervalManagerTest::_ardupilotRefusedRatesNotRequestedOnReinit()
     QVERIFY(!vehicle->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_SET_MESSAGE_INTERVAL));
 }
 
-UT_REGISTER_TEST(MessageIntervalManagerTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(MessageIntervalManagerTest)

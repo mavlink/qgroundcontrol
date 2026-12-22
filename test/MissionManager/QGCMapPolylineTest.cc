@@ -6,7 +6,6 @@
 #include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QRegularExpression>
-#include <QtCore/QTemporaryDir>
 
 #include "MultiSignalSpy.h"
 #include "QGCMapPolyline.h"
@@ -162,13 +161,12 @@ QString QGCMapPolylineTest::_copyRes(const QString& dirPath, const QString& name
 
 void QGCMapPolylineTest::_testShapeLoad()
 {
-    QTemporaryDir tempDir;
-    (void) _copyRes(tempDir.path(), "pline.dbf");
-    (void) _copyRes(tempDir.path(), "pline.shx");
-    (void) _copyRes(tempDir.path(), "pline.prj");
-    const QString shpFile = _copyRes(tempDir.path(), "pline.shp");
+    (void) _copyRes(tempDirPath(), "pline.dbf");
+    (void) _copyRes(tempDirPath(), "pline.shx");
+    (void) _copyRes(tempDirPath(), "pline.prj");
+    const QString shpFile = _copyRes(tempDirPath(), "pline.shp");
     QVERIFY(_mapPolyline->loadKMLOrSHPFile(shpFile));
-    const QString kmlFile = _copyRes(tempDir.path(), "polyline.kml");
+    const QString kmlFile = _copyRes(tempDirPath(), "polyline.kml");
     QVERIFY(_mapPolyline->loadKMLOrSHPFile(kmlFile));
 }
 
@@ -217,4 +215,4 @@ void QGCMapPolylineTest::_testOffset()
     QVERIFY(std::abs(std::remainder(start.azimuthTo(rightOffset.first()) - 180.0, 360.0)) < 0.01);
 }
 
-UT_REGISTER_TEST(QGCMapPolylineTest, TestLabel::Unit, TestLabel::MissionManager)
+UT_REGISTER_TEST(QGCMapPolylineTest)

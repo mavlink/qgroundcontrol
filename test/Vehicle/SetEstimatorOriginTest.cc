@@ -83,4 +83,4 @@ void SetEstimatorOriginTest::_probeUnsupported_fallsBackAndCachesUnsupported()
     QCOMPARE(_mockLink->receivedMavCommandCount(MAV_CMD_DO_SET_GLOBAL_ORIGIN), 0);
 }
 
-UT_REGISTER_TEST(SetEstimatorOriginTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(SetEstimatorOriginTest)

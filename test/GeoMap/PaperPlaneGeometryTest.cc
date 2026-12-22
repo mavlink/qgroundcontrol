@@ -88,4 +88,4 @@ void PaperPlaneGeometryTest::_normalsAndColors()
     QCOMPARE_GT(keel[kColorOffset + 1], vertexAt(data, 3)[kColorOffset + 1]);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(PaperPlaneGeometryTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(PaperPlaneGeometryTest)

@@ -4,7 +4,6 @@
 
 #include <QtCore/QPointer>
 #include <QtCore/QRegularExpression>
-#include <QtCore/QTemporaryDir>
 #include <QtGui/QImage>
 #include <QtMultimedia/QVideoFrame>
 #include <QtMultimedia/QVideoSink>
@@ -810,9 +809,6 @@ void VideoManagerTest::_testBackgroundSuspendsDisplay()
 
 void VideoManagerTest::_testScreenshotsComeFromStreamsOnDisplay()
 {
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-
     QQmlEngine engine;
     const std::unique_ptr<QQuickItem> primaryOutput = createVideoOutput(engine);
     const std::unique_ptr<QQuickItem> thermalOutput = createVideoOutput(engine);
@@ -827,14 +823,13 @@ void VideoManagerTest::_testScreenshotsComeFromStreamsOnDisplay()
     _primary->setState(VideoReceiver::State::Streaming);
 
     // Qt Multimedia converts on the CPU when the platform (offscreen here) has no RHI, and says so.
-    ignoreLogMessage("qt.multimedia.threadlocalrhi", QtWarningMsg, QRegularExpression(QStringLiteral("No RHI backend")));
 
     // The thermal output holds a frame but isn't streaming: only the primary stream is saved. Files are written off
     // the GUI thread.
-    const QString shot = tempDir.filePath(QStringLiteral("shot.png"));
+    const QString shot = tempFilePath(QStringLiteral("shot.png"));
     _videoManager->grabImage(shot);
     QTRY_COMPARE_WITH_TIMEOUT(QImage(shot).size(), frame.size(), TestTimeout::mediumMs());
-    QVERIFY(!QFile::exists(tempDir.filePath(QStringLiteral("shot.thermalVideo.png"))));
+    QVERIFY(!QFile::exists(tempFilePath(QStringLiteral("shot.thermalVideo.png"))));
 
     // A stream in a tile is on display too, but a photo is of the main picture and its thermal stream.
     const auto current = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5601");
@@ -849,10 +844,10 @@ void VideoManagerTest::_testScreenshotsComeFromStreamsOnDisplay()
     QVERIFY(tile->canTakeScreenshot());
 
     _thermal->setState(VideoReceiver::State::Streaming);
-    const QString second = tempDir.filePath(QStringLiteral("second.png"));
+    const QString second = tempFilePath(QStringLiteral("second.png"));
     _videoManager->grabImage(second);
     QTRY_COMPARE_WITH_TIMEOUT(QImage(second).size(), frame.size(), TestTimeout::mediumMs());
-    QTRY_COMPARE_WITH_TIMEOUT(QImage(tempDir.filePath(QStringLiteral("second.thermalVideo.png"))).size(), frame.size(), TestTimeout::mediumMs());
+    QTRY_COMPARE_WITH_TIMEOUT(QImage(tempFilePath(QStringLiteral("second.thermalVideo.png"))).size(), frame.size(), TestTimeout::mediumMs());
     QCOMPARE(_primary->screenshots, 2);
     QCOMPARE(_thermal->screenshots, 1);
     QCOMPARE(_receiverOf(tile)->screenshots, 0);
@@ -879,8 +874,6 @@ void VideoManagerTest::_testScreenshotFailuresReachUser()
     QFETCH(QString, file);
     QFETCH(QString, message);
 
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
     _facts->set(SettingsManager::instance()->appSettings()->savePath(), QString());
 
     QQmlEngine engine;
@@ -896,7 +889,6 @@ void VideoManagerTest::_testScreenshotFailuresReachUser()
         showFrame(output.get(), frame);
         _primary->setState(VideoReceiver::State::Streaming);
     }
-    ignoreLogMessage("qt.multimedia.threadlocalrhi", QtWarningMsg, QRegularExpression(QStringLiteral("No RHI backend")));
     QSignalSpy errorSpy(_videoManager->primaryStream(), &VideoStreamController::errorOccurred);
 
     const bool written = onDisplay && !file.isEmpty();
@@ -909,7 +901,7 @@ void VideoManagerTest::_testScreenshotFailuresReachUser()
         expectLogMessage("Video.VideoManager", QtWarningMsg, QRegularExpression(written ? message : QStringLiteral("No video on display")));
     }
     expectAppMessage(QRegularExpression(message));
-    _videoManager->grabImage(file.isEmpty() ? QString() : tempDir.filePath(file));
+    _videoManager->grabImage(file.isEmpty() ? QString() : tempFilePath(file));
     if (written) {
         // The file is written, or not, off the GUI thread.
         QVERIFY_SIGNAL_COUNT_WAIT(errorSpy, 1, TestTimeout::mediumMs());
@@ -966,8 +958,6 @@ void VideoManagerTest::_testScreenshotFollowsForcedAspectRatio()
 {
     QFETCH(bool, onRenderThread);
 
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
     _facts->set(_videoSettings->forcedAspectRatio(), static_cast<int>(VideoSettings::AspectRatio16x9));
     InlineQmlEngine engine;
     const std::unique_ptr<QQuickItem> root = engine.create<QQuickItem>(kStreamOutputQml, {{QStringLiteral("stream"), QVariant::fromValue(_videoManager->primaryStream())}});
@@ -984,8 +974,7 @@ void VideoManagerTest::_testScreenshotFollowsForcedAspectRatio()
     // A frame of 64 × 48 is saved as wide as the output shows it, with every row it has.
     showFrame(output, VideoTestHelpers::redTopLeftQuadrant());
     _primary->setState(VideoReceiver::State::Streaming);
-    ignoreLogMessage("qt.multimedia.threadlocalrhi", QtWarningMsg, QRegularExpression(QStringLiteral("No RHI backend")));
-    const QString shot = tempDir.filePath(QStringLiteral("shot.png"));
+    const QString shot = tempFilePath(QStringLiteral("shot.png"));
     _videoManager->grabImage(shot);
     QTRY_COMPARE_WITH_TIMEOUT(QImage(shot).size(), QSize(85, 48), TestTimeout::mediumMs());
     QCOMPARE(VideoTestHelpers::redCorner(QImage(shot)), std::optional<Qt::Corner>(Qt::TopLeftCorner));
@@ -1015,8 +1004,6 @@ void VideoManagerTest::_testAdvertisedRotationTurnsVideo()
     QFETCH(QSize, videoSize);
     QFETCH(int, redCorner);
 
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
     VideoStreamController* const stream = _videoManager->primaryStream();
     InlineQmlEngine engine;
     const std::unique_ptr<QQuickItem> root = engine.create<QQuickItem>(kStreamOutputQml, {{QStringLiteral("stream"), QVariant::fromValue(stream)}});
@@ -1043,8 +1030,7 @@ void VideoManagerTest::_testAdvertisedRotationTurnsVideo()
     showFrame(output, VideoTestHelpers::redTopLeftQuadrant());
     QTRY_COMPARE_WITH_TIMEOUT(output->property("aspectRatio").toReal(), static_cast<qreal>(videoSize.width()) / videoSize.height(), TestTimeout::shortMs());
     _primary->setState(VideoReceiver::State::Streaming);
-    ignoreLogMessage("qt.multimedia.threadlocalrhi", QtWarningMsg, QRegularExpression(QStringLiteral("No RHI backend")));
-    const QString shot = tempDir.filePath(QStringLiteral("shot.png"));
+    const QString shot = tempFilePath(QStringLiteral("shot.png"));
     _videoManager->grabImage(shot);
     QTRY_COMPARE_WITH_TIMEOUT(QImage(shot).size(), videoSize, TestTimeout::mediumMs());
     QCOMPARE(VideoTestHelpers::redCorner(QImage(shot)), std::optional<Qt::Corner>(static_cast<Qt::Corner>(redCorner)));
@@ -1066,9 +1052,7 @@ void VideoManagerTest::_testAdvertisedRotationTurnsVideo()
 
 void VideoManagerTest::_testCameraTransformTurnsItsPicture()
 {
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-    const QString shot = tempDir.filePath(QStringLiteral("uvc.png"));
+    const QString shot = tempFilePath(QStringLiteral("uvc.png"));
     VideoStreamController* const cameraSource = _videoManager->_cameraSource;
     UVCCameraController* const camera = _videoManager->uvcCamera();
     InlineQmlEngine engine;
@@ -1100,7 +1084,6 @@ void VideoManagerTest::_testCameraTransformTurnsItsPicture()
 
     // Screenshots save it as displayed: turned clockwise, which puts the red quadrant top right, and mirrored, which
     // brings it back to the top left.
-    ignoreLogMessage("qt.multimedia.threadlocalrhi", QtWarningMsg, QRegularExpression(QStringLiteral("No RHI backend")));
     QVERIFY(camera->takeScreenshot(shot));
     QTRY_COMPARE_WITH_TIMEOUT(QImage(shot).size(), QSize(48, 64), TestTimeout::mediumMs());
     QCOMPARE(VideoTestHelpers::redCorner(QImage(shot)), std::optional<Qt::Corner>(Qt::TopLeftCorner));
@@ -1448,4 +1431,4 @@ void VideoManagerTest::_testStreamUriAndTransport()
     QVERIFY(stream->transport().isEmpty());
 }
 
-UT_REGISTER_TEST(VideoManagerTest, TestLabel::Unit)
+UT_REGISTER_TEST(VideoManagerTest)

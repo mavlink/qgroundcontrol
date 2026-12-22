@@ -200,4 +200,4 @@ void Viewer3DTerrainGeometryTest::_testPropertySetters()
     }
 }
 
-UT_REGISTER_TEST(Viewer3DTerrainGeometryTest, TestLabel::Unit)
+UT_REGISTER_TEST(Viewer3DTerrainGeometryTest)

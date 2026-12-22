@@ -181,6 +181,15 @@ void MavCommandQueue::sendCommandIntWithLambdaFallback(std::function<void()> lam
     sendCommandWithLambdaFallbackWorker(std::move(lambda), true /* commandInt */, compId, command, frame, showError, param1, param2, param3, param4, param5, param6, param7);
 }
 
+QStringList MavCommandQueue::pendingCommands() const
+{
+    QStringList commands;
+    for (const MavCommandListEntry_t& entry : _list) {
+        commands.append(QStringLiteral("%1 compId=%2 tries=%3").arg(_formatCommand(entry.command, entry.rgParam1)).arg(entry.targetCompId).arg(entry.tryCount));
+    }
+    return commands;
+}
+
 bool MavCommandQueue::isPending(int targetCompId, MAV_CMD command) const
 {
     return findEntryIndex(targetCompId, command) != -1;

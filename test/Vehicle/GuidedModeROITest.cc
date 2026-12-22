@@ -58,5 +58,5 @@ void GuidedModeROIAPMTest::_apmSendsRelativeAltitude()
     QCOMPARE(command.z, static_cast<float>(kRelativeAltitudeMeters));
 }
 
-UT_REGISTER_TEST(GuidedModeROITest, TestLabel::Integration, TestLabel::Vehicle)
-UT_REGISTER_TEST(GuidedModeROIAPMTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(GuidedModeROITest)
+UT_REGISTER_TEST(GuidedModeROIAPMTest)

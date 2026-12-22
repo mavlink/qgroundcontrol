@@ -3,7 +3,6 @@
 #include <memory>
 
 #include "Corrections/Support/CorrectionFixture.h"
-#include "Fixtures/RAIIFixtures.h"
 #include "FlyViewSettings.h"
 #include "GeoMapCamera.h"
 #include "GeoMapItem.h"
@@ -21,8 +20,8 @@ struct BaseStationMapFixture
 {
     [[nodiscard]] bool open(bool enabled = true)
     {
-        saved.setFactValue(showBase, enabled);
-        saved.setFactValue(SettingsManager::instance()->unitsSettings()->horizontalDistanceUnits(), UnitsSettings::HorizontalDistanceUnitsMeters);
+        showBase->setRawValue(enabled);
+        SettingsManager::instance()->unitsSettings()->horizontalDistanceUnits()->setRawValue(UnitsSettings::HorizontalDistanceUnitsMeters);
         camera.setViewportSize(window.window()->size());
         camera.lookAt(QGeoCoordinate(32, 35), 0, 0, 8000000);
         scene.setCamera(&camera);
@@ -50,7 +49,6 @@ struct BaseStationMapFixture
         return advanceDiagnostics(stream.scheduler);
     }
 
-    TestFixtures::SettingsFixture saved;
     Fact* const showBase = SettingsManager::instance()->flyViewSettings()->showRtkBaseStation();
     CorrectionFixture stream;
     GeoMapCamera camera;

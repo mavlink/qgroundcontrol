@@ -128,17 +128,15 @@ inline std::unique_ptr<QGCVideoStreamInfo> makeStreamInfo(VIDEO_STREAM_TYPE type
     return std::make_unique<QGCVideoStreamInfo>(info);
 }
 
-/// An engine that makes objects of inline QML, which can import the application's QML modules.
-class InlineQmlEngine : public QQmlEngine
+/// Makes objects of inline QML, which can import the application's QML modules, in the engine the suite shares.
+class InlineQmlEngine
 {
 public:
-    InlineQmlEngine() { addImportPath(QStringLiteral("qrc:/qml")); }
-
     /// What @p qml makes with @p properties; null when it makes nothing or no T, for the reason in error().
     template <typename T = QObject>
     std::unique_ptr<T> create(const char* qml, const QVariantMap& properties = {})
     {
-        QQmlComponent component(this);
+        QQmlComponent component(UnitTest::sharedQmlEngine());
         component.setData(qml, QUrl(QStringLiteral("qrc:/VideoTestHelpers/Inline.qml")));
         std::unique_ptr<QObject> object(component.createWithInitialProperties(properties));
         _error = component.errorString();
