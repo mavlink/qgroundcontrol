@@ -299,6 +299,33 @@ void GPSManagerTest::_positionReceiverGivesGcsPosition()
     QCOMPARE(pair.positions->selectedSourceName(), PositionManager::tr("GNSS receiver"));
 }
 
+void GPSManagerTest::_gcsSatellitesFollowReceiver()
+{
+    DualReceivers pair(Mode::ReceiverOnly);
+    QVERIFY(pair.startBase());
+    pair.baseWorkers.current()->satellites({.inView = 14, .used = 9});
+    QCOMPARE(pair.positions->satellitesText(), QStringLiteral("9 used, 14 in view"));
+
+    QVERIFY(pair.enablePosition());
+    QVERIFY(pair.positions->satellitesText().isEmpty());
+    pair.reporting = true;
+    pair.report();
+    const GPSSatelliteReport weak{.inView = 2, .used = 0, .satellites = {{.signalDbHz = 20}, {.signalDbHz = 30}}};
+    pair.positionWorkers.current()->satellites(weak);
+    QCOMPARE(pair.positions->satellitesText(), QStringLiteral("0 used, 2 in view; weak signal"));
+
+    // A silent receiver's satellites are out of date.
+    pair.reporting = false;
+    QVERIFY(pair.runFor(GPSSourceHealth::FRESHNESS_TIMEOUT));
+    QVERIFY(pair.positions->satellitesText().isEmpty());
+
+    pair.positionWorkers.current()->satellites(weak);
+    QVERIFY(!pair.positions->satellitesText().isEmpty());
+    pair.position->enabled()->setRawValue(false);
+    QCOMPARE(pair.positions->satellitesText(), QStringLiteral("9 used, 14 in view"));
+    pair.positionWorkers.finishRetired();
+}
+
 void GPSManagerTest::_positionReceiverIgnoresCorrections()
 {
     DualReceivers pair;

@@ -1948,6 +1948,10 @@ void GPSReceiverSettingsTest::_horizontalAccuracyLabel()
     // An unknown accuracy is not shown.
     QVERIFY(panel->setProperty("horizontalAccuracy", qInf()));
     QVERIFY(!accuracy->property("visible").toBool());
+    // This device reports no satellites.
+    auto* satellites = panel->findChild<QObject*>(QStringLiteral("gcsPositionSatellites"));
+    QVERIFY(satellites);
+    QVERIFY(!satellites->property("visible").toBool());
 }
 
 UT_REGISTER_TEST(GPSReceiverSettingsTest, TestLabel::Unit)

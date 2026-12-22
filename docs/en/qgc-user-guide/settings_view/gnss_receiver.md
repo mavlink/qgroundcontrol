@@ -323,7 +323,8 @@ For NTRIP GGA reporting, the ground station source follows **GCS Position**, whi
 
 _QGroundControl_ will automatically use an internal GPS to display its own location on the map with a purple `Q` icon (if the GPS provides a heading, this will be also indicated by the icon).
 It may also use the GPS as a location source for _Follow Me Mode_.
-If the device stops reporting positions, for example while stationary, the map dims the icon at its last known position and hides the heading.
+If the position is lost, for example because the device is stationary and stops reporting or the GNSS receiver is unplugged, the map dims the icon at the last known position and hides the heading.
+On Android and Linux, the dimmed icon can also show the device's last known position until the first fix, while it is less than an hour old.
 The dimmed icon is for reference only. _Follow Me Mode_ and automatic home updates still require a fresh position.
 
 _Follow Me_ and [automatic home updates](fly_view.md) use the ground station's altitude only if it is known to be above mean sea level (MSL).
@@ -340,3 +341,4 @@ A connected GNSS receiver can provide the ground station position instead; use t
 The settings are:
 
 - **Source**: _Best available_ uses the GNSS receiver while it has a fix and falls back to this device; select _GNSS receiver_ or _This device_ to use only one.
+- **Satellites**: How many satellites the source in use receives and uses for its position, and whether their signal is too weak for a fix. For this device, it is available only on Android.

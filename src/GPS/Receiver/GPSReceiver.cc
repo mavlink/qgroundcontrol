@@ -352,6 +352,7 @@ void GPSReceiver::_clearOutputOverflowWarning()
 void GPSReceiver::_clearStaleSolution()
 {
     _facts->_clearSolution();
+    _positionHealth->updateSatellites({});
     _emitChanges();
 }
 
@@ -399,6 +400,7 @@ void GPSReceiver::_onReceiverDetected()
         // Keep the last overflow receipt so returning to UBX cannot replay the same warning.
         _clearOutputOverflowWarning();
         _facts->_clearSolution();
+        _positionHealth->updateSatellites({});
     }
     _emitChanges();
 }
@@ -1002,6 +1004,7 @@ void GPSReceiver::_onSatelliteInfoUpdated(const GPSSatelliteReport& msg)
     const int used = msg.used.value_or(-1);
     qCDebug(GPSReceiverLog) << QStringLiteral("%1 in view, %2 used").arg(inView).arg(msg.used ? QString::number(used) : QStringLiteral("unknown"));
     _facts->_setSatellites(msg);
+    _positionHealth->updateSatellites(GPSSatelliteSummary::fromReport(msg));
     _emitChanges();
 }
 

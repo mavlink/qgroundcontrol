@@ -947,6 +947,29 @@ void GPSReceiverTest::_fixedBasePositionIsGcsPosition()
     const auto gga = receiver.acceptedPositionObservation(GPSObservation::PositionUse::Gga);
     QVERIFY(gga);
     QVERIFY(gga->altitudeDatum != GPSAltitudeDatum::MeanSeaLevel);
+
+    // The receiver's own heights give the base's height above mean sea level, but not where it has no position yet.
+    GPSPositionReport timeOnly = fixReport(GPSFixQuality::NoFix);
+    timeOnly.navigation.latitudeDegrees = 0;
+    timeOnly.navigation.longitudeDegrees = 0;
+    timeOnly.navigation.altitudeEllipsoidMeters = 0;
+    timeOnly.navigation.altitudeMslMeters = -17;
+    worker->position(timeOnly);
+    QCOMPARE(positions.gcsPosition(), QGeoCoordinate(47.5, 8.25));
+    timeOnly.navigation.latitudeDegrees = 47.5001;
+    timeOnly.navigation.longitudeDegrees = 8.25;
+    timeOnly.navigation.altitudeEllipsoidMeters = 483;
+    timeOnly.navigation.altitudeMslMeters = 435;
+    QSignalSpy moves(&positions, &PositionManager::gcsPositionChanged);
+    worker->position(timeOnly);
+    QCOMPARE(positions.gcsPosition(), QGeoCoordinate(47.5, 8.25, 432));
+    const auto motion = receiver.acceptedPositionObservation(GPSObservation::PositionUse::Motion);
+    QVERIFY(motion);
+    QCOMPARE(motion->altitudeMslMeters(), std::optional<double>(432));
+    QCOMPARE(receiver.acceptedPositionObservation(GPSObservation::PositionUse::RemoteID)->position.coordinate().altitude(), 480.0);
+    timeOnly.navigation.altitudeMslMeters = 434.999;
+    worker->position(timeOnly);
+    QCOMPARE(moves.size(), 1);
     QCOMPARE(gpsFixQualityFromValue(receiver.facts()->fixType()->rawValue().toInt()), GPSFixQuality::NoFix);
     worker->survey({.valid = true});
     QCOMPARE(receiver.statusText(), GPSReceiver::tr("Fixed position"));

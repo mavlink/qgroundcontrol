@@ -31,6 +31,8 @@ struct GPSBaseStationState
     std::optional<BaseModeDefinition::Mode> mode;
     /// Antenna position and its accuracy in meters once known; the receiver then reports only a time fix.
     std::optional<std::pair<GPSEllipsoidPosition, double>> position;
+    /// The geoid's height above the ellipsoid at the antenna. Kept once known, so rounding cannot move the base.
+    std::optional<double> geoidSeparationMeters;
     /// An independent measurement belongs to the connection that configured this site.
     std::optional<GPSFixedBaseCheck> fixedCheck;
     /// Assumed accuracy of a survey-in result that reports none.

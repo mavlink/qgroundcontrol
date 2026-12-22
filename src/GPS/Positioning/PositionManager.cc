@@ -1,15 +1,22 @@
 #include "PositionManager.h"
 
+#include <algorithm>
 #include <cmath>
 #include <utility>
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QDateTime>
-#include <QtCore/QPermissions>
 #include <QtCore/QSignalBlocker>
+#include <QtGui/QGuiApplication>
+#include <QtPositioning/QGeoSatelliteInfoSource>
 
+#include "DeviceSatellites.h"
 #include "QGCLoggingCategory.h"
 #include "RuntimeScheduler.h"
+
+#if defined(Q_OS_WIN)
+#include "WindowsLocationAccess.h"
+#endif
 
 QGC_LOGGING_CATEGORY(PositionManagerLog, "GPS.PositionManager.QGCPositionManager")
 
@@ -19,10 +26,13 @@ namespace {
 constexpr GPSAltitudeDatum platformAltitudeDatum()
 {
 #if defined(Q_OS_ANDROID)
-    // The Android backend reports WGS84 ellipsoid height while its useMslAltitude parameter is false.
+    // The Android backend reports WGS84 ellipsoid height while its useMslAltitude parameter is false. Remote ID needs that
+    // height, but Follow Me and home updates need one above mean sea level and use the vehicle's home altitude instead.
+    // From Android 14 a second source with useMslAltitude set could supply it. That source falls back to ellipsoid
+    // height without saying so when the conversion fails, which would have to be detected.
     return GPSAltitudeDatum::Ellipsoid;
-#elif defined(Q_OS_DARWIN)
-    // Core Location reports altitude above mean sea level.
+#elif defined(Q_OS_DARWIN) || defined(Q_OS_WIN)
+    // Core Location reports altitude above mean sea level, and the Windows backend omits any other altitude.
     return GPSAltitudeDatum::MeanSeaLevel;
 #else
     return GPSAltitudeDatum::Unknown;
@@ -48,10 +58,24 @@ PositionManager::PositionManager(QObject* parent, RuntimeScheduler* scheduler)
     : QObject(parent)
     , _scheduler(RuntimeScheduler::orDefault(scheduler, this))
     , _recoveryTask(_scheduler, this)
+    , _lastKnownExpiryTask(_scheduler, this)
     , _deviceHealth(new GPSSourceHealth(this, _scheduler))
+    , _deviceSatellites(new DeviceSatellites(_deviceHealth, this))
 {
     qCDebug(PositionManagerLog) << this;
     connect(_deviceHealth, &GPSSourceHealth::positionChanged, this, [this]() { _update(SelectedSource::Internal); });
+    connect(_deviceHealth, &GPSSourceHealth::satellitesChanged, this, &PositionManager::_emitChanges);
+    _permissionStatus = [](QLocationPermission::Accuracy accuracy) {
+#if defined(Q_OS_WIN)
+        // Qt reports location as granted on Windows, where starting its source without access would block this thread.
+        if (windowsLocationDenied()) {
+            return Qt::PermissionStatus::Denied;
+        }
+#endif
+        QLocationPermission permission;
+        permission.setAccuracy(accuracy);
+        return QCoreApplication::instance()->checkPermission(permission);
+    };
 }
 
 PositionManager::~PositionManager()
@@ -74,10 +98,17 @@ void PositionManager::setConfiguration(const Configuration& configuration)
         (configuration.receiver != Receiver::Rtk && configuration.receiver != Receiver::Position)) {
         return;
     }
-    const SourceMode previousMode = std::exchange(_configuration, configuration).sourceMode;
+    const Configuration previous = std::exchange(_configuration, configuration);
+    const SourceMode previousMode = previous.sourceMode;
     if (mode == SourceMode::InternalOnly && previousMode == mode) {
         // Remember the receiver for a later mode change without dropping a stationary device's only fix.
         return;
+    }
+    if (mode == SourceMode::InternalOnly || previous.receiver != configuration.receiver) {
+        _forgetLastKnownPosition(SelectedSource::Receiver);
+    }
+    if (mode == SourceMode::ReceiverOnly) {
+        _forgetLastKnownPosition(SelectedSource::Internal);
     }
     _receiverUsableSinceMs.reset();
     _recoveryTask.cancel();
@@ -96,6 +127,11 @@ void PositionManager::init()
     if (_shutdown) {
         return;
     }
+    connect(qGuiApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState state) {
+        if (state == Qt::ApplicationActive) {
+            _recheckDeviceAccess();
+        }
+    });
     _checkPermission();
 }
 
@@ -105,6 +141,7 @@ void PositionManager::shutdown()
         return;
     }
     qCDebug(PositionManagerLog) << "Releasing position sources";
+    _setLastKnownPosition({}, SelectedSource::None);
     setInternalPositionSource(nullptr, SourceStatus::NoSource);
 }
 
@@ -117,6 +154,8 @@ void PositionManager::_setupPositionSources()
         platformSource = QGeoPositionInfoSource::createDefaultSource({{QStringLiteral("useMslAltitude"), false}}, this);
         if (platformSource) {
             qCDebug(PositionManagerLog) << "Device position backend:" << platformSource->sourceName();
+            // Only from the same backend: Qt's default one can be its NMEA plugin, which opens serial ports.
+            _deviceSatellites->setSource(QGeoSatelliteInfoSource::createSource(platformSource->sourceName(), this));
         }
     }
     setInternalPositionSource(
@@ -129,19 +168,47 @@ void PositionManager::_handlePermissionStatus(Qt::PermissionStatus permissionSta
         return;
     }
     if (permissionStatus == Qt::PermissionStatus::Granted) {
-        _setupPositionSources();
+        if (_device) {
+            _restartDevice();
+        } else {
+            _setupPositionSources();
+        }
     } else {
-        _setInternalPositionStatus(SourceStatus::PermissionDenied);
+        const bool approximate = _permissionStatus(QLocationPermission::Approximate) == Qt::PermissionStatus::Granted;
+        _setInternalPositionStatus(approximate ? SourceStatus::PreciseLocationDenied : SourceStatus::PermissionDenied);
     }
+}
+
+void PositionManager::_recheckDeviceAccess()
+{
+    const bool denied = _platformStatus == SourceStatus::PermissionDenied || _platformStatus == SourceStatus::PreciseLocationDenied;
+#if defined(Q_OS_ANDROID)
+    // Android's source resumes by itself, and restarting it while location is still off would end that.
+    constexpr bool failed = false;
+#else
+    // Qt's Windows source stops for good when location is switched off.
+    const bool failed = _device && _platformStatus == SourceStatus::BackendUnavailable;
+#endif
+    if (!_shutdown && (denied || failed)) {
+        _checkPermission();
+    }
+}
+
+void PositionManager::_restartDevice()
+{
+    _setDeviceActive(false);
+    _platformStatus = SourceStatus::WaitingForFix;
+    _setDeviceActive(_configuration.sourceMode != SourceMode::ReceiverOnly);
+    _update();
 }
 
 void PositionManager::_checkPermission()
 {
-    QLocationPermission locationPermission;
-    locationPermission.setAccuracy(QLocationPermission::Precise);
-    const auto status = QCoreApplication::instance()->checkPermission(locationPermission);
+    const auto status = _permissionStatus(QLocationPermission::Precise);
     if (status == Qt::PermissionStatus::Undetermined) {
         _setInternalPositionStatus(SourceStatus::PermissionRequired);
+        QLocationPermission locationPermission;
+        locationPermission.setAccuracy(QLocationPermission::Precise);
         QCoreApplication::instance()->requestPermission(locationPermission, this, [this](const QPermission& permission) { _handlePermissionStatus(permission.status()); });
     } else {
         _handlePermissionStatus(status);
@@ -201,6 +268,7 @@ quint64 PositionManager::_setReceiver(Receiver receiver, GPSSourceHealth* produc
                 _update(SelectedSource::Receiver);
             }
         });
+        connect(producer, &GPSSourceHealth::satellitesChanged, this, &PositionManager::_emitChanges);
         connect(producer, &QObject::destroyed, this, [this, receiver]() { _setReceiver(receiver, nullptr, 0); });
     }
     if (receiver == _configuration.receiver) {
@@ -223,6 +291,21 @@ void PositionManager::_releaseDevice()
         _device->disconnect(this);
     }
     _device = nullptr;
+    _forgetLastKnownPosition(SelectedSource::Internal);
+}
+
+void PositionManager::_setLastKnownPosition(const QGeoCoordinate& position, SelectedSource source)
+{
+    _lastKnownExpiryTask.cancel();
+    _lastKnownPosition = position;
+    _lastKnownSource = source;
+}
+
+void PositionManager::_forgetLastKnownPosition(SelectedSource source)
+{
+    if (_lastKnownSource == source) {
+        _setLastKnownPosition({}, SelectedSource::None);
+    }
 }
 
 void PositionManager::_setDeviceActive(bool active)
@@ -233,11 +316,26 @@ void PositionManager::_setDeviceActive(bool active)
     }
     _deviceActive = active;
     if (active) {
+        _positionBeforeStart = _device->lastKnownPosition();
+        if (!_lastKnownPosition.isValid() && _positionBeforeStart.isValid()) {
+            const auto age = std::chrono::milliseconds(_positionBeforeStart.timestamp().msecsTo(QDateTime::currentDateTimeUtc()));
+            const auto remaining = std::min<std::chrono::milliseconds>(LAST_KNOWN_POSITION_MAXIMUM_AGE - age, LAST_KNOWN_POSITION_MAXIMUM_AGE);
+            if (remaining > std::chrono::milliseconds::zero()) {
+                const QGeoCoordinate remembered = _positionBeforeStart.coordinate();
+                _setLastKnownPosition(QGeoCoordinate(remembered.latitude(), remembered.longitude()), SelectedSource::Internal);
+                _lastKnownExpiryTask.schedule(remaining, [this]() {
+                    _forgetLastKnownPosition(SelectedSource::Internal);
+                    _update();
+                });
+            }
+        }
         _device->setPreferredPositioningMethods(QGeoPositionInfoSource::SatellitePositioningMethods);
 #if !defined(Q_OS_DARWIN)
         _device->setUpdateInterval(_device->minimumUpdateInterval());
 #endif
         _device->startUpdates();
+        _deviceSatellites->setActive(true);
+        _update();
         return;
     }
     if (_device) {
@@ -246,6 +344,7 @@ void PositionManager::_setDeviceActive(bool active)
     // Reactivation must not publish a fix from before the stop. An inactive device is never consulted, so this
     // reset needs no re-evaluation, and it must not notify while the service is being destroyed.
     const QSignalBlocker silent(_deviceHealth);
+    _deviceSatellites->setActive(false);
     _deviceHealth->reset();
 }
 
@@ -253,6 +352,11 @@ void PositionManager::_devicePositionUpdated(const QGeoPositionInfo& position)
 {
     // A stopped backend may still deliver a report it queued before stopUpdates().
     if (!_deviceActive) {
+        return;
+    }
+    // GeoClue starts by resending the position it already had, which is not a new fix.
+    const QGeoPositionInfo beforeStart = std::exchange(_positionBeforeStart, {});
+    if (beforeStart.isValid() && position == beforeStart) {
         return;
     }
     _platformStatus = SourceStatus::WaitingForFix;
@@ -284,6 +388,7 @@ void PositionManager::_deviceErrorOccurred(QGeoPositionInfoSource::Error error)
     }
     // A timeout means no new fix, which freshness already expires; only real failures invalidate the fix.
     if (error != QGeoPositionInfoSource::NoError && error != QGeoPositionInfoSource::UpdateTimeoutError) {
+        _forgetLastKnownPosition(SelectedSource::Internal);
         _deviceHealth->invalidatePosition();
     }
     _update();
@@ -313,15 +418,17 @@ void PositionManager::_update(SelectedSource reporter)
         _gcsPositioningError = QGeoPositionInfoSource::NoError;
         republish = _configuration.sourceMode == SourceMode::Automatic;
     }
-    const QGeoCoordinate previousMarker = _published.markerPosition;
     // Standby deadlines can run before the selected source's deadline.
     if (republish || (_published.position.isValid() && !_accepted(_selectedKind))) {
         _republish();
     }
     _updateStatus();
-    // A stationary device can go silent after its first fix. Only the marker may outlive that fix's freshness.
-    const bool keepMarker = _selectedSource == SelectedSource::Internal && _sourceStatus == SourceStatus::Stale;
-    _published.markerPosition = keepMarker ? previousMarker : _published.position;
+    // A stationary device can go silent after its first fix, and a receiver can be unplugged. Only the marker may outlive
+    // the fix.
+    if (_published.position.isValid()) {
+        _setLastKnownPosition(_published.position, _selectedKind);
+    }
+    _published.markerPosition = _lastKnownPosition;
     _updateHeading();
     _emitChanges();
 }
@@ -339,6 +446,8 @@ void PositionManager::setCompassReading(qreal heading, const MagneticFieldStreng
 
 void PositionManager::_updateHeading()
 {
+    // TODO: Prefer the heading of a dual-antenna receiver, which is known while standing still and needs no compass. No
+    // receiver driver decodes one yet: u-blox reports it in UBX-NAV-RELPOSNED and NMEA receivers in HDT.
     _published.heading = _published.course;
     if (qIsFinite(_published.course) || !qIsFinite(_compassHeading)) {
         return;
@@ -431,7 +540,8 @@ void PositionManager::_updateStatus()
     } else if (_configuration.sourceMode != SourceMode::ReceiverOnly) {
         status = _platformStatus;
     }
-    if (_selectedSource == SelectedSource::Internal && (_platformStatus == SourceStatus::PermissionDenied || _platformStatus == SourceStatus::BackendUnavailable)) {
+    if (_selectedSource == SelectedSource::Internal &&
+        (_platformStatus == SourceStatus::PermissionDenied || _platformStatus == SourceStatus::PreciseLocationDenied || _platformStatus == SourceStatus::BackendUnavailable)) {
         status = _platformStatus;
     }
     _sourceStatus = status;
@@ -443,6 +553,10 @@ void PositionManager::_emitChanges()
     const Notified::Selection selection{_selectedSource, _sourceStatus, selectedSourceName(), _usingDeviceFallback()};
     if (std::exchange(_notified.selection, selection) != selection) {
         emit selectionChanged();
+    }
+    const QString satellites = satellitesText();
+    if (std::exchange(_notified.satellitesText, satellites) != satellites) {
+        emit satellitesTextChanged();
     }
     const qreal accuracy = _published.horizontalAccuracy;
     if (std::exchange(_notified.publication.horizontalAccuracy, accuracy) != accuracy) {
@@ -521,6 +635,11 @@ bool PositionManager::_usingDeviceFallback() const
         _sourceStatus == SourceStatus::Active;
 }
 
+QString PositionManager::satellitesText() const
+{
+    return _currentHealth ? _currentHealth->satellites().text() : QString();
+}
+
 QString PositionManager::sourceStatusText() const
 {
     switch (_sourceStatus) {
@@ -530,8 +649,10 @@ QString PositionManager::sourceStatusText() const
         return tr("Waiting for location permission");
     case SourceStatus::PermissionDenied:
         return tr("Location permission denied");
+    case SourceStatus::PreciseLocationDenied:
+        return tr("Location permission is approximate; allow precise location");
     case SourceStatus::BackendUnavailable:
-        return tr("No internal positioning backend is available");
+        return tr("This device's location service is off or unavailable");
     case SourceStatus::WaitingForFix:
         return tr("Waiting for a position fix");
     case SourceStatus::Active:

@@ -4,6 +4,7 @@
 
 #include "GPSFamilyProtocol.h"
 #include "GPSTime.h"
+#include "MonotonicClock.h"
 
 namespace UBX {
 
@@ -11,6 +12,9 @@ EpochAssembler::Epoch* EpochAssembler::find(uint32_t tow, GPSDecodeContext& cont
 {
     const uint64_t now = context.nowUs();
     expire(context);
+    if (!MonotonicClock::fresh(_lastPublishedReceipt, now, TIMELINE_TIMEOUT)) {
+        _lastPublished.reset();
+    }
     if (tow >= GPSTime::WEEK_MS || (_lastPublished && !GPSTime::towAdvances(tow, *_lastPublished))) {
         return nullptr;
     }
@@ -72,6 +76,7 @@ void EpochAssembler::_finish(std::optional<Epoch>& epoch, GPSDecodeContext& cont
     }
     if (!_lastPublished || GPSTime::towAdvances(epoch->tow, *_lastPublished)) {
         _lastPublished = epoch->tow;
+        _lastPublishedReceipt = epoch->receipt;
     }
     epoch.reset();
 }

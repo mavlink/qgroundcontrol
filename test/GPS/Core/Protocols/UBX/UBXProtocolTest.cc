@@ -1741,6 +1741,17 @@ void navigationEpochs(GPSTestClock& clock)
         QCOMPARE(observations().size(), 5);
         QCOMPARE(observations().back().navigation.fixType, GPSPositionReport::FixType::RTKFixed);
         QVERIFY(std::abs(observations().back().navigation.latitudeDegrees - 53.4507228) < 1e-8);
+        // More than half a week ahead looks like an old epoch, until the previous timeline has gone silent.
+        constexpr uint32_t JUMPED_TOW = 400'000'000;
+        ubx.consume(timed(pvt, JUMPED_TOW));
+        ubx.consume(endEpoch(JUMPED_TOW));
+        QCOMPARE(observations().size(), 5);
+        clock.advanceBy(UBX::EpochAssembler::TIMELINE_TIMEOUT);
+        for (const uint32_t tow : {JUMPED_TOW + 1000, JUMPED_TOW + 2000}) {
+            ubx.consume(timed(pvt, tow));
+            ubx.consume(endEpoch(tow));
+        }
+        QCOMPARE(observations().size(), 7);
     }
 }
 

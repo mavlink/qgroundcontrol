@@ -43,7 +43,7 @@ public:
         : QGeoPositionInfoSource(nullptr)
     {}
 
-    QGeoPositionInfo lastKnownPosition(bool = false) const override { return {}; }
+    QGeoPositionInfo lastKnownPosition(bool = false) const override { return lastKnown; }
 
     PositioningMethods supportedPositioningMethods() const override { return SatellitePositioningMethods; }
 
@@ -51,7 +51,11 @@ public:
 
     Error error() const override { return NoError; }
 
-    void startUpdates() override { active = true; }
+    void startUpdates() override
+    {
+        active = true;
+        ++starts;
+    }
 
     void stopUpdates() override
     {
@@ -69,6 +73,8 @@ public:
     void fail(Error error) { emit errorOccurred(error); }
 
     bool active = false;
+    int starts = 0;
+    QGeoPositionInfo lastKnown;
     std::function<void()> onStop;
 };
 

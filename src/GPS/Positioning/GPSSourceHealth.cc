@@ -110,6 +110,13 @@ void GPSSourceHealth::invalidatePosition()
     }
 }
 
+void GPSSourceHealth::updateSatellites(const GPSSatelliteSummary& satellites)
+{
+    if (std::exchange(_satellites, satellites) != satellites) {
+        emit satellitesChanged();
+    }
+}
+
 void GPSSourceHealth::reset()
 {
     const State previousState = state();
@@ -117,6 +124,7 @@ void GPSSourceHealth::reset()
     _position = {};
     _logStateChange(previousState);
     emit positionChanged();
+    updateSatellites({});
 }
 
 void GPSSourceHealth::setFreshnessTimeout(std::chrono::milliseconds timeout)

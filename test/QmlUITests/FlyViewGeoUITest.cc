@@ -123,6 +123,8 @@ void FlyViewGeoUITest::_testStationaryGcsMarker()
     QVERIFY(marker->isVisible());
     QCOMPARE(marker->property("coordinate").value<QGeoCoordinate>(), kMapCenter);
     QVERIFY(marker->opacity() > 0 && marker->opacity() < liveOpacity);
+    // The map controls can still center on it.
+    QCOMPARE(viewport->parentItem()->property("gcsPosition").value<QGeoCoordinate>(), kMapCenter);
 
     source.publish(fix);
     QCOMPARE(marker->opacity(), liveOpacity);

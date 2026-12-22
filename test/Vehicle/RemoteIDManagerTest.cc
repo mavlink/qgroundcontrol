@@ -137,7 +137,7 @@ void RemoteIDManagerTest::_liveGpsFailureDiagnostics_data()
     QTest::newRow("permission-denied") << int(QGeoPositionInfoSource::AccessError) << PositionManager::SourceStatus::PermissionDenied
                                        << QStringLiteral("Location permission denied");
     QTest::newRow("backend-unavailable") << int(QGeoPositionInfoSource::ClosedError) << PositionManager::SourceStatus::BackendUnavailable
-                                         << QStringLiteral("No internal positioning backend is available");
+                                         << QStringLiteral("This device's location service is off or unavailable");
 }
 
 void RemoteIDManagerTest::_liveGpsFailureDiagnostics()

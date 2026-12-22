@@ -8,6 +8,7 @@
 #include <optional>
 
 #include <QtCore/QObject>
+#include <QtCore/QPermissions>
 #include <QtCore/QPointer>
 #include <QtPositioning/QGeoCoordinate>
 #include <QtPositioning/QGeoPositionInfoSource>
@@ -17,6 +18,7 @@
 #include "GeomagneticField.h"
 #include "ScheduledTask.h"
 
+class DeviceSatellites;
 class GPSPositionSourceHandle;
 
 /// Chooses the ground-station position between a GNSS receiver and this device's position source, and publishes it.
@@ -35,6 +37,7 @@ class PositionManager : public QObject
     // clang-format off
     Q_PROPERTY(QString        selectedSourceName            READ selectedSourceName            NOTIFY selectionChanged                     FINAL)
     Q_PROPERTY(QString        sourceStatusText              READ sourceStatusText              NOTIFY selectionChanged                     FINAL)
+    Q_PROPERTY(QString        satellitesText                READ satellitesText                NOTIFY satellitesTextChanged                FINAL)
     Q_PROPERTY(QGeoCoordinate gcsPosition                   READ gcsPosition                   NOTIFY gcsPositionChanged                   FINAL)
     Q_PROPERTY(QGeoCoordinate gcsMarkerPosition             READ gcsMarkerPosition             NOTIFY gcsMarkerPositionChanged             FINAL)
     Q_PROPERTY(qreal          gcsHeading                    READ gcsHeading                    NOTIFY gcsHeadingChanged                    FINAL)
@@ -77,6 +80,8 @@ public:
         NoSource,
         PermissionRequired,
         PermissionDenied,
+        /// Only the approximate location is allowed, which is too coarse to use.
+        PreciseLocationDenied,
         BackendUnavailable,
         WaitingForFix,
         Active,
@@ -97,6 +102,7 @@ public:
     };
 
     static constexpr std::chrono::milliseconds RECOVERY_DELAY{5000};
+    static constexpr std::chrono::hours LAST_KNOWN_POSITION_MAXIMUM_AGE{1};
 
     explicit PositionManager(QObject* parent = nullptr, RuntimeScheduler* scheduler = nullptr);
     ~PositionManager() override;
@@ -122,6 +128,9 @@ public:
 
     QString sourceStatusText() const;
 
+    /// The satellites the selected source receives. Empty while they are unknown.
+    QString satellitesText() const;
+
     /// Borrows this device's position source, which runs unless the mode is ReceiverOnly. The application owns
     /// permission requests and source creation; @a custom marks a plugin-provided source. @a altitudeDatum is the
     /// datum of the source's altitudes, applied to fixes that report their vertical accuracy.
@@ -134,7 +143,8 @@ public:
 
     QGeoCoordinate gcsPosition() const { return _published.position; }
 
-    /// For the map marker only: retains the last published device position while the source is stale.
+    /// For the map marker only: the current position, otherwise the last one published by a source the mode allows. Starts
+    /// at the recent position the platform remembers, if any.
     QGeoCoordinate gcsMarkerPosition() const { return _published.markerPosition; }
 
     /// The direction this device faces, in degrees clockwise from magnetic north, or NaN while it is unknown, and the
@@ -153,6 +163,7 @@ public:
 
 signals:
     void selectionChanged();
+    void satellitesTextChanged();
     void gcsPositionChanged(QGeoCoordinate gcsPosition);
     void gcsMarkerPositionChanged(QGeoCoordinate position);
     void gcsHeadingChanged(qreal gcsHeading);
@@ -175,6 +186,8 @@ private:
     quint64 _setReceiver(Receiver receiver, GPSSourceHealth* producer, quint64 sessionId);
     void _retireReceiver(Receiver receiver, quint64 token);
     void _releaseDevice();
+    void _setLastKnownPosition(const QGeoCoordinate& position, SelectedSource source);
+    void _forgetLastKnownPosition(SelectedSource source);
     void _setDeviceActive(bool active);
     void _devicePositionUpdated(const QGeoPositionInfo& position);
     void _deviceErrorOccurred(QGeoPositionInfoSource::Error error);
@@ -193,6 +206,9 @@ private:
     void _setupPositionSources();
     void _handlePermissionStatus(Qt::PermissionStatus permissionStatus);
     void _checkPermission();
+    /// Location access can be granted, or location switched on, in the system settings while the application runs.
+    void _recheckDeviceAccess();
+    void _restartDevice();
 
     struct ReceiverBinding
     {
@@ -207,12 +223,14 @@ private:
 
     RuntimeScheduler* const _scheduler;
     ScheduledTask _recoveryTask;
+    ScheduledTask _lastKnownExpiryTask;
     std::optional<qint64> _receiverUsableSinceMs;
 
     std::array<ReceiverBinding, 2> _receivers;
 
     QPointer<QGeoPositionInfoSource> _device;
     GPSSourceHealth* const _deviceHealth;
+    DeviceSatellites* const _deviceSatellites;
     bool _deviceActive = false;
     bool _usingPluginSource = false;
     GPSAltitudeDatum _deviceAltitudeDatum = GPSAltitudeDatum::Unknown;
@@ -229,6 +247,10 @@ private:
     SourceStatus _sourceStatus = SourceStatus::NoSource;
     QGeoPositionInfoSource::Error _gcsPositioningError = QGeoPositionInfoSource::NoError;
     Publication _published;
+    QGeoCoordinate _lastKnownPosition;
+    SelectedSource _lastKnownSource = SelectedSource::None;
+    /// What the source last knew when it was started, until its first report.
+    QGeoPositionInfo _positionBeforeStart;
     qreal _compassHeading = qQNaN();
     MagneticFieldStrength _compassField;
 
@@ -243,10 +265,13 @@ private:
             bool operator==(const Selection&) const = default;
         } selection;
 
+        QString satellitesText;
         Publication publication;
     } _notified;
 
     SourceFactory _platformSourceFactory;
+    /// Replaced by tests.
+    std::function<Qt::PermissionStatus(QLocationPermission::Accuracy)> _permissionStatus;
     bool _shutdown = false;
 };
 

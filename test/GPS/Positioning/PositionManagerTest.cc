@@ -4,8 +4,13 @@
 #include <memory>
 #include <utility>
 
+#include <QtGui/QGuiApplication>
+#include <QtPositioning/QGeoSatelliteInfoSource>
 #include <QtTest/QSignalSpy>
 
+#include "DeviceSatellites.h"
+#include "GPSReceiverReports.h"
+#include "GPSSatelliteSummary.h"
 #include "GeomagneticField.h"
 #include "ManualScheduler.h"
 #include "PositionManager.h"
@@ -35,6 +40,41 @@ GPSObservation fix(ManualScheduler& scheduler, double latitude = 47, quint64 ses
     observation.position.setAttribute(QGeoPositionInfo::Direction, 90);
     return observation;
 }
+
+/// Reports the satellites the test publishes.
+class SatelliteSource : public QGeoSatelliteInfoSource
+{
+public:
+    SatelliteSource()
+        : QGeoSatelliteInfoSource(nullptr)
+    {}
+
+    int minimumUpdateInterval() const override { return 50; }
+
+    Error error() const override { return NoError; }
+
+    void startUpdates() override { active = true; }
+
+    void stopUpdates() override { active = false; }
+
+    void requestUpdate(int = 0) override {}
+
+    /// The first @a used satellites are used for the position.
+    void publish(const QList<int>& signalStrengths, int used)
+    {
+        QList<QGeoSatelliteInfo> satellites;
+        for (const int strength : signalStrengths) {
+            satellites.append(QGeoSatelliteInfo());
+            satellites.last().setSignalStrength(strength);
+        }
+        emit satellitesInViewUpdated(satellites);
+        emit satellitesInUseUpdated(satellites.first(used));
+    }
+
+    void fail(Error error) { emit errorOccurred(error); }
+
+    bool active = false;
+};
 
 }  // namespace
 
@@ -75,10 +115,14 @@ void PositionManagerTest::_selectionStatusMatchesPublication()
     QVERIFY(scheduler.advanceBy(std::chrono::seconds(5)));
     QCOMPARE(service.sourceStatus(), Status::Stale);
     QVERIFY(!service.gcsPosition().isValid());
-    QCOMPARE(service.gcsMarkerPosition().isValid(), Mode(mode) == Mode::InternalOnly);
+    const QGeoCoordinate lastPosition = fix(scheduler).position.coordinate();
+    QCOMPARE(service.gcsMarkerPosition(), lastPosition);
     QCOMPARE(reports.size(), 1);
 
     service.setConfiguration({.sourceMode = Mode::Automatic});
+    QCOMPARE(service.gcsMarkerPosition(), lastPosition);
+    // The marker never shows a source that the mode excludes.
+    service.setConfiguration({.sourceMode = Mode(mode) == Mode::InternalOnly ? Mode::ReceiverOnly : Mode::InternalOnly});
     QVERIFY(!service.gcsMarkerPosition().isValid());
 }
 
@@ -142,7 +186,7 @@ void PositionManagerTest::_automaticRejectionMatchesPublication()
     QCOMPARE(selections.size(), 1);
     QCOMPARE(positions.size(), 1);
     QVERIFY(!service.gcsPosition().isValid());
-    QCOMPARE(service.gcsMarkerPosition(), expire && !providedHealth ? firstPosition : QGeoCoordinate());
+    QCOMPARE(service.gcsMarkerPosition(), firstPosition);
 
     publish(fix(scheduler, 48));
     QCOMPARE(service.sourceStatus(), Status::Active);
@@ -719,6 +763,14 @@ void PositionManagerTest::_deviceRunsUnlessReceiverOnly()
     QVERIFY(!service.acceptedObservation());
     source.publish(fix(scheduler, 48).position);
     QCOMPARE(service.acceptedObservation()->position.coordinate().latitude(), 48);
+    // A restarted source may resend the fix from before the stop, which is not current.
+    source.lastKnown = fix(scheduler, 48).position;
+    service.setConfiguration({.sourceMode = Mode::ReceiverOnly});
+    service.setConfiguration({.sourceMode = Mode::InternalOnly});
+    source.publish(source.lastKnown);
+    QVERIFY(!service.acceptedObservation());
+    source.publish(fix(scheduler, 49).position);
+    QCOMPARE(service.acceptedObservation()->position.coordinate().latitude(), 49);
 }
 
 void PositionManagerTest::_producerLoss_data()
@@ -739,9 +791,11 @@ void PositionManagerTest::_producerLoss()
     service.setConfiguration({.sourceMode = mode});
     health->updateObservation(fix(scheduler));
     QVERIFY(service.gcsPosition().isValid());
-    // Losing the producer retires its role.
+    // Losing the producer retires its role. Only the map marker stays.
+    const QGeoCoordinate lastPosition = service.gcsPosition();
     health.reset();
     QCOMPARE(service.selectedSource(), Kind::None);
+    QCOMPARE(service.gcsMarkerPosition(), lastPosition);
     QVERIFY(!service.gcsPosition().isValid());
     QVERIFY(!service.acceptedObservation());
     auto next = service.registerReceiver(&replacement);
@@ -755,6 +809,10 @@ void PositionManagerTest::_producerLoss()
     QCOMPARE(service._sourceHealth(Kind::Receiver), &replacement);
     next.reset();
     QVERIFY(!service._sourceHealth(Kind::Receiver));
+    // The marker does not belong to another receiver.
+    QCOMPARE(service.gcsMarkerPosition().latitude(), 48);
+    service.setConfiguration({.sourceMode = mode, .receiver = Receiver::Position});
+    QVERIFY(!service.gcsMarkerPosition().isValid());
 }
 
 void PositionManagerTest::_accuracyNotifiesOnlyChanges()
@@ -841,6 +899,171 @@ void PositionManagerTest::_compassHeading()
     QCOMPARE(service.gcsHeading(), 90);
 }
 
+void PositionManagerTest::_lastKnownPosition_data()
+{
+    QTest::addColumn<std::chrono::minutes>("age");
+    QTest::addColumn<bool>("shown");
+    QTest::newRow("recent") << 30min << true;
+    QTest::newRow("old") << 90min << false;
+}
+
+void PositionManagerTest::_lastKnownPosition()
+{
+    QFETCH(std::chrono::minutes, age);
+    QFETCH(bool, shown);
+    ManualScheduler scheduler;
+    PositionSource device;
+    device.lastKnown = QGeoPositionInfo(QGeoCoordinate(46, 7, 400), QDateTime::currentDateTimeUtc().addDuration(-age));
+    PositionManager service(nullptr, &scheduler);
+    service.setInternalPositionSource(&device, Status::WaitingForFix);
+    // It only places the map marker.
+    QCOMPARE(service.gcsMarkerPosition(), shown ? QGeoCoordinate(46, 7) : QGeoCoordinate());
+    QVERIFY(!service.gcsPosition().isValid());
+    QVERIFY(!service.acceptedObservation());
+    QCOMPARE(service.sourceStatus(), Status::WaitingForFix);
+    // GeoClue resends it once started.
+    device.publish(device.lastKnown);
+    QCOMPARE(service.gcsMarkerPosition(), shown ? QGeoCoordinate(46, 7) : QGeoCoordinate());
+    QCOMPARE(service.sourceStatus(), Status::WaitingForFix);
+    // It expires at the same age while no fix arrives; a position published since then does not.
+    QVERIFY(scheduler.advanceBy(31min));
+    QVERIFY(!service.gcsMarkerPosition().isValid());
+    device.publish(fix(scheduler).position);
+    QCOMPARE(service.gcsMarkerPosition(), service.gcsPosition());
+    QVERIFY(scheduler.advanceBy(61min));
+    QVERIFY(!service.gcsPosition().isValid());
+    QVERIFY(service.gcsMarkerPosition().isValid());
+    device.fail(QGeoPositionInfoSource::ClosedError);
+    QVERIFY(!service.gcsMarkerPosition().isValid());
+}
+
+void PositionManagerTest::_permissionGrantedLater()
+{
+    ManualScheduler scheduler;
+    PositionManager manager(nullptr, &scheduler);
+    manager.setConfiguration({.sourceMode = Mode::InternalOnly});
+    PositionSource* platformSource = nullptr;
+    manager.setPlatformSourceFactory([&](QObject* parent) {
+        platformSource = new PositionSource;
+        platformSource->setParent(parent);
+        return platformSource;
+    });
+    auto precise = Qt::PermissionStatus::Denied;
+    auto approximate = Qt::PermissionStatus::Denied;
+    manager._permissionStatus = [&](QLocationPermission::Accuracy accuracy) { return accuracy == QLocationPermission::Precise ? precise : approximate; };
+    manager.init();
+    QCOMPARE(manager.sourceStatus(), Status::PermissionDenied);
+
+    const auto activate = [] { emit qGuiApp->applicationStateChanged(Qt::ApplicationActive); };
+    approximate = Qt::PermissionStatus::Granted;
+    activate();
+    QCOMPARE(manager.sourceStatus(), Status::PreciseLocationDenied);
+    QVERIFY(!platformSource);
+
+    precise = Qt::PermissionStatus::Granted;
+    activate();
+    QCOMPARE(manager.sourceStatus(), Status::WaitingForFix);
+    QVERIFY(platformSource && platformSource->active);
+    activate();
+    QCOMPARE(platformSource->starts, 1);
+
+    // Core Location reports a denial through the source, and Windows reports location switched off as an unknown
+    // error. The source then has to be started again.
+    const PositionSource* const source = platformSource;
+    for (const auto& [error, status] :
+         {std::pair(QGeoPositionInfoSource::AccessError, Status::PermissionDenied), std::pair(QGeoPositionInfoSource::UnknownSourceError, Status::BackendUnavailable)}) {
+        const int starts = platformSource->starts;
+        platformSource->fail(error);
+        QCOMPARE(manager.sourceStatus(), status);
+        activate();
+        QCOMPARE(manager.sourceStatus(), Status::WaitingForFix);
+        QCOMPARE(platformSource, source);
+        QCOMPARE(platformSource->starts, starts + 1);
+    }
+}
+
+void PositionManagerTest::_satellites_data()
+{
+    QTest::addColumn<std::optional<int>>("inView");
+    QTest::addColumn<std::optional<int>>("used");
+    QTest::addColumn<QList<int>>("signalStrengths");
+    QTest::addColumn<QString>("text");
+    using Count = std::optional<int>;
+    QTest::newRow("unknown") << Count() << Count() << QList<int>{} << QString();
+    QTest::newRow("none") << Count(0) << Count(0) << QList<int>{} << QStringLiteral("None in view");
+    QTest::newRow("weak") << Count(5) << Count(0) << QList<int>{40, 30, 25, 24, 0} << QStringLiteral("0 used, 5 in view; weak signal");
+    QTest::newRow("acquiring") << Count(4) << Count(0) << QList<int>{40, 30, 25, 25} << QStringLiteral("0 used, 4 in view");
+    QTest::newRow("weak-but-used") << Count(5) << Count(4) << QList<int>{20, 20, 20, 20, 20} << QStringLiteral("4 used, 5 in view");
+    QTest::newRow("signals-unavailable") << Count(5) << Count(0) << QList<int>{0, 0, 0, 0, 0} << QStringLiteral("0 used, 5 in view");
+    QTest::newRow("use-unknown") << Count(5) << Count() << QList<int>{} << QStringLiteral("5 in view");
+    QTest::newRow("view-unknown") << Count() << Count(7) << QList<int>{} << QStringLiteral("7 used");
+}
+
+void PositionManagerTest::_satellites()
+{
+    QFETCH(std::optional<int>, inView);
+    QFETCH(std::optional<int>, used);
+    QFETCH(QList<int>, signalStrengths);
+    GPSSatelliteReport report{.inView = inView, .used = used};
+    for (const int strength : signalStrengths) {
+        report.satellites.append(GPSSatellite{.signalDbHz = static_cast<uint8_t>(strength)});
+    }
+    QTEST(GPSSatelliteSummary::fromReport(report).text(), "text");
+}
+
+void PositionManagerTest::_satellitesFollowDevice()
+{
+    ManualScheduler scheduler;
+    PositionSource device;
+    SatelliteSource satellites;
+    GPSSourceHealth receiver(nullptr, &scheduler);
+    PositionManager service(nullptr, &scheduler);
+    QSignalSpy changes(&service, &PositionManager::satellitesTextChanged);
+    service._deviceSatellites->setSource(&satellites);
+    QVERIFY(!satellites.active);
+    service.setInternalPositionSource(&device, Status::WaitingForFix);
+    QVERIFY(satellites.active);
+    QVERIFY(service.satellitesText().isEmpty());
+    satellites.publish({30, 30}, 0);
+    const QString text = QStringLiteral("0 used, 2 in view; weak signal");
+    QCOMPARE(service.satellitesText(), text);
+    changes.clear();
+    satellites.publish({30, 30}, 0);
+    QCOMPARE(changes.size(), 0);
+
+    // Location was switched off.
+    satellites.fail(QGeoSatelliteInfoSource::ClosedError);
+    QVERIFY(service.satellitesText().isEmpty());
+    QCOMPARE(changes.size(), 1);
+    satellites.publish({30, 30}, 0);
+    QCOMPARE(service.satellitesText(), text);
+
+    // Unlike a receiver, the device reports zero for a satellite it does not receive.
+    satellites.publish({0, 0}, 0);
+    QCOMPARE(service.satellitesText(), text);
+
+    // A selected receiver shows its own.
+    changes.clear();
+    auto registration = service.registerReceiver(&receiver);
+    receiver.updateObservation(fix(scheduler));
+    QCOMPARE(service.selectedSource(), Kind::Receiver);
+    QVERIFY(service.satellitesText().isEmpty());
+    QCOMPARE(changes.size(), 1);
+    QVERIFY(satellites.active);
+    satellites.publish({30}, 0);
+    QCOMPARE(changes.size(), 1);
+    receiver.updateSatellites({.inView = 14, .used = 9});
+    QCOMPARE(service.satellitesText(), QStringLiteral("9 used, 14 in view"));
+    QCOMPARE(changes.size(), 2);
+
+    service.setConfiguration({.sourceMode = Mode::ReceiverOnly});
+    QVERIFY(!satellites.active);
+    satellites.publish({30, 30}, 0);
+    service.setConfiguration({.sourceMode = Mode::InternalOnly});
+    QVERIFY(satellites.active);
+    QVERIFY(service.satellitesText().isEmpty());
+}
+
 void PositionManagerTest::_qmlPositionProperties()
 {
     GPSTest::QmlEngine engine;
@@ -880,6 +1103,7 @@ void PositionManagerTest::_permissionGatesPlatformSourceFactory()
         return platformSource;
     });
     // Exercise the permission callback without asking the host for location access.
+    manager._permissionStatus = [](QLocationPermission::Accuracy) { return Qt::PermissionStatus::Denied; };
     manager._handlePermissionStatus(Qt::PermissionStatus::Denied);
     QCOMPARE(manager.sourceStatus(), Status::PermissionDenied);
     QVERIFY(factoryParents.isEmpty());
@@ -919,6 +1143,7 @@ void PositionManagerTest::_shutdownReleasesSources()
     QVERIFY(!source.active);
     QCOMPARE(manager.selectedSource(), Kind::None);
     QVERIFY(!manager.gcsPosition().isValid());
+    QVERIFY(!manager.gcsMarkerPosition().isValid());
     manager.setConfiguration({.sourceMode = Mode::ReceiverOnly});
     QCOMPARE(manager.configuration().sourceMode, Mode::Automatic);
     manager.init();

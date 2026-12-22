@@ -37,6 +37,12 @@ private slots:
     void _accuracyNotifiesOnlyChanges();
     void _destructionStopsDevice();
     void _compassHeading();
+    void _lastKnownPosition_data();
+    void _lastKnownPosition();
+    void _permissionGrantedLater();
+    void _satellites_data();
+    void _satellites();
+    void _satellitesFollowDevice();
     void _qmlPositionProperties();
     void _permissionGatesPlatformSourceFactory();
     void _shutdownReleasesSources();

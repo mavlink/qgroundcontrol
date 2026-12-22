@@ -40,6 +40,13 @@ QGCGroupBox {
         labelText: root._positionManager.sourceStatusText
     }
 
+    GPSWrappingRow {
+        objectName: "gcsPositionSatellites"
+        visible:   labelText !== ""
+        label:     qsTr("Satellites")
+        labelText: root._positionManager.satellitesText
+    }
+
     LabelledLabel {
         visible:   root.showCoordinates && root.gcsPosition.isValid
         label:     qsTr("Latitude")

@@ -21,6 +21,22 @@
 
 QGC_LOGGING_CATEGORY(GPSReceiverSessionLog, "GPS.Receiver.GPSReceiverSession")
 
+namespace {
+
+/// The separation the receiver reports near @a base. Without a fix a receiver can report heights for another place.
+std::optional<double> geoidSeparationAt(const GPSEllipsoidPosition& base, const GPSNavigationValues& navigation)
+{
+    constexpr double MAXIMUM_DISTANCE_METERS = 1000;
+    const QGeoCoordinate reported(navigation.latitudeDegrees, navigation.longitudeDegrees);
+    const double separation = navigation.altitudeEllipsoidMeters - navigation.altitudeMslMeters;
+    if (!reported.isValid() || !std::isfinite(separation) || QGCGeo::geodesicDistance({base.latitudeDegrees, base.longitudeDegrees}, reported) > MAXIMUM_DISTANCE_METERS) {
+        return std::nullopt;
+    }
+    return separation;
+}
+
+}  // namespace
+
 void GPSBaseStationState::applySurvey(const GPSSurveyReport& report)
 {
     if (!mode) {
@@ -193,8 +209,11 @@ GPSObservation GPSReceiverSession::observation(const GPSPositionReport& report, 
         MonotonicClock::fresh(positionUs, receivedAtUs, GPSPositionReport::FRESHNESS_TIMEOUT) && QGeoCoordinate(nav.latitudeDegrees, nav.longitudeDegrees).isValid()) {
         _firstFixMs = std::max<qint64>(0, static_cast<qint64>(positionUs / 1000) - _readyMs);
     }
+    if (_base.position && !_base.geoidSeparationMeters) {
+        _base.geoidSeparationMeters = geoidSeparationAt(_base.position->first, nav);
+    }
     auto observation = _base.position
-        ? GPSObservation::fromSurveyedPosition(_base.position->first, _base.position->second, receivedAtUs)
+        ? GPSObservation::fromSurveyedPosition(_base.position->first, _base.position->second, receivedAtUs, _base.geoidSeparationMeters)
         : GPSObservation::fromNavigation(report.navigation, positionUs);
     observation.sessionId = _sessionId;
     return observation;

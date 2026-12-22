@@ -13,6 +13,7 @@ private slots:
     void _connectionPolling();
     void _positionReceiverGivesGcsPosition_data();
     void _positionReceiverGivesGcsPosition();
+    void _gcsSatellitesFollowReceiver();
     void _positionReceiverIgnoresCorrections();
     void _positionReceiverReconnects_data();
     void _positionReceiverReconnects();

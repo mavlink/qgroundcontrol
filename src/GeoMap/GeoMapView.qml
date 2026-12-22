@@ -45,8 +45,8 @@ GeoMap {
 
     readonly property bool isSatelliteMap: mapType.indexOf("Satellite") > -1 || mapType.indexOf("Hybrid") > -1
 
-    /// GCS position for the map controls (CenterMapDropButton)
-    readonly property var gcsPosition: QGroundControl.positionManager.gcsPosition
+    /// GCS position for the map controls (CenterMapDropButton), the last known one while there is no current one
+    readonly property var gcsPosition: QGroundControl.positionManager.gcsMarkerPosition
 
     // Breaks the center/zoomLevel <-> camera cycle: camera moves echo into them and must not be written back
     property bool _echoingCamera: false
