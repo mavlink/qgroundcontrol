@@ -647,9 +647,10 @@ void GPSManagerTest::_vehicleGpsTracking()
     NTRIPVehicleGgaSource source(&scheduler);
     Vehicle first(MAV_AUTOPILOT_PX4, MAV_TYPE_QUADROTOR);
     Vehicle second(MAV_AUTOPILOT_PX4, MAV_TYPE_QUADROTOR);
-    const auto report = [](Vehicle& vehicle, uint8_t fixType) {
+    const auto report = [](Vehicle& vehicle, uint8_t fixType, uint8_t satellites = 17) {
         vehicle.gpsFactGroup()->handleMessage(
-            &vehicle, GPSTest::gpsRawMessage({.latitudeE7 = 470000000, .longitudeE7 = 80000000, .altitudeMm = 123456, .fixType = fixType, .eph = 120}));
+            &vehicle,
+            GPSTest::gpsRawMessage({.latitudeE7 = 470000000, .longitudeE7 = 80000000, .altitudeMm = 123456, .fixType = fixType, .eph = 120, .satellitesVisible = satellites}));
     };
     const auto observation = [&source]() { return source.gpsObservation(); };
 
@@ -663,6 +664,11 @@ void GPSManagerTest::_vehicleGpsTracking()
     QCOMPARE(accepted->altitudeDatum, GPSAltitudeDatum::MeanSeaLevel);
     QCOMPARE(accepted->fixQuality, GPSObservation::FixQuality::RTKFixed);
     QCOMPARE(accepted->horizontalDop, 1.2);
+    QCOMPARE(accepted->satellitesUsed, 17);
+    report(first, GPS_FIX_TYPE_RTK_FIXED, UINT8_MAX);
+    accepted = observation();
+    QVERIFY(accepted);
+    QVERIFY(!accepted->satellitesUsed);
 
     // Reports go stale without an update, and a report without a fix is not used.
     QVERIFY(scheduler.advanceBy(GPSSourceHealth::FRESHNESS_TIMEOUT - std::chrono::milliseconds(1)));

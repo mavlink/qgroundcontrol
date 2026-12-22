@@ -42,6 +42,8 @@ private:
         QGeoPositionInfo position;
         int fixType = 0;
         double horizontalDop = qQNaN();
+        /// Zero when unknown.
+        int satellites = 0;
         quint64 receivedAtUs = 0;
     };
 

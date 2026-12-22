@@ -250,11 +250,36 @@ void NTRIPManagerTest::_optingOutForgetsCertificatePin()
     QCOMPARE(manager.configuration().connection.pinnedCertificate.isEmpty(), !allowSelfSigned);
 }
 
+void NTRIPManagerTest::_reconnectGivesUpAfterAttemptCeiling_data()
+{
+    QTest::addColumn<bool>("delivered");
+    QTest::addColumn<bool>("restarted");
+    QTest::newRow("never-delivered") << false << false;
+    QTest::newRow("delivered") << true << false;
+    QTest::newRow("delivered-before-restart") << true << true;
+}
+
 void NTRIPManagerTest::_reconnectGivesUpAfterAttemptCeiling()
 {
+    QFETCH(bool, delivered);
+    QFETCH(bool, restarted);
     ScriptedNTRIP ntrip;
-    auto* transport = ntrip.nextTransport();
+    // Trying the other caster must not forget that the connection worked.
+    auto configuration = mockCasterConfiguration();
+    configuration.failover = delivered && !restarted;
+    configuration.savedCasters = {savedCaster(QStringLiteral("Backup"))};
+    ntrip.manager.setConfiguration(configuration);
+    auto* transport = ntrip.nextTransport(delivered);
     ntrip.manager.init();
+    if (delivered) {
+        transport->simulateRtcmData(GPSTest::rtcmMessage(1005), ntrip.scheduler.nowMs());
+        deliverQueuedCalls();
+    }
+    if (restarted) {
+        ntrip.manager._stop();
+        transport = ntrip.nextTransport();
+        ntrip.manager._start();
+    }
 
     constexpr int ATTEMPTS = 100;
     for (int attempt = 1; attempt <= ATTEMPTS; ++attempt) {
@@ -265,6 +290,10 @@ void NTRIPManagerTest::_reconnectGivesUpAfterAttemptCeiling()
         QCOMPARE(transport->startCount, 1);
     }
     _fail(transport, QStringLiteral("last refusal"));
+    if (delivered && !restarted) {
+        QCOMPARE(ntrip.manager.connectionStatus(), NTRIPManager::ConnectionStatus::Reconnecting);
+        return;
+    }
     QCOMPARE(ntrip.manager.connectionStatus(), NTRIPManager::ConnectionStatus::Error);
     QCOMPARE(ntrip.manager.statusMessage(), QStringLiteral("Gave up after %1 reconnect attempts: last refusal").arg(ATTEMPTS));
 }

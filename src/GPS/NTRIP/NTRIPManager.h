@@ -237,7 +237,8 @@ private:
     /// Ends the correction source, retires the transport, and stops GGA and statistics.
     void _stopStreaming();
 
-    // The single-shot reconnect timer fires ReconnectDue; a failure after the attempt ceiling fires ReconnectGaveUp.
+    // The single-shot reconnect timer fires ReconnectDue; a failure after the attempt ceiling fires ReconnectGaveUp,
+    // unless this connection has delivered corrections: a long outage must not end it.
     static constexpr int MAX_RECONNECT_ATTEMPTS = 100;
 
     void _scheduleReconnect(std::chrono::milliseconds retryAfter = {});
@@ -259,7 +260,7 @@ private:
     bool _shouldWaitForNetwork() const;
     bool _casterIsLoopback() const;
 
-    bool _reconnectExhausted() const { return _reconnectBackoff.attempts() >= MAX_RECONNECT_ATTEMPTS; }
+    bool _reconnectExhausted() const { return !_correctionsDelivered && _reconnectBackoff.attempts() >= MAX_RECONNECT_ATTEMPTS; }
 
     void _onTransportConnected();
     void _onTransportError(const NTRIPFailure& failure);
@@ -308,7 +309,8 @@ private:
     NTRIPCasterSelector _casters;
     QStringList _failoverIssues;
     ReconnectWait _reconnectWait = ReconnectWait::None;
-    bool _streamServed = false;
+    bool _streamServed = false;          ///< By the caster in use.
+    bool _correctionsDelivered = false;  ///< By any caster since the connection was started or reconfigured.
     bool _vehicleConnected = false;
     bool _reconfigureStream = false;
     bool _initialized = false;

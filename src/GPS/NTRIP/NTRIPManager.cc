@@ -282,6 +282,7 @@ void NTRIPManager::_start()
     _useEnteredCaster();
     _cancelReconnect();
     _reconnectBackoff.reset();
+    _correctionsDelivered = false;
     _dispatch(_shouldWaitForVehicle() ? Event::NoVehicle : Event::StartRequested);
     _publish();
 }
@@ -756,6 +757,7 @@ void NTRIPManager::_onCorrectionFrame(const RTCMDecodedFrame& frame)
     // Only corrections show the caster serves this stream; one that accepts and then drops must keep backing off.
     _casters.recordSuccess();
     _streamServed = true;
+    _correctionsDelivered = true;
     _reconnectBackoff.reset();
     // The filter only controls routing. Every valid frame is evidence of a healthy caster stream.
     if (_correctionSource && _messageIds && (_messageIds->isEmpty() || _messageIds->contains(frame.messageId))) {
@@ -818,6 +820,7 @@ void NTRIPManager::_applyConfiguration()
     } else if (isActive && reconfigure && (_casters.savedCaster() || _configuration.connection != _runningConnection)) {
         _useEnteredCaster();
         _reconnectBackoff.reset();
+        _correctionsDelivered = false;
         qCDebug(NTRIPManagerLog) << "NTRIP transport-affecting setting changed, reconnecting";
         _dispatch(Event::HotReconfigure);
     }

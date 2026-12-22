@@ -19,6 +19,7 @@ private slots:
     void _plaintextCredentialWarningIsVisibleState();
     void _optingOutForgetsCertificatePin_data();
     void _optingOutForgetsCertificatePin();
+    void _reconnectGivesUpAfterAttemptCeiling_data();
     void _reconnectGivesUpAfterAttemptCeiling();
     void _reconnectCancelStopsTimer();
     void _reconnectBackoffResetsOnCorrections();

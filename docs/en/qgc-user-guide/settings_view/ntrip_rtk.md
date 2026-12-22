@@ -105,6 +105,7 @@ You can still select a stream if the listing is out of date.
 
 QGC stops retrying if the caster redirects the request or cannot find the requested stream.
 If the stream previously delivered corrections, QGC retries it in case it is temporarily offline.
+QGC also stops after 100 failed retries in a row, unless it has received corrections since you started the connection.
 
 ## Saved casters
 
