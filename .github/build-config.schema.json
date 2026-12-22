@@ -644,7 +644,7 @@
         },
         "mold": {
           "type": "object",
-          "description": "mold release that ccache_helper.py installs on Linux; mold publishes no digests, so they are computed from its release tarballs",
+          "description": "mold release that ccache_helper.py installs on Linux",
           "required": [
             "repository",
             "version",

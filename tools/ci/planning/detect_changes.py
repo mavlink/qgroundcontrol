@@ -35,8 +35,8 @@ PLATFORMS = (
 _NOT_BUILD_INPUTS: list[str] = [
     r"\.md$",
     # Developer, lint, documentation and maintenance entry points.
-    r"^tools/(analyze|build_profile|check_deps|ci_script_index|clean|configure|pre_commit"
-    r"|terrain_tiles|update_px4_metadata|validate_cmake_presets|validate_configs)\.py$",
+    r"^tools/(analyze|build_profile|check_deps|ci_script_index|ci_timing|clean|configure|pre_commit"
+    r"|terrain_tiles|update_px4_metadata|update_tool|validate_cmake_presets|validate_configs)\.py$",
     r"^tools/(analyzers|coding-style|simulation|terrain)/",
     # CMake's memcheck setup reads the Valgrind suppressions.
     r"^tools/debuggers/(?!valgrind\.supp$)",

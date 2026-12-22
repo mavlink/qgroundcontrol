@@ -48,6 +48,7 @@ PRE_SETUP_PYTHON_SCRIPTS: tuple[str, ...] = (
     "tools/ci/security/install_anchore_tool.py",
     "tools/setup/read_config.py",
     "tools/update_px4_metadata.py",
+    "tools/update_tool.py",
     # Run before a later or conditional setup-python.
     "tools/ci/publish/release_branch_check.py",  # release.yml checks the tag before installing
     "tools/ci/packaging/check_notarization.py",  # macos.yml checks the account before its setup

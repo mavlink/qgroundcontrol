@@ -220,7 +220,7 @@
       "minimumReleaseAge": "30 days"
     },
     {
-      "description": "A tools pin bump also needs the release's SHA-256 digests in build-config.json (mold and ClangBuildAnalyzer publish none), so each opens its own PR only after approval on the Dependency Dashboard",
+      "description": "A tools pin bump also needs the release's SHA-256 digests in build-config.json, which `just update-tool` adds, so each opens its own PR only after approval on the Dependency Dashboard",
       "matchManagers": [
         "custom.regex"
       ],
@@ -238,7 +238,7 @@
       "dependencyDashboardApproval": true
     },
     {
-      "description": "The Android OpenSSL, AppImage tool and iOS CA bundle pins also carry SHA-256 digests in build-config.json, which a bump must update by hand, so each opens its own PR only after approval on the Dependency Dashboard",
+      "description": "The Android OpenSSL, AppImage tool and iOS CA bundle pins also carry SHA-256 digests in build-config.json, which `just update-tool` adds, so each opens its own PR only after approval on the Dependency Dashboard",
       "matchManagers": [
         "custom.regex"
       ],

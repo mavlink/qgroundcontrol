@@ -40,6 +40,7 @@ tools/
 ├── terrain_tiles.py         # Terrarium elevation tiles from Copernicus GLO-30 (GeoMap)
 ├── update_gstreamer.py      # Pin a GStreamer SDK release (versions and package checksums) in build-config.json
 ├── update_px4_metadata.py   # Refresh the bundled PX4 airframe and parameter metadata
+├── update_tool.py           # Set or check the tool versions and digests pinned in build-config.json
 ├── validate_cmake_presets.py # CMake presets against the locked cmake package's schema (hook)
 ├── validate_configs.py      # Cross-field checks for build-config.json and link exceptions
 ├── pyproject.toml, uv.lock  # Locked Python tooling groups
@@ -126,6 +127,7 @@ cores), and `QT_DIR` override the build recipes.
 | `just check-deps`               | Check dependency and tool versions ([check_deps.py](#check_depspy))      |
 | `just check-gstreamer`          | Find the latest GStreamer patch common to all SDK platforms              |
 | `just update-gstreamer VERSION` | Pin a GStreamer SDK release ([update_gstreamer.py](#update_gstreamerpy)) |
+| `just update-tool NAME`         | Pin a tool release and its digests ([update_tool.py](#update_toolpy))    |
 | `just translations [--check]`   | Update [translation sources](translations/README.md)                     |
 | `just distclean`                | Clean build, caches, generated files, and `node_modules/`                |
 | `just validate-configs`         | Check [build settings](#centralized-configuration) and link exceptions   |
@@ -266,6 +268,13 @@ python tools/check_deps.py --gstreamer   # Latest patch common to all SDK platfo
 `.github/build-config.json`, and writes nothing unless upstream has every package. Review the diff like any
 pin: configure holds SDK downloads to these checksums, and `mirror-gstreamer.yml` copies the packages to S3
 once the change reaches `master`.
+
+### update_tool.py
+
+`just update-tool grype 0.124.0` sets a pin's version and the SHA-256 digests published for it in
+`.github/build-config.json`. Without a version it writes the digests of the pinned one: run that on a Renovate
+pull request, which changes only the version. `python tools/update_tool.py --check` compares every pin, as the
+Dependency Review workflow does when one changes.
 
 ### API documentation (Doxygen)
 

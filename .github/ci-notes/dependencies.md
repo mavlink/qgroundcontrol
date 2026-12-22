@@ -97,11 +97,13 @@ and what it would not cover.
   Android template pins these per Qt release, and newer ones can break it. Update them with Qt,
   following `<Qt>/<android kit>/src/android/templates/build.gradle` and `src/3rdparty/gradle`.
 - **Pins with SHA-256 digests** (`build-config.json` `tools`, Android OpenSSL (held to the 3.5 LTS
-  series), linuxdeploy, appimagetool, iOS CA bundle): add the new digests to the PR by hand.
+  series), linuxdeploy, appimagetool, iOS CA bundle): Renovate changes only the version, so run
+  `just update-tool <name>` on the PR's branch and push the digests. Dependency Review's
+  `Verify Pinned Checksums` job fails until they match the published ones; most of these tools are
+  not downloaded on PRs, so nothing else would.
 - **iOS CA bundle** (`gstreamer.ca_bundle_url`, the trust root for `rtsps://` on iOS): Renovate reads
-  dates from <https://curl.se/docs/caextract.html> and changes the URL. Set
-  `gstreamer.ca_bundle_sha256` to the hash in `<new URL>.sha256` and check it with
-  `curl -fsSL <new URL> | sha256sum`. Android takes its bundle from the GStreamer SDK.
+  dates from <https://curl.se/docs/caextract.html> and changes the URL; `just update-tool ca_bundle`
+  sets the digest. Android takes its bundle from the GStreamer SDK.
 
 ### Not updated by Renovate
 

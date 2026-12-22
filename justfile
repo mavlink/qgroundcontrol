@@ -171,6 +171,10 @@ check-gstreamer:
 update-gstreamer VERSION:
     {{ python }} ./tools/update_gstreamer.py {{ VERSION }}
 
+# Pin a tool release in build-config.json: its SHA-256 digests, and its version when given
+update-tool NAME VERSION="":
+    {{ python }} ./tools/update_tool.py {{ NAME }} {{ VERSION }}
+
 # Update translation sources (pass --check to only report tr() calls lupdate rejects)
 translations *ARGS:
     {{ python }} ./tools/translations/qgc_lupdate.py {{ ARGS }}

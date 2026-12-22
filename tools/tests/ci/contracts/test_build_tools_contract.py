@@ -111,8 +111,8 @@ def test_schema_requires_the_pins_and_renovate_tracks_them() -> None:
     }
     assert disabled == rolling
 
-    # build-config.json also pins these releases' SHA-256 digests, which a bump must update by
-    # hand, so none may join the weekly group PR or open a PR before it is approved.
+    # build-config.json also pins these releases' SHA-256 digests, which Renovate cannot
+    # update, so none may join the weekly group PR or open a PR before it is approved.
     rules = RENOVATE["packageRules"]
     weekly = next(i for i, rule in enumerate(rules) if rule.get("groupName") == "all dependencies")
     held = {

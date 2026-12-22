@@ -35,7 +35,7 @@ reports its unexpanded name) or path-filtered workflows (they report nothing whe
 | Docker | Unless only `docs/` changed; legs follow change detection | `just docker` |
 | pre-commit-required (its `required-wip` and `optional` jobs are advisory) | Always, and on merge groups | `uv run --frozen --project tools --group dev python tools/pre_commit.py --changed --category required` (or `required-wip` / `optional`) |
 | CodeQL | Always, and on merge groups | — |
-| Dependency Review | Always | — |
+| Dependency Review | Always | Tool pins: `python tools/update_tool.py --check` |
 | PR Checks | When opened, reopened, edited, or pushed to: title check (fails its `Validate PR Title` job), size and path labels (advisory) | Title: [Conventional Commits](../AGENTS.md#commit--review-conventions), subject of at most 80 characters |
 | CI Scripts | `.github/`, `tools/`, `deploy/`, CMake files, tool configuration | `just test-python` |
 | Code Analysis | Compiled `src/` files, `cmake/`, analysis tooling | `just analyze` |
@@ -73,7 +73,7 @@ manual = `workflow_dispatch`, all = those five; "(paths)" = path filter. Package
 | `analysis.yml` | PR and `master` push (paths), manual | clang-tidy and Clazy; manual IWYU, qmllint, ThreadSanitizer | — |
 | `codeql.yml` | PR, MG, push, manual | CodeQL for Actions, Java/Kotlin, Python | Code scanning |
 | `clusterfuzzlite.yml` | PR (paths) | MAVLink parser fuzzing | — |
-| `dependency-review.yml` | PR | Fail on new dependencies with high or critical advisories | — |
+| `dependency-review.yml` | PR | Fail on new dependencies with high or critical advisories, and on changed tool pins whose digests are not the published ones | — |
 | `pr-checks.yml` | `pull_request_target` | PR title check; size and path labels | Labels |
 | `check-links.yml` | PR and `master` push (paths), manual | Markdown link check (lychee) | — |
 | `docs.yml` | PR and push (paths), manual | VitePress build of the guides | `mavlink/docs.qgroundcontrol.com` outside PRs |
@@ -211,14 +211,15 @@ Rules CI relies on, each with the test that fails when it breaks. Tests are in
 
 ### Bump a pinned tool
 
-1. Change the version in `.github/build-config.json` ([schema](build-config.schema.json)).
-2. Replace its SHA-256 digests by hand, one per listed OS and architecture; nothing computes them.
-3. Run `just validate-configs` and `just test-python`. The CMake pin cannot exceed the
+1. Run `just update-tool <name> <version>`, which sets the version and SHA-256 digests in
+   `.github/build-config.json` ([schema](build-config.schema.json)). Change a pin without digests
+   by hand.
+2. Run `just validate-configs` and `just test-python`. The CMake pin cannot exceed the
    `lukka/get-cmake` version ([dependencies.md](ci-notes/dependencies.md#cmake-ninja-and-qt-in-ci)).
-4. Renovate's PR for a pin with digests waits for approval on the Dependency Dashboard and changes
-   only the version: push the digests to it. Bump untracked pins by hand; a new pin needs a schema
+3. Renovate's PR for a pin with digests waits for approval on the Dependency Dashboard and changes
+   only the version: run `just update-tool <name>` on its branch and push the digests. Bump untracked pins by hand; a new pin needs a schema
    entry ([dependencies.md](ci-notes/dependencies.md#renovate)).
-5. For actions, change the commit SHA and version comment together
+4. For actions, change the commit SHA and version comment together
    ([how](ci-notes/dependencies.md#github-actions)).
 
 ### Cut a release
