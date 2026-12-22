@@ -49,20 +49,13 @@ void GimbalControllerBasicsTest::_testCapabilityFlags()
 {
     QVERIFY_NO_FAILURE(_disconnectMockLink());
 
-    QSignalSpy spyVehicle(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged);
     MockConfiguration* const config = new MockConfiguration(QStringLiteral("Gimbal caps MockLink"));
     config->setFirmwareType(MAV_AUTOPILOT_PX4);
     config->setVehicleType(MAV_TYPE_QUADROTOR);
     config->setEnableGimbal(true);
     config->setGimbalHasYawLock(false);
     config->setGimbalHasRetract(false);
-    _mockLink = MockLink::startMockLink(config);
-    QVERIFY(_mockLink);
-    (void) connect(_mockLink, &QObject::destroyed, this, [this]() { _mockLink = nullptr; });
-
-    QVERIFY_SIGNAL_WAIT(spyVehicle, TestTimeout::longMs());
-    _vehicle = MultiVehicleManager::instance()->activeVehicle();
-    QVERIFY(_vehicle);
+    QVERIFY_NO_FAILURE(_connectMockLink([config] { return MockLink::startMockLink(config); }, WaitFor::Vehicle));
     QVERIFY_TRUE_WAIT(activeGimbal() != nullptr, TestTimeout::longMs());
 
     QVERIFY(!activeGimbal()->supportsYawLock());

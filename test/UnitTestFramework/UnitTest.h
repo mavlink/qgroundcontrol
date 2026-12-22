@@ -1,20 +1,24 @@
 #pragma once
 
-#include <initializer_list>
+#include <functional>
 #include <memory>
+#include <utility>
 
 #include <QtCore/QHash>
 #include <QtCore/QObject>
+#include <QtCore/QPointer>
+#include <QtCore/QStringList>
 #include <QtCore/QStringView>
 #include <QtCore/QVariant>
 #include <QtTest/QTest>
 
 #include "UnitTestBase.h"
 
+class MockLink;
 class QRegularExpression;
 
 // ============================================================================
-// Test Labels - Categories for filtering and organizing tests
+// Test Selection
 // ============================================================================
 
 /// Selects every count-th test function of a test class, starting at the 1-based index, so one
@@ -188,6 +192,15 @@ protected:
     /// already set, as that sends nothing. Fails the test on a timeout: call it in QVERIFY_NO_FAILURE().
     void setVehicleParameter(Fact* fact, const QVariant& rawValue);
 
+    /// Connect a vehicle beside the one a test already has, which stays the active one, and wait until it is ready.
+    /// @a start calls one of the MockLink::start...() functions. The link is disconnected before the test's own link,
+    /// or else by cleanup(), so a test only does it as part of what it checks.
+    /// @return Null after failing the test
+    std::pair<Vehicle*, MockLink*> connectAdditionalVehicle(const std::function<MockLink*()>& start);
+
+    /// Disconnect what connectAdditionalVehicle() connected, and wait for the vehicles to go
+    void disconnectAdditionalVehicles();
+
     void startLogCapture() override;
     void stopLogCapture() override;
     QList<TestLogMessage> capturedLogMessages() const override;
@@ -205,6 +218,7 @@ private:
     static QString& _outputFile();
 
     QHash<const Fact*, QVariant> _settingsBeforeTest;
+    QList<QPointer<MockLink>> _additionalLinks;
     bool _unitTestRun = false;
     bool _initCalled = false;
     bool _cleanupCalled = false;

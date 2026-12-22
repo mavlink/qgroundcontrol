@@ -9,7 +9,7 @@
 /// auto-connect and lets tests call _connectMockLink() manually.
 /// Use this when tests need to:
 /// - Create MockLinks with specific failure modes
-/// - Create MockLinks directly via MockLink::startPX4MockLink()
+/// - Connect a vehicle that needs a MockConfiguration of its own
 /// - Control exactly when connection happens
 ///
 /// Example:

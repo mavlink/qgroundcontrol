@@ -32,19 +32,10 @@ void VehicleAirborneTest::_airborneOnlyForAircraft()
         QSKIP("ArduPilot support not registered in this build");
     }
 
-    QSignalSpy spyVehicle(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged);
-
     auto* const mockConfig = new MockConfiguration(QStringLiteral("VehicleAirborneTest MockLink"));
     mockConfig->setFirmwareType(static_cast<MAV_AUTOPILOT>(firmware));
     mockConfig->setVehicleType(static_cast<MAV_TYPE>(vehicleType));
-    _mockLink = MockLink::startMockLink(mockConfig);
-    QVERIFY(_mockLink);
-
-    QVERIFY(UnitTest::waitForSignal(spyVehicle, TestTimeout::longMs(), QStringLiteral("activeVehicleChanged")));
-    _vehicle = MultiVehicleManager::instance()->activeVehicle();
-    QVERIFY(_vehicle);
-    QVERIFY(waitForInitialConnect());
-
+    QVERIFY_NO_FAILURE(_connectMockLink([mockConfig] { return MockLink::startMockLink(mockConfig); }));
 
     QSignalSpy spyAirborne(_vehicle, &Vehicle::airborneChanged);
 

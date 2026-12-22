@@ -62,22 +62,18 @@ void ParameterManagerTest::_expectIndexLoadFailureWarning()
 // Starts a PX4 MockLink with the packed param file disabled so the PARAM_REQUEST_LIST stream path is exercised.
 Vehicle* ParameterManagerTest::_connectAndWaitForVehicle(MockConfiguration::FailureMode_t failureMode)
 {
-    if (_mockLink) {
-        qWarning() << "MockLink already connected";
-        return nullptr;
-    }
     // On a slow runner the PARAM_VALUE stream can delay a COMMAND_ACK past the ack timeout. A stray
     // UNSUPPORTED ack from the retried GIMBAL_MANAGER_INFORMATION probe (which MockLink rejects) can
     // then be credited to the post-connect AVAILABLE_MODES request, which is unrelated to these tests.
     ignoreLogMessage("Vehicle.StandardModes", QtWarningMsg, QRegularExpression("Failed to retrieve available modes"));
-    _mockLink = MockLink::startPX4MockLink(MockConfiguration::OptionNone, failureMode);
-    _mockLink->mockLinkFTP()->setParamPckEnabled(false);
-    MultiVehicleManager* vehicleMgr = MultiVehicleManager::instance();
-    QSignalSpy spyVehicle(vehicleMgr, &MultiVehicleManager::activeVehicleAvailableChanged);
-    if (!UnitTest::waitForSignal(spyVehicle, TestTimeout::mediumMs(), QStringLiteral("activeVehicleAvailableChanged"))) {
-        return nullptr;
-    }
-    return vehicleMgr->activeVehicle();
+    _connectMockLink(
+        [failureMode] {
+            MockLink* const link = MockLink::startPX4MockLink(MockConfiguration::OptionNone, failureMode);
+            link->mockLinkFTP()->setParamPckEnabled(false);
+            return link;
+        },
+        WaitFor::Vehicle);
+    return _vehicle;
 }
 
 int ParameterManagerTest::_readCountForComponent(const QList<QPair<int, int>>& readLog, int componentId)
@@ -167,21 +163,10 @@ void ParameterManagerTest::_requestListMissingParamSuccess()
 // Test no response to param_request_list
 void ParameterManagerTest::_requestListNoResponse()
 {
-    QVERIFY2(!_mockLink, "MockLink already connected");
     _timeNextVehicleByHand();
-    _mockLink = MockLink::startPX4MockLink(MockConfiguration::OptionNone, MockConfiguration::FailParamNoResponseToRequestList);
-    _mockLink->mockLinkFTP()->setParamPckEnabled(false);
-    MultiVehicleManager* vehicleMgr = MultiVehicleManager::instance();
-    QVERIFY(vehicleMgr);
-    // Wait for the Vehicle to get created
-    QSignalSpy spyVehicle(vehicleMgr, &MultiVehicleManager::activeVehicleAvailableChanged);
-    QVERIFY_SIGNAL_WAIT(spyVehicle, TestTimeout::mediumMs());
-    QCOMPARE(spyVehicle.count(), 1);
-    QList<QVariant> arguments = spyVehicle.takeFirst();
-    QCOMPARE(arguments.count(), 1);
-    QCOMPARE(arguments.at(0).toBool(), true);
-    Vehicle* vehicle = vehicleMgr->activeVehicle();
+    Vehicle* const vehicle = _connectAndWaitForVehicle(MockConfiguration::FailParamNoResponseToRequestList);
     QVERIFY(vehicle);
+    MultiVehicleManager* const vehicleMgr = MultiVehicleManager::instance();
     QSignalSpy spyParamsReady(vehicleMgr, &MultiVehicleManager::parameterReadyVehicleAvailableChanged);
     QSignalSpy spyProgress(vehicle->parameterManager(), &ParameterManager::loadProgressChanged);
     QSignalSpy spyRequestFailed(vehicle->parameterManager(), &ParameterManager::initialParametersRequestFailed);
@@ -243,25 +228,14 @@ void ParameterManagerTest::_unrequestedParamBeforeListResponseIsDisregarded()
 // and no PARAM_REQUEST_READ state machine timeouts.
 void ParameterManagerTest::_requestListMissingParamFail()
 {
-    QVERIFY2(!_mockLink, "MockLink already connected");
-    _mockLink = MockLink::startPX4MockLink(MockConfiguration::OptionNone, MockConfiguration::FailMissingParamOnAllRequests);
-    _mockLink->mockLinkFTP()->setParamPckEnabled(false);
-    MultiVehicleManager* vehicleMgr = MultiVehicleManager::instance();
-    QVERIFY(vehicleMgr);
-    // Wait for the Vehicle to get created
-    QSignalSpy spyVehicle(vehicleMgr, &MultiVehicleManager::activeVehicleAvailableChanged);
-    QVERIFY_SIGNAL_WAIT(spyVehicle, TestTimeout::mediumMs());
-    QCOMPARE(spyVehicle.count(), 1);
-    QList<QVariant> arguments = spyVehicle.takeFirst();
-    QCOMPARE(arguments.count(), 1);
-    QCOMPARE(arguments.at(0).toBool(), true);
-    Vehicle* vehicle = vehicleMgr->activeVehicle();
+    Vehicle* const vehicle = _connectAndWaitForVehicle(MockConfiguration::FailMissingParamOnAllRequests);
     QVERIFY(vehicle);
+    MultiVehicleManager* const vehicleMgr = MultiVehicleManager::instance();
     QSignalSpy spyParamsReady(vehicleMgr, &MultiVehicleManager::parameterReadyVehicleAvailableChanged);
     QSignalSpy spyProgress(vehicle->parameterManager(), &ParameterManager::loadProgressChanged);
     // We will get progress bar updates, since it will fail after getting partially through the request
     QVERIFY_SIGNAL_WAIT(spyProgress, TestTimeout::mediumMs());
-    arguments = spyProgress.takeFirst();
+    QList<QVariant> arguments = spyProgress.takeFirst();
     QCOMPARE(arguments.count(), 1);
     QVERIFY(arguments.at(0).toFloat() > 0.0f);
     expectAppMessage(QRegularExpression("was unable to retrieve the full set of parameters from vehicle"));
@@ -278,15 +252,9 @@ void ParameterManagerTest::_requestListMissingParamFail()
 // its params. Only default component failures may block the UI, so missingParameters must stay false.
 void ParameterManagerTest::_requestListMissingParamNonDefaultComponentFail()
 {
-    QVERIFY2(!_mockLink, "MockLink already connected");
-    _mockLink = MockLink::startPX4MockLink(MockConfiguration::OptionNone, MockConfiguration::FailMissingParamOnAllRequestsNonDefaultComponent);
-    _mockLink->mockLinkFTP()->setParamPckEnabled(false);
-    MultiVehicleManager* vehicleMgr = MultiVehicleManager::instance();
-    QVERIFY(vehicleMgr);
-    QSignalSpy spyVehicle(vehicleMgr, &MultiVehicleManager::activeVehicleAvailableChanged);
-    QVERIFY_SIGNAL_WAIT(spyVehicle, TestTimeout::mediumMs());
-    Vehicle* vehicle = vehicleMgr->activeVehicle();
+    Vehicle* const vehicle = _connectAndWaitForVehicle(MockConfiguration::FailMissingParamOnAllRequestsNonDefaultComponent);
     QVERIFY(vehicle);
+    MultiVehicleManager* const vehicleMgr = MultiVehicleManager::instance();
     QSignalSpy spyParamsReady(vehicleMgr, &MultiVehicleManager::parameterReadyVehicleAvailableChanged);
     expectAppMessage(QRegularExpression("was unable to retrieve the full set of parameters from component"));
     _expectIndexLoadFailureWarning();
@@ -357,18 +325,10 @@ void ParameterManagerTest::_requestListNonDefaultComponentDoesNotGateReady()
 // the stream path.
 void ParameterManagerTest::_refreshAllViaFtpKeepsProgressDownForBackgroundComponent()
 {
-    QVERIFY2(!_mockLink, "MockLink already connected");
-    MultiVehicleManager* vehicleMgr = MultiVehicleManager::instance();
-    QSignalSpy spyVehicle(vehicleMgr, &MultiVehicleManager::activeVehicleAvailableChanged);
-    // Spy before connecting: the FTP load can complete before the vehicle becomes active
-    QSignalSpy spyParamsReady(vehicleMgr, &MultiVehicleManager::parameterReadyVehicleAvailableChanged);
-    _mockLink = MockLink::startPX4MockLink(MockConfiguration::OptionNone, MockConfiguration::FailNonDefaultComponentLossy);
-    QVERIFY_SIGNAL_COUNT_WAIT(spyVehicle, 1, TestTimeout::mediumMs());
-    Vehicle* vehicle = vehicleMgr->activeVehicle();
-    QVERIFY(vehicle);
-    QVERIFY_SIGNAL_COUNT_WAIT(spyParamsReady, 1, TestTimeout::longMs());
-    ParameterManager* const paramManager = vehicle->parameterManager();
-    QVERIFY(paramManager);
+    QVERIFY_NO_FAILURE(
+        _connectMockLink([] { return MockLink::startPX4MockLink(MockConfiguration::OptionNone, MockConfiguration::FailNonDefaultComponentLossy); }, WaitFor::Vehicle));
+    QVERIFY(waitForParametersReady());
+    ParameterManager* const paramManager = _vehicle->parameterManager();
 
     // Initial load went via FTP, which only covers the autopilot. Kick 125 into a slow lossy stream load.
     paramManager->refreshAllParameters(125);
@@ -423,15 +383,9 @@ void ParameterManagerTest::_refreshAllViaStreamClearsProgressAfterGiveUp()
 // index 1 must be requested in the first re-read cycle, not starved until the autopilot's index 1 is given up.
 void ParameterManagerTest::_requestListSharedIndexAcrossComponents()
 {
-    QVERIFY2(!_mockLink, "MockLink already connected");
-    _mockLink = MockLink::startPX4MockLink(MockConfiguration::OptionNone, MockConfiguration::FailMissingParamSharedIndexAcrossComponents);
-    _mockLink->mockLinkFTP()->setParamPckEnabled(false);
-    MultiVehicleManager* vehicleMgr = MultiVehicleManager::instance();
-    QVERIFY(vehicleMgr);
-    QSignalSpy spyVehicle(vehicleMgr, &MultiVehicleManager::activeVehicleAvailableChanged);
-    QVERIFY_SIGNAL_WAIT(spyVehicle, TestTimeout::mediumMs());
-    Vehicle* vehicle = vehicleMgr->activeVehicle();
+    Vehicle* const vehicle = _connectAndWaitForVehicle(MockConfiguration::FailMissingParamSharedIndexAcrossComponents);
     QVERIFY(vehicle);
+    MultiVehicleManager* const vehicleMgr = MultiVehicleManager::instance();
     QSignalSpy spyParamsReady(vehicleMgr, &MultiVehicleManager::parameterReadyVehicleAvailableChanged);
     expectAppMessage(QRegularExpression("was unable to retrieve the full set of parameters from vehicle"));
     _expectIndexLoadFailureWarning();
@@ -922,37 +876,19 @@ void ParameterManagerTest::_FTPnoFailure()
     QFETCH(QString, versionParam);
     QFETCH(QString, otherVersionParam);
 
-    QVERIFY2(!_mockLink, "MockLink already connected");
-
-    MultiVehicleManager* vehicleMgr = MultiVehicleManager::instance();
-    QVERIFY(vehicleMgr);
-
-    QSignalSpy spyVehicle(vehicleMgr, &MultiVehicleManager::activeVehicleAvailableChanged);
-    QSignalSpy spyParamsReady(vehicleMgr, &MultiVehicleManager::parameterReadyVehicleAvailableChanged);
     auto* mockConfig = new MockConfiguration(QStringLiteral("ArduPlane MockLink"));
     mockConfig->setFirmwareType(MAV_AUTOPILOT_ARDUPILOTMEGA);
     mockConfig->setVehicleType(MAV_TYPE_FIXED_WING);
     mockConfig->setFailureMode(MockConfiguration::FailParamNoResponseToRequestList);
     mockConfig->setFirmwareVersion(firmwareVersion);
-    _mockLink = MockLink::startMockLink(mockConfig);
-    QTRY_VERIFY_WITH_TIMEOUT(!spyVehicle.isEmpty(), TestTimeout::mediumMs());
-    QCOMPARE(spyVehicle.count(), 1);
-    QCOMPARE(spyVehicle.first().at(0).toBool(), true);
-
-    Vehicle* vehicle = vehicleMgr->activeVehicle();
-    QVERIFY(vehicle);
-
-    QTRY_VERIFY_WITH_TIMEOUT(!spyParamsReady.isEmpty(), TestTimeout::longMs());
-    QCOMPARE(spyParamsReady.takeFirst().at(0).toBool(), true);
+    QVERIFY_NO_FAILURE(_connectMockLink([mockConfig] { return MockLink::startMockLink(mockConfig); }, WaitFor::Parameters));
 
     // Verify FTP was used and PARAM_REQUEST_LIST was not
     QVERIFY2(_mockLink->receivedMavlinkMessageCount(MAVLINK_MSG_ID_FILE_TRANSFER_PROTOCOL) > 0, "FTP messages should have been sent");
     QCOMPARE(_mockLink->receivedMavlinkMessageCount(MAVLINK_MSG_ID_PARAM_REQUEST_LIST), 0);
 
     // Verify parameters were loaded with correct values from param.pck
-    ParameterManager* paramManager = vehicle->parameterManager();
-    QVERIFY(paramManager);
-    QVERIFY(paramManager->parametersReady());
+    ParameterManager* paramManager = _vehicle->parameterManager();
 
     // Raw names, which the firmware plugin's parameter name remapping does not apply to
     const QStringList names = paramManager->parameterNames(MAV_COMP_ID_AUTOPILOT1);
@@ -990,22 +926,15 @@ void ParameterManagerTest::_FTPRequestsHeartbeatComponentParams_data()
 void ParameterManagerTest::_FTPRequestsHeartbeatComponentParams()
 {
     QFETCH(MAV_AUTOPILOT, firmwareType);
-    QVERIFY2(!_mockLink, "MockLink already connected");
-
-    MultiVehicleManager* vehicleMgr = MultiVehicleManager::instance();
-    QSignalSpy spyVehicle(vehicleMgr, &MultiVehicleManager::activeVehicleAvailableChanged);
-    QSignalSpy spyParamsReady(vehicleMgr, &MultiVehicleManager::parameterReadyVehicleAvailableChanged);
-    _mockLink = (firmwareType == MAV_AUTOPILOT_PX4)
-        ? MockLink::startPX4MockLink(MockConfiguration::OptionCompanionParams)
-        : MockLink::startAPMArduPlaneMockLink(MockConfiguration::OptionCompanionParams);
-    QVERIFY_SIGNAL_COUNT_WAIT(spyVehicle, 1, TestTimeout::mediumMs());
-    QVERIFY_SIGNAL_COUNT_WAIT(spyParamsReady, 1, TestTimeout::longMs());
+    QVERIFY_NO_FAILURE(_connectMockLink(
+        [firmwareType] {
+            return (firmwareType == MAV_AUTOPILOT_PX4) ? MockLink::startPX4MockLink(MockConfiguration::OptionCompanionParams)
+                                                       : MockLink::startAPMArduPlaneMockLink(MockConfiguration::OptionCompanionParams);
+        },
+        WaitFor::Parameters));
     QVERIFY(_mockLink->receivedMavlinkMessageCount(MAVLINK_MSG_ID_FILE_TRANSFER_PROTOCOL) > 0);
 
-    Vehicle* const vehicle = vehicleMgr->activeVehicle();
-    QVERIFY(vehicle);
-    ParameterManager* const paramManager = vehicle->parameterManager();
-    QVERIFY(paramManager);
+    ParameterManager* const paramManager = _vehicle->parameterManager();
     QTRY_COMPARE_WITH_TIMEOUT(paramManager->parameterNames(MAV_COMP_ID_ONBOARD_COMPUTER).count(), 3, TestTimeout::longMs());
 
     const QList<int> requestListTargets = _mockLink->paramRequestListTargetLog();
@@ -1016,25 +945,9 @@ void ParameterManagerTest::_FTPRequestsHeartbeatComponentParams()
 void ParameterManagerTest::_FTPChangeParam()
 {
     // Test that parameter set works after APM FTP param download
-    QVERIFY2(!_mockLink, "MockLink already connected");
-
-    MultiVehicleManager* vehicleMgr = MultiVehicleManager::instance();
-    QVERIFY(vehicleMgr);
-
-    QSignalSpy spyVehicle(vehicleMgr, &MultiVehicleManager::activeVehicleAvailableChanged);
-    QSignalSpy spyParamsReady(vehicleMgr, &MultiVehicleManager::parameterReadyVehicleAvailableChanged);
-    _mockLink = MockLink::startAPMArduPlaneMockLink(MockConfiguration::OptionNone, MockConfiguration::FailParamNoResponseToRequestList);
-    QTRY_VERIFY_WITH_TIMEOUT(!spyVehicle.isEmpty(), TestTimeout::mediumMs());
-    QCOMPARE(spyVehicle.takeFirst().at(0).toBool(), true);
-
-    Vehicle* vehicle = vehicleMgr->activeVehicle();
-    QVERIFY(vehicle);
-
-    QTRY_VERIFY_WITH_TIMEOUT(!spyParamsReady.isEmpty(), TestTimeout::longMs());
-    QCOMPARE(spyParamsReady.takeFirst().at(0).toBool(), true);
-
-    ParameterManager* paramManager = vehicle->parameterManager();
-    QVERIFY(paramManager);
+    QVERIFY_NO_FAILURE(_connectMockLink(
+        [] { return MockLink::startAPMArduPlaneMockLink(MockConfiguration::OptionNone, MockConfiguration::FailParamNoResponseToRequestList); }, WaitFor::Parameters));
+    ParameterManager* paramManager = _vehicle->parameterManager();
 
     // Change a float parameter and verify it round-trips
     Fact* fact = paramManager->getParameter(MAV_COMP_ID_AUTOPILOT1, QStringLiteral("BATT_LOW_VOLT"));
@@ -1050,20 +963,8 @@ void ParameterManagerTest::_FTPChangeParam()
 
 void ParameterManagerTest::_apmResetToDefaultsRestoresFirmwareDefaults()
 {
-    QVERIFY2(!_mockLink, "MockLink already connected");
-
-    MultiVehicleManager* vehicleMgr = MultiVehicleManager::instance();
-    QVERIFY(vehicleMgr);
-
-    QSignalSpy spyParamsReady(vehicleMgr, &MultiVehicleManager::parameterReadyVehicleAvailableChanged);
-    _mockLink = MockLink::startAPMArduPlaneMockLink();
-    QTRY_VERIFY_WITH_TIMEOUT(!spyParamsReady.isEmpty(), TestTimeout::longMs());
-    QCOMPARE(spyParamsReady.takeFirst().at(0).toBool(), true);
-
-    Vehicle* vehicle = vehicleMgr->activeVehicle();
-    QVERIFY(vehicle);
-    ParameterManager* paramManager = vehicle->parameterManager();
-    QVERIFY(paramManager);
+    QVERIFY_NO_FAILURE(_connectMockLink([] { return MockLink::startAPMArduPlaneMockLink(); }, WaitFor::Parameters));
+    ParameterManager* paramManager = _vehicle->parameterManager();
 
     Fact* battLowVoltFact = paramManager->getParameter(MAV_COMP_ID_AUTOPILOT1, QStringLiteral("BATT_LOW_VOLT"));
     QSignalSpy spyValueChanged(battLowVoltFact, &Fact::vehicleUpdated);

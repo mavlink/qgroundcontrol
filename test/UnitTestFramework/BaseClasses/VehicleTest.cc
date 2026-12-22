@@ -106,35 +106,35 @@ void VehicleTest::simulateConnectionRemoved()
 
 void VehicleTest::_connectMockLink(MAV_AUTOPILOT autopilot, MockConfiguration::FailureMode_t failureMode, MockConfiguration::Options options)
 {
+    const auto start = [&]() -> MockLink* {
+        switch (autopilot) {
+        case MAV_AUTOPILOT_PX4:
+            return MockLink::startPX4MockLink(options, failureMode);
+        case MAV_AUTOPILOT_ARDUPILOTMEGA:
+            return MockLink::startAPMArduCopterMockLink(options, failureMode);
+        case MAV_AUTOPILOT_BETAFLIGHT:
+            return MockLink::startBetaflightMockLink(options, failureMode);
+        case MAV_AUTOPILOT_GENERIC:
+            return MockLink::startGenericMockLink(options, failureMode);
+        case MAV_AUTOPILOT_INVALID:
+            return MockLink::startNoInitialConnectMockLink(options);
+        default:
+            return nullptr;
+        }
+    };
+    _connectMockLink(start, (autopilot == MAV_AUTOPILOT_INVALID) ? WaitFor::Vehicle : WaitFor::InitialConnect);
+}
+
+void VehicleTest::_connectMockLink(const std::function<MockLink*()>& start, WaitFor waitFor)
+{
     QVERIFY2(!_mockLink, "MockLink already connected");
 
     QSignalSpy spyVehicle(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged);
 
-    switch (autopilot) {
-    case MAV_AUTOPILOT_PX4:
-        _mockLink = MockLink::startPX4MockLink(options, failureMode);
-        break;
-    case MAV_AUTOPILOT_ARDUPILOTMEGA:
-        _mockLink = MockLink::startAPMArduCopterMockLink(options, failureMode);
-        break;
-    case MAV_AUTOPILOT_BETAFLIGHT:
-        _mockLink = MockLink::startBetaflightMockLink(options, failureMode);
-        break;
-    case MAV_AUTOPILOT_GENERIC:
-        _mockLink = MockLink::startGenericMockLink(options, failureMode);
-        break;
-    case MAV_AUTOPILOT_INVALID:
-        _mockLink = MockLink::startNoInitialConnectMockLink(options);
-        break;
-    default:
-        QFAIL(qPrintable(QStringLiteral("Unsupported autopilot type: %1").arg(autopilot)));
-        return;
-    }
-
+    _mockLink = start();
+    QVERIFY2(_mockLink, "Failed to start MockLink");
     // Connect to destroyed signal to prevent dangling pointer
-    if (_mockLink) {
-        (void) connect(_mockLink, &QObject::destroyed, this, [this]() { _mockLink = nullptr; });
-    }
+    (void) connect(_mockLink, &QObject::destroyed, this, [this]() { _mockLink = nullptr; });
 
     QVERIFY2(UnitTest::waitForSignal(spyVehicle, TestTimeout::longMs(), QStringLiteral("activeVehicleChanged")), "Timeout waiting for vehicle connection");
     _vehicle = MultiVehicleManager::instance()->activeVehicle();
@@ -146,13 +146,17 @@ void VehicleTest::_connectMockLink(MAV_AUTOPILOT autopilot, MockConfiguration::F
         }
     });
 
-    if (autopilot != MAV_AUTOPILOT_INVALID) {
+    if (waitFor != WaitFor::Vehicle) {
         QVERIFY2(waitForInitialConnect(), "Timeout waiting for initial connect");
+    }
+    if (waitFor == WaitFor::Parameters) {
+        QVERIFY2(waitForParametersReady(), "Timeout waiting for parameters");
     }
 }
 
 void VehicleTest::_disconnectMockLink()
 {
+    disconnectAdditionalVehicles();
     if (_mockLink) {
         _mockLink->disconnect();
         _mockLink = nullptr;
