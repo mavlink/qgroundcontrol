@@ -66,7 +66,7 @@ void ffmpegHintFrameOrder(AVCodecParameters& parameters)
         return;
     }
     (void) std::memcpy(extradata, hinted.constData(), static_cast<size_t>(hinted.size()));
-    av_freep(&parameters.extradata);
+    av_free(parameters.extradata);
     parameters.extradata = extradata;
     parameters.extradata_size = static_cast<int>(hinted.size());
 }
