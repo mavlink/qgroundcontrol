@@ -12,7 +12,7 @@ from urllib.error import HTTPError
 import common.aws
 import common.gh_actions
 import pytest
-from ci.publish import aws_upload, publish_decide
+from ci.publish import aws_upload
 from ci.publish.aws_upload import (
     PublishedStateError,
     Record,
@@ -57,12 +57,6 @@ TAG = "refs/tags/v5.1.5"
 # Upstream's v5.1.5 is an annotated tag: this object names the commit.
 TAG_OBJECT = "9428722253158ae7600e45a72f2951c8e60b88b1"
 RUN_URL = "https://github.com/mavlink/qgroundcontrol/actions/runs/43100000000"
-# The AWS CLI's last line for a read that the role's policy does not allow.
-ACCESS_DENIED = (
-    "An error occurred (AccessDenied) when calling the GetObject operation: User: "
-    "arn:aws:sts::123456789012:assumed-role/qgc-publish/GitHubActions is not authorized to "
-    "perform: s3:GetObject on resource"
-)
 
 
 @pytest.mark.parametrize(
@@ -156,10 +150,9 @@ class Aws:
     """Stand-in for the AWS CLI, git, GitHub's compare API and the bucket's public endpoint."""
 
     def __init__(self, monkeypatch: pytest.MonkeyPatch, stable_branches: str = "") -> None:
-        # Every command that writes, and every record read, with credentials (`reads`) or
-        # from the public endpoint (`fetches`): its key and how many writes preceded it.
+        # Every command that writes, and every record read from the public endpoint: its key
+        # and how many writes preceded it.
         self.commands: list[list[str]] = []
-        self.reads: list[tuple[str, int]] = []
         self.fetches: list[tuple[str, int]] = []
         self.git: list[tuple[str, ...]] = []
         self.failing: set[str] = set()
@@ -172,15 +165,16 @@ class Aws:
         self.git_returncode = 0
         self.stable_branches = stable_branches
         # Whether the public endpoint serves the records, what it answers the next reads of
-        # a key in place of its record, its status for a key without one, and why a read
-        # with credentials fails.
+        # a key in place of its record, and its status for a key without one.
         self.readable = True
         self.answers: dict[str, list[bytes | Exception]] = {}
         self.missing_status = 403
-        self.read_error: str | None = None
         # Records by key: what `aws s3 cp` uploaded.
         self.records: dict[str, dict] = {}
-        self.relations = {(OLDER_COMMIT, COMMIT): "ahead", (COMMIT, OLDER_COMMIT): "behind"}
+        self.relations: dict[tuple[str, str], str | None] = {
+            (OLDER_COMMIT, COMMIT): "ahead",
+            (COMMIT, OLDER_COMMIT): "behind",
+        }
         # What GitHub says the release tags name, and whether as annotated tags.
         self.tags: dict[str, str] = {"v5.1.5": TAG_COMMIT}
         self.annotated = False
@@ -211,29 +205,12 @@ class Aws:
             return completed(json.dumps({"object": {"type": "commit", "sha": self.tags["v5.1.5"]}}))
         return completed('{"message":"Not Found"}', 1, "gh: Not Found (HTTP 404)")
 
-    def _read(self, command: list[str], error: str | None):
-        assert command[3:5] == ["--bucket", "qgroundcontrol"] and command[5] == "--key"
-        self.reads.append((command[6], len(self.commands)))
-        if error is not None:
-            return completed(returncode=254, stderr=f"\n{error}\n")
-        if command[6] not in self.records:
-            # What S3 answers a caller that may list the bucket.
-            missing = "An error occurred (NoSuchKey) when calling the GetObject operation"
-            return completed(
-                returncode=254, stderr=f"\n{missing}: The specified key does not exist.\n"
-            )
-        with open(command[7], "w", encoding="utf-8") as record:
-            json.dump(self.records[command[6]], record)
-        return completed('{"ContentType": "application/json"}')
-
     def _aws(self, cmd: Sequence[str], *, check: bool = False, **_: object):
         command = list(cmd)
         self.calls += 1
         fails = self.calls == self.failing_call
         if fails and self.missing:
             raise FileNotFoundError(2, "No such file or directory", "aws")
-        if command[:3] == ["aws", "s3api", "get-object"]:
-            return self._read(command, self.error if fails else self.read_error)
         self.commands.append(command)
         returncode = 1 if fails or any(part in self.failing for part in command) else 0
         if check and returncode:
@@ -274,13 +251,6 @@ class Aws:
     @property
     def invalidations(self) -> list[list[str]]:
         return [command for command in self.commands if command[1] == "cloudfront"]
-
-
-@pytest.fixture(params=aws_upload.RECORD_READS)
-def record_read(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
-    """Run the test once with each way of reading the record that a directory holds."""
-    monkeypatch.setenv("PUBLISH_RECORD_READ", request.param)
-    return request.param
 
 
 def _run(command: str, files: PublishSet, *extra: str) -> int:
@@ -417,21 +387,16 @@ def test_a_failed_invalidation_fails_the_job_and_leaves_the_record_as_uploaded(
         "started by hand, like a new dispatch for the ref, uploads the files again first."
     ) in capsys.readouterr().out
 
-    # The re-run job's `confirm` step finds the directory up to date, so the job skips the
-    # upload, and this command is all that it repeats. A run that was started by hand
-    # publishes again whatever the directory holds, on a re-run too.
-    published = publish_decide.publishing_ref(files.ref_name)
-    assert published is not None
-    for by_hand in (False, True):
-        proceed, _ = publish_decide.verdict(
-            REPO, published, target, commit, lambda *_: None, republish=by_hand
-        )
-        assert proceed is by_hand
+    # The re-run job finds the directory up to date and uploads nothing, so this command is
+    # all that it repeats. A run that was started by hand publishes again, on a re-run too.
     aws.failing.clear()
     uploaded = list(aws.keys)
-    assert main(argv) == 0
+    assert _run(command, files) == 0
     assert aws.keys == uploaded
+    assert main(argv) == 0
     assert len(aws.invalidations) == 2
+    assert _run(command, files, "--republish") == 0
+    assert len(aws.keys) > len(uploaded)
 
 
 @pytest.mark.parametrize(("extra", "directory"), [((), "builds/master"), (("--latest",), "latest")])
@@ -522,9 +487,7 @@ def test_latest_takes_only_release_tags_on_a_stable_branch(
     assert message in capsys.readouterr().out
 
 
-@pytest.mark.parametrize(
-    ("command", "prefix"), [("publish", "builds/v5.1.5"), ("promote", "latest")]
-)
+@pytest.mark.parametrize("command", ["publish", "promote"])
 @pytest.mark.parametrize(
     ("now", "problem"),
     [
@@ -537,7 +500,6 @@ def test_a_tag_s_packages_are_not_uploaded_once_the_tag_names_another_commit(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
     command: str,
-    prefix: str,
     now: str | None,
     problem: str,
 ) -> None:
@@ -547,13 +509,14 @@ def test_a_tag_s_packages_are_not_uploaded_once_the_tag_names_another_commit(
     aws.tags = {} if now is None else {"v5.1.5": now}
     files = write_set(tmp_path / "set", ref=TAG, commit=TAG_COMMIT)
 
-    assert _run(command, files) == 1
+    assert _run(command, files) == 0
 
     assert aws.commands == []
     assert "builds/v5.1.5/published.json" not in aws.records
     assert aws.records["latest/published.json"]["ref"] == "refs/tags/v5.1.4"
+    # The tag's own builds publish it now, so this is no failure.
     out = capsys.readouterr().out
-    assert f"::error title=S3 {prefix}/ not published::Nothing is uploaded: {problem}" in out
+    assert f"nothing is uploaded: {problem}" in out and "::error" not in out
 
 
 @pytest.mark.parametrize("command", ["publish", "promote"])
@@ -582,13 +545,10 @@ def test_a_branch_s_packages_ask_nothing_about_tags(
     assert aws.requests == []
 
 
-# Every command as a job runs it: the two that read a record, with each way to read it.
+# Every command as a job runs it.
 COMMANDS = [
-    *(
-        pytest.param(command, ("--record-read", read), id=f"{command} {read}")
-        for command in ("publish", "promote")
-        for read in aws_upload.RECORD_READS
-    ),
+    pytest.param("publish", (), id="publish"),
+    pytest.param("promote", (), id="promote"),
     pytest.param("invalidate", ("--distribution-id", DISTRIBUTION), id="invalidate"),
     pytest.param(
         "invalidate", ("--latest", "--distribution-id", DISTRIBUTION), id="invalidate latest"
@@ -612,8 +572,8 @@ def test_a_dry_run_uploads_nothing_and_makes_no_call_that_needs_credentials(
     options: tuple[str, ...],
     asked: str,
 ) -> None:
-    # A dry run configures no credentials, so the `aws` CLI must not be started at all,
-    # however the record is read. A read of the record's public URL is no such call.
+    # A dry run configures no credentials, so the `aws` CLI must not be started at all. A read
+    # of the record's public URL is no such call.
     aws = Aws(monkeypatch, stable_branches="origin/Stable_V5.1\n")
     _seed(aws)
     files = write_set(tmp_path / "set", ref=TAG, commit=TAG_COMMIT)
@@ -621,7 +581,7 @@ def test_a_dry_run_uploads_nothing_and_makes_no_call_that_needs_credentials(
 
     assert _command(command, (*options, *(["--dry-run"] if asked == "flag" else [])), files) == 0
 
-    assert (aws.calls, aws.commands, aws.reads) == (0, [], [])
+    assert (aws.calls, aws.commands) == (0, [])
     assert not (files.directory / "published.json").exists()
     assert "dry run: nothing was" in gh_summary.read_text(encoding="utf-8")
 
@@ -635,7 +595,7 @@ def test_without_credentials_nothing_is_uploaded_and_the_job_passes_with_a_warni
 
     assert _run("publish", files) == 0
 
-    assert (aws.commands, aws.reads) == ([], [])
+    assert aws.commands == []
     assert "::warning::No AWS credentials are configured" in capsys.readouterr().out
 
 
@@ -679,7 +639,7 @@ def test_a_record_that_cannot_be_read_back_fails_the_publish(
     ("command", "prefix"), [("publish", "builds/v5.1.5"), ("promote", "latest")]
 )
 def test_the_record_is_read_before_the_first_upload(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, record_read: str, command: str, prefix: str
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, command: str, prefix: str
 ) -> None:
     # builds/v5.1.5/ has no record: the tag's first publication. latest/ holds v5.1.4.
     aws = Aws(monkeypatch, stable_branches="origin/Stable_V5.1\n")
@@ -690,88 +650,8 @@ def test_the_record_is_read_before_the_first_upload(
 
     record = f"{prefix}/published.json"
     # The public endpoint is read once more after the record's upload: the read-back.
-    read_back = (record, 2 * len(NAMES) + 1)
-    if record_read == "credentialed":
-        assert (aws.reads, aws.fetches) == ([(record, 0)], [read_back])
-    else:
-        assert (aws.reads, aws.fetches) == ([], [(record, 0), read_back])
+    assert aws.fetches == [(record, 0), (record, 2 * len(NAMES) + 1)]
     assert aws.records[record]["commit"] == TAG_COMMIT
-
-
-@pytest.mark.parametrize(
-    ("option", "variable", "read"),
-    [
-        # Nothing set, and a variable that a workflow passes on empty: the public read.
-        ((), None, "public"),
-        ((), "", "public"),
-        ((), "public", "public"),
-        ((), "credentialed", "credentialed"),
-        (("--record-read", "credentialed"), None, "credentialed"),
-        # The option wins over the variable.
-        (("--record-read", "public"), "credentialed", "public"),
-        (("--record-read", "credentialed"), "public", "credentialed"),
-    ],
-)
-@pytest.mark.parametrize("command", ["publish", "promote"])
-def test_the_record_is_read_as_the_option_or_the_variable_says_and_publicly_by_default(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    command: str,
-    option: tuple[str, ...],
-    variable: str | None,
-    read: str,
-) -> None:
-    aws = Aws(monkeypatch, stable_branches="origin/Stable_V5.1\n")
-    _seed(aws)
-    if variable is None:
-        monkeypatch.delenv("PUBLISH_RECORD_READ", raising=False)
-    else:
-        monkeypatch.setenv("PUBLISH_RECORD_READ", variable)
-    files = write_set(tmp_path / "set", ref=TAG, commit=TAG_COMMIT)
-
-    assert _run(command, files, *option) == 0
-
-    # Only the credentialed read starts `aws s3api get-object`.
-    assert bool(aws.reads) is (read == "credentialed")
-    assert aws.calls == 2 * len(NAMES) + 1 + len(aws.reads)
-
-
-@pytest.mark.parametrize(
-    ("option", "variable"),
-    [
-        (("--record-read", "private"), None),
-        (("--record-read", ""), None),
-        ((), "Credentialed"),
-        ((), "true"),
-        # The variable does not stand in for an option that is wrong.
-        (("--record-read", "nonsense"), "credentialed"),
-    ],
-)
-@pytest.mark.parametrize("command", ["publish", "promote"])
-def test_an_unknown_way_to_read_the_record_is_refused_before_anything_is_read(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-    command: str,
-    option: tuple[str, ...],
-    variable: str | None,
-) -> None:
-    aws = Aws(monkeypatch, stable_branches="origin/Stable_V5.1\n")
-    _seed(aws)
-    if variable is None:
-        monkeypatch.delenv("PUBLISH_RECORD_READ", raising=False)
-    else:
-        monkeypatch.setenv("PUBLISH_RECORD_READ", variable)
-    files = write_set(tmp_path / "set", ref=TAG, commit=TAG_COMMIT)
-
-    assert _run(command, files, *option) == 1
-
-    assert (aws.calls, aws.fetches) == (0, [])
-    value = option[1] if option else variable
-    assert (
-        f"::error::The record read must be public or credentialed, not {value!r} "
-        "(--record-read, PUBLISH_RECORD_READ)"
-    ) in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("status", [403, 404])
@@ -786,7 +666,6 @@ def test_a_directory_whose_public_record_is_missing_holds_nothing(
 
     assert _run("publish", files) == 0
 
-    assert aws.reads == []
     assert aws.fetches[0] == ("builds/master/published.json", 0)
     assert public_record("builds/master") == Record(COMMIT, MASTER, tuple(NAMES), REPO)
 
@@ -852,7 +731,7 @@ def test_a_record_that_the_public_endpoint_hides_is_found_by_the_read_back_of_th
         "::error title=S3 builds/master/ not published::s3://qgroundcontrol/builds/master/"
         "published.json was uploaded but cannot be read back from https://qgroundcontrol.s3."
         "us-west-2.amazonaws.com/builds/master/published.json. A run that reads the record "
-        "there (the default) takes a record it cannot read for none, which switches the "
+        "there takes a record it cannot read for none, which switches the "
         "never-regress check off: an older commit can then replace a newer one in a builds/ "
         "directory, and latest/ refuses every release. Do not ignore this failure: make the "
         "object publicly readable (the bucket's public-access and ACL settings), then re-run "
@@ -860,31 +739,45 @@ def test_a_record_that_the_public_endpoint_hides_is_found_by_the_read_back_of_th
     ) in capsys.readouterr().out
 
 
-def test_a_newer_commit_in_a_branch_s_directory_is_not_replaced_by_an_older_one(
+@pytest.mark.parametrize(
+    ("relation", "status", "why"),
+    [
+        # An earlier run published a newer commit while this job waited its turn.
+        ("behind", 0, f"nothing is uploaded: builds/master/ holds the newer commit {COMMIT}"),
+        ("diverged", 1, "not published::refs/heads/master was rewritten"),
+        (None, 1, "not published::refs/heads/master was rewritten"),
+    ],
+)
+def test_a_commit_in_a_branch_s_directory_is_replaced_only_by_a_newer_one(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
-    record_read: str,
+    gh_summary: Path,
+    relation: str | None,
+    status: int,
+    why: str,
 ) -> None:
     aws = Aws(monkeypatch)
     aws.records["builds/master/published.json"] = {"ref": MASTER, "commit": COMMIT}
+    aws.relations[COMMIT, OLDER_COMMIT] = relation
     files = write_set(tmp_path / "set", commit=OLDER_COMMIT)
 
-    assert _run("publish", files) == 1
+    # A request by hand does not go back either.
+    for extra in ((), ("--republish",)):
+        assert _run("publish", files, *extra) == status
 
     assert aws.commands == []
     assert aws.records["builds/master/published.json"]["commit"] == COMMIT
-    assert (
-        "::error title=S3 builds/master/ not published::Nothing is uploaded: builds/master/ "
-        f"holds {COMMIT}, and {OLDER_COMMIT} is behind relative to it"
-    ) in capsys.readouterr().out
+    assert capsys.readouterr().out.count(why) == 2
+    skipped = gh_summary.exists() and "⏭️ not published" in gh_summary.read_text(encoding="utf-8")
+    assert skipped is (status == 0)
 
 
 def test_latest_without_a_record_is_not_taken_for_empty(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
-    record_read: str,
+    gh_summary: Path,
 ) -> None:
     # latest/ holds the release that the build jobs uploaded for themselves, and no record:
     # nothing says that it is older than v5.1.5, whose builds have just completed.
@@ -905,6 +798,12 @@ def test_latest_without_a_record_is_not_taken_for_empty(
         ".github/ci-notes/platforms.md#seeding-the-latest-record) and re-run this job, or "
         "publish v5.1.5 by hand with force_latest."
     ) in capsys.readouterr().out
+    # A dry run says what its real run would do.
+    assert _run("promote", files, "--dry-run") == 0
+    assert (
+        "nothing was uploaded, and the job would refuse to: latest/ has no publication record"
+        in (gh_summary.read_text(encoding="utf-8"))
+    )
 
 
 def test_a_request_by_hand_with_force_latest_promotes_without_a_record(
@@ -928,7 +827,6 @@ def test_a_seeded_record_orders_the_first_release_that_is_promoted(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
-    record_read: str,
     held: str,
     promoted: bool,
 ) -> None:
@@ -936,14 +834,14 @@ def test_a_seeded_record_orders_the_first_release_that_is_promoted(
     _seed(aws, held)
     files = write_set(tmp_path / "set", ref=TAG, commit=TAG_COMMIT)
 
-    assert _run("promote", files) == (0 if promoted else 1)
+    assert _run("promote", files) == 0
 
     record = public_record("latest")
     assert record is not None
     assert record.release == ("v5.1.5" if promoted else held)
     assert bool(aws.commands) is promoted
-    refused = f"Nothing is uploaded: latest/ holds the newer release {held}"
-    assert (refused in capsys.readouterr().out) is not promoted
+    kept = f"nothing is uploaded: latest/ holds the newer release {held}"
+    assert (kept in capsys.readouterr().out) is not promoted
 
 
 def test_seed_prints_the_record_of_a_release_without_touching_aws(
@@ -973,7 +871,7 @@ def test_seed_prints_the_record_of_a_release_without_touching_aws(
     assert list(written) == [*seeded, "builds"]
     assert out == json.dumps(seeded, indent=2) + "\n"
     assert aws_upload._record("seed", out) == Record(COMMIT, "refs/tags/v5.1.4", (), REPO)
-    assert (aws.commands, aws.reads) == ([], [])
+    assert aws.commands == []
 
 
 @pytest.mark.parametrize(
@@ -990,77 +888,6 @@ def test_seed_refuses_what_is_not_a_release_and_its_commit(
     assert "schema_version" not in captured.out
 
 
-@pytest.mark.parametrize("command", ["publish", "promote"])
-@pytest.mark.parametrize(
-    "error",
-    [
-        ACCESS_DENIED,
-        "An error occurred (ExpiredToken) when calling the GetObject operation: expired",
-        'Could not connect to the endpoint URL: "https://qgroundcontrol.s3.us-west-2.amazonaws.com/"',
-        "",
-    ],
-    ids=["access denied", "expired token", "no connection", "no message"],
-)
-def test_a_record_the_role_cannot_read_stops_the_job_before_it_uploads_anything(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-    command: str,
-    error: str,
-) -> None:
-    # Denied is what S3 answers for a record that exists, and for a missing one when the role
-    # may not list the bucket: either way the directory may hold a newer build.
-    aws = Aws(monkeypatch, stable_branches="origin/Stable_V5.1\n")
-    aws.read_error = error
-    files = write_set(tmp_path / "set", ref=TAG, commit=TAG_COMMIT)
-
-    assert _run(command, files, "--record-read", "credentialed") == 1
-
-    assert (aws.commands, aws.fetches) == ([], [])
-    out = capsys.readouterr().out
-    assert "published.json, so nothing is uploaded" in out
-    for permission in (
-        "s3:GetObject on builds/*/published.json and latest/published.json",
-        "s3:ListBucket on the bucket",
-        "s3:PutObject and s3:PutObjectAcl on builds/* and latest/*",
-        "cloudfront:CreateInvalidation",
-    ):
-        assert permission in out
-
-
-def test_a_newer_build_whose_record_the_public_endpoint_hides_is_not_overwritten(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    # builds/master/ holds COMMIT, but anonymous readers get 403, as they do for a missing
-    # record, so the decision took the directory for empty and sent an older commit. The
-    # read with credentials sees the record.
-    aws = Aws(monkeypatch)
-    aws.records["builds/master/published.json"] = {"ref": MASTER, "commit": COMMIT}
-    aws.readable = False
-    files = write_set(tmp_path / "set", commit=OLDER_COMMIT)
-
-    assert _run("publish", files, "--record-read", "credentialed") == 1
-
-    assert aws.commands == []
-    assert aws.records["builds/master/published.json"]["commit"] == COMMIT
-    assert f"builds/master/ holds {COMMIT}, and {OLDER_COMMIT} is behind" in capsys.readouterr().out
-
-
-def test_a_record_that_names_no_commit_stops_the_job_too(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-    record_read: str,
-) -> None:
-    aws = Aws(monkeypatch)
-    aws.records["builds/master/published.json"] = {"ref": MASTER}
-
-    assert _run("publish", write_set(tmp_path / "set")) == 1
-
-    assert aws.commands == []
-    assert "builds/master/published.json does not record a commit" in capsys.readouterr().out
-
-
 def test_a_branch_s_directory_moves_forward_and_takes_its_commit_again(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1072,28 +899,31 @@ def test_a_branch_s_directory_moves_forward_and_takes_its_commit_again(
     assert aws.records["builds/master/published.json"]["commit"] == COMMIT
     # A request by hand publishes packages rebuilt for the same commit.
     assert _run("publish", files) == 0
+    assert len(aws.keys) == 2 * len(NAMES) + 1
+    monkeypatch.setenv("PUBLISH_REPUBLISH", "true")
+    assert _run("publish", files) == 0
     assert len(aws.keys) == 2 * (2 * len(NAMES) + 1)
 
 
 @pytest.mark.parametrize(
-    ("held", "force", "promoted"),
+    ("held", "force", "status", "promoted"),
     [
-        ("refs/tags/v5.1.4", "false", True),
-        ("refs/tags/v5.1.5", "false", True),
-        ("refs/tags/v5.1.6", "false", False),
-        ("refs/tags/v5.10.0", "false", False),
-        ("refs/tags/v5.1.6", "true", True),
+        ("refs/tags/v5.1.4", "false", 0, True),
+        ("refs/tags/v5.1.5", "false", 0, True),
+        ("refs/tags/v5.1.6", "false", 0, False),
+        ("refs/tags/v5.10.0", "false", 0, False),
+        ("refs/tags/v5.1.6", "true", 0, True),
         # A record that names no release cannot be compared with one.
-        ("", "false", False),
-        ("", "true", True),
+        ("", "false", 1, False),
+        ("", "true", 0, True),
     ],
 )
 def test_latest_goes_back_to_an_older_release_only_when_forced(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
-    record_read: str,
     held: str,
     force: str,
+    status: int,
     promoted: bool,
 ) -> None:
     aws = Aws(monkeypatch, stable_branches="origin/Stable_V5.1\n")
@@ -1101,7 +931,7 @@ def test_latest_goes_back_to_an_older_release_only_when_forced(
     monkeypatch.setenv("PUBLISH_FORCE_LATEST", force)
     files = write_set(tmp_path / "set", ref=TAG, commit=TAG_COMMIT)
 
-    assert _run("promote", files) == (0 if promoted else 1)
+    assert _run("promote", files) == status
 
     assert bool(aws.commands) is promoted
     assert aws.records["latest/published.json"]["commit"] == (TAG_COMMIT if promoted else COMMIT)
@@ -1118,9 +948,11 @@ def test_latest_takes_the_release_it_holds_again_when_its_tag_names_another_comm
     assert _run("promote", files) == 0
 
     assert public_record("latest") == Record(TAG_COMMIT, TAG, tuple(NAMES), REPO)
-    # At the same commit it is uploaded again: only a request by hand gets this far.
+    # At the same commit only a request by hand uploads it again.
     uploads = len(aws.keys)
     assert _run("promote", files) == 0
+    assert len(aws.keys) == uploads
+    assert _run("promote", files, "--republish") == 0
     assert len(aws.keys) == 2 * uploads
 
 
@@ -1132,7 +964,6 @@ def test_another_repository_s_build_is_neither_compared_with_nor_replaced(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
-    record_read: str,
     command: str,
     prefix: str,
     ref: str,
@@ -1155,6 +986,11 @@ def test_another_repository_s_build_is_neither_compared_with_nor_replaced(
         f"Nothing is uploaded: {prefix}/ holds a build of someone/qgroundcontrol, not of "
         f"{REPO}: its record must be removed before this repository publishes there"
     ) in capsys.readouterr().out
+
+    # A request by hand replaces whatever latest/ holds.
+    if command == "promote":
+        assert _run(command, files, "--force-latest") == 0
+        assert aws.records["latest/published.json"]["repository"] == REPO
 
 
 @pytest.mark.parametrize(
@@ -1196,7 +1032,7 @@ def test_a_set_with_fewer_packages_is_published_as_it_is_and_nothing_is_deleted(
     assert all(f"| `{name}` |" in summary for name in names)
 
     # Published again, nothing is left that the previous record lists.
-    assert _run(command, files) == 0
+    assert _run(command, files, "--republish") == 0
     assert "still holds" not in capsys.readouterr().out
 
 
@@ -1257,11 +1093,9 @@ def test_whichever_aws_call_fails_the_command_reports_an_error_and_fails(
         # An exception that escapes here is a traceback in the job's log.
         return aws, _command(command, options, files)
 
-    # An upload writes each package with its checksum, then the record, after the read of
-    # the record that the directory holds, which only the credentialed read asks of AWS.
+    # An upload writes each package with its checksum, then the record.
     aws, status = run("passes", None, "")
-    calls = 1 if command == "invalidate" else 2 * len(NAMES) + 1 + len(aws.reads)
-    assert bool(aws.reads) is ("credentialed" in options)
+    calls = 1 if command == "invalidate" else 2 * len(NAMES) + 1
     assert (status, aws.calls) == (0, calls)
     for call in range(1, calls + 1):
         for number, failure in enumerate(AWS_FAILURES):

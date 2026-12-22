@@ -26,18 +26,17 @@ commit of it that ``--commit`` names:
    published to its own ``builds/<tag>/`` only, unless a request by hand sets ``--force-latest``.
    The release it holds is replaced when its tag names another commit by now. A ``latest/``
    without a public record is not taken for empty: its job starts, and ``aws_upload.py``
-   refuses there unless the bucket has a record or the request forces it.
+   fails there unless the request forces it.
 5. A tag's packages also go to the tag's GitHub Release. Its job always starts: it attaches
    them to a draft, which cannot be seen from here, and only checks a published release,
    which keeps its files unless a request by hand sets ``--force-release``. A release that
    GitHub reports as immutable keeps them even then.
 
-``confirm`` repeats steps 3 to 5 for one target from inside the job that writes it, where runs
-take turns. S3 is read without credentials here, and ``aws_upload.py`` reads the record again
-before it uploads: from the same public URL, or with credentials when it is told to. A record
-that another repository wrote is reported and not compared with: a dry run in a fork reads
-upstream's bucket. Whether the packages carry publish markers is ``publish_set.py``'s part,
-after download.
+Each publishing job repeats steps 3 to 5 for its own target when its turn comes: the script that
+writes the target asks the same functions again before it changes anything. S3 is read without
+credentials. A directory that holds another repository's build is not compared with, and its job
+refuses to replace it: a dry run in a fork reads upstream's bucket. Whether the packages carry
+publish markers is ``publish_set.py``'s part, after download.
 """
 
 from __future__ import annotations
@@ -70,17 +69,22 @@ from common.gh_actions import (
 )
 from common.io import read_json
 from common.markdown import code_span, summary_section
-from qgc_tools.release_tag_check import is_release_tag, release_version
+from qgc_tools.release_tag_check import is_release_tag
 
 from ci.publish.aws_upload import (
     LATEST_PREFIX,
     PublishedStateError,
-    Record,
+    RefusedError,
     builds_prefix,
+    held_verdict,
     public_record,
 )
 from ci.publish.daily_release import DAILY_REF, published_commit
-from ci.publish.publish_set import PUBLISHABLE_CONCLUSIONS, tag_problem
+from ci.publish.publish_set import (
+    PUBLISHABLE_CONCLUSIONS,
+    RewrittenHistoryError,
+    target_verdict,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
@@ -103,10 +107,6 @@ _BRANCH = re.compile(r"master|Stable[A-Za-z0-9._-]*")
 _COMMIT = re.compile(r"[0-9a-f]{40}")
 
 Run = dict[str, Any]
-
-
-class RewrittenHistoryError(RuntimeError):
-    """A target holds a commit that the commit to publish does not descend from."""
 
 
 @dataclass(frozen=True)
@@ -224,88 +224,6 @@ def builds_of(runs: Mapping[str, Sequence[Run]], ref: Ref, repo: str) -> list[Bu
                 latest[workflow] = run
     builds = [Build(commit, latest) for commit, latest in commits.items()]
     return sorted(builds, key=lambda build: build.pushed_at, reverse=True)
-
-
-def target_verdict(
-    ref: Ref,
-    published: str | None,
-    commit: str,
-    relation: Callable[[str, str], str | None],
-    *,
-    republish: bool = False,
-) -> tuple[bool, str]:
-    """Return whether *commit* replaces the commit a target holds, and why.
-
-    A branch's target only moves forward. *relation* is how its second commit relates to its
-    first (``compare_commits``). A tag names one commit, so its builds directory takes whatever
-    it names; ``latest/`` is ``release_verdict``'s. *republish* publishes a commit again to a
-    target that already holds it.
-    """
-    if published is None:
-        return True, "nothing is published yet"
-    if published == commit:
-        if republish:
-            return True, "holds this commit, which is published again"
-        return False, "already holds this commit"
-    if ref.kind == "tag":
-        return True, f"replaces {published}"
-    found = relation(published, commit)
-    if found == "ahead":
-        return True, f"moves forward from {published}"
-    if found in ("behind", "identical"):
-        return False, f"holds the newer commit {published}"
-    raise RewrittenHistoryError(
-        f"{ref.full} was rewritten: the published commit {published} is not an ancestor of "
-        f"{commit} ({found or 'unknown to the repository'}). Remove the record of the "
-        "published commit to publish from the rewritten branch."
-    )
-
-
-def release_verdict(
-    tag: str, commit: str, held: Record | None, *, republish: bool = False, force: bool = False
-) -> tuple[bool, str]:
-    """Return whether release *tag* at *commit* replaces what ``latest/`` holds, and why.
-
-    ``latest/`` is ordered by version, not by commit: two tags on one commit are two releases,
-    and a patch release on an older Stable line is older than a newer line's release. It goes
-    back to an older release only when *force* asks for that. The release it holds gives way
-    to the same release at another commit: its tag was moved and built again.
-
-    Without a public record (*held* is None) the answer is to start the job. ``latest/`` held a
-    release before it had a record, and a missing record reads like a private one from here, so
-    skipping the target and taking it for empty would both be wrong. ``aws_upload.py promote``
-    reads the record again and refuses without one, unless forced.
-    """
-    version = release_version(tag)
-    if version is None:
-        raise ValueError(f"{tag!r} is not a release tag")
-    if held is None:
-        if force:
-            return True, "has no public record of what it holds, and is replaced as requested"
-        return True, (
-            "has no public record of what it holds: its job reads the record again, and "
-            "without one stops until the record is seeded or the release is published by hand "
-            "with force_latest"
-        )
-    held_version = release_version(held.release or "")
-    if held_version is None:
-        if force:
-            return True, f"replaces {held.commit}, whose release is not recorded"
-        raise PublishedStateError(
-            f"latest/ holds {held.commit}, but its record does not name the release, so {tag} "
-            "cannot be compared with it. Publish by hand with force_latest to replace it."
-        )
-    if held_version == version:
-        if held.commit != commit:
-            return True, f"replaces {held.commit} of the same release"
-        if republish:
-            return True, "holds this release, which is published again"
-        return False, "already holds this release"
-    if held_version < version:
-        return True, f"moves forward from {held.release}"
-    if force:
-        return True, f"goes back from {held.release}, as requested"
-    return False, f"holds the newer release {held.release}"
 
 
 def assets_verdict(
@@ -443,20 +361,24 @@ def verdict(
             immutable=bool(published) and published.get("immutable") is True,
         )
     if target == "daily":
-        return target_verdict(ref, published_commit(repo), commit, relation, republish=republish)
-    record = public_record(LATEST_PREFIX if target == "latest" else builds_prefix(ref.name))
-    if record and record.repository not in ("", repo):
-        # A fork's dry run reads upstream's bucket, whose commits it need not have.
-        return True, (
-            f"holds a build of {record.repository}, not of this repository: its commits are "
-            "not compared, and the job that uploads refuses to replace it"
+        return target_verdict(
+            ref.full, published_commit(repo), commit, relation, republish=republish
         )
-    if target == "latest":
-        return release_verdict(
-            ref.name, commit, record, republish=republish, force="latest" in force
+    prefix = LATEST_PREFIX if target == "latest" else builds_prefix(ref.name)
+    try:
+        return held_verdict(
+            public_record(prefix),
+            prefix,
+            repository=repo,
+            ref=ref.full,
+            commit=commit,
+            relation=relation,
+            republish=republish,
+            force="latest" in force,
         )
-    held = record.commit if record else None
-    return target_verdict(ref, held, commit, relation, republish=republish)
+    except RefusedError as exc:
+        # The job starts and fails with this, so that a release does not pass for published.
+        return True, f"its job will refuse: {exc}"
 
 
 def decide(
@@ -680,42 +602,6 @@ def cmd_decide(args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_confirm(args: argparse.Namespace) -> int:
-    ref = publishing_ref(args.ref.rpartition("/")[2])
-    if ref is None or ref.full != args.ref:
-        gh_error(f"{args.ref!r} is not a ref that is published")
-        return 1
-    if args.target not in targets_for(ref) or not _COMMIT.fullmatch(args.commit):
-        gh_error(f"{args.target} does not publish {args.commit!r} of {args.ref}")
-        return 1
-    try:
-        # The decision resolved the tag, but this job waited its turn since.
-        moved = tag_problem(args.repo, ref.name, args.commit) if ref.kind == "tag" else None
-        if moved:
-            proceed, why = False, moved
-        else:
-            proceed, why = verdict(
-                args.repo,
-                ref,
-                args.target,
-                args.commit,
-                lambda base, head: compare_commits(args.repo, base, head),
-                republish=args.republish,
-                force=_forced(args),
-            )
-    except (RewrittenHistoryError, PublishedStateError) as exc:
-        gh_error(str(exc), title="Cannot tell what is published")
-        return 1
-    print(f"{args.target}: {'publish' if proceed else 'skip'}: {why}")
-    if not proceed:
-        reason = why if moved else f"the target {why}"
-        write_step_summary(
-            summary_section(f"Target `{args.target}`", [("Result", f"⏭️ not published: {reason}")])
-        )
-    write_github_output({"proceed": str(proceed).lower()})
-    return 0
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -741,41 +627,25 @@ def main(argv: list[str] | None = None) -> int:
     )
     p_decide.set_defaults(func=cmd_decide)
 
-    p_confirm = sub.add_parser("confirm", help="Check again that one target takes the commit")
-    p_confirm.add_argument("--target", required=True, choices=TARGETS)
-    p_confirm.add_argument(
-        "--republish",
+    p_decide.add_argument(
+        "--force-latest",
         action="store_true",
-        default=env_flag("PUBLISH_REPUBLISH"),
-        help="Publish again a commit the target already holds, as a request by hand does "
-        "(default: $PUBLISH_REPUBLISH)",
+        default=env_flag("PUBLISH_FORCE_LATEST"),
+        help="On a request by hand, replace whatever latest/ holds: a newer release, or one "
+        "it has no record of (default: $PUBLISH_FORCE_LATEST)",
     )
-    for option, variable in (("--ref", "PUBLISH_REF"), ("--commit", "PUBLISH_COMMIT")):
-        value = env_default(variable)
-        p_confirm.add_argument(
-            option, default=value, required=not value, help=f"(default: ${variable})"
-        )
-    p_confirm.set_defaults(func=cmd_confirm)
-    for command in (p_decide, p_confirm):
-        command.add_argument(
-            "--force-latest",
-            action="store_true",
-            default=env_flag("PUBLISH_FORCE_LATEST"),
-            help="On a request by hand, replace whatever latest/ holds: a newer release, or one "
-            "it has no record of (default: $PUBLISH_FORCE_LATEST)",
-        )
-        command.add_argument(
-            "--force-release",
-            action="store_true",
-            default=env_flag("PUBLISH_FORCE_RELEASE"),
-            help="On a request by hand, replace the files of a tag's GitHub Release that is "
-            "already published (default: $PUBLISH_FORCE_RELEASE)",
-        )
-        command.add_argument(
-            "--repo",
-            default="",
-            help="Repository in owner/repo format (default: $GITHUB_REPOSITORY)",
-        )
+    p_decide.add_argument(
+        "--force-release",
+        action="store_true",
+        default=env_flag("PUBLISH_FORCE_RELEASE"),
+        help="On a request by hand, replace the files of a tag's GitHub Release that is "
+        "already published (default: $PUBLISH_FORCE_RELEASE)",
+    )
+    p_decide.add_argument(
+        "--repo",
+        default="",
+        help="Repository in owner/repo format (default: $GITHUB_REPOSITORY)",
+    )
 
     args = parser.parse_args(argv)
     args.repo = args.repo or require_repository()

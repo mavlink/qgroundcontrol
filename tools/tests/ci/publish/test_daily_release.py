@@ -408,18 +408,51 @@ def test_an_update_swaps_the_assets_only_after_every_upload_and_the_tag_move(
     assert published_commit(REPO) == COMMIT
 
 
-def test_an_older_commit_never_takes_the_release_back(
-    github: GitHub, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+@pytest.mark.parametrize(
+    ("commit", "relation", "status", "why"),
+    [
+        # An earlier run published while this job waited its turn.
+        (COMMIT, "behind", 0, "nothing is changed: the release already holds this commit"),
+        (
+            OLDER_COMMIT,
+            "behind",
+            0,
+            f"nothing is changed: the release holds the newer commit {COMMIT}",
+        ),
+        (OLDER_COMMIT, "diverged", 1, "not updated::refs/heads/master was rewritten"),
+    ],
+)
+def test_the_release_only_moves_forward(
+    github: GitHub,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    commit: str,
+    relation: str,
+    status: int,
+    why: str,
 ) -> None:
     github.publish(COMMIT, ASSETS)
-    files = write_set(tmp_path / "set", commit=OLDER_COMMIT)
+    github.relations[COMMIT, OLDER_COMMIT] = relation
+    files = write_set(tmp_path / "set", commit=commit)
 
-    assert _update(files) == 1
+    assert _update(files) == status
 
     assert github.log == []
     assert github.tag == COMMIT
     assert published_commit(REPO) == COMMIT
-    assert "the tag only moves forward" in capsys.readouterr().out
+    assert why in capsys.readouterr().out
+
+
+def test_a_request_by_hand_publishes_the_same_commit_again(
+    github: GitHub, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    github.publish(COMMIT, ASSETS)
+    monkeypatch.setenv("PUBLISH_REPUBLISH", "true")
+
+    assert _update(write_set(tmp_path / "set")) == 0
+
+    assert "upload 12" in github.log
+    assert github.names == sorted(ASSETS)
 
 
 @pytest.mark.parametrize(
@@ -465,7 +498,7 @@ def test_a_refused_tag_move_is_a_warning_and_the_release_is_updated_all_the_same
 
     # The next publish tries the move again.
     github.tag_error = None
-    assert _update(files) == 0
+    assert _update(files, "--republish") == 0
     assert github.tag == COMMIT
     assert "still points at" not in github.release["body"]
 
@@ -516,11 +549,11 @@ def test_an_older_commit_does_not_take_the_release_back_while_the_tag_lags_behin
     github.tag = OLDER_COMMIT
     files = write_set(tmp_path / "set", commit=MIDDLE_COMMIT)
 
-    assert _update(files) == 1
+    assert _update(files) == 0
 
     assert github.log == []
     assert published_commit(REPO) == COMMIT
-    assert f"the release holds {COMMIT}" in capsys.readouterr().out
+    assert f"the release holds the newer commit {COMMIT}" in capsys.readouterr().out
 
 
 def test_a_rerun_finishes_what_a_failed_run_left(github: GitHub, tmp_path: Path) -> None:

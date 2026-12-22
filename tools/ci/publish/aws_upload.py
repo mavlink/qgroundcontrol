@@ -20,16 +20,16 @@ a name that the set no longer has therefore stays where it was: the record and t
 list what belongs to the publication, and the command warns of the names that the previous
 record lists and this set lacks.
 
-Before its first upload each command reads that record and stops when the directory would go
-backwards, when it holds another repository's build, or when S3 does not say what it holds.
-``--record-read`` (``PUBLISH_RECORD_READ``) says how. ``public``, the default, fetches the
-record's public URL, as ``publish_decide.py`` does and as anyone can: the role needs no read
-permission, a missing object (403, or 404) counts as nothing published, and any other answer
-stops the command. A record that exists and is not public therefore passes for none, which is
-why each command reads its own record back from that URL after the upload and fails when it
-cannot. ``credentialed`` reads with ``aws s3api get-object`` instead, which tells the two apart:
-only "no such key" counts as nothing published. It needs ``s3:GetObject`` on the records and
-``s3:ListBucket`` on the bucket.
+Before its first upload each command reads that record and decides as ``publish_decide.py`` did,
+with the same functions: the job waited its turn since. What the directory already holds, a newer
+build, or a tag that names another commit by now ends the command with nothing to do.
+``--republish``, which a request by hand sets, uploads again what the directory holds. The command
+fails when the directory holds another repository's build, or when S3 does not say what it holds.
+
+The record is read from its public URL, as anyone can: the role needs no read permission, a
+missing object (403, or 404) counts as nothing published, and any other answer stops the command.
+A record that exists and is not public therefore passes for none, which is why each command reads
+its own record back from that URL after the upload and fails when it cannot.
 
 ``latest/`` is the exception: it held a release before this workflow recorded any, so without
 a record ``promote`` stops instead of taking it for empty. ``--force-latest``, which only a
@@ -52,6 +52,7 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from urllib.error import HTTPError
@@ -82,14 +83,16 @@ from qgc_tools.release_tag_check import (
 from ci.publish.publish_set import (
     PublishSet,
     PublishSetError,
+    RewrittenHistoryError,
     build_facts,
     load_set,
     set_table,
     tag_problem,
+    target_verdict,
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Callable, Mapping, Sequence
 
 S3_BUCKET = "qgroundcontrol"
 # The repository whose builds the bucket holds.
@@ -99,25 +102,16 @@ S3_URL = "https://qgroundcontrol.s3.us-west-2.amazonaws.com"
 LATEST_PREFIX = "latest"
 STATE_NAME = "published.json"
 STATE_SCHEMA_VERSION = 1
-# How a command reads the record of the directory it is about to write: from the public URL,
-# or with the job's AWS credentials. The first is the default.
-RECORD_READS = ("public", "credentialed")
-RECORD_READ_VARIABLE = "PUBLISH_RECORD_READ"
 _COMMIT = re.compile(r"[0-9a-f]{40}")
 _REF = re.compile(r"refs/(?:heads|tags)/([A-Za-z0-9._-]+)")
-# S3's answer to a read of an object that does not exist, given only to a caller that may list
-# the bucket: any other caller is denied, whether the object exists or not.
-_NO_SUCH_KEY = re.compile(r"\((?:NoSuchKey|404)\)")
-ROLE_PERMISSIONS = (
-    "The publishing role needs s3:GetObject on builds/*/published.json and latest/published.json, "
-    "s3:ListBucket on the bucket (without it S3 denies the read of a missing record instead of "
-    "reporting it missing), s3:PutObject and s3:PutObjectAcl on builds/* and latest/*, and "
-    "cloudfront:CreateInvalidation on the distribution."
-)
 
 
 class PublishedStateError(RuntimeError):
     """A directory's ``published.json`` cannot be read or is not a record this script wrote."""
+
+
+class RefusedError(PublishedStateError):
+    """A directory cannot be compared with these packages: someone has to look at what it holds."""
 
 
 class UploadError(RuntimeError):
@@ -253,7 +247,7 @@ def public_record(prefix: str) -> Record | None:
 
     None is no proof that nothing is published: S3 answers 403 both for a missing object and
     for one that is not public. A command finds out that its own record is not public by
-    reading it back after the upload (``execute``), and ``read_record`` tells the two apart.
+    reading it back after the upload (``execute``).
     Raises PublishedStateError when the record cannot be fetched or does not name a commit.
     """
     url = f"{S3_URL}/{prefix}/{STATE_NAME}"
@@ -268,92 +262,78 @@ def public_record(prefix: str) -> Record | None:
     return _record(url, text)
 
 
-def read_record(prefix: str, scratch: Path) -> Record | None:
-    """Return what ``<prefix>/published.json`` records, read with the job's AWS credentials.
+def release_verdict(
+    tag: str, commit: str, held: Record | None, *, republish: bool = False, force: bool = False
+) -> tuple[bool, str]:
+    """Return whether release *tag* at *commit* replaces what ``latest/`` holds, and why.
 
-    None only when S3 reports that the object does not exist. Access denied, and any other
-    failure, raises PublishedStateError: the directory may hold a newer build. *scratch* is
-    where the record is downloaded to.
+    ``latest/`` is ordered by version, not by commit: two tags on one commit are two releases,
+    and a patch release on an older Stable line is older than a newer line's release. It goes
+    back to an older release only when *force* asks for that. The release it holds gives way
+    to the same release at another commit: its tag was moved and built again.
+
+    Raises RefusedError without a record (*held* is None): ``latest/`` held a release before it
+    had one, so it is not taken for empty unless *force* says to replace whatever it holds.
     """
-    key = f"{prefix}/{STATE_NAME}"
-    source = f"s3://{S3_BUCKET}/{key}"
-    command = ["aws", "s3api", "get-object", "--bucket", S3_BUCKET, "--key", key, str(scratch)]
-    try:
-        result = run_captured(command)
-    except OSError as exc:
-        raise PublishedStateError(f"cannot read {source}, so nothing is uploaded: {exc}") from exc
-    if result.returncode != 0:
-        detail = (result.stderr or "").strip() or f"aws exited with status {result.returncode}"
-        if _NO_SUCH_KEY.search(detail):
-            return None
-        raise PublishedStateError(
-            f"cannot read {source}, so nothing is uploaded: {detail}. {ROLE_PERMISSIONS}"
+    version = release_version(tag)
+    if version is None:
+        raise ValueError(f"{tag!r} is not a release tag")
+    if held is None:
+        if force:
+            return True, "has no public record of what it holds, and is replaced as requested"
+        raise RefusedError(
+            f"has no publication record ({STATE_NAME}), so the release it holds cannot be "
+            f"compared with {tag}. Write the record of the release that latest/ holds "
+            "(`aws_upload.py seed`, .github/ci-notes/platforms.md#seeding-the-latest-record) and "
+            f"re-run this job, or publish {tag} by hand with force_latest."
         )
-    try:
-        return _record(source, scratch.read_bytes())
-    except OSError as exc:
-        raise PublishedStateError(f"cannot read {source}: {exc}") from exc
-
-
-def held_record(prefix: str, read: str, scratch: Path) -> Record | None:
-    """Return the record of what *prefix*/ holds before anything is uploaded there, or None.
-
-    *read* is one of RECORD_READS. Raises PublishedStateError when the read does not say what
-    the directory holds.
-    """
-    if read == "credentialed":
-        return read_record(prefix, scratch)
-    try:
-        return public_record(prefix)
-    except PublishedStateError as exc:
+    held_version = release_version(held.release or "")
+    if held_version is None:
+        if force:
+            return True, f"replaces {held.commit}, whose release is not recorded"
         raise PublishedStateError(
-            f"{exc}, so nothing is uploaded: what the directory holds is unknown"
-        ) from exc
+            f"latest/ holds {held.commit}, but its record does not name the release, so {tag} "
+            "cannot be compared with it. Publish by hand with force_latest to replace it."
+        )
+    if held_version == version:
+        if held.commit != commit:
+            return True, f"replaces {held.commit} of the same release"
+        if republish:
+            return True, "holds this release, which is published again"
+        return False, "already holds this release"
+    if held_version < version:
+        return True, f"moves forward from {held.release}"
+    if force:
+        return True, f"goes back from {held.release}, as requested"
+    return False, f"holds the newer release {held.release}"
 
 
-def regression(
-    held: Record | None, files: PublishSet, prefix: str, *, force: bool = False
-) -> str | None:
-    """Return why *prefix*/ keeps what it holds instead of taking the set, or None when it may.
+def held_verdict(
+    held: Record | None,
+    prefix: str,
+    *,
+    repository: str,
+    ref: str,
+    commit: str,
+    relation: Callable[[str, str], str | None],
+    republish: bool = False,
+    force: bool = False,
+) -> tuple[bool, str]:
+    """Return whether *prefix*/ takes *commit* of *ref* in place of what it holds, and why.
 
-    A branch's directory only moves forward, and a tag's own directory takes what the tag
-    names; without a record either holds nothing. ``latest/`` held a release before it had a
-    record, so it takes only the release its record names or a newer one, and none without a
-    record, unless *force* says to replace whatever it holds. Another repository's build is
-    not compared with and not replaced: its commits mean nothing here.
+    Raises RefusedError for another repository's build, whose commits mean nothing here, and for
+    a ``latest/`` without a record. *force* replaces whatever ``latest/`` holds.
     """
-    if prefix == LATEST_PREFIX and force:
-        return None
-    if held is not None and held.repository not in ("", files.repository):
-        return (
-            f"holds a build of {held.repository}, not of {files.repository}: its record must "
+    latest = prefix == LATEST_PREFIX
+    if held and held.repository not in ("", repository) and not (latest and force):
+        raise RefusedError(
+            f"holds a build of {held.repository}, not of {repository}: its record must "
             "be removed before this repository publishes there"
         )
-    if prefix == LATEST_PREFIX:
-        if held is None:
-            return (
-                f"has no publication record ({STATE_NAME}), so the release it holds cannot be "
-                f"compared with {files.ref_name}. Write the record of the release that "
-                "latest/ holds (`aws_upload.py seed`, "
-                ".github/ci-notes/platforms.md#seeding-the-latest-record) and re-run this job, "
-                f"or publish {files.ref_name} by hand with force_latest."
-            )
-        version = release_version(held.release or "")
-        if version is None:
-            return f"holds {held.commit}, and its record does not name the release"
-        # promote admits release tags only, so the set's ref has a version.
-        if version > (release_version(files.ref_name) or (0, 0, 0)):
-            return f"holds the newer release {held.release}"
-        return None
-    if held is None or files.is_tag or held.commit == files.commit:
-        return None
-    found = compare_commits(files.repository, held.commit, files.commit)
-    if found == "ahead":
-        return None
-    return (
-        f"holds {held.commit}, and {files.commit} is {found or 'unknown to the repository'} "
-        "relative to it"
-    )
+    if latest:
+        tag = ref.removeprefix("refs/tags/")
+        return release_verdict(tag, commit, held, republish=republish, force=force)
+    return target_verdict(ref, held.commit if held else None, commit, relation, republish=republish)
 
 
 def _upload(path: Path, key: str) -> None:
@@ -379,8 +359,8 @@ def execute(plan: S3Plan, state: dict[str, Any], state_path: Path) -> None:
     if record is None or record.commit != state["commit"]:
         raise UploadError(
             f"s3://{S3_BUCKET}/{plan.state_key} was uploaded but cannot be read back from "
-            f"{S3_URL}/{plan.state_key}{why}. A run that reads the record there (the default) "
-            "takes a record it cannot read for none, which switches the never-regress check "
+            f"{S3_URL}/{plan.state_key}{why}. A run that reads the record "
+            "there takes a record it cannot read for none, which switches the never-regress check "
             "off: an older commit can then replace a newer one in a builds/ directory, and "
             "latest/ refuses every release. Do not ignore this failure: make the object "
             "publicly readable (the bucket's public-access and ACL settings), then re-run "
@@ -411,35 +391,58 @@ def _summarize(
 
 def _run(args: argparse.Namespace, files: PublishSet, plan: S3Plan, *, force: bool = False) -> int:
     title = f"S3 {plan.prefix}/"
+    failed = f"{title} not published"
     for path, key in plan.uploads:
         print(f"{path.name} -> s3://{S3_BUCKET}/{key}")
     print(f"record -> s3://{S3_BUCKET}/{plan.state_key}")
+    try:
+        held = public_record(plan.prefix)
+    except PublishedStateError as exc:
+        reason = f"{exc}, so nothing is uploaded: what the directory holds is unknown"
+        gh_error(reason, title=failed)
+        return 1
+    moved, refused = None, ""
+    try:
+        # The job waited its turn since the decision: an earlier run may have published, and a
+        # tag can be moved.
+        if files.is_tag:
+            moved = tag_problem(files.repository, files.ref_name, files.commit)
+        takes, why = held_verdict(
+            held,
+            plan.prefix,
+            repository=files.repository,
+            ref=files.ref,
+            commit=files.commit,
+            relation=partial(compare_commits, files.repository),
+            republish=args.republish,
+            force=force,
+        )
+    except RefusedError as exc:
+        takes, why, refused = False, "", f"{plan.prefix}/ {exc}"
+    except (PublishedStateError, RewrittenHistoryError, subprocess.CalledProcessError) as exc:
+        gh_error(str(getattr(exc, "stderr", None) or exc).strip(), title=failed)
+        return 1
+    if moved or not (takes or refused):
+        reason = moved or f"{plan.prefix}/ {why}"
+        print(f"nothing is uploaded: {reason}")
+        _summarize(title, files, plan, f"⏭️ not published: {reason}")
+        return 0
     if args.dry_run:
-        _summarize(title, files, plan, "🧪 dry run: nothing was uploaded")
+        would = f", and the job would refuse to: {refused}" if refused else ""
+        _summarize(title, files, plan, f"🧪 dry run: nothing was uploaded{would}")
         return 0
     if not env_flag("HAS_AWS_CREDENTIALS", default=True):
         gh_warning(f"No AWS credentials are configured: nothing was uploaded to {plan.prefix}/")
         _summarize(title, files, plan, "⚠️ skipped: no AWS credentials are configured")
         return 0
-    state_path = files.directory / STATE_NAME
-    try:
-        held = held_record(plan.prefix, args.record_read, state_path.with_suffix(".held.json"))
-        refused = regression(held, files, plan.prefix, force=force)
-    except (PublishedStateError, subprocess.CalledProcessError) as exc:
-        gh_error(str(getattr(exc, "stderr", None) or exc).strip(), title=f"{title} not published")
-        return 1
     if refused:
-        gh_error(f"Nothing is uploaded: {plan.prefix}/ {refused}", title=f"{title} not published")
-        return 1
-    # The job waited its turn since the decision, and a tag can be moved meanwhile.
-    if files.is_tag and (moved := tag_problem(files.repository, files.ref_name, files.commit)):
-        gh_error(f"Nothing is uploaded: {moved}", title=f"{title} not published")
+        gh_error(f"Nothing is uploaded: {refused}", title=failed)
         return 1
     state = published_state(files, run_url=args.run_url, published_at=datetime.now(UTC))
     try:
-        execute(plan, state, state_path)
+        execute(plan, state, files.directory / STATE_NAME)
     except UploadError as exc:
-        gh_error(str(exc), title=f"{title} not published")
+        gh_error(str(exc), title=failed)
         return 1
     names = {package.name for package in files.packages}
     left = sorted(set(held.files) - names) if held else []
@@ -562,11 +565,11 @@ def main(argv: list[str] | None = None) -> int:
             help="Print what would be uploaded without uploading (default: $PUBLISH_DRY_RUN)",
         )
         command.add_argument(
-            "--record-read",
-            default=env_default(RECORD_READ_VARIABLE, RECORD_READS[0]),
-            metavar=f"{{{','.join(RECORD_READS)}}}",
-            help="Read the record of what the directory holds from its public URL, or with the "
-            f"AWS credentials (default: ${RECORD_READ_VARIABLE}, else {RECORD_READS[0]})",
+            "--republish",
+            action="store_true",
+            default=env_flag("PUBLISH_REPUBLISH"),
+            help="Publish again a commit the target already holds, as a request by hand does "
+            "(default: $PUBLISH_REPUBLISH)",
         )
         if name == "promote":
             command.add_argument(
@@ -610,12 +613,6 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_seed(args)
     if args.command == "invalidate":
         return cmd_invalidate(args)
-    if args.record_read not in RECORD_READS:
-        gh_error(
-            f"The record read must be {' or '.join(RECORD_READS)}, not {args.record_read!r} "
-            f"(--record-read, {RECORD_READ_VARIABLE})"
-        )
-        return 1
     try:
         files = load_set(args.directory, ref=args.ref, commit=args.commit)
     except PublishSetError as exc:

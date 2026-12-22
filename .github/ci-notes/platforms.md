@@ -311,9 +311,6 @@ anonymously from the bucket's public URL (not CloudFront, which can be stale).
   [seeded](#seeding-the-latest-record) or you use `force_latest`.
 - `latest/` is ordered by version, not commit. A patch release on an older line goes only to
   `builds/<tag>/`. The same tag moved to another commit does replace it.
-- **Credentialed read** (optional): add `PUBLISH_RECORD_READ: credentialed` to the `env` of both
-  `s3-builds` and `s3-latest`, after granting the [extra permissions](#aws-setup). It tells a
-  private record from a missing one.
 - After an upload, `aws_upload.py invalidate` sends `/builds/<ref>/*` or `/latest/*`. A failed
   invalidation fails the job though the files are correct; re-running failed jobs sends it again
   (a hand-started run uploads again first). The first 1,000 paths a month per AWS account are free.
@@ -413,35 +410,6 @@ delete on `builds/` or `latest/`):
 `MirrorGStreamer` is for `mirror-gstreamer.yml`, which uses the same role. Without
 `s3:GetObject` there it silently re-uploads every file.
 
-**Only for the credentialed read**, add these statements. Without `s3:ListBucket`, S3 answers
-`AccessDenied` instead of `NoSuchKey`, so the first publication of every ref fails.
-
-```json
-[
-  {
-    "Sid": "ReadPublishedRecords",
-    "Effect": "Allow",
-    "Action": "s3:GetObject",
-    "Resource": [
-      "arn:aws:s3:::qgroundcontrol/builds/*/published.json",
-      "arn:aws:s3:::qgroundcontrol/latest/published.json"
-    ]
-  },
-  {
-    "Sid": "TellAMissingRecordFromADeniedOne",
-    "Effect": "Allow",
-    "Action": "s3:ListBucket",
-    "Resource": "arn:aws:s3:::qgroundcontrol"
-  }
-]
-```
-
-With the role's credentials, this must fail with `NoSuchKey`, not `AccessDenied`:
-
-```sh
-aws s3api get-object --bucket qgroundcontrol --key builds/none/published.json /dev/null
-```
-
 **Trust policy.** Publish Builds always presents `refs/heads/master`, even when publishing a tag or
 `Stable*` branch. `Stable_V5.1` still uploads from its own build jobs, so keep its two subjects
 while releases are made from it:
@@ -513,7 +481,6 @@ aws iam get-role --role-name <the role's name> --query Role.AssumeRolePolicyDocu
 | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | `Not authorized to perform sts:AssumeRoleWithWebIdentity` | Trust policy lacks the `master` subject or audience, or wrong role ARN                                  |
 | `cannot read https://.../published.json`                  | S3 error (re-run) or the object is not a record (rewrite it, see [seeding](#seeding-the-latest-record)) |
-| `cannot read s3://.../published.json`, `AccessDenied`     | Credentialed read without `s3:GetObject` or `s3:ListBucket`                                             |
 | `S3 upload failed`, `AccessDenied`                        | Missing `s3:PutObject` or `s3:PutObjectAcl`, or the bucket refuses public ACLs                          |
 | `was uploaded but cannot be read back`                    | **Restore public access now**, then re-run the job                                                      |
 | `CloudFront ... not invalidated`                          | Missing `cloudfront:CreateInvalidation` or wrong `AWS_DISTRIBUTION_ID`; re-run failed jobs              |
