@@ -3,6 +3,7 @@
 #include <chrono>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include <QtCore/QByteArray>
 
@@ -38,6 +39,14 @@ void send(ScriptedReceiver& link, const QByteArray& bytes)
 {
     link.clearReplies();
     link.queueReply(bytes);
+}
+
+/// Collects the result of every command into @a commands, which must outlive the driver.
+GPSDriverObserver recordCommands(std::vector<GPSConfigurationEvidence>& commands)
+{
+    GPSDriverObserver observer;
+    observer.commandFinished = [&commands](const GPSConfigurationEvidence& result) { commands.push_back(result); };
+    return observer;
 }
 
 struct SatelliteStream
@@ -541,7 +550,8 @@ void GPSDriverTest::_configurationDeadline()
     ConfigurationProbeTransport transport;
     transport.cap = std::chrono::milliseconds(capMs);
     transport.delayReturn = delayReturn;
-    GPSDriver driver(GPSType::ublox, transport, {.base = fixedBaseAt(47, 8, 500, 1)}, {}, transport.clock.source());
+    std::vector<GPSConfigurationEvidence> commands;
+    GPSDriver driver(GPSType::ublox, transport, {.base = fixedBaseAt(47, 8, 500, 1)}, {}, transport.clock.source(), recordCommands(commands));
     expectLogMessage("GPS.GPSDriver", QtWarningMsg, QRegularExpression("Driver configuration failed"));
     QVERIFY(!driver.configure());
     verifyExpectedLogMessage();
@@ -550,8 +560,8 @@ void GPSDriverTest::_configurationDeadline()
     if (delayReturn) {
         // A write that returns after its deadline still sends its whole frame; only the reply wait times out.
         QVERIFY(transport.boundedCalls >= 1);
-        QVERIFY(!driver.configurationEvidence().empty());
-        const auto& evidence = driver.configurationEvidence().front();
+        QVERIFY(!commands.empty());
+        const auto& evidence = commands.front();
         QVERIFY(evidence.acceptedBytes > 0);
         QCOMPARE(evidence.writtenBytes, evidence.acceptedBytes);
     }
@@ -572,13 +582,14 @@ void GPSDriverTest::_configurationWriteEvidence()
     GPSTestClock clock(GPSTestClock::START_US);
     ModelReceiver<ScriptedReceiver::Model> link(clock);
     link.setWriteHandler([result](const QByteArray&, const ScriptedReceiver::WriteContext&) { return std::optional(result); });
-    GPSDriver driver(GPSType::ublox, link, {.base = fixedBaseAt(47, 8, 500, 1)}, {}, clock.source());
+    std::vector<GPSConfigurationEvidence> commands;
+    GPSDriver driver(GPSType::ublox, link, {.base = fixedBaseAt(47, 8, 500, 1)}, {}, clock.source(), recordCommands(commands));
     expectLogMessage("GPS.GPSDriver", QtWarningMsg, QRegularExpression("Driver configuration failed"));
     QVERIFY(!driver.configure());
     verifyExpectedLogMessage();
     QCOMPARE(driver.configurationError(), result.detail);
-    QVERIFY(!driver.configurationEvidence().empty());
-    for (const auto& command : driver.configurationEvidence()) {
+    QVERIFY(!commands.empty());
+    for (const auto& command : commands) {
         QCOMPARE(command.outcome, result.status == GPSWriteStatus::Cancelled ? GPSCommandOutcome::Cancelled : GPSCommandOutcome::TransportError);
         QCOMPARE(command.acceptedBytes, result.acceptedBytes);
         QCOMPARE(command.writtenBytes, result.writtenBytes);
@@ -719,12 +730,13 @@ void GPSDriverTest::_cancelFixedBaseCheck()
     int corrections = 0;
     sinks.onSurveyIn = [&](const auto& report) { status = report; };
     sinks.onRTCM = [&](const auto&) { ++corrections; };
-    GPSDriver driver(GPSType::ublox, transport, {.base = fixedBaseAt(47, 8, 500, 1)}, sinks, clock.source());
+    std::vector<GPSConfigurationEvidence> commands;
+    GPSDriver driver(GPSType::ublox, transport, {.base = fixedBaseAt(47, 8, 500, 1)}, sinks, clock.source(), recordCommands(commands));
     expectLogMessage("GPS.GPSDriver", QtWarningMsg, QRegularExpression("Driver configuration failed"));
     QVERIFY(!driver.configure());
     verifyExpectedLogMessage();
-    QVERIFY(!driver.configurationEvidence().empty());
-    const auto& wait = driver.configurationEvidence().back();
+    QVERIFY(!commands.empty());
+    const auto& wait = commands.back();
     QCOMPARE(wait.command, QByteArray("UBX-NAV-PVT own position"));
     QCOMPARE(wait.outcome, GPSCommandOutcome::Cancelled);
     QVERIFY(status.fixedCheck && status.fixedCheck->result == GPSFixedBaseCheck::Result::Waiting);
@@ -858,7 +870,8 @@ void GPSDriverTest::_automaticDetection()
         reported.append(type);
         link.septentrio.model.streaming = false;
     };
-    GPSDriver driver(GPSType::automatic, link.transport, config, sinks, link.clock.source());
+    std::vector<GPSConfigurationEvidence> commands;
+    GPSDriver driver(GPSType::automatic, link.transport, config, sinks, link.clock.source(), recordCommands(commands));
     if (!warning.isEmpty()) {
         expectLogMessage("GPS.GPSDriver", QtWarningMsg, QRegularExpression(warning));
     }
@@ -871,7 +884,7 @@ void GPSDriverTest::_automaticDetection()
     QCOMPARE(driver.configuredBaudRate(), error.isEmpty() ? 115200u : 0u);
     if (!error.isEmpty()) {
         // An unsupported request fails before any receiver command.
-        QVERIFY(driver.configurationEvidence().empty());
+        QVERIFY(commands.empty());
         QVERIFY(link.transport.commands().isEmpty());
     } else {
         link.transport.queueReply(GoldenScenario::rtcm1005());

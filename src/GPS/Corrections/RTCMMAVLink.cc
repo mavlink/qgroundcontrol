@@ -27,11 +27,7 @@ namespace {
 
 bool acceptsCorrections(const std::shared_ptr<LinkInterface>& link)
 {
-    if (!link || !link->isConnected() || link->isLogReplay()) {
-        return false;
-    }
-    const auto config = link->linkConfiguration();
-    return config && !config->isHighLatency();
+    return link && link->isConnected() && RTCMMAVLink::acceptsCorrections(link->linkConfiguration().get());
 }
 
 qint32 serialBaud([[maybe_unused]] const LinkConfiguration* config)
@@ -115,6 +111,11 @@ RTCMMAVLink::~RTCMMAVLink()
     qCDebug(RTCMMAVLinkLog) << this;
 }
 
+bool RTCMMAVLink::acceptsCorrections(const LinkConfiguration* config)
+{
+    return config && config->type() != LinkConfiguration::TypeLogReplay && !config->isHighLatency();
+}
+
 bool RTCMMAVLink::activeLinkShared() const
 {
     if (_vehicles != GPSCorrectionSettings::ActiveVehicle) {
@@ -126,7 +127,7 @@ bool RTCMMAVLink::activeLinkShared() const
         return false;
     }
     const auto link = active->vehicleLinkManager()->primaryLink().lock();
-    if (!acceptsCorrections(link)) {
+    if (!::acceptsCorrections(link)) {
         return false;
     }
     // A vehicle can hear the broadcast even when it uses this link only as a backup.

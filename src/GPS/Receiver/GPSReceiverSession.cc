@@ -319,7 +319,7 @@ QStringList GPSReceiverSession::unexpectedConstellations() const
     QStringList names;
     const auto check = [&](GPSCorrectionConstellation setting, GPSConstellation system) {
         if (disabled.testFlag(setting) && _rtcmOutput.repeatedObservations(system, now, GPSCorrectionSelector::FRESHNESS_TIMEOUT)) {
-            names.append(GPSCorrectionManager::constellationName(system));
+            names.append(gpsConstellationName(system));
         }
     };
     check(GPSCorrectionConstellation::GLONASS, GPSConstellation::GLONASS);

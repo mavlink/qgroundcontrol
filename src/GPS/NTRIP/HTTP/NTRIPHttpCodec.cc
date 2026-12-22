@@ -7,7 +7,7 @@
 #include <QtCore/QRegularExpression>
 #include <QtCore/QUrl>
 
-#include "NTRIPConfiguration.h"
+#include "NTRIPConnectionConfig.h"
 #include "QGCNetworkClient.h"
 
 namespace {

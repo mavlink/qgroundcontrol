@@ -5,7 +5,6 @@
 #include <memory>
 #include <optional>
 
-#include <QtCore/QHash>
 #include <QtCore/QList>
 #include <QtCore/QObject>
 #include <QtCore/QPointer>
@@ -17,6 +16,7 @@
 #include "GPSReceiverDescriptor.h"
 #include "GPSReceiverDiagnostics.h"
 #include "GPSReceiverReports.h"
+#include "GPSReceiverSerialPorts.h"
 #include "ScheduledTask.h"
 
 class GPSCorrectionManager;
@@ -37,32 +37,9 @@ struct GPSReceiverDependencies
     PositionManager* positions = nullptr;
     /// This receiver only supplies the operator's position and never configures a base.
     bool positionOnly = false;
-#ifndef QGC_NO_SERIAL_LINK
     /// The serial devices a receiver may connect or discover, and their claims; without it none is available. A
     /// session holds its claim until its worker has stopped, and ends unplugged when a scan no longer lists its device.
     SerialPortManager* serialPorts = nullptr;
-#endif
-};
-
-/// A serial device the receiver settings offer.
-struct GPSSerialPortEntry
-{
-    Q_GADGET
-    QML_VALUE_TYPE(gpsSerialPortEntry)
-    QML_STRUCTURED_VALUE
-
-    // clang-format off
-    Q_PROPERTY(QString value MEMBER value FINAL)
-    Q_PROPERTY(QString label MEMBER label FINAL)
-    // clang-format on
-
-public:
-    /// The name the device setting stores for the port.
-    QString value;
-    /// What the picker shows.
-    QString label;
-
-    bool operator==(const GPSSerialPortEntry&) const = default;
 };
 
 /// Runs the local GPS receiver session and publishes its status Facts, corrections, and position.
@@ -115,7 +92,7 @@ class GPSReceiver : public QObject, private GPSReceiverConnector
     // clang-format on
 
     friend class GPSReceiverTest;
-    friend class GPSReceiverSettingsBindingTest;
+    friend class GPSSettingsBindingsTest;
     friend class GPSReceiverConnectionPolicyTest;
 
 public:
@@ -146,7 +123,7 @@ public:
     /// survives replugging where the port has one, else its system location. The port that the saved device names
     /// goes by the saved name instead, so that the picker finds its selection. "label" is the device's description
     /// and system location, marked when another QGroundControl connection, such as a vehicle link, holds the port.
-    QList<GPSSerialPortEntry> serialPortEntries() const { return _serialPortEntries; }
+    QList<GPSSerialPortEntry> serialPortEntries() const;
 
     /// The application's serial rates that a receiver accepts as an explicit rate; empty without serial links.
     static QList<int> serialBaudRates();
@@ -184,14 +161,7 @@ public:
     /// Disconnect also cancels pending retries for saved and automatically discovered receivers.
     bool canDisconnect() const;
 
-    bool serialSupported() const
-    {
-#ifdef QGC_NO_SERIAL_LINK
-        return false;
-#else
-        return true;
-#endif
-    }
+    bool serialSupported() const;
 
     /// The connection or input problem, else a recent report that the receiver dropped output.
     QString errorMessage() const;
@@ -305,7 +275,6 @@ private:
     void endConnection(bool clearError) override;
     bool connectTcp(const QString& host, quint16 port, GPSType type, GPSReceiverConnectionOptions options) override;
     bool connectUdp(quint16 port, GPSType type) override;
-#ifndef QGC_NO_SERIAL_LINK
     bool connectSerial(const QString& device, GPSType type, uint32_t baudRate, GPSReceiverConnectionOptions options, GPSSerialClaim claim) override;
     bool serialPortAvailable(const QString& device) const override;
     QString serialPortLabel(const QString& device) const override;
@@ -316,18 +285,11 @@ private:
     /// that the device is saved by.
     void _onSerialPortsEnumerated(const QStringList& devices);
     void _updateSerialPortEntries();
-    /// The system location of the listed port that @a device names, which a session opens, claims and shows; the
-    /// name itself while no port is listed by it.
-    QString _serialLocation(const QString& device) const;
     /// Asks the settings to save the port by its persistent name, if the receiver is connected on the saved device
     /// and that names the port by another.
     void _usePersistentSerialDevice();
-    QString _persistentSerialDevice(const QString& device) const;
     void _scanSerialPorts();
-    QString _serialIdentity(const QString& location) const;
-    bool _ambiguousUsbLink(const QString& device) const;
     void _pauseForSharedUsbLink();
-#endif
 
     QString _detectionKey(bool passive, const QString& sourceInstance, const QString& serialDevice) const;
     bool _connectConfigured(GPSSurveyAction action);
@@ -365,6 +327,7 @@ private:
     GPSSourceHealth* const _positionHealth;
     ScheduledTask _outputOverflowTask;
     ScheduledTask _pollTask;
+    GPSReceiverSerialPorts* const _serial;
     quint64 _sessionCount = 0;
     QString _diagnosticKey;
     GPSReceiverHistory _history;
@@ -380,15 +343,6 @@ private:
     bool _shuttingDown = false;
     QString _surveyEndpoint;
     bool _persistentChangesAllowed = false;
-    QList<GPSSerialPortEntry> _serialPortEntries;
-#ifndef QGC_NO_SERIAL_LINK
-    const QPointer<SerialPortManager> _serialPorts;
-    QString _usbLinkDirectory = QStringLiteral("/dev/serial");
     /// The device that was opened, retained while the operator reviews a survey.
     QString _surveyDeviceId;
-    /// The claims this receiver made, by system location, which never mark their port as in use, even while a
-    /// retired session's worker still holds one.
-    QHash<QString, std::weak_ptr<const SerialPortManager::Reservation>> _serialClaims;
-    std::function<std::unique_ptr<GPSTransport>(const QString&, GPSCancelToken)> _serialTransportFactory;
-#endif
 };

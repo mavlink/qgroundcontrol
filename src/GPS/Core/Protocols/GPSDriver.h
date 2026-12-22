@@ -4,7 +4,6 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
-#include <vector>
 
 #include <QtCore/QByteArray>
 #include <QtCore/QString>
@@ -47,6 +46,7 @@ struct GPSDriverSinks
 /// and only until the next configuration or driver destruction.
 struct GPSDriverObserver
 {
+    /// Every finished command, including those of a failed configuration.
     std::function<void(const GPSConfigurationEvidence&)> commandFinished;
     std::function<void(const GPSProtocolEvent&)> decoded;
     std::function<void(const GPSReceiverDetection&, unsigned requestedBaud)> detected;
@@ -100,9 +100,6 @@ public:
     /// Failures take precedence over reports in the same cycle; receiving before a successful configure() is
     /// InvalidArgument.
     [[nodiscard]] GPSReceiveResult receiveOutcome(std::chrono::milliseconds timeout);
-
-    /// Latest configure() attempt; remains available after failure. Caller-thread access only.
-    [[nodiscard]] const std::vector<GPSConfigurationEvidence>& configurationEvidence() const;
 
     /// Diagnostic from the latest configure() failure; cleared when a new attempt starts.
     [[nodiscard]] const QString& configurationError() const;

@@ -99,7 +99,7 @@ void PositionManagerTest::_automaticRejectionMatchesPublication()
     PositionSource source;
     GPSSourceHealth health(nullptr, &scheduler);
     PositionManager service(nullptr, &scheduler);
-    GPSPositionSourceRegistration registration;
+    std::unique_ptr<GPSPositionSourceHandle> registration;
     if (providedHealth) {
         registration = service.registerReceiver(&health);
         QVERIFY(registration);
@@ -268,7 +268,7 @@ void PositionManagerTest::_registrationDuringNotification()
     GPSSourceHealth first(nullptr, &scheduler);
     GPSSourceHealth second(nullptr, &scheduler);
     PositionManager service(nullptr, &scheduler);
-    GPSPositionSourceRegistration replacement;
+    std::unique_ptr<GPSPositionSourceHandle> replacement;
     connect(&service, &PositionManager::selectionChanged, &service, [&] { replacement = service.registerReceiver(&second); }, Qt::SingleShotConnection);
 
     auto original = service.registerReceiver(&first);

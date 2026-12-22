@@ -10,9 +10,13 @@
 
 #include "AppMessages.h"
 #include "AudioOutput.h"
+#include "LinkConfiguration.h"
+#include "MultiVehicleManager.h"
 #include "QGCLoggingCategory.h"
 #include "RTCMFramer.h"
 #include "RuntimeScheduler.h"
+#include "Vehicle.h"
+#include "VehicleLinkManager.h"
 
 QGC_LOGGING_CATEGORY(GPSCorrectionManagerLog, "GPS.Corrections.GPSCorrectionManager")
 
@@ -78,6 +82,10 @@ GPSCorrectionManager::GPSCorrectionManager(QObject* parent, RuntimeScheduler* sc
             _udpSource->submit(data, receivedAtMs, sender);
         }
     });
+    if (auto* const vehicles = MultiVehicleManager::instance()) {
+        connect(vehicles, &MultiVehicleManager::activeVehicleChanged, this, &GPSCorrectionManager::_followActiveVehicle);
+        _followActiveVehicle(vehicles->activeVehicle());
+    }
     _tickTask.scheduleRepeating(std::chrono::seconds(1), [this]() {
         _retryUdpInput();
         _selectedRate.refresh();
@@ -398,6 +406,35 @@ void GPSCorrectionManager::_refresh(bool tick)
     }
 }
 
+void GPSCorrectionManager::_followActiveVehicle(Vehicle* vehicle)
+{
+    disconnect(_primaryLinkConnection);
+    const auto* const links = vehicle ? vehicle->vehicleLinkManager() : nullptr;
+    if (links) {
+        _primaryLinkConnection = connect(links, &VehicleLinkManager::primaryLinkChanged, this, [this, links]() { _followActiveLink(links->primaryLinkConfiguration()); });
+    }
+    _followActiveLink(links ? links->primaryLinkConfiguration() : nullptr);
+}
+
+void GPSCorrectionManager::_followActiveLink(const LinkConfiguration* config)
+{
+    disconnect(_linkLatencyConnection);
+    if (config) {
+        _linkLatencyConnection = connect(config, &LinkConfiguration::highLatencyChanged, this, [this, config]() { _updateActiveLink(config); });
+    }
+    _updateActiveLink(config);
+}
+
+void GPSCorrectionManager::_updateActiveLink(const LinkConfiguration* config)
+{
+    const bool eligible = RTCMMAVLink::acceptsCorrections(config);
+    const bool highLatency = config && config->isHighLatency();
+    const bool eligibleChanged = std::exchange(_activeLinkEligible, eligible) != eligible;
+    if (std::exchange(_activeLinkHighLatency, highLatency) != highLatency || eligibleChanged) {
+        emit activeLinkChanged();
+    }
+}
+
 QString GPSCorrectionManager::_describeLinkCapacity(const QList<RTCMMAVLink::Output>& outputs) const
 {
     const RTCMMAVLink::Output* slowest = nullptr;
@@ -425,7 +462,7 @@ void GPSCorrectionManager::_refreshStreamContent(qint64 now)
 {
     QStringList constellations;
     for (const RTCMStreamContent::Observed& observed : _streamContent.observed(now)) {
-        const QString name = constellationName(observed.constellation);
+        const QString name = gpsConstellationName(observed.constellation);
         //: %1 is a satellite constellation, such as Galileo, and %2 the number of its satellites the corrections have
         //: observations of. The space between them is a no-break space.
         constellations.append(tr("%1\u00A0%2").arg(name).arg(observed.satellites));
@@ -449,29 +486,6 @@ void GPSCorrectionManager::_refreshStreamContent(qint64 now)
     if (std::exchange(_streamWarning, warning) != warning || contentChanged) {
         emit streamContentChanged();
     }
-}
-
-QString GPSCorrectionManager::constellationName(GPSConstellation constellation)
-{
-    switch (constellation) {
-    case GPSConstellation::GPS:
-        return tr("GPS");
-    case GPSConstellation::GLONASS:
-        return tr("GLONASS");
-    case GPSConstellation::Galileo:
-        return tr("Galileo");
-    case GPSConstellation::BeiDou:
-        return tr("BeiDou");
-    case GPSConstellation::QZSS:
-        return tr("QZSS");
-    case GPSConstellation::SBAS:
-        return tr("SBAS");
-    case GPSConstellation::NavIC:
-        return tr("NavIC");
-    case GPSConstellation::Unknown:
-        break;
-    }
-    return {};
 }
 
 void GPSCorrectionManager::_alertOnLoss(const QList<RTCMMAVLink::Output>& outputs, qint64 now)

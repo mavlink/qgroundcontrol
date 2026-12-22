@@ -24,7 +24,9 @@
 #include "UdpForwarder.h"
 
 class GPSCorrectionManager;
+class LinkConfiguration;
 class RuntimeScheduler;
+class Vehicle;
 
 /// A begun correction source and the stream it delivers; destroying it ends the source.
 class GPSCorrectionSourceHandle
@@ -97,6 +99,8 @@ class GPSCorrectionManager : public QObject
     Q_PROPERTY(QGeoCoordinate          basePosition           READ basePosition           NOTIFY basePositionChanged           FINAL)
     Q_PROPERTY(quint64                 referenceRevision      READ referenceRevision      NOTIFY referenceChanged              FINAL)
     Q_PROPERTY(bool                    activeLinkShared       READ activeLinkShared       NOTIFY activeLinkSharedChanged       FINAL)
+    Q_PROPERTY(bool                    activeLinkEligible     READ activeLinkEligible     NOTIFY activeLinkChanged             FINAL)
+    Q_PROPERTY(bool                    activeLinkHighLatency  READ activeLinkHighLatency  NOTIFY activeLinkChanged             FINAL)
     Q_PROPERTY(bool                    noVehicleOutput        READ noVehicleOutput        NOTIFY noVehicleOutputChanged        FINAL)
     Q_PROPERTY(QString                 linkCapacityWarning    READ linkCapacityWarning    NOTIFY linkCapacityWarningChanged    FINAL)
     Q_PROPERTY(quint64                 completeFrames         READ completeFrames         NOTIFY vehicleFramesChanged          FINAL)
@@ -185,7 +189,6 @@ public:
 
     QString streamContent() const { return _streamContentText; }
     QString streamWarning() const { return _streamWarning; }
-    static QString constellationName(GPSConstellation constellation);
 
     RTCMStationStatus stationStatus() const { return _stationStatus; }
 
@@ -199,6 +202,12 @@ public:
     Q_INVOKABLE quint64 currentReferenceRevision() const { return _streamContent.referenceRevision(); }
 
     bool activeLinkShared() const { return _activeLinkShared; }
+
+    /// Corrections may go over the active vehicle's primary link.
+    bool activeLinkEligible() const { return _activeLinkEligible; }
+
+    /// The active vehicle's primary link is marked High Latency, so it gets no corrections.
+    bool activeLinkHighLatency() const { return _activeLinkHighLatency; }
 
     bool noVehicleOutput() const { return _noVehicleOutput; }
 
@@ -228,6 +237,7 @@ signals:
     void stationStatusChanged();
     void basePositionChanged();
     void activeLinkSharedChanged();
+    void activeLinkChanged();
     void noVehicleOutputChanged();
     void linkCapacityWarningChanged();
     void vehicleFramesChanged();
@@ -266,6 +276,10 @@ private:
     bool _udpInputEnabled() const;
     void _startUdpInput();
     void _retryUdpInput();
+
+    void _followActiveVehicle(Vehicle* vehicle);
+    void _followActiveLink(const LinkConfiguration* config);
+    void _updateActiveLink(const LinkConfiguration* config);
 
     void _refreshStreamContent(qint64 now);
     QString _describeLinkCapacity(const QList<RTCMMAVLink::Output>& outputs) const;
@@ -310,5 +324,9 @@ private:
     QString _udpInputError;
     QString _udpOutputError;
     bool _activeLinkShared = false;
+    QMetaObject::Connection _primaryLinkConnection;
+    QMetaObject::Connection _linkLatencyConnection;
+    bool _activeLinkEligible = false;
+    bool _activeLinkHighLatency = false;
     bool _shutdown = false;
 };

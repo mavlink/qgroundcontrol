@@ -15,10 +15,6 @@ private slots:
     void _failoverGoesOnAfterThreeFailures();
     void _failoverLeavesAWrongLoginToTheUser();
     void _failoverLeavesOutASavedCasterThatRefuses();
-    void _failoverTakesOnlyCastersItCanUse_data();
-    void _failoverTakesOnlyCastersItCanUse();
-    void _equivalentCasterAddresses_data();
-    void _equivalentCasterAddresses();
     void _failoverDropsAnotherCastersRetryAfter_data();
     void _failoverDropsAnotherCastersRetryAfter();
     void _retryAfterSurvivesFailover();

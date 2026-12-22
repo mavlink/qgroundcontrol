@@ -61,7 +61,7 @@ ColumnLayout {
                 readonly property gpsConstellationCount system: index >= 0 && index < root._systems.length ? root._systems[index] : root._emptySystem
 
                 objectName: "gpsConstellationCount"
-                text: qsTr("%1 %2/%3").arg(satPalette.nameOf(chip.system.constellation))
+                text: qsTr("%1 %2/%3").arg(chip.system.constellationName)
                                        .arg(chip.system.used < 0 ? "–" : String(chip.system.used)).arg(chip.system.inView)
                 small: true
                 pointSize: ScreenTools.defaultFontPointSize

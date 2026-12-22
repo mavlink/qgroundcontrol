@@ -8,7 +8,7 @@
 #include <QtCore/QRegularExpression>
 #include <QtTest/QTest>
 
-#include "NTRIPConfiguration.h"
+#include "NTRIPConnectionConfig.h"
 #include "NTRIPError.h"
 #include "NTRIPHttpCodec.h"
 #include "Protocols/Support/ProtocolTestPackets.h"

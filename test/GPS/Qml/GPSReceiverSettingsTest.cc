@@ -129,7 +129,7 @@ struct BaseSiteControls
 
 void GPSReceiverSettingsTest::_surveySaveWorkflow()
 {
-    // How each family maps the saved base settings is GPSReceiverSettingsBindingTest's; this is the panel's workflow.
+    // How each family maps the saved base settings is GPSSettingsBindingsTest's; this is the panel's workflow.
     Panel panel(gpsReceiverManufacturerForType(GPSType::ublox));
     QVERIFY2(panel.create(), qPrintable(panel.engine.lastError()));
     auto* connect = panel.find("rtkConnectButton");
@@ -1525,7 +1525,7 @@ void GPSReceiverSettingsTest::_tcpConnectionFields()
     QVERIFY(!device->isVisible());
     settings->baseReceiverManufacturers()->setRawValue(gpsReceiverManufacturerForType(GPSType::quectel));
     QVERIFY(consent->property("visible").toBool());
-    // Which settings withdraw the permission is GPSReceiverSettingsBindingTest's; the checkbox follows the receiver.
+    // Which settings withdraw the permission is GPSSettingsBindingsTest's; the checkbox follows the receiver.
     QVERIFY(QMetaObject::invokeMethod(consent, "click"));
     QVERIFY(consent->property("checked").toBool());
     settings->tcpHost()->setRawValue(QStringLiteral("bridge"));
@@ -1797,7 +1797,7 @@ void GPSReceiverSettingsTest::_consentIsOneUse()
     failToOpen();
     QVERIFY(!receiver.gps.hasReceiver());
 
-    // Which settings withdraw the permission is GPSReceiverSettingsBindingTest's; the checkbox follows the receiver.
+    // Which settings withdraw the permission is GPSSettingsBindingsTest's; the checkbox follows the receiver.
     RTKSettings* const settings = panel.settings.settings;
     QVERIFY(QMetaObject::invokeMethod(consent, "click"));
     QVERIFY(consent->property("checked").toBool());

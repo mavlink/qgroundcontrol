@@ -6,6 +6,7 @@
 #include <span>
 #include <utility>
 #include <variant>
+#include <vector>
 
 #include <QtCore/QDeadlineTimer>
 #include <QtCore/QMetaEnum>
@@ -48,7 +49,6 @@ struct GPSDriver::State
     std::unique_ptr<GPSProtocolRuntime> runtime;
     /// Other families' signatures in the replies to a configured type, while it configures.
     std::unique_ptr<GPSReceiverSignatures> signatures;
-    std::vector<GPSConfigurationEvidence> evidence;
     QString configurationError;
     GPSConnectionError failure = GPSConnectionError::ConfigFailed;
     unsigned configuredBaud = 0;
@@ -76,11 +76,6 @@ GPSDriver::GPSDriver(GPSType type, GPSTransport& transport, const GPSReceiverCon
 {}
 
 GPSDriver::~GPSDriver() = default;
-
-const std::vector<GPSConfigurationEvidence>& GPSDriver::configurationEvidence() const
-{
-    return _state->evidence;
-}
 
 const QString& GPSDriver::configurationError() const
 {
@@ -182,14 +177,7 @@ bool GPSDriver::_configure(GPSSurveyInspection* inspection)
     };
     io.cancelToken = _transport.cancelToken();
     GPSRuntimeObserver observer;
-    observer.commandFinished = [this](const GPSConfigurationEvidence& result) {
-        if (_state->configuring) {
-            _state->evidence.push_back(result);
-        }
-        if (_observer.commandFinished) {
-            _observer.commandFinished(result);
-        }
-    };
+    observer.commandFinished = _observer.commandFinished;
     observer.decoded = [this](const GPSEventBatch& batch) { _publish(batch); };
     if (!baudrate && _type != GPSType::automatic && _sinks.onBaudProbeStarted) {
         observer.baudProbeStarted = [this](unsigned baud, unsigned index, unsigned count) { _sinks.onBaudProbeStarted(baud, index, count, _type); };

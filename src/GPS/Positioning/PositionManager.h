@@ -16,9 +16,7 @@
 #include "GPSSourceHealth.h"
 #include "ScheduledTask.h"
 
-/// A receiver binding of PositionManager. Releasing the last copy, on the manager's thread, retires that binding
-/// only, never a newer one.
-using GPSPositionSourceRegistration = std::shared_ptr<const void>;
+class GPSPositionSourceHandle;
 
 /// Chooses the ground-station position between a GNSS receiver and this device's position source, and publishes it.
 /// Automatic mode prefers a usable receiver, returning to it only after it has stayed usable for RECOVERY_DELAY; the
@@ -43,6 +41,7 @@ class PositionManager : public QObject
     // clang-format on
 
     friend class PositionManagerTest;
+    friend class GPSPositionSourceHandle;
 
 public:
     /// Values of RTKSettings::gcsPositionSource.
@@ -128,9 +127,9 @@ public:
     void setInternalPositionSource(QGeoPositionInfoSource* source, SourceStatus status, bool custom = false, GPSAltitudeDatum altitudeDatum = GPSAltitudeDatum::Unknown);
 
     /// The receiver publishes observations through @a producer and runs independently of selection; its observations
-    /// must carry @a sessionId when it is nonzero. The binding lasts until the registration is reset, and replaces
-    /// that of the same @a receiver only.
-    GPSPositionSourceRegistration registerReceiver(GPSSourceHealth* producer, quint64 sessionId = 0, Receiver receiver = Receiver::Rtk);
+    /// must carry @a sessionId when it is nonzero. The binding lasts until the returned handle is destroyed, and
+    /// replaces that of the same @a receiver only. Null without a producer.
+    [[nodiscard]] std::unique_ptr<GPSPositionSourceHandle> registerReceiver(GPSSourceHealth* producer, quint64 sessionId = 0, Receiver receiver = Receiver::Rtk);
 
     QGeoCoordinate gcsPosition() const { return _published.position; }
 
@@ -239,4 +238,21 @@ private:
 
     SourceFactory _platformSourceFactory;
     bool _shutdown = false;
+};
+
+/// A receiver binding of PositionManager. Destroying it, on the manager's thread, retires that binding only, never a
+/// newer one.
+class GPSPositionSourceHandle
+{
+public:
+    ~GPSPositionSourceHandle();
+    Q_DISABLE_COPY_MOVE(GPSPositionSourceHandle)
+
+private:
+    friend class PositionManager;
+    GPSPositionSourceHandle(PositionManager* manager, PositionManager::Receiver receiver, quint64 token);
+
+    const QPointer<PositionManager> _manager;
+    const PositionManager::Receiver _receiver;
+    const quint64 _token;
 };

@@ -179,7 +179,7 @@ private:
     QPointer<GPSReceiverWorker> _worker;
     /// The receiver's registration as the local correction source.
     std::unique_ptr<GPSCorrectionSourceHandle> _correction;
-    GPSPositionSourceRegistration _position;
+    std::unique_ptr<GPSPositionSourceHandle> _position;
     QString _serialAlias;
     QString _identity;
     QString _baudProgress;

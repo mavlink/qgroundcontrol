@@ -7,6 +7,7 @@
 
 #include <QtCore/QList>
 #include <QtCore/QObject>
+#include <QtCore/QString>
 
 #include "GPSReceiverConfig.h"
 #include "MonotonicClock.h"
@@ -59,6 +60,9 @@ Q_ENUM_NS(GPSConstellation)
 }  // namespace GPSConstellations
 
 using GPSConstellation = GPSConstellations::GPSConstellation;
+
+/// Translated for display.
+[[nodiscard]] QString gpsConstellationName(GPSConstellation constellation);
 
 struct GPSIntegrityReport
 {
@@ -178,14 +182,15 @@ struct GPSSatellite
     Q_GADGET
 
     // clang-format off
-    Q_PROPERTY(GPSConstellation constellation    MEMBER constellation    CONSTANT FINAL)
-    Q_PROPERTY(quint16          satelliteId      MEMBER id               CONSTANT FINAL)
-    Q_PROPERTY(quint16          azimuthDegrees   MEMBER azimuthDegrees   CONSTANT FINAL)
-    Q_PROPERTY(qint8            elevationDegrees MEMBER elevationDegrees CONSTANT FINAL)
-    Q_PROPERTY(bool             directionKnown   MEMBER directionKnown   CONSTANT FINAL)
-    Q_PROPERTY(quint8           signalDbHz       MEMBER signalDbHz       CONSTANT FINAL)
-    Q_PROPERTY(bool             used             READ   used             CONSTANT FINAL)
-    Q_PROPERTY(bool             useKnown         READ   useKnown         CONSTANT FINAL)
+    Q_PROPERTY(GPSConstellation constellation     MEMBER constellation     CONSTANT FINAL)
+    Q_PROPERTY(QString          constellationName READ   constellationName CONSTANT FINAL)
+    Q_PROPERTY(quint16          satelliteId       MEMBER id                CONSTANT FINAL)
+    Q_PROPERTY(quint16          azimuthDegrees    MEMBER azimuthDegrees    CONSTANT FINAL)
+    Q_PROPERTY(qint8            elevationDegrees  MEMBER elevationDegrees  CONSTANT FINAL)
+    Q_PROPERTY(bool             directionKnown    MEMBER directionKnown    CONSTANT FINAL)
+    Q_PROPERTY(quint8           signalDbHz        MEMBER signalDbHz        CONSTANT FINAL)
+    Q_PROPERTY(bool             used              READ   used              CONSTANT FINAL)
+    Q_PROPERTY(bool             useKnown          READ   useKnown          CONSTANT FINAL)
     // clang-format on
 
 public:
@@ -206,6 +211,7 @@ public:
     uint8_t signalDbHz = 0;  ///< Strongest reported C/N0, zero if unavailable.
     Use use = Use::Unknown;
 
+    QString constellationName() const { return gpsConstellationName(constellation); }
     bool used() const { return use == Use::Used; }
     bool useKnown() const { return use != Use::Unknown; }
 
@@ -240,9 +246,10 @@ struct GPSConstellationCount
     Q_GADGET
 
     // clang-format off
-    Q_PROPERTY(GPSConstellation constellation MEMBER constellation CONSTANT FINAL)
-    Q_PROPERTY(int              inView        MEMBER inView        CONSTANT FINAL)
-    Q_PROPERTY(int              used          READ   usedCount     CONSTANT FINAL)
+    Q_PROPERTY(GPSConstellation constellation     MEMBER constellation     CONSTANT FINAL)
+    Q_PROPERTY(QString          constellationName READ   constellationName CONSTANT FINAL)
+    Q_PROPERTY(int              inView            MEMBER inView            CONSTANT FINAL)
+    Q_PROPERTY(int              used              READ   usedCount         CONSTANT FINAL)
     // clang-format on
 
 public:
@@ -250,6 +257,7 @@ public:
     int inView = 0;
     std::optional<int> used = std::nullopt;
 
+    QString constellationName() const { return gpsConstellationName(constellation); }
     int usedCount() const { return used.value_or(-1); }
 
     bool operator==(const GPSConstellationCount&) const = default;

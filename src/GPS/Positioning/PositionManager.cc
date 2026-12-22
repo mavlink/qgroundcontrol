@@ -29,6 +29,19 @@ constexpr GPSAltitudeDatum platformAltitudeDatum()
 
 }  // namespace
 
+GPSPositionSourceHandle::GPSPositionSourceHandle(PositionManager* manager, PositionManager::Receiver receiver, quint64 token)
+    : _manager(manager)
+    , _receiver(receiver)
+    , _token(token)
+{}
+
+GPSPositionSourceHandle::~GPSPositionSourceHandle()
+{
+    if (_manager) {
+        _manager->_retireReceiver(_receiver, _token);
+    }
+}
+
 PositionManager::PositionManager(QObject* parent, RuntimeScheduler* scheduler)
     : QObject(parent)
     , _scheduler(RuntimeScheduler::orDefault(scheduler, this))
@@ -162,18 +175,13 @@ void PositionManager::_setInternalPositionStatus(SourceStatus status)
     _update();
 }
 
-GPSPositionSourceRegistration PositionManager::registerReceiver(GPSSourceHealth* producer, quint64 sessionId, Receiver receiver)
+std::unique_ptr<GPSPositionSourceHandle> PositionManager::registerReceiver(GPSSourceHealth* producer, quint64 sessionId, Receiver receiver)
 {
     if (!producer || (receiver != Receiver::Rtk && receiver != Receiver::Position)) {
-        return {};
+        return nullptr;
     }
     const quint64 token = _setReceiver(receiver, producer, sessionId);
-    // The handle points at this manager only so that it tests true; releasing it retires this binding alone.
-    return GPSPositionSourceRegistration(this, [manager = QPointer<PositionManager>(this), receiver, token](const void*) {
-        if (manager) {
-            manager->_retireReceiver(receiver, token);
-        }
-    });
+    return std::unique_ptr<GPSPositionSourceHandle>(new GPSPositionSourceHandle(this, receiver, token));
 }
 
 quint64 PositionManager::_setReceiver(Receiver receiver, GPSSourceHealth* producer, quint64 sessionId)

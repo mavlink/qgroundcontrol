@@ -48,6 +48,7 @@ private slots:
     void _recycledPort();
     void _savedReceiverReplacesDiscovery_data();
     void _savedReceiverReplacesDiscovery();
+    void _discoveryReplacesClearedReceiver();
     void _excludedPorts_data();
     void _excludedPorts();
     void _retryBacksOffAndRespectsReservations();

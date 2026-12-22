@@ -207,21 +207,22 @@ void GPSReceiverFactGroupTest::_currentBaseSaveValidity_data()
 {
     QTest::addColumn<QString>("field");
     QTest::addColumn<double>("value");
-    QTest::addColumn<bool>("expected");
+    QTest::addColumn<QString>("problem");
     const double nan = std::numeric_limits<double>::quiet_NaN();
     // Coordinate and wire limits are the base-station validator's; one row shows they apply.
-    QTest::newRow("known-zero-accuracy") << "currentAccuracy" << 0.0 << true;
-    QTest::newRow("unavailable-accuracy") << "currentAccuracy" << nan << false;
-    QTest::newRow("negative-accuracy") << "currentAccuracy" << -1.0 << false;
-    QTest::newRow("float-accuracy-overflow") << "currentAccuracy" << 1e100 << false;
-    QTest::newRow("wire-altitude-overflow") << "currentAltitude" << 21474838.0 << false;
+    QTest::newRow("known-zero-accuracy") << "currentAccuracy" << 0.0 << QString();
+    QTest::newRow("unavailable-accuracy") << "currentAccuracy" << nan << QStringLiteral("valid accuracy estimate");
+    QTest::newRow("negative-accuracy") << "currentAccuracy" << -1.0 << QStringLiteral("valid accuracy estimate");
+    QTest::newRow("float-accuracy-overflow") << "currentAccuracy" << 1e100 << QStringLiteral("outside the supported range");
+    QTest::newRow("wire-altitude-overflow") << "currentAltitude" << 21474838.0 << QStringLiteral("outside the supported range");
 }
 
 void GPSReceiverFactGroupTest::_currentBaseSaveValidity()
 {
     QFETCH(QString, field);
     QFETCH(double, value);
-    QFETCH(bool, expected);
+    QFETCH(QString, problem);
+    const bool expected = problem.isEmpty();
     ScriptedGPSReceiver harness;
     QVERIFY(connectOverTcp(harness.receiver));
     ScriptedReceiverWorker* const worker = harness.workers.current();
@@ -244,9 +245,11 @@ void GPSReceiverFactGroupTest::_currentBaseSaveValidity()
     QCOMPARE(changes.size(), expected ? 0 : 1);
     QCOMPARE(facts.canSaveCurrentBasePosition(), expected);
     QCOMPARE(facts.property("canSaveCurrentBasePosition").toBool(), expected);
+    QVERIFY2(expected ? facts.surveySaveProblem().isEmpty() : facts.surveySaveProblem().contains(problem), qPrintable(facts.surveySaveProblem()));
     survey.valid = false;
     worker->survey(survey);
     QVERIFY(!facts.canSaveCurrentBasePosition());
+    QVERIFY(facts.surveySaveProblem().isEmpty());
 }
 
 void GPSReceiverFactGroupTest::_integrityFacts()

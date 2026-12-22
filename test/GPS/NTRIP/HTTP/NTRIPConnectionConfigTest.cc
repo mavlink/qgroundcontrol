@@ -1,10 +1,10 @@
-#include "NTRIPConfigurationTest.h"
+#include "NTRIPConnectionConfigTest.h"
 
 #include <QtTest/QTest>
 
-#include "NTRIPConfiguration.h"
+#include "NTRIPConnectionConfig.h"
 
-void NTRIPConfigurationTest::_validity_data()
+void NTRIPConnectionConfigTest::_validity_data()
 {
     QTest::addColumn<QString>("host");
     QTest::addColumn<int>("port");
@@ -30,7 +30,7 @@ void NTRIPConfigurationTest::_validity_data()
     QTest::newRow("mountpoint-header-injection") << host << 2101 << QString() << QStringLiteral("MP\r\nInjected") << false << false;
 }
 
-void NTRIPConfigurationTest::_validity()
+void NTRIPConnectionConfigTest::_validity()
 {
     QFETCH(QString, host);
     QFETCH(int, port);
@@ -47,7 +47,7 @@ void NTRIPConfigurationTest::_validity()
     QCOMPARE(config.streamValidationError().isEmpty(), streamValid);
 }
 
-void NTRIPConfigurationTest::_endpointJoinsHostAndPort_data()
+void NTRIPConnectionConfigTest::_endpointJoinsHostAndPort_data()
 {
     QTest::addColumn<QString>("host");
     QTest::addColumn<int>("port");
@@ -66,7 +66,7 @@ void NTRIPConfigurationTest::_endpointJoinsHostAndPort_data()
     QTest::newRow("second-marker") << QStringLiteral("a%2") << 5 << QStringLiteral("a%2:5");
 }
 
-void NTRIPConfigurationTest::_endpointJoinsHostAndPort()
+void NTRIPConnectionConfigTest::_endpointJoinsHostAndPort()
 {
     QFETCH(QString, host);
     QFETCH(int, port);
@@ -77,4 +77,4 @@ void NTRIPConfigurationTest::_endpointJoinsHostAndPort()
     QCOMPARE(config.endpoint(), endpoint);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(NTRIPConfigurationTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(NTRIPConnectionConfigTest, TestLabel::Unit)

@@ -1071,6 +1071,31 @@ void GPSReceiverConnectionPolicyTest::_savedReceiverReplacesDiscovery()
     }
 }
 
+void GPSReceiverConnectionPolicyTest::_discoveryReplacesClearedReceiver()
+{
+    const auto port = rtkPort();
+    auto configuration = discoveryConfiguration();
+    configuration.serialDevice = port.systemLocation;
+    PolicyHarness harness(configuration, {port});
+    QVERIFY(harness.discover());
+    harness.worker()->ready();
+    _failSession(harness.worker(), GPSConnectionError::DeviceError);
+    harness.releaseRetired();
+    QVERIFY(harness.receiver.reconnecting());
+
+    // Turned off during a retry, the saved receiver is no longer the one to connect.
+    configuration.autoConnect = false;
+    harness.receiver.setConfiguration(configuration);
+    configuration.serialDevice.clear();
+    harness.receiver.setConfiguration(configuration);
+    configuration.autoConnect = true;
+    harness.receiver.setConfiguration(configuration);
+    QVERIFY(harness.discover());
+    QVERIFY2(harness.receiver.errorMessage().isEmpty(), qPrintable(harness.receiver.errorMessage()));
+    QCOMPARE(harness.attempts(), 2);
+    QCOMPARE(harness.receiver.activeEndpoint(), port.systemLocation);
+}
+
 void GPSReceiverConnectionPolicyTest::_excludedPorts_data()
 {
     QTest::addColumn<QString>("reason");

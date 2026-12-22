@@ -26,7 +26,7 @@ ColumnLayout {
     }
 
     function _description(satellite: gpsSatellite): string {
-        const name = qsTr("%1 %2").arg(satPalette.nameOf(satellite.constellation)).arg(satellite.satelliteId)
+        const name = qsTr("%1 %2").arg(satellite.constellationName).arg(satellite.satelliteId)
         const strength = satellite.signalDbHz ? qsTr("%1 dB-Hz").arg(satellite.signalDbHz) : qsTr("No signal reported")
         const use = !satellite.useKnown ? qsTr("Use unknown") : satellite.used ? qsTr("Used") : qsTr("Unused")
         const direction = satellite.directionKnown

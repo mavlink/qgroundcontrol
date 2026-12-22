@@ -5,6 +5,7 @@
 #include <QtCore/QStringList>
 #include <QtQmlIntegration/QtQmlIntegration>
 
+#include "RTKBaseSite.h"
 #include "SettingsGroup.h"
 
 class BaseModeDefinition : public QObject
@@ -26,39 +27,6 @@ private:
     explicit BaseModeDefinition(QObject* parent = nullptr)
         : QObject(parent)
     {}
-};
-
-/// A WGS84 position in degrees with ellipsoid height and accuracy in meters.
-struct RTKBaseSite
-{
-    Q_GADGET
-    QML_VALUE_TYPE(rtkBaseSite)
-
-    // clang-format off
-    Q_PROPERTY(QString name MEMBER name FINAL)
-    Q_PROPERTY(double latitude MEMBER latitude FINAL)
-    Q_PROPERTY(double longitude MEMBER longitude FINAL)
-    Q_PROPERTY(double altitude MEMBER altitude FINAL)
-    Q_PROPERTY(double accuracy MEMBER accuracy FINAL)
-    Q_PROPERTY(double antennaHeight MEMBER antennaHeight FINAL)
-    Q_PROPERTY(double antennaAltitude READ antennaAltitude FINAL)
-    Q_PROPERTY(bool unusualHeight READ unusualHeight FINAL)
-    // clang-format on
-
-public:
-    QString name;
-    double latitude = 0.;
-    double longitude = 0.;
-    double altitude = 0.;
-    double accuracy = 0.;
-    double antennaHeight = 0.;
-
-    /// Ellipsoid height of the antenna reference point sent to the receiver.
-    double antennaAltitude() const { return altitude + antennaHeight; }
-    bool unusualHeight() const;
-
-    bool operator==(const RTKBaseSite&) const = default;
-    Q_INVOKABLE bool matchesPosition(const RTKBaseSite& other) const;
 };
 
 class RTKSettings : public SettingsGroup
@@ -103,7 +71,7 @@ public:
     enum BaseSiteLimit : int
     {
         MaxBaseSites = 50,
-        MaxBaseSiteNameLength = 64,
+        MaxBaseSiteNameLength = RTKBaseSite::MAX_NAME_LENGTH,
     };
     Q_ENUM(BaseSiteLimit)
 

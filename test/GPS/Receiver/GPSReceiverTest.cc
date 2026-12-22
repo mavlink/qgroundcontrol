@@ -1626,7 +1626,7 @@ void GPSReceiverTest::_serialReservationSurvivesDelayedStop()
     auto configuration = serialConfiguration(unplug ? gpsReceiverManufacturerForType(GPSType::ublox) : kPassiveManufacturer, device, 115200);
     configuration.autoConnect = false;
     receiver.setConfiguration(configuration);
-    receiver._serialTransportFactory = [factory = gate.factory()](const QString&, GPSCancelToken cancelToken) { return factory(std::move(cancelToken)); };
+    receiver._serial->setTransportFactory([factory = gate.factory()](const QString&, GPSCancelToken cancelToken) { return factory(std::move(cancelToken)); });
     QVERIFY(receiver.connectReceiver());
     QTRY_VERIFY_WITH_TIMEOUT(gate.entered(), TestTimeout::mediumMs());
     QPointer<GPSReceiverWorker> worker = receiver.findChild<GPSReceiverWorker*>();
@@ -1678,7 +1678,7 @@ void GPSReceiverTest::_passiveSerialBaud()
     auto configuration = serialConfiguration(kPassiveManufacturer, device, baud);
     configuration.autoConnect = false;
     receiver.setConfiguration(configuration);
-    receiver._serialTransportFactory = passiveSerialFactory(state);
+    receiver._serial->setTransportFactory(passiveSerialFactory(state));
     const auto releaseWorker = qScopeGuard([&] { state->releaseRead.release(); });
     // The user's Connect claims the port through the application's serial ports.
     QVERIFY(receiver.connectReceiver());
@@ -1714,7 +1714,7 @@ void GPSReceiverTest::_passiveSerialBaud()
     progress.clear();
     state = std::make_shared<PassiveTransportState>();
     state->replyAt = 9600;
-    receiver._serialTransportFactory = passiveSerialFactory(state);
+    receiver._serial->setTransportFactory(passiveSerialFactory(state));
     QVERIFY(receiver.connectReceiver());
     QTRY_VERIFY_WITH_TIMEOUT(receiver.facts()->telemetryAvailable() && state->reading.available() > 0, TestTimeout::mediumMs());
     QCOMPARE(progress, QStringList{QStringLiteral("Listening at 9600 baud (1 of 9)")});
@@ -1729,7 +1729,7 @@ void GPSReceiverTest::_cancelPassiveScan()
     TestSerialPorts serial({serialPort(first), serialPort(second)});
     const auto state = std::make_shared<PassiveTransportState>();
     GPSReceiver receiver(nullptr, nullptr, {.serialPorts = &serial.manager});
-    receiver._serialTransportFactory = passiveSerialFactory(state);
+    receiver._serial->setTransportFactory(passiveSerialFactory(state));
     const auto releaseWorker = qScopeGuard([&] { state->releaseRead.release(); });
     receiver.setConfiguration(serialConfiguration(kPassiveManufacturer, first, 0));
     QVERIFY(receiver.connectReceiver());

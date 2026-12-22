@@ -64,8 +64,8 @@ public:
     void reset();
 
     /// The saved receiver is being connected automatically and is not connected yet.
-    bool reconnecting() const { return _keepConnected && !_receiver.hasReceiver(); }
-    bool waitingForPort() const { return _waitingForPort; }
+    bool reconnecting() const { return _keepsSaved() && !_receiver.hasReceiver(); }
+    bool waitingForPort() const { return _state == State::WaitingForPort; }
     /// Seconds until the next scheduled attempt, rounded up. Waiting for USB has no deadline.
     int retrySeconds() const;
     void retryNow();
@@ -74,12 +74,26 @@ public:
     [[nodiscard]] GPSReceiverSessionOutcome sessionEnded(bool portRemoved);
 
 private:
-    enum class Owner
+    /// Whose connection this is, which decides what follows once it ends or a retry is due.
+    enum class State
     {
-        None,
-        Saved,
+        /// No connection. Discovery may start one.
+        Idle,
+        /// The user disconnected or must decide something; nothing connects automatically until the user connects
+        /// again or turns the setting back on.
+        Paused,
+        /// The user connected the saved receiver, and it is not kept connected (yet).
+        Connected,
+        /// The saved receiver is kept connected: it is connected, or its next attempt is due at _retryDeadlineUs or,
+        /// without one, at the next update.
+        KeepingConnected,
+        /// As KeepingConnected, but its port is gone; the next attempt is made when that returns.
+        WaitingForPort,
+        /// Discovery connected the receiver on _autoPort, or retries it there.
         Discovered,
     };
+
+    bool _keepsSaved() const { return _state == State::KeepingConnected || _state == State::WaitingForPort; }
 
     bool _hasSavedReceiver() const;
     bool _discoveryEnabled() const;
@@ -87,7 +101,10 @@ private:
     void _updateSaved();
     void _attemptSaved();
     void _scheduleRetry();
+    /// Cancels retries. A connection that is up stays, but is no longer kept.
     void _cancelRetries();
+    /// Cancels retries and forgets whose connection this was; a pause remains.
+    void _release();
     void _updateDiscovery();
 #ifndef QGC_NO_SERIAL_LINK
     /// Connects a discovered receiver; while another connection holds its port, a later update tries again without
@@ -98,14 +115,9 @@ private:
     GPSReceiverConnector& _receiver;
     const GPSReceiverConfiguration& _configuration;
     RuntimeScheduler* const _scheduler;
-    Owner _owner = Owner::None;
+    State _state = State::Idle;
     /// Connect the saved receiver at the next update: set at startup and when the setting is turned on.
     bool _startPending = true;
-    /// Retry the saved receiver until it is connected.
-    bool _keepConnected = false;
-    /// The user disconnected; nothing connects automatically until the user connects again.
-    bool _paused = false;
-    bool _waitingForPort = false;
     QString _autoPort;
 #ifndef QGC_NO_SERIAL_LINK
     SerialPortSettleTracker _waitingPorts;

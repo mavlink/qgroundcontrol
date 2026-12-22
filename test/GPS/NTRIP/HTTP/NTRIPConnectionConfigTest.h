@@ -2,7 +2,7 @@
 
 #include "UnitTest.h"
 
-class NTRIPConfigurationTest : public UnitTest
+class NTRIPConnectionConfigTest : public UnitTest
 {
     Q_OBJECT
 

@@ -5,7 +5,6 @@
 #include <memory>
 #include <optional>
 
-#include <QtCore/QHash>
 #include <QtCore/QList>
 #include <QtCore/QObject>
 #include <QtCore/QPointer>
@@ -16,7 +15,8 @@
 #include <QtQmlIntegration/QtQmlIntegration>
 
 #include "ExponentialBackoff.h"
-#include "NTRIPConfiguration.h"
+#include "NTRIPCasterSelector.h"
+#include "NTRIPConnectionConfig.h"
 #include "NTRIPConnectionStats.h"
 #include "NTRIPGgaReporter.h"
 #include "NTRIPSourceTableController.h"
@@ -107,12 +107,7 @@ public:
     };
     Q_ENUM(Event)
 
-    struct SavedCaster
-    {
-        QString name;
-        NTRIPConnectionConfig connection;
-        bool operator==(const SavedCaster&) const = default;
-    };
+    using SavedCaster = NTRIPCasterSelector::SavedCaster;
 
     /// The NTRIP settings as values; the application's settings binding supplies them.
     struct Configuration
@@ -155,7 +150,7 @@ public:
     void setVehicleConnected(bool connected);
     /// One reason per saved caster in priority order. Empty entries are ready for failover.
     QStringList failoverIssues() const { return _failoverIssues; }
-    QString activeBackup() const { return _connectionStatus == ConnectionStatus::Connected && _savedCaster ? _savedCaster->name : QString(); }
+    QString activeBackup() const { return _connectionStatus == ConnectionStatus::Connected && _casters.savedCaster() ? _casters.savedCaster()->name : QString(); }
 
     QString messageFilterError() const { return _messageFilterError; }
 
@@ -195,6 +190,14 @@ signals:
     void certificatePinChanged(const QString& pin);
 
 private:
+    /// What a Reconnecting stream waits for instead of its retry timer.
+    enum class ReconnectWait
+    {
+        None,
+        Vehicle,
+        Network,
+    };
+
     /// What the change signals last announced.
     struct Notified
     {
@@ -241,15 +244,12 @@ private:
 
     void _cancelReconnect();
 
-    // Consecutive retryable failures without a correction before trying another caster.
-    static constexpr int FAILOVER_ATTEMPTS = 3;
-    const NTRIPConnectionConfig& _casterConnection() const;
-    QString _failoverIssue(qsizetype index) const;
-    void _refreshFailoverIssues();
-    std::chrono::milliseconds _retryDelay(const NTRIPConnectionConfig& connection) const;
-    void _expireRetryDelays();
-    void _goToNextCaster();
+    /// Hands the selector the configuration's casters; call whenever they change.
+    void _updateCasters();
     void _useEnteredCaster();
+    void _refreshFailoverIssues();
+    /// Refreshes the failover issues again when the next caster's requested delay ends.
+    void _expireRetryDelays();
 
     static constexpr std::chrono::seconds VEHICLE_HOLD{10};
     bool _shouldWaitForVehicle() const { return _configuration.requireVehicle && !_vehicleConnected; }
@@ -305,16 +305,12 @@ private:
     ExponentialBackoff _reconnectBackoff{std::chrono::seconds(1), 2, std::chrono::seconds(30), NTRIPFailure::MAX_RETRY_AFTER};
     QString _lastFailureDetail;  ///< The latest transport failure, for the give-up message.
     qint64 _reconnectAtMs = 0;
-    std::optional<SavedCaster> _savedCaster;
-    QList<NTRIPConnectionConfig> _castersLeftOut;
+    NTRIPCasterSelector _casters;
     QStringList _failoverIssues;
-    QHash<QString, qint64> _retryUntilMs;
-    int _casterFailures = 0;
+    ReconnectWait _reconnectWait = ReconnectWait::None;
     bool _streamServed = false;
     bool _vehicleConnected = false;
-    bool _waitingForVehicle = false;
     bool _reconfigureStream = false;
-    bool _waitingForNetwork = false;
     bool _initialized = false;
     bool _shutdown = false;
 };

@@ -1,4 +1,4 @@
-#include "GPSReceiverSettingsBindingTest.h"
+#include "GPSSettingsBindingsTest.h"
 
 #include <algorithm>
 #include <chrono>
@@ -37,7 +37,7 @@
 using namespace std::chrono_literals;
 using namespace GPSTest;
 
-void GPSReceiverSettingsBindingTest::_baseReceiverManufacturers()
+void GPSSettingsBindingsTest::_baseReceiverManufacturers()
 {
     // The settings select each base family by its manufacturer ID; passive input is a role, not a manufacturer.
     QObject owner;
@@ -59,7 +59,7 @@ void GPSReceiverSettingsBindingTest::_baseReceiverManufacturers()
     QCOMPARE(offered, bases);
 }
 
-void GPSReceiverSettingsBindingTest::_capabilitiesFor_data()
+void GPSSettingsBindingsTest::_capabilitiesFor_data()
 {
     QTest::addColumn<int>("manufacturer");
     QTest::addColumn<bool>("rtkBase");
@@ -77,7 +77,7 @@ void GPSReceiverSettingsBindingTest::_capabilitiesFor_data()
     QTest::newRow("invalid") << 99 << false << false << false;
 }
 
-void GPSReceiverSettingsBindingTest::_capabilitiesFor()
+void GPSSettingsBindingsTest::_capabilitiesFor()
 {
     QFETCH(int, manufacturer);
     QFETCH(bool, rtkBase);
@@ -93,7 +93,7 @@ void GPSReceiverSettingsBindingTest::_capabilitiesFor()
     QCOMPARE(caps.surveyIn, surveyIn);
 }
 
-void GPSReceiverSettingsBindingTest::_receiverSettingsMapping_data()
+void GPSSettingsBindingsTest::_receiverSettingsMapping_data()
 {
     QTest::addColumn<int>("manufacturer");
     QTest::addColumn<int>("baseMode");
@@ -107,7 +107,7 @@ void GPSReceiverSettingsBindingTest::_receiverSettingsMapping_data()
     }
 }
 
-void GPSReceiverSettingsBindingTest::_receiverSettingsMapping()
+void GPSSettingsBindingsTest::_receiverSettingsMapping()
 {
     QFETCH(int, manufacturer);
     QFETCH(int, baseMode);
@@ -155,7 +155,7 @@ void GPSReceiverSettingsBindingTest::_receiverSettingsMapping()
     QVERIFY(config.base.compactObservations);
 }
 
-void GPSReceiverSettingsBindingTest::_configurationDiagnosticRetained_data()
+void GPSSettingsBindingsTest::_configurationDiagnosticRetained_data()
 {
     QTest::addColumn<QString>("session");
     QTest::addColumn<GPSConnectionError>("error");
@@ -188,7 +188,7 @@ void GPSReceiverSettingsBindingTest::_configurationDiagnosticRetained_data()
     }
 }
 
-void GPSReceiverSettingsBindingTest::_configurationDiagnosticRetained()
+void GPSSettingsBindingsTest::_configurationDiagnosticRetained()
 {
     QFETCH(QString, session);
     QFETCH(GPSConnectionError, error);
@@ -219,7 +219,7 @@ void GPSReceiverSettingsBindingTest::_configurationDiagnosticRetained()
     QCOMPARE(receiver.errorMessage(), expected);
 }
 
-void GPSReceiverSettingsBindingTest::_receiverSettingsBinding()
+void GPSSettingsBindingsTest::_receiverSettingsBinding()
 {
     RTKSettings settings;
     GPSReceiver receiver;
@@ -260,7 +260,7 @@ void GPSReceiverSettingsBindingTest::_receiverSettingsBinding()
 }
 
 #ifndef QGC_NO_SERIAL_LINK
-void GPSReceiverSettingsBindingTest::_connectedSerialDeviceTakesPersistentName_data()
+void GPSSettingsBindingsTest::_connectedSerialDeviceTakesPersistentName_data()
 {
     QTest::addColumn<QString>("saved");
     QTest::addColumn<QString>("nameWhenConnected");
@@ -280,7 +280,7 @@ void GPSReceiverSettingsBindingTest::_connectedSerialDeviceTakesPersistentName_d
     QTest::newRow("discovered") << QString() << stableName << stableName << false << QString();
 }
 
-void GPSReceiverSettingsBindingTest::_connectedSerialDeviceTakesPersistentName()
+void GPSSettingsBindingsTest::_connectedSerialDeviceTakesPersistentName()
 {
     QFETCH(QString, saved);
     QFETCH(QString, nameWhenConnected);
@@ -336,7 +336,7 @@ void GPSReceiverSettingsBindingTest::_connectedSerialDeviceTakesPersistentName()
     QCOMPARE(harness.workers.count(), 1);
 }
 
-void GPSReceiverSettingsBindingTest::_positionReceiverKeepsActiveSerialDevice()
+void GPSSettingsBindingsTest::_positionReceiverKeepsActiveSerialDevice()
 {
     const QString first = QStringLiteral("/test/tty0");
     const QString second = QStringLiteral("/test/tty1");
@@ -371,14 +371,14 @@ void GPSReceiverSettingsBindingTest::_positionReceiverKeepsActiveSerialDevice()
     QCOMPARE(receiver.activeEndpoint(), second);
 }
 
-void GPSReceiverSettingsBindingTest::_fixedRatePassiveUsb_data()
+void GPSSettingsBindingsTest::_fixedRatePassiveUsb_data()
 {
     QTest::addColumn<bool>("correctionsOnly");
     QTest::newRow("nmea") << false;
     QTest::newRow("rtcm-without-forwarding") << true;
 }
 
-void GPSReceiverSettingsBindingTest::_fixedRatePassiveUsb()
+void GPSSettingsBindingsTest::_fixedRatePassiveUsb()
 {
     QFETCH(bool, correctionsOnly);
     const auto device = QStringLiteral("/test/tty-passive");
@@ -429,7 +429,7 @@ enum class UsbLinkCase
 
 }  // namespace
 
-void GPSReceiverSettingsBindingTest::_baseReceiverFollowsUsbLink_data()
+void GPSSettingsBindingsTest::_baseReceiverFollowsUsbLink_data()
 {
     QTest::addColumn<UsbLinkCase>("scenario");
     QTest::newRow("serial-number") << UsbLinkCase::Unique;
@@ -439,7 +439,7 @@ void GPSReceiverSettingsBindingTest::_baseReceiverFollowsUsbLink_data()
     QTest::newRow("shared-during-retry") << UsbLinkCase::SharedDuringRetry;
 }
 
-void GPSReceiverSettingsBindingTest::_baseReceiverFollowsUsbLink()
+void GPSSettingsBindingsTest::_baseReceiverFollowsUsbLink()
 {
     QFETCH(UsbLinkCase, scenario);
     const bool unique = scenario != UsbLinkCase::Socket;
@@ -473,7 +473,7 @@ void GPSReceiverSettingsBindingTest::_baseReceiverFollowsUsbLink()
     TestSerialPorts ports({port, rtkPort(second)});
     ScriptedGPSReceiver harness(nullptr, {.serialPorts = &ports.manager});
     GPSReceiver& receiver = harness.receiver;
-    receiver._usbLinkDirectory = directory.path();
+    receiver._serial->setUsbLinkDirectory(directory.path());
     GPSSettingsBindings::bindReceiver(&settings, &receiver);
     receiver.tick();
     QCOMPARE(receiver.activeEndpoint(), first);
@@ -518,7 +518,7 @@ void GPSReceiverSettingsBindingTest::_baseReceiverFollowsUsbLink()
         // A fresh receiver and port inventory only see the remaining twin.
         TestSerialPorts afterRestart({moved});
         ScriptedGPSReceiver restarted(nullptr, {.serialPorts = &afterRestart.manager});
-        restarted.receiver._usbLinkDirectory = directory.path();
+        restarted.receiver._serial->setUsbLinkDirectory(directory.path());
         restarted.receiver.setConfiguration(receiver.configuration());
         restarted.receiver.tick();
         QCOMPARE(restarted.workers.count(), 0);
@@ -539,7 +539,7 @@ void GPSReceiverSettingsBindingTest::_baseReceiverFollowsUsbLink()
     QCOMPARE(receiver.activeEndpoint(), second);
 }
 
-void GPSReceiverSettingsBindingTest::_sharedSerialHistoryFollowsSocket()
+void GPSSettingsBindingsTest::_sharedSerialHistoryFollowsSocket()
 {
     QTemporaryDir directory;
     QVERIFY(directory.isValid());
@@ -559,7 +559,7 @@ void GPSReceiverSettingsBindingTest::_sharedSerialHistoryFollowsSocket()
     ports.manager.rescan();
     ScriptedGPSReceiver harness(nullptr, {.serialPorts = &ports.manager});
     GPSReceiver& receiver = harness.receiver;
-    receiver._usbLinkDirectory = directory.path();
+    receiver._serial->setUsbLinkDirectory(directory.path());
     const auto leftKey = receiver._detectionKey(true, {}, first);
     const auto rightKey = receiver._detectionKey(true, {}, second);
     const auto cleanup = qScopeGuard([&] {
@@ -592,7 +592,7 @@ void GPSReceiverSettingsBindingTest::_sharedSerialHistoryFollowsSocket()
     QCOMPARE(harness.workers.current()->capturedConfig().preferred.baud, 9600U);
 }
 
-void GPSReceiverSettingsBindingTest::_positionReceiverFollowsUsbSocket()
+void GPSSettingsBindingsTest::_positionReceiverFollowsUsbSocket()
 {
     QTemporaryDir directory;
     QVERIFY(directory.isValid());
@@ -612,7 +612,7 @@ void GPSReceiverSettingsBindingTest::_positionReceiverFollowsUsbSocket()
     TestSerialPorts ports({rtkPort(first), rtkPort(second)});
     ScriptedGPSReceiver harness(nullptr, {.positionOnly = true, .serialPorts = &ports.manager});
     GPSReceiver& receiver = harness.receiver;
-    receiver._usbLinkDirectory = directory.path();
+    receiver._serial->setUsbLinkDirectory(directory.path());
     GPSSettingsBindings::bindPositionReceiver(&settings, &receiver);
     receiver.tick();
     QCOMPARE(receiver.activeEndpoint(), first);
@@ -648,7 +648,7 @@ void GPSReceiverSettingsBindingTest::_positionReceiverFollowsUsbSocket()
 #endif
 #endif
 
-void GPSReceiverSettingsBindingTest::_persistentConsentScope_data()
+void GPSSettingsBindingsTest::_persistentConsentScope_data()
 {
     QTest::addColumn<QString>("setting");
     QTest::addColumn<bool>("keepsConsent");
@@ -660,7 +660,7 @@ void GPSReceiverSettingsBindingTest::_persistentConsentScope_data()
     QTest::newRow("auto-connect") << QStringLiteral("auto-connect") << true;
 }
 
-void GPSReceiverSettingsBindingTest::_persistentConsentScope()
+void GPSSettingsBindingsTest::_persistentConsentScope()
 {
     QFETCH(QString, setting);
     QFETCH(bool, keepsConsent);
@@ -701,7 +701,7 @@ void GPSReceiverSettingsBindingTest::_persistentConsentScope()
     QCOMPARE(changed.size(), keepsConsent ? 1 : 2);
 }
 
-void GPSReceiverSettingsBindingTest::_persistentConsentIsSpentOnConnect_data()
+void GPSSettingsBindingsTest::_persistentConsentIsSpentOnConnect_data()
 {
     QTest::addColumn<int>("manufacturer");
     QTest::addColumn<bool>("granted");
@@ -714,7 +714,7 @@ void GPSReceiverSettingsBindingTest::_persistentConsentIsSpentOnConnect_data()
     QTest::newRow("ublox-granted") << ublox << true << false;
 }
 
-void GPSReceiverSettingsBindingTest::_persistentConsentIsSpentOnConnect()
+void GPSSettingsBindingsTest::_persistentConsentIsSpentOnConnect()
 {
     QFETCH(int, manufacturer);
     QFETCH(bool, granted);
@@ -737,7 +737,7 @@ void GPSReceiverSettingsBindingTest::_persistentConsentIsSpentOnConnect()
     QVERIFY(!receiver.persistentChangesAllowed());
 }
 
-void GPSReceiverSettingsBindingTest::_effectiveConnection_data()
+void GPSSettingsBindingsTest::_effectiveConnection_data()
 {
     QTest::addColumn<int>("role");
     QTest::addColumn<int>("saved");
@@ -755,7 +755,7 @@ void GPSReceiverSettingsBindingTest::_effectiveConnection_data()
     QTest::newRow("unknown-type") << int(RTKSettings::ConfiguredBase) << 7 << serial << true;
 }
 
-void GPSReceiverSettingsBindingTest::_effectiveConnection()
+void GPSSettingsBindingsTest::_effectiveConnection()
 {
     QFETCH(int, role);
     QFETCH(int, saved);
@@ -774,7 +774,7 @@ void GPSReceiverSettingsBindingTest::_effectiveConnection()
     QVERIFY(changed.size() <= 1);
 }
 
-void GPSReceiverSettingsBindingTest::_runtimeSettingsDoNotRequireAppRestart()
+void GPSSettingsBindingsTest::_runtimeSettingsDoNotRequireAppRestart()
 {
     RTKSettings settings;
     // The bindings apply every receiver setting to the running receiver.
@@ -784,7 +784,7 @@ void GPSReceiverSettingsBindingTest::_runtimeSettingsDoNotRequireAppRestart()
     }
 }
 
-void GPSReceiverSettingsBindingTest::_ntripSettingsBinding()
+void GPSSettingsBindingsTest::_ntripSettingsBinding()
 {
     TestFixtures::SettingsFixture saved;
     auto* settings = SettingsManager::instance()->ntripSettings();
@@ -838,7 +838,7 @@ void GPSReceiverSettingsBindingTest::_ntripSettingsBinding()
     QVERIFY(manager.configuration().enabled);
 }
 
-void GPSReceiverSettingsBindingTest::_certificatePinWriteBackKeepsConnection()
+void GPSSettingsBindingsTest::_certificatePinWriteBackKeepsConnection()
 {
     ManualScheduler scheduler;
     NTRIPManager manager(nullptr, &scheduler);
@@ -881,7 +881,7 @@ void GPSReceiverSettingsBindingTest::_certificatePinWriteBackKeepsConnection()
     manager.shutdown();
 }
 
-void GPSReceiverSettingsBindingTest::_settingsLogRedactsSecrets_data()
+void GPSSettingsBindingsTest::_settingsLogRedactsSecrets_data()
 {
     QTest::addColumn<Fact*>("fact");
     QTest::addColumn<QVariant>("value");
@@ -904,7 +904,7 @@ void GPSReceiverSettingsBindingTest::_settingsLogRedactsSecrets_data()
                                << QVariant(static_cast<int>(BaseModeDefinition::Mode::BaseSurveyIn)) << false;
 }
 
-void GPSReceiverSettingsBindingTest::_settingsLogRedactsSecrets()
+void GPSSettingsBindingsTest::_settingsLogRedactsSecrets()
 {
     QFETCH(Fact*, fact);
     QFETCH(QVariant, value);
@@ -937,7 +937,7 @@ void GPSReceiverSettingsBindingTest::_settingsLogRedactsSecrets()
     }
 }
 
-void GPSReceiverSettingsBindingTest::_settingsBindingsCoverEveryFact_data()
+void GPSSettingsBindingsTest::_settingsBindingsCoverEveryFact_data()
 {
     QTest::addColumn<SettingsGroup*>("group");
     QTest::addColumn<QList<Fact*>>("bound");
@@ -951,7 +951,7 @@ void GPSReceiverSettingsBindingTest::_settingsBindingsCoverEveryFact_data()
     QTest::newRow("GPSCorrection") << static_cast<SettingsGroup*>(settings->gpsCorrectionSettings()) << GPSSettingsBindings::_boundFacts(settings->gpsCorrectionSettings());
 }
 
-void GPSReceiverSettingsBindingTest::_settingsBindingsCoverEveryFact()
+void GPSSettingsBindingsTest::_settingsBindingsCoverEveryFact()
 {
     QFETCH(SettingsGroup*, group);
     QFETCH(QList<Fact*>, bound);
@@ -972,4 +972,4 @@ void GPSReceiverSettingsBindingTest::_settingsBindingsCoverEveryFact()
     }
 }
 
-UT_REGISTER_TEST(GPSReceiverSettingsBindingTest, TestLabel::Unit)
+UT_REGISTER_TEST(GPSSettingsBindingsTest, TestLabel::Unit)

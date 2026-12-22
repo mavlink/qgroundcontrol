@@ -7,7 +7,7 @@
 #include <QtNetwork/QSslSocket>
 #include <QtNetwork/QTcpSocket>
 
-#include "NTRIPConfiguration.h"
+#include "NTRIPConnectionConfig.h"
 #include "NTRIPTlsPolicy_p.h"
 #include "QGCLoggingCategory.h"
 #include "QGCNetworkClient.h"

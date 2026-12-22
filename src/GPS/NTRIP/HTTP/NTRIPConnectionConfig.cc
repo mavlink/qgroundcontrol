@@ -1,4 +1,4 @@
-#include "NTRIPConfiguration.h"
+#include "NTRIPConnectionConfig.h"
 
 #include <algorithm>
 

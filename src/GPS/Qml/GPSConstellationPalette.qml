@@ -8,19 +8,6 @@ import QGroundControl.GPS
 QGCPalette {
     id: root
 
-    function nameOf(system: int): string {
-        switch (system) {
-        case GPSConstellation.GPS:     return qsTr("GPS")
-        case GPSConstellation.GLONASS: return qsTr("GLONASS")
-        case GPSConstellation.Galileo: return qsTr("Galileo")
-        case GPSConstellation.BeiDou:  return qsTr("BeiDou")
-        case GPSConstellation.QZSS:    return qsTr("QZSS")
-        case GPSConstellation.SBAS:    return qsTr("SBAS")
-        case GPSConstellation.NavIC:   return qsTr("NavIC")
-        default:                       return qsTr("Other")
-        }
-    }
-
     function tint(system: int): color {
         switch (system) {
         case GPSConstellation.GPS:     return root.colorGreen

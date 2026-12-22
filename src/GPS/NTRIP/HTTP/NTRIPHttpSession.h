@@ -11,7 +11,7 @@
 #include <QtCore/QSet>
 #include <QtCore/QString>
 
-#include "NTRIPConfiguration.h"
+#include "NTRIPConnectionConfig.h"
 #include "NTRIPError.h"
 #include "NTRIPHttpCodec.h"
 #include "ScheduledTask.h"

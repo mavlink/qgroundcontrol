@@ -120,20 +120,9 @@ QGCGroupBox {
 
     GPSNoteLabel {
         objectName: "rtkSurveySaveProblem"
-        visible: root._ownSurvey && root.facts.valid.rawValue && !root.facts.active.rawValue && !root.facts.canSaveCurrentBasePosition
+        visible: root._ownSurvey && text !== ""
         warning: true
-        text: {
-            if (!root.facts.surveyPosition.isValid) {
-                return qsTr("Survey complete. Saving requires valid coordinates.")
-            }
-            if (!Number.isFinite(root.facts.surveyPosition.altitude)) {
-                return qsTr("Survey complete. Saving requires an ellipsoid height.")
-            }
-            if (!Number.isFinite(root.facts.currentAccuracy.rawValue) || root.facts.currentAccuracy.rawValue < 0) {
-                return qsTr("Survey complete. Saving requires a valid accuracy estimate.")
-            }
-            return qsTr("Survey complete. The height or accuracy is outside the supported range for a fixed base.")
-        }
+        text: root.facts.surveySaveProblem
     }
 
     GPSNoteLabel {

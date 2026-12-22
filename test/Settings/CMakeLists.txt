@@ -16,6 +16,7 @@ add_qgc_test_suites(
 )
 add_qgc_test_suites(
     GPSCorrectionSettingsTest
+    NTRIPSettingsTest
     RTKSettingsTest
     LABELS Unit GPS
 )

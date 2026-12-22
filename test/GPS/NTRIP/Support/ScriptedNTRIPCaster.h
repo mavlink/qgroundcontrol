@@ -18,7 +18,7 @@
 
 #include "NTRIP/Support/NTRIPTestHelpers.h"
 #include "NTRIP/Support/NTRIPTlsTestFixtures.h"
-#include "NTRIPConfiguration.h"
+#include "NTRIPConnectionConfig.h"
 #include "UnitTest.h"
 
 namespace GPSTest {

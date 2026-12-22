@@ -11,6 +11,7 @@
 target_sources(
     QGCGPSCore
     PRIVATE
+        GPSASCIILog.h
         GPSCommand.h
         GPSCommandChannel.cc
         GPSCommandChannel.h

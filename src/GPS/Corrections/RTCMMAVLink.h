@@ -12,6 +12,8 @@
 #include "RTCMLinkLimiter.h"
 #include "RTCMMAVLinkPacket.h"
 
+class LinkConfiguration;
+
 class RTCMMAVLink
 {
 public:
@@ -39,6 +41,9 @@ public:
         quint64 lineBytes = 0;
         QList<VehicleFix> vehicles;
     };
+
+    /// Whether corrections may go over a link with @a config: not for a log replay, a high-latency link or no link.
+    [[nodiscard]] static bool acceptsCorrections(const LinkConfiguration* config);
 
     using OutputProvider = std::function<QList<Output>()>;
 

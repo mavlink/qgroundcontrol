@@ -38,21 +38,6 @@ bool isRetryable(NTRIPError error, bool streamServed)
     }
 }
 
-bool sameStream(const NTRIPConnectionConfig& a, const NTRIPConnectionConfig& b)
-{
-    return a.url() == b.url() && a.username == b.username && a.password == b.password && a.allowSelfSignedCerts == b.allowSelfSignedCerts;
-}
-
-bool sameBackup(const NTRIPConnectionConfig& a, const NTRIPConnectionConfig& b)
-{
-    if (!sameStream(a, b)) {
-        return false;
-    }
-    // A replacement certificate can resolve a TLS refusal. Equivalent host spellings can change the pin prefix.
-    return !a.useTls || !a.allowSelfSignedCerts ||
-        (a.validCertificatePin(a.pinnedCertificate) && b.validCertificatePin(b.pinnedCertificate) && a.pinnedCertificate.right(64) == b.pinnedCertificate.right(64));
-}
-
 QString correctionSourceInstance(const NTRIPConnectionConfig& connection)
 {
     QUrl endpoint = connection.url();
@@ -118,7 +103,7 @@ NTRIPManager::NTRIPManager(QObject* parent, RuntimeScheduler* scheduler, const D
 
     if (_networkMonitor) {
         connect(_networkMonitor, &QGCNetworkAvailabilityMonitor::availableChanged, this, [this](bool available) {
-            if (!available || _shutdown || _connectionStatus != ConnectionStatus::Reconnecting || !_waitingForNetwork) {
+            if (!available || _shutdown || _reconnectWait != ReconnectWait::Network) {
                 return;
             }
             _resumeReconnect();
@@ -143,7 +128,8 @@ QString NTRIPManager::statusMessage() const
         const auto seconds = std::chrono::ceil<std::chrono::seconds>(remaining).count();
         message = tr("Reconnecting in %1s: %2").arg((std::max<qint64>) (1, seconds)).arg(message);
     }
-    return _savedCaster ? tr("%1 (saved caster %2)").arg(message, _savedCaster->name) : message;
+    const auto& saved = _casters.savedCaster();
+    return saved ? tr("%1 (saved caster %2)").arg(message, saved->name) : message;
 }
 
 QString NTRIPManager::securityWarning() const
@@ -199,6 +185,7 @@ void NTRIPManager::setConfiguration(const Configuration& configuration)
     if (pinForgotten) {
         pin.clear();
     }
+    _updateCasters();
     if (streamChanged) {
         _sourceTableController.clearIfCasterChanged(_configuration.connection);
         if (_isEnabled()) {
@@ -208,13 +195,8 @@ void NTRIPManager::setConfiguration(const Configuration& configuration)
     if (_initialized && ggaChanged) {
         _ggaReporter.configure(configuration.gga);
     }
-    if (failoverChanged) {
-        _castersLeftOut.removeIf([&configuration](const NTRIPConnectionConfig& rejected) {
-            return std::ranges::none_of(configuration.savedCasters, [&rejected](const SavedCaster& caster) { return sameBackup(rejected, caster.connection); });
-        });
-    }
     // A profile keeps its identity when another profile changes or the user reorders the list.
-    const bool backupRemoved = _savedCaster && (!configuration.failover || !configuration.savedCasters.contains(*_savedCaster));
+    const bool backupRemoved = _casters.savedCasterWithdrawn();
     const bool reconfigure = streamChanged || backupRemoved;
     _reconfigureStream |= reconfigure;
     if (!_isEnabled() && _connectionStatus == ConnectionStatus::Connecting) {
@@ -296,7 +278,7 @@ void NTRIPManager::_start()
     }
     _settingsDebounceTask.cancel();
     _reconfigureStream = false;
-    _castersLeftOut.clear();
+    _casters.clearRejections();
     _useEnteredCaster();
     _cancelReconnect();
     _reconnectBackoff.reset();
@@ -308,7 +290,7 @@ void NTRIPManager::_stop()
 {
     _settingsDebounceTask.cancel();
     _reconfigureStream = false;
-    _castersLeftOut.clear();
+    _casters.clearRejections();
     _useEnteredCaster();
     _cancelReconnect();
     _dispatch(Event::StopRequested);
@@ -411,7 +393,6 @@ void NTRIPManager::_enterState(ConnectionStatus to, const QString& detail, std::
     const ConnectionStatus from = _connectionStatus;
     const QString msg = detail.isEmpty() ? _defaultMessageFor(to) : detail;
     if (from != to) {
-        _waitingForNetwork = false;
         qCDebug(NTRIPManagerLog) << "NTRIP state" << from << "→" << to << msg;
     }
 
@@ -454,7 +435,7 @@ void NTRIPManager::_onEnterState(ConnectionStatus to, std::chrono::milliseconds 
         _runningConnection = {};
         if (to == ConnectionStatus::Disconnected) {
             _retryExpiryTask.cancel();
-            _retryUntilMs.clear();
+            _casters.clearRetryDelays();
             _correctionSource.reset();
         }
         break;
@@ -509,7 +490,7 @@ void NTRIPManager::_scheduleReconnect(std::chrono::milliseconds retryAfter)
         _countdownTask.cancel();
         if (!_deferReconnect()) {
             _dispatch(Event::ReconnectDue);
-        } else if (_waitingForNetwork) {
+        } else if (_reconnectWait == ReconnectWait::Network) {
             // The attempt never ran, so the next one keeps its delay.
             _reconnectBackoff = beforeAttempt;
         }
@@ -525,8 +506,7 @@ void NTRIPManager::_cancelReconnect()
 {
     _reconnectTask.cancel();
     _countdownTask.cancel();
-    _waitingForVehicle = false;
-    _waitingForNetwork = false;
+    _reconnectWait = ReconnectWait::None;
 }
 
 void NTRIPManager::_resumeReconnect()
@@ -541,7 +521,7 @@ bool NTRIPManager::_deferReconnect()
     if (_shouldWaitForVehicle()) {
         _cancelReconnect();
         _vehicleHoldTask.cancel();
-        _waitingForVehicle = true;
+        _reconnectWait = ReconnectWait::Vehicle;
         _reconnectBackoff.reset();
         _useEnteredCaster();
         _runningConnection = {};
@@ -550,8 +530,7 @@ bool NTRIPManager::_deferReconnect()
         return true;
     }
     if (_shouldWaitForNetwork()) {
-        _waitingForVehicle = false;
-        _waitingForNetwork = true;
+        _reconnectWait = ReconnectWait::Network;
         _statusMessage = tr("Waiting for network");
         return true;
     }
@@ -565,14 +544,14 @@ void NTRIPManager::setVehicleConnected(bool connected)
     }
     if (connected) {
         _vehicleHoldTask.cancel();
-        if (_waitingForVehicle && _isEnabled()) {
+        if (_reconnectWait == ReconnectWait::Vehicle && _isEnabled()) {
             _resumeReconnect();
             _publish();
         }
     } else if (_configuration.requireVehicle && _connectionStatus != ConnectionStatus::Disconnected && _connectionStatus != ConnectionStatus::Error) {
         // Keep a working stream through a short loss, without opening a new one for an absent vehicle.
         _vehicleHoldTask.schedule(VEHICLE_HOLD, [this]() {
-            if (_shouldWaitForVehicle() && !_waitingForVehicle) {
+            if (_shouldWaitForVehicle() && _reconnectWait != ReconnectWait::Vehicle) {
                 _dispatch(Event::NoVehicle);
                 _publish();
             }
@@ -587,7 +566,7 @@ bool NTRIPManager::_shouldWaitForNetwork() const
 
 bool NTRIPManager::_casterIsLoopback() const
 {
-    const QString host = _casterConnection().socketHost().trimmed();
+    const QString host = _casters.connection().socketHost().trimmed();
     if (host.compare(QStringLiteral("localhost"), Qt::CaseInsensitive) == 0) {
         return true;
     }
@@ -600,10 +579,10 @@ void NTRIPManager::_openSession()
 {
     _stopStreaming();
 
-    const auto connection = _casterConnection();
+    const auto connection = _casters.connection();
 
     // A vehicle, network or settings change can resume the session before the retry timer fires.
-    if (const auto delay = _retryDelay(connection); delay.count() > 0) {
+    if (const auto delay = _casters.retryDelay(connection, _scheduler->nowMs()); delay.count() > 0) {
         _dispatch(Event::TransportError, connection.endpoint(), delay);
         return;
     }
@@ -701,145 +680,59 @@ void NTRIPManager::_onTransportError(const NTRIPFailure& failure)
 
     const bool retryable = isRetryable(code, _streamServed);
     // What is wrong with the entered caster is the user's to see; a saved caster that fails so is left out instead.
-    if (!_isEnabled() || (!retryable && !_savedCaster)) {
+    if (!_isEnabled() || (!retryable && !_casters.savedCaster())) {
         _dispatch(Event::TransportFatalError, detail);
         _publish();
         return;
     }
-    if (retryable && failure.retryAfter.count() > 0) {
-        const auto delay = (std::min) (failure.retryAfter, NTRIPFailure::MAX_RETRY_AFTER);
-        _retryUntilMs.insert(_runningConnection.url(false).toString(), _scheduler->nowMs() + delay.count());
-        _expireRetryDelays();
+    if (const auto& saved = _casters.savedCaster(); saved && !retryable) {
+        qCWarning(NTRIPManagerLog) << "Leaving out saved caster" << saved->name << "until it is updated or the connection restarts";
     }
-    if (!retryable) {
-        qCWarning(NTRIPManagerLog) << "Leaving out saved caster" << _savedCaster->name << "until it is updated or the connection restarts";
-        _castersLeftOut.append(_savedCaster->connection);
-        _goToNextCaster();
-    } else if ((++_casterFailures >= FAILOVER_ATTEMPTS || failure.retryAfter.count() > 0) && _configuration.failover) {
-        _goToNextCaster();
+    if (_casters.recordFailure(_runningConnection, retryable, failure.retryAfter, _scheduler->nowMs())) {
+        _streamServed = false;
     }
-    const auto retryAfter = _retryDelay(_casterConnection());
+    _expireRetryDelays();
+    const auto retryAfter = _casters.retryDelay(_casters.connection(), _scheduler->nowMs());
     const auto backoffMs = _reconnectBackoff.peek(retryAfter).count();
     qCDebug(NTRIPManagerLog) << "NTRIP reconnecting in" << backoffMs << "ms (attempt" << (_reconnectBackoff.attempts() + 1) << ")";
     _dispatch(Event::TransportError, detail, retryAfter);
     _publish();
 }
 
-const NTRIPConnectionConfig& NTRIPManager::_casterConnection() const
+void NTRIPManager::_updateCasters()
 {
-    return _savedCaster ? _savedCaster->connection : _configuration.connection;
+    _casters.setCasters(_configuration.connection, _configuration.savedCasters, _configuration.failover);
 }
 
-QString NTRIPManager::_failoverIssue(qsizetype index) const
+void NTRIPManager::_useEnteredCaster()
 {
-    const auto& casters = _configuration.savedCasters;
-    const auto& saved = casters.at(index).connection;
-    if (const QString error = saved.streamValidationError(); !error.isEmpty()) {
-        return error;
-    }
-    const QUrl url = saved.url();
-    if (!url.isValid() || url.host().isEmpty()) {
-        return tr("Invalid caster address.");
-    }
-    if (saved.useTls && saved.allowSelfSignedCerts && !saved.validCertificatePin(saved.pinnedCertificate)) {
-        return tr("Connect to this caster first and save it again after trusting its certificate.");
-    }
-    if (sameStream(saved, _configuration.connection)) {
-        return tr("This profile matches the primary connection.");
-    }
-    if (std::ranges::any_of(_castersLeftOut, [&saved](const auto& rejected) { return sameBackup(saved, rejected); })) {
-        return tr("This caster rejected the connection. Update its settings or reconnect to try again.");
-    }
-    for (qsizetype earlier = 0; earlier < index; ++earlier) {
-        if (sameBackup(saved, casters.at(earlier).connection)) {
-            return tr("This profile duplicates an earlier backup.");
-        }
-    }
-    return {};
+    _casters.useEntered();
+    _streamServed = false;
 }
 
 void NTRIPManager::_refreshFailoverIssues()
 {
-    QStringList issues;
-    for (qsizetype index = 0; index < _configuration.savedCasters.size(); ++index) {
-        QString reason = _failoverIssue(index);
-        if (reason.isEmpty() && _retryDelay(_configuration.savedCasters.at(index).connection).count() > 0) {
-            reason = tr("The caster asked QGC to wait before retrying.");
-        }
-        issues.append(reason);
-    }
+    QStringList issues = _casters.issues(_scheduler->nowMs());
     if (_failoverIssues != issues) {
         _failoverIssues = std::move(issues);
         emit failoverIssuesChanged();
     }
 }
 
-std::chrono::milliseconds NTRIPManager::_retryDelay(const NTRIPConnectionConfig& connection) const
-{
-    // All accounts and mountpoints on this endpoint share the caster's Retry-After.
-    if (_retryUntilMs.isEmpty()) {
-        return {};
-    }
-    const qint64 deadline = _retryUntilMs.value(connection.url(false).toString());
-    return std::chrono::milliseconds{(std::max<qint64>) (0, deadline - _scheduler->nowMs())};
-}
-
 void NTRIPManager::_expireRetryDelays()
 {
-    const qint64 now = _scheduler->nowMs();
-    _retryUntilMs.removeIf([now](auto it) { return it.value() <= now; });
-    if (!_retryUntilMs.isEmpty()) {
-        const auto first = std::min_element(_retryUntilMs.cbegin(), _retryUntilMs.cend());
-        _retryExpiryTask.schedule(std::chrono::milliseconds{*first - now}, [this]() {
+    if (const auto next = _casters.expireRetryDelays(_scheduler->nowMs())) {
+        _retryExpiryTask.schedule(*next, [this]() {
             _expireRetryDelays();
             _refreshFailoverIssues();
         });
     }
 }
 
-void NTRIPManager::_goToNextCaster()
-{
-    // The primary is at -1. Walk one full cycle in priority order, including the current caster last.
-    const auto& casters = _configuration.savedCasters;
-    const qsizetype current = _savedCaster ? casters.indexOf(*_savedCaster) : -1;
-    qsizetype best = current;
-    auto shortest = std::chrono::milliseconds::max();
-    qsizetype next = current;
-    do {
-        next = next + 1 == casters.size() ? -1 : next + 1;
-        if (next >= 0 && !_failoverIssue(next).isEmpty()) {
-            continue;
-        }
-        const auto delay = _retryDelay(next < 0 ? _configuration.connection : casters.at(next).connection);
-        if (delay < shortest) {
-            best = next;
-            shortest = delay;
-            if (delay.count() == 0) {
-                break;
-            }
-        }
-    } while (next != current);
-
-    const auto selected = best < 0 ? std::nullopt : std::optional(casters.at(best));
-    if (_savedCaster == selected) {
-        return;
-    }
-    _savedCaster = selected;
-    _casterFailures = 0;
-    _streamServed = false;
-}
-
-void NTRIPManager::_useEnteredCaster()
-{
-    _savedCaster.reset();
-    _casterFailures = 0;
-    _streamServed = false;
-}
-
 void NTRIPManager::_onCertificatePinned(const QString& pin)
 {
     // The stored pin is the entered caster's. A saved caster is used only with its own, so it reports none.
-    if (_savedCaster || _runningConnection != _configuration.connection) {
+    if (_casters.savedCaster() || _runningConnection != _configuration.connection) {
         return;
     }
     // The running transport already trusts the certificate, so storing its pin must not reconnect.
@@ -854,13 +747,14 @@ void NTRIPManager::_setPinnedCertificate(const QString& pin)
         return;
     }
     pinned = pin;
+    _updateCasters();
     emit certificatePinChanged(pin);
 }
 
 void NTRIPManager::_onCorrectionFrame(const RTCMDecodedFrame& frame)
 {
     // Only corrections show the caster serves this stream; one that accepts and then drops must keep backing off.
-    _casterFailures = 0;
+    _casters.recordSuccess();
     _streamServed = true;
     _reconnectBackoff.reset();
     // The filter only controls routing. Every valid frame is evidence of a healthy caster stream.
@@ -917,11 +811,11 @@ void NTRIPManager::_applyConfiguration()
         _stop();
     } else if (!isActive && (reconfigure || _connectionStatus == ConnectionStatus::Disconnected)) {
         _start();
-    } else if (_waitingForVehicle) {
+    } else if (_reconnectWait == ReconnectWait::Vehicle) {
         _resumeReconnect();
     } else if (_shouldWaitForVehicle() && (isActive || _connectionStatus == ConnectionStatus::Reconnecting) && (reconfigure || !_vehicleHoldTask.active())) {
         _dispatch(Event::NoVehicle);
-    } else if (isActive && reconfigure && (_savedCaster || _configuration.connection != _runningConnection)) {
+    } else if (isActive && reconfigure && (_casters.savedCaster() || _configuration.connection != _runningConnection)) {
         _useEnteredCaster();
         _reconnectBackoff.reset();
         qCDebug(NTRIPManagerLog) << "NTRIP transport-affecting setting changed, reconnecting";

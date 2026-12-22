@@ -4,7 +4,7 @@
 #include <QtTest/QSignalSpy>
 
 #include "Fact.h"
-#include "NTRIPConfiguration.h"
+#include "NTRIPConnectionConfig.h"
 #include "NTRIPSettings.h"
 
 namespace {

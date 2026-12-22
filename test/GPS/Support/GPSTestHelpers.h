@@ -106,7 +106,7 @@ public:
 private:
     PositionManager& _manager;
     const PositionManager::Configuration _saved = _manager.configuration();
-    GPSPositionSourceRegistration _registration;
+    std::unique_ptr<GPSPositionSourceHandle> _registration;
 };
 
 /// Delivers the queued signals and invocations already posted on this thread, without running the event loop.
