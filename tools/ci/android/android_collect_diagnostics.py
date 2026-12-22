@@ -64,7 +64,6 @@ def collect_build_artifacts(out_dir: Path, build_dir: Path, boot_log: Path | Non
 
     for name in (
         "qgc-build.log",
-        "qgc-build-retry.log",
         "android-QGroundControl-deployment-settings.json",
     ):
         _copy_if_exists(build_dir / name, out_dir / name)

@@ -21,7 +21,7 @@ class TestEmulatorOnline:
 
 
 class TestCollectBuildArtifacts:
-    def test_copies_present_files_and_skips_missing(self, tmp_path):
+    def test_copies_build_log_and_deployment_settings(self, tmp_path):
         build = tmp_path / "build"
         out = tmp_path / "out"
         build.mkdir()
@@ -34,7 +34,6 @@ class TestCollectBuildArtifacts:
         collect_build_artifacts(out, build, boot_log=None)
 
         assert (out / "qgc-build.log").read_text(encoding="utf-8") == "build output"
-        assert not (out / "qgc-build-retry.log").exists()
         pretty = out / "android-QGroundControl-deployment-settings.pretty.json"
         assert pretty.exists()
         assert json.loads(pretty.read_text(encoding="utf-8")) == {"k": "v"}

@@ -109,7 +109,6 @@ CONFIGURE_INPUTS = {
 BUILD_INPUTS = {
     "INPUT_TARGET": "autogen",
     "INPUT_PARALLEL": "true",
-    "INPUT_PARALLEL_JOBS": "3",
     "INPUT_OUTPUT_FILE": "",
     "INPUT_REVIEWDOG": "false",
 }
@@ -265,7 +264,7 @@ def test_build_reads_action_inputs(monkeypatch: pytest.MonkeyPatch, tmp_path: Pa
     build = _fake_build(monkeypatch, 0)
     assert main(["build"]) == 0
 
-    assert build.commands == [["cmake", "--build", ".", "--target", "autogen", "--parallel", "3"]]
+    assert build.commands == [["cmake", "--build", ".", "--target", "autogen", "--parallel"]]
     assert build.logs == [str(tmp_path / "build-output.log")]
 
 

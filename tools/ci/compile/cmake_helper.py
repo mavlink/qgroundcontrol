@@ -147,13 +147,7 @@ def _build(args: argparse.Namespace, run: BuildRun) -> int:
     if build_type := args.build_type or multi_config_build_type():
         cmd += ["--config", build_type]
     if args.parallel:
-        if args.parallel_jobs:
-            if not re.match(r"^[1-9]\d*$", args.parallel_jobs):
-                gh_error(f"parallel-jobs must be a positive integer, got '{args.parallel_jobs}'")
-                return 1
-            cmd += ["--parallel", args.parallel_jobs]
-        else:
-            cmd.append("--parallel")
+        cmd.append("--parallel")
 
     output_file = args.output_file or os.path.join(os.environ.get("RUNNER_TEMP", "."), BUILD_LOG)
     if args.reviewdog:
@@ -743,7 +737,6 @@ def main(argv: list[str] | None = None) -> int:
         "--build-type", default="", help="Default: a multi-config tree's CMAKE_BUILD_TYPE"
     )
     p_build.add_argument("--parallel", action="store_true", default=env_flag("INPUT_PARALLEL"))
-    p_build.add_argument("--parallel-jobs", default=env_default("INPUT_PARALLEL_JOBS"))
     p_build.add_argument("--output-file", default=env_default("INPUT_OUTPUT_FILE"))
     p_build.add_argument("--reviewdog", action="store_true", default=env_flag("INPUT_REVIEWDOG"))
 
