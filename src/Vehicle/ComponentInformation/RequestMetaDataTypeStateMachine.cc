@@ -4,10 +4,10 @@
 #include "ComponentInformationCache.h"
 #include "ComponentInformationManager.h"
 #include "ComponentInformationTranslation.h"
+#include "Compression.h"
 #include "FTPManager.h"
 #include "FirmwarePlugin.h"
 #include "QGCCachedFileDownload.h"
-#include "QGCCompression.h"
 #include "QGCLoggingCategory.h"
 #include "QGCNetworkHelper.h"
 #include "Vehicle.h"
@@ -525,10 +525,13 @@ void RequestMetaDataTypeStateMachine::_requestFile(CompletionWaitState* state, c
 
 QString RequestMetaDataTypeStateMachine::_downloadCompleteJsonWorker(const QString& fileName, const QString& cacheFileTag, bool crcValid)
 {
-    const QString tempPath = QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation)).absoluteFilePath(cacheFileTag);
-    QString outputFileName = QGCCompression::decompressIfNeeded(fileName, tempPath);
-    if (outputFileName.isEmpty()) {
-        qCWarning(RequestMetaDataTypeStateMachineLog) << "Inflate of compressed json failed" << cacheFileTag;
+    QString outputFileName = fileName;
+    if (Compression::isCompressedFile(fileName)) {
+        outputFileName = QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation)).absoluteFilePath(cacheFileTag);
+        if (const Compression::Outcome outcome = Compression::decompressFileToFile(fileName, outputFileName, nullptr, Compression::kMaxMetadataBytes); !outcome) {
+            qCWarning(RequestMetaDataTypeStateMachineLog) << "Inflate of compressed json failed" << cacheFileTag << outcome.description();
+            outputFileName.clear();
+        }
     }
 
     if (crcValid) {

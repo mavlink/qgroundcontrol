@@ -9,11 +9,11 @@
 #include <QtCore/QTemporaryDir>
 #include <QtQml/QQmlEngine>
 
+#include "Compression.h"
+#include "CompressionJob.h"
 #include "ElevationMapProvider.h"
 #include "QGCApplication.h"
 #include "QGCCachedTileSet.h"
-#include "QGCCompression.h"
-#include "QGCCompressionJob.h"
 #include "QGCFormat.h"
 #include "QGCLoggingCategory.h"
 #include "QGCMapEngine.h"
@@ -571,7 +571,7 @@ bool QGCMapEngineManager::importArchive(const QString& archivePath)
         return false;
     }
 
-    if (!QGCCompression::isArchiveFile(archivePath)) {
+    if (!Compression::isArchiveFile(archivePath)) {
         setErrorMessage(tr("Not a supported archive format: %1").arg(archivePath));
         return false;
     }
@@ -589,16 +589,12 @@ bool QGCMapEngineManager::importArchive(const QString& archivePath)
 
     _extractionOutputDir = tempPath;
 
-    if (_extractionJob == nullptr) {
-        _extractionJob = new QGCCompressionJob(this);
-        connect(_extractionJob, &QGCCompressionJob::progressChanged, this, &QGCMapEngineManager::_handleExtractionProgress);
-        connect(_extractionJob, &QGCCompressionJob::finished, this, &QGCMapEngineManager::_handleExtractionFinished);
-    }
-
     setImportAction(ImportAction::ActionImporting);
     setActionProgress(0);
 
-    _extractionJob->extractArchive(archivePath, tempPath);
+    const CompressionJob* const job =
+        CompressionJob::startExtraction(this, archivePath, tempPath, {}, [this](const Compression::Outcome& outcome) { _handleExtractionFinished(outcome); });
+    connect(job, &CompressionJob::progressChanged, this, &QGCMapEngineManager::_handleExtractionProgress);
     return true;
 }
 
@@ -607,11 +603,10 @@ void QGCMapEngineManager::_handleExtractionProgress(qreal progress)
     setActionProgress(static_cast<int>(progress * 50.0));
 }
 
-void QGCMapEngineManager::_handleExtractionFinished(bool success)
+void QGCMapEngineManager::_handleExtractionFinished(const Compression::Outcome& outcome)
 {
-    if (!success) {
-        const QString error = _extractionJob != nullptr ? _extractionJob->errorString() : tr("Extraction failed");
-        setErrorMessage(error);
+    if (!outcome) {
+        setErrorMessage(outcome.description());
         setImportAction(ImportAction::ActionDone);
         QDir(_extractionOutputDir).removeRecursively();
         _extractionOutputDir.clear();

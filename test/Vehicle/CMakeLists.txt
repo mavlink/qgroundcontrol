@@ -15,7 +15,6 @@ add_qgc_test_suites(
     APMParamValueTest
     APMStartMissionTest
     BetaflightFirmwarePluginTest
-    FTPControllerTest
     FTPManagerTest
     LABELS Integration Vehicle
 )

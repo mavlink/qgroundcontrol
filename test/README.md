@@ -55,7 +55,7 @@ still run `Flaky` and `Network` tests.
 A few strong tests beat many redundant ones.
 
 - One behavior per test, one reason to fail. Fold permutations into a data-driven test (`_data()` + `QFETCH`, as in
-  `Utilities/Compression/QGCCompressionTest.cc` `_testFormatDetection`).
+  `Utilities/Compression/QGCCompressionTest.cc` `_testKindFromName`).
 - Test observable behavior, not private state or call order; prioritize edge cases and failure paths; don't test Qt or
   the standard library.
 - If you can't name the regression a test catches, don't add it. Before extending a suite, read it and consolidate into

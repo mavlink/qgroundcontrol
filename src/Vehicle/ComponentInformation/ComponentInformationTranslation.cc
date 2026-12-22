@@ -6,10 +6,10 @@
 #include <QtCore/QStandardPaths>
 #include <QtCore/QXmlStreamReader>
 
+#include "Compression.h"
 #include "JsonParsing.h"
 #include "JsonSchemaValidator.h"
 #include "QGCCachedFileDownload.h"
-#include "QGCCompression.h"
 #include "QGCLoggingCategory.h"
 #include "QGCNetworkHelper.h"
 
@@ -84,14 +84,13 @@ void ComponentInformationTranslation::onDownloadCompleted(bool success, const QS
 
     QString tsFileName = localFile;
     bool deleteFile = false;
-    if (success) {
-        const QString tempPath = QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation)).absoluteFilePath("qgc_translation_file_decompressed.ts");
-        tsFileName = QGCCompression::decompressIfNeeded(localFile, tempPath, false);
-        if (tsFileName.isEmpty()) {
-            const QString remoteFile = _cachedFileDownload->url().toString();
-            errorMsg = "Decompression of translation file failed: " + remoteFile;
-        } else if (tsFileName != localFile) {
+    if (success && Compression::isCompressedFile(localFile)) {
+        tsFileName = QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation)).absoluteFilePath("qgc_translation_file_decompressed.ts");
+        if (const Compression::Outcome outcome = Compression::decompressFileToFile(localFile, tsFileName, nullptr, Compression::kMaxMetadataBytes); outcome) {
             deleteFile = true;  // Mark for cleanup since we decompressed
+        } else {
+            const QString remoteFile = _cachedFileDownload->url().toString();
+            errorMsg = "Decompression of translation file failed: " + remoteFile + ": " + outcome.description();
         }
     }
 

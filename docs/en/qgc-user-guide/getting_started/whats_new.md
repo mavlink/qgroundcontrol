@@ -110,3 +110,13 @@ Custom code that needs terrain heights uses `TerrainElevation` (`src/Terrain/Ter
 
 Custom builds can now add their own pages to Application Settings, and replace, reposition, or remove the stock pages, using the same JSON-driven page generation as regular QGC — no hand-written settings QML required.
 See [Generated Settings Pages](../../qgc-dev-guide/views/settings_generation.md#custom-build-settings-pages) in the developer guide for details.
+
+### Compression API
+
+- `namespace Compression` (`Compression.h`) replaces `QGCCompression`.
+  It decompresses a stream with `decompressFileToFile()`, `decompressFileToMemory()` and `decompressDataToMemory()`, and extracts an archive with `extractArchive()`.
+  Each returns a `Compression::Outcome` in place of a `bool` or the data and `lastError()`, and every read into memory takes a size limit.
+  `CompressionJob` runs an extraction or a decompression on a worker thread.
+- `QGCArchiveWatcher`, `QGCArchiveModel`, `QGCArchiveFile`, `QGCDecompressDevice` and `QGCArchiveDeviceBase` are removed, and so are archive listing, and the archive functions and properties of `FTPController`.
+- The build options `QGC_ENABLE_ZSTD`, `QGC_ENABLE_LZMA` (legacy `.lzma` streams), `QGC_ENABLE_7ZIP` and `QGC_ENABLE_TAR` are new and off by default, like `QGC_ENABLE_BZIP2` and `QGC_ENABLE_LZ4`: a default build reads gzip, xz and ZIP only.
+- `QGC_USE_SYSTEM_LIBS` now uses an installed zlib, liblzma or libarchive that is at least as new as QGroundControl needs, where it built the bundled copy without a word.

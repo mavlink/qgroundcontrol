@@ -14,13 +14,13 @@
 
 #include "AppMessages.h"
 #include "AppSettings.h"
+#include "Compression.h"
 #include "FTPManager.h"
 #include "LinkInterface.h"
 #include "MAVLinkProtocol.h"
 #include "MissionCommandTree.h"
 #include "QGCCameraIO.h"
 #include "QGCCameraManager.h"
-#include "QGCCompression.h"
 #include "QGCCorePlugin.h"
 #include "QGCFormat.h"
 #include "QGCLoggingCategory.h"
@@ -2354,9 +2354,13 @@ void VehicleCameraControl::_ftpDownloadComplete(const QString& fileName, const Q
 
     disconnect(_vehicle->ftpManager(), &FTPManager::downloadComplete, this, &VehicleCameraControl::_ftpDownloadComplete);
 
-    QString outputFileName = QGCCompression::decompressIfNeeded(fileName);
-    if (outputFileName.isEmpty()) {
-        qCWarning(VehicleCameraControlLog) << "Inflate of compressed xml failed" << fileName;
+    QString outputFileName = fileName;
+    if (Compression::isCompressedFile(fileName)) {
+        outputFileName = Compression::strippedPath(fileName);
+        if (const Compression::Outcome outcome = Compression::decompressFileToFile(fileName, outputFileName, nullptr, Compression::kMaxMetadataBytes); !outcome) {
+            qCWarning(VehicleCameraControlLog) << "Inflate of compressed xml failed" << fileName << outcome.description();
+            return;
+        }
     }
 
     QFile xmlFile(outputFileName);

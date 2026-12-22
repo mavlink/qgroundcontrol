@@ -39,7 +39,9 @@ target_include_directories(
 target_link_libraries(
     QGCPortableTestHarness
     PUBLIC Qt6::Test
-    PRIVATE QGCLoggingCategory
+    PRIVATE
+        QGCChecksums
+        QGCLoggingCategory
 )
 
 # Build a test executable on the portable harness
@@ -131,6 +133,54 @@ target_include_directories(SecureMemoryTest PRIVATE ${PROJECT_SOURCE_DIR}/src/Ut
 
 qgc_add_portable_test(JsonHelperTest ../Utilities/Parsing/Json/JsonHelperTest)
 target_link_libraries(JsonHelperTest PRIVATE QGCParsing)
+
+# The Compression suites, reading the same resources as in the application
+include(${PROJECT_SOURCE_DIR}/test/Utilities/Compression/CompressionTestResources.cmake)
+foreach(_suite IN ITEMS QGCArchiveExtractionTest QGCCompressionJobTest QGCCompressionTest)
+    qgc_add_portable_test(${_suite} ../Utilities/Compression/${_suite})
+    target_sources(
+        ${_suite}
+        PRIVATE
+            ../Utilities/Compression/ArchiveFixtures.cc
+            ../Utilities/Compression/ArchiveFixtures.h
+    )
+    target_link_libraries(${_suite} PRIVATE QGCCompression)
+    qgc_add_compression_test_resources(${_suite})
+endforeach()
+target_link_libraries(QGCArchiveExtractionTest PRIVATE Qt6::Concurrent)
+# EntrySpellings, which the extraction test checks directly
+target_include_directories(QGCArchiveExtractionTest PRIVATE ${PROJECT_SOURCE_DIR}/src/Utilities/Compression/private)
+include(${PROJECT_SOURCE_DIR}/test/Utilities/Compression/Fuzz/BidAgreement.cmake)
+target_sources(
+    QGCCompressionTest
+    PRIVATE
+        ../Utilities/Compression/Fuzz/BidAgreement.cc
+        ../Utilities/Compression/Fuzz/BidAgreement.h
+)
+qgc_add_bid_agreement(QGCCompressionTest)
+
+# QGCCompression on the fixed inputs of its fuzz harness. The test build has the target already.
+if(NOT TARGET qgc_compression_fuzz_smoke)
+    add_executable(
+        qgc_compression_fuzz_smoke ../Utilities/Compression/Fuzz/BidAgreement.cc ../Utilities/Compression/Fuzz/QGCCompressionFuzzTargets.cc
+                                   ../Utilities/Compression/Fuzz/QGCCompressionFuzzSmoke.cc
+    )
+    qgc_add_bid_agreement(qgc_compression_fuzz_smoke)
+    target_link_libraries(
+        qgc_compression_fuzz_smoke
+        PRIVATE
+            ZLIB::ZLIB
+            LibLZMA::LibLZMA
+    )
+endif()
+add_dependencies(portable-tests qgc_compression_fuzz_smoke)
+add_test(NAME Portable.QGCCompressionFuzzSmoke COMMAND qgc_compression_fuzz_smoke "${PROJECT_SOURCE_DIR}/test/Utilities/Compression")
+set_tests_properties(
+    Portable.QGCCompressionFuzzSmoke
+    PROPERTIES
+        LABELS "Unit;Portable;Fuzz"
+        TIMEOUT 60
+)
 
 qgc_add_portable_test(GeoTest ../Utilities/Geo/GeoTest)
 target_link_libraries(GeoTest PRIVATE QGCGeoMath)

@@ -181,8 +181,9 @@ need, and unity builds of QGC targets (`QGC_UNITY_BUILD=ON`). CI builds with the
 
 - `Linux-coverage` — Debug with tests and `QGC_ENABLE_COVERAGE=ON`, in `build/Linux-coverage`.
 - `Linux-sanitizers` — Debug with tests, ASan + UBSan and `QGC_TEST_DETECT_LEAKS=ON`, in `build/Linux-sanitizers`;
-  its test preset also excludes `NoSanitizer`. `cmake --workflow --preset Linux-sanitizers` reproduces CI's
-  sanitizer job.
+  its test preset also excludes `NoSanitizer`. The one preset that builds the optional compression formats
+  (`QGC_ENABLE_7ZIP`, `QGC_ENABLE_TAR`, ...), so their tests run in CI. `cmake --workflow --preset Linux-sanitizers`
+  reproduces CI's sanitizer job.
 - `Linux-tsan` — Debug with tests and ThreadSanitizer, in `build/Linux-tsan`; its test preset also excludes
   `NoSanitizer` and `NoThreadSanitizer`.
 - `Linux-custom` — Debug build of `custom-example/` without the video GPU paths; its test preset runs the `Unit` tests without `StockUI`.

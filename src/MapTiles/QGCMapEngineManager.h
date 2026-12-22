@@ -7,7 +7,11 @@
 
 class QGCCachedTileSet;
 class QGCImportTileTask;
-class QGCCompressionJob;
+namespace Compression {
+
+struct Outcome;
+
+}
 class QNetworkAccessManager;
 class QmlObjectListModel;
 
@@ -159,7 +163,7 @@ private slots:
     void _tileSetSaved(QGCCachedTileSet* set);
     void _updateTotals(quint32 totaltiles, quint64 totalsize, quint32 defaulttiles, quint64 defaultsize);
     void _handleExtractionProgress(qreal progress);
-    void _handleExtractionFinished(bool success);
+    void _handleExtractionFinished(const Compression::Outcome& outcome);
 
 private:
     /// @param anew true to list new objects for every set, as when the cache was replaced or reset
@@ -185,7 +189,6 @@ private:
     QString _errorMessage;
     bool _fetchElevation = true;
     bool _importReplace = false;
-    QGCCompressionJob* _extractionJob = nullptr;
     QString _extractionOutputDir;
     QNetworkAccessManager* _tileSetNetworkManager = nullptr;  ///< Test seam, see setTileSetNetworkManagerForTest
 
