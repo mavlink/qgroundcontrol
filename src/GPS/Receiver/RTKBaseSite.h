@@ -24,8 +24,6 @@ struct RTKBaseSite
     // clang-format on
 
 public:
-    static constexpr int MAX_NAME_LENGTH = 64;
-
     QString name;
     double latitude = 0.;
     double longitude = 0.;
@@ -43,7 +41,7 @@ public:
     [[nodiscard]] bool valid() const;
 
     /// The site a saved entry holds; empty for an entry that is not a valid site.
-    [[nodiscard]] static std::optional<RTKBaseSite> fromJson(const QJsonValue& entry);
+    [[nodiscard]] static std::optional<RTKBaseSite> fromJson(const QJsonObject& object);
     [[nodiscard]] QJsonObject toJson() const;
 
     bool operator==(const RTKBaseSite&) const = default;

@@ -1,11 +1,7 @@
 #include "NTRIPSettings.h"
 
 #include <algorithm>
-#include <optional>
 #include <utility>
-
-#include <QtCore/QJsonArray>
-#include <QtCore/QJsonDocument>
 
 #include "NTRIPConnectionConfig.h"
 #include "QGCLoggingCategory.h"
@@ -27,12 +23,7 @@ bool NTRIPSettings::saveCaster(const NTRIPSavedCaster& caster)
         return false;
     }
     QList<NTRIPSavedCaster> casters = _savedCasters;
-    const auto existing = std::ranges::find(casters, saved.name, &NTRIPSavedCaster::name);
-    if (existing != casters.end()) {
-        *existing = saved;
-    } else if (casters.size() < MaxSavedCasters) {
-        casters.append(saved);
-    } else {
+    if (!SavedList::addOrReplace(casters, saved, MaxSavedCasters)) {
         return false;
     }
     _storeSavedCasters(casters);
@@ -97,7 +88,7 @@ bool NTRIPSettings::moveSavedCaster(const QString& casterName, int destination)
 bool NTRIPSettings::removeSavedCaster(const QString& casterName)
 {
     QList<NTRIPSavedCaster> casters = _savedCasters;
-    if (casters.removeIf([&casterName](const NTRIPSavedCaster& caster) { return caster.name == casterName; }) == 0) {
+    if (!SavedList::remove(casters, casterName)) {
         return false;
     }
     _storeSavedCasters(casters);
@@ -114,23 +105,7 @@ void NTRIPSettings::_bracketPinnedLiteral()
 
 void NTRIPSettings::_loadSavedCasters()
 {
-    const QString saved = ntripSavedCasters()->rawValue().toString();
-    const QJsonDocument document = QJsonDocument::fromJson(saved.toUtf8());
-    const QJsonArray entries = document.array();
-    QList<NTRIPSavedCaster> casters;
-    for (const auto& entry : entries) {
-        const std::optional<NTRIPSavedCaster> caster = NTRIPSavedCaster::fromJson(entry.toObject());
-        if (caster && casters.size() < MaxSavedCasters && std::ranges::find(casters, caster->name, &NTRIPSavedCaster::name) == casters.cend()) {
-            casters.append(*caster);
-        }
-    }
-    // The entries hold passwords, so the log only counts them.
-    if (!saved.isEmpty() && !document.isArray()) {
-        qCWarning(NTRIPSettingsLog) << "The saved casters are not a JSON array; none are used";
-    } else if (casters.size() != entries.size()) {
-        qCWarning(NTRIPSettingsLog) << "Dropped" << entries.size() - casters.size() << "of" << entries.size() << "saved casters: not a valid caster, a repeated name, or more than"
-                                    << static_cast<int>(MaxSavedCasters);
-    }
+    auto casters = SavedList::fromJson<NTRIPSavedCaster>(ntripSavedCasters()->rawValue().toString(), MaxSavedCasters, NTRIPSettingsLog(), "casters");
     if (casters != _savedCasters) {
         _savedCasters = std::move(casters);
         emit savedCastersChanged();
@@ -139,12 +114,8 @@ void NTRIPSettings::_loadSavedCasters()
 
 void NTRIPSettings::_storeSavedCasters(const QList<NTRIPSavedCaster>& casters)
 {
-    QJsonArray entries;
-    for (const NTRIPSavedCaster& caster : casters) {
-        entries.append(caster.toJson());
-    }
     // The Fact's change loads the casters back.
-    ntripSavedCasters()->setRawValue(casters.isEmpty() ? QString() : QString::fromUtf8(QJsonDocument(entries).toJson(QJsonDocument::Compact)));
+    ntripSavedCasters()->setRawValue(SavedList::toJson(casters));
 }
 
 DECLARE_SETTINGSFACT(NTRIPSettings, ntripServerConnectEnabled)

@@ -1,11 +1,12 @@
 #include "RTKBaseSite.h"
 
-#include <algorithm>
 #include <cmath>
 #include <limits>
 
 #include "GPSProtocolMath.h"
 #include "GPSReceiverConfig.h"
+#include "JsonValidation.h"
+#include "SavedList.h"
 
 namespace {
 
@@ -44,31 +45,32 @@ bool RTKBaseSite::validPosition() const
 
 bool RTKBaseSite::valid() const
 {
-    return !name.isEmpty() && name.size() <= MAX_NAME_LENGTH && std::ranges::none_of(name, [](QChar ch) { return ch.category() == QChar::Other_Control; }) && validPosition();
+    return SavedList::validName(name) && validPosition();
 }
 
-std::optional<RTKBaseSite> RTKBaseSite::fromJson(const QJsonValue& entry)
+std::optional<RTKBaseSite> RTKBaseSite::fromJson(const QJsonObject& object)
 {
-    const QJsonObject object = entry.toObject();
-    const QJsonValue name = object.value(kSiteName);
-    const QJsonValue latitude = object.value(kSiteLatitude);
-    const QJsonValue longitude = object.value(kSiteLongitude);
-    const QJsonValue altitude = object.value(kSiteAltitude);
-    const QJsonValue accuracy = object.value(kSiteAccuracy);
-    const QJsonValue antennaHeight = object.value(kSiteAntennaHeight);
-    if (!antennaHeight.isUndefined() && !antennaHeight.isDouble()) {
-        return std::nullopt;
-    }
-    if (!name.isString() || !latitude.isDouble() || !longitude.isDouble() || !altitude.isDouble() || !accuracy.isDouble()) {
+    QString error;
+    if (!JsonParsing::validateKeys(
+            object,
+            {
+                {kSiteName.data(), QJsonValue::String, true},
+                {kSiteLatitude.data(), QJsonValue::Double, true},
+                {kSiteLongitude.data(), QJsonValue::Double, true},
+                {kSiteAltitude.data(), QJsonValue::Double, true},
+                {kSiteAccuracy.data(), QJsonValue::Double, true},
+                {kSiteAntennaHeight.data(), QJsonValue::Double, false},
+            },
+            error)) {
         return std::nullopt;
     }
     const RTKBaseSite site{
-        .name = name.toString().trimmed(),
-        .latitude = latitude.toDouble(),
-        .longitude = longitude.toDouble(),
-        .altitude = altitude.toDouble(),
-        .accuracy = accuracy.toDouble(),
-        .antennaHeight = antennaHeight.toDouble()};
+        .name = object.value(kSiteName).toString().trimmed(),
+        .latitude = object.value(kSiteLatitude).toDouble(),
+        .longitude = object.value(kSiteLongitude).toDouble(),
+        .altitude = object.value(kSiteAltitude).toDouble(),
+        .accuracy = object.value(kSiteAccuracy).toDouble(),
+        .antennaHeight = object.value(kSiteAntennaHeight).toDouble()};
     return site.valid() ? std::optional(site) : std::nullopt;
 }
 

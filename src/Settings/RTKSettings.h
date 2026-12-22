@@ -6,6 +6,7 @@
 #include <QtQmlIntegration/QtQmlIntegration>
 
 #include "RTKBaseSite.h"
+#include "SavedList.h"
 #include "SettingsGroup.h"
 
 class BaseModeDefinition : public QObject
@@ -71,7 +72,7 @@ public:
     enum BaseSiteLimit : int
     {
         MaxBaseSites = 50,
-        MaxBaseSiteNameLength = RTKBaseSite::MAX_NAME_LENGTH,
+        MaxBaseSiteNameLength = SavedList::MAX_NAME_LENGTH,
     };
     Q_ENUM(BaseSiteLimit)
 

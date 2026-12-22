@@ -5,6 +5,7 @@
 #include <QtQmlIntegration/QtQmlIntegration>
 
 #include "NTRIPSavedCaster.h"
+#include "SavedList.h"
 #include "SettingsGroup.h"
 
 class NTRIPSettings : public SettingsGroup
@@ -24,7 +25,7 @@ public:
     enum SavedCasterLimit : int
     {
         MaxSavedCasters = 20,
-        MaxSavedCasterNameLength = NTRIPSavedCaster::MAX_NAME_LENGTH,
+        MaxSavedCasterNameLength = SavedList::MAX_NAME_LENGTH,
         MaxSavedCasterTextLength = NTRIPSavedCaster::MAX_TEXT_LENGTH,
     };
     Q_ENUM(SavedCasterLimit)

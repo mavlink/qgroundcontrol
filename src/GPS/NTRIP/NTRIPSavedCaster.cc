@@ -2,7 +2,9 @@
 
 #include <algorithm>
 
+#include "JsonValidation.h"
 #include "NTRIPConnectionConfig.h"
+#include "SavedList.h"
 
 namespace {
 
@@ -40,8 +42,8 @@ bool NTRIPSavedCaster::valid() const
 {
     const auto bounded = [](const QString& text) { return text.size() <= MAX_TEXT_LENGTH; };
     const auto hostCharacter = [](QChar c) { return !c.isSpace() && c.category() != QChar::Other_Control; };
-    return std::ranges::none_of(name, [](QChar ch) { return ch.category() == QChar::Other_Control; }) && !name.isEmpty() && name.size() <= MAX_NAME_LENGTH && !host.isEmpty() &&
-        bounded(host) && std::ranges::all_of(host, hostCharacter) && port >= 1 && port <= 65535 && bounded(username) && bounded(password) && bounded(mountpoint);
+    return SavedList::validName(name) && !host.isEmpty() && bounded(host) && std::ranges::all_of(host, hostCharacter) && port >= 1 && port <= 65535 && bounded(username) &&
+        bounded(password) && bounded(mountpoint);
 }
 
 NTRIPSavedCaster NTRIPSavedCaster::asStored() const
@@ -57,32 +59,34 @@ NTRIPSavedCaster NTRIPSavedCaster::asStored() const
 
 std::optional<NTRIPSavedCaster> NTRIPSavedCaster::fromJson(const QJsonObject& object)
 {
-    const QJsonValue name = object.value(kCasterName);
-    const QJsonValue host = object.value(kCasterHost);
-    const QJsonValue port = object.value(kCasterPort);
-    if (!name.isString() || !host.isString() || !port.isDouble()) {
+    QString error;
+    if (!JsonParsing::validateKeys(
+            object,
+            {
+                {kCasterName.data(), QJsonValue::String, true},
+                {kCasterHost.data(), QJsonValue::String, true},
+                {kCasterPort.data(), QJsonValue::Double, true},
+                {kCasterUsername.data(), QJsonValue::String, false},
+                {kCasterPassword.data(), QJsonValue::String, false},
+                {kCasterMountpoint.data(), QJsonValue::String, false},
+                {kCasterUseTls.data(), QJsonValue::Bool, false},
+                {kCasterAllowSelfSigned.data(), QJsonValue::Bool, false},
+                {kCasterPin.data(), QJsonValue::String, false},
+            },
+            error)) {
         return std::nullopt;
     }
-    // A port that is not a whole number reads as 0, which is not a port.
-    NTRIPSavedCaster caster;
-    caster.name = name.toString();
-    caster.host = host.toString();
-    caster.port = port.toInt();
-    // The other keys may be absent, but not of another type.
-    const auto text = [&object](QLatin1StringView key, QString& value) {
-        const QJsonValue saved = object.value(key);
-        value = saved.toString();
-        return saved.isString() || saved.isUndefined();
-    };
-    const auto flag = [&object](QLatin1StringView key, bool& value) {
-        const QJsonValue saved = object.value(key);
-        value = saved.toBool();
-        return saved.isBool() || saved.isUndefined();
-    };
-    if (!text(kCasterUsername, caster.username) || !text(kCasterPassword, caster.password) || !text(kCasterMountpoint, caster.mountpoint) ||
-        !text(kCasterPin, caster.pinnedCertificate) || !flag(kCasterUseTls, caster.useTls) || !flag(kCasterAllowSelfSigned, caster.allowSelfSignedCerts)) {
-        return std::nullopt;
-    }
+    NTRIPSavedCaster caster{
+        .name = object.value(kCasterName).toString(),
+        .host = object.value(kCasterHost).toString(),
+        // A port that is not a whole number reads as 0, which is not a port.
+        .port = object.value(kCasterPort).toInt(),
+        .username = object.value(kCasterUsername).toString(),
+        .password = object.value(kCasterPassword).toString(),
+        .mountpoint = object.value(kCasterMountpoint).toString(),
+        .useTls = object.value(kCasterUseTls).toBool(),
+        .allowSelfSignedCerts = object.value(kCasterAllowSelfSigned).toBool(),
+        .pinnedCertificate = object.value(kCasterPin).toString()};
     caster = caster.asStored();
     return caster.valid() ? std::optional(caster) : std::nullopt;
 }

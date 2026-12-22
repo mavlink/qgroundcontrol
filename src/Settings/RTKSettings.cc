@@ -1,11 +1,8 @@
 #include "RTKSettings.h"
 
 #include <algorithm>
-#include <optional>
 #include <utility>
 
-#include <QtCore/QJsonArray>
-#include <QtCore/QJsonDocument>
 #include <QtCore/QScopedValueRollback>
 #include <QtCore/QSettings>
 
@@ -105,18 +102,7 @@ void migrateLegacySettings()
 
 bool addOrReplaceSite(QList<RTKBaseSite>& sites, const RTKBaseSite& site)
 {
-    if (!site.valid()) {
-        return false;
-    }
-    const auto existing = std::ranges::find(sites, site.name, &RTKBaseSite::name);
-    if (existing != sites.end()) {
-        *existing = site;
-    } else if (sites.size() < RTKSettings::MaxBaseSites) {
-        sites.append(site);
-    } else {
-        return false;
-    }
-    return true;
+    return site.valid() && SavedList::addOrReplace(sites, site, RTKSettings::MaxBaseSites);
 }
 
 }  // namespace
@@ -181,7 +167,7 @@ bool RTKSettings::useBaseSite(const QString& siteName)
 bool RTKSettings::removeBaseSite(const QString& siteName)
 {
     QList<RTKBaseSite> sites = _baseSites;
-    if (sites.removeIf([&siteName](const RTKBaseSite& site) { return site.name == siteName; }) == 0) {
+    if (!SavedList::remove(sites, siteName)) {
         return false;
     }
     return _writeBasePosition(nullptr, &sites);
@@ -189,23 +175,7 @@ bool RTKSettings::removeBaseSite(const QString& siteName)
 
 void RTKSettings::_loadBaseSites()
 {
-    const QString saved = savedBaseSites()->rawValue().toString();
-    const QJsonDocument document = QJsonDocument::fromJson(saved.toUtf8());
-    const QJsonArray entries = document.array();
-    QList<RTKBaseSite> sites;
-    for (const auto& entry : entries) {
-        const std::optional<RTKBaseSite> site = RTKBaseSite::fromJson(entry);
-        if (site && sites.size() < MaxBaseSites && std::ranges::find(sites, site->name, &RTKBaseSite::name) == sites.cend()) {
-            sites.append(*site);
-        }
-    }
-    // The entries hold the base station's location, so the log only counts them.
-    if (!saved.isEmpty() && !document.isArray()) {
-        qCWarning(RTKSettingsLog) << "Ignoring saved base sites because the value is not a JSON array";
-    } else if (sites.size() != entries.size()) {
-        qCWarning(RTKSettingsLog) << "Dropped" << entries.size() - sites.size() << "of" << entries.size() << "saved base sites: not a valid site, a repeated name, or more than"
-                                  << static_cast<int>(MaxBaseSites);
-    }
+    auto sites = SavedList::fromJson<RTKBaseSite>(savedBaseSites()->rawValue().toString(), MaxBaseSites, RTKSettingsLog(), "base sites");
     if (sites != _baseSites) {
         _baseSites = std::move(sites);
         emit baseSitesChanged();
@@ -233,12 +203,7 @@ bool RTKSettings::_writeBasePosition(const RTKBaseSite* position, const QList<RT
         };
     }
     if (sites) {
-        QJsonArray entries;
-        for (const auto& site : *sites) {
-            entries.append(site.toJson());
-        }
-        const QString json = sites->isEmpty() ? QString() : QString::fromUtf8(QJsonDocument(entries).toJson(QJsonDocument::Compact));
-        fields.append(Field{savedBaseSites(), json});
+        fields.append(Field{savedBaseSites(), SavedList::toJson(*sites)});
     }
     for (const auto& field : std::as_const(fields)) {
         field.fact->setRawValue(field.value);

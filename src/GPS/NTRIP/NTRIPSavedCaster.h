@@ -24,7 +24,6 @@ struct NTRIPSavedCaster
     // clang-format on
 
 public:
-    static constexpr int MAX_NAME_LENGTH = 64;
     /// Of the host, the user name, the password and the mountpoint.
     static constexpr int MAX_TEXT_LENGTH = 255;
 
