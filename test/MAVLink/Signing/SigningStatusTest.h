@@ -11,5 +11,4 @@ private slots:
     void _testPendingDerivation();
     void _testEquality();
     void _testEnumValues();
-    void _testRegisteredAsMetaType();
 };

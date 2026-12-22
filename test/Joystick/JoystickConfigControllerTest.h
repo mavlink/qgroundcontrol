@@ -9,6 +9,7 @@ class JoystickConfigControllerTest : public VehicleTest
 
 private slots:
     void initTestCase() override;
+    void init() override;
 
     void _halfRangeStickSuspectedTest();
     void _halfRangeStickSuspectedAtDetectTest();
