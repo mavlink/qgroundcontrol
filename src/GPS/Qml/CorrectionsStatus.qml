@@ -65,6 +65,13 @@ QGCGroupBox {
     }
 
     GPSNoteLabel {
+        objectName: "correctionsLinkCapacityWarning"
+        visible: root.corrections.linkCapacityWarning !== ""
+        text: root.corrections.linkCapacityWarning
+        warning: true
+    }
+
+    GPSNoteLabel {
         objectName: "correctionsSharedLinkWarning"
         visible: root.corrections.activeLinkShared
         text: qsTr("Other vehicles share the active vehicle's link and may also receive its corrections.")

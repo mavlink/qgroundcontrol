@@ -4,6 +4,7 @@
 #include <chrono>
 #include <utility>
 
+#include <QtCore/QtMath>
 #include <QtNetwork/QHostAddress>
 #include <QtNetwork/QNetworkInterface>
 
@@ -67,6 +68,7 @@ GPSCorrectionManager::GPSCorrectionManager(QObject* parent, RuntimeScheduler* sc
     , _refreshTask(_scheduler, this)
     , _tickTask(_scheduler, this)
     , _selectedRate([scheduler = _scheduler]() { return scheduler->nowUs(); })
+    , _lineRate([scheduler = _scheduler]() { return scheduler->nowUs(); }, LINE_RATE_WINDOW)
     , _udpInput(this, _scheduler)
     , _alerts{.showAlert = alerts.showAlert ? alerts.showAlert : QGC::showCriticalVehicleMessage, .speak = alerts.speak ? alerts.speak : speakCorrectionAlert}
 {
@@ -79,6 +81,7 @@ GPSCorrectionManager::GPSCorrectionManager(QObject* parent, RuntimeScheduler* sc
     _tickTask.scheduleRepeating(std::chrono::seconds(1), [this]() {
         _retryUdpInput();
         _selectedRate.refresh();
+        _lineRate.refresh();
         _refresh(true);
     });
     _refresh();
@@ -209,7 +212,10 @@ void GPSCorrectionManager::_submit(GPSCorrectionSettings::CorrectionSource sourc
         _messageHistory[RTCMFramer::frameMessageId(data)].record(receivedAtMs);
         _streamContent.record(data, receivedAtMs);
         _selectedRate.recordBytes(data.size());
-        const auto submitted = _rtcmMavlink.submitToOutputs(data);
+        const auto submitted = _rtcmMavlink.submitToOutputs(data, std::chrono::milliseconds(now));
+        // Close a finished window first, so that it does not count the epoch that starts the next one.
+        _lineRate.refresh();
+        _lineRate.recordBytes(static_cast<qsizetype>(submitted.lineBytes));
         _alertSource = source;
         _lossAlert.record(submitted.vehicles);
         if (submitted.complete || submitted.incomplete) {
@@ -232,6 +238,7 @@ void GPSCorrectionManager::_trackStream(const GPSCorrectionStream& stream)
     }
     _trackedStream = stream;
     _selectedRate.resetRate();
+    _lineRate.resetRate();
     _messageHistory.clear();
     _streamContent.clear();
 }
@@ -336,6 +343,8 @@ void GPSCorrectionManager::_refresh(bool tick)
     const auto outputs = state == State::Fresh || monitor ? _rtcmMavlink.outputs() : QList<RTCMMAVLink::Output>{};
     const bool noOutput = state == State::Fresh && outputs.isEmpty();
     const bool outputChanged = std::exchange(_noVehicleOutput, noOutput) != noOutput;
+    const QString capacityWarning = state == State::Fresh ? _describeLinkCapacity(outputs) : QString();
+    const bool capacityChanged = std::exchange(_linkCapacityWarning, capacityWarning) != capacityWarning;
     const bool shared = !_shutdown && _rtcmMavlink.activeLinkShared();
     const bool sharedChanged = std::exchange(_activeLinkShared, shared) != shared;
     RTCMStationStatus status{.id = _streamContent.stationId(), .previousId = _streamContent.previousStationId()};
@@ -371,6 +380,9 @@ void GPSCorrectionManager::_refresh(bool tick)
     if (outputChanged) {
         emit noVehicleOutputChanged();
     }
+    if (capacityChanged) {
+        emit linkCapacityWarningChanged();
+    }
     if (sharedChanged) {
         emit activeLinkSharedChanged();
     }
@@ -384,6 +396,29 @@ void GPSCorrectionManager::_refresh(bool tick)
     if (monitor && !_shutdown) {
         _alertOnLoss(outputs, now);
     }
+}
+
+QString GPSCorrectionManager::_describeLinkCapacity(const QList<RTCMMAVLink::Output>& outputs) const
+{
+    const RTCMMAVLink::Output* slowest = nullptr;
+    for (const auto& output : outputs) {
+        if (output.baud > 0 && (!slowest || output.baud < slowest->baud)) {
+            slowest = &output;
+        }
+    }
+    if (!slowest) {
+        return {};
+    }
+    const double neededBaud = _lineRate.bytesPerSec() * RTCMLinkLimiter::LINE_BITS_PER_BYTE;
+    const double usableBaud = slowest->baud * RTCMLinkLimiter::CAPACITY_PERCENT / 100.0;
+    if (neededBaud <= usableBaud) {
+        return {};
+    }
+    const int percent = qCeil(100.0 * neededBaud / usableBaud);
+    //: %1 is a percentage above 100, %2 the name of a communication link, %3 its baud rate.
+    return tr("Corrections need %1% of the capacity they have on link %2 at %3 baud. Some are left out to keep vehicle commands on time. Use a faster link or a correction "
+              "stream with less data.")
+        .arg(QString::number(percent), slowest->linkName, QString::number(slowest->baud));
 }
 
 void GPSCorrectionManager::_refreshStreamContent(qint64 now)

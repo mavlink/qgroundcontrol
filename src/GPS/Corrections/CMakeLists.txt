@@ -8,6 +8,8 @@ target_sources(
         GPSCorrectionManager.h
         GPSCorrectionSelector.cc
         GPSCorrectionSelector.h
+        RTCMLinkLimiter.cc
+        RTCMLinkLimiter.h
         RTCMMAVLink.cc
         RTCMMAVLink.h
         RTCMMAVLinkPacket.cc

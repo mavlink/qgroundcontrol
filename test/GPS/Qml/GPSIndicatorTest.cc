@@ -786,6 +786,9 @@ void GPSIndicatorTest::_labelFollowsVehicleFix()
     const QGCPalette palette;
     QCOMPARE(colorOf(fixLabel), warning ? palette.colorOrange() : palette.textPrimary());
 
+    QVERIFY(indicator->setProperty("_correctionsDelayed", true));
+    QCOMPARE(colorOf(fixLabel), palette.colorOrange());
+
     // The label follows the fix the vehicle reports next.
     gps->handleMessage(&vehicle, GPSTest::gpsRawMessage({.fixType = GPS_FIX_TYPE_RTK_FLOAT, .satellitesVisible = 12}));
     QCOMPARE(fixLabel->property("text").toString(), QStringLiteral("Float"));

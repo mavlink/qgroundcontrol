@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -97,6 +98,7 @@ class GPSCorrectionManager : public QObject
     Q_PROPERTY(quint64                 referenceRevision      READ referenceRevision      NOTIFY referenceChanged              FINAL)
     Q_PROPERTY(bool                    activeLinkShared       READ activeLinkShared       NOTIFY activeLinkSharedChanged       FINAL)
     Q_PROPERTY(bool                    noVehicleOutput        READ noVehicleOutput        NOTIFY noVehicleOutputChanged        FINAL)
+    Q_PROPERTY(QString                 linkCapacityWarning    READ linkCapacityWarning    NOTIFY linkCapacityWarningChanged    FINAL)
     Q_PROPERTY(quint64                 completeFrames         READ completeFrames         NOTIFY vehicleFramesChanged          FINAL)
     Q_PROPERTY(quint64                 incompleteFrames       READ incompleteFrames       NOTIFY vehicleFramesChanged          FINAL)
     Q_PROPERTY(quint64                 vehicleBytesSubmitted  READ vehicleBytesSubmitted  NOTIFY vehicleBytesSubmittedChanged  FINAL)
@@ -199,6 +201,10 @@ public:
     bool activeLinkShared() const { return _activeLinkShared; }
 
     bool noVehicleOutput() const { return _noVehicleOutput; }
+
+    /// Names the slowest serial link when it cannot carry all corrections, so that some are left out; otherwise empty.
+    QString linkCapacityWarning() const { return _linkCapacityWarning; }
+
     quint64 completeFrames() const { return _completeFrames; }
     quint64 incompleteFrames() const { return _incompleteFrames; }
 
@@ -223,6 +229,7 @@ signals:
     void basePositionChanged();
     void activeLinkSharedChanged();
     void noVehicleOutputChanged();
+    void linkCapacityWarningChanged();
     void vehicleFramesChanged();
     void vehicleBytesSubmittedChanged();
     void udpInputChanged();
@@ -261,6 +268,7 @@ private:
     void _retryUdpInput();
 
     void _refreshStreamContent(qint64 now);
+    QString _describeLinkCapacity(const QList<RTCMMAVLink::Output>& outputs) const;
     void _scheduleRefresh();
     void _alertOnLoss(const QList<RTCMMAVLink::Output>& outputs, qint64 now);
     void _refresh(bool tick = false);
@@ -271,6 +279,9 @@ private:
     ScheduledTask _tickTask;
     GPSCorrectionSelector _selector;
     DataRateTracker _selectedRate;
+    /// Epochs arrive in bursts, often one a second, so a shorter window would misjudge what a link must carry.
+    static constexpr std::chrono::seconds LINE_RATE_WINDOW{10};
+    DataRateTracker _lineRate;
     RTCMMAVLink _rtcmMavlink;
     RTCMUdpInput _udpInput;
     std::unique_ptr<GPSCorrectionSourceHandle> _udpSource;
@@ -279,6 +290,7 @@ private:
     GPSCorrectionLossAlert _lossAlert;
     GPSCorrectionSettings::CorrectionSource _alertSource = GPSCorrectionSettings::HighestPriority;
     bool _noVehicleOutput = false;
+    QString _linkCapacityWarning;
     quint64 _completeFrames = 0;
     quint64 _incompleteFrames = 0;
     std::optional<Configuration> _configuration;

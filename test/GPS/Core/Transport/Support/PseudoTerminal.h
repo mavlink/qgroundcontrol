@@ -76,6 +76,27 @@ public:
         }
     }
 
+    /// Reads @a size bytes, as a device that takes its input no faster than that; fewer if they do not arrive in time.
+    QByteArray read(qsizetype size, std::chrono::milliseconds timeout)
+    {
+        QByteArray received(size, Qt::Uninitialized);
+        qsizetype length = 0;
+        const QDeadlineTimer deadline(timeout);
+        while (length < size && !deadline.hasExpired()) {
+            const auto count = ::read(_master, received.data() + length, size - length);
+            if (count > 0) {
+                length += count;
+                continue;
+            }
+            pollfd input{.fd = _master, .events = POLLIN, .revents = 0};
+            if (::poll(&input, 1, static_cast<int>(deadline.remainingTime())) <= 0) {
+                break;
+            }
+        }
+        received.truncate(length);
+        return received;
+    }
+
     /// Waits until the unread output fills the terminal for good, so a writer on the slave side has to block. Just
     /// after the terminal first fills, the line discipline moves queued output into its read buffer and frees room
     /// again, so the terminal counts as full once it has stayed full for STABLE_BLOCK.

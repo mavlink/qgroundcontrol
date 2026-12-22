@@ -248,6 +248,46 @@ void GPSCorrectionManagerTest::_noVehicleOutputFollowsSelection()
     QCOMPARE(changed.size(), 4);
 }
 
+void GPSCorrectionManagerTest::_warnsWhenLinkIsTooSlow()
+{
+    using namespace std::chrono_literals;
+    CorrectionFixture fixture;
+    auto& corrections = fixture.corrections;
+    // Each second takes two full fragments and a terminator, each with 14 bytes of MAVLink framing: 402 bytes, or 4020
+    // baud, which is all that corrections may take of this rate.
+    const auto frame = rtcmMessage(1077, 352);
+    constexpr qint32 NEEDED_BAUD = 5025;
+    const auto stream = [&](std::chrono::seconds duration) { return fixture.streamFor(duration, {}, {frame}); };
+    fixture.links = {{.name = QStringLiteral("Fast"), .baud = NEEDED_BAUD}, {.name = QStringLiteral("Network")}};
+    QSignalSpy changed(&corrections, &GPSCorrectionManager::linkCapacityWarningChanged);
+
+    QVERIFY(stream(21s));
+    QCOMPARE(corrections.linkCapacityWarning(), QString());
+    fixture.links.append({.name = QStringLiteral("Slow"), .baud = 2500});
+    fixture.links.append({.name = QStringLiteral("Slower than needed"), .baud = NEEDED_BAUD - 1});
+    QVERIFY(stream(1s));
+    QVERIFY2(corrections.linkCapacityWarning().contains(QStringLiteral("201% of the capacity they have on link Slow at 2500 baud")), qPrintable(corrections.linkCapacityWarning()));
+    fixture.links.remove(2);
+    QVERIFY(stream(1s));
+    QVERIFY2(
+        corrections.linkCapacityWarning().contains(QStringLiteral("101% of the capacity they have on link Slower than needed")), qPrintable(corrections.linkCapacityWarning()));
+    fixture.links.removeLast();
+    QVERIFY(stream(1s));
+    QCOMPARE(corrections.linkCapacityWarning(), QString());
+
+    // A stale stream needs nothing, and a resumed one is judged only after a full window.
+    fixture.links.first().baud = NEEDED_BAUD - 1;
+    QVERIFY(stream(1s));
+    QVERIFY(!corrections.linkCapacityWarning().isEmpty());
+    QVERIFY(fixture.scheduler.advanceBy(GPSCorrectionSelector::FRESHNESS_TIMEOUT));
+    QCOMPARE(corrections.linkCapacityWarning(), QString());
+    QVERIFY(stream(9s));
+    QCOMPARE(corrections.linkCapacityWarning(), QString());
+    QVERIFY(stream(2s));
+    QVERIFY(!corrections.linkCapacityWarning().isEmpty());
+    QCOMPARE(changed.size(), 6);
+}
+
 void GPSCorrectionManagerTest::_tellsUserWhenVehiclesLoseCorrections()
 {
     using namespace std::chrono_literals;

@@ -697,11 +697,17 @@ void GPSCorrectionsPanelTest::_correctionsStatusShowsStreamContent()
     QCOMPARE(content->property("labelText").toString(), QStringLiteral(u"GPS\u00a09, GLONASS\u00a06, Galileo\u00a07, BeiDou\u00a04, QZSS\u00a03, SBAS\u00a02, NavIC\u00a01"));
     QVERIFY(!warning->property("visible").toBool());
 
+    auto* capacity = status->findChild<QObject*>(QStringLiteral("correctionsLinkCapacityWarning"));
+    QVERIFY(capacity && !capacity->property("visible").toBool());
+    fixture.links.first().baud = 1200;
+
     // A stream that never tells where its base station is gets a warning.
     QVERIFY(fixture.streamFor(window, observations));
     QVERIFY(warning->property("visible").toBool());
     QCOMPARE(warning->property("text").toString(), corrections.streamWarning());
     QVERIFY(warning->property("text").toString().contains(QStringLiteral("1005 or 1006")));
+    QVERIFY(capacity->property("visible").toBool());
+    QCOMPARE(capacity->property("text").toString(), corrections.linkCapacityWarning());
     QVERIFY(warning->property("warning").toBool());
 
     QVERIFY(fixture.streamFor(window, {}, {GPSTest::rtcmStation1005()}));

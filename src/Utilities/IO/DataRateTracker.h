@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <functional>
 
 #include <QtCore/QtGlobal>
@@ -18,7 +19,7 @@ class DataRateTracker
 public:
     /// Monotonic microseconds, injectable for deterministic window tests.
     using Clock = std::function<quint64()>;
-    explicit DataRateTracker(Clock clock = MonotonicClock::nowUs);
+    explicit DataRateTracker(Clock clock = MonotonicClock::nowUs, std::chrono::microseconds window = std::chrono::seconds(1));
 
     /// Record incoming/outgoing bytes. Call whenever data passes through.
     void recordBytes(qsizetype bytes);
@@ -46,11 +47,10 @@ public:
 
 private:
     Clock _clock;
+    quint64 _windowUs;
     quint64 _windowStartedUs = 0;
     quint64 _totalBytes = 0;
     qsizetype _windowBytes = 0;
     double _currentRate = 0.0;
     bool _rateUpdated = false;
-
-    static constexpr quint64 kWindowUs = 1000000;
 };
