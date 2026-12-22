@@ -124,29 +124,36 @@ def test_normalize_git_url() -> None:
     assert normalize_git_url("https://example.com/repo") == "https://example.com/repo"
 
 
-def test_make_purl_github_with_version() -> None:
-    purl = make_purl("zlib", "1.3.2", "https://github.com/madler/zlib.git", "abc123")
-    assert purl == "pkg:github/madler/zlib@1.3.2"
-
-
-def test_make_purl_github_commit_only() -> None:
-    purl = make_purl("mavlink", "0", "https://github.com/mavlink/mavlink.git", "abc123def456789")
-    assert purl == "pkg:github/mavlink/mavlink@abc123def456"
-
-
-def test_make_purl_gitlab() -> None:
-    purl = make_purl("bzip2", "1.0.8", "https://gitlab.com/bzip2/bzip2.git", "abc123")
-    assert purl == "pkg:gitlab/bzip2/bzip2@1.0.8"
-
-
-def test_make_purl_generic_fallback() -> None:
-    purl = make_purl("something", "2.0", "", "")
-    assert purl == "pkg:generic/something@2.0"
-
-
-def test_make_purl_generic_no_version() -> None:
-    purl = make_purl("something", "0", "", "")
-    assert purl == "pkg:generic/something"
+@pytest.mark.parametrize(
+    ("name", "version", "url", "commit", "purl"),
+    [
+        (
+            "zlib",
+            "1.3.2",
+            "https://github.com/madler/zlib.git",
+            "abc123",
+            "pkg:github/madler/zlib@1.3.2",
+        ),
+        (
+            "mavlink",
+            "0",
+            "https://github.com/mavlink/mavlink.git",
+            "abc123def456789",
+            "pkg:github/mavlink/mavlink@abc123def456",
+        ),
+        (
+            "bzip2",
+            "1.0.8",
+            "https://gitlab.com/bzip2/bzip2.git",
+            "abc123",
+            "pkg:gitlab/bzip2/bzip2@1.0.8",
+        ),
+        ("something", "2.0", "", "", "pkg:generic/something@2.0"),
+        ("something", "0", "", "", "pkg:generic/something"),
+    ],
+)
+def test_make_purl(name: str, version: str, url: str, commit: str, purl: str) -> None:
+    assert make_purl(name, version, url, commit) == purl
 
 
 def _mock_git_info(source_dir: Path) -> tuple[str, str]:

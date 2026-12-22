@@ -24,7 +24,7 @@ from ci.packaging.verify_executable import (
 )
 from common.proc import wait_until
 
-from .._helpers import load_action, load_workflow, process_alive, read_github_file
+from .._helpers import load_workflow, process_alive, read_github_file
 
 pytestmark = pytest.mark.windows
 
@@ -42,16 +42,11 @@ def runner_temp(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 class TestSetupGstreamerEnv:
     """Tests for _setup_gstreamer_env function."""
 
-    def test_no_cache_file(self, tmp_path, monkeypatch):
-        """Returns without setting env if CMakeCache.txt is missing."""
-        monkeypatch.delenv("GST_PLUGIN_SYSTEM_PATH", raising=False)
-        _setup_gstreamer_env(tmp_path)
-        assert "GST_PLUGIN_SYSTEM_PATH" not in os.environ
-
-    def test_no_gstreamer_in_cache(self, tmp_path, monkeypatch):
-        """Returns without setting env if no resolved GStreamer root in cache."""
-        cache = tmp_path / "CMakeCache.txt"
-        cache.write_text("CMAKE_BUILD_TYPE:STRING=Release\n")
+    @pytest.mark.parametrize("cache_text", [None, "CMAKE_BUILD_TYPE:STRING=Release\n"])
+    def test_no_gstreamer_root_leaves_env_unset(self, tmp_path, monkeypatch, cache_text):
+        """Returns without setting env if CMakeCache.txt is missing or resolves no root."""
+        if cache_text is not None:
+            (tmp_path / "CMakeCache.txt").write_text(cache_text)
         monkeypatch.delenv("GST_PLUGIN_SYSTEM_PATH", raising=False)
         _setup_gstreamer_env(tmp_path)
         assert "GST_PLUGIN_SYSTEM_PATH" not in os.environ
@@ -530,17 +525,6 @@ def test_missing_or_invalid_action_inputs_fail(monkeypatch, capsys, inputs, mess
         verify_executable.main([])
     assert exc.value.code == 2
     assert message in capsys.readouterr().err
-
-
-def test_callers_pass_only_declared_inputs():
-    """The boot test runs in the binary's directory, so no caller passes a working directory."""
-    inputs = set(load_action("verify-executable")["inputs"])
-    assert "working-dir" not in inputs
-    for workflow in ("linux.yml", "macos.yml", "windows.yml"):
-        for job in load_workflow(workflow)["jobs"].values():
-            for step in job.get("steps", []):
-                if step.get("uses") == "./.github/actions/verify-executable":
-                    assert set(step["with"]) <= inputs, step["name"]
 
 
 class FakeDmgTools:

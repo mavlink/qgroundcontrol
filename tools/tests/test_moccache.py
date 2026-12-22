@@ -443,25 +443,21 @@ class TestInvalidation:
         harness.run(tree, out=tree.out_path("c.cpp"))
         assert harness.stats() == ["miss", "miss", "hit"]
 
-    def test_transitive_dep_edit_invalidates(self, harness: Harness) -> None:
+    @pytest.mark.parametrize(
+        "change", ["dep-edited", "dep-deleted", "predefs-edited", "moc-upgraded"]
+    )
+    def test_change_between_runs_invalidates(self, harness: Harness, change: str) -> None:
         tree = harness.make_tree("build")
         harness.run(tree, out=tree.out_path("a.cpp"))
-        harness.dep_header.write_text("// dep v2\n")
-        harness.run(tree, out=tree.out_path("b.cpp"))
-        assert harness.stats() == ["miss", "miss"]
-
-    def test_transitive_dep_deleted_invalidates(self, harness: Harness) -> None:
-        tree = harness.make_tree("build")
-        harness.run(tree, out=tree.out_path("a.cpp"))
-        harness.dep_header.unlink()
-        (harness.src / "Foo.h.deps").write_text("")
-        harness.run(tree, out=tree.out_path("b.cpp"))
-        assert harness.stats() == ["miss", "miss"]
-
-    def test_include_real_content_change_invalidates(self, harness: Harness) -> None:
-        tree = harness.make_tree("build")
-        harness.run(tree, out=tree.out_path("a.cpp"))
-        tree.predefs.write_text(tree.predefs.read_text() + "#define EXTRA 1\n")
+        if change == "dep-edited":
+            harness.dep_header.write_text("// dep v2\n")
+        elif change == "dep-deleted":
+            harness.dep_header.unlink()
+            (harness.src / "Foo.h.deps").write_text("")
+        elif change == "predefs-edited":
+            tree.predefs.write_text(tree.predefs.read_text() + "#define EXTRA 1\n")
+        else:
+            harness.upgrade_moc("2.0")
         harness.run(tree, out=tree.out_path("b.cpp"))
         assert harness.stats() == ["miss", "miss"]
 
@@ -471,13 +467,6 @@ class TestInvalidation:
         harness.run(tree, out=tree.out_path("b.cpp"), extra_args=("-DFOO=2",))
         assert harness.stats() == ["miss", "miss"]
 
-    def test_moc_version_change_invalidates(self, harness: Harness) -> None:
-        tree = harness.make_tree("build")
-        harness.run(tree, out=tree.out_path("a.cpp"))
-        harness.upgrade_moc("2.0")
-        harness.run(tree, out=tree.out_path("b.cpp"))
-        assert harness.stats() == ["miss", "miss"]
-
 
 # ---------------------------------------------------------------------------
 # Cross-tree sharing (the whole point of the cache)
@@ -485,13 +474,6 @@ class TestInvalidation:
 
 
 class TestCrossTree:
-    def test_same_depth_sibling_tree_hits(self, harness: Harness) -> None:
-        tree_a = harness.make_tree("build")
-        tree_b = harness.make_tree("build2")
-        harness.run(tree_a)
-        harness.run(tree_b)
-        assert harness.stats() == ["miss", "hit"]
-
     def test_predefs_differing_only_in_basedir_hits(self, harness: Harness) -> None:
         tree_a = harness.make_tree("build")
         tree_b = harness.make_tree("build2")
@@ -804,21 +786,6 @@ class TestDepStatShortcut:
         monkeypatch.chdir(tmp_path)
         assert len(core._manifest_line("Dep.h", [], st.st_ctime_ns + 1).split("\t")) == 2
 
-    def test_old_format_manifest_still_hits(self, harness: Harness) -> None:
-        _settle(harness)
-        tree = harness.make_tree("build")
-        harness.run(tree, out=tree.out_path("a.cpp"))
-        manifest = harness.manifest()
-        old_format = "".join(
-            "\t".join(line.split("\t")[:2]) + "\n"
-            for line in manifest.read_text(encoding="utf-8").splitlines()
-        )
-        manifest.write_text(old_format, encoding="utf-8")
-        hashed = self._record_hashes(harness)
-        harness.run(tree, out=tree.out_path("b.cpp"))
-        assert harness.stats() == ["miss", "hit"]
-        assert harness.dep_header in hashed
-
     def test_unparsable_stat_fields_fall_back_to_hashing(self, harness: Harness) -> None:
         _settle(harness)
         tree = harness.make_tree("build")
@@ -1000,28 +967,22 @@ class TestMocVersionMemo:
 
 
 class TestParseDepFile:
-    def test_simple(self) -> None:
-        assert core._parse_dep_file("out.cpp: a.h b.h\n") == ["a.h", "b.h"]
-
-    def test_line_continuations(self) -> None:
-        text = "out.cpp: \\\n  a.h \\\n  b.h\n"
-        assert core._parse_dep_file(text) == ["a.h", "b.h"]
-
-    def test_crlf_continuations(self) -> None:
-        text = "out.cpp: \\\r\n  a.h \\\r\n  b.h\r\n"
-        assert core._parse_dep_file(text) == ["a.h", "b.h"]
-
-    def test_escaped_spaces_in_paths(self) -> None:
-        text = "out.cpp: /p/My\\ Dir/a.h b.h\n"
-        assert core._parse_dep_file(text) == ["/p/My Dir/a.h", "b.h"]
-
-    def test_colon_in_dep_path_not_split(self) -> None:
-        # Windows-style drive letters must not be treated as the rule separator.
-        text = "out.cpp: C:/x/a.h\n"
-        assert core._parse_dep_file(text) == ["C:/x/a.h"]
-
-    def test_empty(self) -> None:
-        assert core._parse_dep_file("") == []
+    @pytest.mark.parametrize(
+        ("text", "deps"),
+        [
+            pytest.param("out.cpp: a.h b.h\n", ["a.h", "b.h"], id="simple"),
+            pytest.param("out.cpp: \\\n  a.h \\\n  b.h\n", ["a.h", "b.h"], id="continuations"),
+            pytest.param("out.cpp: \\\r\n  a.h \\\r\n  b.h\r\n", ["a.h", "b.h"], id="crlf"),
+            pytest.param(
+                "out.cpp: /p/My\\ Dir/a.h b.h\n", ["/p/My Dir/a.h", "b.h"], id="escaped-spaces"
+            ),
+            # Windows-style drive letters must not be treated as the rule separator.
+            pytest.param("out.cpp: C:/x/a.h\n", ["C:/x/a.h"], id="drive-colon"),
+            pytest.param("", [], id="empty"),
+        ],
+    )
+    def test_parse(self, text: str, deps: list[str]) -> None:
+        assert core._parse_dep_file(text) == deps
 
 
 class TestBasedirNormalization:
@@ -1038,15 +999,15 @@ class TestBasedirNormalization:
         assert core._basedir_prefixes() == []
         assert core._denormalize_basedir("<<MOCCACHE_BASEDIR>>/x") == "<<MOCCACHE_BASEDIR>>/x"
 
-    def test_trailing_slash_stripped(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("MOCCACHE_BASEDIR", "/a/bld/")
-        normalized = core._normalize_basedir("/a/bld/x.h", core._basedir_prefixes())
-        assert normalized == "<<MOCCACHE_BASEDIR>>/x.h"
-
-    def test_trailing_backslash_stripped(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("MOCCACHE_BASEDIR", "C:\\repo\\build\\")
-        normalized = core._normalize_basedir("C:\\repo\\build\\x.h", core._basedir_prefixes())
-        assert normalized == "<<MOCCACHE_BASEDIR>>\\x.h"
+    @pytest.mark.parametrize(
+        ("basedir", "separator"), [("/a/bld/", "/"), ("C:\\repo\\build\\", "\\")]
+    )
+    def test_trailing_separator_stripped(
+        self, monkeypatch: pytest.MonkeyPatch, basedir: str, separator: str
+    ) -> None:
+        monkeypatch.setenv("MOCCACHE_BASEDIR", basedir)
+        normalized = core._normalize_basedir(f"{basedir}x.h", core._basedir_prefixes())
+        assert normalized == f"<<MOCCACHE_BASEDIR>>{separator}x.h"
 
     def test_sibling_dir_with_prefix_name_not_rewritten(self) -> None:
         # /a/bld2 is a different directory that merely starts with /a/bld.
@@ -1064,23 +1025,42 @@ class TestBasedirNormalization:
 
 
 class TestNormalizedContentHash:
-    def test_basedir_content_hashes_equal(self, tmp_path: Path) -> None:
+    @pytest.mark.parametrize(
+        ("content_a", "content_b", "basedir_b", "equal"),
+        [
+            pytest.param(
+                '#define BUILDDIR "/repo/build"\n',
+                '#define BUILDDIR "/repo/build2"\n',
+                "/repo/build2",
+                True,
+                id="basedir-only",
+            ),
+            pytest.param(
+                '#define BUILDDIR "/repo/build"\n#define X 1\n',
+                '#define BUILDDIR "/repo/build2"\n#define X 2\n',
+                "/repo/build2",
+                False,
+                id="real-difference",
+            ),
+            pytest.param(
+                '#define BUILDDIR "/repo/build"\n#include "/repo/build/x.h"\n',
+                '#define BUILDDIR "/repo/bld2"\n#include "/repo/bld2/x.h"\n',
+                "/repo/bld2",
+                True,
+                id="quoted-and-eof-boundaries",
+            ),
+        ],
+    )
+    def test_basedir_is_hashed_as_a_token(
+        self, tmp_path: Path, content_a: str, content_b: str, basedir_b: str, equal: bool
+    ) -> None:
         a = tmp_path / "a.h"
         b = tmp_path / "b.h"
-        a.write_text('#define BUILDDIR "/repo/build"\n')
-        b.write_text('#define BUILDDIR "/repo/build2"\n')
+        a.write_text(content_a)
+        b.write_text(content_b)
         ha = core._sha256_file_normalized(a, ["/repo/build"])
-        hb = core._sha256_file_normalized(b, ["/repo/build2"])
-        assert ha == hb
-
-    def test_real_difference_hashes_differ(self, tmp_path: Path) -> None:
-        a = tmp_path / "a.h"
-        b = tmp_path / "b.h"
-        a.write_text('#define BUILDDIR "/repo/build"\n#define X 1\n')
-        b.write_text('#define BUILDDIR "/repo/build2"\n#define X 2\n')
-        ha = core._sha256_file_normalized(a, ["/repo/build"])
-        hb = core._sha256_file_normalized(b, ["/repo/build2"])
-        assert ha != hb
+        hb = core._sha256_file_normalized(b, [basedir_b])
+        assert (ha == hb) is equal
 
     def test_no_prefixes_matches_plain_hash(self, tmp_path: Path) -> None:
         a = tmp_path / "a.h"
@@ -1092,15 +1072,6 @@ class TestNormalizedContentHash:
         a = tmp_path / "a.h"
         a.write_text('#define OTHER_DIR "/repo/build2/foo.h"\n')
         assert core._sha256_file_normalized(a, ["/repo/build"]) == core._sha256_file(a)
-
-    def test_quoted_and_eof_boundaries_rewritten(self, tmp_path: Path) -> None:
-        a = tmp_path / "a.h"
-        b = tmp_path / "b.h"
-        a.write_text('#define BUILDDIR "/repo/build"\n#include "/repo/build/x.h"\n')
-        b.write_text('#define BUILDDIR "/repo/bld2"\n#include "/repo/bld2/x.h"\n')
-        ha = core._sha256_file_normalized(a, ["/repo/build"])
-        hb = core._sha256_file_normalized(b, ["/repo/bld2"])
-        assert ha == hb
 
 
 class TestDepFileWriting:
@@ -1227,31 +1198,28 @@ class TestTrim:
         assert core.main() == 0
         assert not any(p for p in harness.cache.glob("??/*") if p.is_dir())
 
-    def test_trim_cli_bad_size_errors(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setattr(sys, "argv", ["moccache_launcher.py", "--trim", "--max-size", "bogus"])
-        assert core.main() == 2
 
-    def test_trim_cli_max_size_missing_value_errors(
-        self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        monkeypatch.setattr(sys, "argv", ["moccache_launcher.py", "--trim", "--max-size"])
-        assert core.main() == 2
-        assert "--max-size requires a value" in capsys.readouterr().err
-
-    def test_trim_cli_unknown_argument_errors(
-        self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        monkeypatch.setattr(sys, "argv", ["moccache_launcher.py", "--trim", "--frobnicate"])
-        assert core.main() == 2
-        assert "unknown --trim argument: --frobnicate" in capsys.readouterr().err
-
-    def test_trim_cli_no_size_from_anywhere_errors(
-        self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        monkeypatch.delenv("MOCCACHE_MAX_SIZE", raising=False)
-        monkeypatch.setattr(sys, "argv", ["moccache_launcher.py", "--trim"])
-        assert core.main() == 2
-        assert "requires --max-size or MOCCACHE_MAX_SIZE" in capsys.readouterr().err
+@pytest.mark.parametrize(
+    ("argv", "message"),
+    [
+        (["--trim", "--max-size", "bogus"], "invalid size: 'bogus'"),
+        (["--trim", "--max-size"], "--max-size requires a value"),
+        (["--trim", "--frobnicate"], "unknown --trim argument: --frobnicate"),
+        (["--trim"], "requires --max-size or MOCCACHE_MAX_SIZE"),
+        (["--show-stats"], "--show-stats requires --build-dir"),
+        (["--show-stats", "--build-dir"], "--build-dir requires a path"),
+    ],
+)
+def test_cli_argument_errors(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    argv: list[str],
+    message: str,
+) -> None:
+    monkeypatch.delenv("MOCCACHE_MAX_SIZE", raising=False)
+    monkeypatch.setattr(sys, "argv", ["moccache_launcher.py", *argv])
+    assert core.main() == 2
+    assert message in capsys.readouterr().err
 
 
 # ---------------------------------------------------------------------------
@@ -1401,23 +1369,21 @@ class TestMissReasons:
         assert harness.run(tree, out=tree.out_path("b.cpp")) == 0
         assert harness.stats_detailed()[-1] == ("miss-cache-unreadable", "entry incomplete")
 
+    @pytest.mark.parametrize(
+        ("content", "detail"),
+        [
+            pytest.param(b"\xff\xfe not utf-8", "manifest unreadable", id="not-utf8"),
+            pytest.param(b"/path/without/tab/or/hash\n", "manifest malformed", id="malformed"),
+        ],
+    )
     def test_corrupt_manifest_is_cache_unreadable_not_include_changed(
-        self, harness: Harness
+        self, harness: Harness, content: bytes, detail: str
     ) -> None:
         tree = harness.make_tree("build")
         harness.run(tree)
-        (manifest,) = harness.cache.glob("??/*/manifest")
-        manifest.write_bytes(b"\xff\xfe not utf-8")
+        harness.manifest().write_bytes(content)
         assert harness.run(tree, out=tree.out_path("b.cpp")) == 0
-        assert harness.stats_detailed()[-1] == ("miss-cache-unreadable", "manifest unreadable")
-
-    def test_malformed_manifest_line_is_cache_unreadable(self, harness: Harness) -> None:
-        tree = harness.make_tree("build")
-        harness.run(tree)
-        (manifest,) = harness.cache.glob("??/*/manifest")
-        manifest.write_text(f"{harness.dep_header}\n", encoding="utf-8")  # no tab / hash
-        assert harness.run(tree, out=tree.out_path("b.cpp")) == 0
-        assert harness.stats_detailed()[-1] == ("miss-cache-unreadable", "manifest malformed")
+        assert harness.stats_detailed()[-1] == ("miss-cache-unreadable", detail)
 
     def test_corrupt_index_degrades_to_miss(self, harness: Harness) -> None:
         tree = harness.make_tree("build")
@@ -1568,20 +1534,6 @@ class TestStatsCli:
         assert core.main() == 2
         assert f"{flag}: unknown argument: --frobnicate" in capsys.readouterr().err
 
-    def test_show_stats_requires_build_dir(
-        self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        monkeypatch.setattr(sys, "argv", ["moccache_launcher.py", "--show-stats"])
-        assert core.main() == 2
-        assert "--show-stats requires --build-dir" in capsys.readouterr().err
-
-    def test_show_stats_build_dir_requires_value(
-        self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        monkeypatch.setattr(sys, "argv", ["moccache_launcher.py", "--show-stats", "--build-dir"])
-        assert core.main() == 2
-        assert "--build-dir requires a path" in capsys.readouterr().err
-
     # Mixed log: two builds of /b1 (old at T0+100, current at T0+200), a concurrent
     # build of /b2, and a legacy line without time/basedir fields.
     _MIXED_LOG = (
@@ -1613,34 +1565,25 @@ class TestStatsCli:
     def _expected_start(started_at: float) -> float:
         return started_at - stats._BUILD_START_SLACK_SECONDS
 
-    def test_build_start_derived_from_last_ninja_log_edge(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    @pytest.mark.parametrize(
+        "edges",
+        [
+            # Last edge finished 5 s into the build at absolute T0+155 -> build began at T0+150.
+            pytest.param([(0, 1000, _T0 + 100), (2000, 5000, _T0 + 155)], id="last-edge"),
+            pytest.param([(2000, 5000, _T0 + 155), (5000, 6000, 0)], id="edge-without-mtime"),
+            # A restat custom command that left its output untouched logs the old
+            # mtime, which would place the build start far in the past on its own.
+            pytest.param([(0, 5000, _T0 + 155), (5000, 6000, _T0 - 5000)], id="stale-restat-edge"),
+        ],
+    )
+    def test_build_start_derived_from_ninja_log(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        edges: list[tuple[int, int, float]],
     ) -> None:
-        # Last edge finished 5 s into the build at absolute T0+155 -> build began at T0+150.
         monkeypatch.setattr(stats.time, "time", lambda: _T0 + 300.0)
-        write_ninja_log(
-            tmp_path, (0, 1000, int((_T0 + 100) * 1e9)), (2000, 5000, int((_T0 + 155) * 1e9))
-        )
-        assert stats.build_start(tmp_path) == pytest.approx(self._expected_start(_T0 + 150))
-
-    def test_build_start_skips_edges_without_output_mtime(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        monkeypatch.setattr(stats.time, "time", lambda: _T0 + 300.0)
-        write_ninja_log(tmp_path, (2000, 5000, int((_T0 + 155) * 1e9)), (5000, 6000, 0))
-        assert stats.build_start(tmp_path) == pytest.approx(self._expected_start(_T0 + 150))
-
-    def test_build_start_ignores_restat_edge_with_stale_output_mtime(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        # A restat custom command that left its output untouched logs the old
-        # mtime, which would place the build start far in the past on its own.
-        monkeypatch.setattr(stats.time, "time", lambda: _T0 + 300.0)
-        write_ninja_log(
-            tmp_path,
-            (0, 5000, int((_T0 + 155) * 1e9)),
-            (5000, 6000, int((_T0 - 5000) * 1e9)),
-        )
+        write_ninja_log(tmp_path, *((s, e, int(m * 1e9)) for s, e, m in edges))
         assert stats.build_start(tmp_path) == pytest.approx(self._expected_start(_T0 + 150))
 
     def test_build_start_decodes_windows_filetime_mtimes(

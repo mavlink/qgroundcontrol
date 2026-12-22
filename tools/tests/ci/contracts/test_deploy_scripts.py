@@ -88,6 +88,8 @@ def test_container_entrypoint_builds_the_selected_target(module, monkeypatch, ta
         assert "-DQGC_CREATE_APPIMAGE=OFF" in configure
     else:
         assert ("--preset" in configure) == (build_type != "MinSizeRel")
+        # As in CI's cmake-configure action, the AppImage is built without appimagelint.
+        assert "-DQGC_RUN_APPIMAGELINT=OFF" in configure
 
 
 def test_sysroot_sources_are_idempotent_and_pin_each_deb822_stanza(module, tmp_path):
@@ -243,6 +245,7 @@ def test_provisioned_vm_build_reuses_environment(module, tmp_path, monkeypatch):
     configure = next(call for call in calls if "-S" in call)
     assert configure[0].endswith("/gcc_64/bin/qt-cmake")
     assert configure[1:3] == ["--preset", "Linux"]
+    assert "-DQGC_RUN_APPIMAGELINT=OFF" in configure
     assert (tmp_path / "qgc-appimage-path").read_text().strip() == str(artifact)
 
 

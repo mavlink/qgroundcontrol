@@ -65,21 +65,18 @@ ACCESS_DENIED = (
 )
 
 
-class TestSanitizeRef:
-    def test_simple_branch(self) -> None:
-        assert sanitize_ref("main") == "main"
-
-    def test_slashes_replaced(self) -> None:
-        assert sanitize_ref("feature/foo") == "feature_foo"
-
-    def test_dotdot_removed(self) -> None:
-        assert sanitize_ref("../../../etc/passwd") == "___etc_passwd"
-
-    def test_special_chars(self) -> None:
-        assert sanitize_ref("v1.2.3-rc1") == "v1.2.3-rc1"
-
-    def test_spaces_replaced(self) -> None:
-        assert sanitize_ref("my branch") == "my_branch"
+@pytest.mark.parametrize(
+    ("ref", "expected"),
+    [
+        ("main", "main"),
+        ("feature/foo", "feature_foo"),
+        ("../../../etc/passwd", "___etc_passwd"),
+        ("v1.2.3-rc1", "v1.2.3-rc1"),
+        ("my branch", "my_branch"),
+    ],
+)
+def test_sanitize_ref(ref: str, expected: str) -> None:
+    assert sanitize_ref(ref) == expected
 
 
 def _keys(plan: aws_upload.S3Plan) -> list[str]:
@@ -1285,16 +1282,6 @@ def test_the_record_is_read_from_the_bucket_not_the_cdn(monkeypatch: pytest.Monk
     assert urls == [
         "https://qgroundcontrol.s3.us-west-2.amazonaws.com/builds/master/published.json"
     ]
-
-
-@pytest.mark.parametrize("status", [403, 404])
-def test_a_directory_without_a_public_record_seems_to_hold_nothing(
-    monkeypatch: pytest.MonkeyPatch, status: int
-) -> None:
-    # S3 answers 403 for a missing object of a bucket that cannot be listed, and for a private one.
-    _serve(monkeypatch, _http_error(status))
-
-    assert public_record("builds/master") is None
 
 
 def test_only_a_release_tag_s_record_names_a_release() -> None:

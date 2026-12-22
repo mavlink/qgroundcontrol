@@ -304,25 +304,11 @@ def test_debug_keystore_requires_a_location_and_keytool(
     assert "keytool not found" in capsys.readouterr().out
 
 
-def test_android_build_delegates_sdk_location_signing_and_apk_copy_to_helpers() -> None:
-    action = load_action("build-setup")
-    names = [step.get("name") for step in action["runs"]["steps"]]
-    # The plan step exports ANDROID_SDK_ROOT off macOS (test_build_setup.py).
-    location = action["runs"]["steps"][names.index("Plan build setup")]
-    assert names.index("Plan build setup") < names.index("Setup Android Environment")
-    assert location["run"].endswith('/tools/ci/runner/build_setup.py"')
-    install = action["runs"]["steps"][names.index("Install Android SDK / NDK / Tools")]
-    assert install["run"].endswith('android_sdk_helper.py"')
-    assert "ANDROID_SDK_ROOT" not in str(action["runs"]["steps"])
-
-    workflow_text = (REPO_ROOT / ".github/workflows/android.yml").read_text()
+def test_pull_request_legs_sign_with_a_debug_keystore() -> None:
+    assert "ANDROID_SDK_ROOT" not in str(load_action("build-setup")["runs"]["steps"])
+    assert "ANDROID_SDK_ROOT" not in (REPO_ROOT / ".github/workflows/android.yml").read_text()
     steps = {step["name"]: step for step in get_steps(load_workflow("android.yml"), "build")}
-    assert "ANDROID_SDK_ROOT" not in workflow_text
-    keystore = steps["Create Debug Keystore"]
     # The release keystore password resolves empty on pull requests, so every PR leg signs with it.
-    assert keystore["if"] == "${{ env.QT_ANDROID_KEYSTORE_STORE_PASS == '' || !matrix.primary }}"
-    assert keystore["run"].endswith('android_sdk_helper.py" debug-keystore')
-    copy = " ".join(steps["Prepare Artifact"]["run"].replace("\\\n", " ").split())
-    assert 'find_artifact.py" --build-dir "${RUNNER_TEMP}/build/android-build"' in copy
-    assert "--pattern '*.apk' --top-level" in copy
-    assert '--copy-to "${RUNNER_TEMP}/build/${PACKAGE}.apk"' in copy
+    assert steps["Create Debug Keystore"]["if"] == (
+        "${{ env.QT_ANDROID_KEYSTORE_STORE_PASS == '' || !matrix.primary }}"
+    )

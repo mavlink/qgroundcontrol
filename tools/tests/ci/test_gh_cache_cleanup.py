@@ -125,6 +125,19 @@ def artifacts(monkeypatch: pytest.MonkeyPatch) -> FakeArtifacts:
     return fake
 
 
+@pytest.fixture
+def gh_calls(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
+    """Record the gh commands run, each succeeding with an empty listing."""
+    calls: list[list[str]] = []
+
+    def fake_run(cmd: list[str], **kwargs: Any) -> subprocess.CompletedProcess:
+        calls.append(cmd)
+        return completed("[]")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    return calls
+
+
 def test_list_caches_parses_json(monkeypatch) -> None:
     calls: list[list[str]] = []
 
@@ -148,28 +161,18 @@ def test_list_caches_parses_json(monkeypatch) -> None:
     ("branch", "ref"),
     [("feature-x", "refs/heads/feature-x"), ("refs/pull/7/merge", "refs/pull/7/merge")],
 )
-def test_list_caches_passes_ref_filter(monkeypatch, branch: str, ref: str) -> None:
-    calls: list[list[str]] = []
-
-    def fake_run(cmd: list[str], **kwargs: Any) -> subprocess.CompletedProcess:
-        calls.append(cmd)
-        return completed("[]")
-
-    monkeypatch.setattr(subprocess, "run", fake_run)
+def test_list_caches_passes_ref_filter(
+    gh_calls: list[list[str]], branch: str, ref: str
+) -> None:
     assert mod.list_caches("owner/repo", branch, 500) == []
-    assert calls[0][calls[0].index("--ref") + 1] == ref
+    assert gh_calls[0][gh_calls[0].index("--ref") + 1] == ref
 
 
-def test_list_caches_limit_is_not_capped_at_100(monkeypatch) -> None:
-    calls: list[list[str]] = []
-
-    def fake_run(cmd: list[str], **kwargs: Any) -> subprocess.CompletedProcess:
-        calls.append(cmd)
-        return completed("[]")
-
-    monkeypatch.setattr(subprocess, "run", fake_run)
+def test_list_caches_limit_is_not_capped_at_100(
+    gh_calls: list[list[str]]
+) -> None:
     mod.list_caches("owner/repo", "refs/pull/7/merge", 500)
-    assert calls[0][calls[0].index("--limit") + 1] == "500"
+    assert gh_calls[0][gh_calls[0].index("--limit") + 1] == "500"
 
 
 def test_delete_caches_counts_outcomes(monkeypatch) -> None:
@@ -183,50 +186,41 @@ def test_delete_caches_counts_outcomes(monkeypatch) -> None:
     assert (deleted, failed) == (2, 1)
 
 
-def test_delete_caches_skips_empty_keys(monkeypatch) -> None:
-    calls: list[list[str]] = []
-
-    def fake_run(cmd: list[str], **kwargs: Any) -> subprocess.CompletedProcess:
-        calls.append(cmd)
-        return completed(returncode=0)
-
-    monkeypatch.setattr(subprocess, "run", fake_run)
+def test_delete_caches_skips_empty_keys(
+    gh_calls: list[list[str]]
+) -> None:
     mod.delete_caches("owner/repo", "", ["", "x", ""])
-    assert len(calls) == 1
-    assert calls[0][:4] == ["gh", "cache", "delete", "x"]
+    assert len(gh_calls) == 1
+    assert gh_calls[0][:4] == ["gh", "cache", "delete", "x"]
 
 
-def test_delete_caches_scopes_to_ref(monkeypatch) -> None:
-    calls: list[list[str]] = []
-
-    def fake_run(cmd: list[str], **kwargs: Any) -> subprocess.CompletedProcess:
-        calls.append(cmd)
-        return completed(returncode=0)
-
-    monkeypatch.setattr(subprocess, "run", fake_run)
+def test_delete_caches_scopes_to_ref(
+    gh_calls: list[list[str]]
+) -> None:
     assert mod.delete_caches("owner/repo", "refs/pull/7/merge", ["k"]) == (1, 0)
-    assert calls[0][calls[0].index("--ref") + 1] == "refs/pull/7/merge"
+    assert gh_calls[0][gh_calls[0].index("--ref") + 1] == "refs/pull/7/merge"
 
 
-def test_main_dry_run_lists_without_deleting(monkeypatch, capsys) -> None:
+@pytest.mark.parametrize(
+    ("argv", "caches", "report"),
+    [
+        ([], [("k1", 1), ("k2", 2)], "Found 2 cache(s)"),
+        (
+            ["--prune"],
+            [("ccache-x", 9000), ("avd", 2000)],
+            "1 eviction candidate(s); deleted 0; failed 0",
+        ),
+    ],
+    ids=["list", "prune"],
+)
+def test_main_dry_run_does_not_delete(
+    monkeypatch, capsys, argv: list[str], caches: list[tuple[str, int]], report: str
+) -> None:
     monkeypatch.setenv("GH_REPO", "owner/repo")
-    monkeypatch.setattr(
-        mod,
-        "list_caches",
-        lambda *a, **kw: [_usage("k1", 1), _usage("k2", 2)],
-    )
-
-    called = False
-
-    def fail_delete(*_a, **_kw):
-        nonlocal called
-        called = True
-        return (0, 0)
-
-    monkeypatch.setattr(mod, "delete_caches", fail_delete)
-    assert mod.main([]) == 0
-    assert not called
-    assert "Found 2 cache(s)" in capsys.readouterr().out
+    monkeypatch.setattr(mod, "list_caches", lambda *a, **kw: [_usage(*c) for c in caches])
+    monkeypatch.setattr(mod, "delete_caches", lambda *a, **kw: pytest.fail("dry run deleted"))
+    assert mod.main(argv) == 0
+    assert report in capsys.readouterr().out
 
 
 def test_main_default_limit_covers_rolling_generations(monkeypatch) -> None:
@@ -706,24 +700,6 @@ def test_list_caches_reads_last_access_for_pruning(monkeypatch) -> None:
     payload = '[{"key":"ccache-x","ref":"refs/heads/master","sizeInBytes":1048576,"lastAccessedAt":"2026-01-01"}]'
     monkeypatch.setattr(subprocess, "run", lambda *a, **kw: completed(payload))
     assert mod.list_caches("owner/repo", "", 500) == [_usage("ccache-x", 1, accessed="2026-01-01")]
-
-
-def test_main_prune_dry_run_does_not_delete(monkeypatch, capsys) -> None:
-    monkeypatch.setenv("GH_REPO", "owner/repo")
-    monkeypatch.setattr(
-        mod, "list_caches", lambda *a, **kw: [_usage("ccache-x", 9000), _usage("avd", 2000)]
-    )
-    called = False
-
-    def fail_delete(*_a, **_kw):
-        nonlocal called
-        called = True
-        return (0, 0)
-
-    monkeypatch.setattr(mod, "delete_caches", fail_delete)
-    assert mod.main(["--prune"]) == 0
-    assert not called
-    assert "1 eviction candidate(s); deleted 0; failed 0" in capsys.readouterr().out
 
 
 def test_main_prune_delete_evicts_unprotected(monkeypatch, capsys) -> None:

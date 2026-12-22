@@ -1024,6 +1024,19 @@ class TestRealPageDefinitions:
         assert [control.showWhen for control in fixed] == ["locationIsFixed"] * 3
 
 
+def _set_cli(
+    monkeypatch: pytest.MonkeyPatch,
+    pages_dir: Path,
+    *args: object,
+    settings_dir: Path | None = None,
+) -> None:
+    """Point the generator CLI at temporary pages and settings and give it *args*."""
+    monkeypatch.setattr(settings_generator, "PAGES_DIR", pages_dir)
+    if settings_dir is not None:
+        monkeypatch.setattr(settings_generator, "SETTINGS_DIR", settings_dir)
+    monkeypatch.setattr(sys, "argv", ["generate_pages", *map(str, args)])
+
+
 def test_cli_preserves_unchanged_output_timestamps(tmp_path: Path, monkeypatch) -> None:
     output_dir = tmp_path / "generated"
     pages_dir = tmp_path / "pages"
@@ -1053,13 +1066,7 @@ def test_cli_preserves_unchanged_output_timestamps(tmp_path: Path, monkeypatch) 
         tmp_path,
         {"App": [_bool_fact("x")]},
     )
-    monkeypatch.setattr(settings_generator, "PAGES_DIR", pages_dir)
-    monkeypatch.setattr(settings_generator, "SETTINGS_DIR", settings_dir)
-    monkeypatch.setattr(
-        sys,
-        "argv",
-        ["generate_pages", "--output-dir", str(output_dir)],
-    )
+    _set_cli(monkeypatch, pages_dir, "--output-dir", output_dir, settings_dir=settings_dir)
 
     assert settings_generator.main() == 0
     timestamps = {path.name: path.stat().st_mtime_ns for path in output_dir.glob("*.qml")}
@@ -1309,13 +1316,7 @@ def test_cli_list_outputs(stock_setup: tuple[Path, Path], tmp_path: Path, monkey
         tmp_path,
         {"App": [_bool_fact("x")]},
     )
-    monkeypatch.setattr(settings_generator, "PAGES_DIR", pages_path.parent)
-    monkeypatch.setattr(settings_generator, "SETTINGS_DIR", settings_dir)
-    monkeypatch.setattr(
-        sys,
-        "argv",
-        ["generate_pages", "--list-outputs", "--custom-pages-dir", str(custom_dir)],
-    )
+    _set_cli(monkeypatch, pages_path.parent, "--list-outputs", "--custom-pages-dir", custom_dir, settings_dir=settings_dir)
     assert settings_generator.main() == 0
     lines = capsys.readouterr().out.strip().splitlines()
     assert lines == ["Alpha.qml", "Gamma.qml", "SettingsPagesModel.qml"]
@@ -1326,12 +1327,7 @@ def test_cli_missing_page_definition_fatal(stock_setup: tuple[Path, Path], monke
     entry = _gamma_entry(custom_dir)
     (custom_dir / "Gamma.SettingsUI.json").unlink()
     _write_overlay(custom_dir, [entry])
-    monkeypatch.setattr(settings_generator, "PAGES_DIR", pages_path.parent)
-    monkeypatch.setattr(
-        sys,
-        "argv",
-        ["generate_pages", "--list-outputs", "--custom-pages-dir", str(custom_dir)],
-    )
+    _set_cli(monkeypatch, pages_path.parent, "--list-outputs", "--custom-pages-dir", custom_dir)
     assert settings_generator.main() != 0
     assert "Gamma.SettingsUI.json" in capsys.readouterr().err
 
@@ -1352,20 +1348,7 @@ def test_cli_collision_rejected_without_generated_pages(
         custom_settings_root,
         {"App": [_bool_fact("z")]},
     )
-    monkeypatch.setattr(settings_generator, "PAGES_DIR", pages_path.parent)
-    monkeypatch.setattr(settings_generator, "SETTINGS_DIR", settings_dir)
-    monkeypatch.setattr(
-        sys,
-        "argv",
-        [
-            "generate_pages",
-            "--list-outputs",
-            "--custom-pages-dir",
-            str(custom_dir),
-            "--custom-settings-dir",
-            str(custom_settings_dir),
-        ],
-    )
+    _set_cli(monkeypatch, pages_path.parent, "--list-outputs", "--custom-pages-dir", custom_dir, "--custom-settings-dir", custom_settings_dir, settings_dir=settings_dir)
     with pytest.raises(ValueError, match="appSettings"):
         settings_generator.main()
 
@@ -1378,19 +1361,7 @@ def test_cli_generates_custom_page(stock_setup: tuple[Path, Path], tmp_path: Pat
         {"App": [_bool_fact("x")]},
     )
     output_dir = tmp_path / "generated"
-    monkeypatch.setattr(settings_generator, "PAGES_DIR", pages_path.parent)
-    monkeypatch.setattr(settings_generator, "SETTINGS_DIR", settings_dir)
-    monkeypatch.setattr(
-        sys,
-        "argv",
-        [
-            "generate_pages",
-            "--output-dir",
-            str(output_dir),
-            "--custom-pages-dir",
-            str(custom_dir),
-        ],
-    )
+    _set_cli(monkeypatch, pages_path.parent, "--output-dir", output_dir, "--custom-pages-dir", custom_dir, settings_dir=settings_dir)
     assert settings_generator.main() == 0
     generated = sorted(p.name for p in output_dir.glob("*.qml"))
     assert generated == ["Alpha.qml", "Beta.qml", "Gamma.qml", "SettingsPagesModel.qml"]

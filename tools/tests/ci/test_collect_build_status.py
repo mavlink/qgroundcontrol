@@ -119,38 +119,16 @@ def test_snapshot_keeps_latest_platform_and_precommit_runs(
     assert json.loads(snapshot.read_text()) == runs[:2]
 
 
-# The scripts take these from the workflow_run payload, build-config.json, and RUNNER_TEMP.
-_DEFAULTED_OPTIONS = ("--repo", "--head-sha", "--event", "--platform-workflows", "--runs-cache")
-
-
-def test_pr_comment_updates_on_every_trigger_from_one_status_query() -> None:
+def test_pr_comment_updates_on_every_trigger_and_compares_with_the_base_push() -> None:
     steps = load_workflow("build-results.yml")["jobs"]["post-pr-comment"]["steps"]
     (status,) = (step for step in steps if "collect_build_status.py" in step.get("run", ""))
-    assert status["run"] == (
-        "python3 tools/ci/reporting/collect_build_status.py --status-out build-status.json"
-    )
     assert status["env"] == {"GH_TOKEN": "${{ github.token }}"}
-    later = steps[steps.index(status) + 1 :]
     # Partial results are posted too: nothing waits for every platform workflow or reads the
     # status step's outputs, and publishing rechecks the PR head itself.
-    assert not any("if" in step for step in later)
-    assert later[-1]["run"] == "python3 tools/ci/reporting/report_context.py --comment comment.md"
-
-
-def test_build_results_scripts_take_the_run_query_from_the_event() -> None:
-    steps = load_workflow("build-results.yml")["jobs"]["post-pr-comment"]["steps"]
-    runs = {
-        step["name"]: step["run"] for step in steps if "tools/ci/reporting/" in step.get("run", "")
-    }
-    # Only the PR base's download queries another commit, named through the environment.
-    base = runs.pop("Download the PR base commit's build artifacts")
-    assert '--head-sha "$BASE_SHA" --event push' in base
-    assert "--runs-cache ''" in base
-    assert runs
-    for run in [base, *runs.values()]:
-        assert "${{" not in run
-    for run in runs.values():
-        assert not any(option in run for option in _DEFAULTED_OPTIONS), run
+    assert not any("if" in step for step in steps[steps.index(status) + 1 :])
+    # The base commit has no pull_request runs, which the payload's event would ask for.
+    (base,) = (step for step in steps if "BASE_SHA" in step.get("run", ""))
+    assert '--head-sha "$BASE_SHA" --event push' in base["run"]
 
 
 def _job(name: str, conclusion: str, steps: list[tuple[str, str]] = ()) -> dict[str, object]:  # type: ignore[assignment]

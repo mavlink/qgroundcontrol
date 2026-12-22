@@ -17,22 +17,6 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
 
-def test_parse_args_defaults() -> None:
-    args = mod.parse_args(
-        ["--repo", "owner/repo", "--head-sha", "abc123", "--artifact-prefixes", "coverage-report"]
-    )
-    assert args.repo == "owner/repo"
-    assert args.head_sha == "abc123"
-    assert args.output_dir == Path("artifacts")
-    assert args.workflows == "Linux,Windows,MacOS,Android,iOS"
-    assert args.event == ""
-    assert args.artifact_prefixes == "coverage-report"
-    assert args.sizes_out is None
-    assert args.include_failed is False
-    assert args.allow_missing is False
-    assert args.runs_cache == ""
-
-
 @pytest.fixture
 def build_results_job(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, workflow_run_event: Callable[..., Path]
@@ -52,6 +36,12 @@ def test_parse_args_defaults_to_the_triggering_run(build_results_job: Path) -> N
     assert args.runs_cache == str(build_results_job)
     assert args.include_failed and args.allow_missing
     assert args.sizes_out == Path("s.json")
+
+
+def test_failed_builds_and_missing_artifacts_are_opt_in(build_results_job: Path) -> None:
+    args = mod.parse_args(["--artifact-prefixes", "x"])
+    assert not args.include_failed
+    assert not args.allow_missing
 
 
 def test_main_queries_runs_until_the_snapshot_exists(build_results_job: Path) -> None:

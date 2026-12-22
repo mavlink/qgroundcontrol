@@ -482,28 +482,25 @@ def test_small_voids_are_interpolated_not_sea_level(tmp_path: Path) -> None:
     assert np.abs(heights - expected_job_ramp(ALPS_JOB)).max() < 2.0
 
 
-def test_gap_between_cells_on_different_lattices_is_filled_not_sea(tmp_path: Path) -> None:
-    # GLO-90 (3 arc-second) north of GLO-30 (1 arc-second): their pixel areas leave a gap.
+@pytest.mark.parametrize(
+    "resolutions",
+    [
+        # GLO-90 (3 arc-second) north of GLO-30 (1 arc-second): their pixel areas leave a gap.
+        pytest.param((0.01, 0.01, 0.04, 0.04), id="gap-between-lattices"),
+        # Regression: Armenia's GLO-90 cells beside GLO-30. The finer lattice has nodes inside the
+        # coarser cell, below its last row, that nothing resampled; the two pixels of the cell
+        # diagonally across the corner that interpolate from them were written as sea level.
+        pytest.param((0.01, 0.01, 0.01, 0.04), id="corner-of-one-coarse-and-three-fine"),
+    ],
+)
+def test_mixed_lattice_neighbors_are_filled_not_sea(
+    tmp_path: Path, resolutions: tuple[float, ...]
+) -> None:
     cells = {
-        (45, 7): write_cell(tmp_path, 45, 7, 0.01, 0.01),
-        (45, 8): write_cell(tmp_path, 45, 8, 0.01, 0.01),
-        (46, 7): write_cell(tmp_path, 46, 7, 0.04, 0.04),
-        (46, 8): write_cell(tmp_path, 46, 8, 0.04, 0.04),
-    }
-    heights, _ = generate.warp_job(ALPS_JOB, generate.job_cells(ALPS_JOB, cells))
-    assert heights.min() > 1000.0
-    assert np.abs(heights - expected_job_ramp(ALPS_JOB)).max() < 0.5
-
-
-def test_corner_where_one_coarser_cell_meets_three_finer_ones_is_not_sea(tmp_path: Path) -> None:
-    # Regression: Armenia's GLO-90 cells beside GLO-30. The finer lattice has nodes inside the
-    # coarser cell, below its last row, that nothing resampled; the two pixels of the cell
-    # diagonally across the corner that interpolate from them were written as sea level.
-    cells = {
-        (45, 7): write_cell(tmp_path, 45, 7, 0.01, 0.01),
-        (45, 8): write_cell(tmp_path, 45, 8, 0.01, 0.01),
-        (46, 7): write_cell(tmp_path, 46, 7, 0.01, 0.01),
-        (46, 8): write_cell(tmp_path, 46, 8, 0.04, 0.04),
+        (lat, lon): write_cell(tmp_path, lat, lon, resolution, resolution)
+        for (lat, lon), resolution in zip(
+            ((45, 7), (45, 8), (46, 7), (46, 8)), resolutions, strict=True
+        )
     }
     heights, _ = generate.warp_job(ALPS_JOB, generate.job_cells(ALPS_JOB, cells))
     assert heights.min() > 1000.0

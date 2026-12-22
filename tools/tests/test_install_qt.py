@@ -262,34 +262,28 @@ class TestInstallerSelection:
 
 
 class TestResolveArchDir:
-    def test_linux_gcc_64(self) -> None:
-        assert resolve_arch_dir("linux_gcc_64") == "gcc_64"
-
-    def test_linux_arm64(self) -> None:
-        assert resolve_arch_dir("linux_arm64") == "arm64"
-
-    def test_win64_msvc2022_64(self) -> None:
-        assert resolve_arch_dir("win64_msvc2022_64") == "msvc2022_64"
-
-    def test_win64_msvc2022_arm64_cross_compiled(self) -> None:
-        assert resolve_arch_dir("win64_msvc2022_arm64_cross_compiled") == "msvc2022_arm64"
+    @pytest.mark.parametrize(
+        ("arch", "expected"),
+        [
+            ("linux_gcc_64", "gcc_64"),
+            ("linux_arm64", "arm64"),
+            ("win64_msvc2022_64", "msvc2022_64"),
+            ("win64_msvc2022_arm64_cross_compiled", "msvc2022_arm64"),
+            ("clang_64", "macos"),
+            ("android_arm64_v8a", "android_arm64_v8a"),
+            ("ios", "ios"),
+            ("ios_device", "ios_device"),
+            ("ios_simulator_arm64", "ios_simulator_arm64"),
+            ("ios_simulator_x86_64", "ios_simulator_x86_64"),
+        ],
+    )
+    def test_arch_dir(self, arch: str, expected: str) -> None:
+        assert resolve_arch_dir(arch) == expected
 
     def test_future_windows_cross_compile_arch(self) -> None:
         arch = "win64_msvc2025_arm64_cross_compiled"
         assert resolve_arch_dir(arch) == "msvc2025_arm64"
         assert resolve_windows_host_arch(arch) == "win64_msvc2025_64"
-
-    def test_clang_64_maps_to_macos(self) -> None:
-        assert resolve_arch_dir("clang_64") == "macos"
-
-    def test_android_arm64_v8a_unchanged(self) -> None:
-        assert resolve_arch_dir("android_arm64_v8a") == "android_arm64_v8a"
-
-    @pytest.mark.parametrize(
-        "arch", ["ios", "ios_device", "ios_simulator_arm64", "ios_simulator_x86_64"]
-    )
-    def test_ios_unchanged(self, arch: str) -> None:
-        assert resolve_arch_dir(arch) == arch
 
 
 class TestComputeCacheDigest:

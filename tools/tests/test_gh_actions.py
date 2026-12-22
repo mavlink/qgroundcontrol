@@ -312,31 +312,22 @@ def test_external_cache_path_is_not_relocated(monkeypatch, tmp_path):
 
 
 class TestWriteGithubOutput:
-    def test_simple_values(self, tmp_path) -> None:
-        out = tmp_path / "output"
-        out.touch()
-        with patch.dict(os.environ, {"GITHUB_OUTPUT": str(out)}, clear=False):
-            mod.write_github_output({"key1": "val1", "key2": "val2"})
-        content = out.read_text()
+    def test_simple_values(self, gh_output) -> None:
+        mod.write_github_output({"key1": "val1", "key2": "val2"})
+        content = gh_output.read_text()
         assert "key1=val1\n" in content
         assert "key2=val2\n" in content
 
-    def test_multiline_value(self, tmp_path) -> None:
-        out = tmp_path / "output"
-        out.touch()
-        with patch.dict(os.environ, {"GITHUB_OUTPUT": str(out)}, clear=False):
-            mod.write_github_output({"body": "line1\nline2"})
-        content = out.read_text()
+    def test_multiline_value(self, gh_output) -> None:
+        mod.write_github_output({"body": "line1\nline2"})
+        content = gh_output.read_text()
         assert "body<<EOF_body_" in content
         assert "line1\nline2\n" in content
 
-    def test_multiline_delimiter_resists_collision(self, tmp_path) -> None:
-        out = tmp_path / "output"
-        out.touch()
+    def test_multiline_delimiter_resists_collision(self, gh_output) -> None:
         value = "line1\nEOF_body_deadbeef\ntail"
-        with patch.dict(os.environ, {"GITHUB_OUTPUT": str(out)}, clear=False):
-            mod.write_github_output({"body": value})
-        content = out.read_text()
+        mod.write_github_output({"body": value})
+        content = gh_output.read_text()
         assert "body<<EOF_body_" in content
         assert "EOF_body\n" not in content
         assert value in content

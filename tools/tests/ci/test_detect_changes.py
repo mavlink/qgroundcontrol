@@ -209,7 +209,6 @@ def test_reusable_workflow_runs_one_unconditional_detection() -> None:
     steps = job["steps"]
     run = _single(steps, lambda s: "run" in s)
     assert run["id"] == "detect"
-    assert 'plan_platform.py" --platform' in run["run"]
     assert "if" not in _checkout(steps)
     assert "if" not in run
     assert not any(str(s.get("uses", "")).startswith("./") for s in steps)
@@ -282,7 +281,9 @@ def test_matrix_workflows_build_the_planned_legs(workflow: str, platform: str) -
 @pytest.mark.parametrize(
     "filename",
     [
+        "CMakeLists.txt",
         "CMakePresets.json",
+        ".github/build-config.json",
         ".github/workflows/_detect-changes.yml",
         "tools/moccache/core.py",
         "tools/common/config.py",
@@ -530,34 +531,10 @@ class TestWorkflowNameForPlatform:
 
 
 class TestHasRelevantChanges:
-    def test_src_change_triggers_any_platform(self) -> None:
-        assert has_relevant_changes(["src/Vehicle.cc"], "linux")
-        assert has_relevant_changes(["src/Vehicle.cc"], "windows")
-        assert has_relevant_changes(["src/Vehicle.cc"], "android")
-
-    def test_cmakelists_triggers(self) -> None:
-        assert has_relevant_changes(["CMakeLists.txt"], "linux")
-
-    def test_cmake_dir_triggers(self) -> None:
-        assert has_relevant_changes(["cmake/FindFoo.cmake"], "macos")
-
-    def test_qrc_triggers(self) -> None:
-        assert has_relevant_changes(["resources/qgc.qrc"], "linux")
-
-    def test_unrelated_file_does_not_trigger(self) -> None:
-        assert not has_relevant_changes(["README.md"], "linux")
-        assert not has_relevant_changes(["docs/guide.md"], "windows")
-
-    def test_workflow_file_triggers_own_platform(self) -> None:
-        assert has_relevant_changes([".github/workflows/linux.yml"], "linux")
-        assert not has_relevant_changes([".github/workflows/linux.yml"], "windows")
-
-    def test_actions_dir_triggers_all(self) -> None:
-        assert has_relevant_changes([".github/actions/qt-install/action.yml"], "linux")
-        assert has_relevant_changes([".github/actions/qt-install/action.yml"], "android")
-
-    def test_build_config_triggers_all(self) -> None:
-        assert has_relevant_changes([".github/build-config.json"], "ios")
+    def test_workflow_and_deploy_files_build_only_their_platform(self) -> None:
+        assert _building([".github/workflows/linux.yml"]) == {"linux"}
+        assert _building([".github/workflows/docker.yml"]) == set(DOCKER_PLATFORMS)
+        assert _building(["deploy/macos/Info.plist"]) == {"macos"}
 
     def test_android_dir_only_triggers_android(self) -> None:
         assert has_relevant_changes(["android/AndroidManifest.xml"], "android")
@@ -599,24 +576,6 @@ class TestHasRelevantChanges:
 
     def test_empty_files_list(self) -> None:
         assert not has_relevant_changes([], "linux")
-
-    def test_empty_strings_ignored(self) -> None:
-        assert not has_relevant_changes(["", ""], "linux")
-
-    def test_test_dir_triggers(self) -> None:
-        assert has_relevant_changes(["test/UnitTest.cc"], "linux")
-
-    def test_deploy_platform_triggers(self) -> None:
-        assert has_relevant_changes(["deploy/macos/Info.plist"], "macos")
-        assert not has_relevant_changes(["deploy/macos/Info.plist"], "linux")
-
-    def test_scripts_dir_triggers_all(self) -> None:
-        assert has_relevant_changes(["tools/ci/compile/foo.py"], "windows")
-
-    def test_docker_workflow_triggers_docker_platforms(self) -> None:
-        assert has_relevant_changes([".github/workflows/docker.yml"], "docker-linux")
-        assert has_relevant_changes([".github/workflows/docker.yml"], "docker-android")
-        assert not has_relevant_changes([".github/workflows/docker.yml"], "linux")
 
 
 _PLATFORM = st.sampled_from(detect_changes.PLATFORMS)

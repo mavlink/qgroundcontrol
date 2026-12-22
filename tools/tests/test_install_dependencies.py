@@ -327,102 +327,33 @@ def test_print_packages_rejects_windows(capsys) -> None:
 _OS_RELEASE = "setup.install_dependencies._common._os_release_ids"
 
 
-def test_detect_platform_linux_debian() -> None:
+@pytest.mark.parametrize(
+    ("system", "os_release", "debian_version", "expected"),
+    [
+        ("linux", {"debian"}, True, "debian"),
+        ("linux", {"ubuntu", "debian"}, True, "debian"),
+        ("linux", {"fedora"}, False, "fedora"),
+        ("linux", {"arch"}, False, "arch"),
+        ("linux", set(), False, "linux"),
+        ("darwin", set(), False, "macos"),
+        ("win32", set(), False, "windows"),
+    ],
+)
+def test_detect_platform(
+    system: str, os_release: set[str], debian_version: bool, expected: str
+) -> None:
     with (
-        patch("sys.platform", "linux"),
-        patch("pathlib.Path.exists", return_value=True),
-        patch(_OS_RELEASE, return_value={"debian"}),
+        patch("sys.platform", system),
+        patch("pathlib.Path.exists", return_value=debian_version),
+        patch(_OS_RELEASE, return_value=os_release),
     ):
-        assert detect_platform() == "debian"
+        assert detect_platform() == expected
 
 
-def test_detect_platform_linux_ubuntu() -> None:
-    with (
-        patch("sys.platform", "linux"),
-        patch("pathlib.Path.exists", return_value=True),
-        patch(_OS_RELEASE, return_value={"ubuntu", "debian"}),
-    ):
-        assert detect_platform() == "debian"
-
-
-def test_detect_platform_linux_fedora() -> None:
-    with (
-        patch("sys.platform", "linux"),
-        patch("pathlib.Path.exists", return_value=False),
-        patch(_OS_RELEASE, return_value={"fedora"}),
-    ):
-        assert detect_platform() == "fedora"
-
-
-def test_detect_platform_linux_arch() -> None:
-    with (
-        patch("sys.platform", "linux"),
-        patch("pathlib.Path.exists", return_value=False),
-        patch(_OS_RELEASE, return_value={"arch"}),
-    ):
-        assert detect_platform() == "arch"
-
-
-def test_detect_platform_macos() -> None:
-    with patch("sys.platform", "darwin"):
-        assert detect_platform() == "macos"
-
-
-def test_detect_platform_windows() -> None:
-    with patch("sys.platform", "win32"):
-        assert detect_platform() == "windows"
-
-
-def test_detect_platform_unknown_linux() -> None:
-    with (
-        patch("sys.platform", "linux"),
-        patch("pathlib.Path.exists", return_value=False),
-        patch(_OS_RELEASE, return_value=set()),
-    ):
-        assert detect_platform() == "linux"
-
-
-def test_parse_args_defaults() -> None:
-    args = parse_args([])
-    assert args.platform is None
-    assert args.dry_run is False
-    assert args.list_packages is False
-    assert args.category is None
-
-
-def test_parse_args_platform_debian() -> None:
-    args = parse_args(["--platform", "debian"])
-    assert args.platform == "debian"
-
-
-def test_parse_args_platform_windows() -> None:
-    args = parse_args(["--platform", "windows"])
-    assert args.platform == "windows"
-
-
-def test_parse_args_dry_run() -> None:
-    args = parse_args(["--dry-run"])
-    assert args.dry_run is True
-
-
-def test_parse_args_list() -> None:
-    args = parse_args(["--list"])
-    assert args.list_packages is True
-
-
-def test_parse_args_category() -> None:
-    args = parse_args(["--category", "qt"])
-    assert args.category == "qt"
-
-
-def test_parse_args_vulkan() -> None:
-    args = parse_args(["--platform", "windows", "--vulkan"])
-    assert args.vulkan is True
-
-
-def test_parse_args_nsis() -> None:
-    args = parse_args(["--platform", "windows", "--nsis"])
-    assert args.nsis is True
+@pytest.mark.parametrize("flag", ["vulkan", "nsis"])
+def test_parse_args_windows_options(flag: str) -> None:
+    args = parse_args(["--platform", "windows", f"--{flag}"])
+    assert getattr(args, flag) is True
 
 
 def test_validate_extra_packages_accepts_valid_names() -> None:

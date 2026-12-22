@@ -30,69 +30,116 @@ def _minimal_page(**extra) -> dict:
     return data
 
 
+def _section(data: dict) -> dict:
+    return data["sections"][0]
+
+
+def _control(data: dict) -> dict:
+    return _section(data)["controls"][0]
+
+
+_REPEAT = {"paramPrefix": "BATT", "probePostfix": "_MONITOR"}
+
+
+@pytest.mark.parametrize(
+    ("change", "error"),
+    [
+        pytest.param(lambda d: d.update(bogusRootKey=True), "bogusRootKey", id="unknown-root-key"),
+        pytest.param(lambda d: _section(d).update(titel="typo"), "titel", id="unknown-section-key"),
+        pytest.param(
+            lambda d: _control(d).update(sliderMinn=5), "sliderMinn", id="unknown-control-key"
+        ),
+        pytest.param(
+            lambda d: _section(d).update(repeat={"paramPrefix": "BATT", "startIdx": 1}),
+            "startIdx",
+            id="unknown-repeat-key",
+        ),
+        # A string where a control object belongs must not be treated as per-character keys
+        pytest.param(
+            lambda d: _section(d).update(controls=["PARAM_ONE"]),
+            "must be a JSON object",
+            id="non-object-control",
+        ),
+        pytest.param(
+            lambda d: d.update(sections=42), "must be a JSON array", id="non-array-sections"
+        ),
+        pytest.param(
+            lambda d: d.update(params=["PARAM_ONE"]), "must be a JSON object", id="non-object-params"
+        ),
+        # The error must identify WHICH param entry is wrong-shaped
+        pytest.param(
+            lambda d: d.update(params={"batteryCount": 42}), "batteryCount", id="bad-param-entry"
+        ),
+        # An object param without 'name' must not raise a bare KeyError
+        pytest.param(
+            lambda d: d.update(params={"batteryCount": {"required": True}}),
+            "batteryCount",
+            id="param-entry-without-name",
+        ),
+        # Must raise the validator's ValueError, not a TypeError from the {index} check
+        pytest.param(
+            lambda d: _section(d).update(title=42, repeat=_REPEAT),
+            "section title",
+            id="non-string-repeat-title",
+        ),
+        pytest.param(
+            lambda d: _section(d).update(
+                repeat={
+                    **_REPEAT,
+                    "enableParam": "MONITOR",
+                    "disabledParamValue": "0",
+                    "disabledSection": {"heading": 'Disabled "Batteries"'},
+                }
+            ),
+            "disabledSection heading",
+            id="unsafe-disabled-heading",
+        ),
+        pytest.param(
+            lambda d: _control(d).update(label='A "label"'),
+            "control label",
+            id="unsafe-control-label",
+        ),
+        pytest.param(
+            lambda d: _section(d).update(keywords=["esc\\motor"]),
+            "section keyword",
+            id="unsafe-keyword",
+        ),
+        # C++ VehicleComponent::sectionIds() cannot expand {index}, so repeat
+        # titles using it would generate mismatched section IDs
+        pytest.param(
+            lambda d: _section(d).update(title="Battery {index}", repeat=_REPEAT),
+            "index",
+            id="index-placeholder-in-repeat-title",
+        ),
+        pytest.param(
+            lambda d: d.update(params={"_p": 'BAD"PARAM'}), "param '_p' name", id="bad-params-entry"
+        ),
+        pytest.param(
+            lambda d: d.update(params={"_p": {"name": "BAD PARAM", "required": True}}),
+            "param '_p' name",
+            id="bad-params-object-name",
+        ),
+        pytest.param(
+            lambda d: _control(d).update(linkedParams={'BAD"PARAM': "value"}),
+            "linkedParams key",
+            id="bad-linked-param",
+        ),
+    ],
+)
+def test_invalid_page_rejected(tmp_path: Path, change, error: str):
+    data = _minimal_page()
+    change(data)
+    with pytest.raises(ValueError, match=error):
+        load_page_def(_make_page_json(tmp_path, data))
+
+
 class TestUnknownKeyRejection:
-    def test_unknown_root_key_rejected(self, tmp_path: Path):
-        data = _minimal_page(bogusRootKey=True)
-        with pytest.raises(ValueError, match="bogusRootKey"):
-            load_page_def(_make_page_json(tmp_path, data))
-
-    def test_unknown_section_key_rejected(self, tmp_path: Path):
-        data = _minimal_page()
-        data["sections"][0]["titel"] = "typo"
-        with pytest.raises(ValueError, match="titel"):
-            load_page_def(_make_page_json(tmp_path, data))
-
-    def test_unknown_control_key_rejected(self, tmp_path: Path):
-        data = _minimal_page()
-        data["sections"][0]["controls"][0]["sliderMinn"] = 5
-        with pytest.raises(ValueError, match="sliderMinn"):
-            load_page_def(_make_page_json(tmp_path, data))
-
-    def test_unknown_repeat_key_rejected(self, tmp_path: Path):
-        data = _minimal_page()
-        data["sections"][0]["repeat"] = {"paramPrefix": "BATT", "startIdx": 1}
-        with pytest.raises(ValueError, match="startIdx"):
-            load_page_def(_make_page_json(tmp_path, data))
-
     def test_comment_keys_accepted(self, tmp_path: Path):
         data = _minimal_page(comment="root note")
         data["sections"][0]["comment"] = "section note"
         data["sections"][0]["controls"][0]["comment"] = "control note"
         page = load_page_def(_make_page_json(tmp_path, data))
         assert len(page.sections[0].controls) == 1
-
-    def test_non_object_control_rejected(self, tmp_path: Path):
-        # A string where a control object belongs must not be treated as per-character keys
-        data = _minimal_page()
-        data["sections"][0]["controls"] = ["PARAM_ONE"]
-        with pytest.raises(ValueError, match="must be a JSON object"):
-            load_page_def(_make_page_json(tmp_path, data))
-
-    def test_non_array_sections_rejected(self, tmp_path: Path):
-        data = _minimal_page()
-        data["sections"] = 42
-        with pytest.raises(ValueError, match="must be a JSON array"):
-            load_page_def(_make_page_json(tmp_path, data))
-
-    def test_non_object_params_rejected(self, tmp_path: Path):
-        data = _minimal_page()
-        data["params"] = ["PARAM_ONE"]
-        with pytest.raises(ValueError, match="must be a JSON object"):
-            load_page_def(_make_page_json(tmp_path, data))
-
-    def test_bad_param_entry_names_the_param(self, tmp_path: Path):
-        # The error must identify WHICH param entry is wrong-shaped
-        data = _minimal_page()
-        data["params"] = {"batteryCount": 42}
-        with pytest.raises(ValueError, match="batteryCount"):
-            load_page_def(_make_page_json(tmp_path, data))
-
-    def test_param_entry_missing_name_rejected(self, tmp_path: Path):
-        # An object param without 'name' must not raise a bare KeyError
-        data = _minimal_page()
-        data["params"] = {"batteryCount": {"required": True}}
-        with pytest.raises(ValueError, match="batteryCount"):
-            load_page_def(_make_page_json(tmp_path, data))
 
     @pytest.mark.parametrize(
         ("key", "bad_value"),
@@ -122,47 +169,6 @@ class TestQmlUnsafeStringRejection:
         with pytest.raises(ValueError, match="section title"):
             load_page_def(_make_page_json(tmp_path, data))
 
-    def test_non_string_repeat_title_rejected(self, tmp_path: Path):
-        # Must raise the validator's ValueError, not a TypeError from the {index} check
-        data = _minimal_page()
-        data["sections"][0]["title"] = 42
-        data["sections"][0]["repeat"] = {"paramPrefix": "BATT", "probePostfix": "_MONITOR"}
-        with pytest.raises(ValueError, match="section title"):
-            load_page_def(_make_page_json(tmp_path, data))
-
-    def test_unsafe_disabled_heading_rejected(self, tmp_path: Path):
-        data = _minimal_page()
-        data["sections"][0]["repeat"] = {
-            "paramPrefix": "BATT",
-            "probePostfix": "_MONITOR",
-            "enableParam": "MONITOR",
-            "disabledParamValue": "0",
-            "disabledSection": {"heading": 'Disabled "Batteries"'},
-        }
-        with pytest.raises(ValueError, match="disabledSection heading"):
-            load_page_def(_make_page_json(tmp_path, data))
-
-    def test_unsafe_control_label_rejected(self, tmp_path: Path):
-        data = _minimal_page()
-        data["sections"][0]["controls"][0]["label"] = 'A "label"'
-        with pytest.raises(ValueError, match="control label"):
-            load_page_def(_make_page_json(tmp_path, data))
-
-    def test_unsafe_keyword_rejected(self, tmp_path: Path):
-        data = _minimal_page()
-        data["sections"][0]["keywords"] = ["esc\\motor"]
-        with pytest.raises(ValueError, match="section keyword"):
-            load_page_def(_make_page_json(tmp_path, data))
-
-    def test_index_placeholder_in_repeat_title_rejected(self, tmp_path: Path):
-        # C++ VehicleComponent::sectionIds() cannot expand {index}, so repeat
-        # titles using it would generate mismatched section IDs
-        data = _minimal_page()
-        data["sections"][0]["title"] = "Battery {index}"
-        data["sections"][0]["repeat"] = {"paramPrefix": "BATT", "probePostfix": "_MONITOR"}
-        with pytest.raises(ValueError, match="index"):
-            load_page_def(_make_page_json(tmp_path, data))
-
     def test_safe_strings_accepted(self, tmp_path: Path):
         data = _minimal_page()
         data["sections"][0]["title"] = "ESC's & Motors (12-inch)"
@@ -178,16 +184,6 @@ class TestParamNameValidation:
         with pytest.raises(ValueError, match="control param"):
             load_page_def(_make_page_json(tmp_path, data))
 
-    def test_bad_params_entry_rejected(self, tmp_path: Path):
-        data = _minimal_page(params={"_p": 'BAD"PARAM'})
-        with pytest.raises(ValueError, match="param '_p' name"):
-            load_page_def(_make_page_json(tmp_path, data))
-
-    def test_bad_params_object_name_rejected(self, tmp_path: Path):
-        data = _minimal_page(params={"_p": {"name": "BAD PARAM", "required": True}})
-        with pytest.raises(ValueError, match="param '_p' name"):
-            load_page_def(_make_page_json(tmp_path, data))
-
     @pytest.mark.parametrize("key", ["paramPrefix", "probePostfix", "enableParam"])
     def test_bad_repeat_param_fragment_rejected(self, tmp_path: Path, key: str):
         data = _minimal_page()
@@ -199,12 +195,6 @@ class TestParamNameValidation:
             key: 'X"Y',
         }
         with pytest.raises(ValueError, match=f"repeat {key}"):
-            load_page_def(_make_page_json(tmp_path, data))
-
-    def test_bad_linked_param_rejected(self, tmp_path: Path):
-        data = _minimal_page()
-        data["sections"][0]["controls"][0]["linkedParams"] = {'BAD"PARAM': "value"}
-        with pytest.raises(ValueError, match="linkedParams key"):
             load_page_def(_make_page_json(tmp_path, data))
 
     def test_noremap_prefix_accepted(self, tmp_path: Path):

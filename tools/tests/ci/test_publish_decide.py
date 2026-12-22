@@ -730,25 +730,39 @@ def test_a_commit_built_for_a_tag_and_for_its_branch_keeps_the_two_apart() -> No
     assert {run["id"] for run in tag_build.runs.values()} == {6}
 
 
-def test_a_branch_named_like_a_release_tag_is_not_a_release(upstream: Upstream) -> None:
-    # A branch v5.1.6 was pushed (its workflow files can trigger on any branch); no such tag.
-    upstream.branches["v5.1.6"] = [STRAY]
-    upstream.push("v5.1.6", STRAY)
+@pytest.mark.parametrize(
+    ("kind", "name", "reason"),
+    [
+        # A branch v5.1.6 was pushed (its workflow files can trigger on any branch); no such tag.
+        pytest.param("branch", "v5.1.6", "refs/tags/v5.1.6 does not exist", id="branch-as-tag"),
+        pytest.param(
+            "branch",
+            "v5.1.5",
+            f"{STRAY} is not what tag v5.1.5 names ({S1}): not a tag build",
+            id="branch-as-existing-tag",
+        ),
+        # A tag named master on a commit of no branch, built by workflow files that start on it.
+        pytest.param(
+            "tag",
+            "master",
+            f"{STRAY} is not on branch master, whose tip is {M4}",
+            id="tag-as-branch",
+        ),
+    ],
+)
+def test_a_ref_carrying_another_kind_of_ref_s_name_is_not_published_as_it(
+    upstream: Upstream, kind: str, name: str, reason: str
+) -> None:
+    if kind == "branch":
+        upstream.branches[name] = [STRAY]
+    else:
+        upstream.tags[name] = STRAY
+    upstream.push(name, STRAY)
 
-    decision = _completes(upstream, "Linux", "v5.1.6", STRAY)
+    decision = _completes(upstream, "Linux", name, STRAY)
 
     assert not decision.publish
-    assert decision.reason == "refs/tags/v5.1.6 does not exist"
-
-
-def test_a_branch_carrying_an_existing_tag_s_name_is_not_that_tag(upstream: Upstream) -> None:
-    upstream.branches["v5.1.5"] = [STRAY]
-    upstream.push("v5.1.5", STRAY)
-
-    decision = _completes(upstream, "Linux", "v5.1.5", STRAY)
-
-    assert not decision.publish
-    assert decision.reason == f"{STRAY} is not what tag v5.1.5 names ({S1}): not a tag build"
+    assert decision.reason == reason
 
 
 def test_a_release_tag_off_every_stable_branch_is_not_published(upstream: Upstream) -> None:
@@ -759,17 +773,6 @@ def test_a_release_tag_off_every_stable_branch_is_not_published(upstream: Upstre
 
     assert not decision.publish
     assert decision.reason == "tag v5.2.0 is not on a Stable* branch"
-
-
-def test_a_tag_carrying_a_branch_s_name_cannot_publish_as_the_branch(upstream: Upstream) -> None:
-    # A tag named master on a commit of no branch, built by workflow files that start on it.
-    upstream.tags["master"] = STRAY
-    upstream.push("master", STRAY)
-
-    decision = _completes(upstream, "Linux", "master", STRAY)
-
-    assert not decision.publish
-    assert decision.reason == f"{STRAY} is not on branch master, whose tip is {M4}"
 
 
 def test_an_older_commit_completing_after_a_newer_one_was_published_is_skipped(

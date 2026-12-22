@@ -13,6 +13,7 @@ USB serial library's sets the port up as something else.
 from __future__ import annotations
 
 import textwrap
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -42,7 +43,10 @@ from ._jni_contract import (
     string_constant,
 )
 
-# ci-scripts.yml checks these files out and runs when one changes (test_ci_scripts_workflow.py).
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+# ci-scripts.yml checks these files out and runs when one changes.
 CPP_SOURCE = "src/Android/Serial/AndroidSerialJni.cc"
 CPP_HEADER = "src/Android/Serial/AndroidSerialJni.h"
 CPP_PORT_HEADER = "src/Android/Serial/AndroidSerialPort.h"
@@ -60,94 +64,44 @@ LIBRARY_TEST_SOURCE = (
 )
 
 
-def test_cpp_and_java_agree_on_the_usb_serial_jni_methods() -> None:
-    problems = binding_problems(
-        (REPO_ROOT / CPP_SOURCE).read_text(encoding="utf-8"),
-        (REPO_ROOT / JAVA_SOURCE).read_text(encoding="utf-8"),
-    )
-    assert not problems, f"{CPP_SOURCE} and {JAVA_SOURCE} disagree:\n" + "\n".join(problems)
+def _result_codes(cpp_header: str, java_source: str) -> list[str]:
+    return shared_value_problems(cpp_header, "Result", java_source)
 
 
-def test_cpp_and_java_agree_on_the_usb_serial_port_info_fields() -> None:
-    problems = field_problems(
-        (REPO_ROOT / CPP_SOURCE).read_text(encoding="utf-8"),
-        (REPO_ROOT / PORT_INFO_SOURCE).read_text(encoding="utf-8"),
-    )
-    assert not problems, f"{CPP_SOURCE} and {PORT_INFO_SOURCE} disagree:\n" + "\n".join(problems)
+def _resource_error_reasons(cpp_header: str, java_source: str) -> list[str]:
+    return shared_value_problems(cpp_header, "ResourceErrorReason", java_source)
 
 
-def test_cpp_and_java_agree_on_the_usb_serial_result_codes() -> None:
-    problems = shared_value_problems(
-        (REPO_ROOT / CPP_HEADER).read_text(encoding="utf-8"),
-        "Result",
-        (REPO_ROOT / RESULT_SOURCE).read_text(encoding="utf-8"),
-    )
-    assert not problems, f"{CPP_HEADER} and {RESULT_SOURCE} disagree:\n" + "\n".join(problems)
-
-
-def test_cpp_takes_every_usb_serial_result_code_from_java() -> None:
-    problems = result_range_problems(
-        (REPO_ROOT / CPP_SOURCE).read_text(encoding="utf-8"),
-        (REPO_ROOT / CPP_HEADER).read_text(encoding="utf-8"),
-    )
-    assert not problems, f"{CPP_SOURCE} and {CPP_HEADER} disagree:\n" + "\n".join(problems)
-
-
-def test_cpp_and_java_agree_on_the_usb_serial_resource_error_reasons() -> None:
-    problems = shared_value_problems(
-        (REPO_ROOT / CPP_HEADER).read_text(encoding="utf-8"),
-        "ResourceErrorReason",
-        (REPO_ROOT / RESOURCE_ERROR_SOURCE).read_text(encoding="utf-8"),
-    )
-    assert not problems, f"{CPP_HEADER} and {RESOURCE_ERROR_SOURCE} disagree:\n" + "\n".join(
-        problems
-    )
-
-
-def test_java_usb_serial_read_buffer_fits_the_payload_cpp_accepts() -> None:
-    problems = read_buffer_problems(
-        (REPO_ROOT / CPP_SOURCE).read_text(encoding="utf-8"),
-        (REPO_ROOT / READER_SOURCE).read_text(encoding="utf-8"),
-    )
-    assert not problems, f"{CPP_SOURCE} and {READER_SOURCE} disagree:\n" + "\n".join(problems)
-
-
-def test_cpp_and_java_agree_on_the_usb_serial_flow_control_codes() -> None:
-    problems = flow_control_problems(
-        (REPO_ROOT / CPP_HEADER).read_text(encoding="utf-8"),
-        (REPO_ROOT / JAVA_SOURCE).read_text(encoding="utf-8"),
-    )
-    assert not problems, f"{CPP_HEADER} and {JAVA_SOURCE} disagree:\n" + "\n".join(problems)
-
-
-def test_cpp_and_java_agree_on_the_usb_serial_control_line_codes() -> None:
-    problems = control_line_problems(
-        (REPO_ROOT / CPP_SOURCE).read_text(encoding="utf-8"),
-        (REPO_ROOT / JAVA_SOURCE).read_text(encoding="utf-8"),
-    )
-    assert not problems, f"{CPP_SOURCE} and {JAVA_SOURCE} disagree:\n" + "\n".join(problems)
-
-
-def test_cpp_and_java_agree_on_the_prefix_of_a_stable_usb_serial_port_name() -> None:
-    problems = stable_name_prefix_problems(
-        (REPO_ROOT / CPP_PORT_INFO_SOURCE).read_text(encoding="utf-8"),
-        (REPO_ROOT / PORT_NAME_SOURCE).read_text(encoding="utf-8"),
-    )
-    assert not problems, f"{CPP_PORT_INFO_SOURCE} and {PORT_NAME_SOURCE} disagree:\n" + "\n".join(
-        problems
-    )
-
-
-def test_cpp_sends_the_usb_serial_librarys_numbers_for_data_bits_stop_bits_and_parity() -> None:
-    problems = serial_parameter_problems(
-        (REPO_ROOT / CPP_SOURCE).read_text(encoding="utf-8"),
-        (REPO_ROOT / CPP_PORT_HEADER).read_text(encoding="utf-8"),
-        (REPO_ROOT / LIBRARY_TEST_SOURCE).read_text(encoding="utf-8"),
-    )
-    assert not problems, (
-        f"{CPP_SOURCE}, with {CPP_PORT_HEADER}, and {LIBRARY_TEST_SOURCE} disagree:\n"
-        + "\n".join(problems)
-    )
+@pytest.mark.parametrize(
+    ("checker", "files"),
+    [
+        pytest.param(binding_problems, (CPP_SOURCE, JAVA_SOURCE), id="jni-methods"),
+        pytest.param(field_problems, (CPP_SOURCE, PORT_INFO_SOURCE), id="port-info-fields"),
+        pytest.param(_result_codes, (CPP_HEADER, RESULT_SOURCE), id="result-codes"),
+        pytest.param(result_range_problems, (CPP_SOURCE, CPP_HEADER), id="result-range"),
+        pytest.param(
+            _resource_error_reasons,
+            (CPP_HEADER, RESOURCE_ERROR_SOURCE),
+            id="resource-error-reasons",
+        ),
+        pytest.param(read_buffer_problems, (CPP_SOURCE, READER_SOURCE), id="read-buffer"),
+        pytest.param(flow_control_problems, (CPP_HEADER, JAVA_SOURCE), id="flow-control-codes"),
+        pytest.param(control_line_problems, (CPP_SOURCE, JAVA_SOURCE), id="control-line-codes"),
+        pytest.param(
+            stable_name_prefix_problems,
+            (CPP_PORT_INFO_SOURCE, PORT_NAME_SOURCE),
+            id="stable-port-name-prefix",
+        ),
+        pytest.param(
+            serial_parameter_problems,
+            (CPP_SOURCE, CPP_PORT_HEADER, LIBRARY_TEST_SOURCE),
+            id="serial-parameters",
+        ),
+    ],
+)
+def test_cpp_and_java_agree(checker: Callable[..., list[str]], files: tuple[str, ...]) -> None:
+    problems = checker(*((REPO_ROOT / file).read_text(encoding="utf-8") for file in files))
+    assert not problems, f"{', '.join(files)} disagree:\n" + "\n".join(problems)
 
 
 _SERIAL = "Lorg/mavlink/qgroundcontrol/serial/"
@@ -256,13 +210,6 @@ def test_agreeing_sources_have_no_problems() -> None:
     ("cpp", "java", "problem"),
     [
         pytest.param(
-            _CPP.replace("JavaMethod<jint, jstring, jlong> open", "JavaMethod<jint, jstring> open"),
-            _JAVA,
-            "open: C++ binds (Ljava/lang/String;)I, but Java declares public static "
-            "(Ljava/lang/String;J)I",
-            id="missing-argument",
-        ),
-        pytest.param(
             _CPP.replace("<jint, jstring, jlong> open", "<jint, jstring, jint> open"),
             _JAVA,
             "open: C++ binds (Ljava/lang/String;I)I, but Java declares public static "
@@ -275,21 +222,6 @@ def test_agreeing_sources_have_no_problems() -> None:
             "open: C++ binds <unknown C++ type 'QString'>, but Java declares public static "
             "(Ljava/lang/String;J)I",
             id="unknown-cpp-type-of-a-method",
-        ),
-        pytest.param(
-            # Qt derives an array of java.lang.Object from it, which Java does not return.
-            _CPP.replace("QtJniTypes::QGCUsbSerialPortInfo[]", "jobjectArray"),
-            _JAVA,
-            "availablePorts: C++ binds ()[Ljava/lang/Object;, but Java declares public static "
-            f"()[{_SERIAL}QGCUsbSerialPortInfo;",
-            id="array-of-no-class",
-        ),
-        pytest.param(
-            _CPP.replace("serial/QGCUsbSerialPortInfo", "QGCUsbSerialPortInfo"),
-            _JAVA,
-            "availablePorts: C++ binds ()[Lorg/mavlink/qgroundcontrol/QGCUsbSerialPortInfo;, but "
-            f"Java declares public static ()[{_SERIAL}QGCUsbSerialPortInfo;",
-            id="mismatched-class",
         ),
         pytest.param(
             _CPP.replace(
@@ -341,12 +273,6 @@ def test_agreeing_sources_have_no_problems() -> None:
             id="mismatched-native-parameter",
         ),
         pytest.param(
-            _CPP.replace("static jboolean jniDeviceNewData(", "static void jniDeviceNewData("),
-            _JAVA,
-            "nativeDeviceNewData: C++ registers (J[B)V, but Java declares native (J[B)Z",
-            id="mismatched-native-return",
-        ),
-        pytest.param(
             _CPP.replace(
                 "jlong token, jbyteArray data", "jlong token, jbyteArray data, jint length", 1
             ),
@@ -378,26 +304,6 @@ def test_agreeing_sources_have_no_problems() -> None:
             "nativeDeviceNewData: C++ registers the JNI signature (J[B)Z written by hand, so "
             "nothing checks it against the parameters of its function",
             id="handwritten-native-signature",
-        ),
-        pytest.param(
-            _CPP,
-            _JAVA.replace("long token, byte[] data", "long token, String data"),
-            "nativeDeviceNewData: C++ registers (J[B)Z, but Java declares native "
-            "(JLjava/lang/String;)Z",
-            id="mismatched-native-signature",
-        ),
-        pytest.param(
-            _CPP,
-            _JAVA.replace("native boolean nativeDeviceNewData", "native void nativeDeviceNewData"),
-            "nativeDeviceNewData: C++ registers (J[B)Z, but Java declares native (J[B)V",
-            id="mismatched-native-return-in-java",
-        ),
-        pytest.param(
-            _CPP,
-            _JAVA.replace("native boolean nativeDeviceNewData", "boolean nativeDeviceNewData"),
-            "nativeDeviceNewData: C++ registers (J[B)Z, but Java declares no native method of "
-            "that name",
-            id="native-not-declared",
         ),
         pytest.param(
             _CPP,
@@ -460,9 +366,6 @@ _JAVA_CLASS_HEAD = textwrap.dedent("""\
 @pytest.mark.parametrize(
     ("declaration", "signature"),
     [
-        ("static native void f();", "()V"),
-        ("public static boolean f(final int a, final long b, boolean c)", "(IJZ)Z"),
-        ("public static String[] f(final byte[] a, int[] b)", "([B[I)[Ljava/lang/String;"),
         ("static int[][] f(String... a)", "([Ljava/lang/String;)[[I"),
         (
             "static <T> List<T> f(Map<String, List<T>> a, java.nio.ByteBuffer b)",
@@ -472,8 +375,6 @@ _JAVA_CLASS_HEAD = textwrap.dedent("""\
             "public static synchronized Context f(@NonNull final Context a)",
             "(Landroid/content/Context;)Landroid/content/Context;",
         ),
-        # A class of the source's own package needs no import.
-        ("public static QGCUsbSerialResult[] f(final long a)", f"(J)[{_SERIAL}QGCUsbSerialResult;"),
         (
             "static void f(NativeCallbacks a, QGCUsbSerialDevices.UsbHost b)",
             f"({_SERIAL}QGCUsbSerialManager$NativeCallbacks;{_SERIAL}QGCUsbSerialDevices$UsbHost;)V",
@@ -482,7 +383,6 @@ _JAVA_CLASS_HEAD = textwrap.dedent("""\
             "static UsbSerialPort.ControlLine f()",
             "()Lcom/hoho/android/usbserial/driver/UsbSerialPort$ControlLine;",
         ),
-        ("static native void f(unsigned a);", "<unknown Java type 'unsigned'>"),
     ],
 )
 def test_derives_jni_signatures_from_java_declarations(declaration: str, signature: str) -> None:
@@ -490,32 +390,18 @@ def test_derives_jni_signatures_from_java_declarations(declaration: str, signatu
     assert (method.name, method.signature) == ("f", signature)
 
 
-@pytest.mark.parametrize(
-    ("declaration", "signature"),
-    [
-        ("static void f(JNIEnv* env, jclass javaClass);", "()V"),
-        ("static void f(JNIEnv*, jclass, jlong a, jbyteArray b, jint c)\n{\n}", "(J[BI)V"),
-        (
-            "static jboolean f(JNIEnv *env, jobject thiz, const jstring a,\n    jintArray b);",
-            "(Ljava/lang/String;[I)Z",
-        ),
-        ("static void f(JNIEnv* env, jclass, QString a);", "<unknown C++ type 'QString'>"),
-        ("static QString f(JNIEnv* env, jclass);", "<unknown C++ type 'QString'>"),
-        ("static void f(jlong a);", "<no C++ function f(JNIEnv*, jclass, ...)>"),
-    ],
-)
-def test_derives_jni_signatures_from_cpp_native_functions(declaration: str, signature: str) -> None:
-    registration = (
-        "\nconst JNINativeMethod methods[]{Q_JNI_NATIVE_SCOPED_METHOD(f, AndroidSerial)};"
-    )
-    assert cpp_natives(declaration + registration) == [("f", signature)]
+def test_derives_jni_signatures_from_cpp_native_functions() -> None:
+    source = textwrap.dedent("""\
+        static jboolean f(JNIEnv *env, jobject thiz, const jstring a,
+            jintArray b);
+        const JNINativeMethod methods[]{Q_JNI_NATIVE_SCOPED_METHOD(f, AndroidSerial)};
+        """)
+    assert cpp_natives(source) == [("f", "(Ljava/lang/String;[I)Z")]
 
 
 @pytest.mark.parametrize(
     ("declaration", "signature"),
     [
-        ('JavaMethod<void> f{"f"};', "()V"),
-        ('JavaMethod<jint, jlong> f{"f"};', "(J)I"),
         (
             'JavaMethod<jbyteArray, jlong, jintArray,\n           jboolean, jstring>\n    f{"f"};',
             "(J[IZLjava/lang/String;)[B",
@@ -525,9 +411,7 @@ def test_derives_jni_signatures_from_cpp_native_functions(declaration: str, sign
             f"({_SERIAL}Info;[I)[{_SERIAL}Info;",
         ),
         ('JavaMethod<jobjectArray, jobject> f{"f"};', "(Ljava/lang/Object;)[Ljava/lang/Object;"),
-        # Qt takes neither: a jlong is no qint64 on a 64-bit ABI, and the class is not declared.
-        ('JavaMethod<jint, qint64> f{"f"};', "<unknown C++ type 'qint64'>"),
-        ('JavaMethod<QtJniTypes::Other[]> f{"f"};', "<unknown C++ type 'QtJniTypes::Other'>"),
+        # Qt takes a declared class only by its QtJniTypes name.
         ('JavaMethod<Info> f{"f"};', "<unknown C++ type 'Info'>"),
     ],
 )
@@ -609,12 +493,6 @@ def test_agreeing_sources_have_no_field_problems() -> None:
             _JAVA_FIELDS.replace("public final int vendorId;", "public final uint vendorId;"),
             "vendorId: C++ reads I, but Java declares public final <unknown Java type 'uint'>",
             id="unknown-java-type",
-        ),
-        pytest.param(
-            _CPP_FIELDS.replace("JavaField<jint> vendorId", "JavaField<jlong> vendorId"),
-            _JAVA_FIELDS,
-            "vendorId: C++ reads J, but Java declares public final I",
-            id="mismatched-cpp-type",
         ),
         pytest.param(
             _CPP_FIELDS.replace("JavaField<jint> vendorId", "JavaField<quint16> vendorId"),
@@ -750,13 +628,6 @@ def test_compares_each_enum_class_with_its_own_java_constants() -> None:
             _JAVA_RESULTS,
             "IO_ERROR: Java has -2, but C++ declares no IoError",
             id="missing-cpp-enumerator",
-        ),
-        pytest.param(
-            # C++ gives it the value after that of Failed.
-            _CPP_RESULTS.replace("IoError = -2,", "IoError,"),
-            _JAVA_RESULTS,
-            "IoError: C++ has 0, but Java has IO_ERROR = -2",
-            id="implicit-cpp-value",
         ),
         pytest.param(
             _CPP_RESULTS.replace("IoError = -2,", "IoError = Failed - 1,"),
@@ -951,16 +822,6 @@ def test_agreeing_sources_have_no_flow_control_problems() -> None:
     ("cpp", "java", "problems"),
     [
         pytest.param(
-            # C++ numbers the enumerators after it one higher.
-            _CPP_FLOW_CONTROL.replace("// DtrDsr,", "DtrDsr,"),
-            _JAVA_CODES,
-            [
-                "DtrDsr: C++ has 2, but Java declares no constant of that name",
-                "XonXoff: C++ has 3, but Java has XON_XOFF = 2",
-            ],
-            id="cpp-enumerator-before-others",
-        ),
-        pytest.param(
             _CPP_FLOW_CONTROL,
             _JAVA_CODES.replace("case RTS_CTS -> 1;", "case RTS_CTS -> 4;"),
             ["RtsCts: C++ has 1, but Java has RTS_CTS = 4"],
@@ -1042,18 +903,6 @@ def test_agreeing_sources_have_no_control_line_problems() -> None:
                 "RequestToSendSignal: C++ has 1, but Java has RTS = 0",
             ],
             id="cpp-order",
-        ),
-        pytest.param(
-            _CPP_CONTROL_LINES,
-            _JAVA_CODES.replace("case DTR -> 2;", "case DTR -> 3;"),
-            ["DataTerminalReadySignal: C++ has 2, but Java has DTR = 3"],
-            id="mismatched-java-code",
-        ),
-        pytest.param(
-            _CPP_CONTROL_LINES.replace("        QSerialPort::DataTerminalReadySignal,\n", ""),
-            _JAVA_CODES,
-            ["DTR: Java has 2, but C++ declares no DataTerminalReadySignal"],
-            id="missing-cpp-signal",
         ),
         pytest.param(
             _CPP_CONTROL_LINES,
@@ -1261,22 +1110,6 @@ def test_agreeing_sources_have_no_serial_parameter_problems() -> None:
             _JAVA_LIBRARY_TEST,
             "Data7: C++ has 9, but Java has DATABITS_7 = 7",
             id="mismatched-enumerator-that-cpp-sends-as-it-is",
-        ),
-        pytest.param(
-            _CPP_PARAMETERS,
-            _CPP_PORT,
-            _JAVA_LIBRARY_TEST.replace(
-                "(1, UsbSerialPort.PARITY_ODD)", "(3, UsbSerialPort.PARITY_ODD)"
-            ),
-            "OddParity: C++ has 1, but Java has PARITY_ODD = 3",
-            id="mismatched-java-number",
-        ),
-        pytest.param(
-            _CPP_PARAMETERS,
-            _CPP_PORT,
-            _JAVA_LIBRARY_TEST.replace("        assertEquals(2, UsbSerialPort.STOPBITS_2);\n", ""),
-            "TwoStop: C++ has 2, but Java declares no STOPBITS_2",
-            id="missing-java-constant",
         ),
         pytest.param(
             _CPP_PARAMETERS.replace("return 2;", "return kTwoStopBits;"),

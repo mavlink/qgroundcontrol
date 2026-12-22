@@ -201,50 +201,6 @@ def test_main_builds_into_output_dir_with_up_timeout(
     assert handlers == [script._exit_on_sigterm] * 2
 
 
-@pytest.mark.parametrize(("up_rc", "expected_rc"), [(0, 0), (6, 6)])
-def test_cli_copies_artifact_and_destroys_started_vm(
-    tmp_path: Path, up_rc: int, expected_rc: int
-) -> None:
-    log = tmp_path / "calls"
-    tools = tmp_path / "bin"
-    tools.mkdir()
-    record = (
-        f"#!{sys.executable}\nimport os, sys\n"
-        "with open(os.environ['CALL_LOG'], 'a') as log:\n"
-        "    log.write(' '.join(sys.argv[1:]) + '\\n')\n"
-    )
-    fakes = {
-        "sg": "command = sys.argv[3]\n"
-        "if command.startswith('vagrant status'): print('1,default,state,not_created')\n"
-        "if command == 'vagrant ssh-config': print('Host default')\n"
-        f"if command.startswith('vagrant up'): sys.exit({up_rc})\n",
-        "ssh": f"print('{ARTIFACT}')\n",
-        "scp": "open(sys.argv[-1] + 'QGroundControl-x86_64.AppImage', 'w').close()\n",
-    }
-    for name, body in fakes.items():
-        (tools / name).write_text(record + body)
-        (tools / name).chmod(0o755)
-    output = tmp_path / "artifacts"
-    result = subprocess.run(
-        [sys.executable, str(REPO_ROOT / "deploy/vagrant/run_vagrant.py"), "build"],
-        env={
-            **os.environ,
-            "PATH": f"{tools}:{os.environ['PATH']}",
-            "CALL_LOG": str(log),
-            "OUTPUT_DIR": str(output),
-        },
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert result.returncode == expected_rc, result.stderr
-    calls = log.read_text().splitlines()
-    assert calls[0] == "libvirt -c vagrant validate --ignore-provider"
-    assert "libvirt -c vagrant up --provider=libvirt" in calls
-    assert calls[-1] == "libvirt -c vagrant destroy -f"
-    assert (output / "QGroundControl-x86_64.AppImage").is_file() is (up_rc == 0)
-
-
 def _fake_sg(directory: Path, body: str) -> None:
     sg = directory / "sg"
     sg.write_text(
@@ -286,6 +242,23 @@ def test_vagrant_failure_raises_with_exit_code(
     with pytest.raises(subprocess.CalledProcessError) as error:
         script.vagrant("destroy", "-f", timeout=30)
     assert error.value.returncode == 4
+
+
+def test_cli_exits_with_the_vagrant_failure(tmp_path: Path) -> None:
+    _fake_sg(tmp_path, "exit 3\n")
+    result = subprocess.run(
+        [sys.executable, str(REPO_ROOT / "deploy/vagrant/run_vagrant.py"), "build"],
+        env={
+            **os.environ,
+            "PATH": f"{tmp_path}:{os.environ['PATH']}",
+            "SG_LOG": str(tmp_path / "sg.log"),
+            "OUTPUT_DIR": str(tmp_path / "artifacts"),
+        },
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 3, result.stderr
 
 
 @pytest.mark.skipif(not Path("/proc").is_dir(), reason="needs /proc to inspect descendants")

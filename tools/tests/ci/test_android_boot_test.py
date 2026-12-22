@@ -241,73 +241,40 @@ class TestRunBootAttempt:
             "crash_log_pattern": _CRASH_LOG,
         }
 
-    def test_returns_failure_when_monkey_launch_exits_nonzero(self) -> None:
+    def _attempt(self, logcat: bytes, monkey_exit: int = 0):
+        """Run an attempt whose every logcat read returns *logcat*; other commands print nothing."""
         canned = {
-            ("adb", "shell", "am", "force-stop"): _cp(b""),
+            ("adb", "shell", "monkey"): _cp(b"", returncode=monkey_exit),
             ("adb", "logcat", "-c"): _cp(b""),
-            ("adb", "shell", "monkey"): _cp(b"", returncode=1),
-            ("adb", "logcat", "-d"): _cp(b"some logcat\n"),
+            ("adb", "logcat"): _cp(logcat),
         }
         with (
             patch.object(mod, "run_command", side_effect=_make_run_command(canned)),
             patch.object(mod.time, "sleep", lambda *_: None),
         ):
-            ok, reason, notice, _, _ = mod.run_boot_attempt(**self._kwargs())
+            return mod.run_boot_attempt(**self._kwargs())
+
+    def test_returns_failure_when_monkey_launch_exits_nonzero(self) -> None:
+        ok, reason, notice, _, _ = self._attempt(b"some logcat\n", monkey_exit=1)
         assert ok is False
         assert reason is not None and "monkey" in reason
         assert notice is None
 
     def test_returns_success_when_completion_marker_seen(self) -> None:
         completion_logcat = b"02-24 10:00:00.000 I/Tag( 1): Simple boot test completed\n"
-        canned = {
-            ("adb", "shell", "am", "force-stop"): _cp(b""),
-            ("adb", "logcat", "-c"): _cp(b""),
-            ("adb", "shell", "monkey"): _cp(b""),
-            ("adb", "logcat", "-d"): _cp(completion_logcat),
-            ("adb", "logcat"): _cp(completion_logcat),
-            ("adb", "shell", "ps", "-A"): _cp(b""),
-        }
-        with (
-            patch.object(mod, "run_command", side_effect=_make_run_command(canned)),
-            patch.object(mod.time, "sleep", lambda *_: None),
-        ):
-            ok, reason, notice, _, _ = mod.run_boot_attempt(**self._kwargs())
+        ok, reason, notice, _, _ = self._attempt(completion_logcat)
         assert ok is True
         assert reason is None and notice is None
 
     def test_returns_failure_when_crash_detected_in_logcat(self) -> None:
         crash_line = b"02-24 10:00:00.000 E/AndroidRuntime( 1): FATAL EXCEPTION qgroundcontrol\n"
-        canned = {
-            ("adb", "shell", "am", "force-stop"): _cp(b""),
-            ("adb", "logcat", "-c"): _cp(b""),
-            ("adb", "shell", "monkey"): _cp(b""),
-            ("adb", "logcat", "-d"): _cp(crash_line),
-            ("adb", "logcat"): _cp(crash_line),
-            ("adb", "shell", "ps", "-A"): _cp(b""),
-        }
-        with (
-            patch.object(mod, "run_command", side_effect=_make_run_command(canned)),
-            patch.object(mod.time, "sleep", lambda *_: None),
-        ):
-            ok, reason, _, _, log_pattern = mod.run_boot_attempt(**self._kwargs())
+        ok, reason, _, _, log_pattern = self._attempt(crash_line)
         assert ok is False
         assert reason == "Crash detected during boot test"
         assert log_pattern is _CRASH_LOG
 
     def test_returns_failure_on_timeout_with_no_app_activity(self) -> None:
-        canned = {
-            ("adb", "shell", "am", "force-stop"): _cp(b""),
-            ("adb", "logcat", "-c"): _cp(b""),
-            ("adb", "shell", "monkey"): _cp(b""),
-            ("adb", "logcat", "-d"): _cp(b""),
-            ("adb", "logcat"): _cp(b""),
-            ("adb", "shell", "ps", "-A"): _cp(b""),
-        }
-        with (
-            patch.object(mod, "run_command", side_effect=_make_run_command(canned)),
-            patch.object(mod.time, "sleep", lambda *_: None),
-        ):
-            ok, reason, notice, _, _ = mod.run_boot_attempt(**self._kwargs())
+        ok, reason, notice, _, _ = self._attempt(b"")
         assert ok is False
         assert reason is not None and "timed out" in reason
         assert notice is None

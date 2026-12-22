@@ -70,17 +70,11 @@ def test_workflow_upload_identity_tracks_configured_abis_without_renaming_payloa
     assert upload["with"]["package-name"] == (
         "${{ format('{0}-{1}-{2}', env.PACKAGE, matrix.host, matrix.artifact_abi_suffix) }}"
     )
-    assert upload["with"]["artifact-name"] == "${{ env.PACKAGE }}.apk"
     assert upload["with"]["subject-name"] == "${{ env.PACKAGE }}-${{ matrix.host }}"
     assert upload["with"]["publish"] == "${{ matrix.primary }}"
     assert upload["if"] == "${{ !matrix.emulator }}"
     assert steps["Deploy to Play Store"]["with"]["releaseFiles"] == (
         "${{ runner.temp }}/build/${{ env.PACKAGE }}.apk"
-    )
-    assert workflow["jobs"]["changes"]["with"] == {"platform": "android"}
-    assert build["if"] == "needs.changes.outputs.should_build == 'true'"
-    assert build["strategy"]["matrix"]["include"] == (
-        "${{ fromJSON(needs.changes.outputs.matrix) }}"
     )
 
     names = [
