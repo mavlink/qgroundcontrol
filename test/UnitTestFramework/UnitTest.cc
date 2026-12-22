@@ -584,7 +584,7 @@ void UnitTest::_restoreSettings()
     _settingsBeforeTest.clear();
 }
 
-QString UnitTest::leftovers()
+QString UnitTest::leftovers(const MockLink* kept)
 {
     if (!qobject_cast<QGCApplication*>(QCoreApplication::instance())) {
         return {};
@@ -592,10 +592,16 @@ QString UnitTest::leftovers()
     QStringList found;
     const QmlObjectListModel* const vehicles = MultiVehicleManager::instance()->vehicles();
     for (int i = 0; i < vehicles->count(); ++i) {
-        found.append(QStringLiteral("vehicle %1").arg(vehicles->value<const Vehicle*>(i)->id()));
+        const Vehicle* const vehicle = vehicles->value<const Vehicle*>(i);
+        if (!kept || (static_cast<quint32>(vehicle->id()) != kept->vehicleId())) {
+            found.append(QStringLiteral("vehicle %1").arg(vehicle->id()));
+        }
     }
     const QList<SharedLinkInterfacePtr> links = LinkManager::instance()->links();
     for (const SharedLinkInterfacePtr& link : links) {
+        if (link.get() == kept) {
+            continue;
+        }
         const SharedLinkConfigurationPtr config = link->linkConfiguration();
         found.append(QStringLiteral("link %1").arg(config ? config->name() : QStringLiteral("(no configuration)")));
     }
@@ -605,15 +611,15 @@ QString UnitTest::leftovers()
 void UnitTest::_failOnLeftovers()
 {
     // A vehicle goes away shortly after its link
-    const auto nothingLeft = [] { return leftovers().isEmpty(); };
+    const auto nothingLeft = [this] { return leftovers(keptMockLink()).isEmpty(); };
     if (QTest::qWaitFor(nothingLeft, TestTimeout::shortMs())) {
         return;
     }
 
-    // Remove them, so the next test does not start with them
-    const QString found = leftovers();
+    // Remove them, so the next test does not start with them. That takes a kept link too.
+    const QString found = leftovers(keptMockLink());
     LinkManager::instance()->disconnectAll();
-    (void) QTest::qWaitFor(nothingLeft, TestTimeout::mediumMs());
+    (void) QTest::qWaitFor([] { return leftovers().isEmpty(); }, TestTimeout::mediumMs());
     if (!QTest::currentTestFailed()) {
         QFAIL(qPrintable(QStringLiteral("The test left behind: %1").arg(found)));
     }

@@ -90,7 +90,7 @@ void SetHomeTest::_verifySetHomeCommandLong(const QGeoCoordinate& coord, double 
 
 void SetHomeTest::_setHomeHereSendsCommandInt()
 {
-    _connectMockLink();
+    _connectSharedMockLink();
     QVERIFY(vehicle());
 
     // Unit tests serve synthetic terrain, so the home altitude is the region's known elevation
@@ -135,7 +135,7 @@ void SetHomeTest::_manualHomeWaitsForCommand_data()
 void SetHomeTest::_manualHomeWaitsForCommand()
 {
     QFETCH(PendingCommandOutcome, outcome);
-    _connectMockLink();
+    _connectSharedMockLink();
     QVERIFY(vehicle());
     QVERIFY_TRUE_WAIT(vehicle()->coordinate().isValid() && vehicle()->homePosition().isValid(), TestTimeout::mediumMs());
     const auto latest = UnitTestTerrainData::flat10Region.center();
@@ -219,7 +219,7 @@ void SetHomeTest::_manualHomeInvalidTerrain()
 {
     QFETCH(QGeoCoordinate, coord);
     QFETCH(bool, outsideCoverage);
-    _connectMockLink();
+    _connectSharedMockLink();
     QVERIFY(vehicle());
     if (outsideCoverage) {
         expectAppMessage(QRegularExpression(QStringLiteral("Set Home failed, terrain data not available")));
@@ -248,7 +248,7 @@ void SetHomeTest::_manualHomeInvalidTerrain()
 
 void SetHomeTest::_independentHomeUpdates()
 {
-    _connectMockLink();
+    _connectSharedMockLink();
     QVERIFY(vehicle());
     const auto [second, secondLink] = connectAdditionalVehicle([] { return MockLink::startPX4MockLink(); });
     QVERIFY(second);
@@ -315,7 +315,7 @@ void SetHomeTest::_gcsPositionUpdate()
     QFETCH(bool, hasHome);
     QFETCH(double, expectedAltitude);
     if (commandInt) {
-        _connectMockLink();
+        _connectSharedMockLink();
     } else {
         // Skip capability negotiation so the vehicle does not advertise COMMAND_INT.
         _connectMockLinkNoInitialConnectSequence();
@@ -418,7 +418,7 @@ void SetHomeTest::_earlyHomeCommand()
     QFETCH(int, result);
     QFETCH(bool, homeBeforeAck);
     QFETCH(bool, expectUpdate);
-    _connectMockLink();
+    _connectSharedMockLink();
     QVERIFY(vehicle());
     QVERIFY_TRUE_WAIT(vehicle()->coordinate().isValid(), TestTimeout::mediumMs());
     SettingsManager::instance()->flyViewSettings()->updateHomePosition()->setRawValue(true);
@@ -489,7 +489,7 @@ void SetHomeTest::_deferredHomeUpdate()
 {
     QFETCH(bool, waitingForAck);
     QFETCH(HomeUpdateScenario, scenario);
-    _connectMockLink();
+    _connectSharedMockLink();
     QVERIFY(vehicle());
     QVERIFY_TRUE_WAIT(vehicle()->coordinate().isValid(), TestTimeout::mediumMs());
     Fact* const enabled = SettingsManager::instance()->flyViewSettings()->updateHomePosition();

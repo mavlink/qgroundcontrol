@@ -1228,6 +1228,74 @@ void MockLink::respondWithMavlinkMessage(const mavlink_message_t& msg)
     }
 }
 
+void MockLink::restoreTestState(const TestState& state)
+{
+    waitForWorkerIdle();
+
+    {
+        // The worker reads the parameters while it streams a PARAM_REQUEST_LIST
+        QMutexLocker locker(&_paramRequestListMutex);
+        _mapParamName2Value = state.params;
+    }
+    {
+        QMutexLocker locker(&_logDownloadMutex);
+        _logDownloadBytesRemaining = 0;
+    }
+    _mavBaseMode = state.baseMode;
+    _mavCustomMode = state.customMode;
+
+    _commLost = false;
+    _baroCalibrationFails = false;
+    _levelCalibrationFails = false;
+    _gyroCalibrationFails = false;
+    _largeVehicleCalibrationRejected = false;
+    _motorTestRejected = false;
+    _mockLinkPX4Calibration->setInlineCalibrationStalls(false);
+    clearVehicleAttitudeOverride();
+
+    _missionItemHandler->setFailureMode(MockLinkMissionItemHandler::FailNone, MAV_MISSION_ACCEPTED);
+    _missionItemHandler->reset();
+    if (_mockConfig->preloadMission()) {
+        _missionItemHandler->loadSimpleMultirotorMission();
+    }
+
+    setDuplicateResponses(false);
+    setRequestMessageFailureMode(FailRequestMessageNone);
+    {
+        QMutexLocker locker(&_requestMessageNoResponseMutex);
+        _requestMessageNoResponseIds.clear();
+    }
+    {
+        QMutexLocker locker(&_setMessageIntervalMutex);
+        _setMessageIntervalNoAckIds.clear();
+        _setMessageIntervalResults.clear();
+        _reportMessageIntervals = false;
+    }
+    setParamSetFailureMode(FailParamSetNone);
+    setParamRequestReadFailureMode(FailParamRequestReadNone);
+    setHashCheckNoResponse(false);
+    setResetSysAutostartOnParamReset(false);
+    setStorageCommandNoAck(false);
+    setAPMMagCalStartFailureMode(false);
+    setTakeoffFailureMode(FailTakeoffNone);
+    setRebootToRomBootloaderResult(MAV_RESULT_UNSUPPORTED);
+    setRebootToRomBootloaderLegacyResult(MAV_RESULT_ACCEPTED);
+    setAvailableModesSequenceBumpAtIndex(0);
+    _logsErased = false;
+    _prearmCheck = 0;
+    {
+        QMutexLocker locker(&_remoteIDArmStatusMutex);
+        _remoteIDArmStatus = MAV_ODID_ARM_STATUS_GOOD_TO_ARM;
+        _remoteIDArmStatusError = QStringLiteral("No Error");
+    }
+
+    clearReceivedMavCommandCounts();
+    clearReceivedRequestMessageCounts();
+    clearReceivedMavlinkMessageCounts();
+    _paramRequestReadIndexLog.clear();
+    _paramRequestListTargetLog.clear();
+}
+
 void MockLink::waitForWorkerIdle()
 {
     if (!_worker || !_workerThread || !_workerThread->isRunning() || (QThread::currentThread() == _workerThread)) {

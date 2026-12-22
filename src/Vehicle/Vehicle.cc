@@ -2186,6 +2186,11 @@ void Vehicle::sendMavCommandIntWithLambdaFallback(std::function<void()> lambda, 
     _mavCmdQueue->sendCommandIntWithLambdaFallback(std::move(lambda), compId, command, frame, showError, param1, param2, param3, param4, param5, param6, param7);
 }
 
+QStringList Vehicle::pendingMavCommands() const
+{
+    return _mavCmdQueue->pendingCommands();
+}
+
 bool Vehicle::isMavCommandPending(int targetCompId, MAV_CMD command)
 {
     return _mavCmdQueue->isPending(targetCompId, command);
