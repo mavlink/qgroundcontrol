@@ -19,12 +19,16 @@ __all__ = ["JUnitCase", "failure_excerpt", "parse_junit"]
 # (Actual/Expected/Loc, stack frames) belong to it.
 _FAILURE_START = re.compile(
     r"^(?:FAIL!|XPASS|QFATAL|QCRITICAL)\s*:|(?:ERROR|SUMMARY): \w*Sanitizer|runtime error:"
-    r"|^Received signal \d|^A crash occurred in"
+    r"|^Received signal \d|^A crash occurred in|^\s+\w+ function time: \d+ms, total time:"
 )
 # The stack Qt Test prints after a crash: every thread's from gdb or lldb (Linux, macOS), or its own list
 # of the crashed thread's symbols (Windows).
 _STACK_START = re.compile(r"^(?:=== Stack trace ===|Stack:)$")
-_THREAD = re.compile(r"^\W*thread #?\d+\b", re.IGNORECASE)
+# CTest cuts long output in the middle
+_STACK_END = re.compile(
+    r"^(?:=== End of stack trace ===|\[This part of the test output was removed .*)$"
+)
+_THREAD = re.compile(r"^\W*thread #?(?P<number>\d+)\b", re.IGNORECASE)
 _STACK_FRAMES = (
     re.compile(r"^#\d+\s+(?:0x[0-9a-f]+ in )?(?P<name>.+?) \(.*\) at (?P<at>\S+)$"),
     re.compile(
@@ -74,13 +78,22 @@ def _case_outcome(case: Element) -> str:
 
 
 def _crash_stack(lines: list[str]) -> list[str]:
-    """Return the top frames of the crashed thread's stack, when the test printed one."""
+    """Return the top frames of the crashed thread's stack, when the test printed one.
+
+    Without a crash, as in a function that ran into Qt Test's time limit, it is the main thread's.
+    """
     start = next((i for i, line in enumerate(lines) if _STACK_START.match(line.strip())), None)
     if start is None:
         return []
     threads: list[list[tuple[str, str]]] = [[]]
+    main = 0
     for line in lines[start + 1 :]:
-        if _THREAD.match(line):
+        # The abort after a time limit prints a second trace, whose crashed thread is Qt Test's own
+        if _STACK_END.match(line.strip()):
+            break
+        if thread := _THREAD.match(line):
+            if thread["number"] == "1":
+                main = len(threads)
             threads.append([])
         elif found := next(
             (m for frame in _STACK_FRAMES if (m := frame.match(line.rstrip()))), None
@@ -88,7 +101,7 @@ def _crash_stack(lines: list[str]) -> list[str]:
             threads[-1].append((found["name"], found.groupdict().get("at") or ""))
     # What is above the signal's delivery is Qt Test's handler
     signals = [[bool(_SIGNAL_FRAME.match(name)) for name, _ in stack] for stack in threads]
-    crashed = next((i for i, found in enumerate(signals) if any(found)), 0)
+    crashed = next((i for i, found in enumerate(signals) if any(found)), main)
     top = signals[crashed].index(True) + 1 if any(signals[crashed]) else 0
     frames: list[str] = []
     for name, at in threads[crashed][top:]:

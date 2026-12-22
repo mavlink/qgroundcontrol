@@ -265,6 +265,13 @@ function(add_qgc_test test_name)
         list(PREPEND _base_test_env "QT_QPA_PLATFORM=offscreen" "QT_QUICK_BACKEND=software" "LIBGL_ALWAYS_SOFTWARE=1")
     endif()
 
+    # Qt Test prints every thread's stack and aborts when a test function runs this long, which must come before CTest
+    # kills the suite without a trace.
+    if(_timeout GREATER 0)
+        math(EXPR _function_timeout_ms "${_timeout} * 1000 / 2")
+        list(APPEND _base_test_env "QTEST_FUNCTION_TIMEOUT=${_function_timeout_ms}")
+    endif()
+
     # Shard index 0 registers the unsharded test
     set(_shard_indices 0)
     if(DEFINED ARG_SHARDS)

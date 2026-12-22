@@ -74,6 +74,27 @@ Stack:
 #  7: Unable to obtain symbol
 
 """
+GDB_FUNCTION_TIMEOUT = """PASS   : ATest::initTestCase()
+
+         _test function time: 60000ms, total time: 60412ms
+
+=== Stack trace ===
+Thread 2 (Thread 0x707e (LWP 89226) "QtTest Watchdog"):
+#0  0x00007c03 in wait4 (pid=1) at ../sysdeps/wait4.c:30
+
+Thread 1 (Thread 0x707f (LWP 89220) "QGroundControl"):
+#0  __syscall_cancel (nr=202) at ./nptl/cancellation.c:75
+#1  0x00005d3e in Receiver::stop (this=0x5d3f) at ../src/Receiver.cc:75
+#2  0x00005d40 in ATest::_test (this=0x5d3f) at ../test/ATest.cc:7
+#3  0x00007c06 in QTest::qExec (testObject=0x7ffc) at /home/qt/src/qtestcase.cpp:2622
+...
+[This part of the test output was removed since it exceeds the threshold of 307200 bytes.]
+...
+Thread 2 (Thread 0x707e (LWP 89226) "QtTest Watchdog"):
+#0  0x00007c04 in <signal handler called> () at /usr/lib/libc.so.6
+#1  0x00007c05 in std::thread::run () at /usr/include/thread:5
+=== End of stack trace ===
+"""
 TIMEOUT_OUTPUT = """PASS   : FTPManagerTest::initTestCase()
 QDEBUG : FTPManagerTest::_testLsList() Waiting for burst read
 QDEBUG : FTPManagerTest::_testLsList() Waiting for burst read
@@ -133,10 +154,18 @@ def test_failure_excerpt_prefers_test_reports_over_output_tail() -> None:
             ["   Vehicle::load at Vehicle.cc:112:5"],
         ),
         (WINDOWS_CRASH, "QFATAL : ATest::_test()", ["   Vehicle::load"]),
+        (
+            GDB_FUNCTION_TIMEOUT,
+            "         _test function time: 60000ms",
+            [
+                "   Receiver::stop at ../src/Receiver.cc:75",
+                "   ATest::_test at ../test/ATest.cc:7",
+            ],
+        ),
     ],
-    ids=["gdb", "lldb", "windows"],
+    ids=["gdb", "lldb", "windows", "function timeout"],
 )
-def test_failure_excerpt_of_a_crash_ends_with_the_stack_of_the_crashed_thread(
+def test_failure_excerpt_ends_with_the_stack_of_the_failed_thread(
     output: str, first: str, frames: list[str]
 ) -> None:
     excerpt = failure_excerpt("", output)
