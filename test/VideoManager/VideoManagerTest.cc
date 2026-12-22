@@ -1024,6 +1024,14 @@ void VideoManagerTest::_testAdvertisedRotationTurnsVideo()
     QTRY_COMPARE_WITH_TIMEOUT(QImage(shot).size(), videoSize, TestTimeout::mediumMs());
     QCOMPARE(VideoTestHelpers::redCorner(QImage(shot)), std::optional<Qt::Corner>(static_cast<Qt::Corner>(redCorner)));
 
+    // A stream that says itself how it is turned has turned frames, and isn't turned again.
+    _primary->setPictureOriented(true);
+    QCOMPARE(stream->rotation(), 0);
+    QCOMPARE(output->property("orientation").toInt(), 0);
+    QCOMPARE(stream->videoSize(), QSize(64, 48));
+    _primary->setPictureOriented(false);
+    QCOMPARE(output->property("orientation").toInt(), rotation);
+
     // Without the camera's stream the video is upright again.
     stream->setStreamInfo(nullptr);
     QCOMPARE(stream->rotation(), 0);

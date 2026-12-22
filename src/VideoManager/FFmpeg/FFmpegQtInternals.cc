@@ -1,7 +1,12 @@
 #include "FFmpegQtInternals.h"
 
+#include <array>
+#include <cmath>
+#include <cstring>
 #include <memory>
+#include <optional>
 
+#include <QtCore/QtMath>
 #include <QtCore/qtversionchecks.h>
 #include <QtFFmpegMediaPluginImpl/private/qffmpeghwaccel_p.h>
 #include <QtFFmpegMediaPluginImpl/private/qffmpegvideobuffer_p.h>
@@ -24,6 +29,24 @@ extern "C" {
 static_assert(QT_VERSION == QT_VERSION_CHECK(6, 12, 1),
               "The FFmpeg receiver's use of Qt's FFmpeg plugin implementation was validated with Qt 6.12.1 only; "
               "check it against this Qt version as src/VideoManager/FFmpeg/FFmpegQtInternals.cc describes");
+
+namespace {
+
+/// Has @p videoFrame turned and mirrored as @p matrix, an FFmpeg display matrix, says. Not with Qt's
+/// qVideoTransformationFromMatrix(), whose angle is for a frame mirrored before it is turned: Qt shows a QVideoFrame
+/// turned clockwise and then mirrored, which differs for a quarter turn.
+void applyDisplayMatrix(QVideoFrame& videoFrame, const std::array<int32_t, 9>& matrix)
+{
+    // The matrix takes (x, y), y pointing down, to (x * [0] + y * [3], x * [1] + y * [4]).
+    const double xToX = matrix[0];
+    const double xToY = matrix[1];
+    const bool mirrored = ((xToX * matrix[4]) - (xToY * matrix[3])) < 0;
+    const double degrees = qRadiansToDegrees(std::atan2(xToY, mirrored ? -xToX : xToX));
+    videoFrame.setRotation(static_cast<QtVideo::Rotation>(((qRound(degrees / 90) + 4) % 4) * 90));
+    videoFrame.setMirrored(mirrored);
+}
+
+}  // namespace
 
 namespace FFmpegQtInternals {
 
@@ -67,6 +90,11 @@ QVideoFrame videoFrame(FFmpegPointers::Frame frame, bool squarePixels)
     const bool known = (sampleAspectRatio.num > 0) && (sampleAspectRatio.den > 0);
     const AVRational pixelAspectRatio = (squarePixels && known) ? sampleAspectRatio : AVRational{1, 1};
 
+    std::optional<std::array<int32_t, 9>> displayMatrix;
+    if (const AVFrameSideData* const sideData = av_frame_get_side_data(frame.get(), AV_FRAME_DATA_DISPLAYMATRIX); sideData && (sideData->size >= sizeof(int32_t) * 9)) {
+        (void) std::memcpy(displayMatrix.emplace().data(), sideData->data, sizeof(int32_t) * 9);
+    }
+
     // As QFFmpeg::VideoRenderer::renderInternal() makes the frames of Qt's player.
     auto buffer = std::make_unique<QFFmpegVideoBuffer>(QFFmpeg::AVFrameUPtr(frame.release()), pixelAspectRatio);
     QVideoFrameFormat format(buffer->size(), buffer->pixelFormat());
@@ -74,7 +102,11 @@ QVideoFrame videoFrame(FFmpegPointers::Frame frame, bool squarePixels)
     format.setColorTransfer(buffer->colorTransfer());
     format.setColorRange(buffer->colorRange());
     format.setMaxLuminance(buffer->maxNits());
-    return QVideoFramePrivate::createFrame(std::move(buffer), format);
+    QVideoFrame videoFrame = QVideoFramePrivate::createFrame(std::move(buffer), format);
+    if (displayMatrix) {
+        applyDisplayMatrix(videoFrame, *displayMatrix);
+    }
+    return videoFrame;
 }
 
 QByteArray caBundleFile()

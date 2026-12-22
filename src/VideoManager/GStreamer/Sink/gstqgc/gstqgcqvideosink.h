@@ -53,6 +53,9 @@ bool sinkActive(GstElement* sink);
 /// before caps. A frame's viewport is smaller where a transformation meta leaves out the padding of a squeezed texture.
 QSize sinkPictureSize(GstElement* sink);
 
+/// Whether the stream's image-orientation tag has @p sink turn or mirror its frames.
+bool sinkStreamOriented(GstElement* sink);
+
 /// @p sink's frame accounting now; all zero for another element.
 SinkStats sinkStats(GstElement* sink);
 

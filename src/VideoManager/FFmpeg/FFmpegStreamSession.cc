@@ -23,6 +23,7 @@ extern "C" {
 #include <libavformat/avformat.h>
 #include <libavutil/buffer.h>
 #include <libavutil/dict.h>
+#include <libavutil/display.h>
 #include <libavutil/error.h>
 #include <libavutil/hwcontext.h>
 #include <libavutil/mathematics.h>
@@ -44,6 +45,8 @@ constexpr int kFFmpegSendAttempts = 50;
 constexpr std::chrono::milliseconds kFFmpegFrameWaitLimit{20};
 /// A longer time between two packets, as after a pause, counts as this in the smoothed one.
 constexpr std::chrono::milliseconds kFFmpegPacketIntervalLimit{100};
+/// More packets than a decoder holds at a time: one it gave no frame for by then gets none.
+constexpr std::size_t kFFmpegSentOrientationLimit = 64;
 
 /// The hardware the decoder is tried on, in this order, before software.
 #if defined(Q_OS_ANDROID)
@@ -391,10 +394,33 @@ void FFmpegStreamSession::_onVideoPacket(const AVStream& stream, AVPacket& packe
         _decodeThread = std::thread([this] { _runDecoder(); });
     }
     _recorder.write(_id, _stream, packet);
+    _tellOrientation(*stream.codecpar, packet);
     if (_decodingWanted.load()) {
         _decodeQueue.push(packet, std::chrono::steady_clock::now());
     } else {
         _decodeQueue.drop();
+    }
+}
+
+void FFmpegStreamSession::_tellOrientation(const AVCodecParameters& parameters, AVPacket& packet)
+{
+    const bool h265 = (parameters.codec_id == AV_CODEC_ID_HEVC);
+    if (!h265 && (parameters.codec_id != AV_CODEC_ID_H264)) {
+        return;
+    }
+    // A configuration record starts with its version, 1, and the parameter sets of a byte-stream with a start code.
+    const QByteArrayView configuration(parameters.extradata, parameters.extradata_size);
+    const std::optional<H26xLayout> layout = (!configuration.isEmpty() && (configuration.front() == 1)) ? H26xLayout::of(configuration, h265) : H26xLayout{.h265 = h265};
+    const std::optional<DisplayOrientation> orientation = layout ? _orientation.follow(QByteArrayView(packet.data, packet.size), *layout) : std::nullopt;
+    if (!orientation) {
+        return;
+    }
+    constexpr std::size_t kMatrixSize = 9 * sizeof(int32_t);
+    if (auto* const matrix = reinterpret_cast<int32_t*>(av_packet_new_side_data(&packet, AV_PKT_DATA_DISPLAYMATRIX, kMatrixSize))) {
+        // The matrix turns first and then mirrors, where a turn goes the other way than ahead of the mirroring.
+        const double clockwise = orientation->clockwiseQuarters * 90;
+        av_display_rotation_set(matrix, orientation->mirrored ? -clockwise : clockwise);
+        av_display_matrix_flip(matrix, orientation->mirrored ? 1 : 0, 0);
     }
 }
 
@@ -411,6 +437,7 @@ void FFmpegStreamSession::_runDecoder()
             _decodeQueue.noteDecoderOpened();
         } else if (entry->afterGap) {
             avcodec_flush_buffers(_decoder.get());
+            _sentOrientations.clear();
         }
         _decode(*entry->packet);
     }
@@ -435,10 +462,38 @@ void FFmpegStreamSession::_decode(const AVPacket& packet)
         }
     }
     if (_framesComeLater && (sent >= 0)) {
+        _noteSentOrientation(packet);
         _awaitFrame();
     } else {
         (void) _deliverFrames();
     }
+}
+
+void FFmpegStreamSession::_noteSentOrientation(const AVPacket& packet)
+{
+    SentOrientation sent{.timestamp = (packet.pts != AV_NOPTS_VALUE) ? packet.pts : 0};
+    std::size_t size = 0;
+    const uint8_t* const matrix = av_packet_get_side_data(&packet, AV_PKT_DATA_DISPLAYMATRIX, &size);
+    if (!matrix || (size < sizeof(sent.matrix))) {
+        return;
+    }
+    (void) std::memcpy(sent.matrix.data(), matrix, sizeof(sent.matrix));
+    _sentOrientations.push_back(sent);
+    if (_sentOrientations.size() > kFFmpegSentOrientationLimit) {
+        _sentOrientations.pop_front();
+    }
+}
+
+void FFmpegStreamSession::_restoreOrientation(AVFrame& frame)
+{
+    const auto sent = std::ranges::find(_sentOrientations, frame.pts, &SentOrientation::timestamp);
+    if (sent == _sentOrientations.end()) {
+        return;
+    }
+    if (AVFrameSideData* const sideData = av_frame_new_side_data(&frame, AV_FRAME_DATA_DISPLAYMATRIX, sizeof(sent->matrix))) {
+        (void) std::memcpy(sideData->data, sent->matrix.data(), sizeof(sent->matrix));
+    }
+    (void) _sentOrientations.erase(sent);
 }
 
 void FFmpegStreamSession::_awaitFrame()
@@ -561,6 +616,7 @@ int FFmpegStreamSession::_deliverFrames()
         _framesDecoded.fetch_add(1);
         if (frame->format == AV_PIX_FMT_MEDIACODEC) {
             ffmpegKeepDecoder(*frame, _decoder);
+            _restoreOrientation(*frame);
         }
         FFmpegQtInternals::completeHardwareFrame(*_decoder, *frame, _hardwareFramesContext);
         _hardwareFrames.store(frame->hw_frames_ctx != nullptr);

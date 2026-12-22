@@ -683,6 +683,12 @@ QSize sinkPictureSize(GstElement* sink)
     return size.isEmpty() ? QSize() : size;
 }
 
+bool sinkStreamOriented(GstElement* sink)
+{
+    const PrivState* const p = sink_state(sink);
+    return p && (p->stream_orientation.load(std::memory_order_relaxed) != GST_VIDEO_ORIENTATION_IDENTITY);
+}
+
 SinkStats sinkStats(GstElement* sink)
 {
     const PrivState* const p = sink_state(sink);

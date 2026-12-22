@@ -58,6 +58,8 @@ public:
 
     /// GstQgc::sinkPictureSize() of the element; invalid without one.
     QSize pictureSize() const;
+    /// GstQgc::sinkStreamOriented() of the element; false without one.
+    bool streamOriented() const;
 
 private:
     void _releaseElementBinding();

@@ -154,6 +154,8 @@ target_sources(
         Pipeline/GstReceiverWorker.h
         Pipeline/GstVideoReceiver.cc
         Pipeline/GstVideoReceiver.h
+        Pipeline/OrientationTagger.cc
+        Pipeline/OrientationTagger.h
         Pipeline/PipelineDotDumper.cc
         Pipeline/PipelineDotDumper.h
         Pipeline/PipelineSession.cc

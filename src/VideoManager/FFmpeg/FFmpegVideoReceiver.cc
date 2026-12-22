@@ -164,6 +164,7 @@ void FFmpegVideoReceiver::_showFrame()
     sink->setVideoFrame(frame);
     ++_framesShown;
     (void) _watchdog.noteSinkFrame(StreamWatchdog::now());
+    setPictureOriented((frame.rotation() != QtVideo::Rotation::None) || frame.mirrored());
     setVideoSize(presentedSize(frame));
     setDecoding(true);
 }

@@ -125,6 +125,7 @@ void VideoStreamController::setReceiver(VideoReceiver* receiver)
     const bool wasDecoding = decoding();
     const bool wasRecording = recording();
     const bool wasEncoding = encodesRecordings();
+    const int oldRotation = rotation();
     const QSize oldVideoSize = videoSize();
     const VideoStreamStats oldStats = stats();
 
@@ -169,6 +170,13 @@ void VideoStreamController::setReceiver(VideoReceiver* receiver)
             emit videoSizeChanged();
             emit aspectRatioChanged();
         });
+        (void) connect(_receiver, &VideoReceiver::pictureOrientedChanged, this, [this] {
+            if (_rotation != 0) {
+                emit rotationChanged();
+                emit videoSizeChanged();
+                emit aspectRatioChanged();
+            }
+        });
         (void) connect(_receiver, &VideoReceiver::statsChanged, this, &VideoStreamController::statsChanged);
         (void) connect(_receiver, &VideoReceiver::recordingStarted, this, &VideoStreamController::recordingStarted);
         (void) connect(_receiver, &VideoReceiver::recordingFinished, this, [this](const QString& file, const QString& error) {
@@ -194,6 +202,9 @@ void VideoStreamController::setReceiver(VideoReceiver* receiver)
     }
     if (encodesRecordings() != wasEncoding) {
         emit encodesRecordingsChanged();
+    }
+    if (rotation() != oldRotation) {
+        emit rotationChanged();
     }
     if (videoSize() != oldVideoSize) {
         emit videoSizeChanged();
@@ -231,9 +242,10 @@ void VideoStreamController::setStreamInfo(QGCVideoStreamInfo* streamInfo)
 void VideoStreamController::_onStreamInfoChanged()
 {
     emit streamInfoChanged();
-    if (const int rotation = shownRotation(_streamInfo); rotation != _rotation) {
-        qCDebug(VideoStreamControllerLog) << name() << "rotation" << rotation;
-        _rotation = rotation;
+    const int previous = rotation();
+    _rotation = shownRotation(_streamInfo);
+    if (rotation() != previous) {
+        qCDebug(VideoStreamControllerLog) << name() << "rotation" << rotation();
         emit rotationChanged();
         emit videoSizeChanged();
     }
@@ -552,10 +564,15 @@ bool VideoStreamController::recording() const
     return _receiver && _receiver->recording();
 }
 
+int VideoStreamController::rotation() const
+{
+    return (_receiver && _receiver->pictureOriented()) ? 0 : _rotation;
+}
+
 QSize VideoStreamController::videoSize() const
 {
     const QSize size = _receiver ? _receiver->videoSize() : QSize();
-    return ((_rotation % 180) != 0) ? size.transposed() : size;
+    return ((rotation() % 180) != 0) ? size.transposed() : size;
 }
 
 double VideoStreamController::aspectRatio() const
@@ -566,7 +583,7 @@ double VideoStreamController::aspectRatio() const
     }
     if (_streamInfo && !_streamInfo->resolution().isEmpty()) {
         const double advertised = _streamInfo->aspectRatio();
-        return ((_rotation % 180) != 0) ? (1.0 / advertised) : advertised;
+        return ((rotation() % 180) != 0) ? (1.0 / advertised) : advertised;
     }
     return 1.0;
 }

@@ -44,6 +44,7 @@ The components, in the order of their folders: `Pipeline/`, `Source/`, `Sink/`, 
 | `PipelineStatsProbe` | What the session measures for the stream statistics apart from its branches: bytes, keyframe times, RTP counters, latency and codec. |
 | `GstBusPump` | The session's bus: a sync handler for what can't wait, the other messages popped on the worker, and a detach after which nothing reaches the session. |
 | `DecodingBranch` | Display branch behind the tee: inserts `decodebin3` once the source streams and a video sink waits for it, replaces a decoder that fails or stalls, gives up one that keeps failing, and drops frames rather than hold up the tee. |
+| `OrientationTagger` | Tags the stream on its way to the decoder with the display orientation its H.264/H.265 frames tell. |
 | `RecordingBranch` | Recording branch behind the tee: a `parser ! muxer ! filesink` bin for each file (`RecordingSink`), started at a keyframe, continued in parts, synced to the disk, and ended rather than stall the display. |
 | `RecordingSink` | `GStreamer::RecordingSink::create()`, the bin that writes one recording file, with its parser and muxer: MP4 and MOV stay playable after a crash up to the last header update, and Matroska is synced to the disk as often. `containerFor()` names the container that holds a stream's codec. |
 | `TeeBranchHead` | The `tee ! queue ! valve` head both branches start with, which also turns a push that fails behind it into its branch's own `ERROR`. |
@@ -123,9 +124,9 @@ it has no element factory.
   translations and flips are applied, and the sink asks no element for the meta. glcolorconvert squeezes the
   decoder's padded buffer into a texture of the caps' size, so that viewport is smaller than the picture (1072 rows
   for 1080p): `GstQgc::sinkPictureSize()` gives the picture's own size, which the receiver reports as the video size.
-  Frames carry the rotation and mirroring of the stream's `image-orientation` tag, as a camera mounted sideways sends
-  it. The `VideoOutput` showing them adds the rotation a MAVLink camera
-  reports for the stream (`VideoStreamController::rotation`) on top, as its `orientation`.
+  Frames carry the rotation and mirroring of the stream's `image-orientation` tag, which `OrientationTagger` makes from
+  the display orientation messages of a camera mounted sideways. The `VideoOutput` showing any other
+  stream turns it as its MAVLink camera reports (`VideoStreamController::rotation`), as its `orientation`.
   The sink has no properties of its own: QGC's C++ drives it through the functions of `gstqgcqvideosink.h`. Made
   with `gpuZeroCopy` (`GstQgc::makeVideoSink()`, which the bin passes it to), it imports GPU memory without a copy.
   `GstQgc::sinkStats()` returns that sink's own frame counts as a `GstQgc::SinkStats`: per delivery path, GPU

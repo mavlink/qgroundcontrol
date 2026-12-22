@@ -756,6 +756,8 @@ void GstQgcSinkTest::_testQgcQVideoSinkAppliesAffineTransformationMeta()
     QCOMPARE(frame.surfaceFormat().viewport(), viewport);
     QCOMPARE(int(frame.rotation()), rotation);
     QCOMPARE(frame.mirrored(), mirrored);
+    // A flip for the texture isn't the stream's.
+    QCOMPARE(GstQgc::sinkStreamOriented(harness.element()), !tag.isEmpty());
     // What the viewport leaves out is the padding squeezed into the texture with the picture, which keeps its size.
     QCOMPARE(GstQgc::sinkPictureSize(harness.element()), QSize(GstQgcTest::SinkHarness::kWidth, GstQgcTest::SinkHarness::kHeight));
 }

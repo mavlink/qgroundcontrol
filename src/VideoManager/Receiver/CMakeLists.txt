@@ -7,6 +7,9 @@
 target_sources(
     ${CMAKE_PROJECT_NAME}
     PRIVATE
+        DisplayOrientation.cc
+        DisplayOrientation.h
+        H26xNal.h
         KeyframeIntervalMeter.cc
         KeyframeIntervalMeter.h
         RecordingPlan.cc

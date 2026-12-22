@@ -115,6 +115,11 @@ QSize QGCQVideoSinkController::pictureSize() const
     return _element ? GstQgc::sinkPictureSize(_element.get()) : QSize();
 }
 
+bool QGCQVideoSinkController::streamOriented() const
+{
+    return _element && GstQgc::sinkStreamOriented(_element.get());
+}
+
 void QGCQVideoSinkController::_releaseElementBinding()
 {
     if (!_element || _bindingReleased) {

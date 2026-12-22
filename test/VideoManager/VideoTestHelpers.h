@@ -31,6 +31,7 @@ public:
     using VideoReceiver::VideoReceiver;
 
     using VideoReceiver::setDecoding;
+    using VideoReceiver::setPictureOriented;
     using VideoReceiver::setRecording;
     using VideoReceiver::setState;
     using VideoReceiver::setStats;

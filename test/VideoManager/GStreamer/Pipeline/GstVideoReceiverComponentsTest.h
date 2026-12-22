@@ -18,6 +18,8 @@ private slots:
     void _testBusPump();
     void _testStatsProbe();
     void _testStatsProbeCountsRtpPackets();
+    void _testTagsDisplayOrientation_data();
+    void _testTagsDisplayOrientation();
     void _testRecordingContainerHoldsCodec_data();
     void _testRecordingContainerHoldsCodec();
     void _testRecordingNamesCodecNoContainerHolds();

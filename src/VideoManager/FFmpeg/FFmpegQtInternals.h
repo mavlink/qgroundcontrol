@@ -24,7 +24,8 @@ void completeHardwareFrame(const AVCodecContext& decoder, AVFrame& frame, FFmpeg
 
 /// @p frame, decoded, as a QVideoFrame, which takes it over. A hardware frame stays in GPU memory: Qt's texture
 /// converter shows it where it can, and maps it into memory otherwise. @p squarePixels: presented at its pixel aspect
-/// ratio, scaled to square pixels; otherwise at its size in pixels. Invalid for a null frame.
+/// ratio, scaled to square pixels; otherwise at its size in pixels. Turned and mirrored as its display matrix says.
+/// Invalid for a null frame.
 QVideoFrame videoFrame(FFmpegPointers::Frame frame, bool squarePixels);
 
 /// Android: the file of the system's CA certificates that Qt's player gives FFmpeg, which verifies a TLS server's

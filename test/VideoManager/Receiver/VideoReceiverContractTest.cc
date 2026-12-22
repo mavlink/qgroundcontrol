@@ -2,12 +2,15 @@
 
 #include <chrono>
 #include <memory>
+#include <utility>
 
 #include <QtCore/QDir>
 #include <QtCore/QFileInfo>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QTemporaryDir>
 #include <QtCore/QtEndian>
+#include <QtMultimedia/QVideoFrame>
+#include <QtMultimedia/QVideoSink>
 #include <QtMultimediaQuick/private/qquickvideooutput_p.h>
 #include <QtNetwork/QSslCertificate>
 #include <QtNetwork/QSslConfiguration>
@@ -108,7 +111,7 @@ int silentPortWindowMs(ContractBackend backend)
 /// a shown window, and a sender of the test stream.
 struct ContractStream
 {
-    ContractStream(ContractBackend backend, bool autoReconnect)
+    ContractStream(ContractBackend backend, bool autoReconnect, const QString& resource = QString::fromLatin1(GstTest::kH264Stream))
         : output(new QQuickVideoOutput(window.contentItem()))
         , receiver(createContractReceiver(backend))
         , stateSpy(receiver.get(), &VideoReceiver::stateChanged)
@@ -116,6 +119,7 @@ struct ContractStream
         , recordingStartedSpy(receiver.get(), &VideoReceiver::recordingStarted)
         , recordingFinishedSpy(receiver.get(), &VideoReceiver::recordingFinished)
         , port(VideoTestHelpers::freeUdpPort())
+        , sender(resource)
     {
         window.resize(kContractFrameSize);
         output->setSize(QSizeF(kContractFrameSize));
@@ -524,6 +528,89 @@ void VideoReceiverContractTest::_testSelfSignedCertificateAccepted()
         QVERIFY_SIGNAL_COUNT_WAIT(stream.errorSpy, 1, TestTimeout::mediumMs());
         QVERIFY(stream.errorSpy.constFirst().constFirst().toString().startsWith(QStringLiteral("Video stream failed: ")));
     }
+}
+
+void VideoReceiverContractTest::_testFollowsDisplayOrientation_data()
+{
+    QTest::addColumn<int>("backend");
+    QTest::addColumn<int>("degrees");
+    QTest::addColumn<bool>("mirrored");
+    QTest::addColumn<QtVideo::Rotation>("rotation");
+    QTest::addColumn<QByteArray>("later");
+    QTest::addColumn<bool>("hardware");
+
+    // Qt Multimedia's player doesn't follow it.
+    const std::pair<const char*, ContractBackend> backends[] = {
+        {"GStreamer", ContractBackend::GStreamer},
+#ifdef QGC_FFMPEG_VIDEO
+        {"FFmpeg", ContractBackend::FFmpeg},
+#endif
+    };
+    for (const auto& [name, backend] : backends) {
+        // The stream tells the turn counterclockwise, and Qt takes it clockwise.
+        QTest::addRow("%s, turned", name) << int(backend) << 90 << false << QtVideo::Rotation::Clockwise270 << QByteArray() << false;
+        QTest::addRow("%s, upside down", name) << int(backend) << 180 << false << QtVideo::Rotation::Clockwise180 << QByteArray() << false;
+        QTest::addRow("%s, mirrored", name) << int(backend) << 0 << true << QtVideo::Rotation::None << QByteArray() << false;
+        // The stream mirrors before the turn, and Qt after it.
+        QTest::addRow("%s, mirrored and turned", name) << int(backend) << 90 << true << QtVideo::Rotation::Clockwise90 << QByteArray() << false;
+        QTest::addRow("%s, as coded", name) << int(backend) << 0 << false << QtVideo::Rotation::None << QByteArray() << false;
+        QTest::addRow("%s, past a recovery point", name) << int(backend) << 180 << false << QtVideo::Rotation::Clockwise180 << QByteArray(GstTest::kRecoveryPointSei) << false;
+        QTest::addRow("%s, cancelled between keyframes", name)
+            << int(backend) << 180 << false << QtVideo::Rotation::Clockwise180 << QByteArray(GstTest::kCancelOrientationSei) << false;
+    }
+#ifdef QGC_FFMPEG_VIDEO
+    // Where the host has a decoder for it. MediaCodec's frames come later, and without what their packets told.
+    QTest::newRow("FFmpeg in hardware, mirrored and turned") << int(ContractBackend::FFmpeg) << 90 << true << QtVideo::Rotation::Clockwise90 << QByteArray() << true;
+    QTest::newRow("FFmpeg in hardware, cancelled between keyframes")
+        << int(ContractBackend::FFmpeg) << 180 << false << QtVideo::Rotation::Clockwise180 << QByteArray(GstTest::kCancelOrientationSei) << true;
+#endif
+}
+
+void VideoReceiverContractTest::_testFollowsDisplayOrientation()
+{
+    QFETCH(int, backend);
+    QFETCH(int, degrees);
+    QFETCH(bool, mirrored);
+    QFETCH(QtVideo::Rotation, rotation);
+    QFETCH(QByteArray, later);
+    QFETCH(bool, hardware);
+    const bool cancelled = (later == GstTest::kCancelOrientationSei);
+
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString file = dir.filePath(QStringLiteral("oriented.h264"));
+    QVERIFY(GstTest::writeOriented(QString::fromLatin1(GstTest::kH264Stream), file, degrees, mirrored, later));
+
+    ContractStream stream(static_cast<ContractBackend>(backend), /*autoReconnect=*/false, file);
+    QVERIFY2(stream.sender.error().isEmpty(), qPrintable(stream.sender.error()));
+    // Otherwise decoded in software, on every test host alike.
+    stream.receiver->setDisplayConfig({.conversionElement = {}, .disablePixelAspectRatio = false, .gpuZeroCopy = hardware});
+    // Of every frame shown from the first oriented one on, as only the keyframes, one in five, carry the orientation. A
+    // receiver that opens its port amid the sender's first keyframe can miss that one's.
+    int frames = 0;
+    int asTold = 0;
+    int asCoded = 0;
+    (void) connect(stream.output->videoSink(), &QVideoSink::videoFrameChanged, this, [&](const QVideoFrame& frame) {
+        const bool oriented = frame.isValid() && (frame.rotation() == rotation) && (frame.mirrored() == mirrored);
+        if (oriented || (frames > 0)) {
+            ++frames;
+            asTold += oriented ? 1 : 0;
+            asCoded += ((frame.rotation() == QtVideo::Rotation::None) && !frame.mirrored()) ? 1 : 0;
+        }
+    });
+    stream.receiver->setActive(true);
+    QVERIFY(stream.waitForState(VideoReceiver::State::Connecting));
+    QVERIFY(stream.sender.start(stream.port));
+    QVERIFY_TRUE_WAIT(frames >= 12, TestTimeout::mediumMs());
+    if (cancelled) {
+        // Turned for the first two frames of each five, so for half of twelve at most.
+        QCOMPARE(asTold + asCoded, frames);
+        QVERIFY2(asCoded >= asTold, qPrintable(QStringLiteral("%1 of %2 frames as coded").arg(asCoded).arg(frames)));
+        return;
+    }
+    QCOMPARE(asTold, frames);
+    QCOMPARE(stream.receiver->pictureOriented(), (degrees != 0) || mirrored);
+    QVERIFY_TRUE_WAIT(stream.receiver->videoSize() == ((degrees == 90) ? kContractFrameSize.transposed() : kContractFrameSize), TestTimeout::mediumMs());
 }
 
 void VideoReceiverContractTest::_testStreamLossRestartPolicy_data()

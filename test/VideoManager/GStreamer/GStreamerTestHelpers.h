@@ -172,6 +172,16 @@ struct AccessUnit
 /// split by h264parse or h265parse. Empty, with @p error set, when that fails.
 QList<AccessUnit> loadAccessUnits(const QString& resource, QString* error = nullptr);
 
+/// H.264 SEI messages, in hex: one that ends what a display orientation message told, and one that lets a decoder
+/// start at the picture that follows, which starts no sequence.
+inline constexpr char kCancelOrientationSei[] = "000001062f01a080";
+inline constexpr char kRecoveryPointSei[] = "000001060601c480";
+
+/// Writes the H.264 stream @p resource to @p file with a display orientation SEI message in front of each keyframe's
+/// picture, which holds until the next: turned counterclockwise by @p degrees, or @p mirrored left to right. The
+/// second picture after each keyframe gets the message @p later, if any. False on failure.
+bool writeOriented(const QString& resource, const QString& file, int degrees, bool mirrored, const QByteArray& later = {});
+
 /// Sends an encoded test stream as live RTP to 127.0.0.1, looping it at its frame rate, as a camera does: no encoder
 /// involved. The units go through appsrc ! payloader (config-interval=-1) ! udpsink, paced by udpsink's clock.
 class FixtureRtpSender

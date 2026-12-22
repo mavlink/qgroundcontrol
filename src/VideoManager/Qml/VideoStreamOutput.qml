@@ -50,9 +50,8 @@ VideoOutput {
     }
 
     // The rotation the camera reports for the stream (VIDEO_STREAM_INFORMATION.rotation), or the rotation and the
-    // mirroring set for the USB camera. VideoOutput applies them on top of each frame's own rotation and mirroring,
-    // which qgcqvideosink takes from the stream's orientation tag: a stream that carries a tag and also reports a
-    // rotation is turned by both.
+    // mirroring set for the USB camera. VideoOutput applies them on top of each frame's own rotation and mirroring: for
+    // a stream that says itself how it is turned, the rotation is 0.
     orientation: root.stream.rotation
     mirrored: root.stream.mirrored
     endOfStreamPolicy: VideoOutput.KeepLastFrame

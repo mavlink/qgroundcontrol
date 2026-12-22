@@ -18,6 +18,7 @@
 #include "GstBusPump.h"
 #include "GstRtpPacketProbe.h"
 #include "GstVideoReceiver.h"
+#include "OrientationTagger.h"
 #include "PipelineDotDumper.h"
 #include "PipelineStatsProbe.h"
 #include "RecordingBranch.h"
@@ -354,6 +355,95 @@ void GstVideoReceiverComponentsTest::_testStatsProbeCountsRtpPackets()
     QCOMPARE(push(makeRtcpSenderReport(550)), GST_FLOW_NOT_LINKED);
     QCOMPARE(push(makeRtpPacket(108, 54000, 600)), GST_FLOW_NOT_LINKED);
     QCOMPARE(sample(), Counted(7, 2));
+}
+
+void GstVideoReceiverComponentsTest::_testTagsDisplayOrientation_data()
+{
+    QTest::addColumn<QString>("caps");
+    QTest::addColumn<QList<QByteArray>>("units");  // hex; a leading '-' marks a delta unit
+    QTest::addColumn<QStringList>("tags");         // pushed by then
+
+    const QString h264 = QStringLiteral("video/x-h264,stream-format=byte-stream,alignment=au");
+    const QString avc = QStringLiteral("video/x-h264,stream-format=avc,alignment=au,codec_data=(buffer)01640014ffe0");
+    const QString h265 = QStringLiteral("video/x-h265,stream-format=byte-stream,alignment=au");
+    const QByteArray idr = "00000165888400";
+    const QByteArray delta = "-000001419a2400";
+    const QByteArray turned = "000001062f0308000980";
+    const QString left = QStringLiteral("rotate-270");
+    const QString upright = QStringLiteral("rotate-0");
+
+    QTest::newRow("no message") << h264 << QList<QByteArray>{idr, delta} << QStringList{};
+    QTest::newRow("repeated at each keyframe") << h264 << QList<QByteArray>{turned + idr, delta, turned + idr} << QStringList{left, left};
+    QTest::newRow("until a sequence without one") << h264 << QList<QByteArray>{turned + idr, delta, idr} << QStringList{left, upright};
+    // An I-frame that isn't an IDR doesn't start a sequence, but a decoder can start there.
+    QTest::newRow("through a recovery point") << h264 << QList<QByteArray>{turned + idr, "000001619a2400"} << QStringList{left, left};
+    QTest::newRow("changed within a sequence")
+        << h264
+        << QList<QByteArray>{idr,
+                             "-000001062f0310000980"
+                             "000001419a2400"}
+        << QStringList{QStringLiteral("rotate-180")};
+    QTest::newRow("cancelled") << h264
+                               << QList<QByteArray>{turned + idr,
+                                                    "-000001062f01c080"
+                                                    "000001419a2400"}
+                               << QStringList{left, upright};
+    QTest::newRow("top to bottom") << h264 << QList<QByteArray>{"000001062f0320000980" + idr} << QStringList{QStringLiteral("flip-rotate-180")};
+    // Whose payload, 00 00 01 aa, takes a byte more in the stream.
+    QTest::newRow("behind another message") << h264 << QList<QByteArray>{"00000106050400000301aa2f0308000980" + idr} << QStringList{left};
+    QTest::newRow("cut short") << h264 << QList<QByteArray>{"000001062f0308" + idr} << QStringList{};
+    QTest::newRow("length-prefixed") << avc << QList<QByteArray>{"00000007062f0308000980" "0000000465888400", "-00000004419a2400"} << QStringList{left};
+    // A CRA picture goes on with the sequence, and an IDR one starts another.
+    QTest::newRow("h265") << h265 << QList<QByteArray>{"0000014e012f0308001880" "0000012601af", "-0000010201d0", "0000012a01af", "0000012601af"}
+                          << QStringList{left, left, upright};
+}
+
+void GstVideoReceiverComponentsTest::_testTagsDisplayOrientation()
+{
+    QFETCH(QString, caps);
+    QFETCH(QList<QByteArray>, units);
+    QFETCH(QStringList, tags);
+
+    GSTTEST_REQUIRE_GSTREAMER();
+
+    GstTest::TestPipeline pipeline;
+    QVERIFY2(pipeline.launch(QStringLiteral("appsrc name=src format=time ! fakesink name=sink sync=false")), qPrintable(pipeline.error()));
+    const GStreamer::GstElementPtr source = pipeline.element("src");
+    const GStreamer::GstCapsPtr streamCaps = GStreamer::adoptCaps(gst_caps_from_string(qPrintable(caps)));
+    gst_app_src_set_caps(GST_APP_SRC(source.get()), streamCaps.get());
+    const GStreamer::GstPadPtr sourcePad = GStreamer::adoptPad(gst_element_get_static_pad(source.get(), "src"));
+    GStreamer::tagDisplayOrientation(sourcePad.get());
+
+    // Read once the stream has ended.
+    QStringList pushed;
+    const auto noteTag = [](GstPad*, GstPadProbeInfo* info, gpointer data) {
+        GstEvent* const event = GST_PAD_PROBE_INFO_EVENT(info);
+        if (GST_EVENT_TYPE(event) == GST_EVENT_TAG) {
+            GstTagList* list = nullptr;
+            gst_event_parse_tag(event, &list);
+            const gchar* orientation = nullptr;
+            (void) gst_tag_list_peek_string_index(list, GST_TAG_IMAGE_ORIENTATION, 0, &orientation);
+            static_cast<QStringList*>(data)->append(QString::fromUtf8(orientation));
+        }
+        return GST_PAD_PROBE_OK;
+    };
+    const GStreamer::GstPadPtr sinkPad = GStreamer::adoptPad(gst_element_get_static_pad(pipeline.element("sink").get(), "sink"));
+    GStreamer::PadProbe tagProbe;
+    QVERIFY(tagProbe.add(sinkPad.get(), GST_PAD_PROBE_TYPE_EVENT_DOWNSTREAM, noteTag, &pushed));
+
+    QVERIFY(pipeline.play());
+    for (const QByteArray& unit : units) {
+        const QByteArray bytes = QByteArray::fromHex(unit);
+        GstBuffer* const buffer = gst_buffer_new_memdup(bytes.constData(), static_cast<gsize>(bytes.size()));
+        if (unit.startsWith('-')) {
+            GST_BUFFER_FLAG_SET(buffer, GST_BUFFER_FLAG_DELTA_UNIT);
+        }
+        QCOMPARE(gst_app_src_push_buffer(GST_APP_SRC(source.get()), buffer), GST_FLOW_OK);
+    }
+    QCOMPARE(gst_app_src_end_of_stream(GST_APP_SRC(source.get())), GST_FLOW_OK);
+    const QString failure = pipeline.runToEos();
+    QVERIFY2(failure.isEmpty(), qPrintable(failure));
+    QCOMPARE(pushed, tags);
 }
 
 void GstVideoReceiverComponentsTest::_testRecordingContainerHoldsCodec_data()

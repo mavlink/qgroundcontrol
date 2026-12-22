@@ -22,6 +22,8 @@ private slots:
     void _testUntrustedCertificateStops();
     void _testSelfSignedCertificateAccepted_data();
     void _testSelfSignedCertificateAccepted();
+    void _testFollowsDisplayOrientation_data();
+    void _testFollowsDisplayOrientation();
     void _testStreamLossRestartPolicy_data();
     void _testStreamLossRestartPolicy();
     void _testRestartReopensPort_data();

@@ -231,6 +231,14 @@ void VideoReceiver::setVideoSize(QSize size)
     }
 }
 
+void VideoReceiver::setPictureOriented(bool oriented)
+{
+    if (oriented != _pictureOriented) {
+        _pictureOriented = oriented;
+        emit pictureOrientedChanged(_pictureOriented);
+    }
+}
+
 void VideoReceiver::setStats(const VideoStreamStats& stats)
 {
     if (stats != _stats) {

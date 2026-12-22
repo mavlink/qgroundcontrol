@@ -1,7 +1,9 @@
 #pragma once
 
+#include <array>
 #include <atomic>
 #include <chrono>
+#include <deque>
 #include <memory>
 #include <optional>
 #include <thread>
@@ -13,12 +15,14 @@
 #include <QtNetwork/QHostAddress>
 #include <QtNetwork/QSslCertificate>
 
+#include "DisplayOrientation.h"
 #include "FFmpegDecodeQueue.h"
 #include "FFmpegPointers.h"
 #include "FFmpegStreamRecorder.h"
 #include "KeyframeIntervalMeter.h"
 #include "VideoStreamUri.h"
 
+struct AVCodecParameters;
 struct AVStream;
 class StreamWatchdog;
 
@@ -126,6 +130,13 @@ public:
     Counters counters() const;
 
 private:
+    /// The display matrix of a packet.
+    struct SentOrientation
+    {
+        int64_t timestamp = 0;
+        std::array<int32_t, 9> matrix{};
+    };
+
     static int _interrupt(void* opaque);
 
     void _run();
@@ -142,6 +153,13 @@ private:
     std::optional<QString> _openDecoder(const AVPacket& keyframe);
     /// Hands over the frames the decoder has ready; how many.
     int _deliverFrames();
+    /// Gives @p packet the display orientation its stream (H.264, H.265) has by then, which the decoder hands on to the
+    /// packet's frame. FFmpeg gives it by itself only to the frame that carries it, and doesn't tell when it is cancelled.
+    void _tellOrientation(const AVCodecParameters& parameters, AVPacket& packet);
+    /// MediaCodec's frames carry nothing of their packets' but the timestamp, which FFmpeg makes 0 where there is none:
+    /// notes the orientation of @p packet, which it took, and gives @p frame that of its packet.
+    void _noteSentOrientation(const AVPacket& packet);
+    void _restoreOrientation(AVFrame& frame);
     /// For a decoder that gives a packet's frame some milliseconds after it took the packet (MediaCodec): hands over
     /// what is ready, or waits for that frame rather than hand it over with the next packet, but never longer than
     /// half the time between packets, so that decoding keeps up with the stream.
@@ -161,6 +179,8 @@ private:
     std::atomic<bool> _hardwareFrames{false};
     /// Noted on the session's thread.
     KeyframeIntervalMeter _keyframes;
+    /// Of the packets received: also of those the decoder doesn't get.
+    DisplayOrientationTracker _orientation;
 
     /// The video stream, as the recorder and the decoder take it, as the demuxer may change its own while it reads.
     /// Set by the session's thread with the first packet, before it starts the decoder's.
@@ -176,6 +196,8 @@ private:
     FFmpegPointers::Buffer _hardwareFramesContext;
     /// _decoder gives its frames when they are ready, not as it takes their packets.
     bool _framesComeLater = false;
+    /// Of the packets such a decoder took and gave no frame for yet.
+    std::deque<SentOrientation> _sentOrientations;
     std::chrono::steady_clock::time_point _lastSendTime;
     /// The time between the packets the decoder took, smoothed; zero before the second.
     std::chrono::microseconds _packetInterval{0};

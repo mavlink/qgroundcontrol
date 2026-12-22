@@ -178,9 +178,10 @@ public:
     bool recording() const;
 
     /// The clockwise rotation, in degrees, the camera reports for the stream (VIDEO_STREAM_INFORMATION.rotation), which
-    /// the outputs showing it add to the frames' own: 0, 90, 180 or 270, and 0 for any other angle or without a
-    /// camera's stream. The local camera's is the one setTransform() gave.
-    int rotation() const { return _rotation; }
+    /// the outputs showing it turn its frames by: 0, 90, 180 or 270. 0 for any other angle, without a camera's stream,
+    /// and for a stream that says itself how it is turned (VideoReceiver::pictureOriented()): the camera means the same
+    /// rotation, and the frames have it already. The local camera's is the one setTransform() gave.
+    int rotation() const;
 
     /// Whether the outputs mirror the picture after turning it: the local camera's, as setTransform() said.
     bool mirrored() const { return _mirrored; }
@@ -271,6 +272,7 @@ private:
     bool _applyPending = false;
     bool _decoded = false;
     bool _reconnecting = false;
+    /// rotation() of a stream that doesn't say itself how it is turned.
     int _rotation = 0;
     bool _mirrored = false;
     double _forcedAspectRatio = 0;

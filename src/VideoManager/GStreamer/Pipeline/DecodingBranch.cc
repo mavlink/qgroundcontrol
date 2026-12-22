@@ -13,6 +13,7 @@
 #include "GStreamerLibavWorkaround.h"
 #include "GstVideoReceiver.h"
 #include "HwBuffers/HwBuffers.h"
+#include "OrientationTagger.h"
 #include "PipelineDotDumper.h"
 #include "PipelineStatsProbe.h"
 #include "StreamSupervisor.h"
@@ -146,6 +147,8 @@ bool DecodingBranch::build()
     // "overrun" announces a leak; the gate's probe sees whether one followed.
     _head.onOverrun(G_CALLBACK(_onQueueOverrun), this);
     const GStreamer::GstPadPtr queueSrc = GStreamer::adoptPad(gst_element_get_static_pad(queue, "src"));
+    // Ahead of the gate and the valve: a message that arrives while they are closed holds for the frames after it.
+    GStreamer::tagDisplayOrientation(queueSrc.get());
     (void) _keyframeGate.add(queueSrc.get(), GST_PAD_PROBE_TYPE_BUFFER, _gateProbe, this);
     return true;
 }
