@@ -634,6 +634,8 @@ void GstVideoReceiverPipelineTest::_testFailingHardwareDecoderGivesWayToTheNext(
     // The failure as GStreamer logs it and as the session reports it: for the first decoder and for its replacement.
     ignoreLogMessage("Video.GStreamer.GStreamerAPI", QtWarningMsg, QRegularExpression(QStringLiteral("Simulated hardware decoder failure")));
     ignoreLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^Decoder error from .*Simulated hardware decoder failure")));
+    // GStreamer's own warning, seen on a macOS CI host when decodebin3 swapped the decoder at the first frame.
+    ignoreLogMessage("Video.GStreamer.GStreamerLogging", QtWarningMsg, QRegularExpression(QStringLiteral("Sticky event misordering, got 'segment' before 'caps'")));
     expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg,
                      QRegularExpression(QStringLiteral("^The hardware decoder \"%1\" brought no frame").arg(QLatin1StringView(kStubDecoderName))));
 
