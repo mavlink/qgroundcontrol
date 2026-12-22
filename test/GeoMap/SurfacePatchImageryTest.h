@@ -13,4 +13,5 @@ private slots:
     void _fallbackCoversLodChanges();
     void _imagesRecoverAfterGestureChurn();
     void _imagesRecoverAfterTransientOutage();
+    void _tilesTheServerDoesNotHaveAreNotAskedForAgain();
 };

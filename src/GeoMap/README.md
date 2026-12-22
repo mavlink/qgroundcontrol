@@ -72,8 +72,8 @@ displacement and LOD offline).
 Patch imagery is the same provider tiles QGC uses everywhere else (Google Satellite,
 OpenStreetMap, ...). `TileImageSource` fetches them as raw `QImage`s to upload as Quick 3D
 textures. It goes through the shared pieces in `src/MapTiles` with a cache-first policy:
-the tile cache database (`QGCMapEngine`) and the provider/URL registry (`UrlFactory`), which also
-builds the download request.
+the tile cache database (`QGCMapEngine`), the provider/URL registry (`UrlFactory`), which also
+builds the download request, and `TileServerPauses`, which holds requests to a server that asked for a pause.
 
 While a patch's own image is loading, `SurfacePatchModel` composites a stand-in from
 whatever is available — the patch's four child tiles when present (sharper), else a

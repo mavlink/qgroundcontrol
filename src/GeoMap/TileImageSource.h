@@ -32,8 +32,9 @@ class QNetworkReply;
 /// the tile, the tile's image is its part of the nearest coarser tile that has.
 ///
 /// Results are always delivered asynchronously. No signal is emitted for a
-/// cancelled request. No internal retries: a failed request stays failed, and
-/// consumers re-request on their own cadence (patch eviction and re-add).
+/// cancelled request. While the provider's server wants no requests, fetches wait
+/// (TileServerPauses). Otherwise no internal retries: a failed request stays failed,
+/// and consumers re-request on their own cadence.
 class TileImageSource : public QObject
 {
     Q_OBJECT
@@ -73,7 +74,8 @@ public:
 
 signals:
     void tileImageReady(int requestId, const QImage& image);
-    void tileImageFailed(int requestId);
+    /// \a forGood: asking again would fail again, as for a tile without imagery or a missing access token
+    void tileImageFailed(int requestId, bool forGood);
 
 private:
     /// A request waiting for the image of a tile: the tile it asked for, or a coarser one that tile is within
@@ -100,10 +102,11 @@ private:
     /// Ends the lookup of key
     QList<Waiter> _takeWaiters(const TileMath::TileKey& key);
     void _fetchFromNetwork(const TileMath::TileKey& key);
-    void _failAsync(int requestId);
+    void _startNetworkFetch(const TileMath::TileKey& key);
+    void _failAsync(int requestId, bool forGood);
     void _deliver(const TileMath::TileKey& key, const QByteArray& data);
     void _finishSucceeded(const QList<Waiter>& waiters, const TileMath::TileKey& key, const QImage& image);
-    void _finishFailed(int requestId);
+    void _finishFailed(int requestId, bool forGood);
     void _warnFailure(const TileMath::TileKey& key, const QString& reason);
 
     static constexpr int kFailureWarnIntervalMs = 10000;  ///< throttle for fetch-failure warnings

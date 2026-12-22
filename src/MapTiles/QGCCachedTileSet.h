@@ -8,8 +8,8 @@
 #include <QtNetwork/QNetworkReply>
 
 #include "QGCMutex.h"
+#include "QGCTile.h"
 
-struct QGCTile;
 class QGCMapEngineManager;
 class TerrainDataMonitor;
 class QNetworkAccessManager;
@@ -17,7 +17,6 @@ class QNetworkAccessManager;
 class QGCCachedTileSet : public QObject
 {
     Q_OBJECT
-    Q_MOC_INCLUDE("QGCTile.h")
 
     // clang-format off
     Q_PROPERTY(QString   mapTypeStr     READ mapTypeStr     CONSTANT)
@@ -231,6 +230,11 @@ private:
     /// if the check fails.
     bool _awaitDataVersionCheck();
     void _prepareDownload();
+    void _requestNextTile();
+    /// True if the next request has to wait for its turn, as the server asked for a pause. The download then goes on.
+    bool _waitForServer();
+    /// Puts a tile that was not downloaded back in the queue, unless it has failed for good or too often
+    bool _requestAgain(const QString& hash, bool serverAskedToWait, bool failsForGood);
     /// For a reply that ends with no hash to take it off the list by: the download is done only
     /// once no reply is listed
     void _forgetReply(const QNetworkReply* reply);
@@ -263,16 +267,20 @@ private:
     bool _batchRequested = false;
     bool _selected = false;
     bool _cancelPending = false;
+    bool _waitingForServer = false;
     QDateTime _creationDate;
 
     QHash<QString, QNetworkReply*> _replies QGC_GUARDED_BY(_repliesMutex);
     QGCMutex _repliesMutex;
     QQueue<QGCTile*> _tilesToDownload;
+    QHash<QString, QGCTile> _requestedTiles;  ///< by hash, those that _replies are of
+    QHash<QString, int> _failedAttempts;      ///< by hash, for the tiles that are asked for again
     QGCMapEngineManager* _manager = nullptr;
     TerrainDataMonitor* _dataMonitor = nullptr;
     QNetworkAccessManager* _networkManager = nullptr;
 
     static constexpr int kTileBatchSize = 256;
+    static constexpr int kMaxAttempts = 3;  ///< requests for a tile that keep failing, as with a server error
     /// QNetworkAccessManager queues the requests it receives, and for HTTP on desktop platforms executes 6 in
     /// parallel for one host/port combination
     static constexpr int kConcurrentDownloads = 6;

@@ -29,4 +29,8 @@ private slots:
     void _testUnusableTileIsCountedAsAnError();
     void _testCancelBeforeTheTileListArrivesEndsTheDownload();
     void _testStopDownloadAbortsOutstandingReplies();
+    void _testFailedTileIsAskedForAgain_data();
+    void _testFailedTileIsAskedForAgain();
+    void _testDownloadWaitsWhileTheServerWantsNoRequests_data();
+    void _testDownloadWaitsWhileTheServerWantsNoRequests();
 };

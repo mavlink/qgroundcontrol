@@ -12,7 +12,9 @@ private slots:
     void _multipleRequestsIndependent();
     void _unknownProviderFails();
     void _networkFallbackDeliversAndCaches();
+    void _networkErrorFails_data();
     void _networkErrorFails();
+    void _fetchesWaitWhileTheServerWantsNoRequests();
     void _networkEmptyBodyFails();
     void _networkGarbageBodyFailsAndNotCached();
     void _tileWithoutImageryShowsCoarserTile_data();

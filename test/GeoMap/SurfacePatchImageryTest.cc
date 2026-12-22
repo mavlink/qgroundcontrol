@@ -1,10 +1,9 @@
 #include "SurfacePatchImageryTest.h"
 
 #include <QtCore/QRegularExpression>
-#include <QtNetwork/QNetworkAccessManager>
-#include <QtNetwork/QNetworkReply>
 #include <QtTest/QSignalSpy>
 
+#include "Fixtures/CannedNetwork.h"
 #include "GeoMapCamera.h"
 #include "GeoScene.h"
 #include "QGCMapUrlEngine.h"
@@ -58,49 +57,6 @@ int rowsReportingImage(const SurfacePatchModel& model)
     }
     return count;
 }
-
-/// Reply that fails asynchronously without touching the network
-class FailingReply : public QNetworkReply
-{
-public:
-    explicit FailingReply(const QNetworkRequest& request, QObject* parent)
-        : QNetworkReply(parent)
-    {
-        setRequest(request);
-        setOperation(QNetworkAccessManager::GetOperation);
-        open(ReadOnly);
-        QMetaObject::invokeMethod(
-            this,
-            [this] {
-                setError(ContentNotFoundError, QStringLiteral("canned failure"));
-                emit errorOccurred(ContentNotFoundError);
-                setFinished(true);
-                emit finished();
-            },
-            Qt::QueuedConnection);
-    }
-
-    void abort() final {}
-
-protected:
-    qint64 readData(char*, qint64) final { return -1; }
-};
-
-/// Every network fetch fails: models a provider/connectivity outage
-class FailingNam : public QNetworkAccessManager
-{
-public:
-    using QNetworkAccessManager::QNetworkAccessManager;
-
-    int requestCount = 0;
-
-protected:
-    QNetworkReply* createRequest(Operation, const QNetworkRequest& request, QIODevice*) final
-    {
-        requestCount++;
-        return new FailingReply(request, this);
-    }
-};
 
 }  // namespace
 
@@ -263,7 +219,8 @@ void SurfacePatchImageryTest::_imagesRecoverAfterTransientOutage()
 
     GeoMapCamera camera;
     GeoScene scene;
-    FailingNam nam;  // must outlive the model: its TileImageSource borrows the manager
+    CannedNetworkAccessManager nam;  // must outlive the model: its TileImageSource borrows the manager
+    nam.answers = QList<CannedAnswer>(10000, CannedAnswer{.error = QNetworkReply::HostNotFoundError});
     SurfacePatchModel model;
     model.setTileImageNetworkManager(&nam);
     attach(model, scene, camera);
@@ -291,6 +248,30 @@ void SurfacePatchImageryTest::_imagesRecoverAfterTransientOutage()
     UnitTestTileGenerator::setForcedMissCount(0);
     QTRY_COMPARE_WITH_TIMEOUT(rowsReportingImage(model), model.rowCount(), TestTimeout::longMs());
     QTRY_COMPARE_WITH_TIMEOUT(rowsWithImage(model), model.rowCount(), TestTimeout::longMs());
+}
+
+void SurfacePatchImageryTest::_tilesTheServerDoesNotHaveAreNotAskedForAgain()
+{
+    const QString type = mapType();
+    QVERIFY2(!type.isEmpty(), "no non-elevation map provider registered");
+
+    GeoMapCamera camera;
+    GeoScene scene;
+    CannedNetworkAccessManager nam;  // HTTP 404 for every tile
+    SurfacePatchModel model;
+    model.setTileImageNetworkManager(&nam);
+    UnitTestTileGenerator::setForcedMissCount(10000);
+    const auto guard = qScopeGuard([] { UnitTestTileGenerator::setForcedMissCount(0); });
+    expectLogMessage("GeoMap.TileImageSource", QtWarningMsg, QRegularExpression(QStringLiteral("no imagery")));
+    attach(model, scene, camera);
+    model.setMapType(type);
+    QCOMPARE_GT(model.rowCount(), 0);
+    QTRY_COMPARE_WITH_TIMEOUT(model.pendingImageCount(), 0, 10000);
+    verifyExpectedLogMessage();
+
+    // They stay in view, and nothing is left to retry
+    QCOMPARE_GT(nam.requestCount, 0);
+    QCOMPARE(model.imagesAwaitingRetry(), 0);
 }
 
 UT_REGISTER_TEST(SurfacePatchImageryTest)

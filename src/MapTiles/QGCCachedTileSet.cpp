@@ -1,5 +1,7 @@
 #include "QGCCachedTileSet.h"
 
+#include <memory>
+
 #include "AppMessages.h"
 #include "ElevationMapProvider.h"
 #include "QGCFormat.h"
@@ -10,6 +12,7 @@
 #include "QGCMapUrlEngine.h"
 #include "QGCNetworkHelper.h"
 #include "TerrainDataMonitor.h"
+#include "TileServerPauses.h"
 
 QGC_LOGGING_CATEGORY(QGCCachedTileSetLog, "MapTiles.QGCCachedTileSet")
 
@@ -118,6 +121,9 @@ void QGCCachedTileSet::resumeDownloadTask()
 void QGCCachedTileSet::cancelDownloadTask()
 {
     _cancelPending = true;
+    if (_waitingForServer) {
+        stopDownload();
+    }
 }
 
 void QGCCachedTileSet::stopDownload()
@@ -126,6 +132,8 @@ void QGCCachedTileSet::stopDownload()
 
     qDeleteAll(_tilesToDownload);
     _tilesToDownload.clear();
+    _requestedTiles.clear();
+    _failedAttempts.clear();
 
     QList<QNetworkReply*> replies;
     {
@@ -225,36 +233,76 @@ void QGCCachedTileSet::_prepareDownload()
         activeDownloads = _replies.count();
     }
     for (qsizetype i = activeDownloads; i < kConcurrentDownloads; i++) {
-        if (_tilesToDownload.isEmpty()) {
+        if (_tilesToDownload.isEmpty() || _waitForServer()) {
             break;
         }
+        _requestNextTile();
+    }
+}
 
-        QGCTile* const tile = _tilesToDownload.dequeue();
-        QNetworkRequest request = downloadRequest(*tile);
-        if (!request.url().isValid()) {
-            qCWarning(QGCCachedTileSetLog) << "Invalid URL for tile" << tile->hash << "- skipping";
-            setErrorCount(_errorCount + 1);
-            delete tile;
-            continue;
-        }
-        request.setOriginatingObject(this);
-        request.setAttribute(kHashAttribute, tile->hash);
-
-        QNetworkReply* const reply = _networkManager->get(request);
-        reply->setParent(this);
-        QGCNetworkHelper::ignoreSslErrorsIfNeeded(reply);
-        (void) connect(reply, &QNetworkReply::finished, this, &QGCCachedTileSet::_networkReplyFinished);
-        (void) connect(reply, &QNetworkReply::errorOccurred, this, &QGCCachedTileSet::_networkReplyError);
-        {
-            QGCMutexLocker lock(_repliesMutex);
-            (void) _replies.insert(tile->hash, reply);
-        }
-
-        delete tile;
-        if (!_batchRequested && !_noMoreTiles && (_tilesToDownload.count() < (qsizetype{kConcurrentDownloads} * 10))) {
-            createDownloadTask();
+bool QGCCachedTileSet::_waitForServer()
+{
+    if (!_waitingForServer) {
+        _waitingForServer = TileServerPauses::instance()->hold(_type, this, [this]() {
+            _waitingForServer = false;
+            if (_tilesToDownload.isEmpty()) {
+                return false;
+            }
+            _requestNextTile();
+            _prepareDownload();
+            return true;
+        });
+        if (_waitingForServer && _cancelPending) {
+            stopDownload();
         }
     }
+    return _waitingForServer;
+}
+
+void QGCCachedTileSet::_requestNextTile()
+{
+    const std::unique_ptr<QGCTile> tile(_tilesToDownload.dequeue());
+    QNetworkRequest request = downloadRequest(*tile);
+    if (!request.url().isValid()) {
+        qCWarning(QGCCachedTileSetLog) << "Invalid URL for tile" << tile->hash << "- skipping";
+        setErrorCount(_errorCount + 1);
+        return;
+    }
+    request.setOriginatingObject(this);
+    request.setAttribute(kHashAttribute, tile->hash);
+
+    QNetworkReply* const reply = _networkManager->get(request);
+    reply->setParent(this);
+    QGCNetworkHelper::ignoreSslErrorsIfNeeded(reply);
+    (void) connect(reply, &QNetworkReply::finished, this, &QGCCachedTileSet::_networkReplyFinished);
+    (void) connect(reply, &QNetworkReply::errorOccurred, this, &QGCCachedTileSet::_networkReplyError);
+    {
+        QGCMutexLocker lock(_repliesMutex);
+        (void) _replies.insert(tile->hash, reply);
+    }
+    (void) _requestedTiles.insert(tile->hash, *tile);
+
+    if (!_batchRequested && !_noMoreTiles && (_tilesToDownload.count() < (qsizetype{kConcurrentDownloads} * 10))) {
+        createDownloadTask();
+    }
+}
+
+bool QGCCachedTileSet::_requestAgain(const QString& hash, bool serverAskedToWait, bool failsForGood)
+{
+    const QGCTile tile = _requestedTiles.take(hash);
+    if (_cancelPending || tile.hash.isEmpty()) {
+        return false;
+    }
+    if (serverAskedToWait) {
+        _tilesToDownload.prepend(new QGCTile(tile));
+        return true;
+    }
+    if (failsForGood || (++_failedAttempts[hash] >= kMaxAttempts)) {
+        (void) _failedAttempts.remove(hash);
+        return false;
+    }
+    _tilesToDownload.append(new QGCTile(tile));
+    return true;
 }
 
 void QGCCachedTileSet::_networkReplyFinished()
@@ -294,6 +342,9 @@ void QGCCachedTileSet::_networkReplyFinished()
         }
     }
     qCDebug(QGCCachedTileSetLog) << "Tile fetched:" << hash;
+    (void) TileServerPauses::instance()->replyFinished(_type, reply);
+    (void) _requestedTiles.remove(hash);
+    (void) _failedAttempts.remove(hash);
 
     tileDownloaded(hash, reply->readAll());
     _prepareDownload();
@@ -373,10 +424,9 @@ void QGCCachedTileSet::_networkReplyError(QNetworkReply::NetworkError error)
     }
     qCDebug(QGCCachedTileSetLog) << "Error fetching tile" << reply->errorString();
 
-    setErrorCount(_errorCount + 1);
-
     const QString hash = reply->request().attribute(kHashAttribute).toString();
     if (hash.isEmpty()) {
+        setErrorCount(_errorCount + 1);
         qCWarning(QGCCachedTileSetLog) << "Empty Hash";
         _forgetReply(reply);
         _prepareDownload();
@@ -391,6 +441,13 @@ void QGCCachedTileSet::_networkReplyError(QNetworkReply::NetworkError error)
             qCWarning(QGCCachedTileSetLog) << "Reply not in list:" << hash;
         }
     }
+
+    const bool serverAskedToWait = TileServerPauses::instance()->replyFinished(_type, reply);
+    if (_requestAgain(hash, serverAskedToWait, TileServerPauses::failsForGood(reply))) {
+        _prepareDownload();
+        return;
+    }
+    setErrorCount(_errorCount + 1);
 
     if (error != QNetworkReply::OperationCanceledError) {
         qCWarning(QGCCachedTileSetLog) << "Error:" << reply->errorString();

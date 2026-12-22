@@ -40,6 +40,8 @@ qt_add_library(
     QGCTileCacheWorker.cpp
     QGCTileCacheWorker.h
     QGCTileSet.h
+    TileServerPauses.cc
+    TileServerPauses.h
 )
 
 if(IOS)
@@ -62,6 +64,7 @@ target_link_libraries(
         QGCConcurrency
         Qt6::Core
         Qt6::Network
+        QGCTiming
 )
 
 target_include_directories(

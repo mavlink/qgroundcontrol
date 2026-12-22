@@ -8,4 +8,5 @@ class TerrainTileLoaderTest : public TerrainTest
 
 private slots:
     void _testCancelTakesAWaitingDownloadOffTheQueue();
+    void _testServerThatAskedToWaitIsNotAsked();
 };
