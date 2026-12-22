@@ -4,6 +4,7 @@
 
 #include "MissionSettingsItem.h"
 #include "PlanMasterController.h"
+#include "TerrainTest.h"
 #include "Vehicle.h"
 
 void MissionSettingsTest::init()
@@ -82,6 +83,22 @@ void MissionSettingsTest::_testPlannedHomeFollowsUnderwayVehicle()
     _settingsItem->setCoordinate(QGeoCoordinate(vehicleHome.latitude(), vehicleHome.longitude()));
     emit _settingsItem->terrainAltitudeChanged(200.0);
     QCOMPARE(_settingsItem->coordinate().altitude(), 200.0);
+}
+
+void MissionSettingsTest::_testEnteredHomeAltitudeIsKept()
+{
+    const QGeoCoordinate home = UnitTestTerrainData::flat10Region.center();
+    _settingsItem->setCoordinate(home);
+    QTRY_COMPARE_WITH_TIMEOUT(_settingsItem->coordinate().altitude(), UnitTestTerrainData::Flat10Region::amslElevation, TestTimeout::mediumMs());
+
+    // The terrain below home is still known. Asking for it again would replace the altitude with the answer.
+    _settingsItem->plannedHomePositionAltitude()->setRawValue(123.0);
+    QCOMPARE(_settingsItem->coordinate().altitude(), 123.0);
+    QCOMPARE(_settingsItem->terrainAltitude(), UnitTestTerrainData::Flat10Region::amslElevation);
+
+    // Home itself moving does ask for the terrain
+    _settingsItem->setCoordinate(home.atDistanceAndAzimuth(20, 90));
+    QVERIFY(qIsNaN(_settingsItem->terrainAltitude()));
 }
 
 #include "UnitTest.h"
