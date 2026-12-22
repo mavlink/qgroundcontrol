@@ -15,6 +15,8 @@ target_sources(
         GPSReceiverMemory.h
         GPSReceiverMessages.cc
         GPSReceiverMessages.h
+        GPSReceiverRecorder.cc
+        GPSReceiverRecorder.h
         GPSReceiverSerialPorts.cc
         GPSReceiverSerialPorts.h
         GPSReceiverSession.cc

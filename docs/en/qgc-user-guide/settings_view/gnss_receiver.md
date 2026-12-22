@@ -38,6 +38,11 @@ A live connection stays open and counts as the first attempt. Its uptime and fir
 Clearing history leaves the retry countdown unchanged.
 QGC keeps the history in memory and clears it when you change receivers or restart the app.
 
+Select **Record receiver data** to save everything the receiver sends to a file in the _Logs_ folder of your [application save path](general.md), for example to report a problem.
+Recording continues when the receiver reconnects, and ends when you select **Stop recording**, close QGC or reach 256 MB.
+To include receiver detection and configuration, start recording and then reconnect.
+The `.gnss` file holds the receiver's own data without changes, so other GNSS tools can read it. It shows where the receiver was, so share it only with people who may know that. It holds no NTRIP login.
+
 ### Satellite signals
 
 In the GNSS indicator or the receiver settings, **Used / In view** shows how many satellites each receiver uses for its fix and how many it sees in each constellation.

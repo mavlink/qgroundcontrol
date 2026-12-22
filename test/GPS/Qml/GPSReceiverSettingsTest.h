@@ -55,4 +55,5 @@ private slots:
     void _warningWidth();
     void _serialSelectionTracksFacts();
     void _horizontalAccuracyLabel();
+    void _recordsReceiverData();
 };

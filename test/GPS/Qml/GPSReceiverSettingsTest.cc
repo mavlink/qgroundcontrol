@@ -4,19 +4,24 @@
 #include <optional>
 
 #include <QtCore/QCoreApplication>
+#include <QtCore/QFile>
+#include <QtCore/QFileInfo>
 #include <QtCore/QRegularExpression>
+#include <QtCore/QScopeGuard>
 #include <QtGui/QClipboard>
 #include <QtGui/QGuiApplication>
 #include <QtPositioning/QGeoCoordinate>
 #include <QtQuick/QQuickItem>
 #include <QtTest/QSignalSpy>
 
+#include "AppSettings.h"
 #include "Fact.h"
 #include "GPSFixedBaseEcef.h"
 #include "GPSManager.h"
 #include "GPSProtocolMath.h"
 #include "GPSReceiver.h"
 #include "GPSReceiverFactGroup.h"
+#include "GPSReceiverRecorder.h"
 #include "GPSSettingsBindings.h"
 #include "GPSSiteAveraging.h"
 #include "ManualScheduler.h"
@@ -2036,6 +2041,54 @@ void GPSReceiverSettingsTest::_horizontalAccuracyLabel()
     auto* satellites = panel->findChild<QObject*>(QStringLiteral("gcsPositionSatellites"));
     QVERIFY(satellites);
     QVERIFY(!satellites->property("visible").toBool());
+}
+
+void GPSReceiverSettingsTest::_recordsReceiverData()
+{
+    ManualScheduler scheduler;
+    ScriptedGPSReceiver scripted(&scheduler);
+    GPSReceiver& receiver = scripted.receiver;
+    auto configuration = receiverConfiguration(kPassiveManufacturer);
+    useTcp(configuration);
+    receiver.setConfiguration(configuration);
+    QVERIFY(receiver.connectReceiver());
+
+    GPSTest::QmlWindowFixture window;
+    GPSTest::QmlEngine engine;
+    auto panel = createReceiverStatus(engine, &receiver);
+    QVERIFY2(panel, qPrintable(engine.lastError()));
+    auto* root = qobject_cast<QQuickItem*>(panel.get());
+    QVERIFY(root);
+    root->setParentItem(window.contentItem());
+    auto* show = panel->findChild<QQuickItem*>(QStringLiteral("gpsShowConnectionDetails"));
+    auto* start = panel->findChild<QQuickItem*>(QStringLiteral("gpsStartRecording"));
+    auto* stop = panel->findChild<QQuickItem*>(QStringLiteral("gpsStopRecording"));
+    auto* recording = panel->findChild<QQuickItem*>(QStringLiteral("gpsRecording"));
+    auto* saved = panel->findChild<QQuickItem*>(QStringLiteral("gpsRecordingSaved"));
+    QVERIFY(show && start && stop && recording && saved);
+    QVERIFY(!stop->isVisible() && !recording->isVisible());
+    QVERIFY(show->setProperty("checked", true));
+    QVERIFY(start->isVisible());
+    QVERIFY(!saved->isVisible());
+
+    QVERIFY(QMetaObject::invokeMethod(start, "click"));
+    const GPSReceiverRecorder* const recorder = receiver.recorder();
+    const QString path = recorder->filePath();
+    const auto removeRecording = qScopeGuard([&path]() { (void) QFile::remove(path); });
+    QVERIFY(recorder->active());
+    QCOMPARE(QFileInfo(path).absolutePath(), QFileInfo(SettingsManager::instance()->appSettings()->logSavePath()).absoluteFilePath());
+    QVERIFY(!start->isVisible());
+
+    // A recording can be seen and stopped without the details.
+    QVERIFY(show->setProperty("checked", false));
+    QVERIFY(recording->isVisible());
+    QVERIFY(recording->property("text").toString().contains(path));
+    QVERIFY(QMetaObject::invokeMethod(stop, "click"));
+    QVERIFY(!recorder->active());
+    QVERIFY(!recording->isVisible() && !stop->isVisible());
+    QVERIFY(show->setProperty("checked", true));
+    QVERIFY(saved->isVisible());
+    QVERIFY(saved->property("text").toString().contains(path));
 }
 
 UT_REGISTER_TEST(GPSReceiverSettingsTest)

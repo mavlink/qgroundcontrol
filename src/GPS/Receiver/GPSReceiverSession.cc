@@ -136,6 +136,14 @@ void GPSReceiverSession::registerCorrections(GPSCorrectionManager* manager)
     }
 }
 
+void GPSReceiverSession::setReportsData(bool reportsData)
+{
+    _reportsData = reportsData;
+    if (_worker) {
+        _worker->setReportsData(reportsData);
+    }
+}
+
 bool GPSReceiverSession::start(const GPSReceiverWorkerFactory& factory, GPSReceiverWorker::TransportFactory transportFactory)
 {
     if (_retired || _worker) {
@@ -147,6 +155,7 @@ bool GPSReceiverSession::start(const GPSReceiverWorkerFactory& factory, GPSRecei
         return false;
     }
     GPSReceiverWorker* const worker = _worker;
+    worker->setReportsData(_reportsData);
     worker->setEndsWhenIdle(_connection.role == RTKSettings::ConfiguredBase);
     (void) connect(
         worker, &GPSReceiverWorker::finished, this,
@@ -167,6 +176,7 @@ bool GPSReceiverSession::start(const GPSReceiverWorkerFactory& factory, GPSRecei
             },
             Qt::QueuedConnection);
     };
+    relay(&GPSReceiverWorker::dataReceived, &GPSReceiverSession::dataReceived);
     relay(&GPSReceiverWorker::rtcmDataReceived, &GPSReceiverSession::_forwardCorrection);
     relay(&GPSReceiverWorker::satelliteInfoUpdated, &GPSReceiverSession::satelliteInfoUpdated);
     relay(&GPSReceiverWorker::positionUpdated, &GPSReceiverSession::positionUpdated);

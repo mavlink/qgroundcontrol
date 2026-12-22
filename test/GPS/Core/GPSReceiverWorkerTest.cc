@@ -193,7 +193,7 @@ void GPSReceiverWorkerTest::_workerLifecycle()
     worker.reset();
 }
 
-void GPSReceiverWorkerTest::_sendsCorrectionsToPassiveReceiver()
+void GPSReceiverWorkerTest::_exchangesDataWithPassiveReceiver()
 {
     QTcpServer server;
     QVERIFY(server.listen(QHostAddress::LocalHost));
@@ -215,8 +215,22 @@ void GPSReceiverWorkerTest::_sendsCorrectionsToPassiveReceiver()
     QTRY_COMPARE_WITH_TIMEOUT(receiver->bytesAvailable(), frame.size(), TestTimeout::shortMs());
     QCOMPARE(receiver->readAll(), frame);
 
-    receiver->write(nmeaBytes("GPGGA,092750.000,5321.6802,N,00630.3372,W,4,8,1.03,61.7,M,55.2,M,,"));
+    // Received bytes are reported once asked for, unchanged.
+    QSignalSpy data(&worker, &GPSReceiverWorker::dataReceived);
+    const QByteArray sentence = nmeaBytes("GPGGA,092750.000,5321.6802,N,00630.3372,W,4,8,1.03,61.7,M,55.2,M,,");
+    receiver->write(sentence);
     QTRY_VERIFY_WITH_TIMEOUT(!positions.isEmpty(), TestTimeout::mediumMs());
+    QVERIFY(data.isEmpty());
+    worker.setReportsData(true);
+    receiver->write(sentence);
+    const auto received = [&data]() {
+        QByteArray bytes;
+        for (const auto& emission : std::as_const(data)) {
+            bytes += emission.first().toByteArray();
+        }
+        return bytes;
+    };
+    QTRY_COMPARE_WITH_TIMEOUT(received(), sentence, TestTimeout::mediumMs());
     worker.stop();
     QVERIFY(worker.wait(TestTimeout::shortDuration()));
     worker.sendCorrection(frame);

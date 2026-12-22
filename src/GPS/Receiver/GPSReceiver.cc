@@ -17,6 +17,7 @@
 #include "GPSReceiverFactGroup.h"
 #include "GPSReceiverMemory.h"
 #include "GPSReceiverMessages.h"
+#include "GPSReceiverRecorder.h"
 #include "GPSReceiverSerialPorts.h"
 #include "GPSReceiverSession.h"
 #include "GPSSiteAveraging.h"
@@ -117,12 +118,18 @@ GPSReceiver::GPSReceiver(QObject* parent, RuntimeScheduler* scheduler, const Dep
     , _pollTask(_scheduler, this)
     , _serial(new GPSReceiverSerialPorts(dependencies.serialPorts, this))
     , _siteAveraging(new GPSSiteAveraging(this))
+    , _recorder(new GPSReceiverRecorder(this))
 {
     qCDebug(GPSReceiverLog) << this;
     // A silent receiver stays connected, so its last solution must not remain on display.
     connect(_positionHealth, &GPSSourceHealth::positionChanged, this, [this]() {
         if (_positionHealth->state() == GPSSourceHealth::State::Stale) {
             _clearStaleSolution();
+        }
+    });
+    connect(_recorder, &GPSReceiverRecorder::changed, this, [this]() {
+        if (_session) {
+            _session->setReportsData(_recorder->active());
         }
     });
     _connection = std::make_unique<GPSReceiverConnectionPolicy>(static_cast<GPSReceiverConnector&>(*this), _configuration, _scheduler);
@@ -890,6 +897,8 @@ bool GPSReceiver::_connectReceiver(GPSType type, GPSReceiverWorker::TransportFac
          .sourceInstance = sourceInstance},
         _scheduler, this);
     session->setSerialAlias(serialAlias);
+    session->setReportsData(_recorder->active());
+    connect(session, &GPSReceiverSession::dataReceived, _recorder, &GPSReceiverRecorder::write);
     session->registerCorrections(_correctionManager);
     _session = session;
     if (std::exchange(_diagnosticKey, memory.detectionKey()) != memory.detectionKey()) {

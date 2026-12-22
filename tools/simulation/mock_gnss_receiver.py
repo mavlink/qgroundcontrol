@@ -2,12 +2,14 @@
 """
 Mock NMEA GNSS receiver for QGroundControl testing
 
-Serves RMC, GGA, and GST over TCP with a chosen fix, for testing a passive or position receiver
-without hardware. It cannot be configured, so QGroundControl cannot use it as a base.
+Serves RMC, GGA, and GST over TCP with a chosen fix, or replays what a receiver sent, for testing a
+passive or position receiver without hardware. It cannot be configured, so QGroundControl cannot
+use it as a base.
 
 Usage:
     ./mock_gnss_receiver.py                 # RTK fixed at 127.0.0.1:2102
     ./mock_gnss_receiver.py --fix float     # RTK float
+    ./mock_gnss_receiver.py --replay GNSS-20260102-030405-000.gnss
 """
 
 from __future__ import annotations
@@ -15,15 +17,34 @@ from __future__ import annotations
 import argparse
 import logging
 import random
+import re
 import socket
 import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 log = logging.getLogger("mock-gnss")
 
 METERS_PER_DEGREE = 111320.0
 GEOID_SEPARATION = 48.0
+
+DAY = 86400.0
+WEEK = 7 * DAY
+# A longer step is a gap in the recording, such as a reconnection, and is not waited for
+MAX_STEP = 5.0
+# Pace of a recording without times that are understood here
+REPLAY_BYTES_PER_SECOND = 5000
+# UBX NAV-PVT, or the time of the epoch in the NMEA sentences that carry it
+EPOCH = re.compile(
+    rb"\xb5\x62\x01\x07\x5c\x00(?P<itow>.{4})"
+    rb"|\$G[A-Z](?:RMC|GGA),(?P<h>\d\d)(?P<m>\d\d)(?P<s>\d\d(?:\.\d+)?),",
+    re.DOTALL,
+)
 
 
 @dataclass(frozen=True)
@@ -97,6 +118,42 @@ def serve(conn: socket.socket, args: argparse.Namespace) -> None:
         time.sleep(1 / args.rate)
 
 
+def split_epochs(data: bytes) -> Iterator[tuple[float, bytes]]:
+    """Split a recording into parts, each with the seconds that passed before it."""
+    start, previous = 0, None
+    delay = 0.0
+    for match in EPOCH.finditer(data):
+        if match["itow"]:
+            kind, now, period = "ubx", int.from_bytes(match["itow"], "little") / 1000, WEEK
+        else:
+            now = int(match["h"]) * 3600 + int(match["m"]) * 60 + float(match["s"])
+            kind, period = "nmea", DAY
+        if previous is None:
+            previous = (kind, now)
+        # One kind sets the pace: the other counts leap seconds differently
+        if kind != previous[0] or now == previous[1]:
+            continue
+        yield delay, data[start : match.start()]
+        step = (now - previous[1]) % period
+        delay = step if step <= MAX_STEP else 0.0
+        start, previous = match.start(), (kind, now)
+    if previous is None:
+        for start in range(0, len(data), REPLAY_BYTES_PER_SECOND):
+            yield float(start > 0), data[start : start + REPLAY_BYTES_PER_SECOND]
+    else:
+        yield delay, data[start:]
+
+
+def replay(conn: socket.socket, data: bytes, speed: float) -> None:
+    """Send a recording once, at the pace it was made."""
+    for delay, part in split_epochs(data):
+        time.sleep(delay / speed)
+        try:
+            conn.sendall(part)
+        except OSError:
+            return
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Mock NMEA GNSS receiver for QGroundControl")
     parser.add_argument("--host", default="127.0.0.1", help="Bind address (default: 127.0.0.1)")
@@ -106,6 +163,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--lat", type=float, default=47.3977, help="Latitude in degrees")
     parser.add_argument("--lon", type=float, default=8.5456, help="Longitude in degrees")
     parser.add_argument("--alt", type=float, default=500.0, help="Height above the ellipsoid, m")
+    parser.add_argument("--replay", type=Path, metavar="FILE", help="Send a recording instead")
+    parser.add_argument("--speed", type=float, default=1.0, help="Replay speed (default: 1)")
     return parser.parse_args(argv)
 
 
@@ -114,14 +173,19 @@ def main() -> None:
         level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s", datefmt="%H:%M:%S"
     )
     args = parse_args()
+    recording = args.replay.read_bytes() if args.replay else None
     with socket.create_server((args.host, args.port)) as server:
-        log.info("Mock GNSS receiver (%s) on TCP %s:%d", args.fix, args.host, args.port)
+        source = args.replay.name if args.replay else args.fix
+        log.info("Mock GNSS receiver (%s) on TCP %s:%d", source, args.host, args.port)
         try:
             while True:
                 conn, address = server.accept()
                 log.info("Connection from %s:%d", *address[:2])
                 with conn:
-                    serve(conn, args)
+                    if recording is None:
+                        serve(conn, args)
+                    else:
+                        replay(conn, recording, args.speed)
                 log.info("Client disconnected")
         except KeyboardInterrupt:
             log.info("Shutting down")

@@ -58,6 +58,12 @@ public:
         deliverQueuedCalls();
     }
 
+    void data(const QByteArray& bytes)
+    {
+        emit dataReceived(bytes);
+        deliverQueuedCalls();
+    }
+
     void position(const GPSPositionReport& report)
     {
         emit positionUpdated(report);

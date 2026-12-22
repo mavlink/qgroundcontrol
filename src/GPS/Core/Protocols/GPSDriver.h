@@ -49,6 +49,8 @@ struct GPSDriverObserver
     /// Every finished command, including those of a failed configuration.
     std::function<void(const GPSConfigurationEvidence&)> commandFinished;
     std::function<void(const GPSProtocolEvent&)> decoded;
+    /// Every byte read from the receiver, before it is decoded.
+    std::function<void(std::span<const uint8_t>)> received;
     std::function<void(const GPSReceiverDetection&, unsigned requestedBaud)> detected;
     std::function<void(GPSProtocolRuntime&, unsigned requestedBaud, unsigned baud)> configured;
 };

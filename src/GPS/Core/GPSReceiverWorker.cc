@@ -1,6 +1,7 @@
 #include "GPSReceiverWorker.h"
 
 #include <algorithm>
+#include <span>
 #include <utility>
 
 #include "GPSDeadline.h"
@@ -103,6 +104,11 @@ void GPSReceiverWorker::_runSession()
     // Timestamp decoded traffic independently of the stricter navigation liveness check.
     GPSDriverObserver observer;
     observer.decoded = [this](const GPSProtocolEvent&) { recordDecodedMessage(static_cast<qint64>(_clock.nowUs() / 1000)); };
+    observer.received = [this](std::span<const uint8_t> bytes) {
+        if (reportsData()) {
+            emit dataReceived(QByteArray(reinterpret_cast<const char*>(bytes.data()), static_cast<qsizetype>(bytes.size())));
+        }
+    };
     GPSDriver driver(_type, *transport, _config, std::move(sinks), _clock, std::move(observer));
 
     if (!driver.configure()) {

@@ -82,6 +82,8 @@ public:
     /// Forwards the receiver's RTCM as the local correction source, and sends it the selected corrections, as the
     /// connection asks.
     void registerCorrections(GPSCorrectionManager* manager);
+    /// Whether the receiver's bytes are reported with dataReceived().
+    void setReportsData(bool reportsData);
     /// Creates the worker, with a real worker for an empty @a factory, and starts it. False when none is created.
     bool start(const GPSReceiverWorkerFactory& factory, GPSReceiverWorker::TransportFactory transportFactory);
     /// Publishes @a producer as the position source of @a receiver. Registration observers may retire this session.
@@ -150,6 +152,7 @@ public:
     GPSObservation observation(const GPSPositionReport& report, quint64 receivedAtUs);
 
 signals:
+    void dataReceived(const QByteArray& data);
     void satelliteInfoUpdated(const GPSSatelliteReport& report);
     void positionUpdated(const GPSPositionReport& report);
     /// Survey progress of a configured base.
@@ -196,5 +199,6 @@ private:
     qint64 _readyMs = -1;
     qint64 _firstFixMs = -1;
     bool _awaitingPassiveInput = false;
+    bool _reportsData = false;
     bool _retired = false;
 };

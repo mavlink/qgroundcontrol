@@ -10,7 +10,7 @@ Test QGroundControl without a vehicle. Run commands from the repository root; `-
 | [`generate_ardupilot_mock_params.py`](#ardupilot-parameters-for-mocklink) | MockLink parameter sets from a release | ArduPilot checkout and build prerequisites, pymavlink |
 | [`rc_transmitter.py`](#virtual-rc-transmitter) | RC transmitter for PX4 SITL | pymavlink, PX4 SITL |
 | [`mock_ntrip_caster.py`](#mock-ntrip-caster) | NTRIP/RTK client testing | Standard library only |
-| [`mock_gnss_receiver.py`](#mock-gnss-receiver) | A ground station receiver with a chosen fix | Standard library only |
+| [`mock_gnss_receiver.py`](#mock-gnss-receiver) | A ground station receiver with a chosen fix, or a replayed recording | Standard library only |
 | [`rtk_loopback.py`](#rtk-loopback) | A real RTK fix without a base station | u-blox F9 receiver on USB; Linux or macOS |
 
 Install pymavlink, then activate `tools/.venv`:
@@ -151,7 +151,10 @@ Serves NMEA over TCP with a chosen fix. QGC can average its position for a base 
 ```bash
 python tools/simulation/mock_gnss_receiver.py               # RTK fixed, 127.0.0.1:2102
 python tools/simulation/mock_gnss_receiver.py --fix float   # Or none, 3d, dgps
+python tools/simulation/mock_gnss_receiver.py --replay GNSS-20260102-030405-000.gnss
 ```
+
+`--replay` sends a recording from **Record receiver data** in QGC, at the pace of its UBX NAV-PVT or NMEA times.
 
 In QGC, open **Application Settings → GNSS Receiver**, set **Receiver role** to **Passive** and
 **Receiver connection** to **TCP** with host `127.0.0.1` and port `2102`.

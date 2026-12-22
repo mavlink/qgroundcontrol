@@ -150,6 +150,9 @@ bool GPSDriver::_configure(GPSSurveyInspection* inspection)
         if (data && _state->signatures && _state->configuring) {
             _state->signatures->push(bytes.first(static_cast<size_t>(result.bytesRead)));
         }
+        if (data && _observer.received) {
+            _observer.received(bytes.first(static_cast<size_t>(result.bytesRead)));
+        }
         return result;
     };
     io.write = [this](std::span<const uint8_t> bytes, GPSDeadline deadline) {

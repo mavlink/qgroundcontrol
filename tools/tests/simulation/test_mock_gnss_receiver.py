@@ -62,3 +62,47 @@ def test_serves_until_the_client_leaves() -> None:
     thread.join(5)
     server.close()
     assert not thread.is_alive()
+
+
+def _pvt(itow_ms: int) -> bytes:
+    return b"\xb5\x62\x01\x07\x5c\x00" + itow_ms.to_bytes(4, "little") + bytes(90)
+
+
+def _rmc(time: str) -> bytes:
+    return mock.make_sentence(f"GNRMC,{time},V,,,,,,,010126,,,N").encode()
+
+
+def _gga(time: str) -> bytes:
+    return mock.make_sentence(f"GNGGA,{time},,,,,0,00,99.99,,,,,,").encode()
+
+
+@pytest.mark.parametrize(
+    ("parts", "delays"),
+    [
+        pytest.param(
+            [b"\x00" + _pvt(1000), _pvt(1200), _pvt(1400) + b"x"], [0, 0.2, 0.2], id="ubx"
+        ),
+        pytest.param([_pvt(604799500), _pvt(500)], [0, 1.0], id="ubx-new-week"),
+        pytest.param(
+            [_rmc("235959.50") + _gga("235959.50"), _rmc("000000.00")], [0, 0.5], id="nmea"
+        ),
+        pytest.param([_pvt(1000) + _rmc("000101.00"), _pvt(2000)], [0, 1.0], id="mixed"),
+        pytest.param([_pvt(1000), _pvt(900000)], [0, 0], id="gap"),
+        pytest.param([bytes(mock.REPLAY_BYTES_PER_SECOND), b"rest"], [0, 1.0], id="unknown"),
+        pytest.param([_pvt(1000)], [0], id="one-epoch"),
+    ],
+)
+def test_replay_keeps_the_pace(parts: list[bytes], delays: list[float]) -> None:
+    epochs = list(mock.split_epochs(b"".join(parts)))
+    assert [part for _, part in epochs] == parts
+    assert [delay for delay, _ in epochs] == pytest.approx(delays)
+
+
+def test_replay_sends_the_recording_unchanged() -> None:
+    client, server = socket.socketpair()
+    data = _pvt(1000) + _pvt(2000)
+    with client, server:
+        mock.replay(server, data, speed=1000)
+        server.close()
+        client.settimeout(5)
+        assert client.recv(4096) == data

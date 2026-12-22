@@ -56,6 +56,10 @@ public:
     /// Sends one RTCM frame to a ready passive receiver; dropped for any other. Never waits.
     void sendCorrection(const QByteArray& frame) { emit correctionQueued(frame); }
 
+    /// Whether received bytes are reported with dataReceived(). May change during the session.
+    void setReportsData(bool reportsData) { _reportsData.store(reportsData, std::memory_order_relaxed); }
+    bool reportsData() const { return _reportsData.load(std::memory_order_relaxed); }
+
     /// Sampled by the receiver's existing poll, without queueing a signal for every message.
     qint64 lastMessageMs() const { return _lastMessageMs.load(std::memory_order_relaxed); }
 
@@ -70,6 +74,8 @@ signals:
     void transportOpened();
     /// Carries sendCorrection() to the session thread.
     void correctionQueued(const QByteArray& frame);
+    /// Bytes as the receiver sent them, when setReportsData() asks for them.
+    void dataReceived(const QByteArray& data);
     void satelliteInfoUpdated(const GPSSatelliteReport& message);
     void positionUpdated(const GPSPositionReport& report);
     /// RTCM output the receiver sent, stamped with the steady clock when it was read.
@@ -102,4 +108,5 @@ private:
     GPSReceiverConfig _config{};
     GPSClock _clock;
     std::atomic<qint64> _lastMessageMs{-1};
+    std::atomic<bool> _reportsData{false};
 };

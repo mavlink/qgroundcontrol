@@ -74,6 +74,7 @@ set(_qgc_gps_suites
     Receiver/GPSReceiverConnectionPolicyTest
     Receiver/GPSReceiverDiagnosticsTest
     Receiver/GPSReceiverFactGroupTest
+    Receiver/GPSReceiverRecorderTest
     Receiver/GPSReceiverTest
     Receiver/GPSSiteAveragingTest
 )
