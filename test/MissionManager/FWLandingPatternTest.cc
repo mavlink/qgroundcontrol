@@ -90,4 +90,4 @@ void FWLandingPatternTest::_validateItem(FixedWingLandingComplexItem* newItem)
     QCOMPARE(newItem->valueSetIsDistance()->rawValue().toBool(), _fwItem->valueSetIsDistance()->rawValue().toBool());
 }
 
-UT_REGISTER_TEST(FWLandingPatternTest, TestLabel::Unit, TestLabel::MissionManager)
+UT_REGISTER_TEST(FWLandingPatternTest)

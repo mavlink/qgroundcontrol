@@ -170,4 +170,4 @@ void TrajectoryPointsTest::_clearResets()
     QCOMPARE(trajectory.list().count(), 1);
 }
 
-UT_REGISTER_TEST(TrajectoryPointsTest, TestLabel::Unit, TestLabel::Vehicle)
+UT_REGISTER_TEST(TrajectoryPointsTest)

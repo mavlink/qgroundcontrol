@@ -1198,7 +1198,7 @@ void APMFirmwarePlugin::sendGCSMotionReport(Vehicle* vehicle, const FollowMe::GC
 
     const uint16_t heading = qIsFinite(motionReport.headingDegrees) ? static_cast<uint16_t>(motionReport.headingDegrees * 100.0) : UINT16_MAX;
     const mavlink_global_position_int_t globalPositionInt = {
-        static_cast<uint32_t>(qgcApp()->msecsSinceBoot()),               /*< [ms] Timestamp (time since system boot).*/
+        static_cast<uint32_t>(QGCApplication::msecsSinceBoot()),         /*< [ms] Timestamp (time since system boot).*/
         motionReport.lat_int,                                            /*< [degE7] Latitude, expressed*/
         motionReport.lon_int,                                            /*< [degE7] Longitude, expressed*/
         static_cast<int32_t>(vehicle->homePosition().altitude() * 1000), /*< [mm] Altitude (MSL).*/

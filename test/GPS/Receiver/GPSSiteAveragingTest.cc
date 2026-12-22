@@ -220,4 +220,4 @@ void GPSSiteAveragingTest::_followsReceiver()
     QVERIFY(!averaging.position().isValid());
 }
 
-UT_REGISTER_TEST(GPSSiteAveragingTest, TestLabel::Unit)
+UT_REGISTER_TEST(GPSSiteAveragingTest)

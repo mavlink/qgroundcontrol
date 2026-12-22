@@ -60,4 +60,4 @@ void ExponentialBackoffTest::_retryAfter()
     QCOMPARE(backoff.next(), std::chrono::milliseconds(followingMs));
 }
 
-QGC_REGISTER_PORTABLE_TEST(ExponentialBackoffTest, TestLabel::Unit, TestLabel::Utilities)
+QGC_REGISTER_PORTABLE_TEST(ExponentialBackoffTest)

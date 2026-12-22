@@ -1,7 +1,5 @@
 #include "VideoStreamStatsMeterTest.h"
 
-#include <QtCore/QTemporaryDir>
-
 #include "RecordingPlan.h"
 #include "StreamSupervisor.h"
 #include "VideoStreamStats.h"
@@ -232,9 +230,7 @@ void VideoStreamStatsMeterTest::_testSamplerAddsSessionFields()
     supervisor.sessionStarted();
     supervisor.sessionStreaming();
     VideoStreamStatsSampler sampler(supervisor, [&nowMs] { return nowMs; });
-    const QTemporaryDir dir;
-    QVERIFY(dir.isValid());
-    RecordingPlan recording(dir.filePath(QStringLiteral("clip.mkv")), VideoReceiver::FileFormat::Mkv);
+    RecordingPlan recording(tempFilePath(QStringLiteral("clip.mkv")), VideoReceiver::FileFormat::Mkv);
 
     VideoStreamStats stats = sampler.stats();
     stats.decoder = QStringLiteral("avdec_h264");
@@ -263,4 +259,4 @@ void VideoStreamStatsMeterTest::_testSamplerAddsSessionFields()
     QVERIFY(!sampler.reset());
 }
 
-UT_REGISTER_TEST(VideoStreamStatsMeterTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(VideoStreamStatsMeterTest)

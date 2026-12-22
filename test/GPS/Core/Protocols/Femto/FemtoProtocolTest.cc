@@ -154,4 +154,4 @@ void FemtoProtocolTest::_receiverMode()
     QCOMPARE(receiver.sent("POSAVE ON"), !fixed);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(FemtoProtocolTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(FemtoProtocolTest)

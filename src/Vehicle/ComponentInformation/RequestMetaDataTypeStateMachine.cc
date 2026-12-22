@@ -398,7 +398,9 @@ void RequestMetaDataTypeStateMachine::_completeRequest()
         const QString failureMsg = QStringLiteral("%1 : failed to load metadata (primary and fallback) %2")
                                        .arg(typeToString(), _uriForLogging(_metadataUri.isEmpty() ? _compInfo->uriMetaData() : _metadataUri));
         const FirmwarePlugin* const firmwarePlugin = _compInfo->vehicle->firmwarePlugin();
-        if (firmwarePlugin && !firmwarePlugin->expectsComponentMetadata()) {
+        // Without a link the vehicle went away during the request, which says nothing about its metadata
+        const bool disconnected = _compInfo->vehicle->vehicleLinkManager()->primaryLink().expired();
+        if (disconnected || (firmwarePlugin && !firmwarePlugin->expectsComponentMetadata())) {
             qCDebug(RequestMetaDataTypeStateMachineLog).noquote() << failureMsg;
         } else {
             qCWarning(RequestMetaDataTypeStateMachineLog).noquote() << failureMsg;

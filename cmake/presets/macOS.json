@@ -29,14 +29,25 @@
       "displayName": "macOS Debug",
       "inherits": ["debug", "macos-base"],
       "binaryDir": "${sourceDir}/build/macOS-debug"
+    },
+    {
+      "name": "macOS-ci-debug",
+      "displayName": "macOS Debug (CI tests)",
+      "inherits": ["macOS-debug"],
+      "binaryDir": "${sourceDir}/build/macOS-ci-debug",
+      "cacheVariables": {
+        "QGC_UNITY_BUILD": "ON"
+      }
     }
   ],
   "buildPresets": [
     { "name": "macOS", "configurePreset": "macOS", "inherits": ["build-defaults"] },
-    { "name": "macOS-debug", "configurePreset": "macOS-debug", "inherits": ["build-defaults"] }
+    { "name": "macOS-debug", "configurePreset": "macOS-debug", "inherits": ["build-defaults"] },
+    { "name": "macOS-ci-debug", "configurePreset": "macOS-ci-debug", "inherits": ["build-defaults"] }
   ],
   "testPresets": [
-    { "name": "macOS-debug", "configurePreset": "macOS-debug", "inherits": ["test-defaults"] }
+    { "name": "macOS-debug", "configurePreset": "macOS-debug", "inherits": ["test-defaults"] },
+    { "name": "macOS-ci-debug", "configurePreset": "macOS-ci-debug", "inherits": ["test-defaults"] }
   ],
   "workflowPresets": [
     {
@@ -52,6 +63,14 @@
         { "type": "configure", "name": "macOS-debug" },
         { "type": "build", "name": "macOS-debug" },
         { "type": "test", "name": "macOS-debug" }
+      ]
+    },
+    {
+      "name": "macOS-ci-debug",
+      "steps": [
+        { "type": "configure", "name": "macOS-ci-debug" },
+        { "type": "build", "name": "macOS-ci-debug" },
+        { "type": "test", "name": "macOS-ci-debug" }
       ]
     }
   ]

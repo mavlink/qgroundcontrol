@@ -178,4 +178,4 @@ void GstQgcVideoFormatsTest::_testApplyOrientationToFrameMapping()
     }
 }
 
-UT_REGISTER_TEST(GstQgcVideoFormatsTest, TestLabel::Unit)
+UT_REGISTER_TEST(GstQgcVideoFormatsTest)

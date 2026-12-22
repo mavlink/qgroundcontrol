@@ -29,7 +29,7 @@ Small, dependency-light helpers for developer and CI scripts. Import from the de
 | `tool_version.py` | External-tool and `uv.lock` version lookup |
 | `xml.py` | XML parsing that rejects entity declarations |
 
-Matching tests are in `tools/tests/` (`test_proc.py`, `test_io.py`, ...).
+Matching tests are in `tools/tests/common/`.
 
 ## Bootstrapping Imports
 
@@ -58,4 +58,4 @@ Search here first. Add shared code only when it has several consumers or central
 2. Defer optional packages to the function that needs them: scripts that run before `setup-python` import
    these modules on the runner's Python (`tools/tests/test_stdlib_only.py`).
 3. Add it to the module's `__all__`, if it has one.
-4. Add tests under `tools/tests/`, then run `just test-python` and `just lint`.
+4. Add tests under `tools/tests/common/`, then run `just test-python` and `just lint`.

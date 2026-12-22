@@ -505,4 +505,4 @@ void VideoRecordingServiceTest::_testRecordingStopsShortOfFreeSpace()
     QCOMPARE(_primary->recordings.size(), 1);
 }
 
-UT_REGISTER_TEST(VideoRecordingServiceTest, TestLabel::Unit)
+UT_REGISTER_TEST(VideoRecordingServiceTest)

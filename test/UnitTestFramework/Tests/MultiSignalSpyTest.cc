@@ -391,4 +391,4 @@ void MultiSignalSpyTest::_testArgumentExtraction()
 
 #include "MultiSignalSpyTest.moc"
 
-UT_REGISTER_TEST(MultiSignalSpyTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(MultiSignalSpyTest)

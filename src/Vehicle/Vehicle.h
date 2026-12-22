@@ -629,6 +629,9 @@ public:
     ///
     bool isMavCommandPending(int targetCompId, MAV_CMD command);
 
+    /// Every command which is pending, for test diagnostics
+    QStringList pendingMavCommands() const;
+
     /// Same as sendMavCommand but available from Qml.
     Q_INVOKABLE void sendCommand(int compId, int command, bool showError, double param1 = 0.0, double param2 = 0.0, double param3 = 0.0, double param4 = 0.0, double param5 = 0.0,
                                  double param6 = 0.0, double param7 = 0.0);

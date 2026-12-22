@@ -88,4 +88,4 @@ void CheckerboardTextureDataTest::_propertyChangeRegenerates()
     QVERIFY(texture.textureData() != before);
 }
 
-UT_REGISTER_TEST(CheckerboardTextureDataTest, TestLabel::Unit)
+UT_REGISTER_TEST(CheckerboardTextureDataTest)

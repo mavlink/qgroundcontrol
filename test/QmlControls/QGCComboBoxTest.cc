@@ -77,4 +77,4 @@ void QGCComboBoxTest::_popupFollowsMovedControl_test()
     }
 }
 
-UT_REGISTER_TEST(QGCComboBoxTest, TestLabel::Unit)
+UT_REGISTER_TEST(QGCComboBoxTest)

@@ -228,4 +228,4 @@ void WaitStateBaseTest::_testTimeoutCancelledOnComplete()
     QCOMPARE(timedOutSpy.count(), 0);
 }
 
-UT_REGISTER_TEST(WaitStateBaseTest, TestLabel::Unit, TestLabel::Utilities)
+UT_REGISTER_TEST_LIGHTWEIGHT(WaitStateBaseTest)

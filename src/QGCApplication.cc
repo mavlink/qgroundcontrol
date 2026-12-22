@@ -1,5 +1,6 @@
 #include "QGCApplication.h"
 
+#include <QtCore/QElapsedTimer>
 #include <QtCore/QEvent>
 #include <QtCore/QFile>
 #include <QtCore/QMetaMethod>
@@ -14,6 +15,7 @@
 #include <QtQuickControls2/QQuickStyle>
 #include <QtSvg/QSvgRenderer>
 
+#include "AppMessages.h"
 #include "AppSettings.h"
 #include "AudioOutput.h"
 #include "ColoredSvgImageProvider.h"
@@ -71,13 +73,13 @@ bool isTestRunDirectory(const QDir& dir)
 
 QGCApplication::QGCApplication(int& argc, char* argv[], const QGCCommandLineParser::CommandLineParseResult& cli)
     : QGuiApplication(argc, argv)
-    , _runningUnitTests(cli.runningUnitTests)
     , _simpleBootTest(cli.simpleBootTest)
     , _fakeMobile(cli.fakeMobile)
     , _logOutput(cli.logOutput)
     , _systemId(cli.systemId.value_or(0))
 {
-    _msecsElapsedTime.start();
+    _instance = this;
+    (void) msecsSinceBoot();  // starts counting
 
     // Setup for network proxy support
     QGCNetworkHelper::initializeProxySupport();
@@ -93,19 +95,8 @@ QGCApplication::QGCApplication(int& argc, char* argv[], const QGCCommandLinePars
 
     // Set application information
     QString applicationName;
-    if (_runningUnitTests || _simpleBootTest) {
-        // We don't want unit tests to use the same QSettings space as the normal app. So we tweak the app
-        // name. Also we want to run unit tests with clean settings every time.
-        // Include test name or PID to prevent settings file conflicts when tests run in parallel
-        if (!cli.unitTests.isEmpty()) {
-            applicationName = QStringLiteral("%1_unittest_%2").arg(QGC_APP_NAME, cli.unitTests.first());
-            if (cli.unitTestShardIndex > 0) {
-                // Shards of one test also run in parallel
-                applicationName += QStringLiteral("_%1").arg(cli.unitTestShardIndex);
-            }
-        } else {
-            applicationName = QStringLiteral("%1_unittest_%2").arg(QGC_APP_NAME).arg(QCoreApplication::applicationPid());
-        }
+    if (QGC::runningUnitTests() || _simpleBootTest) {
+        applicationName = testRunName(cli.unitTests.value(0));
     } else {
 #ifdef QGC_DAILY_BUILD
         // This gives daily builds their own separate settings space. Allowing you to use daily and stable builds
@@ -133,7 +124,7 @@ QGCApplication::QGCApplication(int& argc, char* argv[], const QGCCommandLinePars
     // The setting will delete all settings on this boot
     fClearSettingsOptions |= settings.value(AppSettings::clearSettingsNextBootKey, false).toBool();
 
-    const bool testRun = _runningUnitTests || _simpleBootTest;
+    const bool testRun = QGC::runningUnitTests() || _simpleBootTest;
     if (testRun) {
         // Unit tests run with clean settings
         fClearSettingsOptions = true;
@@ -178,7 +169,7 @@ QGCApplication::QGCApplication(int& argc, char* argv[], const QGCCommandLinePars
     QGCLoggingCategoryManager::init();
     QGCLoggingCategoryManager::instance()->installFilter(loggingOptions);
 
-    if (_runningUnitTests) {
+    if (QGC::runningUnitTests()) {
         // Enable the AppMessage category so showAppMessage() debug logs are visible during unit tests.
         QGCLoggingCategoryManager::instance()->setCategoryEnabled(QStringLiteral("API.QGCApplication.AppMessage"), true);
     }
@@ -245,7 +236,20 @@ void QGCApplication::setLanguage()
     emit languageChanged(_locale);
 }
 
-QGCApplication::~QGCApplication() {}
+QGCApplication::~QGCApplication()
+{
+    _instance = nullptr;
+}
+
+uint64_t QGCApplication::msecsSinceBoot()
+{
+    static const QElapsedTimer timer = [] {
+        QElapsedTimer started;
+        started.start();
+        return started;
+    }();
+    return static_cast<uint64_t>(timer.elapsed());
+}
 
 void QGCApplication::init()
 {
@@ -283,7 +287,7 @@ void QGCApplication::init()
         // Java and C++ are bound to each other only as the app runs, so the boot test also proves that binding.
         _bootTestPassed = AndroidSerial::selfTest() && _bootTestPassed;
 #endif
-    } else if (!_runningUnitTests) {
+    } else if (!QGC::runningUnitTests()) {
         _initForNormalAppBoot();
     }
 }
@@ -347,25 +351,23 @@ void QGCApplication::_initForNormalAppBoot()
 #ifdef Q_OS_LINUX
 #ifndef Q_OS_ANDROID
 #ifndef QGC_NO_SERIAL_LINK
-    if (!_runningUnitTests) {
-        // Determine if we have the correct permissions to access USB serial devices
-        QFile permFile("/etc/group");
-        if (permFile.open(QIODevice::ReadOnly)) {
-            while (!permFile.atEnd()) {
-                const QString line = permFile.readLine();
-                if (line.contains("dialout") && !line.contains(getenv("USER"))) {
-                    permFile.close();
-                    showAppMessage(tr(
-                        "The current user does not have the correct permissions to access serial devices. "
-                        "You should also remove modemmanager since it also interferes.<br/><br/>"
-                        "If you are using Ubuntu, execute the following commands to fix these issues:<br/>"
-                        "<pre>sudo usermod -a -G dialout $USER<br/>"
-                        "sudo apt-get remove modemmanager</pre>"));
-                    break;
-                }
+    // Determine if we have the correct permissions to access USB serial devices
+    QFile permFile("/etc/group");
+    if (permFile.open(QIODevice::ReadOnly)) {
+        while (!permFile.atEnd()) {
+            const QString line = permFile.readLine();
+            if (line.contains("dialout") && !line.contains(getenv("USER"))) {
+                permFile.close();
+                showAppMessage(tr(
+                    "The current user does not have the correct permissions to access serial devices. "
+                    "You should also remove modemmanager since it also interferes.<br/><br/>"
+                    "If you are using Ubuntu, execute the following commands to fix these issues:<br/>"
+                    "<pre>sudo usermod -a -G dialout $USER<br/>"
+                    "sudo apt-get remove modemmanager</pre>"));
+                break;
             }
-            permFile.close();
         }
+        permFile.close();
     }
 #endif
 #endif
@@ -447,7 +449,7 @@ void QGCApplication::showCriticalVehicleMessage(const QString& message)
         QVariant varReturn;
         QVariant varMessage = QVariant::fromValue(message);
         QMetaObject::invokeMethod(rootQmlObject, "showCriticalVehicleMessage", Q_RETURN_ARG(QVariant, varReturn), Q_ARG(QVariant, varMessage));
-    } else if (runningUnitTests() || !_showErrorsInToolbar) {
+    } else if (QGC::runningUnitTests() || !_showErrorsInToolbar) {
         // Unit tests can run without UI
         qCDebug(QGCApplicationLog) << "QGCApplication::showCriticalVehicleMessage unittest" << message;
     } else {
@@ -459,7 +461,7 @@ void QGCApplication::showAppMessage(const QString& message, const QString& title
 {
     const QString dialogTitle = title.isEmpty() ? applicationName() : title;
 
-    if (runningUnitTests()) {
+    if (QGC::runningUnitTests()) {
         // Logged under QGCAppMessageLog so tests can assert expected dialogs via
         // expectAppMessage() without matching against the general QGCApplication category.
         qCDebug(QGCAppMessageLog) << "showAppMessage:" << dialogTitle << "-" << message;
@@ -689,6 +691,37 @@ QGCImageProvider* QGCApplication::qgcImageProvider()
     return dynamic_cast<QGCImageProvider*>(_qmlAppEngine->imageProvider(_qgcImageProviderId));
 }
 
+QString QGCApplication::testRunName(const QString& suite)
+{
+    // The process ID keeps apart copies of a suite that run at once, such as its shards or those of another checkout
+    const QString name = QStringLiteral("%1_unittest_").arg(QGC_APP_NAME);
+    return (suite.isEmpty() ? name : (name + suite + QLatin1Char('_'))) + QString::number(QCoreApplication::applicationPid());
+}
+
+void QGCApplication::removeTestRunData()
+{
+    const QSettings settings;
+    const QString settingsFile = settings.fileName();
+    if (QFile::exists(settingsFile)) {
+        if (QFile::remove(settingsFile)) {
+            qCDebug(QGCApplicationLog) << "Removed test run settings file:" << settingsFile;
+        } else {
+            qCWarning(QGCApplicationLog) << "Failed to remove test run settings file:" << settingsFile;
+        }
+    }
+
+    for (const auto location : {QStandardPaths::AppConfigLocation, QStandardPaths::CacheLocation}) {
+        QDir dir(QStandardPaths::writableLocation(location));
+        if (dir.exists() && isTestRunDirectory(dir)) {
+            if (dir.removeRecursively()) {
+                qCDebug(QGCApplicationLog) << "Removed test run directory:" << dir.absolutePath();
+            } else {
+                qCWarning(QGCApplicationLog) << "Failed to remove test run directory:" << dir.absolutePath();
+            }
+        }
+    }
+}
+
 void QGCApplication::shutdown()
 {
     GPSManager::instance()->shutdown();
@@ -711,27 +744,8 @@ void QGCApplication::shutdown()
     // destroyed after it) and before test runs remove the cache directory holding it.
     QGCMapEngine::closeInstance();
 
-    if (_runningUnitTests || _simpleBootTest) {
-        const QSettings settings;
-        const QString settingsFile = settings.fileName();
-        if (QFile::exists(settingsFile)) {
-            if (QFile::remove(settingsFile)) {
-                qCDebug(QGCApplicationLog) << "Removed test run settings file:" << settingsFile;
-            } else {
-                qCWarning(QGCApplicationLog) << "Failed to remove test run settings file:" << settingsFile;
-            }
-        }
-
-        for (const auto location : {QStandardPaths::AppConfigLocation, QStandardPaths::CacheLocation}) {
-            QDir dir(QStandardPaths::writableLocation(location));
-            if (dir.exists() && isTestRunDirectory(dir)) {
-                if (dir.removeRecursively()) {
-                    qCDebug(QGCApplicationLog) << "Removed test run directory:" << dir.absolutePath();
-                } else {
-                    qCWarning(QGCApplicationLog) << "Failed to remove test run directory:" << dir.absolutePath();
-                }
-            }
-        }
+    if (QGC::runningUnitTests() || _simpleBootTest) {
+        removeTestRunData();
 
         QDir appDir(SettingsManager::instance()->appSettings()->savePath()->rawValue().toString());
         if (appDir.exists() && isTestRunDirectory(appDir)) {

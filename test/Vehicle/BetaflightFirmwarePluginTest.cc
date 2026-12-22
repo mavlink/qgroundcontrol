@@ -11,7 +11,7 @@
 #include "ParameterManager.h"
 #include "Vehicle.h"
 
-UT_REGISTER_TEST(BetaflightFirmwarePluginTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(BetaflightFirmwarePluginTest)
 
 void BetaflightFirmwarePluginTest::init()
 {
@@ -93,8 +93,6 @@ void BetaflightFirmwarePluginTest::_startMissionOnGroundSendsMissionStartWithout
 
 void BetaflightFirmwarePluginTest::_startMissionWhileFlyingSwitchesToAutopilot()
 {
-    ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Failed to connect to pressure backend")));
-    ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Error Initializing Pressure Sensor")));
     QVERIFY_TRUE_WAIT(!qIsNaN(vehicle()->altitudeAMSL()->rawValue().toDouble()), TestTimeout::mediumMs());
     vehicle()->guidedModeTakeoff(10.0);
     QVERIFY_TRUE_WAIT(vehicle()->underway(), TestTimeout::mediumMs());

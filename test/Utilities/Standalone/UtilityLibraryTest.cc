@@ -7,6 +7,7 @@
 #include "ManualScheduler.h"
 #include "QGCLoggingCategory.h"
 #include "ScheduledTask.h"
+#include "TestTimeout.h"
 #include "UdpForwarder.h"
 
 class UtilityLibraryTest : public QObject
@@ -113,7 +114,7 @@ private slots:
         const auto snapshot = qgcObserveLoggingCategories(context.get(), [&](const QString& category) { received.append(category); });
         QVERIFY(snapshot.contains(earlyName));
         const QGCLoggingCategory late(lateName);
-        QTRY_COMPARE_WITH_TIMEOUT(received, QStringList{lateName}, 1000);
+        QTRY_COMPARE_WITH_TIMEOUT(received, QStringList{lateName}, TestTimeout::mediumMs());
         const QGCLoggingCategory queued(QStringLiteral("Utilities.Standalone.Cancelled"));
         context.reset();
         QCoreApplication::sendPostedEvents();

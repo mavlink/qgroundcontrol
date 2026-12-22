@@ -20,4 +20,4 @@ void FlyViewSettingsTest::_defaults()
     QVERIFY(settings->userVisible());
 }
 
-UT_REGISTER_TEST(FlyViewSettingsTest, TestLabel::Unit)
+UT_REGISTER_TEST(FlyViewSettingsTest)

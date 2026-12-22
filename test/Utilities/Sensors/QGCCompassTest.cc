@@ -183,4 +183,4 @@ void QGCCompassTest::_screenRotation()
     QCOMPARE(QGCCompass::screenHeading(300, Qt::PortraitOrientation, current), expected);
 }
 
-UT_REGISTER_TEST(QGCCompassTest, TestLabel::Unit, TestLabel::Utilities)
+UT_REGISTER_TEST(QGCCompassTest)

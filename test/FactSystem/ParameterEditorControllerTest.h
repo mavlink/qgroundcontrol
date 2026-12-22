@@ -6,6 +6,13 @@ class ParameterEditorControllerTest : public ParameterTest
 {
     Q_OBJECT
 
+public:
+    explicit ParameterEditorControllerTest(QObject* parent = nullptr)
+        : ParameterTest(parent)
+    {
+        setShareVehicle();
+    }
+
 private slots:
     void _buildDiffQGCFormat();
     void _buildDiffMPFormat();

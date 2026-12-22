@@ -506,4 +506,4 @@ void AshtechProtocolTest::_fixedBaseCheck()
     }
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(AshtechProtocolTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(AshtechProtocolTest)

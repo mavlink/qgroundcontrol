@@ -15,8 +15,12 @@
 
 #include "AppSettings.h"
 #include "Fact.h"
+#include "FileFixtures.h"
 #include "Fixtures/TestFixtures.h"
+#include "MockLink.h"
+#include "MultiVehicleManager.h"
 #include "QGCLoggingCategoryManager.h"
+#include "QGCMAVLink.h"
 #include "SettingsManager.h"
 #include "SignalEmitter.h"
 #include "UnitTest.h"
@@ -85,81 +89,30 @@ void TestFixturesTest::_testCoordWaypointPath()
 }
 
 // ============================================================================
-// TempFile/TempDir Fixtures Tests
+// Temporary Folder Tests
 // ============================================================================
-void TestFixturesTest::_testTempFileFixture()
+void TestFixturesTest::_testTempFolder_data()
 {
-    QString filePath;
-    {
-        TempFileFixture tempFile;
-        QVERIFY(tempFile.isValid());
-        filePath = tempFile.path();
-        QVERIFY(!filePath.isEmpty());
-        QVERIFY(QFile::exists(filePath));
-        // Write and read back
-        const QByteArray testData = "Hello, World!";
-        QVERIFY(tempFile.write(testData));
-        QCOMPARE(tempFile.readAll(), testData);
+    // The folder of the first row must be gone in the second
+    QTest::addColumn<bool>("first");
+    QTest::newRow("first") << true;
+    QTest::newRow("second") << false;
+}
+
+void TestFixturesTest::_testTempFolder()
+{
+    static QString firstFolder;
+    QFETCH(bool, first);
+    const QString path = writeTempFile(QStringLiteral("subdir/test.txt"), "File content");
+    QCOMPARE(path, tempFilePath(QStringLiteral("subdir/test.txt")));
+    QVERIFY(path.startsWith(tempDirPath()));
+    QCOMPARE(TestFixtures::readFile(path), QByteArray("File content"));
+    if (first) {
+        firstFolder = tempDirPath();
+    } else {
+        QVERIFY(!firstFolder.isEmpty() && (firstFolder != tempDirPath()));
+        QVERIFY(!QFile::exists(firstFolder));
     }
-    // File should be deleted after fixture goes out of scope
-    QVERIFY(!QFile::exists(filePath));
-}
-
-void TestFixturesTest::_testTempFileFixtureWithTemplate()
-{
-    TempFileFixture tempFile("testfile_XXXXXX.txt");
-    QVERIFY(tempFile.isValid());
-    const QString path = tempFile.path();
-    QVERIFY(path.contains("testfile_"));
-    QVERIFY(path.endsWith(".txt"));
-    // Write QString content
-    QVERIFY(tempFile.write(QString("Test content")));
-    QCOMPARE(tempFile.readAll(), QByteArray("Test content"));
-}
-
-void TestFixturesTest::_testTempJsonFileFixture()
-{
-    TempJsonFileFixture tempJson;
-    QVERIFY(tempJson.isValid());
-    QVERIFY(tempJson.path().endsWith(".json"));
-
-    const QJsonObject object = {{QStringLiteral("name"), QStringLiteral("qgc")}, {QStringLiteral("value"), 42}};
-    QVERIFY(tempJson.writeJson(object));
-
-    QJsonParseError error{};
-    const QJsonDocument parsed = tempJson.readJson(&error);
-    QCOMPARE(error.error, QJsonParseError::NoError);
-    QCOMPARE(parsed.object().value(QStringLiteral("name")).toString(), QStringLiteral("qgc"));
-    QCOMPARE(parsed.object().value(QStringLiteral("value")).toInt(), 42);
-}
-
-void TestFixturesTest::_testTempDirFixture()
-{
-    QString dirPath;
-    {
-        TempDirFixture tempDir;
-        QVERIFY(tempDir.isValid());
-        dirPath = tempDir.path();
-        QVERIFY(!dirPath.isEmpty());
-        QVERIFY(QDir(dirPath).exists());
-    }
-    // Directory should be deleted after fixture goes out of scope
-    QVERIFY(!QDir(dirPath).exists());
-}
-
-void TestFixturesTest::_testTempDirFixtureCreateFile()
-{
-    TempDirFixture tempDir;
-    QVERIFY(tempDir.isValid());
-    // Create a file in the temp directory
-    const QByteArray content = "File content";
-    const QString filePath = tempDir.createFile("subdir/test.txt", content);
-    QVERIFY(!filePath.isEmpty());
-    QVERIFY(QFile::exists(filePath));
-    // Verify content
-    QFile file(filePath);
-    QVERIFY(file.open(QIODevice::ReadOnly));
-    QCOMPARE(file.readAll(), content);
 }
 
 void TestFixturesTest::_testNetworkReplyFixture()
@@ -206,7 +159,6 @@ void TestFixturesTest::_testWaitForSignalCountHelper()
 {
     TestFixturesSignalEmitter emitter;
     QSignalSpy spy(&emitter, &TestFixturesSignalEmitter::valueChanged);
-    QVERIFY(spy.isValid());
 
     QTimer::singleShot(20, &emitter, [&emitter]() { emitter.emitValueChanged(1); });
     QTimer::singleShot(40, &emitter, [&emitter]() { emitter.emitValueChanged(2); });
@@ -220,56 +172,48 @@ void TestFixturesTest::_testWaitForSignalCountHelper()
 }
 
 // ============================================================================
-// SettingsFixture Tests
+// UnitTest Isolation Tests
 // ============================================================================
-void TestFixturesTest::_testSettingsFixtureRestore()
+void TestFixturesTest::_testSettingsRestored_data()
 {
-    AppSettings* appSettings = SettingsManager::instance()->appSettings();
-    Fact* firmwareFact = appSettings->offlineEditingFirmwareClass();
-    // Get original value
-    const QVariant originalValue = firmwareFact->rawValue();
-    {
-        SettingsFixture settings;
-        // Change firmware type
-        settings.setOfflineFirmware(MAV_AUTOPILOT_ARDUPILOTMEGA);
-        // Verify it changed
-        QVERIFY(firmwareFact->rawValue() != originalValue);
-    }
-    // After fixture destruction, original value should be restored
-    QCOMPARE(firmwareFact->rawValue(), originalValue);
+    // Whichever row runs second sees what the first one left
+    QTest::addColumn<int>("run");
+    QTest::newRow("first") << 1;
+    QTest::newRow("second") << 2;
 }
 
-void TestFixturesTest::_testSettingsFixtureFactValue()
+void TestFixturesTest::_testSettingsRestored()
 {
-    Fact fact(0, QStringLiteral("test"), FactMetaData::valueTypeInt32);
-    fact.setRawValue(1);
-    {
-        SettingsFixture outer;
-        outer.setFactValue(&fact, 2);
-        {
-            SettingsFixture inner;
-            inner.setFactValue(&fact, 3);
-            inner.setFactValue(&fact, 4);
-            QCOMPARE(fact.rawValue().toInt(), 4);
+    AppSettings* const appSettings = SettingsManager::instance()->appSettings();
+    Fact* const firmwareClass = appSettings->offlineEditingFirmwareClass();
+    QCOMPARE(firmwareClass->rawValue(), firmwareClass->rawDefaultValue());
+    firmwareClass->setRawValue(QGCMAVLink::FirmwareClassArduPilot);
+    QVERIFY(firmwareClass->rawValue() != firmwareClass->rawDefaultValue());
+
+    // Set at boot, not to its default
+    Fact* const savePath = appSettings->savePath();
+    QVERIFY(savePath->rawValue() != savePath->rawDefaultValue());
+    static const QVariant bootSavePath = savePath->rawValue();
+    QCOMPARE(savePath->rawValue(), bootSavePath);
+    savePath->setRawValue(QDir::tempPath());
+}
+
+void TestFixturesTest::_testLeftoversNameVehiclesAndLinks()
+{
+    QVERIFY(leftovers().isEmpty());
+
+    MultiVehicleManager::instance()->init();
+    const QPointer<MockLink> mockLink = MockLink::startNoInitialConnectMockLink();
+    QVERIFY(mockLink);
+    const auto disconnect = qScopeGuard([&mockLink] {
+        if (mockLink) {
+            mockLink->disconnect();
         }
-        QCOMPARE(fact.rawValue().toInt(), 2);
-    }
-    QCOMPARE(fact.rawValue().toInt(), 1);
-}
-
-void TestFixturesTest::_testSettingsFixtureDestroyedFact()
-{
-    Fact surviving(0, QStringLiteral("surviving"), FactMetaData::valueTypeInt32);
-    surviving.setRawValue(1);
-    {
-        SettingsFixture settings;
-        Fact temporary(0, QStringLiteral("temporary"), FactMetaData::valueTypeInt32);
-        settings.setFactValue(&temporary, 2);
-        settings.setFactValue(&surviving, 3);
-        QCOMPARE(temporary.rawValue().toInt(), 2);
-        QCOMPARE(surviving.rawValue().toInt(), 3);
-    }
-    QCOMPARE(surviving.rawValue().toInt(), 1);
+    });
+    QTRY_VERIFY_WITH_TIMEOUT(leftovers().contains(QStringLiteral("vehicle")), TestTimeout::longMs());
+    QVERIFY(leftovers().contains(QStringLiteral("link")));
+    // A link which a fixture keeps is not a leftover, and neither is its vehicle
+    QCOMPARE(leftovers(mockLink), QString());
 }
 
 // ============================================================================
@@ -292,4 +236,4 @@ void TestFixturesTest::_testLoggingCategoryFixtureRestore()
     }
 }
 
-UT_REGISTER_TEST(TestFixturesTest, TestLabel::Unit)
+UT_REGISTER_TEST(TestFixturesTest)

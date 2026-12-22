@@ -3,7 +3,6 @@
 #include <QtCore/QCoreApplication>
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QMetaEnum>
-#include <QtCore/QTemporaryDir>
 #include <QtCore/QUrl>
 #include <QtGui/QImage>
 #include <QtMultimedia/QMediaCaptureSession>
@@ -107,9 +106,6 @@ void QtVideoRecorderTest::_testContainers()
 
 void QtVideoRecorderTest::_testRecordsFrameInput()
 {
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-
     _ignoreEncoderFallbacks();
     QMediaCaptureSession session;
     QVideoFrameInput input;
@@ -120,7 +116,7 @@ void QtVideoRecorderTest::_testRecordsFrameInput()
     QSignalSpy startedSpy(&recorder, &QtVideoRecorder::recordingStarted);
     QSignalSpy finishedSpy(&recorder, &QtVideoRecorder::recordingFinished);
 
-    recorder.start(tempDir.filePath(QStringLiteral("frames.mkv")), QMediaFormat::Matroska, QMediaFormat::VideoCodec::Unspecified, QtVideoRecorder::recordingQuality(1));
+    recorder.start(tempFilePath(QStringLiteral("frames.mkv")), QMediaFormat::Matroska, QMediaFormat::VideoCodec::Unspecified, QtVideoRecorder::recordingQuality(1));
     QVERIFY(recorder.active());
     // Recording from the request on; its file starts with the first frame encoded.
     QVERIFY(recorder.recording());
@@ -183,8 +179,6 @@ void QtVideoRecorderTest::_testRecordsFrameInput()
 
 void QtVideoRecorderTest::_testQueuedRetryHonorsStop()
 {
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
     QMediaCaptureSession session;
     QVideoFrameInput input;
     session.setVideoFrameInput(&input);
@@ -195,7 +189,7 @@ void QtVideoRecorderTest::_testQueuedRetryHonorsStop()
     // A format failed with others left to try: the next one is queued...
     recorder._pendingFormats = QtVideoRecorder::recordingFormats(QMediaFormat::Matroska);
     QVERIFY(!recorder._pendingFormats.isEmpty());
-    recorder._recordingBase = tempDir.filePath(QStringLiteral("failed"));
+    recorder._recordingBase = tempFilePath(QStringLiteral("failed"));
     recorder._recordingError = QStringLiteral("encoder failed");
     recorder._onRecordingNotStarted();
 
@@ -209,8 +203,6 @@ void QtVideoRecorderTest::_testQueuedRetryHonorsStop()
 void QtVideoRecorderTest::_testQueuedRetryYieldsToNewStart()
 {
     _ignoreEncoderFallbacks();
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
     QMediaCaptureSession session;
     QVideoFrameInput input;
     session.setVideoFrameInput(&input);
@@ -218,12 +210,12 @@ void QtVideoRecorderTest::_testQueuedRetryYieldsToNewStart()
     session.setRecorder(recorder.mediaRecorder());
 
     recorder._pendingFormats = QtVideoRecorder::recordingFormats(QMediaFormat::Matroska);
-    recorder._recordingBase = tempDir.filePath(QStringLiteral("failed"));
+    recorder._recordingBase = tempFilePath(QStringLiteral("failed"));
     recorder._recordingError = QStringLiteral("encoder failed");
     recorder._onRecordingNotStarted();
 
     // A new recording starts before the queued retry runs, which then leaves its file and formats alone.
-    recorder.start(tempDir.filePath(QStringLiteral("new.mkv")), QMediaFormat::Matroska);
+    recorder.start(tempFilePath(QStringLiteral("new.mkv")), QMediaFormat::Matroska);
     QVERIFY(recorder.active());
     const QString file = recorder._recordingFile;
     const qsizetype pending = recorder._pendingFormats.size();
@@ -235,4 +227,4 @@ void QtVideoRecorderTest::_testQueuedRetryYieldsToNewStart()
     QTRY_VERIFY_WITH_TIMEOUT(!recorder.active(), TestTimeout::mediumMs());
 }
 
-UT_REGISTER_TEST(QtVideoRecorderTest, TestLabel::Integration)
+UT_REGISTER_TEST(QtVideoRecorderTest)

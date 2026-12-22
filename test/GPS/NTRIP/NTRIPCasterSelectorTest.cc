@@ -121,4 +121,4 @@ void NTRIPCasterSelectorTest::_equivalentCasterAddresses()
     QCOMPARE(selector.connection(), equivalent ? account.connection : backup.connection);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(NTRIPCasterSelectorTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(NTRIPCasterSelectorTest)

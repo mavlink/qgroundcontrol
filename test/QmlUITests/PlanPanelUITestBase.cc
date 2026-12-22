@@ -50,16 +50,6 @@ QList<QQuickItem*> findGeoMapItems(QQuickItem* parent, const QString& objectName
     return items;
 }
 
-bool geoMapVisualsLoaded(const QQuickItem* item)
-{
-    for (const QQuickItem* parent = item->parentItem(); parent; item = parent, parent = parent->parentItem()) {
-        if (parent->inherits("QQuickLoader") && (parent->property("item").value<QQuickItem*>() != item)) {
-            return false;
-        }
-    }
-    return true;
-}
-
 QPointF mapScreenPoint(QQuickItem* map, const QGeoCoordinate& coordinate)
 {
     QVariant screenPoint;
@@ -133,7 +123,7 @@ void PlanPanelUITestBase::_startPlanPanel()
 void PlanPanelUITestBase::_openPlanView()
 {
     QVERIFY2(clickToolSelectDropdownButton(QStringLiteral("toolbar_viewPlan")), "Failed to navigate to Plan view");
-    QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("mainView_plan"), 2000), "Plan view did not appear");
+    QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("mainView_plan")), "Plan view did not appear");
     QTest::qWait(_viewDelay);
 
     // Resizing while the Fly view is showing makes its map log a binding loop
@@ -152,10 +142,10 @@ void PlanPanelUITestBase::_openPlanView()
                      const QGeoCoordinate c = map->property("center").value<QGeoCoordinate>();
                      return c.isValid() && (c.distanceTo(mapCenter) < 1.0);
                  },
-                 3000),
+                 TestTimeout::mediumMs()),
              "Map did not settle on the requested center");
 
-    QVERIFY2(findVisibleItem(_rootItem, QLatin1String(kPlanPanel), 2000), "Tabbed plan panel did not appear");
+    QVERIFY2(findVisibleItem(_rootItem, QLatin1String(kPlanPanel)), "Tabbed plan panel did not appear");
 }
 
 void PlanPanelUITestBase::_clickMap(qreal fractionX, qreal fractionY)
@@ -171,7 +161,7 @@ void PlanPanelUITestBase::_setHome()
                      MissionController* const controller = _missionController();
                      return controller && controller->homePositionSet();
                  },
-                 2000, QStringLiteral("home position set")),
+                 TestTimeout::mediumMs(), QStringLiteral("home position set")),
              "Map click on the Plan tab did not set home");
 }
 
@@ -195,7 +185,7 @@ bool PlanPanelUITestBase::_selectTab(const QString& tab)
     if (!clickButton(tabObjectName(tab))) {
         return false;
     }
-    return waitForCondition([&] { return _currentTab() == tab; }, 2000, QStringLiteral("current tab %1").arg(tab));
+    return waitForCondition([&] { return _currentTab() == tab; }, TestTimeout::mediumMs(), QStringLiteral("current tab %1").arg(tab));
 }
 
 void PlanPanelUITestBase::_setHomeAndOpenMission()
@@ -221,7 +211,7 @@ void PlanPanelUITestBase::_buildMission(int waypointCount)
                      MissionController* const controller = _missionController();
                      return controller && controller->visualItems()->count() == expectedItemCount;
                  },
-                 3000, QStringLiteral("mission built")),
+                 TestTimeout::mediumMs(), QStringLiteral("mission built")),
              "Mission items were not inserted");
 }
 
@@ -239,13 +229,13 @@ void PlanPanelUITestBase::_addGeoMapRallyPoint(QQuickItem*& marker)
     QVERIFY_NO_FAILURE(_clickMap(0.4, 0.5));
     MissionController* const controller = _missionController();
     QVERIFY(controller);
-    QVERIFY2(waitForCondition([&] { return controller->homePositionSet(); }, 2000, QStringLiteral("home set")), "Map click on the Plan tab did not set home");
+    QVERIFY2(waitForCondition([&] { return controller->homePositionSet(); }, TestTimeout::mediumMs(), QStringLiteral("home set")), "Map click on the Plan tab did not set home");
 
     RallyPointController* const rally = _planMasterController()->rallyPointController();
     QVERIFY2(rally->supported(), "Offline vehicle should support rally points");
     QVERIFY2(_selectTab(QStringLiteral("rally")), "Failed to open the Rally tab");
     QVERIFY_NO_FAILURE(_clickMap(0.5, 0.5));
-    QVERIFY2(waitForCondition([&] { return rally->points()->count() == 1; }, 2000, QStringLiteral("point added")), "Map click did not add a rally point");
+    QVERIFY2(waitForCondition([&] { return rally->points()->count() == 1; }, TestTimeout::mediumMs(), QStringLiteral("point added")), "Map click did not add a rally point");
 
     QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
     QVERIFY(map);
@@ -255,6 +245,6 @@ void PlanPanelUITestBase::_addGeoMapRallyPoint(QQuickItem*& marker)
                      marker = markers.isEmpty() ? nullptr : markers.first();
                      return marker != nullptr;
                  },
-                 2000, QStringLiteral("rally marker")),
+                 TestTimeout::mediumMs(), QStringLiteral("rally marker")),
              "The rally point has no map marker");
 }

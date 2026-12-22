@@ -30,15 +30,22 @@ set_source_files_properties(
 
 target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
+# They keep a CPU busy
+set(QGC_TEST_PROCESSORS 2)
+
 add_qgc_test_suites(TopLevelViewsTest LABELS Integration NoSanitizer TIMEOUT 120)
 add_qgc_test_suites(
-    PX4VehicleConfigUITest
     APMFreshFlashUITest
     APMMotorIdentificationUITest
     LABELS Integration NoSanitizer
     TIMEOUT 180
 )
-add_qgc_test_suites(APMVehicleConfigUITest LABELS Integration NoSanitizer TIMEOUT 360)
+add_qgc_test_suites(
+    APMVehicleConfigUITest
+    PX4VehicleConfigUITest
+    LABELS Integration NoSanitizer
+    TIMEOUT 360
+)
 add_qgc_test_suites(
     PX4SensorsCalibrationUITest
     ToolbarIndicatorUITest

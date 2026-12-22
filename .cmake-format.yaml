@@ -177,6 +177,7 @@ parse:
       kwargs:
         TIMEOUT: '?'
         SHARDS: '?'
+        PROCESSORS: '?'
         LABELS: +
         RESOURCE_LOCK: +
         SKIP_REGEX: +
@@ -191,6 +192,7 @@ parse:
       kwargs:
         TIMEOUT: '?'
         SHARDS: '?'
+        PROCESSORS: '?'
         LABELS: +
         RESOURCE_LOCK: +
         SKIP_REGEX: +

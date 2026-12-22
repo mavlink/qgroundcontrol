@@ -315,4 +315,4 @@ void JsonHelperTest::_loadSaveGeoCoordinateArrayQList_test()
     QVERIFY(errorString.contains(QStringLiteral("String")));
 }
 
-QGC_REGISTER_PORTABLE_TEST(JsonHelperTest, TestLabel::Unit, TestLabel::Utilities)
+QGC_REGISTER_PORTABLE_TEST(JsonHelperTest)

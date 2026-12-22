@@ -118,8 +118,8 @@ The timeouts and sanitizer behavior are described in [test/README.md](../test/RE
 
 | Option | Default | Purpose |
 | --- | --- | --- |
-| `QGC_TEST_TIMEOUT_UNIT`, `_INTEGRATION`, `_SLOW`, `_DEFAULT` | 60, 120, 180, 90 | CTest timeouts in seconds; sanitizer and coverage builds raise them |
-| `QGC_TEST_PARALLEL_LEVEL` | Logical cores | Parallelism of the `check*` targets |
+| `QGC_TEST_TIMEOUT_UNIT`, `_INTEGRATION`, `_SLOW`, `_DEFAULT` | 60, 120, 180, 90 | CTest timeouts in seconds; sanitizer, coverage and MSVC Debug builds raise them |
+| `QGC_TEST_PARALLEL_LEVEL` | 2 × logical cores | CTest slots of the `check*` targets |
 | `QGC_TEST_FLAKY_REPEAT` | 3 | `check-flaky` repeat count |
 | `QGC_TEST_ONSCREEN` | `OFF` | Run tests on the native display instead of offscreen |
 | `QGC_TEST_DETECT_LEAKS` | `OFF` | Let ASan run LSan leak detection, which needs `ptrace` permission |
@@ -138,8 +138,8 @@ Vulkan Qt Quick and GLMemory on Linux, GLMemory on Android, IOSurface on Apple p
 together on Windows. `QGC_GST_ENABLE_AHARDWAREBUFFER` (Android, OFF by default) adds the AHardwareBuffer path: no
 sink bin can reach it at runtime, and no GStreamer SDK has the header it is written against ("Opt-in AHardwareBuffer
 path" in the [GStreamer README](../src/VideoManager/GStreamer/README.md#hwbuffers--gpu-paths)). A path whose
-GStreamer pieces configure doesn't find is left out, and a build with none shows video through the CPU only. CI
-compiles the GStreamer module once more with the paths off.
+GStreamer pieces configure doesn't find is left out, and a build with none shows video through the CPU only, as
+`Linux-custom` does.
 
 ## Presets
 
@@ -184,7 +184,10 @@ need, and unity builds of QGC targets (`QGC_UNITY_BUILD=ON`). CI builds with the
 - `Linux-sanitizers` — Debug with tests, ASan + UBSan and `QGC_TEST_DETECT_LEAKS=ON`, in `build/Linux-sanitizers`;
   its test preset also excludes `NoSanitizer`. `cmake --workflow --preset Linux-sanitizers` reproduces CI's
   sanitizer job.
+- `Linux-custom` — Debug build of `custom-example/` without the video GPU paths; its test preset runs the `Unit` tests without `StockUI`.
 - `iOS-simulator` — x86_64 simulator Debug build without tests.
+
+`macOS-ci-debug` and `Windows-ci-debug` are the unity Debug builds whose tests CI runs on those platforms.
 
 The `just configure` and `just build` recipes use the matching `default*` configure and build
 presets for `BUILD_TYPE`. `just test` always uses the `default` test preset and passes `BUILD_TYPE`

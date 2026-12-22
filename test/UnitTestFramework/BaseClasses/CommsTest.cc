@@ -98,23 +98,7 @@ Vehicle* CommsTest::createMockLinkAndWaitForVehicle(const QString& name, MAV_AUT
 
 std::pair<Vehicle*, MockLink*> CommsTest::createAdditionalMockVehicle(const QString& name)
 {
-    expectAppMessage(QRegularExpression(QStringLiteral("Connected to Vehicle [0-9]+")));
-    const auto link = createMockLink(name);
-    auto* mock = qobject_cast<MockLink*>(link.get());
-    if (!mock) {
-        return {};
-    }
-
-    auto* vehicles = MultiVehicleManager::instance();
-    const auto connected = [vehicles, mock]() {
-        auto* vehicle = vehicles->getVehicleById(mock->vehicleId());
-        return vehicle && vehicle->isInitialConnectComplete();
-    };
-    if (!waitForCondition(connected, TestTimeout::longMs(), QStringLiteral("additional mock vehicle initial connection"))) {
-        return {};
-    }
-    verifyExpectedLogMessage();
-    return {vehicles->getVehicleById(mock->vehicleId()), mock};
+    return connectAdditionalVehicle([this, &name] { return qobject_cast<MockLink*>(createMockLink(name).get()); });
 }
 
 void CommsTest::disconnectAllLinks()

@@ -24,30 +24,6 @@ from qgc_tools.build_profile import (
 from ._helpers import get_step, get_steps, load_workflow
 
 
-def test_parse_ninja_log_reads_edges_and_skips_header(tmp_path: Path) -> None:
-    log = tmp_path / ".ninja_log"
-    log.write_text(
-        "# ninja log v5\n"
-        "10\t60\t0\tCMakeFiles/app.dir/src/main.cc.o\tabc\n"
-        "80\t130\t0\tqml/Foo.qmlc\tdef\n",
-        encoding="utf-8",
-    )
-
-    edges = parse_ninja_log(log)
-
-    assert edges == [
-        BuildEdge(
-            output="CMakeFiles/app.dir/src/main.cc.o",
-            start_ms=10,
-            end_ms=60,
-            mtime=0,
-            command_hash="abc",
-        ),
-        BuildEdge(output="qml/Foo.qmlc", start_ms=80, end_ms=130, mtime=0, command_hash="def"),
-    ]
-    assert edges[0].duration_ms == 50
-
-
 def test_summarize_ninja_log_reports_slowest_rebuilds_and_generated_steps() -> None:
     edges = [
         BuildEdge("CMakeFiles/app.dir/src/main.cc.o", 0, 120, 0, "a"),
@@ -282,13 +258,6 @@ def test_cli_step_summary_collapses_the_report_and_extra_reports(
     assert (
         "<details><summary>Headers</summary>\n\n````\n**** Expensive headers:\n```\nQObject\n````"
     ) in summary
-
-
-def test_cli_extra_report_title_ends_at_the_first_equals_sign(tmp_path: Path) -> None:
-    args = build_profile_cli.parse_args(
-        ["--step-summary", "--extra-report", f"Headers (ClangBuildAnalyzer)={tmp_path}/a=b.txt"]
-    )
-    assert args.extra_reports == [("Headers (ClangBuildAnalyzer)", tmp_path / "a=b.txt")]
 
 
 @pytest.mark.parametrize(

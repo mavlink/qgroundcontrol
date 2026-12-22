@@ -84,7 +84,8 @@ public:
 
     QGeoCoordinate center() const;
     /// The world repeats east-west: the view moves to the copy of center nearest to where it is, so a center
-    /// across the antimeridian is a short move over it rather than a trip around the world.
+    /// across the antimeridian is a short move over it rather than a trip around the world. An invalid center is
+    /// ignored: every later one is placed relative to it, so the view could not come back from it.
     void setCenter(const QGeoCoordinate& center);
 
     /// The center in world meters. Its x is unwrapped (see TileMath): it leaves the canonical world when the view

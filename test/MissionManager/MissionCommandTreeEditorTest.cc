@@ -1,20 +1,80 @@
 #include "MissionCommandTreeEditorTest.h"
 
+#include <memory>
 #include <utility>
 
+#include <QtCore/QDebug>
+#include <QtCore/QMetaProperty>
 #include <QtCore/QRegularExpression>
-#include <QtCore/QScopeGuard>
 #include <QtQml/QQmlApplicationEngine>
+#include <QtQml/QQmlComponent>
 #include <QtQml/QQmlContext>
 
 #include "AppSettings.h"
+#include "CameraSection.h"
 #include "FirmwarePlugin.h"
 #include "FirmwarePluginManager.h"
-#include "Fixtures/RAIIFixtures.h"
+#include "MissionCommandTree.h"
+#include "MissionCommandUIInfo.h"
 #include "PlanMasterController.h"
 #include "QGCCorePlugin.h"
 #include "SettingsManager.h"
 #include "SimpleMissionItem.h"
+#include "SpeedSection.h"
+#include "Vehicle.h"
+#include "VehicleSupports.h"
+
+namespace {
+
+/// The values of @p object's properties, but for the objects among them.
+QString describe(const QObject& object)
+{
+    QString values;
+    QDebug stream(&values);
+    const QMetaObject* const metaObject = object.metaObject();
+    for (int i = 0; i < metaObject->propertyCount(); i++) {
+        const QMetaProperty property = metaObject->property(i);
+        if (!property.metaType().flags().testFlag(QMetaType::PointerToQObject)) {
+            stream << property.read(&object);
+        }
+    }
+    return values;
+}
+
+/// What @p item's editor is made from: items with the same description get the same editor.
+QString describeEditor(SimpleMissionItem& item, Vehicle* vehicle)
+{
+    const MissionCommandUIInfo* const uiInfo = MissionCommandTree::instance()->getUIInfo(vehicle, QGCMAVLink::VehicleClassGeneric, item.mavCommand());
+    QString description =
+        QString::number(vehicle->vtol()) + QString::number(vehicle->supports()->terrainFrame()) + describe(item) + describe(*item.speedSection()) + describe(*item.cameraSection());
+    if (uiInfo) {
+        description += describe(*uiInfo);
+        for (int param = 1; param <= 7; param++) {
+            bool showUI = false;
+            const MissionCmdParamInfo* const paramInfo = uiInfo->getParamInfo(param, showUI);
+            description += QString::number(showUI) + (paramInfo ? describe(*paramInfo) : QString());
+        }
+    }
+    return description;
+}
+
+}  // namespace
+
+void MissionCommandTreeEditorTest::initTestCase()
+{
+    UnitTest::initTestCase();
+    _engine = QGCCorePlugin::instance()->createQmlApplicationEngine(this);
+    QVERIFY(_engine);
+}
+
+void MissionCommandTreeEditorTest::cleanupTestCase()
+{
+    if (_engine) {
+        QGCCorePlugin::instance()->destroyQmlApplicationEngine(_engine);
+        _engine = nullptr;
+    }
+    UnitTest::cleanupTestCase();
+}
 
 void MissionCommandTreeEditorTest::_testEditors_data()
 {
@@ -36,10 +96,9 @@ void MissionCommandTreeEditorTest::_testEditors()
     QFETCH(QGCMAVLinkTypes::FirmwareClass_t, firmwareClass);
     QFETCH(QGCMAVLinkTypes::VehicleClass_t, vehicleClass);
 
-    TestFixtures::SettingsFixture saved;
     AppSettings* const appSettings = SettingsManager::instance()->appSettings();
-    saved.setFactValue(appSettings->offlineEditingFirmwareClass(), firmwareClass);
-    saved.setFactValue(appSettings->offlineEditingVehicleClass(), vehicleClass);
+    appSettings->offlineEditingFirmwareClass()->setRawValue(firmwareClass);
+    appSettings->offlineEditingVehicleClass()->setRawValue(vehicleClass);
 
     PlanMasterController masterController;
     FirmwarePluginManager* const pluginManager = FirmwarePluginManager::instance();
@@ -51,20 +110,25 @@ void MissionCommandTreeEditorTest::_testEditors()
     }
     QVERIFY(!commands.isEmpty());
 
+    // Most commands have the same editor for several vehicles and firmwares, and one of each is enough
     QVariantList missionItems;
     for (const MAV_CMD command : std::as_const(commands)) {
         SimpleMissionItem* const simpleItem = new SimpleMissionItem(&masterController, false /* flyView */, false /* forLoad */);
         simpleItem->setCommand(command);
-        missionItems.append(QVariant::fromValue(simpleItem));
+        const QString editor = describeEditor(*simpleItem, masterController.controllerVehicle());
+        if (!_testedEditors.contains(editor)) {
+            _testedEditors.insert(editor);
+            missionItems.append(QVariant::fromValue(simpleItem));
+        }
     }
 
-    QQmlApplicationEngine* const qmlAppEngine = QGCCorePlugin::instance()->createQmlApplicationEngine(this);
-    const auto destroyEngine = qScopeGuard([qmlAppEngine]() { QGCCorePlugin::instance()->destroyQmlApplicationEngine(qmlAppEngine); });
-    qmlAppEngine->rootContext()->setContextProperty("planMasterController", &masterController);
-    qmlAppEngine->rootContext()->setContextProperty("missionItems", missionItems);
-    qmlAppEngine->load(QUrl(QStringLiteral("qrc:/qml/MissionCommandTreeEditorTestWindow.qml")));
-    QCOMPARE(qmlAppEngine->rootObjects().size(), 1);
-    QTRY_COMPARE_WITH_TIMEOUT(qmlAppEngine->rootObjects().constFirst()->property("loadedEditorCount").toInt(), missionItems.size(), TestTimeout::mediumMs());
+    QQmlContext context(_engine->rootContext());
+    context.setContextProperty(QStringLiteral("planMasterController"), &masterController);
+    context.setContextProperty(QStringLiteral("missionItems"), missionItems);
+    QQmlComponent component(_engine, QUrl(QStringLiteral("qrc:/qml/MissionCommandTreeEditorTestWindow.qml")));
+    const std::unique_ptr<QObject> window(component.create(&context));
+    QVERIFY2(window, qPrintable(component.errorString()));
+    QTRY_COMPARE_WITH_TIMEOUT(window->property("loadedEditorCount").toInt(), missionItems.size(), TestTimeout::mediumMs());
 }
 
-UT_REGISTER_TEST(MissionCommandTreeEditorTest, TestLabel::Integration, TestLabel::MissionManager)
+UT_REGISTER_TEST(MissionCommandTreeEditorTest)

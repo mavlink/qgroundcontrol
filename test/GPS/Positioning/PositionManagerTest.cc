@@ -1163,4 +1163,4 @@ void PositionManagerTest::_shutdownReleasesSources()
     QVERIFY(!manager.acceptedObservation());
 }
 
-UT_REGISTER_TEST(PositionManagerTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(PositionManagerTest)

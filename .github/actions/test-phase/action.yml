@@ -7,9 +7,6 @@ inputs:
   suite:
     required: true
     description: Unique suite name used in artifacts and reports
-  integration-parallel:
-    default: '2'
-    description: Integration test parallelism (auto uses one process per CPU); CTest resource locks remain enforced
   exclude-labels:
     default: 'Flaky|Network'
     description: Excluded CTest labels for both suites
@@ -43,7 +40,6 @@ runs:
         ctest-output: test-output-${{ inputs.suite }}-integration.txt
         include-labels: 'Integration'
         exclude-labels: ${{ inputs.exclude-labels }}
-        parallel: ${{ inputs.integration-parallel }}
         report-name: Integration Tests (${{ inputs.suite }})
         artifact-name: test-results-${{ inputs.suite }}-integration
         retention-days: 7

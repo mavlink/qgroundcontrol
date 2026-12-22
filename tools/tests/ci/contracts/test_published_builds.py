@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from ci.planning.android_matrix import build_matrix
+from ci.planning.plan_platform import MATRICES
 from ci.publish.publish_decide import REQUIRED_WORKFLOWS
 from qgc_tools.build_artifacts import (
     ARTIFACT_RETENTION_DAYS,
@@ -37,14 +37,15 @@ DOWNLOAD_DOCS = REPO_ROOT / "docs/en/qgc-user-guide/getting_started/download_and
 _PLACEHOLDER = re.compile(r"\$\{\{\s*([\w.]+)\s*\}\}")
 
 
-def _matrix_entries(job: dict[str, Any]) -> list[dict[str, Any]]:
-    """The job's matrix entries on a push: its static include list, or the planned Android legs."""
+def _matrix_entries(workflow: dict[str, Any], job: dict[str, Any]) -> list[dict[str, Any]]:
+    """The job's matrix entries on a push: its static include list, or the legs planned for it."""
     matrix = (job.get("strategy") or {}).get("matrix")
     include = matrix.get("include") if isinstance(matrix, dict) else None
     if isinstance(include, list):
         return include
     if include == "${{ fromJSON(needs.changes.outputs.matrix) }}":
-        return build_matrix(is_pr=False)
+        platform = workflow["jobs"]["changes"]["with"]["platform"]
+        return MATRICES[platform](is_pr=False) if platform in MATRICES else [{}]
     return [{}]
 
 
@@ -56,7 +57,7 @@ def _marked_names(workflow_file: str) -> set[str]:
         for step in job.get("steps") or []:
             if step.get("uses") != ATTEST_ACTION:
                 continue
-            for entry in _matrix_entries(job):
+            for entry in _matrix_entries(workflow, job):
                 context = {
                     "matrix": entry,
                     "env": {**workflow.get("env", {}), **job.get("env", {})},

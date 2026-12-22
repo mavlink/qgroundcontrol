@@ -1,8 +1,6 @@
 #include "MissionControllerTest.h"
 
 #include <QtCore/QRegularExpression>
-#include <QtCore/QScopeGuard>
-#include <QtCore/QTemporaryDir>
 #include <QtMath>
 #include <QtTest/QSignalSpy>
 
@@ -85,8 +83,7 @@ void MissionControllerTest::_testLandToolInsertsSingleRtl()
     appSettings->offlineEditingFirmwareClass()->setRawValue(QGCMAVLink::firmwareClass(MAV_AUTOPILOT_ARDUPILOTMEGA));
     appSettings->offlineEditingVehicleClass()->setRawValue(vehicleClass);
     Fact* const allowMultipleLandingPatterns = SettingsManager::instance()->planViewSettings()->allowMultipleLandingPatterns();
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(allowMultipleLandingPatterns, true);
+    allowMultipleLandingPatterns->setRawValue(true);
 
     _masterController = std::make_unique<PlanMasterController>();
     _masterController->setFlyView(false);
@@ -567,9 +564,7 @@ void MissionControllerTest::_testLoadPlanRoundTripComplexItems()
     QCOMPARE(_missionController->visualItems()->count(), 3);
 
     // Save to a temporary file, reload, and verify the types survive the round-trip
-    QTemporaryDir tmpDir;
-    QVERIFY(tmpDir.isValid());
-    const QString planPath = QStringLiteral("%1/test.%2").arg(tmpDir.path(), _masterController->fileExtension());
+    const QString planPath = QStringLiteral("%1/test.%2").arg(tempDirPath(), _masterController->fileExtension());
     QVERIFY(_masterController->saveToFile(planPath));
 
     _missionController->removeAll();
@@ -681,22 +676,6 @@ void MissionControllerTest::_testUnitsChangeDoesNotDirtyPlan()
     QVERIFY(!rallyPointController->dirty());
 
     UnitsSettings* const unitsSettings = SettingsManager::instance()->unitsSettings();
-    const QList<Fact*> unitsFacts = {
-        unitsSettings->horizontalDistanceUnits(),
-        unitsSettings->verticalDistanceUnits(),
-        unitsSettings->areaUnits(),
-        unitsSettings->speedUnits(),
-    };
-    QVariantList savedUnits;
-    for (const Fact* fact : unitsFacts) {
-        savedUnits.append(fact->rawValue());
-    }
-    const auto restoreUnits = qScopeGuard([&unitsFacts, &savedUnits] {
-        for (qsizetype i = 0; i < unitsFacts.count(); i++) {
-            unitsFacts[i]->setRawValue(savedUnits[i]);
-        }
-    });
-
     const bool toFeet = unitsSettings->horizontalDistanceUnits()->rawValue().toUInt() != UnitsSettings::HorizontalDistanceUnitsFeet;
     unitsSettings->horizontalDistanceUnits()->setRawValue(toFeet ? UnitsSettings::HorizontalDistanceUnitsFeet : UnitsSettings::HorizontalDistanceUnitsMeters);
     unitsSettings->verticalDistanceUnits()->setRawValue(toFeet ? UnitsSettings::VerticalDistanceUnitsFeet : UnitsSettings::VerticalDistanceUnitsMeters);
@@ -747,8 +726,7 @@ void MissionControllerTest::_testApplyDefaultMissionAltitudeOfferedOnlyForExisti
     QVERIFY(!_missionController->applyDefaultMissionAltitudeAvailable());
 
     Fact* const defaultAltFact = SettingsManager::instance()->appSettings()->defaultMissionItemAltitude();
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(defaultAltFact, defaultAltFact->rawValue().toDouble() + 10.0);
+    defaultAltFact->setRawValue(defaultAltFact->rawValue().toDouble() + 10.0);
 
     if (followUp == QStringLiteral("addItem")) {
         QVERIFY(_missionController->insertSimpleMissionItem(coord.atDistanceAndAzimuth(100, 0), -1, false));
@@ -826,8 +804,6 @@ void MissionControllerTest::_testApplyDefaultMissionAltitudeSkipsItemsInOtherFra
     QVERIFY(altFact);
 
     Fact* const defaultAltFact = SettingsManager::instance()->appSettings()->defaultMissionItemAltitude();
-    TestFixtures::SettingsFixture saved;
-    saved.restoreOnExit(defaultAltFact);
 
     const double originalAlt = altFact->rawValue().toDouble();
     const double newDefaultAlt = originalAlt + 37.0;
@@ -837,4 +813,4 @@ void MissionControllerTest::_testApplyDefaultMissionAltitudeSkipsItemsInOtherFra
     QCOMPARE(altFact->rawValue().toDouble(), expectUpdated ? newDefaultAlt : originalAlt);
 }
 
-UT_REGISTER_TEST(MissionControllerTest, TestLabel::Integration, TestLabel::MissionManager)
+UT_REGISTER_TEST(MissionControllerTest)

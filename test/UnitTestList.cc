@@ -1,18 +1,21 @@
 #include "UnitTestList.h"
 
 #include <algorithm>
-#include <cstdlib>
 
 #include <QtCore/QCoreApplication>
+#include <QtCore/QDir>
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QSet>
 #include <QtCore/QSettings>
-#include <QtCore/QTemporaryDir>
+#include <QtCore/QStandardPaths>
 #include <QtGui/QGuiApplication>
 
+#include "AppMessages.h"
 #include "LogManager.h"
+#include "QGCApplication.h"
 #include "QGCLoggingCategory.h"
 #include "QGCLoggingCategoryManager.h"
+#include "UnitTestLabels.h"
 #include "UnitTestTileGenerator.h"
 #include "qgc_version.h"
 
@@ -24,7 +27,7 @@ QGC_LOGGING_CATEGORY(UnitTestListLog, "Test.UnitTestList")
 
 namespace QGCUnitTest {
 
-int runTests(const QStringList& unitTests, int iterations, const QString& outputFile, TestLabels labelFilter, TestShard shard)
+int runTests(const QStringList& unitTests, int iterations, const QString& outputFile, const QStringList& labelFilter, TestShard shard)
 {
     // Serve synthetic tiles on tile cache misses so no test ever hits the network
     UnitTestTileGenerator::install();
@@ -90,6 +93,32 @@ int runTests(const QStringList& unitTests, int iterations, const QString& output
     return result;
 }
 
+void setupProcess(const QGCCommandLineParser::CommandLineParseResult& args)
+{
+    if (!args.runningUnitTests && !args.listTests) {
+        return;
+    }
+    if (args.runningUnitTests) {
+        QGC::setRunningUnitTests();
+    }
+
+    // What a test that crashes leaves behind must not end up among the user's own files
+    QStandardPaths::setTestModeEnabled(true);
+    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation));
+    // On macOS this also moves a temporary folder below the home folder, to a path that does not exist
+    (void) QDir().mkpath(QStandardPaths::writableLocation(QStandardPaths::TempLocation));
+
+    if (!args.onscreen) {
+        if (!qEnvironmentVariableIsSet("QT_QPA_PLATFORM")) {
+            (void) qputenv("QT_QPA_PLATFORM", "offscreen");
+        }
+        // Tests make their own key events. Each process would connect to the desktop's input method, which takes one at
+        // a time.
+        (void) qputenv("QT_IM_MODULES", "none");
+        (void) qputenv("QT_IM_MODULE", "none");
+    }
+}
+
 bool canRunLightweight(const QGCCommandLineParser::CommandLineParseResult& args)
 {
     return args.runningUnitTests && !args.listTests && !args.simpleBootTest && !args.onscreen && !args.unitTests.isEmpty() &&
@@ -98,34 +127,23 @@ bool canRunLightweight(const QGCCommandLineParser::CommandLineParseResult& args)
 
 int runLightweightTests(int& argc, char* argv[], const QGCCommandLineParser::CommandLineParseResult& args)
 {
-    // UnitTest::init clears QSettings on every row. Never share that store with the app or another shard.
-    const QTemporaryDir settingsDir;
-    if (!settingsDir.isValid()) {
-        qCCritical(UnitTestListLog) << "Cannot isolate test settings:" << settingsDir.errorString();
-        return EXIT_FAILURE;
-    }
     QCoreApplication app(argc, argv);
     QCoreApplication::setOrganizationName(QGC_ORG_NAME);
     QCoreApplication::setOrganizationDomain(QGC_ORG_DOMAIN);
-    QCoreApplication::setApplicationName(QStringLiteral("%1_unittest_%2_%3").arg(QGC_APP_NAME, args.unitTests.first()).arg(QCoreApplication::applicationPid()));
+    QCoreApplication::setApplicationName(QGCApplication::testRunName(args.unitTests.first()));
     QSettings::setDefaultFormat(QSettings::IniFormat);
-    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, settingsDir.path());
 
     QGCLoggingCategoryManager::init();
     QGCLoggingCategoryManager::instance()->installFilter(args.loggingOptions.value_or(QString()));
     LogManager::installHandler(args.logOutput);
     LogManager::applyEnvironmentLogLevel();
     const int result = handleTestOptions(args);
+    QGCApplication::removeTestRunData();
     delete LogManager::instance();
     return result;
 }
 
-QStringList registeredTestNames()
-{
-    return UnitTest::registeredTests();
-}
-
-QStringList registeredTestNames(TestLabels labelFilter)
+QStringList registeredTestNames(const QStringList& labelFilter)
 {
     return UnitTest::registeredTests(labelFilter);
 }
@@ -162,26 +180,18 @@ QStringList validateTestNames(const QStringList& testNames)
 int handleTestOptions(const QGCCommandLineParser::CommandLineParseResult& args)
 {
     // Parse label filter if provided
-    TestLabels labelFilter;
+    QStringList labelFilter;
     if (args.labelFilter.has_value() && !args.labelFilter->isEmpty()) {
-        const QStringList requestedLabels = args.labelFilter->split(',', Qt::SkipEmptyParts);
+        const QStringList available = availableLabels();
         QStringList invalidLabels;
-        invalidLabels.reserve(requestedLabels.size());
-        for (const QString& labelName : requestedLabels) {
-            if (labelFromString(labelName) == TestLabel::None) {
-                invalidLabels.append(labelName.trimmed());
-            }
+        const QStringList requestedLabels = args.labelFilter->split(',', Qt::SkipEmptyParts);
+        for (const QString& requested : requestedLabels) {
+            const QString label = requested.trimmed();
+            (available.contains(label, Qt::CaseInsensitive) ? labelFilter : invalidLabels).append(label);
         }
-        if (!invalidLabels.isEmpty()) {
-            qCWarning(UnitTestListLog) << "Invalid label(s):" << invalidLabels.join(", ");
-            qCWarning(UnitTestListLog) << "Available labels:" << availableLabelNames().join(", ");
-            return -1;
-        }
-
-        labelFilter = parseLabels(args.labelFilter.value());
-        if (labelFilter == TestLabels()) {
-            qCWarning(UnitTestListLog) << "Invalid label filter:" << args.labelFilter.value();
-            qCWarning(UnitTestListLog) << "Available labels:" << availableLabelNames().join(", ");
+        if (!invalidLabels.isEmpty() || labelFilter.isEmpty()) {
+            qCWarning(UnitTestListLog) << "Invalid label(s):" << (invalidLabels.isEmpty() ? *args.labelFilter : invalidLabels.join(", "));
+            qCWarning(UnitTestListLog) << "Available labels:" << available.join(", ");
             return -1;
         }
     }
@@ -189,7 +199,7 @@ int handleTestOptions(const QGCCommandLineParser::CommandLineParseResult& args)
     // Handle --list-tests
     if (args.listTests) {
         const QStringList tests = registeredTestNames(labelFilter);
-        const QString filterDesc = labelFilter != TestLabels() ? QString(" matching %1").arg(labelsToString(labelFilter)) : QString();
+        const QString filterDesc = !labelFilter.isEmpty() ? QString(" matching [%1]").arg(labelFilter.join(", ")) : QString();
 
         qCInfo(UnitTestListLog).noquote() << QString("Available unit tests%1: %2").arg(filterDesc).arg(tests.count());
 
@@ -197,7 +207,7 @@ int handleTestOptions(const QGCCommandLineParser::CommandLineParseResult& args)
             qInfo().noquote() << "  " << test;
         }
 
-        qCInfo(UnitTestListLog).noquote() << QString("\nAvailable labels: %1").arg(availableLabelNames().join(", "));
+        qCInfo(UnitTestListLog).noquote() << QString("\nAvailable labels: %1").arg(availableLabels().join(", "));
 
         return 0;
     }
@@ -208,7 +218,7 @@ int handleTestOptions(const QGCCommandLineParser::CommandLineParseResult& args)
         const QStringList testsToRun = args.unitTests.isEmpty() ? registeredTestNames(labelFilter) : args.unitTests;
         const int testCount = testsToRun.count();
 
-        const QString filterDesc = labelFilter != TestLabels() ? QString(" %1").arg(labelsToString(labelFilter)) : QString();
+        const QString filterDesc = !labelFilter.isEmpty() ? QString(" [%1]").arg(labelFilter.join(", ")) : QString();
 
         qCInfo(UnitTestListLog).noquote() << QString("Running %1 unit test(s)%2...").arg(testCount).arg(filterDesc);
 

@@ -164,7 +164,6 @@ void FactGroupTest::_factNamesSignal_test()
 {
     TestableFactGroup group;
     QSignalSpy spy(&group, &FactGroup::factNamesChanged);
-    QVERIFY(spy.isValid());
 
     Fact fact(0, "f1", FactMetaData::valueTypeDouble, &group);
     group._addFact(&fact, QStringLiteral("f1"));
@@ -175,7 +174,6 @@ void FactGroupTest::_factGroupNamesSignal_test()
 {
     TestableFactGroup parent;
     QSignalSpy spy(&parent, &FactGroup::factGroupNamesChanged);
-    QVERIFY(spy.isValid());
 
     TestableFactGroup* child = new TestableFactGroup(&parent);
     parent._addFactGroup(child, QStringLiteral("sub"));
@@ -188,7 +186,6 @@ void FactGroupTest::_telemetryAvailable_test()
     QVERIFY(!group.telemetryAvailable());
 
     QSignalSpy spy(&group, &FactGroup::telemetryAvailableChanged);
-    QVERIFY(spy.isValid());
 
     group._setTelemetryAvailable(true);
     QVERIFY(group.telemetryAvailable());
@@ -257,4 +254,4 @@ void FactGroupTest::_qmlCallKeepsCppOwnership_test()
 
 #include "FactGroupTest.moc"
 
-UT_REGISTER_TEST(FactGroupTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(FactGroupTest)

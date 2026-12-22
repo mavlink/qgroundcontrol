@@ -3,9 +3,7 @@
 #include <memory>
 
 #include <QtQml/QQmlComponent>
-#include <QtQml/QQmlEngine>
 
-#include "RAIIFixtures.h"
 #include "SettingsManager.h"
 #include "UnitsSettings.h"
 #include "Viewer3DCameraController.h"
@@ -50,16 +48,13 @@ void ScaleBarUnitsTest::_scaleTextFollowsUnitsChange()
     QFETCH(bool, viewer3D);
 
     Fact* const horizontalUnitsFact = SettingsManager::instance()->unitsSettings()->horizontalDistanceUnits();
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(horizontalUnitsFact, UnitsSettings::HorizontalDistanceUnitsMeters);
+    horizontalUnitsFact->setRawValue(UnitsSettings::HorizontalDistanceUnitsMeters);
 
     Viewer3DCameraController controller;
     controller.setViewportSize(QSizeF(800.0, 600.0));
     controller.lookAt(QVector3D(0, 0, 0), 0.0, 60.0, 1000.0);
 
-    QQmlEngine engine;
-    engine.addImportPath(QStringLiteral("qrc:/qml"));
-    QQmlComponent component(&engine);
+    QQmlComponent component(sharedQmlEngine());
     component.setData(qml, QUrl());
     QVariantMap properties;
     if (viewer3D) {
@@ -79,4 +74,4 @@ void ScaleBarUnitsTest::_scaleTextFollowsUnitsChange()
     QVERIFY2(feetText.endsWith(QStringLiteral(" ft")), qPrintable(feetText));
 }
 
-UT_REGISTER_TEST(ScaleBarUnitsTest, TestLabel::Unit)
+UT_REGISTER_TEST(ScaleBarUnitsTest)

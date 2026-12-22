@@ -120,7 +120,7 @@ void GPSReceiverTest::_logsFixTransitionsWithoutCoordinates()
     }
 }
 
-UT_REGISTER_TEST(GPSReceiverTest, TestLabel::Unit)
+UT_REGISTER_TEST(GPSReceiverTest)
 
 void GPSReceiverTest::_outputOverflowWarning_data()
 {
@@ -571,9 +571,8 @@ void GPSReceiverTest::_lateSatelliteCount()
 void GPSReceiverTest::_fixedBaseCheck()
 {
     using Result = GPSFixedBaseCheck::Result;
-    TestFixtures::SettingsFixture saved;
     auto* const units = SettingsManager::instance()->unitsSettings()->horizontalDistanceUnits();
-    saved.setFactValue(units, UnitsSettings::HorizontalDistanceUnitsMeters);
+    units->setRawValue(UnitsSettings::HorizontalDistanceUnitsMeters);
     ScriptedGPSReceiver harness;
     auto& receiver = harness.receiver;
     auto configuration = receiverConfiguration();
@@ -723,10 +722,9 @@ void GPSReceiverTest::_fixedBaseStationHandover()
 
 void GPSReceiverTest::_fixedBaseOutputComponents()
 {
-    TestFixtures::SettingsFixture saved;
     auto* const units = SettingsManager::instance()->unitsSettings();
-    saved.setFactValue(units->horizontalDistanceUnits(), UnitsSettings::HorizontalDistanceUnitsMeters);
-    saved.setFactValue(units->verticalDistanceUnits(), UnitsSettings::VerticalDistanceUnitsFeet);
+    units->horizontalDistanceUnits()->setRawValue(UnitsSettings::HorizontalDistanceUnitsMeters);
+    units->verticalDistanceUnits()->setRawValue(UnitsSettings::VerticalDistanceUnitsFeet);
     CorrectionFixture fixture(std::nullopt);
     ScriptedGPSReceiver harness(&fixture.scheduler, {.corrections = &fixture.corrections});
     auto& receiver = harness.receiver;
@@ -914,11 +912,10 @@ void GPSReceiverTest::_fixedBaseDistance()
     QFETCH(GPSFixedBaseCheck::Result, result);
     QFETCH(QString, metric);
     QFETCH(QString, imperial);
-    TestFixtures::SettingsFixture saved;
     auto* const units = SettingsManager::instance()->unitsSettings()->horizontalDistanceUnits();
     const GPSReceiverMessages::ReceiverStatus status{
         .configured = true, .baseMode = static_cast<int>(BaseModeDefinition::Mode::BaseFixed), .fixedCheck = GPSFixedBaseCheck{result, meters}};
-    saved.setFactValue(units, UnitsSettings::HorizontalDistanceUnitsMeters);
+    units->setRawValue(UnitsSettings::HorizontalDistanceUnitsMeters);
     QVERIFY(GPSReceiverMessages::receiverStatus(status).contains(metric));
     units->setRawValue(UnitsSettings::HorizontalDistanceUnitsFeet);
     QVERIFY(GPSReceiverMessages::receiverStatus(status).contains(imperial));

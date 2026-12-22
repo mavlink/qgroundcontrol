@@ -135,4 +135,4 @@ void VideoStreamOutputRenderTest::_testPictureIsDrawnWhereFitted()
     }
 }
 
-UT_REGISTER_TEST(VideoStreamOutputRenderTest, TestLabel::Integration)
+UT_REGISTER_TEST(VideoStreamOutputRenderTest)

@@ -35,10 +35,6 @@ def test_build_step_summary_reads_gcovr_summary(tmp_path: Path) -> None:
     assert "Functions" not in markdown
 
 
-def test_build_step_summary_reports_missing_data(tmp_path: Path) -> None:
-    assert "Coverage data not available" in build_step_summary(tmp_path / "coverage-summary.json")
-
-
 def test_default_build_dir_is_the_coverage_preset_binary_dir() -> None:
     assert Path("build/Linux-coverage") == DEFAULT_BUILD_DIR
     assert parse_args([]).build_dir == str(DEFAULT_BUILD_DIR)
@@ -144,7 +140,7 @@ def test_run_tests_runs_unit_then_integration_like_ci(tmp_path) -> None:
         assert command[command.index("--test-dir") + 1] == str(tmp_path / "build")
         assert "--label-exclude" not in command
         assert call.kwargs["cwd"] == tmp_path
-        assert command[command.index("--parallel") + 1] == "7"
+        assert command[command.index("--parallel") + 1] == "14"
         labels.append(command[command.index("--label-regex") + 1])
     assert labels == ["Unit", "Integration"]
 

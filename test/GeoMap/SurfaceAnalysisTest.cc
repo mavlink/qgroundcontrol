@@ -430,4 +430,4 @@ void SurfaceAnalysisTest::_reportText()
     QVERIFY(SurfaceAnalysis::seamCauseDescription(SurfaceAnalysis::SeamCause::PendingFlat) != SurfaceAnalysis::seamCauseDescription(SurfaceAnalysis::SeamCause::DegradedFlat));
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(SurfaceAnalysisTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(SurfaceAnalysisTest)

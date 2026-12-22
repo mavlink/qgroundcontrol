@@ -19,14 +19,14 @@ settings, publishing, and signing. The [CI overview](../ci-overview.md) has the 
   toolchain, dependency, and packaging changes (listed in `plan_docker_builds.py`) build all.
 - **Gate jobs**: Linux, Windows, MacOS, Android, and iOS end with a gate job named after the
   workflow. A ruleset should require these five checks, not build jobs: skipped matrix jobs report
-  unexpanded names, and Android's legs differ by event. `test_required_check_gates.py` enforces the
+  unexpanded names, and the legs of Android and Windows differ by event. `test_required_check_gates.py` enforces the
   names and that each gate needs every other job. Which checks are required is a repository ruleset
   setting; upstream's required none on 2026-11-12.
 
 ## Compiler Settings
 
-- **Unity builds**: Linux coverage and sanitizer builds, the iOS simulator build (preset
-  `lean-debug`), and the macOS Debug leg. A redefinition or ambiguity error means two `.cc` files
+- **Unity builds**: Linux coverage, sanitizer and custom builds, the iOS simulator build (preset
+  `lean-debug`), and the macOS and Windows Debug test legs (`*-ci-debug`). A redefinition or ambiguity error means two `.cc` files
   in one batch share file-local names or a file-scope `using namespace`: rename them or set
   `SKIP_UNITY_BUILD_INCLUSION`, and reproduce with `-DQGC_UNITY_BUILD=ON`. Apple batches differ
   from Linux, and adding or removing a source shifts later batches, so errors can appear in files
@@ -47,7 +47,8 @@ settings, publishing, and signing. The [CI overview](../ci-overview.md) has the 
 See [test/README.md](../../test/README.md#running-tests) for how tests run and
 [reporting.md](reporting.md#test-results-and-coverage) for results. Per platform:
 
-- `test-phase` runs Unit and Integration for Linux Debug (coverage and sanitizers) and macOS Debug.
+- `test-phase` runs Unit and Integration for Linux Debug (coverage and sanitizers), macOS Debug, and
+  Windows Debug.
 - Every platform package runs `QGroundControl --simple-boot-test`, which includes the
   [GStreamer self-test](../../src/VideoManager/GStreamer/README.md#boot-self-test) and, on Android,
   the USB serial self-test.
@@ -55,11 +56,10 @@ See [test/README.md](../../test/README.md#running-tests) for how tests run and
   `Linux-sanitizers` excludes `NoSanitizer`. ThreadSanitizer runs only on a Code Analysis dispatch.
 - Manual Linux coverage dispatches also run the `Network|Flaky` tests, which can fail the job.
 - Reproduce a Linux lane with `cmake --workflow --preset Linux-sanitizers` (or `Linux-coverage`).
-- Windows x64 and macOS Release run the portable utility tests (`QGC_BUILD_PORTABLE_TESTS=ON`,
-  label `Portable`).
-- `windows.yml`'s `gstreamer-tests` job runs the GStreamer and video tests, and the only coverage
-  of `cmake/GStreamer`'s Windows script branches. It uses WARP
-  (`QSG_RHI_PREFER_SOFTWARE_RENDERER=1`) because runners have no GPU.
+- Windows (not the cross build), macOS and Linux arm64 Release run the portable utility tests
+  (`QGC_BUILD_PORTABLE_TESTS=ON`, label `Portable`).
+- `windows.yml`'s `debug-tests` job is the only coverage of `cmake/GStreamer`'s Windows script
+  branches. It uses WARP (`QSG_RHI_PREFER_SOFTWARE_RENDERER=1`) because runners have no GPU.
 
 ## Platform Notes
 
@@ -82,8 +82,8 @@ loading the whole SDK hung or crashed QGC.
 
 - Builds a Release device bundle and a Debug x86_64 simulator bundle. The simulator stays x86_64
   because Qt's FFmpeg has no arm64 simulator slice.
-- `ios_boot_test.py` retries boot, install, and silent-launch failures once on a fresh device; QGC
-  failures are not retried. Logs are in the `ios-boot-test` artifact.
+- `ios_boot_test.py` retries boot, install, and silent-launch failures once on a fresh device, and a
+  GStreamer self-test that stalled far past its own time limit; other QGC failures are not retried. Logs are in the `ios-boot-test` artifact.
 
 ### Windows
 
@@ -100,14 +100,13 @@ loading the whole SDK hung or crashed QGC.
 - The coverage leg runs `just translations --check`, which fails on `tr()` calls `lupdate` cannot
   extract (no `Q_OBJECT` or `Q_DECLARE_TR_FUNCTIONS`, outside a class, or through an object).
 - `custom-plugin` job: a separate Debug build of `custom-example` (different global definitions),
-  running Unit tests except `StockUI`.
-- `no-gpu-path` job: the only build with `QGC_GST_ENABLE_GPU_PATHS=OFF`.
+  running Unit tests except `StockUI`. It is also the only build with `QGC_GST_ENABLE_GPU_PATHS=OFF`.
 - ClusterFuzzLite runs on PRs only, with the seed corpus, so a reproducible crash fails the PR even
   if it predates it.
 
 ### Android
 
-- Legs: Linux (primary), macOS, Windows (not on PRs), and a Linux emulator smoke test. PRs build
+- Legs: Linux (primary), macOS and Windows (neither on PRs), and a Linux emulator smoke test. PRs build
   `arm64-v8a` only.
 - `android_apk_check.py` requires 16 KB `PT_LOAD` alignment on 64-bit ABIs (Google Play needs it),
   packaged dependencies for each `DT_NEEDED`, and `zipalign -P 16`.
@@ -123,7 +122,7 @@ loading the whole SDK hung or crashed QGC.
   come from the ECR Public mirror, so PRs, which do not log in to Docker Hub, avoid its pull limit.
   aarch64 cross-compiles (no QEMU).
 - The build container runs unprivileged, with no extra capability, device, or security option
-  (`test_deploy_scripts.py` enforces this), so `entrypoint.py` sets `APPIMAGE_EXTRACT_AND_RUN=1`.
+  (`tools/tests/deploy/test_deploy_scripts.py` enforces this), so `entrypoint.py` sets `APPIMAGE_EXTRACT_AND_RUN=1`.
 - x86_64 Linux variants also build a `.deb`, `.rpm`, or `.pkg.tar.zst`, validated by
   `tools/ci/packaging/validate_native_package.py --install`.
 - Non-PR runs generate and Grype-scan SBOMs.
@@ -312,9 +311,6 @@ anonymously from the bucket's public URL (not CloudFront, which can be stale).
   [seeded](#seeding-the-latest-record) or you use `force_latest`.
 - `latest/` is ordered by version, not commit. A patch release on an older line goes only to
   `builds/<tag>/`. The same tag moved to another commit does replace it.
-- **Credentialed read** (optional): add `PUBLISH_RECORD_READ: credentialed` to the `env` of both
-  `s3-builds` and `s3-latest`, after granting the [extra permissions](#aws-setup). It tells a
-  private record from a missing one.
 - After an upload, `aws_upload.py invalidate` sends `/builds/<ref>/*` or `/latest/*`. A failed
   invalidation fails the job though the files are correct; re-running failed jobs sends it again
   (a hand-started run uploads again first). The first 1,000 paths a month per AWS account are free.
@@ -367,8 +363,8 @@ be reused. Turning the setting off does not unlock releases already locked.
   in `tools/ci/publish/daily_release.py`, then search for `daily` in: that script's docstring,
   `tools/ci/README.md`, `publish.yml`'s head comment, this file, `.github/ci-overview.md`, the
   Release Checklist's _Daily Builds_ section, `cmake/modules/Git.cmake`,
-  `cmake/tests/run_git_configure_depends_test.cmake`, `tools/tests/ci/test_daily_release.py`, and
-  `tools/tests/ci/test_publish_decide.py`. Saved `releases/download/daily/` links break.
+  `cmake/tests/run_git_configure_depends_test.cmake`, `tools/tests/ci/publish/test_daily_release.py`, and
+  `tools/tests/ci/publish/test_publish_decide.py`. Saved `releases/download/daily/` links break.
 
 #### AWS setup
 
@@ -413,35 +409,6 @@ delete on `builds/` or `latest/`):
 
 `MirrorGStreamer` is for `mirror-gstreamer.yml`, which uses the same role. Without
 `s3:GetObject` there it silently re-uploads every file.
-
-**Only for the credentialed read**, add these statements. Without `s3:ListBucket`, S3 answers
-`AccessDenied` instead of `NoSuchKey`, so the first publication of every ref fails.
-
-```json
-[
-  {
-    "Sid": "ReadPublishedRecords",
-    "Effect": "Allow",
-    "Action": "s3:GetObject",
-    "Resource": [
-      "arn:aws:s3:::qgroundcontrol/builds/*/published.json",
-      "arn:aws:s3:::qgroundcontrol/latest/published.json"
-    ]
-  },
-  {
-    "Sid": "TellAMissingRecordFromADeniedOne",
-    "Effect": "Allow",
-    "Action": "s3:ListBucket",
-    "Resource": "arn:aws:s3:::qgroundcontrol"
-  }
-]
-```
-
-With the role's credentials, this must fail with `NoSuchKey`, not `AccessDenied`:
-
-```sh
-aws s3api get-object --bucket qgroundcontrol --key builds/none/published.json /dev/null
-```
 
 **Trust policy.** Publish Builds always presents `refs/heads/master`, even when publishing a tag or
 `Stable*` branch. `Stable_V5.1` still uploads from its own build jobs, so keep its two subjects
@@ -514,7 +481,6 @@ aws iam get-role --role-name <the role's name> --query Role.AssumeRolePolicyDocu
 | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | `Not authorized to perform sts:AssumeRoleWithWebIdentity` | Trust policy lacks the `master` subject or audience, or wrong role ARN                                  |
 | `cannot read https://.../published.json`                  | S3 error (re-run) or the object is not a record (rewrite it, see [seeding](#seeding-the-latest-record)) |
-| `cannot read s3://.../published.json`, `AccessDenied`     | Credentialed read without `s3:GetObject` or `s3:ListBucket`                                             |
 | `S3 upload failed`, `AccessDenied`                        | Missing `s3:PutObject` or `s3:PutObjectAcl`, or the bucket refuses public ACLs                          |
 | `was uploaded but cannot be read back`                    | **Restore public access now**, then re-run the job                                                      |
 | `CloudFront ... not invalidated`                          | Missing `cloudfront:CreateInvalidation` or wrong `AWS_DISTRIBUTION_ID`; re-run failed jobs              |

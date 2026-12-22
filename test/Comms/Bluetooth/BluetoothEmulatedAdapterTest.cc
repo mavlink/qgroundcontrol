@@ -48,4 +48,4 @@ void BluetoothEmulatedAdapterTest::_testOptionalEmulatorHarness()
     QCOMPARE(process.state(), QProcess::NotRunning);
 }
 
-UT_REGISTER_TEST(BluetoothEmulatedAdapterTest, TestLabel::Integration, TestLabel::Comms)
+UT_REGISTER_TEST(BluetoothEmulatedAdapterTest)

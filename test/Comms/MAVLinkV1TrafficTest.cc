@@ -106,4 +106,4 @@ void MAVLinkV1TrafficTest::_testV1RadioStatusDoesNotWarn()
     verifyExpectedLogMessage();
 }
 
-UT_REGISTER_TEST(MAVLinkV1TrafficTest, TestLabel::Integration, TestLabel::Comms)
+UT_REGISTER_TEST(MAVLinkV1TrafficTest)

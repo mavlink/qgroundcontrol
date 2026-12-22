@@ -2,7 +2,6 @@
 
 #include <QtCore/QFile>
 #include <QtCore/QRegularExpression>
-#include <QtCore/QTemporaryDir>
 #include <QtCore/QUrl>
 #include <QtCore/QVariantMap>
 
@@ -25,10 +24,8 @@ QString readFile(const QString& path)
 
 void SubtitleWriterTest::_testLayoutFollowsEachRecording()
 {
-    QTemporaryDir dir;
-    QVERIFY(dir.isValid());
-    const QString video = dir.filePath(QStringLiteral("flight.mp4"));
-    const QString subtitles = dir.filePath(QStringLiteral("flight.ass"));
+    const QString video = tempFilePath(QStringLiteral("flight.mp4"));
+    const QString subtitles = tempFilePath(QStringLiteral("flight.ass"));
 
     SubtitleWriter writer;
     writer.startCapturingTelemetry(video, QSize(1920, 1080));
@@ -57,11 +54,8 @@ void SubtitleWriterTest::_testLayoutFollowsEachRecording()
 
 void SubtitleWriterTest::_testFollowsActiveVehicle()
 {
-    QTemporaryDir dir;
-    QVERIFY(dir.isValid());
-
     SubtitleWriter writer;
-    writer.startCapturingTelemetry(dir.filePath(QStringLiteral("flight.mp4")), QSize(1280, 720));
+    writer.startCapturingTelemetry(tempFilePath(QStringLiteral("flight.mp4")), QSize(1280, 720));
     QVERIFY(!writer._sample(0).values.isEmpty());
 
     // The telemetry Facts belong to the vehicle: once it is gone, samples are empty rather than reading freed Facts.
@@ -74,11 +68,8 @@ void SubtitleWriterTest::_testFollowsActiveVehicle()
 
 void SubtitleWriterTest::_testReadsBack()
 {
-    QTemporaryDir dir;
-    QVERIFY(dir.isValid());
-
     SubtitleWriter writer;
-    writer.startCapturingTelemetry(dir.filePath(QStringLiteral("flight.mp4")), QSize(1280, 720));
+    writer.startCapturingTelemetry(tempFilePath(QStringLiteral("flight.mp4")), QSize(1280, 720));
     const QStringList names = writer._sample(0).names;
     QVERIFY(!names.isEmpty());
     writer._writeSample(writer._sample(0), 1000);
@@ -86,7 +77,7 @@ void SubtitleWriterTest::_testReadsBack()
 
     // The Video Recordings page's reader shows each column's names and values, and the date and time.
     SubtitleTrack track;
-    track.setSource(QUrl::fromLocalFile(dir.filePath(QStringLiteral("flight.ass"))));
+    track.setSource(QUrl::fromLocalFile(tempFilePath(QStringLiteral("flight.ass"))));
     QCOMPARE(track.playResX(), 1280);
     QCOMPARE(track.playResY(), 720);
     track.setPosition(500);
@@ -102,4 +93,4 @@ void SubtitleWriterTest::_testReadsBack()
     QVERIFY(track.events().isEmpty());
 }
 
-UT_REGISTER_TEST(SubtitleWriterTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(SubtitleWriterTest)

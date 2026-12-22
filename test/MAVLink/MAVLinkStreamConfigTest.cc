@@ -192,4 +192,4 @@ void MAVLinkStreamConfigTest::_testInterruptConfigureWithNewRequest()
     QCOMPARE(calls.size(), 4);
 }
 
-UT_REGISTER_TEST(MAVLinkStreamConfigTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(MAVLinkStreamConfigTest)

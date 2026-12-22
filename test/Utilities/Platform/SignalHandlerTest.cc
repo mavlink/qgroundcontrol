@@ -80,4 +80,4 @@ void SignalHandlerTest::_testTerminateIsSignalled()
 #endif
 }
 
-UT_REGISTER_TEST(SignalHandlerTest, TestLabel::Unit, TestLabel::Utilities)
+UT_REGISTER_TEST(SignalHandlerTest)

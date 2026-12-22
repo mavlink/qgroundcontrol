@@ -6,7 +6,7 @@
 #include "SettingsManager.h"
 #include "Viewer3DSettings.h"
 
-UT_REGISTER_TEST(SettingsManagerTest, TestLabel::Unit)
+UT_REGISTER_TEST(SettingsManagerTest)
 
 void SettingsManagerTest::_registerCustomGroup()
 {

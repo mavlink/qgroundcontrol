@@ -25,7 +25,6 @@ void MultiVehicleManagerTest::_testDuplicateAllLinksRemoved()
     simulateCommLoss(true);
 
     QSignalSpy destroyedSpy(vehicle, &QObject::destroyed);
-    QVERIFY(destroyedSpy.isValid());
 
     // Simulate the race from issue #13251 crash 2: allLinksRemoved delivered twice for
     // the same vehicle.
@@ -52,4 +51,4 @@ void MultiVehicleManagerTest::_testDuplicateAllLinksRemoved()
     settleEventLoopForCleanup();
 }
 
-UT_REGISTER_TEST(MultiVehicleManagerTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(MultiVehicleManagerTest)

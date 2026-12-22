@@ -8,7 +8,7 @@
 #include "QGCApplication.h"
 #include "Vehicle.h"
 
-UT_REGISTER_TEST(FactPanelControllerTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(FactPanelControllerTest)
 
 namespace {
 
@@ -68,7 +68,6 @@ void FactPanelControllerTest::_rebootNoticeSuppressionEndsWithVehicle()
     controller.setSuppressRebootMessage(true);
     QVERIFY(controller.suppressRebootMessage());
     QSignalSpy changedSpy(&controller, &FactPanelController::suppressRebootMessageChanged);
-    QVERIFY(changedSpy.isValid());
 
     _disconnectMockLink();
 

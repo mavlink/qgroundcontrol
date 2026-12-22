@@ -9,7 +9,6 @@
 #include <QtCore/QFileInfo>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QScopeGuard>
-#include <QtCore/QTemporaryDir>
 #include <QtMultimedia/QVideoFrame>
 #include <QtMultimedia/QVideoFrameFormat>
 
@@ -76,12 +75,10 @@ void GstVideoReceiverComponentsTest::_testPipelineDotStaysInDirectory()
 
     GSTTEST_REQUIRE_GSTREAMER();
 
-    QTemporaryDir parent;
-    QVERIFY(parent.isValid());
-    QString directory = parent.filePath(QStringLiteral("a/b/dots"));
+    QString directory = tempFilePath(QStringLiteral("a/b/dots"));
     if (fileStem.isEmpty()) {
         // A regular file where the dump directory should go.
-        QFile blocker(parent.filePath(QStringLiteral("blocker")));
+        QFile blocker(tempFilePath(QStringLiteral("blocker")));
         QVERIFY(blocker.open(QIODevice::WriteOnly));
         directory = blocker.fileName() + QStringLiteral("/dots");
         expectLogMessage("Utilities.QGCFileHelper", QtWarningMsg, QRegularExpression(QStringLiteral("failed to create parent directory")));
@@ -445,8 +442,6 @@ void GstVideoReceiverComponentsTest::_testRecordingNamesCodecNoContainerHolds()
         int formatsAsked = 0;
     } listener;
 
-    QTemporaryDir dir;
-    QVERIFY(dir.isValid());
     GstTest::TestPipeline pipeline;
     QVERIFY2(pipeline.launch(QStringLiteral("appsrc name=src caps=video/x-qgc-test ! tee name=tee")), qPrintable(pipeline.error()));
     const GStreamer::GstElementPtr tee = pipeline.element("tee");
@@ -471,7 +466,7 @@ void GstVideoReceiverComponentsTest::_testRecordingNamesCodecNoContainerHolds()
     branch.onSourceStreaming();
 
     // Told as it is, where the muxer would only refuse the stream: no other container is worth asking for.
-    const QString file = dir.filePath(QStringLiteral("unknown.mp4"));
+    const QString file = tempFilePath(QStringLiteral("unknown.mp4"));
     branch.setRequest(RecordingBranch::Request{.file = file, .format = VideoReceiver::FileFormat::Mp4});
     QCOMPARE(listener.failures.size(), 1);
     QVERIFY2(listener.failures.constFirst().contains(QLatin1String("video/x-qgc-test")), qPrintable(listener.failures.constFirst()));
@@ -479,4 +474,4 @@ void GstVideoReceiverComponentsTest::_testRecordingNamesCodecNoContainerHolds()
     QVERIFY(!QFile::exists(file));
 }
 
-UT_REGISTER_TEST(GstVideoReceiverComponentsTest, TestLabel::Unit)
+UT_REGISTER_TEST(GstVideoReceiverComponentsTest)

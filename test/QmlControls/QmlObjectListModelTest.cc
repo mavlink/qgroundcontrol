@@ -24,7 +24,6 @@ void QmlObjectListModelTest::_childDirtyPropagates()
     TestDirtyObject object;
 
     QSignalSpy modelDirtySpy(&model, &QmlObjectListModel::dirtyChanged);
-    QVERIFY(modelDirtySpy.isValid());
 
     model.append(&object);
     model.setDirty(false);
@@ -43,7 +42,6 @@ void QmlObjectListModelTest::_removeDisconnectsDirtyPropagation()
     TestDirtyObject object;
 
     QSignalSpy modelDirtySpy(&model, &QmlObjectListModel::dirtyChanged);
-    QVERIFY(modelDirtySpy.isValid());
 
     model.append(&object);
     model.setDirty(false);
@@ -68,7 +66,6 @@ void QmlObjectListModelTest::_skipDirtyFirstItemSkipsFirstConnection()
     TestDirtyObject secondObject;
 
     QSignalSpy modelDirtySpy(&model, &QmlObjectListModel::dirtyChanged);
-    QVERIFY(modelDirtySpy.isValid());
 
     model.append(&firstObject);
     model.append(&secondObject);
@@ -91,7 +88,6 @@ void QmlObjectListModelTest::_appendObjectWithoutDirtySignal()
     QObject objectWithoutDirtySignal;
 
     QSignalSpy modelDirtySpy(&model, &QmlObjectListModel::dirtyChanged);
-    QVERIFY(modelDirtySpy.isValid());
 
     model.append(&objectWithoutDirtySignal);
     QCOMPARE(model.count(), 1);
@@ -114,7 +110,6 @@ void QmlObjectListModelTest::_swapObjectListTracksDirtyPropagation()
     TestDirtyObject newObject;
 
     QSignalSpy modelDirtySpy(&model, &QmlObjectListModel::dirtyChanged);
-    QVERIFY(modelDirtySpy.isValid());
 
     model.append(&oldObject);
     (void) model.swapObjectList({&newObject});
@@ -139,7 +134,6 @@ void QmlObjectListModelTest::_swapObjectListDirtyItemMarksListDirty()
     dirtyObject.setDirty(true);
 
     QSignalSpy modelDirtySpy(&model, &QmlObjectListModel::dirtyChanged);
-    QVERIFY(modelDirtySpy.isValid());
 
     (void) model.swapObjectList({&cleanObject});
     QCOMPARE(modelDirtySpy.count(), 0);
@@ -151,4 +145,4 @@ void QmlObjectListModelTest::_swapObjectListDirtyItemMarksListDirty()
     QCOMPARE(model.dirty(), true);
 }
 
-UT_REGISTER_TEST(QmlObjectListModelTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(QmlObjectListModelTest)

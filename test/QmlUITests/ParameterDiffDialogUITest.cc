@@ -17,7 +17,7 @@
 #include "QGCFileDialogController.h"
 #include "Vehicle.h"
 
-UT_REGISTER_TEST(ParameterDiffDialogUITest, TestLabel::Integration)
+UT_REGISTER_TEST(ParameterDiffDialogUITest)
 
 // QGC tab-delimited file with SYS_AUTOSTART changed from 4001 → 4002
 static const char* kQGCParamsWithDiff =
@@ -71,7 +71,7 @@ void ParameterDiffDialogUITest::_openDiffDialogForFile(const QString& filePath)
 
 bool ParameterDiffDialogUITest::_labelTextContains(const QString& objectName, const QString& substring)
 {
-    QQuickItem* label = findVisibleItem(_rootItem, objectName, 2000);
+    QQuickItem* label = findVisibleItem(_rootItem, objectName);
     if (!label) {
         QTest::qFail(qPrintable(QStringLiteral("Label not found: %1").arg(objectName)), __FILE__, __LINE__);
         return false;
@@ -92,17 +92,15 @@ void ParameterDiffDialogUITest::_testDiffDialogCases()
 
                         QVERIFY_NO_FAILURE(clickSidebarButton(QStringLiteral("vehicleConfig_parametersButton")));
 
-                        QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("parameterEditor_toolsButton"), 3000), "Parameter editor Tools button never appeared");
+                        QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("parameterEditor_toolsButton")), "Parameter editor Tools button never appeared");
 
                         // -------------------------------------------------------------------------
                         // Case: all parameters already match the vehicle (MP format)
                         // -------------------------------------------------------------------------
                         {
-                            TestFixtures::TempFileFixture tempFile(QStringLiteral("test_XXXXXX.param"));
-                            QVERIFY(tempFile.isValid());
-                            QVERIFY(tempFile.write(QByteArray(kMPParamsNoDiff)));
+                            const QString path = writeTempFile(QStringLiteral("test.param"), kMPParamsNoDiff);
 
-                            QVERIFY_NO_FAILURE(_openDiffDialogForFile(tempFile.path()));
+                            QVERIFY_NO_FAILURE(_openDiffDialogForFile(path));
 
                             if (!_labelTextContains(QStringLiteral("diffSummaryLabel"), QStringLiteral("1 already matches the Vehicle"))) {
                                 return;
@@ -117,12 +115,10 @@ void ParameterDiffDialogUITest::_testDiffDialogCases()
                         // Case: invalid file value — shown as a disabled row, never sent
                         // -------------------------------------------------------------------------
                         {
-                            TestFixtures::TempFileFixture tempFile(QStringLiteral("test_XXXXXX.params"));
-                            QVERIFY(tempFile.isValid());
-                            QVERIFY(tempFile.write(QByteArray(kQGCParamsInvalidValue)));
+                            const QString path = writeTempFile(QStringLiteral("test.params"), kQGCParamsInvalidValue);
 
                             expectLogMessage("QMLControls.ParameterEditorController", QtWarningMsg, QRegularExpression(QStringLiteral("invalid file value.*SYS_AUTOSTART")));
-                            _openDiffDialogForFile(tempFile.path());
+                            _openDiffDialogForFile(path);
                             QVERIFY_NO_FAILURE(verifyExpectedLogMessage());
 
                             if (!_labelTextContains(QStringLiteral("diffSummaryLabel"), QStringLiteral("1 has an invalid value and will not be sent"))) {
@@ -142,11 +138,9 @@ void ParameterDiffDialogUITest::_testDiffDialogCases()
                         // Case: parameter not on vehicle, MP format — cannot be sent
                         // -------------------------------------------------------------------------
                         {
-                            TestFixtures::TempFileFixture tempFile(QStringLiteral("test_XXXXXX.param"));
-                            QVERIFY(tempFile.isValid());
-                            QVERIFY(tempFile.write(QByteArray(kMPParamsMissingParam)));
+                            const QString path = writeTempFile(QStringLiteral("test.param"), kMPParamsMissingParam);
 
-                            QVERIFY_NO_FAILURE(_openDiffDialogForFile(tempFile.path()));
+                            QVERIFY_NO_FAILURE(_openDiffDialogForFile(path));
 
                             if (!_labelTextContains(QStringLiteral("diffSummaryLabel"), QStringLiteral("1 not found on the Vehicle and cannot be sent"))) {
                                 return;
@@ -165,11 +159,9 @@ void ParameterDiffDialogUITest::_testDiffDialogCases()
                         // Case: parameter not on vehicle, QGC format — sent as new to vehicle
                         // -------------------------------------------------------------------------
                         {
-                            TestFixtures::TempFileFixture tempFile(QStringLiteral("test_XXXXXX.params"));
-                            QVERIFY(tempFile.isValid());
-                            QVERIFY(tempFile.write(QByteArray(kQGCParamsUnknownParam)));
+                            const QString path = writeTempFile(QStringLiteral("test.params"), kQGCParamsUnknownParam);
 
-                            QVERIFY_NO_FAILURE(_openDiffDialogForFile(tempFile.path()));
+                            QVERIFY_NO_FAILURE(_openDiffDialogForFile(path));
 
                             if (!_labelTextContains(QStringLiteral("diffSummaryLabel"), QStringLiteral("1 will be changed (including 1 not currently on the Vehicle)"))) {
                                 return;
@@ -192,7 +184,7 @@ void ParameterDiffDialogUITest::_testDiffDialogCases()
                                 return std::any_of(msgs.cbegin(), msgs.cend(),
                                                    [](const LogEntry& entry) { return entry.message.contains(QStringLiteral("Parameter write failed: param: NO_SUCH_PARAM")); });
                             };
-                            QTRY_VERIFY_WITH_TIMEOUT(writeFailedCaptured(), 10000);
+                            QTRY_VERIFY_WITH_TIMEOUT(writeFailedCaptured(), TestTimeout::longMs());
                             QVERIFY_NO_FAILURE(verifyExpectedLogMessage());
 
                             // Dismiss the app message dialog(s) so the next case can use the menus. The write failure already
@@ -222,11 +214,9 @@ void ParameterDiffDialogUITest::_testDiffDialogCases()
                         // checked subset of params is sent
                         // -------------------------------------------------------------------------
                         {
-                            TestFixtures::TempFileFixture tempFile(QStringLiteral("test_XXXXXX.params"));
-                            QVERIFY(tempFile.isValid());
-                            QVERIFY(tempFile.write(QByteArray(kQGCParamsTwoDiffs)));
+                            const QString path = writeTempFile(QStringLiteral("test.params"), kQGCParamsTwoDiffs);
 
-                            QVERIFY_NO_FAILURE(_openDiffDialogForFile(tempFile.path()));
+                            QVERIFY_NO_FAILURE(_openDiffDialogForFile(path));
 
                             // Both rows start checked
                             verifyChecked(QStringLiteral("diffRowCheckbox_SYS_AUTOSTART"), true, QStringLiteral("checkbox case: initial"));
@@ -253,7 +243,7 @@ void ParameterDiffDialogUITest::_testDiffDialogCases()
                             QVERIFY2(acceptDialog(), "Failed to accept checkbox-case dialog");
 
                             // COM_DL_LOSS_T (checked) reaches the vehicle...
-                            QTRY_COMPARE_WITH_TIMEOUT(mockLink->paramValue(1, QStringLiteral("COM_DL_LOSS_T")).toInt(), 20, 5000);
+                            QTRY_COMPARE_WITH_TIMEOUT(mockLink->paramValue(1, QStringLiteral("COM_DL_LOSS_T")).toInt(), 20, TestTimeout::mediumMs());
                             // ...while SYS_AUTOSTART (unchecked) must remain at the vehicle default
                             QCOMPARE(mockLink->paramValue(1, QStringLiteral("SYS_AUTOSTART")).toInt(), 4001);
 
@@ -265,11 +255,9 @@ void ParameterDiffDialogUITest::_testDiffDialogCases()
                         // Case: real difference (QGC format) — accept sends the change to the vehicle
                         // -------------------------------------------------------------------------
                         {
-                            TestFixtures::TempFileFixture tempFile(QStringLiteral("test_XXXXXX.params"));
-                            QVERIFY(tempFile.isValid());
-                            QVERIFY(tempFile.write(QByteArray(kQGCParamsWithDiff)));
+                            const QString path = writeTempFile(QStringLiteral("test.params"), kQGCParamsWithDiff);
 
-                            QVERIFY_NO_FAILURE(_openDiffDialogForFile(tempFile.path()));
+                            QVERIFY_NO_FAILURE(_openDiffDialogForFile(path));
 
                             if (!_labelTextContains(QStringLiteral("diffSummaryLabel"), QStringLiteral("1 will be changed"))) {
                                 return;
@@ -282,12 +270,12 @@ void ParameterDiffDialogUITest::_testDiffDialogCases()
                             QVERIFY2(acceptDialog(), "Failed to accept diff dialog");
 
                             // Verify the new value actually reached the (mock) vehicle
-                            QTRY_COMPARE_WITH_TIMEOUT(mockLink->paramValue(1, QStringLiteral("SYS_AUTOSTART")).toInt(), 4002, 5000);
+                            QTRY_COMPARE_WITH_TIMEOUT(mockLink->paramValue(1, QStringLiteral("SYS_AUTOSTART")).toInt(), 4002, TestTimeout::mediumMs());
                             verifyExpectedLogMessage();
 
                             Fact* fact = vehicle->parameterManager()->getParameter(1, QStringLiteral("SYS_AUTOSTART"));
                             QVERIFY2(fact, "SYS_AUTOSTART fact not found");
-                            QTRY_COMPARE_WITH_TIMEOUT(fact->rawValue().toInt(), 4002, 5000);
+                            QTRY_COMPARE_WITH_TIMEOUT(fact->rawValue().toInt(), 4002, TestTimeout::mediumMs());
 
                             // Let in-flight PARAM_SET/PARAM_REQUEST_READ traffic settle before link teardown
                             waitForParamRefreshQuiet(vehicle);

@@ -450,9 +450,6 @@ void InitialConnectTest::_stateRunMatrix()
 
     // Enable noInitialDownloadWhenArmed setting for armed rows
     auto* noInitialDownloadWhenArmed = SettingsManager::instance()->mavlinkSettings()->noInitialDownloadWhenArmed();
-    const QVariant previousNoInitialDownloadWhenArmed = noInitialDownloadWhenArmed->rawValue();
-    const auto restoreNoInitialDownloadWhenArmed =
-        qScopeGuard([noInitialDownloadWhenArmed, previousNoInitialDownloadWhenArmed]() { noInitialDownloadWhenArmed->setRawValue(previousNoInitialDownloadWhenArmed); });
     noInitialDownloadWhenArmed->setRawValue(armed);
 
     auto* mockConfig = new MockConfiguration(QStringLiteral("StateRunMatrixMock"));
@@ -509,4 +506,4 @@ void InitialConnectTest::_stateRunMatrix()
     _disconnectMockLink();
 }
 
-UT_REGISTER_TEST(InitialConnectTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(InitialConnectTest)

@@ -542,4 +542,4 @@ void GstSourceFactoryStreamTest::_testUdpSourceStopsRightAfterPlaying()
     }
 }
 
-UT_REGISTER_TEST(GstSourceFactoryStreamTest, TestLabel::Integration)
+UT_REGISTER_TEST(GstSourceFactoryStreamTest)

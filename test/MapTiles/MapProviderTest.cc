@@ -274,4 +274,4 @@ void MapProviderTest::_testTianDiTuUserAgent()
     QVERIFY(other.userAgent() == nullptr);
 }
 
-UT_REGISTER_TEST(MapProviderTest, TestLabel::Unit)
+UT_REGISTER_TEST(MapProviderTest)

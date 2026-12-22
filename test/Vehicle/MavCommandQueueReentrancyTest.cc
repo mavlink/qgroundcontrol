@@ -50,4 +50,4 @@ void MavCommandQueueReentrancyTest::_testCloseVehicleFromGiveUpHandler()
     QTRY_VERIFY_WITH_TIMEOUT(MultiVehicleManager::instance()->activeVehicle() == nullptr, TestTimeout::longMs());
 }
 
-UT_REGISTER_TEST(MavCommandQueueReentrancyTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(MavCommandQueueReentrancyTest)

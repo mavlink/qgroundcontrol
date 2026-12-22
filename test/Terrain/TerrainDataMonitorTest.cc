@@ -202,4 +202,4 @@ void TerrainDataMonitorTest::_testTheTileCacheReportsWhatItDiscarded()
     QVERIFY(results.last()->deletedTileSets.isEmpty());
 }
 
-UT_REGISTER_TEST(TerrainDataMonitorTest, TestLabel::Unit, TestLabel::Terrain)
+UT_REGISTER_TEST(TerrainDataMonitorTest)

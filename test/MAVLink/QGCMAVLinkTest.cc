@@ -351,4 +351,4 @@ void QGCMAVLinkTest::_testBoundedStringFieldEmpty()
     QVERIFY(QGCMAVLink::boundedStringField(std::span<const uint8_t>{}).isEmpty());
 }
 
-UT_REGISTER_TEST(QGCMAVLinkTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(QGCMAVLinkTest)

@@ -33,17 +33,7 @@ constexpr const char* kUnpopulatedFacts[] = {
 
 void VehicleDistanceSensorFactGroupTest::_startVehicle(MockConfiguration::Options options)
 {
-    QVERIFY2(!_mockLink, "MockLink already connected");
-
-    QSignalSpy activeVehicleSpy(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged);
-    QVERIFY(activeVehicleSpy.isValid());
-
-    _mockLink = MockLink::startPX4MockLink(options);
-    QVERIFY(_mockLink);
-
-    QVERIFY_SIGNAL_WAIT(activeVehicleSpy, TestTimeout::longMs());
-    _vehicle = MultiVehicleManager::instance()->activeVehicle();
-    QVERIFY(_vehicle);
+    _connectMockLink([options] { return MockLink::startPX4MockLink(options); }, WaitFor::Vehicle);
 }
 
 void VehicleDistanceSensorFactGroupTest::_testProximityTelemetry()
@@ -126,4 +116,4 @@ void VehicleDistanceSensorFactGroupTest::_testNoProximityWithoutOption()
     _disconnectMockLink();
 }
 
-UT_REGISTER_TEST(VehicleDistanceSensorFactGroupTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(VehicleDistanceSensorFactGroupTest)

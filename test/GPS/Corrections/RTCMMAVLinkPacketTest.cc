@@ -58,4 +58,4 @@ void RTCMMAVLinkPacketTest::_packetization()
     QCOMPARE(assembled, bytes);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(RTCMMAVLinkPacketTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(RTCMMAVLinkPacketTest)

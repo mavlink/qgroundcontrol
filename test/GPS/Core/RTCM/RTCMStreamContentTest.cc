@@ -471,4 +471,4 @@ void RTCMStreamContentTest::_clearStartsAgain()
     QCOMPARE(content.problem(START + 2 * WINDOW), Problem::NoObservations);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(RTCMStreamContentTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(RTCMStreamContentTest)

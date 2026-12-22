@@ -10,7 +10,7 @@
 #include "Vehicle.h"
 #include "VehicleComponent.h"
 
-UT_REGISTER_TEST(BetaflightSafetyComponentTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(BetaflightSafetyComponentTest)
 
 VehicleComponent* BetaflightSafetyComponentTest::_safetyComponent() const
 {
@@ -65,50 +65,27 @@ void BetaflightSafetyComponentTest::_summaryFollowsParameters()
     VehicleComponent* const safety = _safetyComponent();
     QVERIFY(safety);
     QSignalSpy changedSpy(safety, &VehicleComponent::summaryItemsChanged);
-    QVERIFY(changedSpy.isValid());
 
-    Fact* const gcsAction = vehicle()->parameterManager()->getParameter(ParameterManager::defaultComponentId, QStringLiteral("GCS_FS_ACTION"));
-    QSignalSpy ackSpy(gcsAction, &Fact::vehicleUpdated);
-    QVERIFY(ackSpy.isValid());
-    gcsAction->setRawValue(1);
+    struct Change
+    {
+        const char* parameter;
+        int value;
+        int item;
+        const char* expected;
+    };
 
-    QCOMPARE(changedSpy.count(), 1);
-    const QList<VehicleSummaryItem> items = safety->summaryItems();
-    QCOMPARE(items[0].value, QStringLiteral("AUTO-LAND"));
-    QCOMPARE(items[0].state, VehicleSummaryItem::Normal);
-    QVERIFY(ackSpy.wait(TestTimeout::mediumMs()));
-
-    ParameterManager* const parameterManager = vehicle()->parameterManager();
-    Fact* const rxLoss = parameterManager->getParameter(ParameterManager::defaultComponentId, QStringLiteral("AP_RX_LOSS"));
-    QSignalSpy rxAckSpy(rxLoss, &Fact::vehicleUpdated);
-    QVERIFY(rxAckSpy.isValid());
-    rxLoss->setRawValue(1);
-
-    QCOMPARE(changedSpy.count(), 2);
-    const QList<VehicleSummaryItem> rxItems = safety->summaryItems();
-    QCOMPARE(rxItems[1].value, QStringLiteral("CONTINUE"));
-    QCOMPARE(rxItems[1].state, VehicleSummaryItem::Normal);
-    QVERIFY(rxAckSpy.wait(TestTimeout::mediumMs()));
-
-    Fact* const fenceDistance = parameterManager->getParameter(ParameterManager::defaultComponentId, QStringLiteral("AP_MAX_DIST"));
-    QSignalSpy fenceDistanceAckSpy(fenceDistance, &Fact::vehicleUpdated);
-    QVERIFY(fenceDistanceAckSpy.isValid());
-    fenceDistance->setRawValue(500);
-
-    QCOMPARE(changedSpy.count(), 3);
-    const QList<VehicleSummaryItem> enabledFenceItems = safety->summaryItems();
-    QCOMPARE(enabledFenceItems[2].value, QStringLiteral("LAND"));
-    QCOMPARE(enabledFenceItems[2].state, VehicleSummaryItem::Normal);
-    QVERIFY(fenceDistanceAckSpy.wait(TestTimeout::mediumMs()));
-
-    Fact* const fenceAction = parameterManager->getParameter(ParameterManager::defaultComponentId, QStringLiteral("AP_FENCE_ACTION"));
-    QSignalSpy fenceActionAckSpy(fenceAction, &Fact::vehicleUpdated);
-    QVERIFY(fenceActionAckSpy.isValid());
-    fenceAction->setRawValue(1);
-
-    QCOMPARE(changedSpy.count(), 4);
-    const QList<VehicleSummaryItem> returnFenceItems = safety->summaryItems();
-    QCOMPARE(returnFenceItems[2].value, QStringLiteral("RTH"));
-    QCOMPARE(returnFenceItems[2].state, VehicleSummaryItem::Normal);
-    QVERIFY(fenceActionAckSpy.wait(TestTimeout::mediumMs()));
+    constexpr Change changes[] = {
+        {"GCS_FS_ACTION", 1, 0, "AUTO-LAND"},
+        {"AP_RX_LOSS", 1, 1, "CONTINUE"},
+        {"AP_MAX_DIST", 500, 2, "LAND"},
+        {"AP_FENCE_ACTION", 1, 2, "RTH"},
+    };
+    for (const Change& change : changes) {
+        changedSpy.clear();
+        QVERIFY_NO_FAILURE(setVehicleParameter(vehicle()->parameterManager()->getParameter(ParameterManager::defaultComponentId, QLatin1String(change.parameter)), change.value));
+        QCOMPARE(changedSpy.count(), 1);
+        const VehicleSummaryItem item = safety->summaryItems().at(change.item);
+        QCOMPARE(item.value, QLatin1String(change.expected));
+        QCOMPARE(item.state, VehicleSummaryItem::Normal);
+    }
 }

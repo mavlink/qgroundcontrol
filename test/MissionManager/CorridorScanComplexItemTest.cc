@@ -370,4 +370,4 @@ void CorridorScanComplexItemTest::_testVisualTransectIndices()
     }
 }
 
-UT_REGISTER_TEST(CorridorScanComplexItemTest, TestLabel::Unit, TestLabel::MissionManager)
+UT_REGISTER_TEST(CorridorScanComplexItemTest)

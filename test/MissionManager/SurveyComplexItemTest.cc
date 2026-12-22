@@ -5,7 +5,6 @@
 
 #include <QtCore/QJsonArray>
 #include <QtCore/QRegularExpression>
-#include <QtCore/QScopeGuard>
 #include <QtTest/QSignalSpy>
 
 #include "CoordFixtures.h"
@@ -638,7 +637,6 @@ void SurveyComplexItemTest::_testConditionGateFirmwareSupport()
     // ArduPilot rejects MAV_CMD_CONDITION_GATE at mission upload, so the gate
     // setting must only make patterns use gates on PX4
     _planViewSettings->useConditionGate()->setRawValue(true);
-    const auto restoreSetting = qScopeGuard([this] { _planViewSettings->useConditionGate()->setRawValue(false); });
 
     // No ArduPilot plugin exists for the generic vehicle type. Patterns ask the vehicle's own plugin about
     // VehicleClassGeneric, so each plugin is checked with both its own class and the generic one.
@@ -656,4 +654,4 @@ void SurveyComplexItemTest::_testConditionGateFirmwareSupport()
     }
 }
 
-UT_REGISTER_TEST(SurveyComplexItemTest, TestLabel::Unit, TestLabel::MissionManager)
+UT_REGISTER_TEST(SurveyComplexItemTest)

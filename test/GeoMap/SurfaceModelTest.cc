@@ -22,7 +22,6 @@
 #include "HeightField.h"
 #include "HeightSource.h"
 #include "PatchGeometry.h"
-#include "RAIIFixtures.h"
 #include "SettingsManager.h"
 #include "SurfaceModel.h"
 #include "TileMath.h"
@@ -826,7 +825,7 @@ void SurfaceModelTest::_tallTerrainRecullsOnDataArrival()
     QVERIFY(field.insertTile(TileMath::TileKey{0, 0, 0}, constantGrid(500.0f)));
     QVERIFY2(!model.updateSettled(), "tall data arrival did not schedule a re-cull");
 
-    QTRY_VERIFY_WITH_TIMEOUT(model.updateSettled(), 5000);
+    QTRY_VERIFY_WITH_TIMEOUT(model.updateSettled(), TestTimeout::mediumMs());
     const QPointF cameraGround = camera.cameraGroundPosition();
     QVERIFY(model.visibleGroundRect().contains(cameraGround));
     bool renderedUnderCamera = false;
@@ -1250,8 +1249,7 @@ void SurfaceModelTest::_surfaceHeightsNotifiedOnPatchChurn()
 void SurfaceModelTest::_cliffMonitorFollowsSetting()
 {
     Fact* const debugUI = SettingsManager::instance()->flyViewSettings()->geoMapDebugUI();
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(debugUI, true);
+    debugUI->setRawValue(true);
 
     GeoMapCamera camera;
     FlatHeightSource source;
@@ -1277,4 +1275,4 @@ void SurfaceModelTest::_cliffMonitorFollowsSetting()
     QCOMPARE_GT(model.patch(edgeKey)->edgeStep, 0.0f);
 }
 
-UT_REGISTER_TEST(SurfaceModelTest, TestLabel::Unit)
+UT_REGISTER_TEST(SurfaceModelTest)

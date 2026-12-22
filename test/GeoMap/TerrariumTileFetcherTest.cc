@@ -974,4 +974,4 @@ void TerrariumTileFetcherTest::_edgePatchKeepsItsHeightsWhereNoDataLiesBeyond()
     }
 }
 
-UT_REGISTER_TEST(TerrariumTileFetcherTest, TestLabel::Integration, TestLabel::Terrain)
+UT_REGISTER_TEST(TerrariumTileFetcherTest)

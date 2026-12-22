@@ -233,4 +233,4 @@ void MAVLinkConsoleControllerTest::_handleClipboardMultilineTest()
     QCOMPARE(result, QStringLiteral("c"));
 }
 
-UT_REGISTER_TEST(MAVLinkConsoleControllerTest, TestLabel::Unit, TestLabel::AnalyzeView)
+UT_REGISTER_TEST(MAVLinkConsoleControllerTest)

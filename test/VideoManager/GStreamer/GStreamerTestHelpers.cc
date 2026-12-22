@@ -11,7 +11,9 @@
 #include <unistd.h>
 #endif
 
+#include <QtCore/QDeadlineTimer>
 #include <QtCore/QFile>
+#include <QtCore/QThread>
 #include <QtNetwork/QTcpSocket>
 
 #include "GStreamer.h"
@@ -24,6 +26,8 @@ namespace {
 struct GstTestStubDecoder
 {
     GstElement parent;
+    // Zeroed by GObject, and accessed with its atomic operations
+    gint flushed;
 };
 
 struct GstTestStubDecoderClass
@@ -50,10 +54,14 @@ GstFlowReturn stubDecoderChain([[maybe_unused]] GstPad* pad, GstObject* parent, 
 
 gboolean stubDecoderEvent(GstPad* pad, GstObject* parent, GstEvent* event)
 {
+    if (GST_EVENT_TYPE(event) == GST_EVENT_FLUSH_START) {
+        g_atomic_int_set(&reinterpret_cast<GstTestStubDecoder*>(parent)->flushed, 1);
+    }
     // Takes the stream's caps without passing them on: nothing ever leaves the decoder.
     if (GST_EVENT_TYPE(event) == GST_EVENT_CAPS) {
         gst_event_unref(event);
-        if (s_stubDecoderFailure.load() != GstTest::StubDecoderFailure::AtCaps) {
+        const GstTest::StubDecoderFailure failure = s_stubDecoderFailure.load();
+        if ((failure != GstTest::StubDecoderFailure::AtCaps) && (failure != GstTest::StubDecoderFailure::AtStop)) {
             return TRUE;
         }
         GST_ELEMENT_ERROR(GST_ELEMENT(parent), RESOURCE, FAILED, ("Simulated hardware decoder failure"), (nullptr));
@@ -62,9 +70,22 @@ gboolean stubDecoderEvent(GstPad* pad, GstObject* parent, GstEvent* event)
     return gst_pad_event_default(pad, parent, event);
 }
 
+GstStateChangeReturn stubDecoderChangeState(GstElement* element, GstStateChange transition)
+{
+    if ((transition == GST_STATE_CHANGE_PAUSED_TO_READY) && (s_stubDecoderFailure.load() == GstTest::StubDecoderFailure::AtStop)) {
+        // Longer than any test waits for the next decoder's picture, but not forever: the thread that stops it is joined
+        const QDeadlineTimer deadline(2 * TestTimeout::mediumDuration());
+        while (!g_atomic_int_get(&reinterpret_cast<GstTestStubDecoder*>(element)->flushed) && !deadline.hasExpired()) {
+            QThread::sleep(std::chrono::milliseconds(5));
+        }
+    }
+    return GST_ELEMENT_CLASS(gst_test_stub_decoder_parent_class)->change_state(element, transition);
+}
+
 void gst_test_stub_decoder_class_init(GstTestStubDecoderClass* klass)
 {
     GstElementClass* const elementClass = GST_ELEMENT_CLASS(klass);
+    elementClass->change_state = stubDecoderChangeState;
     gst_element_class_add_static_pad_template(elementClass, &s_stubDecoderSink);
     gst_element_class_add_static_pad_template(elementClass, &s_stubDecoderSrc);
     gst_element_class_set_static_metadata(elementClass, "QGC test decoder", "Codec/Decoder/Video/Hardware", "Decodes nothing", "QGroundControl");

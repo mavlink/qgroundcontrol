@@ -340,4 +340,4 @@ void PX4SerialPortsControllerTest::_rebootNoticeReturnsWhenPageCloses()
     QVERIFY_TRUE_WAIT(!vehicle()->parameterManager()->pendingWrites(), TestTimeout::mediumMs());
 }
 
-UT_REGISTER_TEST(PX4SerialPortsControllerTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(PX4SerialPortsControllerTest)

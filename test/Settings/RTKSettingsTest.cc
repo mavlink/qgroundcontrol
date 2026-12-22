@@ -388,4 +388,4 @@ void RTKSettingsTest::_baseSiteRollback()
     QCOMPARE(settings.fixedBasePosition(), position);
 }
 
-UT_REGISTER_TEST(RTKSettingsTest, TestLabel::Unit)
+UT_REGISTER_TEST(RTKSettingsTest)

@@ -77,4 +77,4 @@ void NTRIPConnectionConfigTest::_endpointJoinsHostAndPort()
     QCOMPARE(config.endpoint(), endpoint);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(NTRIPConnectionConfigTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(NTRIPConnectionConfigTest)

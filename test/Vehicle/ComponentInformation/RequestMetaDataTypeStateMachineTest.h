@@ -13,6 +13,7 @@ class RequestMetaDataTypeStateMachineTest : public VehicleTest
     Q_OBJECT
 
 private slots:
+    void _disconnectDuringRequestIsNoFailure();
     void _typeToStringReflectsRequestedType();
     void _requestCompleteEmittedForGeneral();
     void _requestCompleteEmittedForParameter();

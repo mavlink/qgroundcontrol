@@ -54,4 +54,4 @@ void VehicleFirmwareUpdateTest::_acknowledgementAppliesToMatchingConnectedVehicl
     QVERIFY(second->newStableFirmwareVersionAcknowledged());
 }
 
-UT_REGISTER_TEST(VehicleFirmwareUpdateTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(VehicleFirmwareUpdateTest)

@@ -159,4 +159,4 @@ void UDPGPSTransportTest::_portInUse()
     QVERIFY(transport.fatalError());
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(UDPGPSTransportTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(UDPGPSTransportTest)

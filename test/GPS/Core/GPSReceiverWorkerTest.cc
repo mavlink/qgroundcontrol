@@ -223,7 +223,7 @@ void GPSReceiverWorkerTest::_sendsCorrectionsToPassiveReceiver()
     QVERIFY(errors.isEmpty());
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(GPSReceiverWorkerTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(GPSReceiverWorkerTest)
 
 namespace {
 

@@ -51,6 +51,18 @@ void GeoMapCameraTest::_defaults()
     QVERIFY(!camera.isPositioned());
 }
 
+void GeoMapCameraTest::_invalidCenterIsIgnored()
+{
+    GeoMapCamera camera;
+    camera.setCenter(QGeoCoordinate());
+    QVERIFY(!camera.isPositioned());
+
+    setupCamera(camera);
+    const QPointF before = camera.centerWorld();
+    camera.setCenter(QGeoCoordinate());
+    QCOMPARE(camera.centerWorld(), before);
+}
+
 void GeoMapCameraTest::_positionedOnExplicitCenter()
 {
     GeoMapCamera camera;
@@ -912,4 +924,4 @@ void GeoMapCameraTest::_scenePose()
     QCOMPARE(poseSpy.count(), 4);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(GeoMapCameraTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(GeoMapCameraTest)

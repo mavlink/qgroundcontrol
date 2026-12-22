@@ -611,4 +611,4 @@ void GeoTest::_qbenchmarkGeodesicDistance()
     QVERIFY(dist > 0);
 }
 
-QGC_REGISTER_PORTABLE_TEST(GeoTest, TestLabel::Unit, TestLabel::Utilities)
+QGC_REGISTER_PORTABLE_TEST(GeoTest)

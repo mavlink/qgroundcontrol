@@ -27,7 +27,7 @@ inputs:
     required: false
     default: ''
   parallel:
-    description: Number of parallel CTest jobs, or 'auto' (one per CPU)
+    description: CTest slots, or 'auto' (two per CPU; a test that keeps a CPU busy takes both)
     required: false
     default: auto
   report-name:
@@ -111,6 +111,7 @@ runs:
         path: |
           ${{ inputs.build-dir }}/${{ inputs.ctest-output }}
           ${{ inputs.build-dir }}/${{ inputs.junit-output }}
+          ${{ inputs.build-dir }}/test-tmp/*/failure-screenshots/*.png
         retention-days: ${{ inputs.retention-days }}
 
     # Codecov writes no summary, so the link lands below the report-name section.

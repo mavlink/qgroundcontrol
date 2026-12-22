@@ -2,7 +2,6 @@
 
 #include <QtCore/QFile>
 #include <QtCore/QRegularExpression>
-#include <QtCore/QTemporaryDir>
 #include <QtTest/QSignalSpy>
 
 #include "GeoFenceController.h"
@@ -78,8 +77,6 @@ void MissionControllerHomeTest::_testHomePositionFromUnderwayVehicleIsNotMovable
     QVERIFY(takeoffItem);
     QVERIFY(takeoffItem->launchTakeoffAtSameLocation());
 
-    ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Failed to connect to pressure backend")));
-    ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Error Initializing Pressure Sensor")));
     vehicle->_setUnderway(true);
 
     QVERIFY(_missionController->property("homePositionFromVehicle").toBool());
@@ -156,9 +153,7 @@ void MissionControllerHomeTest::_testPlanLoadKeepsUnderwayVehicleHome()
     }
     const QGeoCoordinate savedTakeoff = takeoff->coordinate();
 
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-    const QString planFile = tempDir.filePath(textFile ? QStringLiteral("saved_home.waypoints") : QStringLiteral("saved_home.plan"));
+    const QString planFile = tempFilePath(textFile ? QStringLiteral("saved_home.waypoints") : QStringLiteral("saved_home.plan"));
     if (textFile) {
         QFile file(planFile);
         QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Text));
@@ -177,8 +172,6 @@ void MissionControllerHomeTest::_testPlanLoadKeepsUnderwayVehicleHome()
         vehicleHome.setAltitude(488.0);
     }
     vehicle->_setHomePosition(vehicleHome);
-    ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Failed to connect to pressure backend")));
-    ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Error Initializing Pressure Sensor")));
     vehicle->_setUnderway(true);
 
     _masterController->loadFromFile(planFile);
@@ -225,8 +218,6 @@ void MissionControllerHomeTest::_testVehicleMissionDownloadKeepsUnderwayVehicleH
     QCOMPARE(_missionManager->missionItems().count(), 2);
 
     Vehicle* const vehicle = _masterController->managerVehicle();
-    ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Failed to connect to pressure backend")));
-    ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Error Initializing Pressure Sensor")));
     vehicle->sendMavCommand(vehicle->defaultComponentId(), MAV_CMD_NAV_TAKEOFF, false, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 10.0f);
     QTRY_VERIFY_WITH_TIMEOUT(vehicle->underway() && vehicle->homePosition().isValid(), TestTimeout::longMs());
     const QGeoCoordinate vehicleHome = vehicle->homePosition();
@@ -289,4 +280,4 @@ void MissionControllerHomeTest::_testHomeMoveMarksPlanWithItemsChanged()
     QCOMPARE(_missionController->dirty(), expectDirty);
 }
 
-UT_REGISTER_TEST(MissionControllerHomeTest, TestLabel::Integration, TestLabel::MissionManager)
+UT_REGISTER_TEST(MissionControllerHomeTest)

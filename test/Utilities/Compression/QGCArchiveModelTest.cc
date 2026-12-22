@@ -2,10 +2,10 @@
 
 #include <QtCore/QDir>
 #include <QtCore/QRegularExpression>
-#include <QtCore/QTemporaryDir>
 #include <QtTest/QAbstractItemModelTester>
 #include <QtTest/QSignalSpy>
 
+#include "FileFixtures.h"
 #include "QGCArchiveModel.h"
 #include "UnitTest.h"
 
@@ -284,13 +284,9 @@ void QGCArchiveModelTest::_testRefresh()
 // ============================================================================
 void QGCArchiveModelTest::_testInvalidArchive()
 {
-    QTemporaryDir tempDir;
     // Create a corrupt archive
-    const QString corruptPath = tempDir.path() + "/corrupt.zip";
-    QFile corrupt(corruptPath);
-    QVERIFY(corrupt.open(QIODevice::WriteOnly));
-    corrupt.write("This is not a valid ZIP file");
-    corrupt.close();
+    const QString corruptPath = tempDirPath() + "/corrupt.zip";
+    QVERIFY(TestFixtures::writeFile(corruptPath, QByteArrayLiteral("This is not a valid ZIP file")));
     QGCArchiveModel model;
     QSignalSpy errorSpy(&model, &QGCArchiveModel::errorStringChanged);
     QSignalSpy loadingSpy(&model, &QGCArchiveModel::loadingComplete);
@@ -325,7 +321,6 @@ void QGCArchiveModelTest::_testNonExistentArchive()
 // ============================================================================
 void QGCArchiveModelTest::_testArchiveUrl()
 {
-    QTemporaryDir tempDir;
     QGCArchiveModel model;
     QSignalSpy pathSpy(&model, &QGCArchiveModel::archivePathChanged);
     QSignalSpy loadingSpy(&model, &QGCArchiveModel::loadingComplete);
@@ -345,7 +340,7 @@ void QGCArchiveModelTest::_testArchiveUrl()
     pathSpy.clear();
     loadingSpy.clear();
     // Create a temp file to test file:// URL
-    const QString tempZipPath = tempDir.path() + "/test_url.zip";
+    const QString tempZipPath = tempDirPath() + "/test_url.zip";
     QFile::copy(QStringLiteral(":/unittest/manifest.json.zip"), tempZipPath);
     QVERIFY(QFileInfo::exists(tempZipPath));
     const QUrl fileUrl = QUrl::fromLocalFile(tempZipPath);
@@ -487,4 +482,4 @@ void QGCArchiveModelTest::_testModelTesterClearAndReload()
     QVERIFY(model.rowCount() > 0);
 }
 
-UT_REGISTER_TEST(QGCArchiveModelTest, TestLabel::Unit, TestLabel::Utilities)
+UT_REGISTER_TEST_LIGHTWEIGHT(QGCArchiveModelTest)

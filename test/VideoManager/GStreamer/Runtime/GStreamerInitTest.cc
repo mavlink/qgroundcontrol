@@ -11,7 +11,6 @@
 #include <QtCore/QScopeGuard>
 #include <QtCore/QStandardPaths>
 #include <QtCore/QStringList>
-#include <QtCore/QTemporaryDir>
 
 #include "Fixtures/RAIIFixtures.h"
 #include "GStreamer.h"
@@ -355,9 +354,7 @@ void GStreamerInitTest::_testPluginScannerStartFailure()
     if (program.isEmpty()) {
         QSKIP("This environment has no such program");
     }
-    const QTemporaryDir emptyDir;
-    QVERIFY(emptyDir.isValid());
-    const QString path = QFileInfo(program).isAbsolute() ? program : emptyDir.filePath(program);
+    const QString path = QFileInfo(program).isAbsolute() ? program : tempFilePath(program);
 
     const QString found = GStreamer::SelfTest::pluginScannerStartFailure(path);
     if (failure.isEmpty()) {
@@ -632,4 +629,4 @@ void GStreamerInitTest::_testSetCodecPrioritiesReplacesThePreviousOption()
     QCOMPARE(GstTest::videoDecoderRanks(), defaultRanks);
 }
 
-UT_REGISTER_TEST(GStreamerInitTest, TestLabel::Unit)
+UT_REGISTER_TEST(GStreamerInitTest)

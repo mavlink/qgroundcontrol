@@ -10,11 +10,10 @@
 #include "MAVLinkLib.h"
 #include "MockLink.h"
 #include "ParameterManager.h"
-#include "QGCApplication.h"
 #include "Vehicle.h"
 #include "VehicleLinkManager.h"
 
-UT_REGISTER_TEST(APMMotorIdentificationControllerTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(APMMotorIdentificationControllerTest)
 
 void APMMotorIdentificationControllerTest::_setFrame(int frameClass, int frameType)
 {
@@ -24,20 +23,7 @@ void APMMotorIdentificationControllerTest::_setFrame(int frameClass, int frameTy
 
 void APMMotorIdentificationControllerTest::_setParam(const QString& name, int value)
 {
-    Fact* const fact = vehicle()->parameterManager()->getParameter(ParameterManager::defaultComponentId, name);
-    // An unchanged value isn't sent to the vehicle, so there would be no ack to wait for
-    if (fact->rawValue().toInt() == value) {
-        return;
-    }
-
-    QSignalSpy ackSpy(fact, &Fact::vehicleUpdated);
-    QVERIFY(ackSpy.isValid());
-    // ArduPilot only applies a new frame after a reboot
-    qgcApp()->resetRebootMessageDebounce();
-    expectAppMessage(QRegularExpression(QStringLiteral("Vehicle reboot required")));
-    fact->setRawValue(value);
-    QVERIFY(ackSpy.wait(TestTimeout::mediumMs()));
-    verifyExpectedLogMessage();
+    setVehicleParameter(vehicle()->parameterManager()->getParameter(ParameterManager::defaultComponentId, name), value);
 }
 
 int APMMotorIdentificationControllerTest::_intParam(const QString& name) const
@@ -118,7 +104,6 @@ void APMMotorIdentificationControllerTest::_identify()
     QCOMPARE(controller.motorCount(), 4);
     QCOMPARE(controller.positionAngles().count(), 4);
     QSignalSpy runningSpy(&controller, &APMMotorIdentificationController::runningChanged);
-    QVERIFY(runningSpy.isValid());
 
     controller.start(throttlePercent);
     QVERIFY(controller.running());
@@ -151,7 +136,6 @@ void APMMotorIdentificationControllerTest::_ignoresUnavailablePositions()
     APMMotorIdentificationController controller;
     controller.setPulseIntervalMs(50);
     QSignalSpy selectionsSpy(&controller, &APMMotorIdentificationController::selectedPositionsChanged);
-    QVERIFY(selectionsSpy.isValid());
 
     controller.selectPosition(0);
     QVERIFY(selectionsSpy.isEmpty());

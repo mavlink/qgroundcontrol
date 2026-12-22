@@ -171,4 +171,4 @@ void RTCMMAVLinkTest::_testSlowLinkBoundsOversizedEpoch()
     QCOMPARE(link.attempts.size(), sent + 1);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(RTCMMAVLinkTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(RTCMMAVLinkTest)

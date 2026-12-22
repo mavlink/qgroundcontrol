@@ -124,6 +124,9 @@ QGeoCoordinate GeoMapCamera::center() const
 
 void GeoMapCamera::setCenter(const QGeoCoordinate& center)
 {
+    if (!center.isValid()) {
+        return;
+    }
     _setCenterWorld(_nearestWorld(TileMath::geoToWorld(center), _centerWorld.x()));
 }
 

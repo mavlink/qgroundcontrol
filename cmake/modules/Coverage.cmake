@@ -32,8 +32,9 @@ message(STATUS "Code coverage instrumentation enabled")
 # ccache preserves .gcno alongside objects; keep the configured compiler launcher.
 # gcov needs no debug info, so CMAKE_<LANG>_FLAGS_DEBUG keeps control of it (CI uses -g1).
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU")
-    # Qt worker threads share counters; non-atomic updates can corrupt branch counts.
-    set(_qgc_coverage_compile_options --coverage -fprofile-update=atomic -O0)
+    # Atomic updates, which -pthread selects by default, slow hot code about tenfold. Without them, threads that share a
+    # counter lose a few counts and now and then turn one negative, which GCOVR_COMMON_ARGS tolerates.
+    set(_qgc_coverage_compile_options --coverage -fprofile-update=single -O0)
     set(_qgc_coverage_link_options --coverage)
     string(REGEX MATCH "^[0-9]+" _qgc_gcc_major "${CMAKE_CXX_COMPILER_VERSION}")
     find_program(_qgc_gcov_executable NAMES "gcov-${_qgc_gcc_major}" gcov NO_CACHE)

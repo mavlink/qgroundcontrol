@@ -93,7 +93,8 @@ def run_tests(repo_root: Path, build_dir: Path) -> None:
     The coverage test preset supplies the excluded labels; each phase selects its label.
     """
     failed: list[str] = []
-    jobs = str(os.cpu_count() or 1)
+    # A test that keeps a CPU busy takes two (cmake/QGCTest.cmake)
+    slots = str(2 * (os.cpu_count() or 1))
     for label in ("Unit", "Integration"):
         log_info(f"Running {label} tests...")
         result = subprocess.run(
@@ -108,7 +109,7 @@ def run_tests(repo_root: Path, build_dir: Path) -> None:
                 "--label-regex",
                 label,
                 "--parallel",
-                jobs,
+                slots,
             ],
             cwd=repo_root,
             check=False,

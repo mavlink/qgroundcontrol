@@ -36,4 +36,4 @@ void ObjectListModelBaseTest::_flatList()
     QVERIFY(!model.index(0, 1).isValid());
 }
 
-UT_REGISTER_TEST(ObjectListModelBaseTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(ObjectListModelBaseTest)

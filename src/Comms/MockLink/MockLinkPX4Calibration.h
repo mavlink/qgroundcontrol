@@ -130,6 +130,6 @@ private:
     bool _inlineStalls = false;  ///< The simulated barometer, level and gyroscope calibrations never finish
     bool _sideDone[kSideCount] = {};
 
-    static constexpr int kTicksPerSide = 5;    ///< 10Hz ticks to complete one side
-    static constexpr int kTicksToFinish = 10;  ///< 10Hz ticks simulating the final calibration calculation
+    static constexpr int kTicksPerSide = 5;   ///< 10Hz ticks to complete one side
+    static constexpr int kTicksToFinish = 3;  ///< 10Hz ticks simulating the final calibration calculation
 };

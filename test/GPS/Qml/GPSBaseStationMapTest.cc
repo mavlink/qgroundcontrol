@@ -193,4 +193,4 @@ void GPSBaseStationMapTest::_activeVehicleAndExpiry()
     QVERIFY(map.pin->isVisible() && map.line->isVisible());
 }
 
-UT_REGISTER_TEST(GPSBaseStationMapTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(GPSBaseStationMapTest)

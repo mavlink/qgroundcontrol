@@ -396,4 +396,4 @@ void GPSTransportContractTest::_closedPeerIsTerminal()
     }
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(GPSTransportContractTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(GPSTransportContractTest)

@@ -7,7 +7,6 @@
 #include <QtTest/QSignalSpy>
 
 #include "Corrections/Support/CorrectionFixture.h"
-#include "Fixtures/RAIIFixtures.h"
 #include "GPSCorrectionManager.h"
 #include "GPSCorrectionSettings.h"
 #include "GPSReceiver.h"
@@ -27,19 +26,19 @@ using namespace GPSTest;
 
 namespace {
 
-void configureUdp(TestFixtures::SettingsFixture& saved, GPSCorrectionSettings* settings, quint16 port)
+void configureUdp(GPSCorrectionSettings* settings, quint16 port)
 {
-    saved.setFactValue(SettingsManager::instance()->ntripSettings()->ntripServerConnectEnabled(), false);
-    saved.setFactValue(settings->rtcmUdpInputEnabled(), true);
-    saved.setFactValue(settings->rtcmUdpInputPort(), port);
-    saved.setFactValue(settings->correctionSource(), GPSCorrectionSettings::HighestPriority);
+    SettingsManager::instance()->ntripSettings()->ntripServerConnectEnabled()->setRawValue(false);
+    settings->rtcmUdpInputEnabled()->setRawValue(true);
+    settings->rtcmUdpInputPort()->setRawValue(port);
+    settings->correctionSource()->setRawValue(GPSCorrectionSettings::HighestPriority);
 }
 
-void configureUdpOutput(TestFixtures::SettingsFixture& saved, GPSCorrectionSettings* settings, const QString& address, quint16 port)
+void configureUdpOutput(GPSCorrectionSettings* settings, const QString& address, quint16 port)
 {
-    saved.setFactValue(settings->rtcmUdpOutputAddress(), address);
-    saved.setFactValue(settings->rtcmUdpOutputPort(), port);
-    saved.setFactValue(settings->rtcmUdpOutputEnabled(), true);
+    settings->rtcmUdpOutputAddress()->setRawValue(address);
+    settings->rtcmUdpOutputPort()->setRawValue(port);
+    settings->rtcmUdpOutputEnabled()->setRawValue(true);
 }
 
 const UdpForwarder* udpForwarding(const GPSCorrectionManager& corrections)
@@ -346,13 +345,12 @@ void GPSCorrectionManagerTest::_tellsUserWhenVehiclesLoseCorrections()
 
 void GPSCorrectionManagerTest::_sourcesShareForwarder()
 {
-    TestFixtures::SettingsFixture saved;
     auto* settings = SettingsManager::instance()->gpsCorrectionSettings();
-    configureUdp(saved, settings, 0);
+    configureUdp(settings, 0);
     auto* ntripSettings = SettingsManager::instance()->ntripSettings();
-    saved.setFactValue(ntripSettings->ntripServerHostAddress(), QStringLiteral("caster.example.com"));
-    saved.setFactValue(ntripSettings->ntripMountpoint(), QStringLiteral("TEST"));
-    saved.setFactValue(settings->rtcmUdpOutputEnabled(), false);
+    ntripSettings->ntripServerHostAddress()->setRawValue(QStringLiteral("caster.example.com"));
+    ntripSettings->ntripMountpoint()->setRawValue(QStringLiteral("TEST"));
+    settings->rtcmUdpOutputEnabled()->setRawValue(false);
     GPSCorrectionManager corrections;
     NTRIPManager ntrip(nullptr, nullptr, {.corrections = &corrections});
     GPSSettingsBindings::bindNtrip(ntripSettings, &ntrip);
@@ -413,9 +411,8 @@ void GPSCorrectionManagerTest::_sourcesShareForwarder()
 
 void GPSCorrectionManagerTest::_udpSettingsAndShutdown()
 {
-    TestFixtures::SettingsFixture saved;
     auto* settings = SettingsManager::instance()->gpsCorrectionSettings();
-    configureUdp(saved, settings, 0);
+    configureUdp(settings, 0);
     GPSCorrectionManager corrections;
     corrections.rtcmMavlink()->setOutputProvider([]() { return QList<RTCMMAVLink::Output>{{.send = [](const GPSRTCMPacket&) { return true; }}}; });
     GPSSettingsBindings::bindCorrections(settings, &corrections);
@@ -510,11 +507,10 @@ void GPSCorrectionManagerTest::_settingsOwnRouting()
 {
     QFETCH(int, configuredSource);
     QFETCH(GPSCorrectionSettings::CorrectionSource, routedSource);
-    TestFixtures::SettingsFixture saved;
     auto* settings = SettingsManager::instance()->gpsCorrectionSettings();
-    saved.setFactValue(settings->rtcmUdpInputEnabled(), false);
-    saved.setFactValue(settings->rtcmUdpOutputEnabled(), false);
-    saved.setFactValue(settings->correctionSource(), configuredSource);
+    settings->rtcmUdpInputEnabled()->setRawValue(false);
+    settings->rtcmUdpOutputEnabled()->setRawValue(false);
+    settings->correctionSource()->setRawValue(configuredSource);
     GPSCorrectionManager corrections;
     QList<QByteArray> sent;
     captureVehiclePackets(corrections, sent);
@@ -540,13 +536,12 @@ void GPSCorrectionManagerTest::_settingsOwnRouting()
 
 void GPSCorrectionManagerTest::_udpOutputForwardsSelectedStream()
 {
-    TestFixtures::SettingsFixture saved;
     auto* settings = SettingsManager::instance()->gpsCorrectionSettings();
-    saved.setFactValue(settings->rtcmUdpInputEnabled(), false);
-    saved.setFactValue(settings->correctionSource(), GPSCorrectionSettings::HighestPriority);
+    settings->rtcmUdpInputEnabled()->setRawValue(false);
+    settings->correctionSource()->setRawValue(GPSCorrectionSettings::HighestPriority);
     QUdpSocket destination;
     QVERIFY(destination.bind(QHostAddress::LocalHost, 0));
-    configureUdpOutput(saved, settings, QStringLiteral("127.0.0.1"), destination.localPort());
+    configureUdpOutput(settings, QStringLiteral("127.0.0.1"), destination.localPort());
     GPSCorrectionManager corrections;
     GPSSettingsBindings::bindCorrections(settings, &corrections);
     QVERIFY(corrections.udpOutputError().isEmpty());
@@ -618,16 +613,15 @@ void GPSCorrectionManagerTest::_udpOutputReportsSendFailure()
 
 void GPSCorrectionManagerTest::_udpOutputSkipsOwnInput()
 {
-    TestFixtures::SettingsFixture saved;
     auto* settings = SettingsManager::instance()->gpsCorrectionSettings();
-    configureUdp(saved, settings, 0);
+    configureUdp(settings, 0);
     GPSCorrectionManager corrections;
     GPSSettingsBindings::bindCorrections(settings, &corrections);
     const quint16 port = _listenOnUnusedPort(settings, corrections);
     QVERIFY(port);
     QSignalSpy outputChanges(&corrections, &GPSCorrectionManager::udpOutputChanged);
     expectLogMessage("GPS.Corrections.GPSCorrectionManager", QtWarningMsg, QRegularExpression(QStringLiteral("own UDP input port")));
-    configureUdpOutput(saved, settings, QStringLiteral("127.0.0.1"), port);
+    configureUdpOutput(settings, QStringLiteral("127.0.0.1"), port);
     verifyExpectedLogMessage();
     QVERIFY(!udpForwarding(corrections)->isEnabled());
     QVERIFY(corrections.udpOutputError().contains(QString::number(port)));
@@ -684,15 +678,14 @@ void GPSCorrectionManagerTest::_udpOutputSkipsHostTargets()
     if (target.isEmpty()) {
         QSKIP("This host has no non-loopback IPv4 interface");
     }
-    TestFixtures::SettingsFixture saved;
     auto* settings = SettingsManager::instance()->gpsCorrectionSettings();
-    configureUdp(saved, settings, 0);
+    configureUdp(settings, 0);
     GPSCorrectionManager corrections;
     GPSSettingsBindings::bindCorrections(settings, &corrections);
     const quint16 port = _listenOnUnusedPort(settings, corrections);
     QVERIFY(port);
     expectLogMessage("GPS.Corrections.GPSCorrectionManager", QtWarningMsg, QRegularExpression(QStringLiteral("own UDP input port")));
-    configureUdpOutput(saved, settings, target, port);
+    configureUdpOutput(settings, target, port);
     verifyExpectedLogMessage();
     QVERIFY(!udpForwarding(corrections)->isEnabled());
     const auto error = corrections.udpOutputError();
@@ -723,10 +716,9 @@ void GPSCorrectionManagerTest::_udpOutputEndpointChanges()
     QFETCH(QString, address);
     QFETCH(quint16, port);
     QFETCH(bool, expectedEnabled);
-    TestFixtures::SettingsFixture saved;
     auto* settings = SettingsManager::instance()->gpsCorrectionSettings();
-    saved.setFactValue(settings->rtcmUdpInputEnabled(), false);
-    configureUdpOutput(saved, settings, initialAddress, 13320);
+    settings->rtcmUdpInputEnabled()->setRawValue(false);
+    configureUdpOutput(settings, initialAddress, 13320);
     GPSCorrectionManager corrections;
     GPSSettingsBindings::bindCorrections(settings, &corrections);
     const UdpForwarder* const forwarding = udpForwarding(corrections);
@@ -1025,4 +1017,4 @@ void GPSCorrectionManagerTest::_describesWhatTheStreamCarries()
     QCOMPARE(corrections.streamWarning(), QString());
 }
 
-UT_REGISTER_TEST(GPSCorrectionManagerTest, TestLabel::Unit)
+UT_REGISTER_TEST(GPSCorrectionManagerTest)

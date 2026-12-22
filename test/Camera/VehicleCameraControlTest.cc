@@ -89,9 +89,7 @@ void VehicleCameraControlTest::_testCameraNamesCannotSteerCachePath()
     // The vendor/model strings are formatted into the camera-definition cache file name.
     // Whatever they contain, the result has to stay a single component inside the cache
     // directory.
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-    const QString base = QDir::cleanPath(QDir(tempDir.path()).absolutePath());
+    const QString base = QDir::cleanPath(QDir(tempDirPath()).absolutePath());
 
     const QList<QPair<QString, QString>> hostile = {
         {QStringLiteral("../../../Desktop/QGC01_PWNED"), QStringLiteral("marker")},
@@ -158,7 +156,6 @@ void VehicleCameraControlTest::_testDistinctCameraNamesDoNotShareCacheFile()
 void VehicleCameraControlTest::_connectVehicle(MockConfiguration* mockConfig)
 {
     QSignalSpy spyVehicle(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged);
-    QVERIFY(spyVehicle.isValid());
 
     SharedLinkConfigurationPtr linkConfig = LinkManager::instance()->addConfiguration(mockConfig);
     QVERIFY(LinkManager::instance()->createConnectedLink(linkConfig));
@@ -171,7 +168,6 @@ void VehicleCameraControlTest::_connectVehicle(MockConfiguration* mockConfig)
 
     if (!_vehicle->isInitialConnectComplete()) {
         QSignalSpy spyConnect(_vehicle, &Vehicle::initialConnectComplete);
-        QVERIFY(spyConnect.isValid());
         QVERIFY2(UnitTest::waitForSignal(spyConnect, TestTimeout::longMs(), QStringLiteral("initialConnectComplete")), "Timeout waiting for initial connect");
     }
 }
@@ -286,9 +282,7 @@ void VehicleCameraControlTest::_testFtpDefinitionDownloadIsSavedAsCacheFile()
 
     QVERIFY_NO_FAILURE(_connectVehicle(newMockConfiguration(QStringLiteral("CameraFtpCacheNameTest"))));
 
-    QTemporaryDir saveRoot;
-    QVERIFY(saveRoot.isValid());
-    const auto restoreSavePath = overrideSavePath(saveRoot.path());
+    const auto restoreSavePath = overrideSavePath(tempDirPath());
     const QString cacheDir = SettingsManager::instance()->appSettings()->parameterSavePath();
     QVERIFY(QDir(cacheDir).exists());
 
@@ -642,4 +636,4 @@ void VehicleCameraControlTest::_testStreamAnnouncedAnewIsUpdated()
     QCOMPARE(camera->streamLabels().size(), 2);
 }
 
-UT_REGISTER_TEST(VehicleCameraControlTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(VehicleCameraControlTest)

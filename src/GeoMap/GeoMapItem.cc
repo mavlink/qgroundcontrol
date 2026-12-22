@@ -37,6 +37,12 @@ GeoMapItem::~GeoMapItem()
     delete _node3D;
 }
 
+void GeoMapItem::componentComplete()
+{
+    QQuickItem::componentComplete();
+    _rebuildNode3D();
+}
+
 void GeoMapItem::setCoordinate(const QGeoCoordinate& coordinate)
 {
     if (coordinate == _coordinate) {
@@ -217,6 +223,11 @@ void GeoMapItem::_setScenePosition(const QVector3D& scenePosition)
 
 void GeoMapItem::_rebuildNode3D()
 {
+    // The delegate uses the item's children. An item dropped while loading loses them before the node goes.
+    if (!isComponentComplete()) {
+        return;
+    }
+
     const bool hadNode = _node3D != nullptr;
     if (_node3D) {
         // Unhook from the scene immediately; deleteLater is safer than delete

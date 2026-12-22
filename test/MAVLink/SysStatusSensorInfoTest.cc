@@ -91,7 +91,6 @@ void SysStatusSensorInfoTest::_sensorInfoChangedSignal_test()
 {
     SysStatusSensorInfo info;
     QSignalSpy spy(&info, &SysStatusSensorInfo::sensorInfoChanged);
-    QVERIFY(spy.isValid());
 
     const uint32_t gyro = MAV_SYS_STATUS_SENSOR_3D_GYRO;
     info.update(_makeSysStatus(gyro, gyro, gyro));
@@ -107,7 +106,6 @@ void SysStatusSensorInfoTest::_noSignalOnSameState_test()
     info.update(status);
 
     QSignalSpy spy(&info, &SysStatusSensorInfo::sensorInfoChanged);
-    QVERIFY(spy.isValid());
 
     // Same state again — should NOT emit
     info.update(status);
@@ -163,7 +161,6 @@ void SysStatusSensorInfoTest::_updateExistingSensorFlipsHealth_test()
 
     info.update(_makeSysStatus(gyro, gyro, gyro));
     QSignalSpy spy(&info, &SysStatusSensorInfo::sensorInfoChanged);
-    QVERIFY(spy.isValid());
 
     info.update(_makeSysStatus(gyro, gyro, 0));
 
@@ -178,7 +175,6 @@ void SysStatusSensorInfoTest::_updateExistingSensorDisables_test()
 
     info.update(_makeSysStatus(gyro, gyro, gyro));
     QSignalSpy spy(&info, &SysStatusSensorInfo::sensorInfoChanged);
-    QVERIFY(spy.isValid());
 
     info.update(_makeSysStatus(gyro, 0, 0));
 
@@ -215,4 +211,4 @@ void SysStatusSensorInfoTest::_sensorNamesOrderingMirrorsStatusOrder_test()
     QCOMPARE(info.sensorStatus(), expectedStatus);
 }
 
-UT_REGISTER_TEST(SysStatusSensorInfoTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(SysStatusSensorInfoTest)

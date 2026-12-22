@@ -156,4 +156,4 @@ void GPSCorrectionSettingsTest::_routingDefaults()
     QCOMPARE(corrections.correctionVehicles()->enumValues(), QVariantList({0U, 1U}));
 }
 
-UT_REGISTER_TEST(GPSCorrectionSettingsTest, TestLabel::Unit)
+UT_REGISTER_TEST(GPSCorrectionSettingsTest)

@@ -744,4 +744,4 @@ void GPSDecodedDataTest::_satelliteUsageExpiryFallback()
     QVERIFY(!counts.expire(2 * LIFETIME_US + 900'001));
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(GPSDecodedDataTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(GPSDecodedDataTest)

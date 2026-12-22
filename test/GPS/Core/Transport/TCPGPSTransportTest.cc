@@ -289,4 +289,4 @@ void TCPGPSTransportTest::_cancelFromAnotherThread()
     }
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(TCPGPSTransportTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(TCPGPSTransportTest)

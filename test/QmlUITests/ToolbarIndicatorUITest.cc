@@ -20,12 +20,11 @@
 #include "MockLink.h"
 #include "MultiVehicleManager.h"
 #include "QGCPalette.h"
-#include "RAIIFixtures.h"
 #include "RemoteIDSettings.h"
 #include "SettingsManager.h"
 #include "Vehicle.h"
 
-UT_REGISTER_TEST(ToolbarIndicatorUITest, TestLabel::Integration)
+UT_REGISTER_TEST(ToolbarIndicatorUITest)
 
 namespace {
 
@@ -194,7 +193,7 @@ bool ToolbarIndicatorUITest::_exerciseIndicator(QQuickItem* indicatorItem, const
         return false;
     }
 
-    if (!findVisibleItem(_rootItem, QStringLiteral("indicatorDrawerLoader"), 2000)) {
+    if (!findVisibleItem(_rootItem, QStringLiteral("indicatorDrawerLoader"))) {
         qWarning() << indicatorName << ": drawer did not open after clicking indicator";
         return false;
     }
@@ -204,7 +203,7 @@ bool ToolbarIndicatorUITest::_exerciseIndicator(QQuickItem* indicatorItem, const
     // 2. Expand — verify the expand button is present when expected, and that
     //    expanded content appears after clicking it
     if (expectExpand) {
-        QQuickItem* expandBtn = findVisibleItem(_rootItem, QStringLiteral("indicatorDrawerExpandButton"), 500);
+        QQuickItem* expandBtn = findVisibleItem(_rootItem, QStringLiteral("indicatorDrawerExpandButton"));
         if (!expandBtn) {
             qWarning() << indicatorName << ": expand button not found but was expected";
             return false;
@@ -214,7 +213,7 @@ bool ToolbarIndicatorUITest::_exerciseIndicator(QQuickItem* indicatorItem, const
         }
         QTest::qWait(_pageDelay);
 
-        if (!findVisibleItem(_rootItem, QStringLiteral("indicatorExpandedLoader"), 2000)) {
+        if (!findVisibleItem(_rootItem, QStringLiteral("indicatorExpandedLoader"))) {
             qWarning() << indicatorName << ": expanded content did not appear after clicking expand button";
             return false;
         }
@@ -223,8 +222,8 @@ bool ToolbarIndicatorUITest::_exerciseIndicator(QQuickItem* indicatorItem, const
     // 3. Close the drawer with Escape — verify it closes
     QTest::keyClick(_window, Qt::Key_Escape);
 
-    const bool drawerClosed =
-        waitForCondition([&] { return findVisibleItem(_rootItem, QStringLiteral("indicatorDrawerLoader"), 0) == nullptr; }, 2000, QStringLiteral("indicatorDrawerLoader hidden"));
+    const bool drawerClosed = waitForCondition(
+        [&] { return findVisibleItem(_rootItem, QStringLiteral("indicatorDrawerLoader"), 0) == nullptr; }, TestTimeout::mediumMs(), QStringLiteral("indicatorDrawerLoader hidden"));
     if (!drawerClosed) {
         qWarning() << indicatorName << ": drawer did not close after pressing Escape";
         return false;
@@ -243,7 +242,7 @@ void ToolbarIndicatorUITest::_runIndicatorTest(const std::function<MockLink*()>&
         // -------------------------------------------------------------------------
         // Ensure we are on the Fly view (default after vehicle connects)
         // -------------------------------------------------------------------------
-        QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("mainView_fly"), 3000), qPrintable(QStringLiteral("%1: Fly view not visible").arg(vehicleName)));
+        QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("mainView_fly")), qPrintable(QStringLiteral("%1: Fly view not visible").arg(vehicleName)));
 
         // -------------------------------------------------------------------------
         // Table of indicators to exercise: { objectName, displayName, expectExpand }
@@ -269,7 +268,7 @@ void ToolbarIndicatorUITest::_runIndicatorTest(const std::function<MockLink*()>&
             const QString objName = QString::fromLatin1(spec.objectName);
             const QString displayName = vehicleName + QLatin1Char('/') + QLatin1String(spec.displayName);
 
-            QQuickItem* item = findVisibleItem(_rootItem, objName, 2000);
+            QQuickItem* item = findVisibleItem(_rootItem, objName);
             QVERIFY2(item, qPrintable(QStringLiteral("%1: %2 not found in toolbar").arg(vehicleName, objName)));
             QVERIFY2(_exerciseIndicator(item, displayName, spec.expectExpand), qPrintable(QStringLiteral("%1: exercise failed").arg(displayName)));
         }
@@ -329,9 +328,6 @@ void ToolbarIndicatorUITest::_testEmergencyStopReplacesDisarmInFlight()
         },
         [&](QPointer<MockLink> /*mockLink*/, Vehicle* vehicle) {
             if (takeoff) {
-                // The airborne transition creates QGCPressure, which warns on hosts without a pressure backend
-                ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Failed to connect to pressure backend")));
-                ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Error Initializing Pressure Sensor")));
                 // MockLink arms and climbs above home on takeoff
                 vehicle->sendMavCommand(vehicle->defaultComponentId(), MAV_CMD_NAV_TAKEOFF, false /* showError */, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 10.0f /* altitude */);
                 QVERIFY_TRUE_WAIT(vehicle->underway(), TestTimeout::longMs());
@@ -340,13 +336,13 @@ void ToolbarIndicatorUITest::_testEmergencyStopReplacesDisarmInFlight()
             }
             QVERIFY_TRUE_WAIT(vehicle->armed(), TestTimeout::mediumMs());
 
-            QQuickItem* const indicator = findVisibleItem(_rootItem, QStringLiteral("toolbar_mainStatusIndicator"), TestTimeout::mediumMs());
+            QQuickItem* const indicator = findVisibleItem(_rootItem, QStringLiteral("toolbar_mainStatusIndicator"));
             QVERIFY2(indicator, "Main status indicator not visible");
             QVERIFY(_clickItemAt(indicator, 0.5, 0.5, QStringLiteral("toolbar_mainStatusIndicator")));
 
             const QString emergencyStopName = QStringLiteral("mainStatusEmergencyStopButton");
             const QString armName = QStringLiteral("mainStatusArmButton");
-            QQuickItem* const shownButton = findVisibleItem(_rootItem, expectEmergencyStop ? emergencyStopName : armName, TestTimeout::mediumMs());
+            QQuickItem* const shownButton = findVisibleItem(_rootItem, expectEmergencyStop ? emergencyStopName : armName);
             QVERIFY2(shownButton, "Expected arm action not shown in the main status drawer");
             QVERIFY2(!findVisibleItem(_rootItem, expectEmergencyStop ? armName : emergencyStopName, 0), "Both Disarm and Emergency Stop shown");
 
@@ -357,7 +353,7 @@ void ToolbarIndicatorUITest::_testEmergencyStopReplacesDisarmInFlight()
 
             // Emergency stop must go through the guided action confirmation, not act directly
             QVERIFY(_clickItemAt(shownButton, 0.5, 0.5, emergencyStopName));
-            QQuickItem* const confirmButton = findVisibleItem(_rootItem, QStringLiteral("guidedActionConfirmButton"), TestTimeout::mediumMs());
+            QQuickItem* const confirmButton = findVisibleItem(_rootItem, QStringLiteral("guidedActionConfirmButton"));
             QVERIFY2(confirmButton, "Emergency stop guided action confirmation not shown");
             QCOMPARE(confirmButton->property("text").toString(), QStringLiteral("EMERGENCY STOP"));
             QVERIFY(vehicle->armed());
@@ -368,7 +364,7 @@ void ToolbarIndicatorUITest::_testEmergencyStopReplacesDisarmInFlight()
             // MockLink keeps reporting in-air after the disarm, but there is nothing left to stop
             QVERIFY(vehicle->airborne());
             QVERIFY(_clickItemAt(indicator, 0.5, 0.5, QStringLiteral("toolbar_mainStatusIndicator")));
-            QVERIFY2(findVisibleItem(_rootItem, armName, TestTimeout::mediumMs()), "Arm not shown after disarm");
+            QVERIFY2(findVisibleItem(_rootItem, armName), "Arm not shown after disarm");
             QVERIFY2(!findVisibleItem(_rootItem, emergencyStopName, 0), "Emergency Stop shown for a disarmed vehicle");
         });
 }
@@ -381,9 +377,9 @@ void ToolbarIndicatorUITest::_testActionsDisabledWhileVehicleNotReady()
 
     runWithMockLink([] { return MockLink::startAPMArduCopterMockLink(); },
                     [this](QPointer<MockLink> mockLink, Vehicle* vehicle) {
-                        QQuickItem* const statusText = findVisibleItem(_rootItem, QStringLiteral("mainStatusText"), TestTimeout::mediumMs());
+                        QQuickItem* const statusText = findVisibleItem(_rootItem, QStringLiteral("mainStatusText"));
                         QVERIFY2(statusText, "Main status text not visible");
-                        QQuickItem* const takeoffButton = findVisibleItem(_rootItem, QStringLiteral("flyToolStrip_takeoffButton"), TestTimeout::mediumMs());
+                        QQuickItem* const takeoffButton = findVisibleItem(_rootItem, QStringLiteral("flyToolStrip_takeoffButton"));
                         QVERIFY2(takeoffButton, "Takeoff tool strip action not visible");
 
                         // A failing prearm check disables the actions instead of hiding them
@@ -393,10 +389,10 @@ void ToolbarIndicatorUITest::_testActionsDisabledWhileVehicleNotReady()
                         QTRY_VERIFY_WITH_TIMEOUT(!takeoffButton->isEnabled(), TestTimeout::mediumMs());
                         QVERIFY2(takeoffButton->isVisible(), "Takeoff hidden instead of disabled");
 
-                        QQuickItem* const indicator = findVisibleItem(_rootItem, QStringLiteral("toolbar_mainStatusIndicator"), TestTimeout::mediumMs());
+                        QQuickItem* const indicator = findVisibleItem(_rootItem, QStringLiteral("toolbar_mainStatusIndicator"));
                         QVERIFY2(indicator, "Main status indicator not visible");
                         QVERIFY(_clickItemAt(indicator, 0.5, 0.5, QStringLiteral("toolbar_mainStatusIndicator")));
-                        QQuickItem* const armButton = findVisibleItem(_rootItem, QStringLiteral("mainStatusArmButton"), TestTimeout::mediumMs());
+                        QQuickItem* const armButton = findVisibleItem(_rootItem, QStringLiteral("mainStatusArmButton"));
                         QVERIFY2(armButton, "Arm button not shown in the main status drawer");
                         QVERIFY2(!armButton->isEnabled(), "Arm enabled while the prearm check fails");
 
@@ -414,7 +410,7 @@ void ToolbarIndicatorUITest::_testTakeoffLandShareSlot()
         [this](QPointer<MockLink> /*mockLink*/, Vehicle* vehicle) {
             const QString takeoffName = QStringLiteral("flyToolStrip_takeoffButton");
             const QString landName = QStringLiteral("flyToolStrip_landButton");
-            QQuickItem* const takeoffButton = findVisibleItem(_rootItem, takeoffName, TestTimeout::mediumMs());
+            QQuickItem* const takeoffButton = findVisibleItem(_rootItem, takeoffName);
             QVERIFY2(takeoffButton, "Takeoff not shown on the ground");
             QVERIFY(!findVisibleItem(_rootItem, landName, 0));
 
@@ -425,13 +421,10 @@ void ToolbarIndicatorUITest::_testTakeoffLandShareSlot()
             QVERIFY(takeoffButton->isEnabled());
             QVERIFY(!findVisibleItem(_rootItem, landName, 0));
 
-            // The airborne transition creates QGCPressure, which warns on hosts without a pressure backend
-            ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Failed to connect to pressure backend")));
-            ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Error Initializing Pressure Sensor")));
             vehicle->sendMavCommand(vehicle->defaultComponentId(), MAV_CMD_NAV_TAKEOFF, false /* showError */, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 10.0f /* altitude */);
             QVERIFY_TRUE_WAIT(vehicle->underway(), TestTimeout::longMs());
 
-            QQuickItem* const landButton = findVisibleItem(_rootItem, landName, TestTimeout::mediumMs());
+            QQuickItem* const landButton = findVisibleItem(_rootItem, landName);
             QVERIFY2(landButton, "Land not shown in the air");
             QVERIFY(landButton->isEnabled());
             QVERIFY(!takeoffButton->isVisible());
@@ -443,41 +436,35 @@ void ToolbarIndicatorUITest::_testArmRequiresEnforcedChecklist()
     AppSettings* const appSettings = SettingsManager::instance()->appSettings();
     Fact* const useChecklist = appSettings->useChecklist();
     Fact* const enforceChecklist = appSettings->enforceChecklist();
-    const QVariant savedUseChecklist = useChecklist->rawValue();
-    const QVariant savedEnforceChecklist = enforceChecklist->rawValue();
-    const auto guard = qScopeGuard([=] {
-        useChecklist->setRawValue(savedUseChecklist);
-        enforceChecklist->setRawValue(savedEnforceChecklist);
-    });
     useChecklist->setRawValue(true);
     enforceChecklist->setRawValue(true);
 
     runWithMockLink([] { return MockLink::startPX4MockLink(); },
                     [this, useChecklist](QPointer<MockLink> mockLink, Vehicle* vehicle) {
-                        QQuickItem* const indicator = findVisibleItem(_rootItem, QStringLiteral("toolbar_mainStatusIndicator"), TestTimeout::mediumMs());
+                        QQuickItem* const indicator = findVisibleItem(_rootItem, QStringLiteral("toolbar_mainStatusIndicator"));
                         QVERIFY2(indicator, "Main status indicator not visible");
                         QVERIFY(_clickItemAt(indicator, 0.5, 0.5, QStringLiteral("toolbar_mainStatusIndicator")));
 
                         // An incomplete checklist opens the dropdown on its checklist tab, with the commands still shown
-                        QQuickItem* const checklistTab = findVisibleItem(_rootItem, QStringLiteral("mainStatusChecklistTab"), TestTimeout::mediumMs());
+                        QQuickItem* const checklistTab = findVisibleItem(_rootItem, QStringLiteral("mainStatusChecklistTab"));
                         QVERIFY2(checklistTab, "Checklist tab not shown in the main status drawer");
                         QVERIFY2(checklistTab->property("checked").toBool(), "Checklist tab not selected by default");
 
-                        QQuickItem* const armButton = findVisibleItem(_rootItem, QStringLiteral("mainStatusArmButton"), TestTimeout::mediumMs());
+                        QQuickItem* const armButton = findVisibleItem(_rootItem, QStringLiteral("mainStatusArmButton"));
                         QVERIFY2(armButton, "Arm button not shown in the main status drawer");
                         QCOMPARE(armButton->property("text").toString(), QStringLiteral("Arm"));
                         QVERIFY2(!armButton->isEnabled(), "Arm enabled before the enforced checklist passed");
 
-                        QQuickItem* const statusText = findVisibleItem(_rootItem, QStringLiteral("mainStatusText"), TestTimeout::mediumMs());
+                        QQuickItem* const statusText = findVisibleItem(_rootItem, QStringLiteral("mainStatusText"));
                         QVERIFY2(statusText, "Main status text not visible");
                         QTRY_COMPARE_WITH_TIMEOUT(statusText->property("text").toString(), QStringLiteral("Not Ready"), TestTimeout::mediumMs());
 
-                        QQuickItem* const checklistLabel = findVisibleItem(_rootItem, QStringLiteral("mainStatusChecklistTabBadge"), TestTimeout::mediumMs());
+                        QQuickItem* const checklistLabel = findVisibleItem(_rootItem, QStringLiteral("mainStatusChecklistTabBadge"));
                         QVERIFY2(checklistLabel, "Checklist tab label not shown");
                         QCOMPARE(checklistLabel->property("text").toString(), QStringLiteral("In Progress"));
 
                         vehicle->clearMessages();
-                        QQuickItem* const toolbarBadge = findVisibleItem(_rootItem, QStringLiteral("mainStatusSeverityBadge"), TestTimeout::mediumMs());
+                        QQuickItem* const toolbarBadge = findVisibleItem(_rootItem, QStringLiteral("mainStatusSeverityBadge"));
                         QVERIFY2(toolbarBadge, "Toolbar severity badge not shown for an incomplete checklist");
                         QTRY_COMPARE_WITH_TIMEOUT(toolbarBadge->property("severity").toString(), QStringLiteral("warning"), TestTimeout::mediumMs());
                         QCOMPARE(toolbarBadge->property("text").toString(), QStringLiteral("Pre-Flight"));
@@ -519,13 +506,11 @@ void ToolbarIndicatorUITest::_testDisarmReachableWithoutParameters()
     }
 
     Fact* const noInitialDownload = SettingsManager::instance()->mavlinkSettings()->noInitialDownloadWhenArmed();
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(noInitialDownload, true);
+    noInitialDownload->setRawValue(true);
 
     QVERIFY_NO_FAILURE(startUI());
 
     QSignalSpy spyVehicle(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged);
-    QVERIFY(spyVehicle.isValid());
 
     // Already armed on connect, so the parameter download is skipped and parameters never become ready
     auto* const mockConfig = new MockConfiguration(QStringLiteral("Disarm Without Parameters MockLink"));
@@ -535,8 +520,7 @@ void ToolbarIndicatorUITest::_testDisarmReachableWithoutParameters()
     QPointer<MockLink> mockLink = MockLink::startMockLink(mockConfig);
     const auto cleanup = qScopeGuard([&] {
         disconnectMockLink(mockLink);
-        closeUIWindow();
-        destroyUIEngine();
+        stopUI();
     });
     QVERIFY(mockLink);
 
@@ -547,11 +531,11 @@ void ToolbarIndicatorUITest::_testDisarmReachableWithoutParameters()
     QVERIFY(vehicle->armed());
     QVERIFY(!MultiVehicleManager::instance()->parameterReadyVehicleAvailable());
 
-    QQuickItem* const indicator = findVisibleItem(_rootItem, QStringLiteral("toolbar_mainStatusIndicator"), TestTimeout::mediumMs());
+    QQuickItem* const indicator = findVisibleItem(_rootItem, QStringLiteral("toolbar_mainStatusIndicator"));
     QVERIFY2(indicator, "Main status indicator not visible");
     QVERIFY(_clickItemAt(indicator, 0.5, 0.5, QStringLiteral("toolbar_mainStatusIndicator")));
 
-    QQuickItem* const disarmButton = findVisibleItem(_rootItem, QStringLiteral("mainStatusArmButton"), TestTimeout::mediumMs());
+    QQuickItem* const disarmButton = findVisibleItem(_rootItem, QStringLiteral("mainStatusArmButton"));
     QVERIFY2(disarmButton, "Disarm not reachable without parameters");
     QCOMPARE(disarmButton->property("text").toString(), QStringLiteral("Disarm"));
 }
@@ -568,30 +552,29 @@ void ToolbarIndicatorUITest::_testRebootRequiredIndicator()
 {
     QFETCH(bool, armed);
 
-    runWithMockLink(
-        [] { return MockLink::startPX4MockLink(); },
-        [&](QPointer<MockLink> /*mockLink*/, Vehicle* vehicle) {
-            const QString badgeName = QStringLiteral("mainStatusRebootBadge");
-            QVERIFY2(!findVisibleItem(_rootItem, badgeName, 0), "Reboot-required badge shown before a reboot was required");
-            vehicle->setRebootRequired();
-            QVERIFY2(findVisibleItem(_rootItem, badgeName, TestTimeout::mediumMs()), "Reboot-required badge not shown");
+    runWithMockLink([] { return MockLink::startPX4MockLink(); },
+                    [&](QPointer<MockLink> /*mockLink*/, Vehicle* vehicle) {
+                        const QString badgeName = QStringLiteral("mainStatusRebootBadge");
+                        QVERIFY2(!findVisibleItem(_rootItem, badgeName, 0), "Reboot-required badge shown before a reboot was required");
+                        vehicle->setRebootRequired();
+                        QVERIFY2(findVisibleItem(_rootItem, badgeName), "Reboot-required badge not shown");
 
-            if (armed) {
-                vehicle->setArmed(true, false /* showError */);
-                QVERIFY_TRUE_WAIT(vehicle->armed(), TestTimeout::mediumMs());
-            }
+                        if (armed) {
+                            vehicle->setArmed(true, false /* showError */);
+                            QVERIFY_TRUE_WAIT(vehicle->armed(), TestTimeout::mediumMs());
+                        }
 
-            const QString indicatorName = QStringLiteral("toolbar_mainStatusIndicator");
-            QQuickItem* const indicator = findVisibleItem(_rootItem, indicatorName, TestTimeout::mediumMs());
-            QVERIFY2(indicator, "Main status indicator not visible");
-            QVERIFY(_clickItemAt(indicator, 0.5, 0.5, indicatorName));
+                        const QString indicatorName = QStringLiteral("toolbar_mainStatusIndicator");
+                        QQuickItem* const indicator = findVisibleItem(_rootItem, indicatorName);
+                        QVERIFY2(indicator, "Main status indicator not visible");
+                        QVERIFY(_clickItemAt(indicator, 0.5, 0.5, indicatorName));
 
-            // Reboot is only offered while disarmed
-            const QString rebootName = QStringLiteral("mainStatusRebootButton");
-            const QString disarmLabelName = QStringLiteral("mainStatusRebootDisarmLabel");
-            QVERIFY2(findVisibleItem(_rootItem, armed ? disarmLabelName : rebootName, TestTimeout::mediumMs()), "Expected reboot action not shown in the main status drawer");
-            QVERIFY2(!findVisibleItem(_rootItem, armed ? rebootName : disarmLabelName, 0), "Both the reboot button and the disarm hint shown");
-        });
+                        // Reboot is only offered while disarmed
+                        const QString rebootName = QStringLiteral("mainStatusRebootButton");
+                        const QString disarmLabelName = QStringLiteral("mainStatusRebootDisarmLabel");
+                        QVERIFY2(findVisibleItem(_rootItem, armed ? disarmLabelName : rebootName), "Expected reboot action not shown in the main status drawer");
+                        QVERIFY2(!findVisibleItem(_rootItem, armed ? rebootName : disarmLabelName, 0), "Both the reboot button and the disarm hint shown");
+                    });
 }
 
 void ToolbarIndicatorUITest::_testIndicatorDrawerClosesOnVehicleDisconnect()
@@ -600,10 +583,10 @@ void ToolbarIndicatorUITest::_testIndicatorDrawerClosesOnVehicleDisconnect()
                     [this](QPointer<MockLink> mockLink, Vehicle*) {
                         const QString indicatorName = QStringLiteral("toolbar_mainStatusIndicator");
                         const QString drawerName = QStringLiteral("indicatorDrawerLoader");
-                        QQuickItem* const indicator = findVisibleItem(_rootItem, indicatorName, TestTimeout::mediumMs());
+                        QQuickItem* const indicator = findVisibleItem(_rootItem, indicatorName);
                         QVERIFY2(indicator, "Main status indicator not visible");
                         QVERIFY(_clickItemAt(indicator, 0.5, 0.5, indicatorName));
-                        QVERIFY2(findVisibleItem(_rootItem, drawerName, TestTimeout::mediumMs()), "Main status drawer did not open");
+                        QVERIFY2(findVisibleItem(_rootItem, drawerName), "Main status drawer did not open");
 
                         disconnectMockLink(mockLink);
                         QVERIFY2(!findVisibleItem(_rootItem, drawerName, 0), "Indicator drawer still open after the vehicle disconnected");
@@ -614,11 +597,6 @@ void ToolbarIndicatorUITest::_testIndicatorDrawerClosesOnVehicleDisconnect()
 void ToolbarIndicatorUITest::_testRemoteIDLocationErrorLeadsToItsSettings()
 {
     RemoteIDSettings* const settings = SettingsManager::instance()->remoteIDSettings();
-    TestFixtures::SettingsFixture saved;
-    // Region is restored first: its change handler writes locationType
-    saved.restoreOnExit(settings->region());
-    saved.restoreOnExit(settings->locationType());
-    saved.restoreOnExit(settings->latitudeFixed());
     settings->region()->setRawValue(static_cast<int>(RemoteIDSettings::RegionOperation::FAA));
     settings->locationType()->setRawValue(static_cast<int>(RemoteIDSettings::LocationType::FIXED));
     const QString error = QStringLiteral("The FAA region requires Live GNSS, not a fixed location");
@@ -659,18 +637,18 @@ void ToolbarIndicatorUITest::_testVehicleMessagesMarkReadAndClear()
             vehicle->clearMessages();
             QVERIFY(!vehicle->hasUnreadMessages());
 
-            QQuickItem* const indicator = findVisibleItem(_rootItem, indicatorName, TestTimeout::mediumMs());
+            QQuickItem* const indicator = findVisibleItem(_rootItem, indicatorName);
             QVERIFY2(indicator, "Main status indicator not visible");
             QVERIFY(_clickItemAt(indicator, 0.5, 0.5, indicatorName));
-            QVERIFY2(findVisibleItem(_rootItem, drawerName, TestTimeout::mediumMs()), "Main status drawer did not open");
-            QQuickItem* const messagesTab = findVisibleItem(_rootItem, QStringLiteral("mainStatusMessagesTab"), TestTimeout::mediumMs());
+            QVERIFY2(findVisibleItem(_rootItem, drawerName), "Main status drawer did not open");
+            QQuickItem* const messagesTab = findVisibleItem(_rootItem, QStringLiteral("mainStatusMessagesTab"));
             QVERIFY2(messagesTab, "Vehicle Messages tab not shown");
             QVERIFY(_clickItemAt(messagesTab, 0.5, 0.5, QStringLiteral("mainStatusMessagesTab")));
 
             // Critical message popups are only suppressed while the Messages tab is the one showing them
             const char* const suppressProperty = "suppressCriticalVehicleMessages";
             QTRY_VERIFY_WITH_TIMEOUT(_window->property(suppressProperty).toBool(), TestTimeout::mediumMs());
-            QQuickItem* const statusTab = findVisibleItem(_rootItem, QStringLiteral("mainStatusOverallStatusTab"), TestTimeout::mediumMs());
+            QQuickItem* const statusTab = findVisibleItem(_rootItem, QStringLiteral("mainStatusOverallStatusTab"));
             QVERIFY2(statusTab, "Overall Status tab not shown");
             QVERIFY(_clickItemAt(statusTab, 0.5, 0.5, QStringLiteral("mainStatusOverallStatusTab")));
             QTRY_VERIFY_WITH_TIMEOUT(!_window->property(suppressProperty).toBool(), TestTimeout::mediumMs());
@@ -683,11 +661,11 @@ void ToolbarIndicatorUITest::_testVehicleMessagesMarkReadAndClear()
             // Messages arriving while the drawer is open are unread
             mockLink->sendStatusTextMessage(MAV_SEVERITY_INFO, QStringLiteral("Status text info"));
             QVERIFY_TRUE_WAIT(vehicle->hasUnreadMessages(), TestTimeout::mediumMs());
-            QQuickItem* const messagesBadge = findVisibleItem(_rootItem, QStringLiteral("mainStatusMessagesTabBadge"), TestTimeout::mediumMs());
+            QQuickItem* const messagesBadge = findVisibleItem(_rootItem, QStringLiteral("mainStatusMessagesTabBadge"));
             QVERIFY2(messagesBadge, "Messages tab badge not shown with unread messages");
             QCOMPARE(messagesBadge->property("severity").toString(), QStringLiteral("info"));
             QCOMPARE(messagesBadge->property("text").toString(), QStringLiteral("Info"));
-            QQuickItem* const toolbarBadge = findVisibleItem(_rootItem, QStringLiteral("mainStatusSeverityBadge"), TestTimeout::mediumMs());
+            QQuickItem* const toolbarBadge = findVisibleItem(_rootItem, QStringLiteral("mainStatusSeverityBadge"));
             QVERIFY2(toolbarBadge, "Toolbar severity badge not shown with unread messages");
             QCOMPARE(toolbarBadge->property("severity").toString(), QStringLiteral("info"));
 
@@ -713,9 +691,9 @@ void ToolbarIndicatorUITest::_testVehicleMessagesMarkReadAndClear()
             QTRY_COMPARE_WITH_TIMEOUT(toolbarBadge->property("severity").toString(), QStringLiteral("error"), TestTimeout::mediumMs());
             QCOMPARE(toolbarBadge->property("text").toString(), QStringLiteral("Error"));
 
-            QQuickItem* const markReadButton = findVisibleItem(_rootItem, markReadName, TestTimeout::mediumMs());
+            QQuickItem* const markReadButton = findVisibleItem(_rootItem, markReadName);
             QVERIFY2(markReadButton, "Mark as Read not shown with unread messages");
-            QVERIFY2(findVisibleItem(_rootItem, clearName, TestTimeout::mediumMs()), "Clear not shown with messages");
+            QVERIFY2(findVisibleItem(_rootItem, clearName), "Clear not shown with messages");
 
             // Mark as Read clears the badge count but keeps the messages and the drawer open
             QVERIFY(_clickItemAt(markReadButton, 0.5, 0.5, markReadName));
@@ -738,10 +716,10 @@ void ToolbarIndicatorUITest::_testVehicleMessagesMarkReadAndClear()
             mockLink->sendStatusTextMessage(MAV_SEVERITY_ERROR, QStringLiteral("Status text error 2"));
             QVERIFY_TRUE_WAIT(vehicle->unreadCriticalMessageCount() == 1, TestTimeout::mediumMs());
             QCOMPARE(vehicle->formattedMessages().count(QStringLiteral("<b>")), 1);
-            QVERIFY2(findVisibleItem(_rootItem, markReadName, TestTimeout::mediumMs()), "Mark as Read not shown for a new message");
+            QVERIFY2(findVisibleItem(_rootItem, markReadName), "Mark as Read not shown for a new message");
 
             // Clear deletes the messages and closes the drawer
-            QQuickItem* const clearButton = findVisibleItem(_rootItem, clearName, TestTimeout::mediumMs());
+            QQuickItem* const clearButton = findVisibleItem(_rootItem, clearName);
             QVERIFY2(clearButton, "Clear not shown with messages");
             QVERIFY(_clickItemAt(clearButton, 0.5, 0.5, clearName));
             QVERIFY(vehicle->formattedMessages().isEmpty());
@@ -762,16 +740,16 @@ void ToolbarIndicatorUITest::_testMockLinkBootStatusTextShowsNonCriticalIndicato
                         QVERIFY_TRUE_WAIT(vehicle->unreadMessageCount() == 2, TestTimeout::mediumMs());
                         QCOMPARE(vehicle->unreadCriticalMessageCount(), 0);
 
-                        QQuickItem* const indicator = findVisibleItem(_rootItem, QStringLiteral("toolbar_mainStatusIndicator"), TestTimeout::mediumMs());
+                        QQuickItem* const indicator = findVisibleItem(_rootItem, QStringLiteral("toolbar_mainStatusIndicator"));
                         QVERIFY2(indicator, "Main status indicator not visible");
                         QVERIFY(_clickItemAt(indicator, 0.5, 0.5, QStringLiteral("toolbar_mainStatusIndicator")));
 
                         // The boot Notice outranks the Info message
-                        QQuickItem* const messagesBadge = findVisibleItem(_rootItem, QStringLiteral("mainStatusMessagesTabBadge"), TestTimeout::mediumMs());
+                        QQuickItem* const messagesBadge = findVisibleItem(_rootItem, QStringLiteral("mainStatusMessagesTabBadge"));
                         QVERIFY2(messagesBadge, "Messages tab badge not shown for the MockLink boot status messages");
                         QCOMPARE(messagesBadge->property("severity").toString(), QStringLiteral("warning"));
 
-                        QQuickItem* const toolbarBadge = findVisibleItem(_rootItem, QStringLiteral("mainStatusSeverityBadge"), TestTimeout::mediumMs());
+                        QQuickItem* const toolbarBadge = findVisibleItem(_rootItem, QStringLiteral("mainStatusSeverityBadge"));
                         QVERIFY2(toolbarBadge, "Toolbar severity badge not shown for the MockLink boot status messages");
                         QCOMPARE(toolbarBadge->property("severity").toString(), QStringLiteral("warning"));
                     });
@@ -780,8 +758,7 @@ void ToolbarIndicatorUITest::_testMockLinkBootStatusTextShowsNonCriticalIndicato
 void ToolbarIndicatorUITest::_testChecklistBadgeShownBesideOtherProblems()
 {
     Fact* const useChecklist = SettingsManager::instance()->appSettings()->useChecklist();
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(useChecklist, true);
+    useChecklist->setRawValue(true);
 
     runWithMockLink(
         [] { return MockLink::startPX4MockLink(); },
@@ -790,7 +767,7 @@ void ToolbarIndicatorUITest::_testChecklistBadgeShownBesideOtherProblems()
             HealthAndArmingCheckReport* const report = vehicle->healthAndArmingCheckReport();
             QVERIFY(report);
 
-            QQuickItem* const severityBadge = findVisibleItem(_rootItem, QStringLiteral("mainStatusSeverityBadge"), TestTimeout::mediumMs());
+            QQuickItem* const severityBadge = findVisibleItem(_rootItem, QStringLiteral("mainStatusSeverityBadge"));
             QVERIFY2(severityBadge, "Toolbar badge not shown for an incomplete checklist");
             const QString checklistBadgeName = QStringLiteral("mainStatusChecklistBadge");
             QVERIFY2(!findVisibleItem(_rootItem, checklistBadgeName, 0), "Separate checklist badge shown while the severity badge already names it");
@@ -798,14 +775,14 @@ void ToolbarIndicatorUITest::_testChecklistBadgeShownBesideOtherProblems()
             // Another warning turns the severity badge generic, so the incomplete checklist is shown next to it
             report->setProblemsForTest({QStringLiteral("warning")});
             QTRY_COMPARE_WITH_TIMEOUT(severityBadge->property("text").toString(), QStringLiteral("Warning"), TestTimeout::mediumMs());
-            QQuickItem* const checklistBadge = findVisibleItem(_rootItem, checklistBadgeName, TestTimeout::mediumMs());
+            QQuickItem* const checklistBadge = findVisibleItem(_rootItem, checklistBadgeName);
             QVERIFY2(checklistBadge, "Checklist badge not shown beside the warning badge");
             QCOMPARE(checklistBadge->property("text").toString(), QStringLiteral("Pre-Flight"));
 
             // An error takes over the severity badge, so the incomplete checklist stays shown next to it
             report->setProblemsForTest({QStringLiteral("error")});
             QTRY_COMPARE_WITH_TIMEOUT(severityBadge->property("severity").toString(), QStringLiteral("error"), TestTimeout::mediumMs());
-            QVERIFY2(findVisibleItem(_rootItem, checklistBadgeName, TestTimeout::mediumMs()), "Checklist badge not shown beside the error badge");
+            QVERIFY2(findVisibleItem(_rootItem, checklistBadgeName), "Checklist badge not shown beside the error badge");
 
             report->setProblemsForTest({});
             QVERIFY2(
@@ -814,7 +791,7 @@ void ToolbarIndicatorUITest::_testChecklistBadgeShownBesideOtherProblems()
 
             // Disconnected, the vehicle checklist no longer applies, so its badge is hidden
             report->setProblemsForTest({QStringLiteral("error")});
-            QVERIFY2(findVisibleItem(_rootItem, checklistBadgeName, TestTimeout::mediumMs()), "Checklist badge not shown beside the error badge");
+            QVERIFY2(findVisibleItem(_rootItem, checklistBadgeName), "Checklist badge not shown beside the error badge");
             disconnectMockLink(mockLink);
             QVERIFY2(
                 waitForCondition([&] { return findVisibleItem(_rootItem, checklistBadgeName, 0) == nullptr; }, TestTimeout::mediumMs(), QStringLiteral("Checklist badge hidden")),
@@ -833,16 +810,16 @@ void ToolbarIndicatorUITest::_testHealthChecksDriveToolbarSeverity()
             const QString badgeName = QStringLiteral("mainStatusSeverityBadge");
 
             report->setProblemsForTest({QStringLiteral("warning")});
-            QQuickItem* const toolbarBadge = findVisibleItem(_rootItem, badgeName, TestTimeout::mediumMs());
+            QQuickItem* const toolbarBadge = findVisibleItem(_rootItem, badgeName);
             QVERIFY2(toolbarBadge, "Toolbar severity badge not shown for a health warning");
             QTRY_COMPARE_WITH_TIMEOUT(toolbarBadge->property("severity").toString(), QStringLiteral("warning"), TestTimeout::mediumMs());
 
             const QString indicatorName = QStringLiteral("toolbar_mainStatusIndicator");
-            QQuickItem* const indicator = findVisibleItem(_rootItem, indicatorName, TestTimeout::mediumMs());
+            QQuickItem* const indicator = findVisibleItem(_rootItem, indicatorName);
             QVERIFY2(indicator, "Main status indicator not visible");
             QVERIFY(_clickItemAt(indicator, 0.5, 0.5, indicatorName));
             const QString tabBadgeName = QStringLiteral("mainStatusOverallStatusTabBadge");
-            QQuickItem* const tabBadge = findVisibleItem(_rootItem, tabBadgeName, TestTimeout::mediumMs());
+            QQuickItem* const tabBadge = findVisibleItem(_rootItem, tabBadgeName);
             QVERIFY2(tabBadge, "Overall Status tab badge not shown for a health warning");
             QCOMPARE(tabBadge->property("severity").toString(), QStringLiteral("warning"));
 
@@ -855,7 +832,7 @@ void ToolbarIndicatorUITest::_testHealthChecksDriveToolbarSeverity()
             report->setProblemsForTest({QStringLiteral("warning")});
             QTRY_COMPARE_WITH_TIMEOUT(toolbarBadge->property("severity").toString(), QStringLiteral("warning"), TestTimeout::mediumMs());
             const QString ackButtonName = QStringLiteral("healthChecksAcknowledgeAllButton");
-            QQuickItem* const ackButton = findVisibleItem(_rootItem, ackButtonName, TestTimeout::mediumMs());
+            QQuickItem* const ackButton = findVisibleItem(_rootItem, ackButtonName);
             QVERIFY2(ackButton, "Acknowledge All button not shown for a health warning");
             QVERIFY(_clickItemAt(ackButton, 0.5, 0.5, ackButtonName));
             QTRY_COMPARE_WITH_TIMEOUT(report->warningCount(), 0, TestTimeout::mediumMs());
@@ -889,16 +866,14 @@ bool ToolbarIndicatorUITest::_startChecklistUI(QPointer<MockLink>& mockLink, Veh
 void ToolbarIndicatorUITest::_stopChecklistUI(QPointer<MockLink>& mockLink)
 {
     disconnectMockLink(mockLink);
-    closeUIWindow();
-    destroyUIEngine();
+    stopUI();
 }
 
 void ToolbarIndicatorUITest::_testChecklistProgressPersistsAcrossDropdownCloseAndReconnect()
 {
     AppSettings* const appSettings = SettingsManager::instance()->appSettings();
     Fact* const useChecklist = appSettings->useChecklist();
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(useChecklist, true);
+    useChecklist->setRawValue(true);
 
     QPointer<MockLink> mockLink;
     Vehicle* vehicle = nullptr;
@@ -911,11 +886,11 @@ void ToolbarIndicatorUITest::_testChecklistProgressPersistsAcrossDropdownCloseAn
     const QString drawerName = QStringLiteral("indicatorDrawerLoader");
 
     const auto openDropdownAndFind = [&](const std::function<QQuickItem*()>& find) -> QQuickItem* {
-        QQuickItem* const indicator = findVisibleItem(_rootItem, indicatorName, TestTimeout::mediumMs());
+        QQuickItem* const indicator = findVisibleItem(_rootItem, indicatorName);
         if (!indicator || !_clickItemAt(indicator, 0.5, 0.5, indicatorName)) {
             return nullptr;
         }
-        QQuickItem* const tab = findVisibleItem(_rootItem, QStringLiteral("mainStatusChecklistTab"), TestTimeout::mediumMs());
+        QQuickItem* const tab = findVisibleItem(_rootItem, QStringLiteral("mainStatusChecklistTab"));
         if (!tab || !_clickItemAt(tab, 0.5, 0.5, QStringLiteral("mainStatusChecklistTab"))) {
             return nullptr;
         }
@@ -928,7 +903,7 @@ void ToolbarIndicatorUITest::_testChecklistProgressPersistsAcrossDropdownCloseAn
     // The dropdown is opened on the checklist tab explicitly rather than relying on the default tab
     QQuickItem* button = openDropdownAndFind([&] { return findPendingManualChecklistButton(_rootItem); });
 
-    QQuickItem* const checklistBadge = findVisibleItem(_rootItem, QStringLiteral("mainStatusChecklistTabBadge"), TestTimeout::mediumMs());
+    QQuickItem* const checklistBadge = findVisibleItem(_rootItem, QStringLiteral("mainStatusChecklistTabBadge"));
     QVERIFY2(checklistBadge, "Checklist tab label not shown");
 
     // A custom build's checklist may have no manual items, so there is nothing to confirm
@@ -968,12 +943,6 @@ void ToolbarIndicatorUITest::_testStockChecklistLocksLaterSections()
     AppSettings* const appSettings = SettingsManager::instance()->appSettings();
     Fact* const useChecklist = appSettings->useChecklist();
     Fact* const audioMuted = appSettings->audioMuted();
-    const QVariant savedUseChecklist = useChecklist->rawValue();
-    const QVariant savedAudioMuted = audioMuted->rawValue();
-    const auto restoreSetting = qScopeGuard([=] {
-        useChecklist->setRawValue(savedUseChecklist);
-        audioMuted->setRawValue(savedAudioMuted);
-    });
     useChecklist->setRawValue(true);
     audioMuted->setRawValue(false);
 
@@ -985,11 +954,11 @@ void ToolbarIndicatorUITest::_testStockChecklistLocksLaterSections()
     auto cleanup = qScopeGuard([&] { _stopChecklistUI(mockLink); });
 
     const QString indicatorName = QStringLiteral("toolbar_mainStatusIndicator");
-    QQuickItem* const indicator = findVisibleItem(_rootItem, indicatorName, TestTimeout::mediumMs());
+    QQuickItem* const indicator = findVisibleItem(_rootItem, indicatorName);
     QVERIFY2(indicator, "Main status indicator not visible");
     QVERIFY(_clickItemAt(indicator, 0.5, 0.5, indicatorName));
 
-    QQuickItem* const checklistTab = findVisibleItem(_rootItem, QStringLiteral("mainStatusChecklistTab"), TestTimeout::mediumMs());
+    QQuickItem* const checklistTab = findVisibleItem(_rootItem, QStringLiteral("mainStatusChecklistTab"));
     QVERIFY2(checklistTab, "Checklist tab not shown in the main status drawer");
     QVERIFY(_clickItemAt(checklistTab, 0.5, 0.5, QStringLiteral("mainStatusChecklistTab")));
     QTRY_VERIFY_WITH_TIMEOUT(checklistTab->property("checked").toBool(), TestTimeout::mediumMs());
@@ -1035,7 +1004,7 @@ void ToolbarIndicatorUITest::_testStockChecklistLocksLaterSections()
 QQuickItem* ToolbarIndicatorUITest::_openChecklistTab()
 {
     const QString indicatorName = QStringLiteral("toolbar_mainStatusIndicator");
-    QQuickItem* const indicator = findVisibleItem(_rootItem, indicatorName, TestTimeout::mediumMs());
+    QQuickItem* const indicator = findVisibleItem(_rootItem, indicatorName);
     if (!indicator || !_clickItemAt(indicator, 0.5, 0.5, indicatorName)) {
         return nullptr;
     }
@@ -1087,8 +1056,7 @@ void ToolbarIndicatorUITest::_testPreVehicleChecklistSurvivesConnectAndDisconnec
 {
     AppSettings* const appSettings = SettingsManager::instance()->appSettings();
     Fact* const useChecklist = appSettings->useChecklist();
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(useChecklist, true);
+    useChecklist->setRawValue(true);
     QVERIFY(_usePreVehicleChecksFixture());
 
     QVERIFY_NO_FAILURE(startUI());
@@ -1098,17 +1066,16 @@ void ToolbarIndicatorUITest::_testPreVehicleChecklistSurvivesConnectAndDisconnec
         if (mockLink) {
             disconnectMockLink(mockLink);
         }
-        closeUIWindow();
-        destroyUIEngine();
+        stopUI();
     });
 
     // Disconnected: only the pre-vehicle checks exist
     QVERIFY2(_openChecklistTab(), "Checklist tab not shown while disconnected");
 
-    QQuickItem* const tabBadge = findVisibleItem(_rootItem, QStringLiteral("mainStatusChecklistTabBadge"), TestTimeout::mediumMs());
+    QQuickItem* const tabBadge = findVisibleItem(_rootItem, QStringLiteral("mainStatusChecklistTabBadge"));
     QVERIFY2(tabBadge, "Checklist tab badge not shown while disconnected");
     QCOMPARE(tabBadge->property("text").toString(), QStringLiteral("In Progress"));
-    QQuickItem* const toolbarBadge = findVisibleItem(_rootItem, QStringLiteral("mainStatusSeverityBadge"), TestTimeout::mediumMs());
+    QQuickItem* const toolbarBadge = findVisibleItem(_rootItem, QStringLiteral("mainStatusSeverityBadge"));
     QVERIFY2(toolbarBadge, "Toolbar badge not shown for incomplete pre-vehicle checks");
 
     const QStringList names = _passPreVehicleChecklistItems();
@@ -1142,8 +1109,7 @@ void ToolbarIndicatorUITest::_testPreVehicleChecklistLocksVehicleChecks()
 {
     AppSettings* const appSettings = SettingsManager::instance()->appSettings();
     Fact* const useChecklist = appSettings->useChecklist();
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(useChecklist, true);
+    useChecklist->setRawValue(true);
     QVERIFY(_usePreVehicleChecksFixture());
 
     QPointer<MockLink> mockLink;
@@ -1154,7 +1120,7 @@ void ToolbarIndicatorUITest::_testPreVehicleChecklistLocksVehicleChecks()
     auto cleanup = qScopeGuard([&] { _stopChecklistUI(mockLink); });
 
     QVERIFY2(_openChecklistTab(), "Checklist tab not shown");
-    QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("preVehicleCheckList"), TestTimeout::mediumMs()), "Pre-vehicle checklist not shown");
+    QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("preVehicleCheckList")), "Pre-vehicle checklist not shown");
 
     QQuickItem* const vehicleButton = findVehicleChecklistButton(_rootItem);
     QVERIFY2(vehicleButton, "No vehicle checklist item shown");
@@ -1168,8 +1134,7 @@ void ToolbarIndicatorUITest::_testPreVehicleChecklistResetsAfterFlight()
 {
     AppSettings* const appSettings = SettingsManager::instance()->appSettings();
     Fact* const useChecklist = appSettings->useChecklist();
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(useChecklist, true);
+    useChecklist->setRawValue(true);
     QVERIFY(_usePreVehicleChecksFixture());
 
     QVERIFY_NO_FAILURE(startUI());
@@ -1179,8 +1144,7 @@ void ToolbarIndicatorUITest::_testPreVehicleChecklistResetsAfterFlight()
         if (mockLink) {
             disconnectMockLink(mockLink);
         }
-        closeUIWindow();
-        destroyUIEngine();
+        stopUI();
     });
 
     QVERIFY2(_openChecklistTab(), "Checklist tab not shown while disconnected");
@@ -1208,9 +1172,6 @@ void ToolbarIndicatorUITest::_testPreVehicleChecklistResetsAfterFlight()
     QVERIFY_TRUE_WAIT(!vehicle->armed(), TestTimeout::mediumMs());
     QCOMPARE(firstCheckState(), 1);
 
-    // The airborne transition creates QGCPressure, which warns on hosts without a pressure backend
-    ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Failed to connect to pressure backend")));
-    ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Error Initializing Pressure Sensor")));
     // MockLink arms and climbs above home on takeoff
     vehicle->sendMavCommand(vehicle->defaultComponentId(), MAV_CMD_NAV_TAKEOFF, false /* showError */, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 10.0f /* altitude */);
     QVERIFY_TRUE_WAIT(vehicle->airborne(), TestTimeout::longMs());
@@ -1224,12 +1185,6 @@ void ToolbarIndicatorUITest::_testEnforcedChecklistRequiresPreVehicleChecks()
     AppSettings* const appSettings = SettingsManager::instance()->appSettings();
     Fact* const useChecklist = appSettings->useChecklist();
     Fact* const enforceChecklist = appSettings->enforceChecklist();
-    const QVariant savedUseChecklist = useChecklist->rawValue();
-    const QVariant savedEnforceChecklist = enforceChecklist->rawValue();
-    const auto restoreSettings = qScopeGuard([=] {
-        useChecklist->setRawValue(savedUseChecklist);
-        enforceChecklist->setRawValue(savedEnforceChecklist);
-    });
     useChecklist->setRawValue(true);
     enforceChecklist->setRawValue(true);
     QVERIFY(_usePreVehicleChecksFixture());
@@ -1248,7 +1203,7 @@ void ToolbarIndicatorUITest::_testEnforcedChecklistRequiresPreVehicleChecks()
     QVERIFY2(vehicle->checkListState() != Vehicle::CheckListPassed, "Vehicle checklist reported passed while the pre-vehicle checks are pending");
 
     QVERIFY2(_openChecklistTab(), "Checklist tab not shown");
-    QQuickItem* const armButton = findVisibleItem(_rootItem, QStringLiteral("mainStatusArmButton"), TestTimeout::mediumMs());
+    QQuickItem* const armButton = findVisibleItem(_rootItem, QStringLiteral("mainStatusArmButton"));
     QVERIFY2(armButton, "Arm button not shown in the main status drawer");
     QVERIFY2(!armButton->isEnabled(), "Arm enabled while the pre-vehicle checks are pending");
 
@@ -1258,7 +1213,7 @@ void ToolbarIndicatorUITest::_testEnforcedChecklistRequiresPreVehicleChecks()
 
     // Resetting the pre-vehicle checks blocks arming again, although the vehicle checks still pass
     const QString resetButtonName = QStringLiteral("preVehicleCheckListResetButton");
-    QQuickItem* const resetButton = findVisibleItem(_rootItem, resetButtonName, TestTimeout::mediumMs());
+    QQuickItem* const resetButton = findVisibleItem(_rootItem, resetButtonName);
     QVERIFY2(resetButton, "Pre-vehicle checklist Reset button not shown");
     QVERIFY(_clickItemAt(resetButton, 0.5, 0.5, resetButtonName));
     QTRY_VERIFY_WITH_TIMEOUT(vehicle->checkListState() != Vehicle::CheckListPassed, TestTimeout::mediumMs());
@@ -1269,14 +1224,13 @@ void ToolbarIndicatorUITest::_testAutomaticPreVehicleChecksPassOnLoad()
 {
     AppSettings* const appSettings = SettingsManager::instance()->appSettings();
     Fact* const useChecklist = appSettings->useChecklist();
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(useChecklist, true);
+    useChecklist->setRawValue(true);
     QVERIFY(_usePreVehicleChecksFixture(kAutomaticPreVehicleChecksFixture));
 
     QVERIFY_NO_FAILURE(startUI());
 
     QVERIFY2(_openChecklistTab(), "Checklist tab not shown while disconnected");
-    QQuickItem* const tabBadge = findVisibleItem(_rootItem, QStringLiteral("mainStatusChecklistTabBadge"), TestTimeout::mediumMs());
+    QQuickItem* const tabBadge = findVisibleItem(_rootItem, QStringLiteral("mainStatusChecklistTabBadge"));
     QVERIFY2(tabBadge, "Checklist tab badge not shown while disconnected");
     QTRY_COMPARE_WITH_TIMEOUT(tabBadge->property("text").toString(), QStringLiteral("Passed"), TestTimeout::mediumMs());
     QVERIFY2(!findVisibleItem(_rootItem, QStringLiteral("mainStatusSeverityBadge"), 0), "Toolbar badge shown for pre-vehicle checks which already passed");

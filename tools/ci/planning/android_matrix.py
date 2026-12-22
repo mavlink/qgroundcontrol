@@ -1,9 +1,8 @@
 """The Android workflow's build legs, for plan_platform.py.
 
-The windows leg is skipped on pull requests: it is the PR long pole by a
-decent amount, and an Android/Windows host build adds little PR signal beyond
-the linux Android leg. It still runs on push, merge queue, and manual
-dispatch.
+Pull requests skip the mac and windows legs: they are slow, and building on another
+host adds little PR signal beyond the linux leg. They still run on push, merge
+queue, and manual dispatch.
 
 Runner selection stays in the workflow: each leg carries `runson_runner`
 (RunsOn runner name, empty for GitHub-hosted-only legs) and `fallback_runner`,
@@ -58,9 +57,8 @@ LINUX_EMULATOR_JOB: Leg = {
 
 def build_matrix(is_pr: bool) -> list[Leg]:
     """Return the matrix include-list for the given event type."""
-    legs = [LINUX_JOB, MAC_JOB, WINDOWS_JOB, LINUX_EMULATOR_JOB]
-    if is_pr:
-        legs.remove(WINDOWS_JOB)
+    other_hosts = [] if is_pr else [MAC_JOB, WINDOWS_JOB]
+    legs = [LINUX_JOB, *other_hosts, LINUX_EMULATOR_JOB]
     matrix = []
     for leg in legs:
         if leg["emulator"]:
