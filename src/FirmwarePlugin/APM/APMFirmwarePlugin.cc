@@ -1196,6 +1196,7 @@ void APMFirmwarePlugin::sendGCSMotionReport(Vehicle* vehicle, const FollowMe::GC
         return;
     }
 
+    const uint16_t heading = qIsFinite(motionReport.headingDegrees) ? static_cast<uint16_t>(motionReport.headingDegrees * 100.0) : UINT16_MAX;
     const mavlink_global_position_int_t globalPositionInt = {
         static_cast<uint32_t>(qgcApp()->msecsSinceBoot()),               /*< [ms] Timestamp (time since system boot).*/
         motionReport.lat_int,                                            /*< [degE7] Latitude, expressed*/
@@ -1205,7 +1206,7 @@ void APMFirmwarePlugin::sendGCSMotionReport(Vehicle* vehicle, const FollowMe::GC
         static_cast<int16_t>(motionReport.vxMetersPerSec * 100),         /*< [cm/s] Ground X Speed (Latitude, positive north)*/
         static_cast<int16_t>(motionReport.vyMetersPerSec * 100),         /*< [cm/s] Ground Y Speed (Longitude, positive east)*/
         static_cast<int16_t>(motionReport.vzMetersPerSec * 100),         /*< [cm/s] Ground Z Speed (Altitude, positive down)*/
-        static_cast<uint16_t>(motionReport.headingDegrees * 100.0)       /*< [cdeg] Vehicle heading (yaw angle)*/
+        heading                                                          /*< [cdeg] Heading, or UINT16_MAX if unknown*/
     };
 
     mavlink_message_t message{};

@@ -430,7 +430,11 @@ void PositionManager::_update(SelectedSource reporter)
     }
     _published.markerPosition = _lastKnownPosition;
     _updateHeading();
+    const bool reported = republish && _published.position.isValid();
     _emitChanges();
+    if (reported) {
+        emit gcsPositionReported();
+    }
 }
 
 void PositionManager::setCompassReading(qreal heading, const MagneticFieldStrength& field)

@@ -165,6 +165,8 @@ signals:
     void selectionChanged();
     void satellitesTextChanged();
     void gcsPositionChanged(QGeoCoordinate gcsPosition);
+    /// The selected source reported a usable position, even if it is the same as before.
+    void gcsPositionReported();
     void gcsMarkerPositionChanged(QGeoCoordinate position);
     void gcsHeadingChanged(qreal gcsHeading);
     void gcsPositionHorizontalAccuracyChanged(qreal gcsPositionHorizontalAccuracy);

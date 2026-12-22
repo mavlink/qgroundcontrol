@@ -5,6 +5,7 @@
 #include "AppSettings.h"
 #include "FirmwarePlugin.h"
 #include "GPSManager.h"
+#include "MonotonicClock.h"
 #include "MultiVehicleManager.h"
 #include "PositionManager.h"
 #include "QGCLoggingCategory.h"
@@ -18,15 +19,8 @@ Q_APPLICATION_STATIC(FollowMe, _followMeInstance);
 
 FollowMe::FollowMe(QObject* parent)
     : QObject(parent)
-    , _gcsMotionReportTimer(new QTimer(this))
 {
     // qCDebug(FollowMeLog) << Q_FUNC_INFO << this;
-
-    _gcsMotionReportTimer->setSingleShot(false);
-    // We set the update interval to a fixed amount of time.
-    // Even if the device can't update this quickly we'll pick up a new value on the next time around.
-    // We can't trust the value for update interval which comes from the actual device.
-    _gcsMotionReportTimer->setInterval(kMotionUpdateInterval);
 }
 
 FollowMe::~FollowMe()
@@ -43,7 +37,9 @@ void FollowMe::init()
 {
     static bool once = false;
     if (!once) {
-        (void) connect(_gcsMotionReportTimer, &QTimer::timeout, this, &FollowMe::_sendGCSMotionReport);
+        (void) connect(GPSManager::instance()->positionManager(), &PositionManager::gcsPositionReported, this, &FollowMe::_gcsPositionReported);
+        (void) connect(MultiVehicleManager::instance(), &MultiVehicleManager::vehicleAdded, this, &FollowMe::_vehicleAdded);
+        (void) connect(MultiVehicleManager::instance(), &MultiVehicleManager::vehicleRemoved, this, &FollowMe::_vehicleRemoved);
         (void) connect(SettingsManager::instance()->appSettings()->followTarget(), &Fact::rawValueChanged, this, &FollowMe::_settingsChanged);
 
         _settingsChanged(SettingsManager::instance()->appSettings()->followTarget()->rawValue());
@@ -57,18 +53,12 @@ void FollowMe::_settingsChanged(QVariant value)
 
     switch (_currentMode) {
     case MODE_NEVER:
-        (void) disconnect(MultiVehicleManager::instance(), &MultiVehicleManager::vehicleAdded, this, &FollowMe::_vehicleAdded);
-        (void) disconnect(MultiVehicleManager::instance(), &MultiVehicleManager::vehicleRemoved, this, &FollowMe::_vehicleRemoved);
         _disableFollowSend();
         break;
     case MODE_ALWAYS:
-        (void) connect(MultiVehicleManager::instance(), &MultiVehicleManager::vehicleAdded, this, &FollowMe::_vehicleAdded);
-        (void) connect(MultiVehicleManager::instance(), &MultiVehicleManager::vehicleRemoved, this, &FollowMe::_vehicleRemoved);
         _enableFollowSend();
         break;
     case MODE_FOLLOWME:
-        (void) connect(MultiVehicleManager::instance(), &MultiVehicleManager::vehicleAdded, this, &FollowMe::_vehicleAdded);
-        (void) connect(MultiVehicleManager::instance(), &MultiVehicleManager::vehicleRemoved, this, &FollowMe::_vehicleRemoved);
         _enableIfVehicleInFollow();
         break;
     }
@@ -76,16 +66,28 @@ void FollowMe::_settingsChanged(QVariant value)
 
 void FollowMe::_enableFollowSend()
 {
-    if (!_gcsMotionReportTimer->isActive()) {
-        _gcsMotionReportTimer->start();
-    }
+    _sending = true;
 }
 
 void FollowMe::_disableFollowSend()
 {
-    if (_gcsMotionReportTimer->isActive()) {
-        _gcsMotionReportTimer->stop();
+    _sending = false;
+    _lastReportedUs = 0;
+    _lastCourse = qQNaN();
+}
+
+void FollowMe::_gcsPositionReported()
+{
+    if (!_sending) {
+        return;
     }
+    const auto observation = GPSManager::instance()->positionManager()->acceptedObservation(GPSObservation::PositionUse::Motion);
+    // Vehicles predict the target's motion from the time a report arrives. Sending a fix again would make its position look new.
+    if (!observation || MonotonicClock::fresh(_lastReportedUs, observation->monotonicTimestampUs, MINIMUM_REPORT_INTERVAL)) {
+        return;
+    }
+    _lastReportedUs = observation->monotonicTimestampUs;
+    _sendGCSMotionReport();
 }
 
 void FollowMe::_sendGCSMotionReport()
@@ -124,8 +126,10 @@ void FollowMe::_sendGCSMotionReport()
 
     if (geoPositionInfo.hasAttribute(QGeoPositionInfo::Direction)) {
         estimationCapabilities |= (1 << HEADING);
-        motionReport.headingDegrees = geoPositionInfo.attribute(QGeoPositionInfo::Direction);
+        _lastCourse = geoPositionInfo.attribute(QGeoPositionInfo::Direction);
     }
+    // A vehicle that keeps its place relative to this heading must not swing around when the ground station stops.
+    motionReport.headingDegrees = _lastCourse;
 
     if (geoPositionInfo.hasAttribute(QGeoPositionInfo::HorizontalAccuracy)) {
         motionReport.pos_std_dev[0] = motionReport.pos_std_dev[1] = geoPositionInfo.attribute(QGeoPositionInfo::HorizontalAccuracy);
@@ -178,7 +182,7 @@ void FollowMe::_vehicleRemoved(Vehicle* vehicle)
 
 void FollowMe::_enableIfVehicleInFollow()
 {
-    if (_currentMode == MODE_ALWAYS) {
+    if (_currentMode != MODE_FOLLOWME) {
         return;
     }
 

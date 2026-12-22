@@ -330,6 +330,9 @@ The dimmed icon is for reference only. _Follow Me Mode_ and automatic home updat
 _Follow Me_ and [automatic home updates](fly_view.md) use the ground station's altitude only if it is known to be above mean sea level (MSL).
 If the device reports an ellipsoid height, an altitude of unknown reference, or no altitude, _QGroundControl_ uses the vehicle's home altitude instead.
 If neither altitude is available, _Follow Me_ skips the update.
+_Follow Me_ sends each new position once, so a vehicle can lose its target if the ground station's position updates less than once every three seconds.
+For ArduPilot vehicles, _Follow Me_ always uses the vehicle's home altitude.
+While you stand still, it keeps sending them your last direction of travel.
 Automatic home updates wait for the vehicle to report its home altitude, then use the current ground station position if it is still fresh.
 If the vehicle was not ready to accept an earlier home update, _QGroundControl_ tries once more when the vehicle reports home.
 If the ground station moves while an automatic update is pending, _QGroundControl_ sends the latest fresh position once the vehicle accepts the previous update.
