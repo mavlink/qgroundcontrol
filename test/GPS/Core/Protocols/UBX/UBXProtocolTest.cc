@@ -31,6 +31,7 @@
 #include "Protocols/Support/ScriptedReceiver.h"
 #include "Protocols/Support/UBXReceiverModel.h"
 #include "Protocols/fixtures/GPSFixtureExpectations.h"
+#include "Protocols/fixtures/UBXConfigKeyExpectations.h"
 #include "RTCMFramer.h"
 #include "UBX/UBXConfigKeys.h"
 #include "UBX/UBXFrame.h"
@@ -1684,11 +1685,83 @@ void independentIntegrity(GPSTestClock& clock)
                 const auto& actual = std::get<GPSIntegrityReport>(decoded.events.front());
                 QCOMPARE(static_cast<unsigned>(actual.spoofing.state), expected.spoofing);
                 QCOMPARE(static_cast<unsigned>(actual.jamming.state), expected.jamming);
+                QCOMPARE(static_cast<unsigned>(actual.antenna.state), expected.antenna);
                 QCOMPARE_NE(actual.spoofing.timestampUs, 0);
                 QCOMPARE(actual.jamming.timestampUs != 0, expected.jamming != 0);
             }
         }
     }
+}
+
+void independentNavigation(GPSTestClock& clock)
+{
+    for (const auto& expected : GPSFixture::navigation) {
+        const auto epoch = fixtureBytes(FixtureSlice{expected.file, expected.offset, expected.size});
+        QVERIFY(epoch);
+        NavigationDecoder decoder(clock);
+        for (const auto byte : *epoch) {
+            decoder->consume({&byte, 1});
+        }
+        QCOMPARE(decoder.count<GPSDecodedPosition>(), 1);
+        const auto& actual = decoder.position.navigation;
+        QCOMPARE(static_cast<unsigned>(actual.fixType), expected.fix);
+        // The two round the receiver's nanoseconds differently.
+        QVERIFY(matches(static_cast<double>(actual.utcTimeUs), static_cast<double>(expected.utc), 1.5));
+        QCOMPARE(actual.satellitesUsed, expected.satellites);
+        QVERIFY(matches(actual.latitudeDegrees, expected.latitude, 1e-10));
+        QVERIFY(matches(actual.longitudeDegrees, expected.longitude, 1e-10));
+        QVERIFY(matches(actual.altitudeMslMeters, expected.msl));
+        QVERIFY(matches(actual.altitudeEllipsoidMeters, expected.ellipsoid));
+        QVERIFY(matches(actual.horizontalAccuracyMeters, expected.horizontalAccuracy));
+        QVERIFY(matches(actual.verticalAccuracyMeters, expected.verticalAccuracy));
+        QVERIFY(matches(actual.horizontalDop, expected.hdop));
+        QVERIFY(matches(actual.verticalDop, expected.vdop));
+        QVERIFY(matches(actual.speedMetersPerSecond, expected.speed));
+        QVERIFY(matches(actual.courseRadians, expected.course));
+        QVERIFY(matches(actual.courseAccuracyRadians, expected.courseAccuracy));
+        QVERIFY(matches(actual.velocityDownMetersPerSecond, expected.velocityDown));
+    }
+}
+
+void independentSurvey(GPSTestClock& clock)
+{
+    NavigationDecoder decoder(clock);
+    for (const auto& expected : GPSFixture::surveys) {
+        const auto status = fixtureBytes(FixtureSlice{"synthetic-survey.ubx", expected.offset, expected.size});
+        QVERIFY(status);
+        decoder->consume(*status);
+        const auto actual = decoder.latest<GPSSurveyReport>();
+        QCOMPARE(actual.duration.count(), expected.duration);
+        QCOMPARE(actual.valid, expected.valid);
+        QCOMPARE(actual.active, expected.active);
+        QVERIFY(actual.meanAccuracyMeters && matches(*actual.meanAccuracyMeters, expected.accuracy));
+        QVERIFY(matches(actual.position.latitudeDegrees, expected.latitude, 1e-10));
+        QVERIFY(matches(actual.position.longitudeDegrees, expected.longitude, 1e-10));
+        QVERIFY(matches(actual.position.altitudeMeters, expected.height));
+    }
+}
+
+/// The time mode commands match the same settings serialized by pyubx2.
+void independentBaseCommands(GPSTestClock&)
+{
+    namespace Plan = UBX::Plan;
+    const GPSBaseStationConfig::SurveyIn survey{.accuracyMeters = GPSFixture::surveyInAccuracy, .duration = std::chrono::seconds(GPSFixture::surveyInSeconds)};
+    const GPSBaseStationConfig::Fixed fixed{
+        .position = {GPSFixture::fixedBaseLatitude, GPSFixture::fixedBaseLongitude, GPSFixture::fixedBaseHeight},
+        .accuracyMeters = static_cast<float>(GPSFixture::fixedBaseAccuracy),
+    };
+    UBX::CheckedValsetBatch<Plan::VALSET_CAPACITY> valset;
+    for (const auto& item : Plan::fixedBase(fixed).items) {
+        QVERIFY(valset.append(item.key, item.value));
+    }
+    Bytes commands;
+    for (const auto& frame : {ubxFrame(Msg::CFG_TMODE3.value(), Wire::encode(Plan::legacySurveyIn(survey))),
+                              ubxFrame(Msg::CFG_TMODE3.value(), Wire::encode(Plan::legacyFixedBase(fixed))), ubxFrame(Msg::CFG_VALSET.value(), valset.payload())}) {
+        std::ranges::copy(frame, std::back_inserter(commands));
+    }
+    const auto expected = fixtureBytes("synthetic-base-commands.ubx");
+    QVERIFY(expected);
+    QCOMPARE(toByteArray(commands).toHex(), toByteArray(*expected).toHex());
 }
 
 void navigationEpochs(GPSTestClock& clock)
@@ -1767,14 +1840,9 @@ void independentSequences(GPSTestClock& clock)
     const auto& position = decoder.position;
     const auto navigation = fixtureBytes("navigation.ubx");
     QVERIFY(navigation);
-    // Byte by byte; the recording's NAV-EOE publishes the epoch of its NAV-PVT.
     for (const auto byte : *navigation) {
         ubx.consume({&byte, 1});
     }
-    const auto& expectedPosition = GPSFixture::positions[0];
-    QVERIFY(std::abs(position.navigation.latitudeDegrees - expectedPosition.latitude) < 1e-8);
-    QVERIFY(std::abs(position.navigation.longitudeDegrees - expectedPosition.longitude) < 1e-8);
-    QVERIFY(std::abs(position.navigation.altitudeMslMeters - expectedPosition.altitude) < 1e-6);
     const auto satellites = decoder.latest<GPSDecodedSatellites>();
     size_t satelliteCount = 0;
     constexpr GPSConstellation systems[] = {GPSConstellation::GPS,     GPSConstellation::SBAS, GPSConstellation::Galileo, GPSConstellation::BeiDou,
@@ -2089,6 +2157,9 @@ constexpr GPSTest::ProtocolScenario SCENARIOS[] = {
     {"gps-l5-signal", gpsL5Signal},
     {"fixture-sequences", independentSequences},
     {"fixture-integrity", independentIntegrity},
+    {"fixture-navigation", independentNavigation},
+    {"fixture-survey", independentSurvey},
+    {"fixture-base-commands", independentBaseCommands},
     {"fixture-navigation-epochs", navigationEpochs},
     {"fixture-recorded-navigation", recordedNavigation},
 };

@@ -2,7 +2,7 @@
 
 from pynmeagps import NMEAMessage
 from pysbf2 import SBFMessage
-from pyubx2 import GET, UBXMessage
+from pyubx2 import GET, SET, SET_LAYER_RAM, TXN_NONE, UBXMessage
 
 
 def synthetic_fixtures() -> dict[str, bytes]:
@@ -59,6 +59,67 @@ def synthetic_fixtures() -> dict[str, bytes]:
         "validWKN": 1,
         "validUTC": 1,
     }
+    navigation = {
+        "year": 2024,
+        "month": 2,
+        "day": 29,
+        "hour": 23,
+        "min": 59,
+        "second": 58,
+        "validDate": 1,
+        "validTime": 1,
+        "fullyResolved": 1,
+        "nano": -250000000,
+        "fixType": 3,
+        "gnssFixOk": 1,
+        "diffSoln": 1,
+        "numSV": 21,
+        "lon": 123.4567891,
+        "lat": -12.3456789,
+        "height": -45678,
+        "hMSL": 56789,
+        "hAcc": 1234,
+        "vAcc": 2345,
+        "velN": 3456,
+        "velE": 4567,
+        "velD": -678,
+        "gSpeed": 5727,
+        "headMot": 270.125,
+        "sAcc": 987,
+        "headAcc": 1.25,
+        "pDOP": 1.5,
+    }
+
+    def navigation_epoch(tow, high_precision=None, **changes):
+        position = ubx("NAV", "NAV-PVT", iTOW=tow, **{**navigation, **changes})
+        if high_precision:
+            position += ubx("NAV", "NAV-HPPOSLLH", iTOW=tow, **high_precision)
+        dop = ubx("NAV", "NAV-DOP", iTOW=tow, gDOP=1.1, pDOP=1.2, tDOP=1.3, vDOP=1.44, hDOP=0.77)
+        return position + dop + ubx("NAV", "NAV-EOE", iTOW=tow)
+
+    # An ECEF position in centimetres, with the remainder in 0.1 mm.
+    survey = {
+        "meanX": 438447283,
+        "meanY": -442292786,
+        "meanZ": 137139416,
+        "meanXHP": 12,
+        "meanYHP": -34,
+        "meanZHP": 56,
+        "obs": 654,
+    }
+    # The base position the receiver is told to hold; latitude and longitude have a remainder in 1e-9 degrees and
+    # the height one in 0.1 mm.
+    fixed_base = {
+        "rcvrMode": 2,
+        "lla": 1,
+        "ecefXOrLat": -123456789,
+        "ecefXOrLatHP": -87,
+        "ecefYOrLon": 1234567891,
+        "ecefYOrLonHP": 23,
+        "ecefZOrAlt": -4567,
+        "ecefZOrAltHP": -89,
+        "fixedPosAcc": 12500,
+    }
     gga = {
         "lat": 0.0,
         "lon": 0.0,
@@ -83,17 +144,86 @@ def synthetic_fixtures() -> dict[str, bytes]:
                     nBlocks=2,
                     blockId_01=0,
                     jammingState_01=2,
+                    antStatus_01=2,
                     noisePerMS_01=1234,
                     agcCnt_01=5678,
                     jamInd_01=91,
                     blockId_02=1,
                     jammingState_02=1,
+                    antStatus_02=4,
                     noisePerMS_02=9012,
                     agcCnt_02=3456,
                     jamInd_02=17,
                 ),
                 ubx("RXM", "RXM-RTCM", version=2, msgUsed=2, crcFailed=0, msgType=1077),
                 ubx("RXM", "RXM-RTCM", version=2, msgUsed=1, crcFailed=1, msgType=1087),
+                ubx("MON", "MON-HW", noisePerMS=4321, aStatus=3, aPower=1, jammingState=1),
+                ubx("SEC", "SEC-SIG", version=1, jamDetEnabled=1, jammingState=3),
+                ubx(
+                    "SEC",
+                    "SEC-SIG",
+                    version=2,
+                    jamDetEnabled=1,
+                    jammingState=2,
+                    spfDetEnabled=1,
+                    spoofingState=1,
+                    jamNumCentFreqs=1,
+                    centFreq_01=1575420,
+                    jammed_01=1,
+                ),
+            )
+        ),
+        "synthetic-navigation.ubx": b"".join(
+            (
+                navigation_epoch(1000, carrSoln=1),
+                navigation_epoch(
+                    2000,
+                    carrSoln=2,
+                    high_precision={
+                        "lon": -45.2500001,
+                        "_HPlon": -23e-9,
+                        "lat": 12.5000002,
+                        "_HPlat": 87e-9,
+                        "height": 34567,
+                        "_HPheight": -0.4,
+                        "hMSL": 45678,
+                        "_HPhMSL": 0.6,
+                        "hAcc": 14.1,
+                        "vAcc": 23.4,
+                    },
+                ),
+                navigation_epoch(3000, fullyResolved=0),
+            )
+        ),
+        "synthetic-survey.ubx": b"".join(
+            ubx("NAV", "NAV-SVIN", iTOW=123000, **survey, **progress)
+            for progress in (
+                {"dur": 321, "meanAcc": 23456, "active": 1},
+                {"dur": 600, "meanAcc": 12345, "valid": 1},
+            )
+        ),
+        "synthetic-base-commands.ubx": b"".join(
+            message.serialize()
+            for message in (
+                UBXMessage(
+                    "CFG", "CFG-TMODE3", SET, rcvrMode=1, svinMinDur=321, svinAccLimit=12500
+                ),
+                UBXMessage("CFG", "CFG-TMODE3", SET, **fixed_base),
+                UBXMessage.config_set(
+                    SET_LAYER_RAM,
+                    TXN_NONE,
+                    [
+                        ("CFG_TMODE_MODE", fixed_base["rcvrMode"]),
+                        ("CFG_TMODE_POS_TYPE", fixed_base["lla"]),
+                        ("CFG_TMODE_LAT", fixed_base["ecefXOrLat"]),
+                        ("CFG_TMODE_LAT_HP", fixed_base["ecefXOrLatHP"]),
+                        ("CFG_TMODE_LON", fixed_base["ecefYOrLon"]),
+                        ("CFG_TMODE_LON_HP", fixed_base["ecefYOrLonHP"]),
+                        ("CFG_TMODE_HEIGHT", fixed_base["ecefZOrAlt"]),
+                        ("CFG_TMODE_HEIGHT_HP", fixed_base["ecefZOrAltHP"]),
+                        ("CFG_TMODE_FIXED_POS_ACC", fixed_base["fixedPosAcc"]),
+                    ],
+                ),
             )
         ),
         "synthetic-timeutc.ubx": b"".join(

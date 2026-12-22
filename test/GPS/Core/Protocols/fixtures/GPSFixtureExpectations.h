@@ -11,7 +11,10 @@ namespace GPSFixture {
 // attitude.sbf: sha256 2d675d380a1c7ba39b9260cdebb027a4d3a14a8ba2363fb4fd3c2372e04c4ffe
 // relative.ubx: sha256 7c1d08d64d094c3fd4a444740e54062b2c9ac448121061f79e088a094f60ef18
 // gga.nmea: sha256 0230fe6aeb6669ec569922146afe8029f3d1bea016510027ced0df97547bfd51
-// synthetic-integrity.ubx: sha256 d9ff3e8b3d2d12a850f2c9be5da616852f3463a52bdcbe40ed3bd40ceadb42dc
+// synthetic-integrity.ubx: sha256 653337f90a68254f97fd10e919c4be45ca5f9d84fc7ade1939d4b65ca31c2010
+// synthetic-navigation.ubx: sha256 64517effaf72463fc92e939bfc555929ba3cee9bec2936d7a4f5387eb0db56c5
+// synthetic-survey.ubx: sha256 02b46307ea862fd61523d694e9cc2d74a876439c429feaaa547a84f5c4765630
+// synthetic-base-commands.ubx: sha256 0de6b3b55273141b23aa4495cdaeacb7267350fcb32549596cd994a8bc24686b
 // synthetic-timeutc.ubx: sha256 f568418214f6829905c5a31a0393b965fc8502554cee1676262f27a6c84c9e5a
 // synthetic-gga.nmea: sha256 ea871d5dc40380020bc73ca8e241a32279416980ec2be9feb8479be8acbb4101
 // synthetic-gst.nmea: sha256 fac5d285a1b65b93519ac747eff5de27c657295e93f38319adacba7623c4c884
@@ -20,11 +23,6 @@ namespace GPSFixture {
 // synthetic-unavailable.sbf: sha256 21fcf9601a73ca6368293183463dc1617c1ae6932dede14300fd1c46642390b3
 // synthetic-error.sbf: sha256 c5a7c2bc562dc6b786401ebf56516ba8313db1f5aa61b5a7ff72b852bc4d2137
 // synthetic-invalid-time.sbf: sha256 647c6b6ba756ecdabe8432247db11a65cd06cd49c873edb6df2733014786fa44
-struct Position { unsigned offset, size; double latitude, longitude, altitude; };
-inline constexpr Position positions[] = {
-    {0, 100, 53.4507228, -2.2402855, 42.701},
-    {1870, 36, 53.4507228, -2.2402855, 42.701},
-};
 struct Satellite { unsigned gnss, id, signal; int elevation, azimuth; bool used; };
 inline constexpr Satellite satellites[] = {
     {0, 2, 31, 18, 221, true},
@@ -87,10 +85,31 @@ inline constexpr double ggaLatitude = 53.450657;
 inline constexpr double ggaLongitude = -2.2404103333;
 inline constexpr double ggaAltitude = 56.0;
 inline constexpr double ggaSatellites = 6;
-struct Integrity { unsigned offset, size, spoofing, jamming; };
+struct Navigation { const char* file; unsigned offset, size, fix; unsigned long long utc; double latitude, longitude, msl, ellipsoid, horizontalAccuracy, verticalAccuracy, hdop, vdop, speed, course, courseAccuracy, velocityDown; int satellites; };
+inline constexpr Navigation navigation[] = {
+    {"navigation.ubx", 0, 2824, 4, 1638617698999638, 53.4507228, -2.2402855, 42.701, 91.184, 1.491, 2.065, 0.58, 0.83, 0.008, 0.0, 3.141592653589793, 0.009, 26},
+    {"synthetic-navigation.ubx", 0, 138, 5, 1709251197750000, -12.3456789, 123.4567891, 56.789, -45.678, 1.234, 2.345, 0.77, 1.44, 5.727, 4.714570467416758, 0.02181644111700392, -0.678, 21},
+    {"synthetic-navigation.ubx", 138, 182, 6, 1709251197750000, 12.500000286, -45.250000123, 45.6785, 34.5666, 0.0141, 0.0233, 0.77, 1.44, 5.727, 4.714570467416758, 0.02181644111700392, -0.678, 21},
+    {"synthetic-navigation.ubx", 320, 138, 4, 0, -12.3456789, 123.4567891, 56.789, -45.678, 1.234, 2.345, 0.77, 1.44, 5.727, 4.714570467416758, 0.02181644111700392, -0.678, 21},
+};
+struct Survey { unsigned offset, size; double latitude, longitude, height, accuracy; int duration; bool valid, active; };
+inline constexpr Survey surveys[] = {
+    {0, 48, 12.499646478881894, -45.25016427904842, -105.15783339738846, 2.3456, 321, false, true},
+    {48, 48, 12.499646478881894, -45.25016427904842, -105.15783339738846, 1.2345, 600, true, false},
+};
+inline constexpr int surveyInSeconds = 321;
+inline constexpr double surveyInAccuracy = 1.25;
+inline constexpr double fixedBaseLatitude = -12.345678987;
+inline constexpr double fixedBaseLongitude = 123.456789123;
+inline constexpr double fixedBaseHeight = -45.6789;
+inline constexpr double fixedBaseAccuracy = 1.25;
+struct Integrity { unsigned offset, size, spoofing, jamming, antenna; };
 inline constexpr Integrity integrity[] = {
-    {0, 24, 2, 0},
-    {24, 60, 2, 2},
+    {0, 24, 2, 0, 0},
+    {24, 60, 2, 2, 2},
+    {116, 68, 2, 1, 3},
+    {184, 20, 2, 3, 3},
+    {204, 16, 2, 2, 3},
 };
 struct Utc { unsigned offset, size; unsigned long long microseconds; };
 inline constexpr Utc utc[] = {

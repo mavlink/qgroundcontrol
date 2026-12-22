@@ -31,7 +31,8 @@ passes to the pinned `UBXMessage`, `NMEAMessage` and `SBFMessage` serializers, w
 layouts, checksums and padding. No QGC code is used to build them. `generate_expectations.py`
 decodes the recordings and the synthetic files back through the pinned readers and writes
 `GPSFixtureExpectations.h`, including each file's SHA-256; no expected value comes from a QGC
-decoder.
+decoder. It also writes `UBXConfigKeyExpectations.h`, which checks each key in `UBXConfigKeys.h`
+against pyubx2's key database: run it again after adding a key.
 
 The files in `../corpus/` are hand-built frames written for QGC's tests (the Unicore and Quectel
 base-status seeds follow Unicore N4 EN R1.6 §7.3.27 and Quectel LG290P Protocol V1.1 §2.3.23 with
