@@ -142,7 +142,8 @@ has the same settings.
 
 Recordings are saved in the `Video` folder of the [Application Load/Save Path](general.md#load_save_path). A recording
 needs 256 MB free on that storage: with less it isn't started, and one that is running is stopped, with a message.
-Free space that can't be read keeps nothing from being recorded.
+Free space that can't be read keeps nothing from being recorded. On Android, recordings and photos also show in the
+device's gallery app.
 
 - **Record File Format** — mp4 / mov / mkv
 - **Recording Codec** (USB cameras, and streams with the Qt Multimedia [video backend](#settings)) — the codec a

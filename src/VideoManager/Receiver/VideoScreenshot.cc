@@ -11,6 +11,10 @@
 #include "ExifUtility.h"
 #include "QGCLoggingCategory.h"
 
+#ifdef Q_OS_ANDROID
+#include "AndroidInterface.h"
+#endif
+
 QGC_LOGGING_CATEGORY(VideoScreenshotLog, "Video.VideoScreenshot")
 
 namespace {
@@ -19,6 +23,14 @@ bool isJpegFile(const QString& file)
 {
     const QString suffix = QFileInfo(file).suffix();
     return (suffix.compare(QStringLiteral("jpg"), Qt::CaseInsensitive) == 0) || (suffix.compare(QStringLiteral("jpeg"), Qt::CaseInsensitive) == 0);
+}
+
+void reportSaved(const QString& file)
+{
+    qCDebug(VideoScreenshotLog) << "Screenshot saved:" << file;
+#ifdef Q_OS_ANDROID
+    AndroidInterface::scanMediaFile(file);
+#endif
 }
 
 /// Adds @p exif to the JPEG in @p jpeg.
@@ -104,7 +116,7 @@ bool VideoScreenshot::saveImage(const QImage& image, const QString& file, const 
             qCWarning(VideoScreenshotLog) << "Failed to save screenshot" << file;
             return false;
         }
-        qCDebug(VideoScreenshotLog) << "Screenshot saved:" << file;
+        reportSaved(file);
         return true;
     }
 
@@ -125,7 +137,7 @@ bool VideoScreenshot::saveImage(const QImage& image, const QString& file, const 
         return false;
     }
 
-    qCDebug(VideoScreenshotLog) << "Screenshot saved:" << file;
+    reportSaved(file);
     return true;
 }
 
