@@ -41,8 +41,8 @@ private slots:
 
 private:
     /// A takeoff and a waypoint, then the complex item \a itemName, without a shape yet, as the current item on the
-    /// GeoMap engine. Waits until a map item named \a visualsObjectName exists, which shows that the mission item's
-    /// visuals are loaded. The Waypoint tool is left armed.
+    /// GeoMap engine. Waits until its visuals, the map item named \a visualsObjectName, have finished loading. The
+    /// Waypoint tool is left armed.
     void _addGeoMapComplexItem(const QString& itemName, VisualMissionItem*& item, const QString& visualsObjectName);
 
     /// _addGeoMapComplexItem for a Survey, which has no area yet

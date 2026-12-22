@@ -126,9 +126,14 @@ QQuickItem* OfflineMapUITestBase::openAddNewSet()
 
 QQuickItem* OfflineMapUITestBase::openSetInfo(const QString& setName)
 {
+    // The page fetches its sets from the tile cache worker, and findVisibleItemScrolled hardly waits for a row
+    if (!waitForCondition([&setName] { return listedSetByName(setName) != nullptr; }, TestTimeout::mediumMs(), QStringLiteral("tile set listed"))) {
+        QTest::qFail(qPrintable(QStringLiteral("Tile set not listed: %1").arg(setName)), __FILE__, __LINE__);
+        return nullptr;
+    }
     QQuickItem* const row = findVisibleItemScrolled(QStringLiteral("offlineMaps_setRow_") + setName, QStringLiteral("settingsPageFlickable"));
     if (!row) {
-        QTest::qFail(qPrintable(QStringLiteral("Tile set row not listed: %1").arg(setName)), __FILE__, __LINE__);
+        QTest::qFail(qPrintable(QStringLiteral("Tile set has no row: %1").arg(setName)), __FILE__, __LINE__);
         return nullptr;
     }
     QQuickItem* const editButton = findItem(row, QStringLiteral("offlineMapInfo_editButton"));
