@@ -39,8 +39,6 @@ public:
     bool hasVehicle() const;
     /// There is a vehicle, and it is disarmed.
     bool disarmed() const;
-    /// There is a vehicle, and its link isn't lost.
-    bool connected() const;
     /// Where the vehicle is; invalid without one.
     QGeoCoordinate position() const;
 

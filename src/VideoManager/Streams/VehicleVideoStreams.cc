@@ -89,11 +89,6 @@ bool VehicleVideoStreams::disarmed() const
     return _vehicle && !_vehicle->armed();
 }
 
-bool VehicleVideoStreams::connected() const
-{
-    return _vehicle && !_vehicle->vehicleLinkManager()->communicationLost();
-}
-
 QGeoCoordinate VehicleVideoStreams::position() const
 {
     return _vehicle ? _vehicle->coordinate() : QGeoCoordinate();

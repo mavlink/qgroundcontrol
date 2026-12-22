@@ -1126,11 +1126,20 @@ void VideoQmlTest::_testVideoViewReportsClicksAndDrags()
     QCOMPARE(dragEnded.first(), QVariantList({130.0, 200.0}));
     QVERIFY(!clickTimer->property("running").toBool());
 
-    // A double-click toggles full screen and leaves no click to report.
-    _videoManager->_fullScreen = true;
-    QTest::mouseDClick(&window, Qt::LeftButton, Qt::NoModifier, QPoint(200, 300));
-    QVERIFY(!_videoManager->fullScreen());
-    QVERIFY(!clickTimer->property("running").toBool());
+    // A double-click, and a click on the button, toggle full screen and leave no click to report.
+    const auto* const button = view->findChild<QQuickItem*>(QStringLiteral("videoViewFullScreenButton"));
+    QVERIFY(button);
+    for (const bool fullScreen : {true, false}) {
+        QTest::mouseDClick(&window, Qt::LeftButton, Qt::NoModifier, QPoint(200, 300));
+        QCOMPARE(_videoManager->fullScreen(), fullScreen);
+        QVERIFY(!clickTimer->property("running").toBool());
+    }
+    for (const bool fullScreen : {true, false}) {
+        QVERIFY(button->isVisible());
+        QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, button->mapToScene(button->boundingRect().center()).toPoint());
+        QCOMPARE(_videoManager->fullScreen(), fullScreen);
+        QVERIFY(!clickTimer->property("running").toBool());
+    }
 
     // A click is reported once no second click followed it.
     QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, QPoint(300, 300));

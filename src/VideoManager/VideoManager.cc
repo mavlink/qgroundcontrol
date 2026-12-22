@@ -484,7 +484,7 @@ bool VideoManager::recording() const
 
 void VideoManager::setFullScreen(bool on)
 {
-    if (on && (!_hasVideo || !_vehicleStreams->connected())) {
+    if (on && !_hasVideo) {
         on = false;
     }
 

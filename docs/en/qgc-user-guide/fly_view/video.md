@@ -15,6 +15,21 @@ You can further configure video display using controls on the switcher:
   (once detached, you can move and resize the window just like any other in your OS).
   If you close the detached window the switcher will re-lock to the QGC Fly view.
 
+## Full Screen
+
+Press the button in the top right corner of the video, or double-click the video, to hide the toolbar, the map and the
+tools around it. The button is there while the video is in the foreground, with or without a vehicle connected. Press
+it, or double-click, again to bring everything back.
+
+Critical messages from the vehicle are still shown. _QGroundControl_ leaves full screen on its own when the connection
+to the vehicle is lost, or when there is no video to show any more.
+
+::: warning
+The virtual joysticks are hidden as well: don't use full screen while you fly with them.
+:::
+
+## When There Is No Picture
+
 When a stream is lost, its last picture stays on screen, dimmed, under **VIDEO LOST - RECONNECTING** until the video
 returns. A stream you stop or change is cleared instead.
 

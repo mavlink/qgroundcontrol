@@ -691,11 +691,14 @@ void VideoManagerTest::_testDisableWhenDisarmed()
     _settle();
     QVERIFY(_primary->active());
 
-    // Full screen needs a connected vehicle, which this test has none of.
-    _videoManager->_fullScreen = true;
+    // Full screen takes video, but no vehicle.
+    _videoManager->setFullScreen(true);
+    QVERIFY(_videoManager->fullScreen());
     _videoManager->_onArmedChanged(false);
     QVERIFY(!_videoManager->hasVideo());
     // The Fly View can't leave full screen once the video is gone.
+    QVERIFY(!_videoManager->fullScreen());
+    _videoManager->setFullScreen(true);
     QVERIFY(!_videoManager->fullScreen());
     _settle();
     QVERIFY(!_primary->active());
