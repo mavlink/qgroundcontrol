@@ -27,6 +27,14 @@ inline GPSPositionReport fixReport(GPSFixQuality fixType)
     return report;
 }
 
+inline GPSPositionReport fixReport(GPSFixQuality fixType, double latitude, double longitude)
+{
+    auto report = fixReport(fixType);
+    report.navigation.latitudeDegrees = latitude;
+    report.navigation.longitudeDegrees = longitude;
+    return report;
+}
+
 /// The descriptor ID of the passive family, which the settings select by role rather than by manufacturer.
 inline const int kPassiveManufacturer = gpsReceiverManufacturerForType(GPSType::passive);
 

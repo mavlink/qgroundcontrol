@@ -459,9 +459,7 @@ void GPSReceiverTest::_receiverPublishesGcsPosition()
     QVERIFY(connectOverTcp(receiver));
     auto* worker = harness.workers.current();
     QVERIFY(worker);
-    GPSPositionReport report = fixReport(GPSFixQuality::RTKFixed);
-    report.navigation.latitudeDegrees = 47.25;
-    report.navigation.longitudeDegrees = 8.5;
+    GPSPositionReport report = fixReport(GPSFixQuality::RTKFixed, 47.25, 8.5);
     report.navigation.altitudeMslMeters = 450;
     report.navigation.horizontalAccuracyMeters = 0.02f;
     worker->position(report);
@@ -519,9 +517,7 @@ void GPSReceiverTest::_delayedEpochKeepsPositionReceipt()
     auto* worker = harness.workers.current();
     QVERIFY(worker);
     worker->ready();
-    auto report = fixReport(GPSFixQuality::Fix3D);
-    report.navigation.latitudeDegrees = 47.25;
-    report.navigation.longitudeDegrees = 8.5;
+    auto report = fixReport(GPSFixQuality::Fix3D, 47.25, 8.5);
     report.navigation.timestampUs = scheduler.nowUs();
     QVERIFY(scheduler.advanceBy(GPSSourceHealth::FRESHNESS_TIMEOUT));
     worker->position(report);
@@ -540,9 +536,7 @@ void GPSReceiverTest::_lateSatelliteCount()
     auto* worker = harness.workers.current();
     QVERIFY(worker);
     worker->ready();
-    auto report = fixReport(GPSFixQuality::Fix3D);
-    report.navigation.latitudeDegrees = 47.25;
-    report.navigation.longitudeDegrees = 8.5;
+    auto report = fixReport(GPSFixQuality::Fix3D, 47.25, 8.5);
     report.navigation.satellitesUsed = 8;
     const auto first = scheduler.nowUs();
     report.navigation.timestampUs = first;

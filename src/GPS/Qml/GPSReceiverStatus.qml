@@ -44,6 +44,13 @@ QGCGroupBox {
     }
 
     GPSNoteLabel {
+        objectName: "gpsUnstableConnection"
+        visible: root.receiver.diagnostics.unstable
+        warning: true
+        text: qsTr("Unstable connection. At least three failures in the last minute. Check connection details.")
+    }
+
+    GPSNoteLabel {
         objectName: "gpsWaitingForData"
         visible: root._connected && root.receiver.diagnostics.uptimeSeconds >= 0 && root.receiver.diagnostics.messageAgeSeconds < 0
         text: qsTr("Waiting for receiver data...")
@@ -212,7 +219,7 @@ QGCGroupBox {
     }
 
     GPSConnectionDetails {
-        diagnostics: root.receiver.diagnostics
+        receiver: root.receiver
     }
 
     GPSSatelliteView {

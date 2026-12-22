@@ -12,12 +12,25 @@ import "GPSDuration.js" as Duration
 ColumnLayout {
     id: root
 
-    required property gpsReceiverDiagnostics diagnostics
+    required property GPSReceiver receiver
+    readonly property gpsReceiverDiagnostics diagnostics: receiver.diagnostics
 
     Layout.fillWidth: true
     Layout.minimumWidth: 0
     visible: root.diagnostics.attempts > 0
     spacing: ScreenTools.defaultFontPixelHeight / 4
+
+    component DurationRow: GPSWrappingRow {
+        required property real seconds
+        visible: seconds >= 0
+        labelText: visible ? Duration.format(seconds) : ""
+    }
+
+    component ActionButton: QGCButton {
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+        wrapMode: Text.Wrap
+    }
 
     QGCCheckBox {
         id: showDetails
@@ -29,52 +42,117 @@ ColumnLayout {
         onVisibleChanged: if (!visible) checked = false
     }
 
-    GPSWrappingRow {
-        objectName: "gpsConnectionAttempts"
+    ColumnLayout {
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
         visible: showDetails.checked
-        label: qsTr("Attempts")
-        labelText: root.diagnostics.attempts.toString()
-    }
+        spacing: root.spacing
 
-    GPSWrappingRow {
-        visible: showDetails.checked
-        label: qsTr("Interruptions")
-        labelText: root.diagnostics.interruptions.toString()
-    }
+        GPSWrappingRow {
+            objectName: "gpsConnectionAttempts"
+            label: qsTr("Attempts")
+            labelText: root.diagnostics.attempts.toString()
+        }
 
-    GPSWrappingRow {
-        visible: showDetails.checked && root.diagnostics.detectionMs >= 0
-        label: qsTr("Detection")
-        labelText: qsTr("%1 ms").arg(root.diagnostics.detectionMs)
-    }
+        GPSWrappingRow {
+            label: qsTr("Interruptions")
+            labelText: root.diagnostics.interruptions.toString()
+        }
 
-    GPSWrappingRow {
-        visible: showDetails.checked && root.diagnostics.configurationMs >= 0
-        label: qsTr("Configuration")
-        labelText: qsTr("%1 ms").arg(root.diagnostics.configurationMs)
-    }
+        GPSWrappingRow {
+            visible: root.diagnostics.detectionMs >= 0
+            label: qsTr("Detection")
+            labelText: qsTr("%1 ms").arg(root.diagnostics.detectionMs)
+        }
 
-    GPSWrappingRow {
-        visible: showDetails.checked && root.diagnostics.uptimeSeconds >= 0
-        label: qsTr("Uptime")
-        labelText: visible ? Duration.format(root.diagnostics.uptimeSeconds) : ""
-    }
+        GPSWrappingRow {
+            visible: root.diagnostics.configurationMs >= 0
+            label: qsTr("Configuration")
+            labelText: qsTr("%1 ms").arg(root.diagnostics.configurationMs)
+        }
 
-    GPSWrappingRow {
-        objectName: "gpsLastMessageAge"
-        visible: showDetails.checked && root.diagnostics.messageAgeSeconds >= 0
-        label: qsTr("Last GNSS data")
-        labelText: visible ? qsTr("%1 ago").arg(Duration.format(root.diagnostics.messageAgeSeconds)) : ""
-    }
+        GPSWrappingRow {
+            objectName: "gpsFirstFix"
+            visible: root.diagnostics.firstFixMs >= 0
+            label: qsTr("First fix")
+            labelText: qsTr("%1 ms").arg(root.diagnostics.firstFixMs)
+        }
 
-    GPSNoteLabel {
-        visible: showDetails.checked && root.diagnostics.failures.length > 0
-        text: qsTr("Recent failures")
-    }
+        DurationRow {
+            label: qsTr("Uptime")
+            seconds: root.diagnostics.uptimeSeconds
+        }
 
-    GPSNoteLabel {
-        objectName: "gpsConnectionFailures"
-        visible: showDetails.checked && root.diagnostics.failures.length > 0
-        text: root.diagnostics.failures.join("\n")
+        GPSWrappingRow {
+            objectName: "gpsLastMessageAge"
+            visible: root.diagnostics.messageAgeSeconds >= 0
+            label: qsTr("Last GNSS data")
+            labelText: visible ? qsTr("%1 ago").arg(Duration.format(root.diagnostics.messageAgeSeconds)) : ""
+        }
+
+        DurationRow {
+            label: qsTr("Total connected")
+            seconds: root.diagnostics.connectedSeconds
+        }
+
+        GPSWrappingRow {
+            objectName: "gpsAvailability"
+            visible: root.diagnostics.availabilityTenths >= 0
+            label: qsTr("Availability")
+            labelText: qsTr("%1%").arg((root.diagnostics.availabilityTenths / 10).toLocaleString(Qt.locale(), "f", 1))
+        }
+
+        GPSWrappingRow {
+            visible: root.diagnostics.lastDisconnect.length > 0
+            label: qsTr("Last disconnect")
+            labelText: root.diagnostics.lastDisconnect
+        }
+
+        DurationRow {
+            objectName: "gpsOutage"
+            label: qsTr("Current outage")
+            seconds: root.diagnostics.outageSeconds
+        }
+
+        GPSWrappingRow {
+            objectName: "gpsRecovery"
+            visible: root.diagnostics.recoveryMs >= 0
+            label: qsTr("Recovery time")
+            labelText: root.diagnostics.recoveryMs < 1000 ? qsTr("%1 ms").arg(root.diagnostics.recoveryMs)
+                                                      : Duration.format(Math.floor(root.diagnostics.recoveryMs / 1000))
+        }
+
+        GPSNoteLabel {
+            visible: root.diagnostics.failures.length > 0
+            text: qsTr("Recent failures")
+        }
+
+        GPSNoteLabel {
+            objectName: "gpsConnectionFailures"
+            visible: root.diagnostics.failures.length > 0
+            text: root.diagnostics.failures.join("\n")
+        }
+
+        GPSNoteLabel {
+            objectName: "gpsFailureGuidance"
+            visible: text.length > 0
+            text: root.diagnostics.guidance
+        }
+
+        ActionButton {
+            objectName: "gpsCopyConnectionDetails"
+            text: copied.running ? qsTr("Copied") : qsTr("Copy connection details")
+            onClicked: {
+                QGroundControl.copyToClipboard(root.receiver.connectionReport())
+                copied.restart()
+            }
+            Timer { id: copied; interval: 2000 }
+        }
+
+        ActionButton {
+            objectName: "gpsClearConnectionHistory"
+            text: qsTr("Clear history")
+            onClicked: root.receiver.clearConnectionHistory()
+        }
     }
 }

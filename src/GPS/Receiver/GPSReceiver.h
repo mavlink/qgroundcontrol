@@ -158,6 +158,9 @@ public:
     Q_INVOKABLE bool connectReceiver();
     /// Run a pending automatic retry now, with the same safeguards as a scheduled retry.
     Q_INVOKABLE void retryNow();
+    Q_INVOKABLE void clearConnectionHistory();
+    /// Allowlisted support summary. Never includes endpoint, identity, coordinates or free-form errors.
+    Q_INVOKABLE QString connectionReport() const;
     GPSReceiverDiagnostics diagnostics() const { return _notified.diagnostics; }
     bool surveyDecisionRequired() const { return !_surveyEndpoint.isEmpty(); }
     bool surveyIdentityUnverified() const;
@@ -360,7 +363,7 @@ private:
     ScheduledTask _pollTask;
     quint64 _sessionCount = 0;
     QString _diagnosticKey;
-    GPSReceiverDiagnostics _history;
+    GPSReceiverHistory _history;
     QString _errorMessage;
     QString _outputOverflowWarning;
     uint64_t _outputOverflowUs = 0;

@@ -213,6 +213,9 @@ void GPSReceiver::setConfiguration(const Configuration& configuration)
             _history = {};
         }
     }
+    if (!_session && previous.autoConnect && !_configuration.autoConnect) {
+        _history.pause(_scheduler->nowMs());
+    }
     _connection->configurationChanged(previous);
     ++_configurationRevision;
     _emitChanges();
@@ -329,7 +332,7 @@ void GPSReceiver::_emitChanges()
     if (std::exchange(_notified.receiver, receiver) != receiver) {
         emit receiverChanged();
     }
-    auto diagnostics = _history;
+    auto diagnostics = _history.snapshot(_scheduler->nowMs());
     diagnostics.retrySeconds = _connection->retrySeconds();
     if (_session) {
         _session->updateTimings(diagnostics);
@@ -394,6 +397,7 @@ void GPSReceiver::_onGPSConnect()
     if (!session) {
         return;
     }
+    _history.ready(_scheduler->nowMs());
     _facts->_setConfigured(session->surveyTargets());
     if (session == _session) {
         session->registerPosition(_positionManager, _positionHealth, _positionOnly ? PositionManager::Receiver::Position : PositionManager::Receiver::Rtk);
@@ -406,6 +410,7 @@ void GPSReceiver::_onGPSConnect()
 
 void GPSReceiver::_onReceiverDetected()
 {
+    _history.detected(_session->detectedType().value_or(_session->family()));
     _setPersistentChangesAllowed(false);
     if (activeRole() == RTKSettings::Passive) {
         // Keep the last overflow receipt so returning to UBX cannot replay the same warning.
@@ -423,19 +428,12 @@ void GPSReceiver::_onInputProblem(GPSInputProblem problem)
 
 void GPSReceiver::_endSession(GPSConnectionError error, const QString& detail, bool portRemoved)
 {
-    if (_session && error != GPSConnectionError::ConsentRequired) {
-        if (_session->ready()) {
-            ++_history.interruptions;
-        }
-        _session->updateTimings(_history);
-        _history.uptimeSeconds = -1;
-        _history.messageAgeSeconds = -1;
-        const QString reason = portRemoved ? tr("Receiver unplugged.") : GPSReceiverMessages::sessionEnded(GPSReceiverSessionOutcome::None, error, detail, false);
-        _history.failures.prepend(tr("Attempt %1 — %2").arg(_history.attempts).arg(reason));
-        static constexpr qsizetype MAX_FAILURES = 5;
-        if (_history.failures.size() > MAX_FAILURES) {
-            _history.failures.removeLast();
-        }
+    if (error == GPSConnectionError::ConsentRequired) {
+        _history.pause(_scheduler->nowMs());
+    } else if (_session) {
+        GPSReceiverDiagnostics timings;
+        _session->updateTimings(timings);
+        _history.failed(_scheduler->nowMs(), error, portRemoved, detail, timings);
     }
     // The family an Automatic session detected, else the selected one.
     const auto* family = _session ? gpsReceiverDescriptorForManufacturer(_session->manufacturer()) : nullptr;
@@ -828,6 +826,35 @@ bool GPSReceiver::connectReceiver()
     return _connectConfigured(GPSSurveyAction::Protect);
 }
 
+void GPSReceiver::clearConnectionHistory()
+{
+    _history = {};
+    if (_session) {
+        const auto now = _scheduler->nowMs();
+        _history.start(now, _session->detectedType().value_or(_session->family()));
+        if (_session->ready()) {
+            _history.ready(now);
+        }
+    }
+    _emitChanges();
+}
+
+QString GPSReceiver::connectionReport() const
+{
+    const auto& stats = _notified.diagnostics;
+    QString state;
+    if (stats.uptimeSeconds >= 0) {
+        state = stats.messageAgeSeconds < 0 ? tr("Waiting for receiver data") : tr("Connected");
+    } else if (_session) {
+        state = _session->detecting() ? tr("Detecting") : _session->configuring() ? tr("Configuring") : tr("Connecting");
+    } else if (surveyDecisionRequired()) {
+        state = tr("Survey decision pending");
+    } else {
+        state = reconnecting() || stats.retrySeconds >= 0 ? tr("Reconnecting") : tr("Disconnected");
+    }
+    return state + QLatin1Char('\n') + _history.report(stats, _positionOnly);
+}
+
 void GPSReceiver::retryNow()
 {
     if (_destroying || _shuttingDown || surveyDecisionRequired() || _connection->retrySeconds() < 0) {
@@ -1049,9 +1076,7 @@ bool GPSReceiver::_connectReceiver(GPSType type, GPSReceiverWorker::TransportFac
     if (std::exchange(_diagnosticKey, diagnosticKey) != diagnosticKey) {
         _history = {};
     }
-    ++_history.attempts;
-    _history.detectionMs = -1;
-    _history.configurationMs = -1;
+    _history.start(_scheduler->nowMs(), type);
     connect(session, &GPSReceiverSession::transportOpened, this, &GPSReceiver::_emitChanges);
     connect(session, &GPSReceiverSession::satelliteInfoUpdated, this, &GPSReceiver::_onSatelliteInfoUpdated);
     connect(session, &GPSReceiverSession::positionUpdated, this, &GPSReceiver::_onPositionUpdated);
@@ -1075,6 +1100,7 @@ bool GPSReceiver::_connectReceiver(GPSType type, GPSReceiverWorker::TransportFac
         _emitChanges();
     });
     if (!session->start(_workerFactory, std::move(transportFactory))) {
+        _history.failed(_scheduler->nowMs(), GPSConnectionError::OpenFailed, false, tr("Failed to create the receiver session."), {});
         _retireSession();
         _setError(tr("Failed to create the receiver session."));
         return false;
@@ -1132,6 +1158,7 @@ void GPSReceiver::_joinRetiredWorkers()
 
 void GPSReceiver::endConnection(bool clearError)
 {
+    _history.pause(_scheduler->nowMs());
     _setPersistentChangesAllowed(false);
     if (clearError) {
         _setError();

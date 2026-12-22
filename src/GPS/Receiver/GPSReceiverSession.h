@@ -140,7 +140,7 @@ public:
     const QString& baudProgress() const { return _baudProgress; }
 
     /// A base with a known antenna position reports that position instead of its navigation solution.
-    GPSObservation observation(const GPSPositionReport& report, quint64 receivedAtUs) const;
+    GPSObservation observation(const GPSPositionReport& report, quint64 receivedAtUs);
 
 signals:
     void satelliteInfoUpdated(const GPSSatelliteReport& report);
@@ -187,6 +187,7 @@ private:
     qint64 _detectionStartMs = -1;
     qint64 _configurationStartMs = -1;
     qint64 _readyMs = -1;
+    qint64 _firstFixMs = -1;
     bool _awaitingPassiveInput = false;
     bool _retired = false;
 };

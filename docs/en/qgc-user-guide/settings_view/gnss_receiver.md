@@ -21,8 +21,22 @@ The main receiver and the position receiver track their connections separately.
 
 - **Attempts** counts connection attempts to this receiver. **Interruptions** counts unexpected losses after the receiver was ready. Selecting **Disconnect** does not count as an interruption.
 - **Detection** and **Configuration** show how long each step takes in milliseconds. QGC hides any steps it skips.
+- **First fix** measures the time from receiver readiness to the first fresh 2D or better GNSS fix. A saved base position or an extrapolated position does not count.
 - **Uptime** starts when the receiver is ready. **Last GNSS data** shows how long ago QGC decoded a report. A recent report does not guarantee a position fix.
-- **Recent failures** lists up to five failures, newest first, with their attempt numbers. QGC keeps this history in memory and clears it when you switch receivers or restart the app.
+- **Total connected** adds up the time the receiver was ready across attempts. **Availability** shows that time as a percentage of the time since the first attempt. Setup and outages count toward the total time. Deliberate disconnects and pauses for permission do not.
+- **Last disconnect** shows the local time of the latest unexpected loss. **Current outage** continues across failed retries. **Recovery time** shows how long it took to reach ready again.
+- **Recent failures** shows the category and attempt number for the last five failures, newest first. QGC suggests a check for the most recent failure until the receiver is ready.
+
+QGC warns of an **unstable connection** after three failures in one minute.
+The warning clears when fewer than three failures remain in the last minute.
+
+Select **Copy connection details** to copy a summary for support. It includes timing, counts, and failure categories.
+It omits coordinates, device identifiers, network addresses, and raw error messages.
+
+Select **Clear history** to reset this receiver's counters and recent failures.
+A live connection stays open and counts as the first attempt. Its uptime and first fix remain visible.
+Clearing history leaves the retry countdown unchanged.
+QGC keeps the history in memory and clears it when you change receivers or restart the app.
 
 ### Satellite signals
 

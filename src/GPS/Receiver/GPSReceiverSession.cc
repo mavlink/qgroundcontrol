@@ -6,6 +6,8 @@
 #include <limits>
 #include <utility>
 
+#include <QtPositioning/QGeoCoordinate>
+
 #include "GPSCorrectionManager.h"
 #include "GPSCorrectionSelector.h"
 #include "GPSProtocolMath.h"
@@ -181,10 +183,16 @@ void GPSReceiverSession::retire()
     _correction.reset();
 }
 
-GPSObservation GPSReceiverSession::observation(const GPSPositionReport& report, quint64 receivedAtUs) const
+GPSObservation GPSReceiverSession::observation(const GPSPositionReport& report, quint64 receivedAtUs)
 {
     // Late NMEA metadata can complete a position, but cannot make the original fix fresh again.
     const quint64 positionUs = report.navigation.timestampUs ? report.navigation.timestampUs : receivedAtUs;
+    // A configured base position can supply the GCS position without a measured fix.
+    const auto& nav = report.navigation;
+    if (ready() && _firstFixMs < 0 && nav.fixType >= GPSFixQuality::Fix2D && nav.fixType <= GPSFixQuality::RTKFixed &&
+        MonotonicClock::fresh(positionUs, receivedAtUs, GPSPositionReport::FRESHNESS_TIMEOUT) && QGeoCoordinate(nav.latitudeDegrees, nav.longitudeDegrees).isValid()) {
+        _firstFixMs = std::max<qint64>(0, static_cast<qint64>(positionUs / 1000) - _readyMs);
+    }
     auto observation = _base.position
         ? GPSObservation::fromSurveyedPosition(_base.position->first, _base.position->second, receivedAtUs)
         : GPSObservation::fromNavigation(report.navigation, positionUs);
@@ -245,6 +253,7 @@ void GPSReceiverSession::updateTimings(GPSReceiverDiagnostics& diagnostics) cons
         diagnostics.configurationMs = end - _configurationStartMs;
     }
     if (ready()) {
+        diagnostics.firstFixMs = _firstFixMs;
         diagnostics.uptimeSeconds = (now - _readyMs) / 1000;
         const qint64 last = _worker ? _worker->lastMessageMs() : -1;
         if (last >= 0) {
