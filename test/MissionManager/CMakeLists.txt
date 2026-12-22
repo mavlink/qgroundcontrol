@@ -8,6 +8,8 @@ target_sources(
     PRIVATE
         MissionControllerManagerTest.cc
         MissionControllerManagerTest.h
+        MissionControllerTestBase.cc
+        MissionControllerTestBase.h
         SectionTest.cc
         SectionTest.h
         TransectStyleComplexItemTestBase.cc
@@ -92,6 +94,10 @@ add_qgc_test_suites(
 )
 add_qgc_test_suites(
     GeoFenceControllerTest
+    MissionControllerFlightPathTest
+    MissionControllerHomeTest
+    MissionControllerSplineTest
+    MissionControllerTakeoffTest
     MissionControllerTest
     MissionManagerTest
     PlanMasterControllerTest
