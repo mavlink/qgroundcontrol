@@ -83,17 +83,17 @@ build = [
 ]
 lint = [
   {include-group = "scripts"},
-  "ruff==0.17.7",
+  "ruff==0.17.8",
   "pyright==1.1.414",
   "import-linter>=2.0",
   "jsonschema>=4.23",
-  "clang-format==23.1.5",
+  "clang-format==23.1.8",
 ]
 
 [tool.uv]
 default-groups = []
 # The single uv version: CI installs this floor exactly, as do install_uv.py and the builder and fuzzing images.
-required-version = ">=0.13.15"
+required-version = ">=0.14.0"
 
 [tool.uv.sources]
 # install_qt.py's fallback installer and parity reference (--installer aqt). Qt 6.12's split iOS SDKs

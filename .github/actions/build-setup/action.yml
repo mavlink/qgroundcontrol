@@ -120,7 +120,7 @@ runs:
     - name: Setup Gradle (Android)
       id: gradle
       if: inputs.mode == 'android'
-      uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       with:
         cache-disabled: ${{ env.QGC_ACTIONS_CACHE_BACKEND != 's3' }}
         cache-provider: basic
