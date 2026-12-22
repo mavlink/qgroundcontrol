@@ -96,4 +96,4 @@ void APMDataFlashLogParserTest::_parseInvalidLogTest()
     QVERIFY(!parser.parseError().isEmpty());
 }
 
-UT_REGISTER_TEST(APMDataFlashLogParserTest, TestLabel::Unit, TestLabel::AnalyzeView)
+UT_REGISTER_TEST_LIGHTWEIGHT(APMDataFlashLogParserTest, TestLabel::Unit, TestLabel::AnalyzeView)

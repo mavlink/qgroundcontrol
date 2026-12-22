@@ -1366,4 +1366,4 @@ void LogFileParserTest::_clearDuringAsyncParseTest()
     QVERIFY(parser.availableFields().isEmpty());
 }
 
-UT_REGISTER_TEST(LogFileParserTest, TestLabel::Unit, TestLabel::AnalyzeView)
+UT_REGISTER_TEST_LIGHTWEIGHT(LogFileParserTest, TestLabel::Unit, TestLabel::AnalyzeView)

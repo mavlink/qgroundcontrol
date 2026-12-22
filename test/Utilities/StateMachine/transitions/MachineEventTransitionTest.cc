@@ -199,4 +199,4 @@ void MachineEventTransitionTest::_testEventPriority()
     QCOMPARE(eventOrder, QStringList({QStringLiteral("high"), QStringLiteral("normal")}));
 }
 
-UT_REGISTER_TEST(MachineEventTransitionTest, TestLabel::Unit, TestLabel::Utilities)
+UT_REGISTER_TEST_LIGHTWEIGHT(MachineEventTransitionTest, TestLabel::Unit, TestLabel::Utilities)

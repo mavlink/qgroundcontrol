@@ -243,4 +243,4 @@ void ScheduledTaskTest::_callbackDestroysDependency()
     QTRY_VERIFY_WITH_TIMEOUT(called, TestTimeout::shortMs());
 }
 
-UT_REGISTER_TEST(ScheduledTaskTest, TestLabel::Unit, TestLabel::Utilities)
+UT_REGISTER_TEST_LIGHTWEIGHT(ScheduledTaskTest, TestLabel::Unit, TestLabel::Utilities)

@@ -263,4 +263,4 @@ void VideoStreamStatsMeterTest::_testSamplerAddsSessionFields()
     QVERIFY(!sampler.reset());
 }
 
-UT_REGISTER_TEST(VideoStreamStatsMeterTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(VideoStreamStatsMeterTest, TestLabel::Unit)

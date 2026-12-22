@@ -139,4 +139,4 @@ void JsonParsingTest::_testIsJsonFileMissingPath()
     QVERIFY(!errorString.isEmpty());
 }
 
-UT_REGISTER_TEST(JsonParsingTest, TestLabel::Unit, TestLabel::Utilities)
+UT_REGISTER_TEST_LIGHTWEIGHT(JsonParsingTest, TestLabel::Unit, TestLabel::Utilities)

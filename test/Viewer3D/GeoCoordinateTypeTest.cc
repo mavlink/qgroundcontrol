@@ -116,4 +116,4 @@ void GeoCoordinateTypeTest::_testCoordinateBeforeGpsRef()
     QVERIFY(qAbs(local.x()) > 0.1f || qAbs(local.y()) > 0.1f);
 }
 
-UT_REGISTER_TEST(GeoCoordinateTypeTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(GeoCoordinateTypeTest, TestLabel::Unit)

@@ -123,4 +123,4 @@ void LogManagerTest::_handlerInstalledOnlyOnce()
     QCOMPARE(LogManager::instance(), manager);
 }
 
-UT_REGISTER_TEST(LogManagerTest, TestLabel::Unit, TestLabel::Utilities)
+UT_REGISTER_TEST_LIGHTWEIGHT(LogManagerTest, TestLabel::Unit, TestLabel::Utilities)

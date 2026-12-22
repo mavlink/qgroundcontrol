@@ -224,4 +224,4 @@ void SubtitleTrackTest::_testOversizedFileIsNotRead()
     QVERIFY(track.events().isEmpty());
 }
 
-UT_REGISTER_TEST(SubtitleTrackTest, TestLabel::Unit, TestLabel::AnalyzeView)
+UT_REGISTER_TEST_LIGHTWEIGHT(SubtitleTrackTest, TestLabel::Unit, TestLabel::AnalyzeView)

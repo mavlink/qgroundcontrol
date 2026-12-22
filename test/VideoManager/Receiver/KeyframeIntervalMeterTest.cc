@@ -42,4 +42,4 @@ void KeyframeIntervalMeterTest::_testTimeGoingBackStartsOver()
     QCOMPARE(meter.intervalMs(), 300.0);
 }
 
-UT_REGISTER_TEST(KeyframeIntervalMeterTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(KeyframeIntervalMeterTest, TestLabel::Unit)

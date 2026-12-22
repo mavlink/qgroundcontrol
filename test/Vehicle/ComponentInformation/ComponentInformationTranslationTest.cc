@@ -243,4 +243,4 @@ void ComponentInformationTranslationTest::_onDownloadCompletedMissingTsPropagate
     QVERIFY(!args.at(1).toString().isEmpty());
 }
 
-UT_REGISTER_TEST(ComponentInformationTranslationTest, TestLabel::Unit, TestLabel::Vehicle)
+UT_REGISTER_TEST_LIGHTWEIGHT(ComponentInformationTranslationTest, TestLabel::Unit, TestLabel::Vehicle)

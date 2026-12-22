@@ -560,4 +560,4 @@ void GeoTagControllerTest::_calibratorClosestMatchTest()
     QCOMPARE(result.triggerIndices[0], 1);  // Second trigger (99) matches due to offset alignment
 }
 
-UT_REGISTER_TEST(GeoTagControllerTest, TestLabel::Unit, TestLabel::AnalyzeView)
+UT_REGISTER_TEST_LIGHTWEIGHT(GeoTagControllerTest, TestLabel::Unit, TestLabel::AnalyzeView)

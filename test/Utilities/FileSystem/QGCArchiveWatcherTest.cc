@@ -329,4 +329,4 @@ void QGCArchiveWatcherTest::_testWatchEmptyPath()
     QVERIFY(watcher.watchedDirectories().isEmpty());
 }
 
-UT_REGISTER_TEST(QGCArchiveWatcherTest, TestLabel::Unit, TestLabel::Utilities)
+UT_REGISTER_TEST_LIGHTWEIGHT(QGCArchiveWatcherTest, TestLabel::Unit, TestLabel::Utilities)

@@ -40,4 +40,4 @@ void SharedVideoFrameTest::_testOwnMetadataLeavesFrameAlone()
     QVERIFY(!SharedVideoFrame::withOwnMetadata(QVideoFrame()).isValid());
 }
 
-UT_REGISTER_TEST(SharedVideoFrameTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(SharedVideoFrameTest, TestLabel::Unit)
