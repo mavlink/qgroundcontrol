@@ -1,6 +1,6 @@
 # QGC Simulation Tools
 
-Test QGroundControl without hardware. Run commands from the repository root; `--help` lists every option.
+Test QGroundControl without a vehicle. Run commands from the repository root; `--help` lists every option.
 
 | Tool | Use | Needs |
 | --- | --- | --- |
@@ -10,6 +10,8 @@ Test QGroundControl without hardware. Run commands from the repository root; `--
 | [`generate_ardupilot_mock_params.py`](#ardupilot-parameters-for-mocklink) | MockLink parameter sets from a release | ArduPilot checkout and build prerequisites, pymavlink |
 | [`rc_transmitter.py`](#virtual-rc-transmitter) | RC transmitter for PX4 SITL | pymavlink, PX4 SITL |
 | [`mock_ntrip_caster.py`](#mock-ntrip-caster) | NTRIP/RTK client testing | Standard library only |
+| [`mock_gnss_receiver.py`](#mock-gnss-receiver) | A ground station receiver with a chosen fix | Standard library only |
+| [`rtk_loopback.py`](#rtk-loopback) | A real RTK fix without a base station | u-blox F9 receiver on USB; Linux or macOS |
 
 Install pymavlink, then activate `tools/.venv`:
 
@@ -141,6 +143,35 @@ point `MOCK1`, and enable **Connect to NTRIP server**.
 
 `MOCK1` and `MOCK2` stream data. `MOCK_AUTH` is listed as needing auth, but auth is enforced only with
 `--auth USER:PASS`, and then on every request. `--error` injects bad CRCs, drops, or HTTP 401/500.
+
+## Mock GNSS Receiver
+
+Serves NMEA over TCP with a chosen fix. QGC can average its position for a base site, but cannot configure it as a base.
+
+```bash
+python tools/simulation/mock_gnss_receiver.py               # RTK fixed, 127.0.0.1:2102
+python tools/simulation/mock_gnss_receiver.py --fix float   # Or none, 3d, dgps
+```
+
+In QGC, open **Application Settings → GNSS Receiver**, set **Receiver role** to **Passive** and
+**Receiver connection** to **TCP** with host `127.0.0.1` and port `2102`.
+
+## RTK Loopback
+
+Sends a u-blox receiver's own measurements back to it as NTRIP corrections, which gives it an RTK fixed solution
+within seconds, even indoors with a weak signal. Use it to test NTRIP, averaging a base site, and starting a base.
+
+```bash
+python tools/simulation/rtk_loopback.py /dev/ttyACM0
+```
+
+Connect QGC to the receiver as for the [mock GNSS receiver](#mock-gnss-receiver), and to NTRIP server `127.0.0.1`,
+port `2101`, mount point `LOOPBACK`.
+
+- The fix says nothing about accuracy: the base position is only the receiver's position when the script started.
+- Only one program can use the serial port, so switch QGC to TCP before starting the script.
+- Once QGC sets the receiver up as a base, the loop stops. Restart the script to use it again.
+- Only the receiver's RAM is changed; unplug it to restore its settings.
 
 ## ArduPilot Parameters for MockLink
 
