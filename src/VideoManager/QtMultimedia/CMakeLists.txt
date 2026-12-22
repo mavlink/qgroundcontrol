@@ -1,7 +1,6 @@
 # ============================================================================
 # Qt Multimedia Video Backend
-# Network streams played by QMediaPlayer: the receiver without GStreamer, or by choice (VideoSettings::videoBackend);
-# and QtVideoRecorder, the QMediaRecorder that receiver and the USB camera record with
+# Network streams played by QMediaPlayer: the receiver without GStreamer, or by choice (VideoSettings::videoBackend)
 # ============================================================================
 
 target_sources(
@@ -9,8 +8,6 @@ target_sources(
     PRIVATE
         QtMultimediaVideoReceiver.cc
         QtMultimediaVideoReceiver.h
-        QtVideoRecorder.cc
-        QtVideoRecorder.h
         SharedVideoFrame.cc
         SharedVideoFrame.h
 )

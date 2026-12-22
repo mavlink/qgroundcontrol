@@ -315,7 +315,7 @@ stream is. The Fly View toolbar's video indicator shows those of `VideoManager::
 `VideoManager::degraded` tells that a source falls short (`VideoStreamStats::degraded()`). While the stream is
 `Streaming`, `GstReceiverWorker` samples
 its `PipelineSession` on each watchdog tick (once a second) through `VideoStreamStatsSampler`
-(`../Receiver/VideoStreamStatsSampler.h`, shared with the Qt Multimedia receiver): its `VideoStreamStatsMeter`, a pure
+(`../Receiver/Stats/VideoStreamStatsSampler.h`, shared with the Qt Multimedia receiver): its `VideoStreamStatsMeter`, a pure
 class with an injectable clock, turns the cumulative counters into rates, and it adds the session's fields below. The first sample is the rates'
 baseline, so stats are valid from the second one on. The worker hands them to the receiver like its other reports, so
 `statsChanged` is emitted on the GUI thread, and sends invalid stats when its session stops: on a stop, a reconnect or a
@@ -333,7 +333,7 @@ everything else is read on the worker.
 | `gpuPath` | The delivery path most frames took since the previous sample, as `GstHw::toString()` names it: `CPU`, `DMABuf`, `GL`, `D3D11`, `D3D12`, `IOSurface` or `AHWBuf`. Empty for a display sink other than the sink bin. |
 | `codec` | The caps on the tee: `H.264`, `H.265`, `AV1`, `VP8`, `VP9`, `MJPEG`, `MPEG-2`, ... |
 | `packetsLate`, `packetsDuplicate`, `rtxRequested`, `rtxRecovered` | The same jitter buffers' `num-late`, `num-duplicates`, `rtx-count` and `rtx-success-count`, since the stream started. -1 without a jitter buffer, which alone tells them: MPEG-TS, and UDP RTP in low-latency mode. |
-| `keyframeIntervalMs` | The tee's buffer probe (`PipelineStatsProbe`) and `../Receiver/KeyframeIntervalMeter`, shared with the FFmpeg receiver: the average time between the timestamps (PTS, else DTS) of the last five buffers without `DELTA_UNIT`, so the arrival times a stream without a jitter buffer is stamped with don't swing it. -1 until two keyframes arrived, so a stream without keyframes, such as one with intra refresh, never has one. |
+| `keyframeIntervalMs` | The tee's buffer probe (`PipelineStatsProbe`) and `../Receiver/Stats/KeyframeIntervalMeter`, shared with the FFmpeg receiver: the average time between the timestamps (PTS, else DTS) of the last five buffers without `DELTA_UNIT`, so the arrival times a stream without a jitter buffer is stamped with don't swing it. -1 until two keyframes arrived, so a stream without keyframes, such as one with intra refresh, never has one. |
 | `gpuFallbacks` | The display sink's GPU fallbacks (`GstQgc::SinkStats::gpuFallbacks`) since the stream started, the sinks a decoder restart replaced included. |
 | `decoderRestarts` | Decoders `DecodingBranch::restartDecoder()` replaced since the stream started. |
 | `uptimeMs`, `reconnects` | The worker's `StreamSupervisor`: the time since the session reported its first frame, and the sessions that streamed since the stream was started or restarted, less one. |
@@ -355,31 +355,6 @@ packets lost in between. The jitter is the interarrival jitter of appendix A.8 f
 `VideoStreamStatsMeterTest` covers the rate math on a fake clock and the sampler's session fields,
 `KeyframeIntervalMeterTest` the keyframe interval, `RtpPacketCounterTest` the packet counter,
 `GstVideoReceiverComponentsTest` its probe, `GstVideoReceiverStatsTest` the stats of real streams.
-
-### Qt defects
-
-The video code works around six defects and one missing option in Qt Multimedia, and has no workaround for three more, as
-found in Qt 6.12.1. Qt locations are relative to `qtmultimedia/src/`, QGC locations to this directory. A comment at
-each QGC location names the defect.
-
-| Qt problem | Qt location | QGC workaround | Remove when |
-| --- | --- | --- | --- |
-| A `VideoOutput` never emits `windowChanged` and its `Window.window` goes stale, because `QQuickVideoOutput::itemChange()` never calls `QQuickItem::itemChange()`. | `multimediaquick/qquickvideooutput.cpp` | `../Qml/VideoStreamOutput.qml` follows its parent's window and registers again after it moved to another one. `QGCQVideoSinkController::followWindowVisibility()` (`Sink/QGCQVideoSinkController.cc`) takes the output's window at each registration. | The minimum Qt's `VideoOutput` emits `windowChanged`. The controller then connects to it, and the QML needs no second registration. |
-| The V4L2 camera focuses at infinity by setting the largest `V4L2_CID_FOCUS_ABSOLUTE`, which V4L2 defines as the nearest, and sets `V4L2_CID_AUTO_EXPOSURE_BIAS`, an index into a menu, to thousandths of an EV. | `QV4L2Camera::setFocusMode()` and `setExposureCompensation()` in `plugins/multimedia/ffmpeg/qv4l2camera.cpp` | `kExposureAndFocusControls` in `../UVC/UVCCameraController.cc` turns the exposure and focus controls off on Linux. | The minimum Qt sets both as V4L2 defines them. |
-| The DMABuf fourcc table names `Format_BGRA8888`, `Format_BGRA8888_Premultiplied` and `Format_BGRX8888` as `ABGR8888`, which is the bytes R,G,B,A. Qt renders these formats without swapping channels, so red and blue are exchanged. Their bytes B,G,R,A are `ARGB8888`. | `dmaBufFourccFromPixelFormat()` in `multimedia/video/qmultimedia_drm_support_p.h` | `GstQtDmaBufImport::planeFourccs()` (`HwBuffers/dmabuf/GstQtDmaBufImport.cc`) names these three formats itself. | The minimum Qt's table gives them `ARGB8888`. `planeFourccs()` then only copies that table. |
-| The angle Qt reads from a display matrix that both mirrors and turns by a quarter is for a picture mirrored first, but Qt shows a frame turned first, so the picture is upside down. | `qVideoTransformationFromMatrix()` in `multimedia/qmultimediautils.cpp` | `applyDisplayMatrix()` in `../FFmpeg/FFmpegQtInternals.cc` works out the angle itself. | The minimum Qt's angle is for a picture turned first. `applyDisplayMatrix()` can then use Qt's function. |
-| On `EGL_BAD_PARAMETER`, the check for a DMABuf modifier the display doesn't support returns whether it does. A supported one is then unrecoverable, and an unsupported one is not. Found by reading the source, not reproduced. | `dmaModifierIsNotSupportedByDisplay()` in `multimedia/video/qdmabuftextureimporter.cpp` | None: `ImportResult::unrecoverable` (`HwBuffers/dmabuf/GstQtDmaBufImport.h`) is as Qt says. It turns the path off for one stream layout only, and 30 failures in a row do the same for the others. | The minimum Qt's check is right. Only the comment changes. |
-| On Android, a camera recording takes several times the bit rate its quality asks for: the encoder is opened with a time base of one frame, but gets its frames' times in the muxer's. | `VideoFrameEncoder` in `plugins/multimedia/ffmpeg/recordingengine/qffmpegvideoframeencoder.cpp` | None: no setting of the recorder corrects the times (`../QtMultimedia/QtVideoRecorder.cc`). | The minimum Qt's encoder gets both in one time base. Only the comment goes. |
-| On Android, `QMediaRecorder` can't encode the frames of a `MediaCodec` decoder: they exist only on the decoder's surface, and FFmpeg can't copy them to memory (Qt's source names QTBUG-116836). | `VideoFrameEncoder::sendFrame()` in `plugins/multimedia/ffmpeg/recordingengine/qffmpegvideoframeencoder.cpp` | `VideoBackend::configureQtMultimedia()` (`../Receiver/VideoBackend.cc`) has Qt's player decode in software, for the whole process: `QPlaybackOptions` has no choice of decoder. | A recording of a stream decoded by `MediaCodec` works. |
-| On Android, `QVideoFrame::toImage()` returns no image of a `MediaCodec` frame on another thread than the one that displays it: only that thread's `QRhi` has a texture converter for the stream, and the frame can't be copied to memory (Qt's source names QTBUG-132200). | `QFFmpegVideoBuffer::createTexturesFromHwFrame()` in `plugins/multimedia/ffmpeg/qffmpegvideobuffer.cpp` | `FFmpegVideoReceiver::convertsOnRenderThread()` (`../FFmpeg/FFmpegVideoReceiver.cc`) has `VideoReceiver::onTakeScreenshot()` convert it on the render thread. | `toImage()` converts such a frame on the GUI thread. |
-| After a lost packet, an H.265 stream's picture freezes until the next keyframe: FFmpeg's decoder keeps back every picture that refers to a lost one unless `AV_CODEC_FLAG_OUTPUT_CORRUPT` is set, and Qt doesn't set it. H.264 goes on, damaged. | `CodecContext::create()` in `plugins/multimedia/ffmpeg/playbackengine/qffmpegcodeccontext.cpp` | None: Qt has no setting for it. The GStreamer and FFmpeg receivers show the damaged pictures. | The minimum Qt shows them. Only the `QEXPECT_FAIL` in `VideoReceiverContractTest::_testLostPacketsDontFreezePicture()` goes. |
-| A `QMediaPlayer`'s RTSP transport can only be chosen with the `QT_FFMPEG_RTSP_TRANSPORT` environment variable, which is process-wide and read on a worker thread while the source loads. `QPlaybackOptions` has no transport. | `loadMedia()` in `plugins/multimedia/ffmpeg/playbackengine/qffmpegmediadataholder.cpp` | `setRtspTransport()` in `../QtMultimedia/QtMultimediaVideoReceiver.cc` sets the variable before an open that needs another transport than it names, so receivers that open at the same time can get each other's transport. | `QPlaybackOptions` carries the transport. The receiver then sets it there. |
-
-This project has reported none of these to Qt. As of November 2026:
-
-- QTBUG-117074 (open) asks for a way to choose the RTSP transport. QTBUG-147533 (closed) added the environment variable
-  in Qt 6.12.
-- A search of Qt's bug tracker found no report of the `VideoOutput` or the DMABuf fourcc defect.
 
 ## Build Configuration
 

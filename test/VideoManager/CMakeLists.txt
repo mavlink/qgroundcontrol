@@ -15,11 +15,11 @@ target_sources(
 target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 add_qgc_test_suites(
-    Receiver/KeyframeIntervalMeterTest
-    Receiver/RecordingControllerTest
-    Receiver/RecordingPlanTest
+    Receiver/Stats/KeyframeIntervalMeterTest
+    Receiver/Recording/RecordingControllerTest
+    Receiver/Recording/RecordingPlanTest
     QtMultimedia/SharedVideoFrameTest
-    Receiver/StreamCertificateCheckTest
+    Receiver/Stream/StreamCertificateCheckTest
     Receiver/StreamSupervisorTest
     Receiver/StreamWatchdogTest
     UVC/UVCCameraControllerTest
@@ -32,7 +32,7 @@ add_qgc_test_suites(
 )
 add_qgc_test_suites(
     QtMultimedia/QtMultimediaVideoReceiverTest
-    QtMultimedia/QtVideoRecorderTest
+    Receiver/Recording/QtVideoRecorderTest
     Qml/VideoQmlTest
     LABELS Integration
 )
@@ -51,8 +51,8 @@ endif()
 add_qgc_test_suites(Qml/VideoStreamOutputRenderTest LABELS Integration NoSanitizer ${_video_render_env_mod})
 add_qgc_test_suites(
     Streams/VideoStreamResolverTest
-    Receiver/VideoStreamStatsMeterTest
-    Receiver/VideoStreamUriTest
+    Receiver/Stats/VideoStreamStatsMeterTest
+    Receiver/Stream/VideoStreamUriTest
     LABELS Unit
 )
 add_qgc_test_suites(Telemetry/VideoTelemetryOverlayTest LABELS Integration Vehicle)

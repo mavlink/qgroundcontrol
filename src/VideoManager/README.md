@@ -28,16 +28,18 @@ the guide to the GStreamer backend.
   and `VideoTelemetryOverlay`, the telemetry text shown over the video.
 - `Receiver/`: the receiver contract and what its implementations share: `VideoReceiver`, `VideoBackend` and the
   run of its initialization (`VideoBackendInit`), the reconnect policy (`StreamSupervisor`), the watchdog that tells
-  when a stream has stalled (`StreamWatchdog`), the files of a recording (`RecordingPlan`,
-  `RecordingController`), screenshots, stream statistics, and the URI schemes with what FFmpeg opens for each
-  (`VideoStreamUri`). `SessionVideoReceiver` is the base class of the Qt Multimedia and FFmpeg receivers: when a
-  session starts, fails, reconnects and stops. No
-  receiver that plays anything is here: those are in the next four folders.
+  when a stream has stalled (`StreamWatchdog`), and screenshots. `SessionVideoReceiver` is the base class of the Qt
+  Multimedia and FFmpeg receivers: when a session starts, fails, reconnects and stops. No receiver that plays
+  anything is here: those are in the next four folders. In its own folders:
+  - `Recording/`: the files of a recording (`RecordingPlan`, `RecordingController`), and `QtVideoRecorder`, the
+    `QMediaRecorder` that the Qt Multimedia receiver and the USB camera record with.
+  - `Stats/`: the stream statistics.
+  - `Stream/`: a stream as it is received: the URI schemes with what FFmpeg opens for each (`VideoStreamUri`), its
+    server's certificate, the UDP socket's buffer, and the display orientation its H.264 or H.265 data tells.
 - `GStreamer/`: the GStreamer backend, whose folders [its README](GStreamer/README.md#source-code-architecture)
   lists.
 - `QtMultimedia/`: `QtMultimediaVideoReceiver`, a stream played by `QMediaPlayer`: in builds without GStreamer, by
-  choice (`VideoSettings::videoBackend`), or once GStreamer failed to start. Also `QtVideoRecorder`, the
-  `QMediaRecorder` that it and the USB camera record with, and `SharedVideoFrame`.
+  choice (`VideoSettings::videoBackend`), or once GStreamer failed to start. Also `SharedVideoFrame`.
 - `FFmpeg/`: `FFmpegVideoReceiver`, experimental, on desktop Linux and Android (`QGC_ENABLE_FFMPEG_VIDEO`): a stream
   received directly with the FFmpeg libraries of the Qt kit, by choice (`VideoSettings::videoBackend`). Its
   `FFmpegStreamSession` reads and decodes, its `FFmpegStreamRecorder` records, and `FFmpegQtInternals` is its use of
@@ -61,7 +63,7 @@ advertises), `src/AnalyzeView/VideoRecordings` (the page that plays recordings) 
   has it, it hasn't failed to start and the backend setting asks for it, FFmpeg's where the build has it and the
   setting asks for it, else Qt Multimedia's. `VideoManager` reaches it through `QGCCorePlugin::createVideoReceiver()`,
   which a custom build overrides to supply its own.
-- The backends include each other in one place: `UVC/` records with `QtMultimedia/QtVideoRecorder`.
+- The backends don't include each other.
 - With `QGC_ENABLE_GST_VIDEOSTREAMING` off, nothing of `GStreamer/` is built, and streams play through `QtMultimedia/`.
 - With `QGC_ENABLE_FFMPEG_VIDEO` off, and in every build but a desktop Linux or Android one, nothing of `FFmpeg/` is
   built.
@@ -139,9 +141,9 @@ with the source's `VideoStreamController`.
 
 Each layer counts for itself (`GStreamer/Pipeline/PipelineStatsProbe`, `GStreamer/Source/GstRtpPacketProbe`,
 `GStreamer/Sink/gstqgc/GstQgcSinkStats`, `GStreamer/HwBuffers/common/GstHwPathTelemetry`, and the other receivers
-themselves), and `Receiver/VideoStreamStatsMeter` and `Receiver/VideoStreamStatsSampler` make the `VideoStreamStats` of
-the counters that `Qml/VideoStreamStatsGroup.qml` shows. `Receiver/KeyframeIntervalMeter` is the keyframe interval of
-the GStreamer and FFmpeg receivers.
+themselves), and `Receiver/Stats/VideoStreamStatsMeter` and `Receiver/Stats/VideoStreamStatsSampler` make the
+`VideoStreamStats` of the counters that `Qml/VideoStreamStatsGroup.qml` shows. `Receiver/Stats/KeyframeIntervalMeter` is
+the keyframe interval of the GStreamer and FFmpeg receivers.
 
 ## A recording
 
@@ -152,14 +154,15 @@ the GStreamer and FFmpeg receivers.
    recording that runs, while less than `VideoRecordingService::kFreeSpaceFloor` (256 MiB) is free on the volume of the
    video save directory: it looks at a start and every 10 s while recording, and a start short of space first waits
    for the storage limit's pruning, which runs on the thread pool. Free space that isn't known stops nothing.
-2. GStreamer: `GstReceiverWorker` follows a `Receiver/RecordingController`, whose `RecordingPlan` names the parts a
-   recording continues in, and `GStreamer/Pipeline/RecordingBranch` writes each file (parser, muxer, file sink): in
-   Matroska, as `<base>.mkv`, when the format asked for can't hold the stream's codec.
-3. Qt Multimedia and the USB camera: `QtMultimedia/QtVideoRecorder` encodes the stream's decoded frames, or the
+2. GStreamer: `GstReceiverWorker` follows a `Receiver/Recording/RecordingController`, whose `RecordingPlan` names the
+   parts a recording continues in, and `GStreamer/Pipeline/RecordingBranch` writes each file (parser, muxer, file sink):
+   in Matroska, as `<base>.mkv`, when the format asked for can't hold the stream's codec.
+3. Qt Multimedia and the USB camera: `Receiver/Recording/QtVideoRecorder` encodes the stream's decoded frames, or the
    camera's capture session. A start they refuse, their recorder being in use, comes back as `recordingFinished()`
    with the reason.
-4. FFmpeg: `FFmpeg/FFmpegVideoReceiver` follows a `Receiver/RecordingController` too, and `FFmpeg/FFmpegStreamRecorder`
-   copies the stream's packets into each file with libavformat's muxers, on a thread of its own.
+4. FFmpeg: `FFmpeg/FFmpegVideoReceiver` follows a `Receiver/Recording/RecordingController` too, and
+   `FFmpeg/FFmpegStreamRecorder` copies the stream's packets into each file with libavformat's muxers, on a thread of
+   its own.
 5. `recordingStarted(file)` starts `Recording/SubtitleWriter` for that file, and `recordingFinished()` stops it.
 6. `src/AnalyzeView/VideoRecordings` plays the recordings with their subtitles.
 
@@ -190,6 +193,31 @@ the GStreamer and FFmpeg receivers.
   `UVC/UVCCameraController.cc`.
 - `FFmpeg/`: built for Linux and Android only; its hardware decoders are theirs: VA-API and NVDEC, and MediaCodec.
 
+## Qt defects
+
+The video code works around six defects and one missing option in Qt Multimedia, and has no workaround for three more, as
+found in Qt 6.12.1. Qt locations are relative to `qtmultimedia/src/`, QGC locations to this directory. A comment at
+each QGC location names the defect.
+
+| Qt problem | Qt location | QGC workaround | Remove when |
+| --- | --- | --- | --- |
+| A `VideoOutput` never emits `windowChanged` and its `Window.window` goes stale, because `QQuickVideoOutput::itemChange()` never calls `QQuickItem::itemChange()`. | `multimediaquick/qquickvideooutput.cpp` | `Qml/VideoStreamOutput.qml` follows its parent's window and registers again after it moved to another one. `QGCQVideoSinkController::followWindowVisibility()` (`GStreamer/Sink/QGCQVideoSinkController.cc`) takes the output's window at each registration. | The minimum Qt's `VideoOutput` emits `windowChanged`. The controller then connects to it, and the QML needs no second registration. |
+| The V4L2 camera focuses at infinity by setting the largest `V4L2_CID_FOCUS_ABSOLUTE`, which V4L2 defines as the nearest, and sets `V4L2_CID_AUTO_EXPOSURE_BIAS`, an index into a menu, to thousandths of an EV. | `QV4L2Camera::setFocusMode()` and `setExposureCompensation()` in `plugins/multimedia/ffmpeg/qv4l2camera.cpp` | `kExposureAndFocusControls` in `UVC/UVCCameraController.cc` turns the exposure and focus controls off on Linux. | The minimum Qt sets both as V4L2 defines them. |
+| The DMABuf fourcc table names `Format_BGRA8888`, `Format_BGRA8888_Premultiplied` and `Format_BGRX8888` as `ABGR8888`, which is the bytes R,G,B,A. Qt renders these formats without swapping channels, so red and blue are exchanged. Their bytes B,G,R,A are `ARGB8888`. | `dmaBufFourccFromPixelFormat()` in `multimedia/video/qmultimedia_drm_support_p.h` | `GstQtDmaBufImport::planeFourccs()` (`GStreamer/HwBuffers/dmabuf/GstQtDmaBufImport.cc`) names these three formats itself. | The minimum Qt's table gives them `ARGB8888`. `planeFourccs()` then only copies that table. |
+| The angle Qt reads from a display matrix that both mirrors and turns by a quarter is for a picture mirrored first, but Qt shows a frame turned first, so the picture is upside down. | `qVideoTransformationFromMatrix()` in `multimedia/qmultimediautils.cpp` | `applyDisplayMatrix()` in `FFmpeg/FFmpegQtInternals.cc` works out the angle itself. | The minimum Qt's angle is for a picture turned first. `applyDisplayMatrix()` can then use Qt's function. |
+| On `EGL_BAD_PARAMETER`, the check for a DMABuf modifier the display doesn't support returns whether it does. A supported one is then unrecoverable, and an unsupported one is not. Found by reading the source, not reproduced. | `dmaModifierIsNotSupportedByDisplay()` in `multimedia/video/qdmabuftextureimporter.cpp` | None: `ImportResult::unrecoverable` (`GStreamer/HwBuffers/dmabuf/GstQtDmaBufImport.h`) is as Qt says. It turns the path off for one stream layout only, and 30 failures in a row do the same for the others. | The minimum Qt's check is right. Only the comment changes. |
+| On Android, a camera recording takes several times the bit rate its quality asks for: the encoder is opened with a time base of one frame, but gets its frames' times in the muxer's. | `VideoFrameEncoder` in `plugins/multimedia/ffmpeg/recordingengine/qffmpegvideoframeencoder.cpp` | None: no setting of the recorder corrects the times (`Receiver/Recording/QtVideoRecorder.cc`). | The minimum Qt's encoder gets both in one time base. Only the comment goes. |
+| On Android, `QMediaRecorder` can't encode the frames of a `MediaCodec` decoder: they exist only on the decoder's surface, and FFmpeg can't copy them to memory (Qt's source names QTBUG-116836). | `VideoFrameEncoder::sendFrame()` in `plugins/multimedia/ffmpeg/recordingengine/qffmpegvideoframeencoder.cpp` | `VideoBackend::configureQtMultimedia()` (`Receiver/VideoBackend.cc`) has Qt's player decode in software, for the whole process: `QPlaybackOptions` has no choice of decoder. | A recording of a stream decoded by `MediaCodec` works. |
+| On Android, `QVideoFrame::toImage()` returns no image of a `MediaCodec` frame on another thread than the one that displays it: only that thread's `QRhi` has a texture converter for the stream, and the frame can't be copied to memory (Qt's source names QTBUG-132200). | `QFFmpegVideoBuffer::createTexturesFromHwFrame()` in `plugins/multimedia/ffmpeg/qffmpegvideobuffer.cpp` | `FFmpegVideoReceiver::convertsOnRenderThread()` (`FFmpeg/FFmpegVideoReceiver.cc`) has `VideoReceiver::onTakeScreenshot()` convert it on the render thread. | `toImage()` converts such a frame on the GUI thread. |
+| After a lost packet, an H.265 stream's picture freezes until the next keyframe: FFmpeg's decoder keeps back every picture that refers to a lost one unless `AV_CODEC_FLAG_OUTPUT_CORRUPT` is set, and Qt doesn't set it. H.264 goes on, damaged. | `CodecContext::create()` in `plugins/multimedia/ffmpeg/playbackengine/qffmpegcodeccontext.cpp` | None: Qt has no setting for it. The GStreamer and FFmpeg receivers show the damaged pictures. | The minimum Qt shows them. Only the `QEXPECT_FAIL` in `VideoReceiverContractTest::_testLostPacketsDontFreezePicture()` goes. |
+| A `QMediaPlayer`'s RTSP transport can only be chosen with the `QT_FFMPEG_RTSP_TRANSPORT` environment variable, which is process-wide and read on a worker thread while the source loads. `QPlaybackOptions` has no transport. | `loadMedia()` in `plugins/multimedia/ffmpeg/playbackengine/qffmpegmediadataholder.cpp` | `setRtspTransport()` in `QtMultimedia/QtMultimediaVideoReceiver.cc` sets the variable before an open that needs another transport than it names, so receivers that open at the same time can get each other's transport. | `QPlaybackOptions` carries the transport. The receiver then sets it there. |
+
+This project has reported none of these to Qt. As of November 2026:
+
+- QTBUG-117074 (open) asks for a way to choose the RTSP transport. QTBUG-147533 (closed) added the environment variable
+  in Qt 6.12.
+- A search of Qt's bug tracker found no report of the `VideoOutput` or the DMABuf fourcc defect.
+
 ## Tests
 
 `test/VideoManager` mirrors the folders here (tests of `Receiver/` are in `test/VideoManager/Receiver/`, and so on).
@@ -197,8 +225,8 @@ the GStreamer and FFmpeg receivers.
 - `VideoManagerTest` tests the manager and its sources, `Qml/VideoQmlTest` the views, tiles, overlays and Video
   indicator; they share `VideoManagerTestBase`. `Qml/VideoStreamOutputRenderTest` reads back what Qt Quick draws of a
   `VideoStreamOutput`.
-- `Receiver/VideoReceiverContractTest` runs each case against the GStreamer and Qt Multimedia receivers (and FFmpeg where
-  built) on the same H.264 RTP stream; backend-specific behavior is tested per backend.
+- `Receiver/VideoReceiverContractTest` runs each case against the GStreamer and Qt Multimedia receivers (and FFmpeg
+  where built) on the same H.264 RTP stream; backend-specific behavior is tested per backend.
 - Tests that need streams from `MockVideoStreamServer` need GStreamer: the contract test,
   `QtMultimediaVideoReceiverStreamTest` (`QtMultimediaVideoReceiverTest` doesn't), and `test/VideoManager/FFmpeg/`, which
   also needs `QGC_ENABLE_FFMPEG_VIDEO` ([FFmpeg/README.md](FFmpeg/README.md#tests)).
