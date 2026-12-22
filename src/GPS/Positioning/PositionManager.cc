@@ -538,7 +538,7 @@ void PositionManager::_updateStatus()
             status = SourceStatus::Stale;
             break;
         case GPSSourceHealth::State::Invalid:
-            status = SourceStatus::InvalidFix;
+            status = _currentHealth->positionHeld() ? SourceStatus::HeldPosition : SourceStatus::InvalidFix;
             break;
         }
     } else if (_configuration.sourceMode != SourceMode::ReceiverOnly) {
@@ -554,7 +554,7 @@ void PositionManager::_updateStatus()
 void PositionManager::_emitChanges()
 {
     // Each notified value is recorded before its signal, so a nested update never repeats an older value.
-    const Notified::Selection selection{_selectedSource, _sourceStatus, selectedSourceName(), _usingDeviceFallback()};
+    const Notified::Selection selection{_selectedSource, _sourceStatus, selectedSourceName(), sourceStatusText()};
     if (std::exchange(_notified.selection, selection) != selection) {
         emit selectionChanged();
     }
@@ -633,6 +633,12 @@ QString PositionManager::selectedSourceName() const
     return {};
 }
 
+bool PositionManager::_receiverHoldsPosition() const
+{
+    const GPSSourceHealth* const receiver = _sourceHealth(SelectedSource::Receiver);
+    return receiver && receiver->positionHeld();
+}
+
 bool PositionManager::_usingDeviceFallback() const
 {
     return _configuration.sourceMode == SourceMode::Automatic && _configuration.receiver == Receiver::Position && _selectedSource == SelectedSource::Internal &&
@@ -660,11 +666,18 @@ QString PositionManager::sourceStatusText() const
     case SourceStatus::WaitingForFix:
         return tr("Waiting for a position fix");
     case SourceStatus::Active:
-        return _usingDeviceFallback() ? tr("Using this device until the position receiver has a stable fix") : tr("Position is usable");
+        if (_usingDeviceFallback()) {
+            return _receiverHoldsPosition()
+                ? tr("Using this device because the position receiver is still set up as a base")
+                : tr("Using this device until the position receiver has a stable fix");
+        }
+        return tr("Position is usable");
     case SourceStatus::Stale:
         return tr("Position data is stale");
     case SourceStatus::InvalidFix:
         return tr("Position fix does not meet accuracy requirements");
+    case SourceStatus::HeldPosition:
+        return tr("The receiver is still set up as a base, so its position stays the same when it moves");
     }
     return {};
 }

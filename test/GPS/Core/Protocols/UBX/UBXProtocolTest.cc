@@ -515,7 +515,7 @@ void navigationFixFlags(GPSTestClock& clock)
     using Fix = GPSPositionReport::FixType;
     constexpr std::array<Fix, 8> FIX_3D{Fix::Fix3D, Fix::Differential, Fix::RTKFloat, Fix::RTKFloat, Fix::RTKFixed, Fix::RTKFixed, Fix::Fix3D, Fix::Differential};
     // A time-only fix (5) is the held position of a base station in time mode.
-    constexpr std::array<Fix, 6> UNCORRECTED{Fix::NoFix, Fix::Extrapolated, Fix::Fix2D, Fix::Fix3D, Fix::Fix3D, Fix::Fix3D};
+    constexpr std::array<Fix, 6> UNCORRECTED{Fix::NoFix, Fix::Extrapolated, Fix::Fix2D, Fix::Fix3D, Fix::Fix3D, Fix::Static};
     for (const unsigned rawFix : {0U, 1U, 2U, 3U, 4U, 5U, 6U, 7U, 8U, 255U}) {
         for (unsigned flags = 0; flags <= UINT8_MAX; ++flags) {
             Fix expected = rawFix < UNCORRECTED.size() ? UNCORRECTED[rawFix] : Fix::Unknown;

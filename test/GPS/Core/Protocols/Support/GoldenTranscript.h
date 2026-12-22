@@ -96,6 +96,7 @@ enum class Failure
     Protocol,
     InvalidArgument,
     ConsentRequired,
+    DifferentReceiver,
 };
 
 struct Write

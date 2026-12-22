@@ -105,6 +105,9 @@ bool Protocol::configure(GPSCommandChannel& channel, GPSConfig config, unsigned&
         channel.failControl(detail);
         return false;
     }
+    if (!channel.acceptModel(identity.model, this->identity(), config.expected)) {
+        return false;
+    }
     if (_baseStationUnsupported()) {
         const QString model = identity.model.isEmpty() ? QStringLiteral("This u-blox receiver") : QString::fromLatin1(identity.model);
         channel.failControl(QStringLiteral("%1 cannot run as an RTK base station").arg(model));

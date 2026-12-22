@@ -32,6 +32,7 @@ private slots:
     void _labelsFollowLostSessionOnce();
     void _connectConfiguredValidationErrors_data();
     void _connectConfiguredValidationErrors();
+    void _changedBase();
     void _configurationChangeCancelsRetry_data();
     void _configurationChangeCancelsRetry();
     void _sessionEndMessages_data();

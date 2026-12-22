@@ -158,6 +158,58 @@ void GPSReceiverConnectionPolicyTest::_detectionHistory()
     QVERIFY(!harness.worker()->capturedConfig().allowPersistentChanges);
 }
 
+/// An automatic connection must not set up another receiver with the saved base's settings; the user may.
+void GPSReceiverConnectionPolicyTest::_changedBase()
+{
+    auto configuration = receiverConfiguration(GPS_AUTOMATIC_MANUFACTURER);
+    useTcp(configuration);
+    configuration.tcpHost = QStringLiteral("changed.test");
+    const auto hash = QGCFileHelper::computeHash("tcp:changed.test:2101");
+    const auto cleanup = qScopeGuard([&hash] {
+        QSettings().remove(QStringLiteral("GPS/BaseReceiver/") + hash);
+        QSettings().remove(QStringLiteral("GPS/Detection/Base/") + hash);
+    });
+    const auto connected = [](const PolicyHarness& harness, const QString& identity) {
+        harness.worker()->detected(GPSType::ublox);
+        harness.worker()->ready(identity, 115200);
+    };
+    const QString zed = QStringLiteral("ZED-F9P HPG 1.51");
+    const QString neo = QStringLiteral("NEO-F9P HPGL1L5 1.40");
+    {
+        PolicyHarness harness(configuration);
+        harness.update();
+        QVERIFY(harness.worker());
+        QCOMPARE(harness.worker()->capturedConfig().expected.family, GPSType::automatic);
+        connected(harness, zed);
+    }
+    PolicyHarness harness(configuration);
+    auto& receiver = harness.receiver;
+    harness.update();
+    QVERIFY(harness.worker());
+    QCOMPARE(harness.worker()->capturedConfig().expected.family, GPSType::ublox);
+    QCOMPARE(harness.worker()->capturedConfig().expected.identity, zed);
+    const QString changed = QStringLiteral("Found another receiver");
+    harness.worker()->fail(GPSConnectionError::DifferentReceiver, changed);
+    harness.releaseRetired();
+    QCOMPARE(receiver.errorMessage(), changed);
+    QVERIFY(!receiver.surveyDecisionRequired());
+    QVERIFY(!receiver.reconnecting());
+    QVERIFY(!_retryPending(receiver));
+    QVERIFY(harness.discover());
+    QCOMPARE(harness.attempts(), 1);
+    // Connect accepts the receiver that is there, which is then the base to expect.
+    QVERIFY(receiver.connectReceiver());
+    QCOMPARE(harness.worker()->capturedConfig().expected.family, GPSType::automatic);
+    connected(harness, neo);
+    QVERIFY(receiver.errorMessage().isEmpty());
+    receiver.disconnectReceiver();
+    harness.releaseRetired();
+    PolicyHarness restarted(configuration);
+    restarted.update();
+    QVERIFY(restarted.worker());
+    QCOMPARE(restarted.worker()->capturedConfig().expected.identity, neo);
+}
+
 void GPSReceiverConnectionPolicyTest::_expiredDetectionHistory()
 {
     auto configuration = receiverConfiguration(GPS_AUTOMATIC_MANUFACTURER);

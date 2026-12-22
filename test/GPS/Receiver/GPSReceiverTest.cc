@@ -1407,6 +1407,15 @@ void GPSReceiverTest::_passiveForwardingRegistersCorrections()
     worker->rtcm(GPSTest::rtcmMessage(1005, 20), GPSTest::nowMs());
     deliverQueuedCalls();
     QCOMPARE(routed.isEmpty(), !forward);
+    // A receiver left set up as a base supplies its corrections, but not a position that follows it.
+    auto held = fixReport(GPSFixQuality::Static);
+    held.navigation.latitudeDegrees = 47;
+    held.navigation.longitudeDegrees = 8;
+    held.navigation.horizontalAccuracyMeters = 1;
+    worker->position(held);
+    QCOMPARE(receiver.summaryLabel(), GPSReceiver::tr("Static"));
+    QCOMPARE(receiver.statusText().contains(QStringLiteral("still set up as a base")), !forward);
+    QCOMPARE(receiver.acceptedPositionObservation(GPSObservation::PositionUse::Motion).has_value(), forward);
 }
 
 void GPSReceiverTest::_receivesSelectedCorrections_data()

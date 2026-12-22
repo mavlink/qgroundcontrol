@@ -893,6 +893,46 @@ void GPSDriverTest::_automaticDetection()
     }
 }
 
+void GPSDriverTest::_expectedReceiver_data()
+{
+    QTest::addColumn<GPSType>("detected");
+    QTest::addColumn<GPSType>("type");
+    QTest::addColumn<GPSKnownReceiver>("expected");
+    QTest::addColumn<QString>("found");
+
+    const GPSKnownReceiver zed{GPSType::ublox, QStringLiteral("ZED-F9P HPG 1.32")};
+    const GPSKnownReceiver neo{GPSType::ublox, QStringLiteral("NEO-F9P HPGL1L5 1.40")};
+    QTest::newRow("same") << GPSType::ublox << GPSType::automatic << zed << QString();
+    QTest::newRow("updated-firmware") << GPSType::ublox << GPSType::ublox << GPSKnownReceiver{GPSType::ublox, QStringLiteral("ZED-F9P HPG 1.13")} << QString();
+    QTest::newRow("identity-unknown") << GPSType::ublox << GPSType::automatic << GPSKnownReceiver{GPSType::ublox, {}} << QString();
+    QTest::newRow("other-model") << GPSType::ublox << GPSType::automatic << neo << zed.identity;
+    QTest::newRow("other-model-named-family") << GPSType::ublox << GPSType::ublox << neo << zed.identity;
+    QTest::newRow("longer-model-name") << GPSType::ublox << GPSType::ublox << GPSKnownReceiver{GPSType::ublox, QStringLiteral("ZED-F9P-15B HPGL1L5 1.40")} << zed.identity;
+    QTest::newRow("other-family") << GPSType::septentrio << GPSType::automatic << zed << QStringLiteral("Septentrio");
+    QTest::newRow("other-family-without-identity") << GPSType::ublox << GPSType::automatic << GPSKnownReceiver{GPSType::septentrio, {}} << QStringLiteral("u-blox");
+}
+
+void GPSDriverTest::_expectedReceiver()
+{
+    QFETCH(GPSType, detected);
+    QFETCH(GPSType, type);
+    QFETCH(GPSKnownReceiver, expected);
+    QFETCH(QString, found);
+    AutomaticLink link(detected);
+    GPSDriver driver(type, link.transport, {.base = surveyInBase(2, 180s), .expected = expected}, {}, link.clock.source());
+    if (found.isEmpty()) {
+        QVERIFY2(driver.configure(), qPrintable(driver.configurationError()));
+        return;
+    }
+    expectLogMessage("GPS.GPSDriver", QtWarningMsg, QRegularExpression(QStringLiteral("Found ") + QRegularExpression::escape(found)));
+    QVERIFY(!driver.configure());
+    verifyExpectedLogMessage();
+    QCOMPARE(driver.configurationFailure(), GPSConnectionError::DifferentReceiver);
+    QCOMPARE(driver.configurationError(), gpsDifferentReceiverText(found, expected));
+    QCOMPARE(link.ublox.model.configurationWrites, 0);
+    QVERIFY(detected == GPSType::ublox || link.transport.commands().isEmpty());
+}
+
 void GPSDriverTest::_automaticFemtoFixedBase()
 {
     GPSTestClock clock(GPSTestClock::START_US);

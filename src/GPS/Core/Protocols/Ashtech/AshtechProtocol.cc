@@ -504,7 +504,8 @@ std::optional<GPSReceiveUpdates> Protocol::_handlePosition(const NMEA::Sentence&
             navigation.fixType = GPSPositionReport::FixType::RTKFixed;
 
         } else {
-            navigation.fixType = gpsFixQualityFromValue(3 + *quality);
+            // POS defines no quality 4, which would otherwise read as GPSFixQuality::Static.
+            navigation.fixType = *quality == 4 ? GPSPositionReport::FixType::Unknown : gpsFixQualityFromValue(3 + *quality);
         }
 
         _receiverPositions = true;

@@ -55,6 +55,7 @@ struct GPSObservation
     /// The owner separately enforces freshness and session authorization.
     [[nodiscard]] std::optional<GPSObservation> projected(PositionUse use) const;
     [[nodiscard]] bool hasNavigationSolution() const;
+    /// Accurate enough to use, and measured: a static fix does not follow the receiver.
     [[nodiscard]] bool usable() const;
     [[nodiscard]] QGeoCoordinate coordinate() const;
     [[nodiscard]] std::optional<double> altitudeMslMeters() const;

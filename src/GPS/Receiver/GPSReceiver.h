@@ -292,6 +292,8 @@ private:
     void _scanSerialPorts();
     void _pauseForSharedUsbLink();
 
+    /// The settings key of what is remembered under @a group about the receiver on a connection.
+    QString _connectionKey(const QString& group, const QString& sourceInstance, const QString& serialDevice) const;
     QString _detectionKey(bool passive, const QString& sourceInstance, const QString& serialDevice) const;
     bool _connectConfigured(GPSSurveyAction action);
     bool _connectReceiver(GPSType type, GPSReceiverWorker::TransportFactory transportFactory, const QString& sourceInstance, uint32_t baudRate,

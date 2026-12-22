@@ -122,9 +122,12 @@ void epochMetadata(GPSTestClock& clock)
     QCOMPARE(fixes.size(), 2);
     QCOMPARE(fixes.back().navigation.satellitesUsed, 0);
     QCOMPARE(fixes.back().navigation.fixType, GPSPositionReport::FixType::Fix3D);
+    fix.mode = 3;  // Fixed location, as a base with an entered position reports.
+    (void) sbf->consume(sbfBlock(SBF::BlockId::PVT_GEODETIC, bytes(fix), 3500));
+    QCOMPARE(sbf.position.navigation.fixType, GPSPositionReport::FixType::Static);
     QCOMPARE(sbf->consume(sbfBlock(SBF::BlockId::PVT_GEODETIC, bytes(fix), UINT32_MAX)), GPSReceiveUpdates{});
     QCOMPARE(sbf->consume(sbfBlock(SBF::BlockId::PVT_GEODETIC, bytes(fix), 4000, UINT16_MAX)), GPSReceiveUpdates{});
-    QCOMPARE(sbf.reports<GPSDecodedPosition>().size(), 2);
+    QCOMPARE(sbf.reports<GPSDecodedPosition>().size(), 3);
 }
 
 void invalidCoordinates(GPSTestClock& clock)

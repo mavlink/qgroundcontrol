@@ -55,7 +55,7 @@ void NMEASentenceTest::_fixQuality_data()
     QTest::addColumn<GPSFixQuality>("expected");
     const std::array qualities{
         GPSFixQuality::NoFix,    GPSFixQuality::Unknown,      GPSFixQuality::Differential, GPSFixQuality::Unknown, GPSFixQuality::RTKFixed,
-        GPSFixQuality::RTKFloat, GPSFixQuality::Extrapolated, GPSFixQuality::Fix3D,        GPSFixQuality::Unknown,
+        GPSFixQuality::RTKFloat, GPSFixQuality::Extrapolated, GPSFixQuality::Static,       GPSFixQuality::Unknown,
     };
     for (unsigned quality = 0; quality < qualities.size(); ++quality) {
         QTest::addRow("%u", quality) << quality << GPSFixQuality::Fix3D << (quality == NMEA::GgaQuality::GPS ? GPSFixQuality::Fix3D : qualities[quality]);
@@ -72,8 +72,9 @@ void NMEASentenceTest::_fixQuality()
     QFETCH(GPSFixQuality, autonomous);
     QFETCH(GPSFixQuality, expected);
     QCOMPARE(NMEA::fixQuality(quality, autonomous), expected);
-    QCOMPARE(gpsFixQualityFromValue(7), GPSFixQuality::Unknown);
+    QCOMPARE(gpsFixQualityFromValue(7), GPSFixQuality::Static);
     QCOMPARE(gpsFixQualityFromValue(8), GPSFixQuality::Extrapolated);
+    QCOMPARE(gpsFixQualityFromValue(9), GPSFixQuality::Unknown);
 }
 
 void NMEASentenceTest::_incrementalFraming_data()
@@ -784,7 +785,7 @@ void NMEASentenceTest::_gnsModes_data()
     QTest::newRow("float") << QByteArray("ADNF") << GPSFixQuality::RTKFloat;
     QTest::newRow("fixed") << QByteArray("RFDA") << GPSFixQuality::RTKFixed;
     QTest::newRow("estimated") << QByteArray("NE") << GPSFixQuality::Extrapolated;
-    QTest::newRow("manual") << QByteArray("M") << GPSFixQuality::Fix3D;
+    QTest::newRow("manual") << QByteArray("M") << GPSFixQuality::Static;
     QTest::newRow("simulator") << QByteArray("S") << GPSFixQuality::Unknown;
 }
 

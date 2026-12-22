@@ -199,11 +199,11 @@ bool Protocol::configure(GPSCommandChannel& channel, GPSConfig config, unsigned&
     }
     _setBase(config.base.mode);
     const auto scope = channel.deadlineScope(Plan::CONFIGURATION_TIMEOUT);
-    GPSCommandSequence::Result identity;
-    const auto detection = channel.detectBaud(Plan::BAUD_RATES, baud, [this, &channel, &identity]() -> GPSBaudProbe {
+    GPSCommandSequence::Result identified;
+    const auto detection = channel.detectBaud(Plan::BAUD_RATES, baud, [this, &channel, &identified]() -> GPSBaudProbe {
         _nmea.reset(channel.stream());
-        identity = _identify(channel);
-        if (identity.succeeded()) {
+        identified = _identify(channel);
+        if (identified.succeeded()) {
             return GPSBaudProbe::Found;
         }
         // A receiver that reported its model answered at this rate.
@@ -212,8 +212,8 @@ bool Protocol::configure(GPSCommandChannel& channel, GPSConfig config, unsigned&
     if (!detection.found) {
         if (!_rejection.isEmpty()) {
             channel.failControl(_rejection);
-        } else if (identity.outcome == GPSCommandOutcome::Rejected) {
-            channel.failSequence(identity);
+        } else if (identified.outcome == GPSCommandOutcome::Rejected) {
+            channel.failSequence(identified);
         } else {
             channel.failNoAnswer(detection.probed);
         }
@@ -221,6 +221,9 @@ bool Protocol::configure(GPSCommandChannel& channel, GPSConfig config, unsigned&
     }
     baud = detection.baud;
     qCDebug(UnicoreProtocolLog).noquote() << "Unicore" << _model << "firmware" << _firmware;
+    if (!channel.acceptModel(_model, identity(), config.expected)) {
+        return _failAttempt(channel);
+    }
     const auto sent = config.base.correctionConstellations;
     const auto plan = fixed ? Plan::fixedBase(_fixedECEF, sent) : Plan::averagingBase(averaging->maximumDuration, sent);
     if (!channel.runRequired(_sequence(plan.role))) {

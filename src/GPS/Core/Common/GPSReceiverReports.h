@@ -25,6 +25,8 @@ enum class GPSFixQuality
     Differential = 4,
     RTKFloat = 5,
     RTKFixed = 6,
+    /// The receiver holds a surveyed or entered position, as a base does, instead of measuring one.
+    Static = 7,
     Extrapolated = 8,
 };
 Q_ENUM_NS(GPSFixQuality)
@@ -35,9 +37,7 @@ using GPSFixQuality = GPSFixQualities::GPSFixQuality;
 
 [[nodiscard]] constexpr GPSFixQuality gpsFixQualityFromValue(int value)
 {
-    return (value >= static_cast<int>(GPSFixQuality::Unknown) && value <= static_cast<int>(GPSFixQuality::RTKFixed)) || value == static_cast<int>(GPSFixQuality::Extrapolated)
-        ? static_cast<GPSFixQuality>(value)
-        : GPSFixQuality::Unknown;
+    return value >= static_cast<int>(GPSFixQuality::Unknown) && value <= static_cast<int>(GPSFixQuality::Extrapolated) ? static_cast<GPSFixQuality>(value) : GPSFixQuality::Unknown;
 }
 
 namespace GPSConstellations {

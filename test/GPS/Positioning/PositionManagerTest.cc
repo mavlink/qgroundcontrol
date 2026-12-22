@@ -129,17 +129,18 @@ void PositionManagerTest::_selectionStatusMatchesPublication()
 void PositionManagerTest::_automaticRejectionMatchesPublication_data()
 {
     QTest::addColumn<bool>("providedHealth");
-    QTest::addColumn<bool>("expire");
-    QTest::newRow("provided-inaccurate") << true << false;
-    QTest::newRow("provided-expired") << true << true;
-    QTest::newRow("raw-inaccurate") << false << false;
-    QTest::newRow("raw-expired") << false << true;
+    QTest::addColumn<Status>("rejected");
+    QTest::newRow("provided-inaccurate") << true << Status::InvalidFix;
+    QTest::newRow("provided-held") << true << Status::HeldPosition;
+    QTest::newRow("provided-expired") << true << Status::Stale;
+    QTest::newRow("raw-inaccurate") << false << Status::InvalidFix;
+    QTest::newRow("raw-expired") << false << Status::Stale;
 }
 
 void PositionManagerTest::_automaticRejectionMatchesPublication()
 {
     QFETCH(bool, providedHealth);
-    QFETCH(bool, expire);
+    QFETCH(Status, rejected);
     ManualScheduler scheduler;
     PositionSource source;
     GPSSourceHealth health(nullptr, &scheduler);
@@ -174,14 +175,18 @@ void PositionManagerTest::_automaticRejectionMatchesPublication()
     };
     connect(&service, &PositionManager::selectionChanged, &service, checkPublication);
     connect(&service, &PositionManager::gcsPositionChanged, &service, checkPublication);
-    if (expire) {
+    if (rejected == Status::Stale) {
         QVERIFY(scheduler.advanceBy(std::chrono::seconds(5)));
     } else {
-        auto inaccurate = fix(scheduler);
-        inaccurate.position.setAttribute(QGeoPositionInfo::HorizontalAccuracy, 101);
-        publish(inaccurate);
+        auto unusable = fix(scheduler);
+        if (rejected == Status::HeldPosition) {
+            unusable.fixQuality = GPSFixQuality::Static;
+        } else {
+            unusable.position.setAttribute(QGeoPositionInfo::HorizontalAccuracy, 101);
+        }
+        publish(unusable);
     }
-    QCOMPARE(service.sourceStatus(), expire ? Status::Stale : Status::InvalidFix);
+    QCOMPARE(service.sourceStatus(), rejected);
     QCOMPARE(service.selectedSource(), providedHealth ? Kind::Receiver : Kind::Internal);
     QCOMPARE(selections.size(), 1);
     QCOMPARE(positions.size(), 1);
@@ -416,6 +421,13 @@ void PositionManagerTest::_deviceFallbackStatus()
     QCOMPARE(service.sourceStatusText(), active);
     position.invalidatePosition();
     QCOMPARE(service.sourceStatusText(), fallback);
+    QCOMPARE(selections.size(), 3);
+    auto held = fix(scheduler, 49);
+    held.fixQuality = GPSFixQuality::Static;
+    position.updateObservation(held);
+    QVERIFY(service.sourceStatusText().contains(QStringLiteral("set up as a base")));
+    QCOMPARE(service.gcsPosition().latitude(), 47);
+    QCOMPARE(selections.size(), 4);
     service.setConfiguration({.sourceMode = Mode::InternalOnly, .receiver = Receiver::Position});
     device.publish(fix(scheduler).position);
     QCOMPARE(service.sourceStatusText(), active);

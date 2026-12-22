@@ -41,6 +41,8 @@ GPSPositionReport::FixType fixType(uint8_t modeType)
     case 2:
     case 6:
         return GPSPositionReport::FixType::Differential;
+    case 3:
+        return GPSPositionReport::FixType::Static;
     case 5:
     case 8:
         return GPSPositionReport::FixType::RTKFloat;

@@ -93,6 +93,25 @@ void saveDetection(const QString& key, GPSReceiverHint hint, unsigned misses = 0
     QSettings().setValue(key, values);
 }
 
+/// The base last configured under @a key, for a connection to @a type; accepts any receiver when none is saved.
+GPSKnownReceiver savedBase(const QString& key, GPSType type)
+{
+    const auto values = QSettings().value(key).toStringList();
+    if (values.size() != 2) {
+        return {};
+    }
+    const auto family = gpsReceiverTypeForManufacturer(values[0].toInt());
+    if (!family || (type != GPSType::automatic && *family != type)) {
+        return {};
+    }
+    return {*family, values[1]};
+}
+
+void saveBase(const QString& key, const GPSKnownReceiver& base)
+{
+    QSettings().setValue(key, QStringList{QString::number(gpsReceiverManufacturerForType(base.family)), base.identity});
+}
+
 GPSReceiverMessages::SurveyState surveyState(GPSReceiverFactGroup& facts)
 {
     using GPSReceiverMessages::SurveyState;
@@ -135,6 +154,7 @@ void logConnectionError(GPSConnectionError error, const QString& detail)
         break;
     case GPSConnectionError::ConfigFailed:
     case GPSConnectionError::ConsentRequired:
+    case GPSConnectionError::DifferentReceiver:
         qCWarning(GPSReceiverLog) << "GPS receiver did not accept configuration";
         break;
     case GPSConnectionError::ProtocolError:
@@ -417,9 +437,10 @@ void GPSReceiver::_endSession(GPSConnectionError error, const QString& detail, b
     const auto* family = _session ? gpsReceiverDescriptorForManufacturer(_session->manufacturer()) : nullptr;
     _setPersistentChangesAllowed(false);
     const bool protectSurvey = error == GPSConnectionError::ConsentRequired && family && family->type == GPSType::ublox;
-    const auto outcome = protectSurvey ? GPSReceiverSessionOutcome::None : _connection->sessionEnded(portRemoved);
+    const bool differentReceiver = error == GPSConnectionError::DifferentReceiver;
+    const auto outcome = protectSurvey || differentReceiver ? GPSReceiverSessionOutcome::None : _connection->sessionEnded(portRemoved);
     const auto failure = GPSReceiverMessages::sessionEnded(outcome, error, detail, portRemoved);
-    if (error == GPSConnectionError::ConsentRequired) {
+    if (error == GPSConnectionError::ConsentRequired || differentReceiver) {
         _history.pause(_scheduler->nowMs());
     } else if (_session) {
         GPSReceiverDiagnostics timings;
@@ -429,7 +450,11 @@ void GPSReceiver::_endSession(GPSConnectionError error, const QString& detail, b
     if (portRemoved) {
         qCDebug(GPSReceiverLog) << "Receiver serial device removed";
     }
-    if (protectSurvey) {
+    if (differentReceiver) {
+        // Connecting again is the user's confirmation.
+        _connection->pause();
+        _setError(detail);
+    } else if (protectSurvey) {
         _connection->pause();
         if (effectiveConnectionType() == RTKSettings::Serial && _configuration.serialDevice.trimmed().isEmpty()) {
             _setError(tr("%1 Select this USB device and connect to review the survey.").arg(detail));
@@ -845,14 +870,18 @@ bool GPSReceiver::_otherReceiverUses(const QString& serialDevice, const QString&
     return (reserved || discovering) && _serial->sameDevice(other.serialDevice, serialDevice);
 }
 
-QString GPSReceiver::_detectionKey(bool passive, const QString& sourceInstance, const QString& serialDevice) const
+QString GPSReceiver::_connectionKey(const QString& group, const QString& sourceInstance, const QString& serialDevice) const
 {
     QString source = serialDevice.isEmpty() ? QString() : _serial->detectionSource(serialDevice);
     if (source.isEmpty()) {
         source = sourceInstance;
     }
-    const auto group = passive ? QStringLiteral("GPS/Detection/Passive/") : QStringLiteral("GPS/Detection/Base/");
     return group + QGCFileHelper::computeHash(source.toUtf8());
+}
+
+QString GPSReceiver::_detectionKey(bool passive, const QString& sourceInstance, const QString& serialDevice) const
+{
+    return _connectionKey(passive ? QStringLiteral("GPS/Detection/Passive/") : QStringLiteral("GPS/Detection/Base/"), sourceInstance, serialDevice);
 }
 
 bool GPSReceiver::_connectReceiver(GPSType type, GPSReceiverWorker::TransportFactory transportFactory, const QString& sourceInstance, uint32_t baudRate,
@@ -886,6 +915,11 @@ bool GPSReceiver::_connectReceiver(GPSType type, GPSReceiverWorker::TransportFac
     const QString key = passive && baudRate ? QString() : diagnosticKey;
     const auto previous = type == GPSType::automatic || !baudRate ? previousDetection(key, type) : DetectionHistory{};
     config.preferred = previous.hint;
+    const QString baseKey = passive ? QString() : _connectionKey(QStringLiteral("GPS/BaseReceiver/"), sourceInstance, serialAlias);
+    if (!passive && _connection->reconnecting()) {
+        // A receiver without a serial number is only known by its USB port, where another one may be plugged in now.
+        config.expected = savedBase(baseKey, type);
+    }
     _retireSession();
     _setError();
     const RTKSettings::ReceiverRole role = type == GPSType::passive ? RTKSettings::Passive : RTKSettings::ConfiguredBase;
@@ -911,8 +945,11 @@ bool GPSReceiver::_connectReceiver(GPSType type, GPSReceiverWorker::TransportFac
     connect(session, &GPSReceiverSession::satelliteInfoUpdated, this, &GPSReceiver::_onSatelliteInfoUpdated);
     connect(session, &GPSReceiverSession::positionUpdated, this, &GPSReceiver::_onPositionUpdated);
     connect(session, &GPSReceiverSession::surveyInStatusUpdated, this, &GPSReceiver::_onGPSSurveyReport);
-    connect(session, &GPSReceiverSession::receiverReady, this, [this, session, key](unsigned baud) {
+    connect(session, &GPSReceiverSession::receiverReady, this, [this, session, key, baseKey](unsigned baud) {
         saveDetection(key, {session->family(), baud});
+        if (!baseKey.isEmpty()) {
+            saveBase(baseKey, {session->family(), session->identity()});
+        }
         _onGPSConnect();
     });
     connect(session, &GPSReceiverSession::baudProgressChanged, this, &GPSReceiver::_emitChanges);
@@ -1085,6 +1122,7 @@ QString GPSReceiver::statusText() const
          .reconnecting = reconnecting(),
          .role = activeRole(),
          .forwardingCorrections = forwardingCorrections(),
+         .fixType = gpsFixQualityFromValue(_facts->fixType()->rawValue().toInt()),
          .baseMode = activeBaseMode(),
          .family = _session ? _session->family() : GPSType::automatic,
          .fixedCheck = _session ? _session->fixedCheck() : std::nullopt,

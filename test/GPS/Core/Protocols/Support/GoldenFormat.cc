@@ -270,7 +270,7 @@ QString nameOf(Failure failure)
 
 QString nameOf(GPSFixQuality fix)
 {
-    return nameOf(fix, {"unknown", "none", "2d", "3d", "differential", "rtk-float", "rtk-fixed", nullptr, "extrapolated"});
+    return nameOf(fix, {"unknown", "none", "2d", "3d", "differential", "rtk-float", "rtk-fixed", "static", "extrapolated"});
 }
 
 QString nameOf(GPSConstellation constellation)

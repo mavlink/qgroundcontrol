@@ -210,7 +210,8 @@ bool GPSDriver::_configure(GPSSurveyInspection* inspection)
          .allowPersistentChanges = _config.allowPersistentChanges,
          .surveyAction = _config.surveyAction,
          .preferredBaud = _config.preferred.family == _type ? _config.preferred.baud : 0,
-         .inspection = inspection},
+         .inspection = inspection,
+         .expected = _config.expected},
         baudrate, {});
 }
 
@@ -238,6 +239,12 @@ bool GPSDriver::_configureDetected(GPSRuntimeIO io, GPSRuntimeObserver observer,
     if (_sinks.onReceiverDetected) {
         _sinks.onReceiverDetected(detected);
     }
+    if (_config.expected.family != GPSType::automatic && _config.expected.family != detected) {
+        _state->failure = GPSConnectionError::DifferentReceiver;
+        _state->configurationError = gpsDifferentReceiverText(name, _config.expected);
+        qCWarning(GPSDriverLog).noquote() << _state->configurationError;
+        return false;
+    }
     bool compactFallback = false;
     const GPSReceiverConfig config = gpsReceiverConfigForDetected(detected, _config, &compactFallback);
     if (_config.base.correctionConstellations != config.base.correctionConstellations) {
@@ -253,9 +260,14 @@ bool GPSDriver::_configureDetected(GPSRuntimeIO io, GPSRuntimeObserver observer,
     }
     // Without a fixed or selected rate, the family's baud search starts at the detected rate and moves the link to
     // the rate the family prefers.
-    return _configureFamily(*detection.family, std::move(io), std::move(observer),
-                            {.base = config.base, .allowPersistentChanges = config.allowPersistentChanges, .surveyAction = config.surveyAction, .detectedBaud = detection.baud},
-                            baudrate, QStringLiteral("Detected %1 receiver at %2 baud").arg(name).arg(detection.baud));
+    return _configureFamily(
+        *detection.family, std::move(io), std::move(observer),
+        {.base = config.base,
+         .allowPersistentChanges = config.allowPersistentChanges,
+         .surveyAction = config.surveyAction,
+         .detectedBaud = detection.baud,
+         .expected = config.expected},
+        baudrate, QStringLiteral("Detected %1 receiver at %2 baud").arg(name).arg(detection.baud));
 }
 
 bool GPSDriver::_configureFamily(const GPSReceiverFamily& family, GPSRuntimeIO io, GPSRuntimeObserver observer, const GPSConfig& config, unsigned baudrate, const QString& detected)
@@ -274,7 +286,9 @@ bool GPSDriver::_configureFamily(const GPSReceiverFamily& family, GPSRuntimeIO i
         if (error.isEmpty()) {
             error = QStringLiteral("Receiver configuration failed");
         }
-        if (!detected.isEmpty()) {
+        const bool differentReceiver = _state->runtime->error() == GPSProtocolError::DifferentReceiver;
+        // That text already names both receivers.
+        if (!detected.isEmpty() && !differentReceiver) {
             error = QStringLiteral("%1: %2").arg(detected, error);
         } else if (const QString hint = signatures ? mismatchHint(*signatures, family.type) : QString(); !hint.isEmpty()) {
             error += (error.endsWith(u'.') ? QStringLiteral(" ") : QStringLiteral(". ")) + hint;
@@ -282,6 +296,8 @@ bool GPSDriver::_configureFamily(const GPSReceiverFamily& family, GPSRuntimeIO i
         _state->configurationError = error;
         if (_state->runtime->error() == GPSProtocolError::ConsentRequired) {
             _state->failure = GPSConnectionError::ConsentRequired;
+        } else if (differentReceiver) {
+            _state->failure = GPSConnectionError::DifferentReceiver;
         } else if (detected.isEmpty() && _state->runtime->baudSearchExhausted()) {
             _state->failure = GPSConnectionError::DetectionFailed;
         }

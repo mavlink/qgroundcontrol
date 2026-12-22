@@ -36,6 +36,8 @@ private slots:
     void _nativeConfigurationRejectedBeforeIo();
     void _automaticDetection_data();
     void _automaticDetection();
+    void _expectedReceiver_data();
+    void _expectedReceiver();
     void _automaticFemtoFixedBase();
     void _automaticDetectionCancelled();
     void _detectionFailure();

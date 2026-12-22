@@ -66,6 +66,7 @@ struct ReceiverStatus
     bool reconnecting = false;
     RTKSettings::ReceiverRole role = RTKSettings::ConfiguredBase;
     bool forwardingCorrections = false;
+    GPSFixQuality fixType = GPSFixQuality::Unknown;
     int baseMode = -1;
     GPSType family = GPSType::automatic;
     std::optional<GPSFixedBaseCheck> fixedCheck = std::nullopt;

@@ -143,7 +143,8 @@ bool GPSObservation::hasNavigationSolution() const
 bool GPSObservation::usable() const
 {
     const double accuracy = position.attribute(QGeoPositionInfo::HorizontalAccuracy);
-    return hasNavigationSolution() && position.hasAttribute(QGeoPositionInfo::HorizontalAccuracy) && qIsFinite(accuracy) && accuracy > 0 && accuracy <= 100;
+    return hasNavigationSolution() && fixQuality != FixQuality::Static && position.hasAttribute(QGeoPositionInfo::HorizontalAccuracy) && qIsFinite(accuracy) && accuracy > 0 &&
+        accuracy <= 100;
 }
 
 QGeoCoordinate GPSObservation::coordinate() const

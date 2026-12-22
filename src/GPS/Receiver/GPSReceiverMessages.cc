@@ -62,6 +62,7 @@ Failure sessionEnded(GPSReceiverSessionOutcome outcome, GPSConnectionError error
                 : message(GPSReceiver::tr("Receiver detection failed. Check the receiver type and baud rate."), GPSReceiver::tr("Receiver detection failed: %1"))};
     case GPSConnectionError::ConfigFailed:
     case GPSConnectionError::ConsentRequired:
+    case GPSConnectionError::DifferentReceiver:
         return {GPSReceiver::tr("Configuration failed"), GPSReceiver::tr("Check that the receiver supports the selected base mode and settings."),
                 retrying ? message(GPSReceiver::tr("Receiver configuration failed. Reconnecting automatically."),
                                    GPSReceiver::tr("Receiver configuration failed: %1. Reconnecting automatically."))
@@ -167,6 +168,8 @@ QString fixLabel(GPSFixQuality fixType)
         return GPSReceiver::tr("Float", "RTK float fix");
     case GPSFixQuality::RTKFixed:
         return GPSReceiver::tr("Fixed", "RTK fixed fix");
+    case GPSFixQuality::Static:
+        return GPSReceiver::tr("Static", "Position held by a receiver set up as a base");
     case GPSFixQuality::Extrapolated:
         return GPSReceiver::tr("DR", "Dead reckoning (extrapolated) fix");
     case GPSFixQuality::Unknown:
@@ -194,6 +197,12 @@ QString receiverStatus(const ReceiverStatus& status)
         return status.reconnecting ? GPSReceiver::tr("Connecting automatically...") : QString();
     }
     if (status.role == RTKSettings::Passive) {
+        // A base that only supplies corrections is expected to hold its position.
+        if (status.fixType == GPSFixQuality::Static && !status.forwardingCorrections) {
+            return GPSReceiver::tr(
+                "This receiver is still set up as a base. Its position stays the same when it moves. "
+                "To clear a temporary base setup, turn the receiver off and on.");
+        }
         return status.forwardingCorrections ? GPSReceiver::tr("Passive receiver connected; forwarding its RTCM") : GPSReceiver::tr("Passive receiver connected; position only");
     }
     const bool surveying = status.survey != SurveyState::Inactive;

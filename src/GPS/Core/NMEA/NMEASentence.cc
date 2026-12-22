@@ -367,7 +367,7 @@ GPSFixQuality fixQuality(unsigned quality, GPSFixQuality autonomous)
     case GgaQuality::ESTIMATED:
         return GPSFixQuality::Extrapolated;
     case GgaQuality::MANUAL:
-        return GPSFixQuality::Fix3D;
+        return GPSFixQuality::Static;
     default:
         return GPSFixQuality::Unknown;
     }

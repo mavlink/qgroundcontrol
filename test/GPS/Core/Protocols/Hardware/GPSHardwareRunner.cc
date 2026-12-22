@@ -449,6 +449,8 @@ QString fixName(GPSFixQuality fix)
         return "rtk-float";
     case GPSFixQuality::RTKFixed:
         return "rtk-fixed";
+    case GPSFixQuality::Static:
+        return "static";
     case GPSFixQuality::Extrapolated:
         return "extrapolated";
     case GPSFixQuality::Unknown:

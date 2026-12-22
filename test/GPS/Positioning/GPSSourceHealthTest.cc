@@ -316,8 +316,14 @@ void GPSSourceHealthTest::_consumerPolicies()
     const auto projected = observation.projected(use);
     QVERIFY(projected);
     QCOMPARE(accepted->position, projected->position);
+    // Only a caster still takes the position a base holds, for corrections near it.
+    observation.fixQuality = GPSFixQuality::Static;
+    health.updateObservation(observation);
+    QVERIFY(health.positionHeld());
+    QCOMPARE(health.acceptedObservation(use).has_value(), use == GPSObservation::PositionUse::Gga);
     QVERIFY(scheduler.advanceBy(std::chrono::seconds(5)));
     QVERIFY(!health.acceptedObservation(use));
+    QVERIFY(!health.positionHeld());
 }
 
 void GPSSourceHealthTest::_ggaDoesNotRequireAccuracy()

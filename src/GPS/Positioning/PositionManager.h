@@ -87,6 +87,8 @@ public:
         Active,
         Stale,
         InvalidFix,
+        /// The receiver is set up as a base, whose position does not follow it.
+        HeldPosition,
     };
     Q_ENUM(SourceStatus)
 
@@ -200,6 +202,7 @@ private:
     void _republish();
     void _updateStatus();
     bool _usingDeviceFallback() const;
+    bool _receiverHoldsPosition() const;
     void _updateHeading();
     void _emitChanges();
     void _setPositioningError(QGeoPositionInfoSource::Error error);
@@ -263,7 +266,7 @@ private:
             SelectedSource source = SelectedSource::None;
             SourceStatus status = SourceStatus::NoSource;
             QString name;
-            bool deviceFallback = false;
+            QString statusText;
             bool operator==(const Selection&) const = default;
         } selection;
 

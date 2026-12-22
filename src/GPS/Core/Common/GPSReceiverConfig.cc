@@ -118,6 +118,14 @@ QString gpsReceiverConfigError(GPSType type, const GPSReceiverConfig& config)
     return gpsReceiverConfigErrorText(gpsValidateReceiverConfig(type, config));
 }
 
+QString gpsDifferentReceiverText(const QString& found, const GPSKnownReceiver& expected)
+{
+    //: %1 and %2 are receivers, such as "ZED-F9P HPG 1.51" or "Septentrio"
+    return QCoreApplication::translate(
+               "GPSReceiverConfig", "Found %1 where the RTK base was %2, and left it unchanged. To use it as the base, check the base settings and antenna, then connect.")
+        .arg(found, expected.identity.isEmpty() ? gpsReceiverName(expected.family) : expected.identity);
+}
+
 GPSReceiverConfig gpsReceiverConfigForDetected(GPSType detected, GPSReceiverConfig config, bool* compactFallback)
 {
     const GPSReceiverCapabilities capabilities = gpsReceiverCapabilities(detected);

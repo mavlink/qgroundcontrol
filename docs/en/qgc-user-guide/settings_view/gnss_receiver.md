@@ -82,6 +82,7 @@ The settings are:
   - **Serial device:** The receiver's port. The list names each port by its USB description, such as _u-blox GNSS receiver – /dev/ttyACM0_, and marks ports another connection, such as a vehicle link, uses as _(in use)_.
     On Linux, after connecting to a selected port, QGC saves a persistent USB link when available so it can follow a change in port number.
     It prefers a link tied to a unique serial number. Otherwise it follows the USB socket, so keep the receiver plugged into the same socket.
+    If a different model answers where the RTK base was, QGC leaves it unchanged until you choose **Connect**. It cannot tell apart two receivers of the same model without serial numbers.
     For devices without serial numbers, the USB socket label (for example, _USB 3-9.3_) helps distinguish identical receivers.
     If two devices share a saved serial number, QGC stops using that USB link, even after a restart.
     Select the receiver's port and choose **Connect**. When a USB socket link is available, QGC uses it for reconnection and keeps a separate detection history for each socket.
@@ -287,6 +288,9 @@ A passive receiver stays connected while it reports no position.
 After a few seconds, the message below the settings distinguishes between no data, unrecognized data and a recognized protocol without position messages.
 Check the device, baud rate and whether another program is using the receiver. For a recognized protocol, enable NMEA GGA or GNS, u-blox NAV-PVT or Septentrio PVTGeodetic output.
 A u-blox receiver that QGC configured as a base station keeps its USB NMEA output, so it also works as a passive receiver afterwards.
+Until you turn the receiver off and on, its position stays fixed at the base position. QGC shows that as _Static (fixed)_ when the receiver's UBX output is also on, as it is after QGC set up the base.
+_QGroundControl_ then does not use the position for the map, _Follow Me_ or _Remote ID_. With _Best available_ selected as the [source](#gcs_position), it uses this device's position instead.
+A base whose RTCM is forwarded is expected to stay in place, so its position still counts as the ground station's.
 
 A separate _NMEA GPS Device_ from an earlier version becomes a passive receiver, unless RTK GPS auto-connect had been turned on explicitly or an RTK receiver's serial device was saved.
 In that case the RTK base station stays the receiver; select the NMEA device again with the _Passive_ role to use it instead.

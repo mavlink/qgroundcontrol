@@ -475,6 +475,33 @@ void protocolSwitch(GPSTestClock& clock)
     QCOMPARE(receiver.writes, 0);
 }
 
+/// A u-blox base reports its held position as an ordinary fix in NMEA; only its UBX output tells them apart.
+void heldPosition(GPSTestClock& clock)
+{
+    Receiver receiver(clock);
+    auto timeOnly = ubxFix3D();
+    timeOnly[20] = 5;
+    const auto fixAfter = [&](const char* quality) {
+        receiver.clock.advanceBy(1000000);
+        receiver.feed(nmeaSentence(std::string("GPGGA,,4807.038,N,01131.000,E,") + quality + ",08,0.9,545.4,M,46.9,M,,"));
+        return receiver.position.navigation.fixType;
+    };
+    QCOMPARE(fixAfter("1"), GPSFixQuality::Fix3D);
+    receiver.consume(ubxNavigationEpoch(timeOnly, 1000));
+    QCOMPARE(fixAfter("1"), GPSFixQuality::Static);
+    QVERIFY(std::abs(receiver.position.navigation.latitudeDegrees - 48.1173) < 1e-8);
+    QCOMPARE(receiver.inputs(), std::vector<GPSType>{GPSType::passive});
+    // Losing the position is still reported.
+    QCOMPARE(fixAfter("0"), GPSFixQuality::NoFix);
+    // Set up as a rover again, or its UBX output turned off, the receiver measures its position.
+    receiver.consume(ubxNavigationEpoch(ubxFix3D(), 4000));
+    QCOMPARE(fixAfter("1"), GPSFixQuality::Fix3D);
+    receiver.consume(ubxNavigationEpoch(timeOnly, 5000));
+    QCOMPARE(fixAfter("1"), GPSFixQuality::Static);
+    receiver.clock.advanceBy(Passive::SOURCE_TIMEOUT);
+    QCOMPARE(fixAfter("1"), GPSFixQuality::Fix3D);
+}
+
 /// Without a rate, the receiver's is found by listening at each usual rate for 2.2 s, and nothing is written.
 void listensForRate(GPSTestClock& clock)
 {
@@ -587,6 +614,7 @@ constexpr GPSTest::ProtocolScenario SCENARIOS[] = {
     {"gns-satellite-boundary", gnsSatelliteBoundary},
     {"satellite-batch-deadline", satelliteBatchDeadline},
     {"protocol-switch", protocolSwitch},
+    {"held-position", heldPosition},
 };
 
 }  // namespace

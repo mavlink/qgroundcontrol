@@ -37,6 +37,7 @@ unsigned ggaQuality(GPSFixQuality quality)
         return NMEA::GgaQuality::ESTIMATED;
     case Quality::Fix2D:
     case Quality::Fix3D:
+    case Quality::Static:
         return NMEA::GgaQuality::GPS;
     }
     return NMEA::GgaQuality::INVALID;

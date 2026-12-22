@@ -144,7 +144,7 @@ void GPSDecodedDataTest::_fixTypes_data()
     QTest::newRow("differential") << 4 << Fix::Differential;
     QTest::newRow("rtk-float") << 5 << Fix::RTKFloat;
     QTest::newRow("rtk-fixed") << 6 << Fix::RTKFixed;
-    QTest::newRow("reserved-7") << 7 << Fix::Unknown;
+    QTest::newRow("static") << 7 << Fix::Static;
     QTest::newRow("extrapolated") << 8 << Fix::Extrapolated;
     QTest::newRow("reserved-9") << 9 << Fix::Unknown;
     QTest::newRow("reserved-255") << 255 << Fix::Unknown;

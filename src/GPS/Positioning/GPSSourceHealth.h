@@ -36,6 +36,9 @@ public:
 
     State state() const { return _position.state; }
 
+    /// The latest position is held by a receiver set up as a base, so it is Invalid.
+    bool positionHeld() const { return state() == State::Invalid && _position.observation.fixQuality == GPSObservation::FixQuality::Static; }
+
     quint64 observationRevision() const { return _observationRevision; }
 
     std::optional<GPSObservation> acceptedObservation(GPSObservation::PositionUse use = GPSObservation::PositionUse::GroundStation,

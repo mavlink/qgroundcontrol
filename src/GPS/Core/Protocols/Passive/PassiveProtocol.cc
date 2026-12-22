@@ -1,8 +1,10 @@
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <memory>
 #include <optional>
 #include <utility>
+#include <variant>
 
 #include "GPSCommandChannel.h"
 #include "GPSFamilyProtocol.h"
@@ -80,7 +82,8 @@ constexpr GPSFrameKinds inputFrames()
 
 /// Decodes whichever protocol of INPUTS the receiver sends, each with a decode-only runtime of its own, and forwards
 /// RTCM3. Positions, satellites and integrity come from one protocol only: the first one recognised, until another
-/// delivers a position while it has delivered none for Passive::SOURCE_TIMEOUT. It never sends anything: the decode-only
+/// delivers a position while it has delivered none for Passive::SOURCE_TIMEOUT. NMEA reports the position a base holds
+/// as an ordinary fix, so another protocol's word that it is held also applies to the published one. It never sends anything: the decode-only
 /// runtimes have no transport, and configuration only sets the local link's rate.
 class PassiveProtocol final : public GPSFamilyProtocol
 {
@@ -150,6 +153,8 @@ private:
     {
         std::unique_ptr<GPSProtocolRuntime> runtime;
         uint64_t lastPositionUs = 0;
+        /// Whether that position was one the receiver holds.
+        bool holdsPosition = false;
     };
 
     unsigned _listenForRate(GPSCommandChannel& channel)
@@ -194,9 +199,16 @@ private:
             io.clock.nowUs = [this] { return _context ? _context->nowUs() : 0; };
             GPSRuntimeObserver observer;
             observer.decoded = [this, index](const GPSEventBatch& batch) { _received(index, batch); };
-            _inputs[index] = {.runtime = std::make_unique<GPSProtocolRuntime>(*INPUTS[index].family, std::move(io), std::move(observer)), .lastPositionUs = 0};
+            _inputs[index] = {
+                .runtime = std::make_unique<GPSProtocolRuntime>(*INPUTS[index].family, std::move(io), std::move(observer)), .lastPositionUs = 0, .holdsPosition = false};
             _inputs[index].runtime->armNavigationDecode();
         }
+    }
+
+    static bool _isHeldPosition(const GPSProtocolEvent& event)
+    {
+        const auto* const position = std::get_if<GPSDecodedPosition>(&event);
+        return position && position->navigation.fixType == GPSFixQuality::Static;
     }
 
     void _received(size_t index, const GPSEventBatch& batch)
@@ -204,6 +216,7 @@ private:
         if (batch.updates.testFlag(GPSReceiveUpdate::Position)) {
             const uint64_t now = _context->nowUs();
             _inputs[index].lastPositionUs = now;
+            _inputs[index].holdsPosition = std::ranges::any_of(batch.events, &_isHeldPosition);
             if (!_followed || (*_followed != index && !MonotonicClock::fresh(_inputs[*_followed].lastPositionUs, now, Passive::SOURCE_TIMEOUT))) {
                 _follow(index);
             }
@@ -211,8 +224,14 @@ private:
         if (_followed != index) {
             return;
         }
-        for (const auto& event : batch.events) {
-            _context->publishAsReceived(event);
+        const uint64_t now = _context->nowUs();
+        const bool held =
+            std::ranges::any_of(_inputs, [now](const Input& input) { return input.holdsPosition && MonotonicClock::fresh(input.lastPositionUs, now, Passive::SOURCE_TIMEOUT); });
+        for (GPSProtocolEvent event : batch.events) {
+            if (auto* const position = std::get_if<GPSDecodedPosition>(&event); held && position && position->navigation.fixType == GPSFixQuality::Fix3D) {
+                position->navigation.fixType = GPSFixQuality::Static;
+            }
+            _context->publishAsReceived(std::move(event));
         }
         _context->markUpdates(batch.updates);
     }

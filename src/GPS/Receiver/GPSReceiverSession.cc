@@ -215,7 +215,7 @@ GPSObservation GPSReceiverSession::observation(const GPSPositionReport& report, 
     const quint64 positionUs = report.navigation.timestampUs ? report.navigation.timestampUs : receivedAtUs;
     // A configured base position can supply the GCS position without a measured fix.
     const auto& nav = report.navigation;
-    if (ready() && _firstFixMs < 0 && nav.fixType >= GPSFixQuality::Fix2D && nav.fixType <= GPSFixQuality::RTKFixed &&
+    if (ready() && _firstFixMs < 0 && nav.fixType >= GPSFixQuality::Fix2D && nav.fixType <= GPSFixQuality::Static &&
         MonotonicClock::fresh(positionUs, receivedAtUs, GPSPositionReport::FRESHNESS_TIMEOUT) && QGeoCoordinate(nav.latitudeDegrees, nav.longitudeDegrees).isValid()) {
         _firstFixMs = std::max<qint64>(0, static_cast<qint64>(positionUs / 1000) - _readyMs);
     }
@@ -225,6 +225,10 @@ GPSObservation GPSReceiverSession::observation(const GPSPositionReport& report, 
     auto observation = _base.position
         ? GPSObservation::fromSurveyedPosition(_base.position->first, _base.position->second, receivedAtUs, _base.geoidSeparationMeters)
         : GPSObservation::fromNavigation(report.navigation, positionUs);
+    if (observation.fixQuality == GPSFixQuality::Static && _connection.forwardsCorrections) {
+        // A base that supplies corrections is meant to hold its position, like one configured here.
+        observation.fixQuality = GPSFixQuality::Fix3D;
+    }
     observation.sessionId = _sessionId;
     return observation;
 }

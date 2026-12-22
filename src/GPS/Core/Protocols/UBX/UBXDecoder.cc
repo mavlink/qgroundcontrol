@@ -49,7 +49,7 @@ GPSPositionReport::FixType navigationFix(uint8_t wireFix, uint8_t flags)
         return Fix::NoFix;
     case 5:
         // Time only: a receiver in time mode, such as a base station, holds its surveyed or fixed position.
-        return Fix::Fix3D;
+        return Fix::Static;
     case 1:
         return Fix::Extrapolated;
     case 2:
