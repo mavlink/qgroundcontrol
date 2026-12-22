@@ -430,4 +430,4 @@ QJsonObject MissionItemTest::_createV3Json(bool allNaNs)
 
 #include "UnitTest.h"
 
-UT_REGISTER_TEST(MissionItemTest, TestLabel::Unit, TestLabel::MissionManager)
+UT_REGISTER_TEST(MissionItemTest)

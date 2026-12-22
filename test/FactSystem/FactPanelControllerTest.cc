@@ -8,7 +8,7 @@
 #include "QGCApplication.h"
 #include "Vehicle.h"
 
-UT_REGISTER_TEST(FactPanelControllerTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(FactPanelControllerTest)
 
 namespace {
 

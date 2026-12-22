@@ -7,6 +7,7 @@
 #include "MultiVehicleManager.h"
 #include "UnitTest.h"
 #include "UnitTestEntryPoint.h"
+#include "UnitTestLabels.h"
 #include "Vehicle.h"
 
 void TestBaseClassesTest::_testVehicleTestDerived()
@@ -78,14 +79,15 @@ void TestBaseClassesTest::_testTestFunctionNamesAndShards()
     const QStringList all = {
         QStringLiteral("_testVehicleTestDerived"),         QStringLiteral("_testOfflineMissionTestDerived"), QStringLiteral("_testCommsTestDerived"),
         QStringLiteral("_testTestFunctionNamesAndShards"), QStringLiteral("_testTestOutputFileName"),        QStringLiteral("_testLightweightSelection"),
+        QStringLiteral("_testLabelsMatchCTest"),
     };
     QCOMPARE(UnitTest::testFunctionNames(this), all);
 
     // Shards take every count-th function, so together they cover every function exactly once
-    QCOMPARE(UnitTest::testFunctionNames(this, TestShard{1, 3}), QStringList({all.at(0), all.at(3)}));
+    QCOMPARE(UnitTest::testFunctionNames(this, TestShard{1, 3}), QStringList({all.at(0), all.at(3), all.at(6)}));
     QCOMPARE(UnitTest::testFunctionNames(this, TestShard{2, 3}), QStringList({all.at(1), all.at(4)}));
     QCOMPARE(UnitTest::testFunctionNames(this, TestShard{3, 3}), QStringList({all.at(2), all.at(5)}));
-    QVERIFY(UnitTest::testFunctionNames(this, TestShard{7, 7}).isEmpty());
+    QVERIFY(UnitTest::testFunctionNames(this, TestShard{8, 8}).isEmpty());
 }
 
 void TestBaseClassesTest::_testTestOutputFileName()
@@ -114,4 +116,18 @@ void TestBaseClassesTest::_testLightweightSelection()
     QVERIFY(!QGCUnitTest::canRunLightweight(args));
 }
 
-UT_REGISTER_TEST(TestBaseClassesTest, TestLabel::Unit)
+void TestBaseClassesTest::_testLabelsMatchCTest()
+{
+    QCOMPARE(labels(), QStringList{QStringLiteral("Unit")});
+    QVERIFY(hasAnyLabel({QStringLiteral("Vehicle"), QStringLiteral("unit")}));
+    QVERIFY(!hasAnyLabel({QStringLiteral("Vehicle")}));
+
+    // CI runs what CTest knows. A suite that only UT_REGISTER_TEST knows would never run there.
+    const QStringList registered = UnitTest::registeredTests();
+    const QStringList standalone = UnitTest::standaloneTests();
+    for (const QString& name : registered) {
+        QVERIFY2(standalone.contains(name) || !QGCUnitTest::testLabels().value(name).isEmpty(), qPrintable(QStringLiteral("%1 has no add_qgc_test() with LABELS").arg(name)));
+    }
+}
+
+UT_REGISTER_TEST(TestBaseClassesTest)

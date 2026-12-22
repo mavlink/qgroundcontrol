@@ -384,4 +384,4 @@ void FactTest::_rawValueStringFullPrecisionDouble_test()
     QCOMPARE(fact.rawValueStringFullPrecision(), QStringLiteral("0"));
 }
 
-UT_REGISTER_TEST(FactTest, TestLabel::Unit)
+UT_REGISTER_TEST(FactTest)

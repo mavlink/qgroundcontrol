@@ -35,7 +35,7 @@
 #include "Vehicle.h"
 #include "VisualMissionItem.h"
 
-UT_REGISTER_TEST(PlanPanelUITest, TestLabel::Integration, TestLabel::MissionManager)
+UT_REGISTER_TEST(PlanPanelUITest)
 
 namespace {
 

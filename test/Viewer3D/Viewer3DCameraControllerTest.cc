@@ -502,4 +502,4 @@ void Viewer3DCameraControllerTest::_testGesturesWithoutViewportNoop()
     QCOMPARE(controller.distance(), 1000.0);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(Viewer3DCameraControllerTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(Viewer3DCameraControllerTest)

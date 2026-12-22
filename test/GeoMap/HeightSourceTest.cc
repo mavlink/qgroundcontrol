@@ -118,4 +118,4 @@ void HeightSourceTest::_debugRowMajorFromNorthWest()
     QCOMPARE(heights.first(), expected);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(HeightSourceTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(HeightSourceTest)

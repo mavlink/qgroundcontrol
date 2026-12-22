@@ -141,4 +141,4 @@ void GstHwFrameTexturesTest::_testHwFrameTexturesKeepSampleUntilDestroyed()
     QVERIFY2(sampleReleased, "Destroying the textures must release the frame's sample");
 }
 
-UT_REGISTER_TEST(GstHwFrameTexturesTest, TestLabel::Unit)
+UT_REGISTER_TEST(GstHwFrameTexturesTest)

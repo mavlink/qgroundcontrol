@@ -12,7 +12,7 @@
 #include "Vehicle.h"
 #include "VehicleComponent.h"
 
-UT_REGISTER_TEST(APMFreshFlashParamsTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(APMFreshFlashParamsTest)
 
 void APMFreshFlashParamsTest::_connectAPMMockLink(const QString& vehicleKey, MockConfiguration::Options options)
 {

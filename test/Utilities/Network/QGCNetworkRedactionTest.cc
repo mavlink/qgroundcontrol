@@ -72,4 +72,4 @@ void QGCNetworkRedactionTest::_testQUrlOverload()
     QCOMPARE(QGCNetworkHelper::redactedUrlForLogging(ipv6HostPortUrl), QStringLiteral("[2001:db8::1]:5600"));
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(QGCNetworkRedactionTest, TestLabel::Unit, TestLabel::Utilities)
+UT_REGISTER_TEST_LIGHTWEIGHT(QGCNetworkRedactionTest)

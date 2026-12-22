@@ -156,4 +156,4 @@ void VehicleMessageWaitStateTest::_testRequestThatCannotBeSentFails()
     QCOMPARE(encoderCallCount, 0);
 }
 
-UT_REGISTER_TEST(VehicleMessageWaitStateTest, TestLabel::Integration, TestLabel::Vehicle, TestLabel::Utilities)
+UT_REGISTER_TEST(VehicleMessageWaitStateTest)

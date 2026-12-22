@@ -19,7 +19,7 @@ constexpr const char* kFAAFieldObjectName = "settingsTextField_operatorIDFAA";
 
 }  // namespace
 
-UT_REGISTER_TEST(RemoteIDSettingsUITest, TestLabel::Integration)
+UT_REGISTER_TEST(RemoteIDSettingsUITest)
 
 void RemoteIDSettingsUITest::init()
 {

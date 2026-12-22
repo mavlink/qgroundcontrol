@@ -415,4 +415,4 @@ void FFmpegVideoReceiverStreamTest::_testOutputSetAgainWaitsForKeyframe()
     QVERIFY(stream.errorSpy.isEmpty());
 }
 
-UT_REGISTER_TEST(FFmpegVideoReceiverStreamTest, TestLabel::Integration)
+UT_REGISTER_TEST(FFmpegVideoReceiverStreamTest)

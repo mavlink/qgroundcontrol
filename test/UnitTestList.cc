@@ -15,6 +15,7 @@
 #include "QGCApplication.h"
 #include "QGCLoggingCategory.h"
 #include "QGCLoggingCategoryManager.h"
+#include "UnitTestLabels.h"
 #include "UnitTestTileGenerator.h"
 #include "qgc_version.h"
 
@@ -26,7 +27,7 @@ QGC_LOGGING_CATEGORY(UnitTestListLog, "Test.UnitTestList")
 
 namespace QGCUnitTest {
 
-int runTests(const QStringList& unitTests, int iterations, const QString& outputFile, TestLabels labelFilter, TestShard shard)
+int runTests(const QStringList& unitTests, int iterations, const QString& outputFile, const QStringList& labelFilter, TestShard shard)
 {
     // Serve synthetic tiles on tile cache misses so no test ever hits the network
     UnitTestTileGenerator::install();
@@ -142,12 +143,7 @@ int runLightweightTests(int& argc, char* argv[], const QGCCommandLineParser::Com
     return result;
 }
 
-QStringList registeredTestNames()
-{
-    return UnitTest::registeredTests();
-}
-
-QStringList registeredTestNames(TestLabels labelFilter)
+QStringList registeredTestNames(const QStringList& labelFilter)
 {
     return UnitTest::registeredTests(labelFilter);
 }
@@ -184,26 +180,18 @@ QStringList validateTestNames(const QStringList& testNames)
 int handleTestOptions(const QGCCommandLineParser::CommandLineParseResult& args)
 {
     // Parse label filter if provided
-    TestLabels labelFilter;
+    QStringList labelFilter;
     if (args.labelFilter.has_value() && !args.labelFilter->isEmpty()) {
-        const QStringList requestedLabels = args.labelFilter->split(',', Qt::SkipEmptyParts);
+        const QStringList available = availableLabels();
         QStringList invalidLabels;
-        invalidLabels.reserve(requestedLabels.size());
-        for (const QString& labelName : requestedLabels) {
-            if (labelFromString(labelName) == TestLabel::None) {
-                invalidLabels.append(labelName.trimmed());
-            }
+        const QStringList requestedLabels = args.labelFilter->split(',', Qt::SkipEmptyParts);
+        for (const QString& requested : requestedLabels) {
+            const QString label = requested.trimmed();
+            (available.contains(label, Qt::CaseInsensitive) ? labelFilter : invalidLabels).append(label);
         }
-        if (!invalidLabels.isEmpty()) {
-            qCWarning(UnitTestListLog) << "Invalid label(s):" << invalidLabels.join(", ");
-            qCWarning(UnitTestListLog) << "Available labels:" << availableLabelNames().join(", ");
-            return -1;
-        }
-
-        labelFilter = parseLabels(args.labelFilter.value());
-        if (labelFilter == TestLabels()) {
-            qCWarning(UnitTestListLog) << "Invalid label filter:" << args.labelFilter.value();
-            qCWarning(UnitTestListLog) << "Available labels:" << availableLabelNames().join(", ");
+        if (!invalidLabels.isEmpty() || labelFilter.isEmpty()) {
+            qCWarning(UnitTestListLog) << "Invalid label(s):" << (invalidLabels.isEmpty() ? *args.labelFilter : invalidLabels.join(", "));
+            qCWarning(UnitTestListLog) << "Available labels:" << available.join(", ");
             return -1;
         }
     }
@@ -211,7 +199,7 @@ int handleTestOptions(const QGCCommandLineParser::CommandLineParseResult& args)
     // Handle --list-tests
     if (args.listTests) {
         const QStringList tests = registeredTestNames(labelFilter);
-        const QString filterDesc = labelFilter != TestLabels() ? QString(" matching %1").arg(labelsToString(labelFilter)) : QString();
+        const QString filterDesc = !labelFilter.isEmpty() ? QString(" matching [%1]").arg(labelFilter.join(", ")) : QString();
 
         qCInfo(UnitTestListLog).noquote() << QString("Available unit tests%1: %2").arg(filterDesc).arg(tests.count());
 
@@ -219,7 +207,7 @@ int handleTestOptions(const QGCCommandLineParser::CommandLineParseResult& args)
             qInfo().noquote() << "  " << test;
         }
 
-        qCInfo(UnitTestListLog).noquote() << QString("\nAvailable labels: %1").arg(availableLabelNames().join(", "));
+        qCInfo(UnitTestListLog).noquote() << QString("\nAvailable labels: %1").arg(availableLabels().join(", "));
 
         return 0;
     }
@@ -230,7 +218,7 @@ int handleTestOptions(const QGCCommandLineParser::CommandLineParseResult& args)
         const QStringList testsToRun = args.unitTests.isEmpty() ? registeredTestNames(labelFilter) : args.unitTests;
         const int testCount = testsToRun.count();
 
-        const QString filterDesc = labelFilter != TestLabels() ? QString(" %1").arg(labelsToString(labelFilter)) : QString();
+        const QString filterDesc = !labelFilter.isEmpty() ? QString(" [%1]").arg(labelFilter.join(", ")) : QString();
 
         qCInfo(UnitTestListLog).noquote() << QString("Running %1 unit test(s)%2...").arg(testCount).arg(filterDesc);
 

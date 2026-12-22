@@ -970,4 +970,4 @@ void GPSReceiverSettingsBindingTest::_settingsBindingsCoverEveryFact()
     }
 }
 
-UT_REGISTER_TEST(GPSReceiverSettingsBindingTest, TestLabel::Unit)
+UT_REGISTER_TEST(GPSReceiverSettingsBindingTest)

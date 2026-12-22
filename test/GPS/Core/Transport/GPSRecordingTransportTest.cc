@@ -166,4 +166,4 @@ void GPSRecordingTransportTest::_filesStopAtSizeCap()
     QCOMPARE(readFile(files.sent).value_or(QByteArray()), (command + command).left(100));
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(GPSRecordingTransportTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(GPSRecordingTransportTest)

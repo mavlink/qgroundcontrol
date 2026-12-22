@@ -3,7 +3,6 @@
 #include <initializer_list>
 #include <memory>
 
-#include <QtCore/QFlags>
 #include <QtCore/QHash>
 #include <QtCore/QObject>
 #include <QtCore/QStringView>
@@ -18,47 +17,6 @@ class QRegularExpression;
 // Test Labels - Categories for filtering and organizing tests
 // ============================================================================
 
-/// Test category labels for filtering and organization
-enum class TestLabel
-{
-    None = 0,
-    Unit = 1 << 0,            ///< Fast, isolated unit tests
-    Integration = 1 << 1,     ///< Tests requiring multiple components
-    Vehicle = 1 << 2,         ///< Tests requiring MockLink vehicle
-    MissionManager = 1 << 3,  ///< Mission planning tests
-    Comms = 1 << 4,           ///< Communication/link tests
-    Utilities = 1 << 5,       ///< Utility class tests
-    Slow = 1 << 6,            ///< Tests that take >5 seconds
-    Network = 1 << 7,         ///< Tests requiring network access
-    Joystick = 1 << 8,        ///< Joystick/controller tests
-    AnalyzeView = 1 << 9,     ///< Log analysis and geo-tagging tests
-    Terrain = 1 << 10,        ///< Terrain query and tile tests
-};
-Q_DECLARE_FLAGS(TestLabels, TestLabel)
-Q_DECLARE_OPERATORS_FOR_FLAGS(TestLabels)
-
-// ============================================================================
-// Label Conversion Utilities
-// ============================================================================
-
-/// Converts a label name string to TestLabel enum
-/// @param name Label name (case-insensitive): "unit", "integration", "vehicle", etc.
-/// @return Matching TestLabel, or TestLabel::None if not recognized
-TestLabel labelFromString(const QString& name);
-
-/// Parses a comma-separated list of label names
-/// @param labelStr Comma-separated labels, e.g., "unit,missionmanager"
-/// @return Combined TestLabels flags
-TestLabels parseLabels(const QString& labelStr);
-
-/// Converts TestLabels flags to a formatted string
-/// @param labels The labels to format
-/// @return Comma-separated label names in brackets, e.g., "[unit, vehicle]"
-QString labelsToString(TestLabels labels);
-
-/// Returns a list of available label names for display
-QStringList availableLabelNames();
-
 /// Selects every count-th test function of a test class, starting at the 1-based index, so one
 /// class can be split across processes. A count of 0 selects all test functions.
 struct TestShard
@@ -71,18 +29,15 @@ struct TestShard
 // Test Registration Macros
 // ============================================================================
 
-/// Register a test class with labels
-/// Usage: UT_REGISTER_TEST(MyTest, TestLabel::Unit, TestLabel::MissionManager)
-#define UT_REGISTER_TEST(className, ...) static UnitTestWrapper<className> s_##className##_registration(#className, false, {__VA_ARGS__});
+/// Register a test class. Its labels are the ones add_qgc_test() gives it in CMake.
+#define UT_REGISTER_TEST(className) static UnitTestWrapper<className> s_##className##_registration(#className);
 
 /// Register a standalone test (only runs when explicitly requested)
-#define UT_REGISTER_TEST_STANDALONE(className, ...) static UnitTestWrapper<className> s_##className##_registration(#className, true, {__VA_ARGS__});
+#define UT_REGISTER_TEST_STANDALONE(className) static UnitTestWrapper<className> s_##className##_registration(#className, UnitTestKind::Standalone);
 
 /// Register a test that needs only QCoreApplication, without QML, vehicles or the settings toolbox.
 /// Explicitly named suites use that harness when all opt in, unless --onscreen is requested.
-/// Usage: UT_REGISTER_TEST_LIGHTWEIGHT(MyPureLogicTest, TestLabel::Unit, TestLabel::Utilities)
-#define UT_REGISTER_TEST_LIGHTWEIGHT(className, ...) \
-    static UnitTestWrapper<className> s_##className##_registration(UnitTestWrapper<className>::Lightweight, #className, false, {__VA_ARGS__});
+#define UT_REGISTER_TEST_LIGHTWEIGHT(className) static UnitTestWrapper<className> s_##className##_registration(#className, UnitTestKind::Lightweight);
 
 // ============================================================================
 // Test Assertion Macros
@@ -129,7 +84,7 @@ public:
     /// @param labelFilter If set, only run tests with matching labels
     /// @param shard If set, only run this shard of each test's functions
     /// @return Number of test failures (0 = all passed)
-    static int run(QStringView singleTest, const QString& outputFile = QString(), TestLabels labelFilter = TestLabels(), TestShard shard = {});
+    static int run(QStringView singleTest, const QString& outputFile = QString(), const QStringList& labelFilter = {}, TestShard shard = {});
 
     /// Returns the functions QTest would run for @a test, in declaration order, limited to @a shard when set
     static QStringList testFunctionNames(const QObject* test, TestShard shard = {});
@@ -141,17 +96,17 @@ public:
     /// Sets the output file for JUnit XML test results
     static void setOutputFile(const QString& outputFile);
 
-    /// Returns list of all registered test names
-    static QStringList registeredTests();
-
-    /// Returns list of registered test names matching label filter
-    static QStringList registeredTests(TestLabels labelFilter);
+    /// Returns the names of the registered tests, limited to those with any of the labels when there are some
+    static QStringList registeredTests(const QStringList& labelFilter = {});
 
     /// Returns total number of registered tests
     static int testCount();
 
     /// Registered lightweight tests, optionally filtered by label.
-    static QStringList registeredLightweightTests(TestLabels labelFilter = TestLabels());
+    static QStringList registeredLightweightTests(const QStringList& labelFilter = {});
+
+    /// Registered tests that only run when named
+    static QStringList standaloneTests();
 
     /// True if @a testName was registered as lightweight.
     static bool isLightweightTest(QStringView testName);
@@ -181,11 +136,11 @@ public:
 
     void setLightweight(bool lightweight) { _lightweight = lightweight; }
 
-    TestLabels labels() const { return _labels; }
+    /// Labels from CMake; empty for a suite that CTest does not run
+    QStringList labels() const;
 
-    void setLabels(TestLabels labels) { _labels = labels; }
-
-    bool hasAnyLabel(TestLabels labels) const { return (_labels & labels) != TestLabels(); }
+    /// True if this test has any of the labels, whose case doesn't matter
+    bool hasAnyLabel(const QStringList& labels) const;
 
     /// Adds a unit test to the list. Should only be called by UnitTestWrapper.
     static void _addTest(UnitTest* test);
@@ -250,7 +205,6 @@ private:
     static QString& _outputFile();
 
     QHash<const Fact*, QVariant> _settingsBeforeTest;
-    TestLabels _labels;
     bool _unitTestRun = false;
     bool _initCalled = false;
     bool _cleanupCalled = false;
@@ -262,6 +216,13 @@ private:
 // UnitTestWrapper - Handles static registration
 // ============================================================================
 
+enum class UnitTestKind
+{
+    Regular,
+    Standalone,   ///< See UT_REGISTER_TEST_STANDALONE
+    Lightweight,  ///< See UT_REGISTER_TEST_LIGHTWEIGHT
+};
+
 /// Template class for automatic test registration at static initialization time.
 /// Test instances are owned by the wrapper via unique_ptr and destroyed at static
 /// destruction time, avoiding leak-sanitizer reports.
@@ -269,36 +230,15 @@ template <class T>
 class UnitTestWrapper
 {
 public:
-    /// Tag type selecting the lightweight (bare QCoreApplication) registration overload.
-    struct LightweightTag
+    explicit UnitTestWrapper(const QString& name, UnitTestKind kind = UnitTestKind::Regular)
+        : _unitTest(std::make_unique<T>())
     {
-    };
-    static constexpr LightweightTag Lightweight{};
-
-    UnitTestWrapper(const QString& name, bool standalone, std::initializer_list<TestLabel> labels = {})
-        : UnitTestWrapper(name, standalone, /*lightweight=*/false, labels)
-    {}
-
-    UnitTestWrapper(LightweightTag, const QString& name, bool standalone, std::initializer_list<TestLabel> labels = {})
-        : UnitTestWrapper(name, standalone, /*lightweight=*/true, labels)
-    {}
-
-private:
-    UnitTestWrapper(const QString& name, bool standalone, bool lightweight, std::initializer_list<TestLabel> labels)
-    {
-        _unitTest = std::make_unique<T>();
         _unitTest->setObjectName(name);
-        _unitTest->setStandalone(standalone);
-        _unitTest->setLightweight(lightweight);
-
-        TestLabels combinedLabels;
-        for (TestLabel label : labels) {
-            combinedLabels |= label;
-        }
-        _unitTest->setLabels(combinedLabels);
-
+        _unitTest->setStandalone(kind == UnitTestKind::Standalone);
+        _unitTest->setLightweight(kind == UnitTestKind::Lightweight);
         UnitTest::_addTest(_unitTest.get());
     }
 
+private:
     std::unique_ptr<T> _unitTest;
 };

@@ -9,7 +9,7 @@
 #include "MultiVehicleManager.h"
 #include "Vehicle.h"
 
-UT_REGISTER_TEST(PX4AirframeSetupUITest, TestLabel::Integration)
+UT_REGISTER_TEST(PX4AirframeSetupUITest)
 
 void PX4AirframeSetupUITest::_navigateToAirframePanel()
 {

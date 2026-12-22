@@ -11,7 +11,7 @@
 #include "QGCApplication.h"
 #include "Vehicle.h"
 
-UT_REGISTER_TEST(PX4FailsafesUITest, TestLabel::Integration)
+UT_REGISTER_TEST(PX4FailsafesUITest)
 
 void PX4FailsafesUITest::_navigateToFailsafes()
 {

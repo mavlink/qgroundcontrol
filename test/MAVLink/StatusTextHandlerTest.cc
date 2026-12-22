@@ -427,4 +427,4 @@ void StatusTextHandlerTest::_testMavlinkMessageReceivedIgnoresNonStatusText()
     QVERIFY(statusTextHandler.messages().isEmpty());
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(StatusTextHandlerTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(StatusTextHandlerTest)

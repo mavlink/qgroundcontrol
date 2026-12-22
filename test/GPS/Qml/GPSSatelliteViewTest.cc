@@ -316,4 +316,4 @@ void GPSSatelliteViewTest::_dualReceivers()
     QCOMPARE(remaining.harness.receiver.facts()->satellites().size(), 6);
 }
 
-UT_REGISTER_TEST(GPSSatelliteViewTest, TestLabel::Unit)
+UT_REGISTER_TEST(GPSSatelliteViewTest)

@@ -775,4 +775,4 @@ void NTRIPSourceTableControllerTest::_mountpointFilterNarrowsTheModel()
     QCOMPARE(model->rowCount(), 2);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(NTRIPSourceTableControllerTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(NTRIPSourceTableControllerTest)

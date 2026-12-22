@@ -398,4 +398,4 @@ void JoystickManagerTest::_linkedGroupMembersTest()
     QCOMPARE(groupMembers.size(), 2);
 }
 
-UT_REGISTER_TEST(JoystickManagerTest, TestLabel::Unit, TestLabel::Joystick)
+UT_REGISTER_TEST(JoystickManagerTest)

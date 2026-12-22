@@ -72,4 +72,4 @@ void TerrainProtocolHandlerTest::_testTerrainDataForARequestedBlock()
     }
 }
 
-UT_REGISTER_TEST(TerrainProtocolHandlerTest, TestLabel::Integration, TestLabel::Vehicle, TestLabel::Terrain)
+UT_REGISTER_TEST(TerrainProtocolHandlerTest)

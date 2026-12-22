@@ -17,7 +17,7 @@
 #include "Vehicle.h"
 #include "VideoSettings.h"
 
-UT_REGISTER_TEST(FlyViewCameraZoomUITest, TestLabel::Integration)
+UT_REGISTER_TEST(FlyViewCameraZoomUITest)
 
 namespace {
 

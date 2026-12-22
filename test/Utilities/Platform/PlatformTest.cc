@@ -130,4 +130,4 @@ void PlatformTest::_testGraphicsSetupConfiguresFirstWindowOnCreation()
     QVERIFY(second.graphicsConfiguration().pipelineCacheSaveFile().isEmpty());
 }
 
-UT_REGISTER_TEST(PlatformTest, TestLabel::Unit, TestLabel::Utilities)
+UT_REGISTER_TEST(PlatformTest)

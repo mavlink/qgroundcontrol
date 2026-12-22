@@ -51,4 +51,4 @@ void MultiVehicleManagerTest::_testDuplicateAllLinksRemoved()
     settleEventLoopForCleanup();
 }
 
-UT_REGISTER_TEST(MultiVehicleManagerTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(MultiVehicleManagerTest)

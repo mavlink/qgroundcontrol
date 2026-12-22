@@ -81,4 +81,4 @@ void CityMapGeometryTest::_testUpdateViewerWithoutParser()
     QVERIFY(geo._vertexData.isEmpty());
 }
 
-UT_REGISTER_TEST(CityMapGeometryTest, TestLabel::Unit)
+UT_REGISTER_TEST(CityMapGeometryTest)

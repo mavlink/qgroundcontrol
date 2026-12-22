@@ -67,4 +67,4 @@ void VideoStreamUriTest::_testFFmpegSourceRefusesUnplayableUri()
     QVERIFY(!VideoStreamUri::ffmpegSource(uri));
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(VideoStreamUriTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(VideoStreamUriTest)

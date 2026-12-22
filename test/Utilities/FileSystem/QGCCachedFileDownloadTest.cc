@@ -393,4 +393,4 @@ void QGCCachedFileDownloadTest::_testCachedFileDownloadSignals()
     QVERIFY(!downloader.isRunning());
 }
 
-UT_REGISTER_TEST(QGCCachedFileDownloadTest, TestLabel::Integration, TestLabel::Network, TestLabel::Utilities)
+UT_REGISTER_TEST(QGCCachedFileDownloadTest)

@@ -10,7 +10,7 @@
 #include "MultiVehicleManager.h"
 #include "Vehicle.h"
 
-UT_REGISTER_TEST(RebootToRomBootloaderUITest, TestLabel::Integration)
+UT_REGISTER_TEST(RebootToRomBootloaderUITest)
 
 namespace {
 

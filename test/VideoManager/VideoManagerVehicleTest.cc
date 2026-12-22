@@ -541,4 +541,4 @@ void VideoManagerVehicleTest::_testThermalCameraIsMainPictureWhileCurrent()
     QCOMPARE(videoManager._sources.size(), 3);
 }
 
-UT_REGISTER_TEST(VideoManagerVehicleTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(VideoManagerVehicleTest)

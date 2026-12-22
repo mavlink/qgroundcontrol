@@ -17,7 +17,7 @@
 #include "VideoStreamController.h"
 #include "VideoTestHelpers.h"
 
-UT_REGISTER_TEST(TopLevelViewsTest, TestLabel::Integration)
+UT_REGISTER_TEST(TopLevelViewsTest)
 
 // This test assumes Advanced UI mode is enabled (the default). All views including
 // Analyze are expected to be visible.

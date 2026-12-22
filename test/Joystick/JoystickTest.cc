@@ -892,4 +892,4 @@ void JoystickTest::_rawJoystickStoredStateKeepsGamepadModeTest()
     QVERIFY(!settings.value(JoystickSettings::rawJoystickName).toBool());
 }
 
-UT_REGISTER_TEST(JoystickTest, TestLabel::Unit, TestLabel::Joystick)
+UT_REGISTER_TEST(JoystickTest)

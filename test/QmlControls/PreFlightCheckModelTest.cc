@@ -62,4 +62,4 @@ void PreFlightCheckModelTest::_groupLocks()
     QCOMPARE(second->property("enabled").toBool(), secondEnabled);
 }
 
-UT_REGISTER_TEST(PreFlightCheckModelTest, TestLabel::Unit)
+UT_REGISTER_TEST(PreFlightCheckModelTest)

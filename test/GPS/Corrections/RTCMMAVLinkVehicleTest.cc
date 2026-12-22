@@ -373,4 +373,4 @@ void RTCMMAVLinkVehicleTest::_settingSelectsVehicles()
     QVERIFY(!shared->isVisible());
 }
 
-UT_REGISTER_TEST(RTCMMAVLinkVehicleTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(RTCMMAVLinkVehicleTest)

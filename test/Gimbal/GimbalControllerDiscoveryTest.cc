@@ -270,4 +270,4 @@ void GimbalControllerDiscoveryTest::_testStatusIntervalRetryFallback()
     QCOMPARE(requests[kIgnoredRequests], kStatusIntervalFallbackUs);
 }
 
-UT_REGISTER_TEST(GimbalControllerDiscoveryTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(GimbalControllerDiscoveryTest)

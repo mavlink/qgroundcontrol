@@ -214,4 +214,4 @@ void JoystickConfigControllerTest::_nonCenteredThrottleMidpointCenterTest()
     QCOMPARE(throttleCalibration.center, -32768 + ((throttleMax - -32768) / 2));
 }
 
-UT_REGISTER_TEST(JoystickConfigControllerTest, TestLabel::Integration, TestLabel::Joystick)
+UT_REGISTER_TEST(JoystickConfigControllerTest)

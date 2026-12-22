@@ -198,4 +198,4 @@ void GimbalControllerDeltaYawTest::_testOnScreenControlYawLockUsesAbsoluteYaw()
     QVERIFY(cmd.flags & GIMBAL_MANAGER_FLAGS_YAW_LOCK);
 }
 
-UT_REGISTER_TEST(GimbalControllerDeltaYawTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(GimbalControllerDeltaYawTest)

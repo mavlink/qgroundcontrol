@@ -1924,4 +1924,4 @@ void GPSReceiverSettingsTest::_horizontalAccuracyLabel()
     QVERIFY(!accuracy->property("visible").toBool());
 }
 
-UT_REGISTER_TEST(GPSReceiverSettingsTest, TestLabel::Unit)
+UT_REGISTER_TEST(GPSReceiverSettingsTest)

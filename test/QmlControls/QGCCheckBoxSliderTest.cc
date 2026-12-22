@@ -133,4 +133,4 @@ void QGCCheckBoxSliderTest::_defaultTextColorFollowsEnabledPalette_test()
     QTRY_COMPARE(label->property("color").value<QColor>(), disabledPalette.textPrimary());
 }
 
-UT_REGISTER_TEST(QGCCheckBoxSliderTest, TestLabel::Unit)
+UT_REGISTER_TEST(QGCCheckBoxSliderTest)

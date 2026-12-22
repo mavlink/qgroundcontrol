@@ -145,4 +145,4 @@ void QmlObjectListModelTest::_swapObjectListDirtyItemMarksListDirty()
     QCOMPARE(model.dirty(), true);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(QmlObjectListModelTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(QmlObjectListModelTest)

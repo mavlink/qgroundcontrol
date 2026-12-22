@@ -39,11 +39,11 @@ void MockJoystickTest::_virtualInputsTest()
         QVERIFY(mock->pressButton(button));
         QVERIFY(mock->releaseButton(button));
     }
-    for (const auto direction : {Joystick::HatUp, Joystick::HatRight, Joystick::HatDown, Joystick::HatLeft, Joystick::HatRightUp, Joystick::HatRightDown,
-                                 Joystick::HatLeftUp, Joystick::HatLeftDown, Joystick::HatCentered}) {
+    for (const auto direction : {Joystick::HatUp, Joystick::HatRight, Joystick::HatDown, Joystick::HatLeft, Joystick::HatRightUp, Joystick::HatRightDown, Joystick::HatLeftUp,
+                                 Joystick::HatLeftDown, Joystick::HatCentered}) {
         QVERIFY(mock->setHat(0, direction));
         QVERIFY(mock->setHat(1, direction));
     }
 }
 
-UT_REGISTER_TEST(MockJoystickTest, TestLabel::Unit, TestLabel::Joystick)
+UT_REGISTER_TEST(MockJoystickTest)

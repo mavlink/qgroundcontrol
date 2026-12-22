@@ -119,7 +119,7 @@ void GPSReceiverTest::_logsFixTransitionsWithoutCoordinates()
     }
 }
 
-UT_REGISTER_TEST(GPSReceiverTest, TestLabel::Unit)
+UT_REGISTER_TEST(GPSReceiverTest)
 
 void GPSReceiverTest::_outputOverflowWarning_data()
 {

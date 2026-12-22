@@ -886,5 +886,5 @@ void OnboardLogFtpDownloadTest::_ftpCancelEraseSelectedTest()
     QVERIFY(!controller->_getDownloadingLogs());
 }
 
-UT_REGISTER_TEST(OnboardLogDownloadTest, TestLabel::Integration, TestLabel::AnalyzeView, TestLabel::Vehicle)
-UT_REGISTER_TEST(OnboardLogFtpDownloadTest, TestLabel::Integration, TestLabel::AnalyzeView, TestLabel::Vehicle)
+UT_REGISTER_TEST(OnboardLogDownloadTest)
+UT_REGISTER_TEST(OnboardLogFtpDownloadTest)

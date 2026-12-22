@@ -212,4 +212,4 @@ void GPSStreamTransportTest::_sharedWriterEvidence()
     QCOMPARE(transport.retirements, retirements);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(GPSStreamTransportTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(GPSStreamTransportTest)

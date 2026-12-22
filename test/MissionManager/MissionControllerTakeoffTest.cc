@@ -263,4 +263,4 @@ void MissionControllerTakeoffTest::_testTakeoffClimbOutDistanceFollowsItsHeightA
     QCOMPARE_GT(qCos(qDegreesToRadians(home.azimuthTo(takeoffItem->coordinate()))), 0.99);
 }
 
-UT_REGISTER_TEST(MissionControllerTakeoffTest, TestLabel::Integration, TestLabel::MissionManager)
+UT_REGISTER_TEST(MissionControllerTakeoffTest)

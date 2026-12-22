@@ -112,4 +112,4 @@ void SendMavCommandWithSignallingTest::_duplicateCommand()
     QVERIFY(vehicle->_findMavCommandListEntryIndex(MAV_COMP_ID_AUTOPILOT1, MockLink::MAV_CMD_MOCKLINK_NO_RESPONSE) != -1);
 }
 
-UT_REGISTER_TEST(SendMavCommandWithSignallingTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(SendMavCommandWithSignallingTest)

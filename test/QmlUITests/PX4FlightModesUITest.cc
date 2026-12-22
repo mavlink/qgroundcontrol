@@ -10,7 +10,7 @@
 #include "ParameterManager.h"
 #include "Vehicle.h"
 
-UT_REGISTER_TEST(PX4FlightModesUITest, TestLabel::Integration)
+UT_REGISTER_TEST(PX4FlightModesUITest)
 
 void PX4FlightModesUITest::_navigateToFlightModes()
 {

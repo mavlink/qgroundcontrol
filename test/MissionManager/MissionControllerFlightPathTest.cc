@@ -475,4 +475,4 @@ void MissionControllerFlightPathTest::_testSplitSegmentNotOnLegFromHome()
     QCOMPARE(quintptr(_missionController->property("splitSegment").value<FlightPathSegment*>()), quintptr(0));
 }
 
-UT_REGISTER_TEST(MissionControllerFlightPathTest, TestLabel::Integration, TestLabel::MissionManager)
+UT_REGISTER_TEST(MissionControllerFlightPathTest)

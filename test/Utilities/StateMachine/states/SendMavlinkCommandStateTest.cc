@@ -169,4 +169,4 @@ void SendMavlinkCommandStateTest::_testUnconfiguredStateFails()
     QCOMPARE(errorSpy.count(), 1);
 }
 
-UT_REGISTER_TEST(SendMavlinkCommandStateTest, TestLabel::Integration, TestLabel::Vehicle, TestLabel::Utilities)
+UT_REGISTER_TEST(SendMavlinkCommandStateTest)

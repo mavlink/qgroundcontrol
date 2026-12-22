@@ -825,4 +825,4 @@ void GPSIndicatorTest::_receiverAntennaWarning()
     QCOMPARE(colorOf(label), palette.textPrimary());
 }
 
-UT_REGISTER_TEST(GPSIndicatorTest, TestLabel::Unit)
+UT_REGISTER_TEST(GPSIndicatorTest)

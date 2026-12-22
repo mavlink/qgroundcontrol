@@ -10,7 +10,7 @@
 #include "Vehicle.h"
 #include "VehicleComponent.h"
 
-UT_REGISTER_TEST(PX4SummaryItemsTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(PX4SummaryItemsTest)
 
 /// Expected "caption=value:state" items keyed by component name. Named so QFETCH can take it.
 using PX4SummaryItemsByComponent = QMap<QString, QStringList>;

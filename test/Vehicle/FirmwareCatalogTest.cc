@@ -371,4 +371,4 @@ void FirmwareCatalogTest::_arduPilotNotesFailure()
     QVERIFY(catalog._arduPilotNotes.isEmpty());
 }
 
-UT_REGISTER_TEST(FirmwareCatalogTest, TestLabel::Unit, TestLabel::Vehicle)
+UT_REGISTER_TEST(FirmwareCatalogTest)

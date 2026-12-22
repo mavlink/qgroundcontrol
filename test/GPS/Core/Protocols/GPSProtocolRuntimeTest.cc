@@ -252,4 +252,4 @@ void GPSProtocolRuntimeTest::_steadyStateDecodeDoesNotAllocate()
     QCOMPARE(positions, beforeNested + 2);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(GPSProtocolRuntimeTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(GPSProtocolRuntimeTest)

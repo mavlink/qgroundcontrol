@@ -123,4 +123,4 @@ void EventHandlerTest::_testSetMetadataDeliversQueuedEvents()
     QCOMPARE(handler.getModeGroup(10), 0);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(EventHandlerTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(EventHandlerTest)

@@ -282,4 +282,4 @@ void PX4ULogUtilityTest::_testIterateMessagesFatalError()
     QCOMPARE(callCount, 0);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(PX4ULogUtilityTest, TestLabel::Unit, TestLabel::Utilities)
+UT_REGISTER_TEST_LIGHTWEIGHT(PX4ULogUtilityTest)

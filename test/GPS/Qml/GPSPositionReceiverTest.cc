@@ -318,4 +318,4 @@ void GPSPositionReceiverTest::_dropDownShowsStatusWhileInUse()
     QVERIFY2(bottom <= gcsPosition->y(), qPrintable(QStringLiteral("%1 > %2").arg(bottom).arg(gcsPosition->y())));
 }
 
-UT_REGISTER_TEST(GPSPositionReceiverTest, TestLabel::Unit)
+UT_REGISTER_TEST(GPSPositionReceiverTest)

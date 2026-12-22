@@ -497,4 +497,4 @@ void QGCFileDownloadTest::_testDownloadDecompressAndParse()
     QFile::remove(resultLocalFile);
 }
 
-UT_REGISTER_TEST(QGCFileDownloadTest, TestLabel::Integration, TestLabel::Utilities)
+UT_REGISTER_TEST(QGCFileDownloadTest)

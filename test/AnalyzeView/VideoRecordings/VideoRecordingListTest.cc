@@ -96,4 +96,4 @@ void VideoRecordingListTest::_testRemove()
     verifyExpectedLogMessage();
 }
 
-UT_REGISTER_TEST(VideoRecordingListTest, TestLabel::Unit, TestLabel::AnalyzeView)
+UT_REGISTER_TEST(VideoRecordingListTest)

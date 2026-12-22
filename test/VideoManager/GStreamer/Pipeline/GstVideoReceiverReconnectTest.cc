@@ -312,4 +312,4 @@ void GstVideoReceiverReconnectTest::_testBusyWorkerIsNotReported()
     QCOMPARE(stream.receiver->state(), State::Streaming);
 }
 
-UT_REGISTER_TEST(GstVideoReceiverReconnectTest, TestLabel::Integration)
+UT_REGISTER_TEST(GstVideoReceiverReconnectTest)

@@ -977,4 +977,4 @@ void GPSCorrectionManagerTest::_describesWhatTheStreamCarries()
     QCOMPARE(corrections.streamWarning(), QString());
 }
 
-UT_REGISTER_TEST(GPSCorrectionManagerTest, TestLabel::Unit)
+UT_REGISTER_TEST(GPSCorrectionManagerTest)

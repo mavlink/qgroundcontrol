@@ -5,7 +5,7 @@
 #include "AirframeComponentAirframes.h"
 #include "PX4AirframeLoader.h"
 
-UT_REGISTER_TEST_LIGHTWEIGHT(AirframeComponentAirframesTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(AirframeComponentAirframesTest)
 
 void AirframeComponentAirframesTest::_sortedTypesStandardFramesFirst()
 {

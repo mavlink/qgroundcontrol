@@ -579,4 +579,4 @@ void GstHwBuffersTest::_testHwBufferFactoryDispatchSystemMemory()
 }
 #endif
 
-UT_REGISTER_TEST(GstHwBuffersTest, TestLabel::Unit)
+UT_REGISTER_TEST(GstHwBuffersTest)

@@ -201,4 +201,4 @@ void QtMultimediaVideoReceiverStreamTest::_testRecordsStream()
     QVERIFY(stream.errorSpy.isEmpty());
 }
 
-UT_REGISTER_TEST(QtMultimediaVideoReceiverStreamTest, TestLabel::Integration)
+UT_REGISTER_TEST(QtMultimediaVideoReceiverStreamTest)

@@ -146,4 +146,4 @@ void RtpPacketCounterTest::_testRtpPacketCounterJitter()
     QCOMPARE(counter.jitterNs().value_or(-1), jitterNs);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(RtpPacketCounterTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(RtpPacketCounterTest)

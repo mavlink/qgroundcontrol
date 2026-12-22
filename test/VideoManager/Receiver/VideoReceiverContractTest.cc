@@ -476,4 +476,4 @@ void VideoReceiverContractTest::_testRecordingBeforeFirstFrame()
     QVERIFY(stream.errorSpy.isEmpty());
 }
 
-UT_REGISTER_TEST(VideoReceiverContractTest, TestLabel::Integration)
+UT_REGISTER_TEST(VideoReceiverContractTest)

@@ -172,4 +172,4 @@ void QtMultimediaVideoReceiverTest::_testRecordingTimes()
     QCOMPARE(QtMultimediaVideoReceiver::recordingTimeUs(lastRecordedUs, lastStreamUs, streamUs, arrivalUs), expectedUs);
 }
 
-UT_REGISTER_TEST(QtMultimediaVideoReceiverTest, TestLabel::Integration)
+UT_REGISTER_TEST(QtMultimediaVideoReceiverTest)

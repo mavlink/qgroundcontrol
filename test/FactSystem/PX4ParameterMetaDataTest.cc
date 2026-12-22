@@ -586,4 +586,4 @@ void PX4ParameterMetaDataTest::_versionFromJsonDataNoVersion()
     QVERIFY(ParameterMetaData::versionFromJsonData("not json{{{").isNull());
 }
 
-UT_REGISTER_TEST(PX4ParameterMetaDataTest, TestLabel::Unit)
+UT_REGISTER_TEST(PX4ParameterMetaDataTest)

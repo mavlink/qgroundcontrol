@@ -17,7 +17,7 @@
 #include "QGroundControlQmlGlobal.h"
 #include "SurfacePatchModel.h"
 
-UT_REGISTER_TEST(LogViewerMapUITest, TestLabel::Integration)
+UT_REGISTER_TEST(LogViewerMapUITest)
 
 // A climb to the north-east, far from any default map position
 const QList<QGeoCoordinate> LogViewerMapUITest::_logPath = {

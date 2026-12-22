@@ -157,4 +157,4 @@ void LogEntryTest::_columnHeaderData()
     QCOMPARE(LogEntry::columnHeaderData(LogEntry::SourceColumn).toString(), QStringLiteral("Source"));
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(LogEntryTest, TestLabel::Unit, TestLabel::Utilities)
+UT_REGISTER_TEST_LIGHTWEIGHT(LogEntryTest)

@@ -89,7 +89,7 @@ private slots:
     void _myBehavior();  // init()/cleanup()/initTestCase()/cleanupTestCase() are optional
 };
 
-UT_REGISTER_TEST(MyTest, TestLabel::Unit)
+UT_REGISTER_TEST(MyTest)
 ```
 
 Use `UT_REGISTER_TEST_LIGHTWEIGHT` for suites that need only `QCoreApplication` (no QML, vehicles, `SettingsManager`
@@ -129,9 +129,7 @@ add_qgc_test_suites(MyUITest LABELS Integration Vehicle SHARDS 3)
 
 ### Labels and timeouts
 
-Give a suite the same labels in `UT_REGISTER_TEST` and CMake wherever the `TestLabel` enum
-([UnitTest.h](UnitTestFramework/UnitTest.h)) has them; CTest also has area names the enum lacks (`MAVLink`, `Camera`,
-`GPS`, ...).
+A suite's labels are the `LABELS` it has in CMake: its kind (`Unit` or `Integration`), its area and any label below.
 
 The CTest timeout is 180s for `Slow`, else 120s for `Integration`, else 60s for `Unit`, else 90s. Sanitizer and coverage
 builds raise these to 540, 360, 180 and 270s.

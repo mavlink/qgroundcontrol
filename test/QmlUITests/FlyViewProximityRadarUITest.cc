@@ -6,7 +6,7 @@
 #include "MockLink.h"
 #include "Vehicle.h"
 
-UT_REGISTER_TEST(FlyViewProximityRadarUITest, TestLabel::Integration)
+UT_REGISTER_TEST(FlyViewProximityRadarUITest)
 
 void FlyViewProximityRadarUITest::_testRadarVisibleWithProximity()
 {

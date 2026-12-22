@@ -11,7 +11,7 @@
 #include "UnitsSettings.h"
 #include "Vehicle.h"
 
-UT_REGISTER_TEST(FlyViewGuidedUnitsUITest, TestLabel::Integration)
+UT_REGISTER_TEST(FlyViewGuidedUnitsUITest)
 
 namespace {
 

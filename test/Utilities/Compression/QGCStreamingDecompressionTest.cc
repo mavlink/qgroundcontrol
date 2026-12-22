@@ -294,4 +294,4 @@ void QGCStreamingDecompressionTest::_testMultipleOpens()
     QCOMPARE(data1, data2);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(QGCStreamingDecompressionTest, TestLabel::Unit, TestLabel::Utilities)
+UT_REGISTER_TEST_LIGHTWEIGHT(QGCStreamingDecompressionTest)

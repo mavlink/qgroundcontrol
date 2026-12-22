@@ -440,4 +440,4 @@ void RTCMConformanceTest::_msmHeader()
     QCOMPARE(header->satelliteCount(), std::popcount(satelliteMask));
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(RTCMConformanceTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(RTCMConformanceTest)

@@ -514,4 +514,4 @@ void FirmwareUpgradeControllerTest::_bootloaderIsReleased()
     QVERIFY(!threadWorker);
 }
 
-UT_REGISTER_TEST(FirmwareUpgradeControllerTest, TestLabel::Unit, TestLabel::Vehicle)
+UT_REGISTER_TEST(FirmwareUpgradeControllerTest)

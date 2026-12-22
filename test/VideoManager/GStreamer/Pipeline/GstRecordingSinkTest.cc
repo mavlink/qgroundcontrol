@@ -357,4 +357,4 @@ void GstRecordingSinkTest::_testRecordingIsSyncedAtItsEnd()
     QVERIFY2(ending.written == finished, "The file changed after its last sync");
 }
 
-UT_REGISTER_TEST(GstRecordingSinkTest, TestLabel::Integration)
+UT_REGISTER_TEST(GstRecordingSinkTest)

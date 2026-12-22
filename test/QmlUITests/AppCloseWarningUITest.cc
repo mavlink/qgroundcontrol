@@ -15,7 +15,7 @@
 #include "PlanMasterController.h"
 #include "Vehicle.h"
 
-UT_REGISTER_TEST(AppCloseWarningUITest, TestLabel::Integration, TestLabel::MissionManager)
+UT_REGISTER_TEST(AppCloseWarningUITest)
 
 PlanMasterController* AppCloseWarningUITest::_planViewMasterController()
 {

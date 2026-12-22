@@ -15,7 +15,7 @@
 #include "Vehicle.h"
 #include "VehicleComponent.h"
 
-UT_REGISTER_TEST(APMFreshFlashUITest, TestLabel::Integration)
+UT_REGISTER_TEST(APMFreshFlashUITest)
 
 void APMFreshFlashUITest::init()
 {

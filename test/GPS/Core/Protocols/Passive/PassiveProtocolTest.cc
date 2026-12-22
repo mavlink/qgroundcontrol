@@ -601,4 +601,4 @@ void PassiveProtocolTest::_scenario()
     runScenario(SCENARIOS);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(PassiveProtocolTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(PassiveProtocolTest)

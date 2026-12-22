@@ -201,4 +201,4 @@ void VideoSettingsTest::_overriddenVideoSourcesAreKept()
     QCOMPARE(videoSource->enumValues(), sources);
 }
 
-UT_REGISTER_TEST(VideoSettingsTest, TestLabel::Unit)
+UT_REGISTER_TEST(VideoSettingsTest)

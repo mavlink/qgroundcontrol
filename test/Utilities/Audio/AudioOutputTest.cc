@@ -60,4 +60,4 @@ void AudioOutputTest::_abbreviationsReplacedAtTokenBoundaries()
 
 #include "UnitTest.h"
 
-UT_REGISTER_TEST(AudioOutputTest, TestLabel::Unit, TestLabel::Utilities)
+UT_REGISTER_TEST(AudioOutputTest)

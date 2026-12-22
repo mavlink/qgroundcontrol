@@ -299,4 +299,4 @@ void NTRIPMountpointBrowserTest::_filterNarrowsTheList()
     QCOMPARE(list->property("count").toInt(), 3);
 }
 
-UT_REGISTER_TEST(NTRIPMountpointBrowserTest, TestLabel::Unit)
+UT_REGISTER_TEST(NTRIPMountpointBrowserTest)

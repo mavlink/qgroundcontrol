@@ -1085,7 +1085,7 @@ void ParameterManagerTest::_apmResetToDefaultsRestoresFirmwareDefaults()
     QCOMPARE(_mockLink->paramValue(MAV_COMP_ID_AUTOPILOT1, QStringLiteral("COMPASS_DEV_ID")).toInt(), compassDevId);
 }
 
-UT_REGISTER_TEST(ParameterManagerTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(ParameterManagerTest)
 
 // ---------------------------------------------------------------------------
 // bulkRefresh tests

@@ -60,7 +60,7 @@ void SerialWorkerTest::_occupiedPort()
     }
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(SerialWorkerTest, TestLabel::Unit, TestLabel::Comms)
+UT_REGISTER_TEST_LIGHTWEIGHT(SerialWorkerTest)
 
 void SerialWorkerTest::_settingsSnapshotAndAvailability()
 {

@@ -61,4 +61,4 @@ void Viewer3DManagerTest::_testSetDisplayModeNoop()
     QCOMPARE(mgr.displayMode(), Viewer3DManager::Map);
 }
 
-UT_REGISTER_TEST(Viewer3DManagerTest, TestLabel::Unit)
+UT_REGISTER_TEST(Viewer3DManagerTest)

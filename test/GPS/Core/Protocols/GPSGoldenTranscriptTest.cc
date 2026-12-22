@@ -367,4 +367,4 @@ void GPSGoldenTranscriptTest::_inventory()
     QVERIFY2(failure.isEmpty(), qPrintable(failure));
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(GPSGoldenTranscriptTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(GPSGoldenTranscriptTest)

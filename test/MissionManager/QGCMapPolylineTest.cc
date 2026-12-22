@@ -217,4 +217,4 @@ void QGCMapPolylineTest::_testOffset()
     QVERIFY(std::abs(std::remainder(start.azimuthTo(rightOffset.first()) - 180.0, 360.0)) < 0.01);
 }
 
-UT_REGISTER_TEST(QGCMapPolylineTest, TestLabel::Unit, TestLabel::MissionManager)
+UT_REGISTER_TEST(QGCMapPolylineTest)

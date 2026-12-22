@@ -7,7 +7,7 @@
 #include "ParameterManager.h"
 #include "Vehicle.h"
 
-UT_REGISTER_TEST(APMSensorsCalibrationUITest, TestLabel::Integration)
+UT_REGISTER_TEST(APMSensorsCalibrationUITest)
 
 void APMSensorsCalibrationUITest::init()
 {

@@ -7,7 +7,7 @@
 #include "ParameterManager.h"
 #include "Vehicle.h"
 
-UT_REGISTER_TEST(PX4BatteryControllerTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(PX4BatteryControllerTest)
 
 void PX4BatteryControllerTest::_requestedParamPendingUntilReadEnds_data()
 {

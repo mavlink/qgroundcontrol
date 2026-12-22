@@ -28,6 +28,7 @@
 #include "QmlObjectListModel.h"
 #include "SettingsFact.h"
 #include "SettingsManager.h"
+#include "UnitTestLabels.h"
 #include "Vehicle.h"
 #include "VehicleComponent.h"
 
@@ -35,93 +36,7 @@ namespace {
 
 constexpr int kFileCompareBufferSize = 8192;
 
-// Single source of truth for label name/value mapping
-struct LabelMapping
-{
-    TestLabel label;
-    const char* name;
-};
-
-// clang-format off
-constexpr LabelMapping kLabelMappings[] = {
-    {TestLabel::Unit,           "unit"},
-    {TestLabel::Integration,    "integration"},
-    {TestLabel::Vehicle,        "vehicle"},
-    {TestLabel::MissionManager, "missionmanager"},
-    {TestLabel::Comms,          "comms"},
-    {TestLabel::Utilities,      "utilities"},
-    {TestLabel::Slow,           "slow"},
-    {TestLabel::Network,        "network"},
-    {TestLabel::Joystick,       "joystick"},
-    {TestLabel::AnalyzeView,    "analyzeview"},
-    {TestLabel::Terrain,        "terrain"},
-};
-// clang-format on
-
-// Build hash map lazily for O(1) string→label lookup
-const QHash<QString, TestLabel>& labelMap()
-{
-    static const QHash<QString, TestLabel> map = []() {
-        QHash<QString, TestLabel> m;
-        for (const auto& mapping : kLabelMappings) {
-            m.insert(QString::fromLatin1(mapping.name), mapping.label);
-        }
-        return m;
-    }();
-    return map;
-}
-
 }  // anonymous namespace
-
-// ============================================================================
-// Label Conversion Functions
-// ============================================================================
-
-TestLabel labelFromString(const QString& name)
-{
-    return labelMap().value(name.toLower().trimmed(), TestLabel::None);
-}
-
-TestLabels parseLabels(const QString& labelStr)
-{
-    TestLabels labels;
-    const QStringList parts = labelStr.split(',', Qt::SkipEmptyParts);
-
-    for (const QString& part : parts) {
-        TestLabel label = labelFromString(part);
-        if (label != TestLabel::None) {
-            labels |= label;
-        }
-    }
-
-    return labels;
-}
-
-QString labelsToString(TestLabels labels)
-{
-    if (labels == TestLabels()) {
-        return QStringLiteral("[]");
-    }
-
-    QStringList names;
-    for (const auto& mapping : kLabelMappings) {
-        if (labels.testFlag(mapping.label)) {
-            names.append(QString::fromLatin1(mapping.name));
-        }
-    }
-
-    return QStringLiteral("[") + names.join(QStringLiteral(", ")) + QStringLiteral("]");
-}
-
-QStringList availableLabelNames()
-{
-    QStringList names;
-    names.reserve(std::size(kLabelMappings));
-    for (const auto& mapping : kLabelMappings) {
-        names.append(QString::fromLatin1(mapping.name));
-    }
-    return names;
-}
 
 // ============================================================================
 // UnitTest Implementation
@@ -165,26 +80,26 @@ void UnitTest::setOutputFile(const QString& outputFile)
     _outputFile() = outputFile;
 }
 
-QStringList UnitTest::registeredTests()
+QStringList UnitTest::registeredTests(const QStringList& labelFilter)
 {
     QStringList names;
     for (const UnitTest* test : _testList()) {
-        names.append(test->objectName());
-    }
-    return names;
-}
-
-QStringList UnitTest::registeredTests(TestLabels labelFilter)
-{
-    QStringList names;
-    for (const UnitTest* test : _testList()) {
-        // If no filter specified, include all tests
-        // If filter specified, test must have at least one matching label
-        if (labelFilter == TestLabels() || test->hasAnyLabel(labelFilter)) {
+        if (labelFilter.isEmpty() || test->hasAnyLabel(labelFilter)) {
             names.append(test->objectName());
         }
     }
     return names;
+}
+
+QStringList UnitTest::labels() const
+{
+    return QGCUnitTest::testLabels().value(objectName());
+}
+
+bool UnitTest::hasAnyLabel(const QStringList& labels) const
+{
+    const QStringList own = this->labels();
+    return std::ranges::any_of(labels, [&own](const QString& label) { return own.contains(label, Qt::CaseInsensitive); });
 }
 
 int UnitTest::testCount()
@@ -192,14 +107,25 @@ int UnitTest::testCount()
     return _testList().size();
 }
 
-QStringList UnitTest::registeredLightweightTests(TestLabels labelFilter)
+QStringList UnitTest::registeredLightweightTests(const QStringList& labelFilter)
 {
     QStringList names;
     for (const UnitTest* test : _testList()) {
         if (!test->lightweight() || test->standalone()) {
             continue;
         }
-        if (labelFilter == TestLabels() || test->hasAnyLabel(labelFilter)) {
+        if (labelFilter.isEmpty() || test->hasAnyLabel(labelFilter)) {
+            names.append(test->objectName());
+        }
+    }
+    return names;
+}
+
+QStringList UnitTest::standaloneTests()
+{
+    QStringList names;
+    for (const UnitTest* test : _testList()) {
+        if (test->standalone()) {
             names.append(test->objectName());
         }
     }
@@ -285,7 +211,7 @@ QString UnitTest::testOutputFileName(const QString& outputFile, const QString& t
     return fileName;
 }
 
-int UnitTest::run(QStringView singleTest, const QString& outputFile, TestLabels labelFilter, TestShard shard)
+int UnitTest::run(QStringView singleTest, const QString& outputFile, const QStringList& labelFilter, TestShard shard)
 {
     int ret = 0;
     int passed = 0;
@@ -325,7 +251,7 @@ int UnitTest::run(QStringView singleTest, const QString& outputFile, TestLabels 
             }
 
             // If label filter specified, check if test has matching labels
-            if (labelFilter != TestLabels()) {
+            if (!labelFilter.isEmpty()) {
                 shouldRun = test->hasAnyLabel(labelFilter);
             } else {
                 shouldRun = true;  // No filter, run all non-standalone tests

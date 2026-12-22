@@ -11,7 +11,7 @@
 #include "QGCApplication.h"
 #include "Vehicle.h"
 
-UT_REGISTER_TEST(APMMotorIdentificationUITest, TestLabel::Integration)
+UT_REGISTER_TEST(APMMotorIdentificationUITest)
 
 void APMMotorIdentificationUITest::init()
 {

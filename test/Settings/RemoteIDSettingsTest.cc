@@ -273,4 +273,4 @@ void RemoteIDSettingsTest::_legacyOperatorIDMigration()
     QCOMPARE(settings->operatorIDFAA()->rawValue().toString(), QString());
 }
 
-UT_REGISTER_TEST(RemoteIDSettingsTest, TestLabel::Unit)
+UT_REGISTER_TEST(RemoteIDSettingsTest)

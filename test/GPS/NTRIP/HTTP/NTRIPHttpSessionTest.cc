@@ -483,4 +483,4 @@ void NTRIPHttpSessionTest::_connectsToAnIPv6Literal()
     session.abort();
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(NTRIPHttpSessionTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(NTRIPHttpSessionTest)

@@ -16,7 +16,7 @@
 #include "Vehicle.h"
 #include "VideoSettings.h"
 
-UT_REGISTER_TEST(FlyViewOccluderUITest, TestLabel::Integration)
+UT_REGISTER_TEST(FlyViewOccluderUITest)
 
 // Map following treats the Fly View widgets as occluders: a vehicle hidden under
 // the bottom right instrument row recenters the map, a vehicle in the clear does not

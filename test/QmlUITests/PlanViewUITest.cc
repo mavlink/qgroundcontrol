@@ -22,7 +22,7 @@
 #include "Vehicle.h"
 #include "VehicleSupports.h"
 
-UT_REGISTER_TEST(PlanViewUITest, TestLabel::Integration, TestLabel::MissionManager)
+UT_REGISTER_TEST(PlanViewUITest)
 
 // Offline Plan view lifecycle test. No vehicle is connected for the entire
 // test, so Upload must remain disabled and un-highlighted throughout.

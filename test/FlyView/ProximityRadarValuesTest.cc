@@ -72,4 +72,4 @@ void ProximityRadarValuesTest::_testRadarValues()
     _disconnectMockLink();
 }
 
-UT_REGISTER_TEST(ProximityRadarValuesTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(ProximityRadarValuesTest)

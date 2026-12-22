@@ -487,4 +487,4 @@ void QGCArchiveModelTest::_testModelTesterClearAndReload()
     QVERIFY(model.rowCount() > 0);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(QGCArchiveModelTest, TestLabel::Unit, TestLabel::Utilities)
+UT_REGISTER_TEST_LIGHTWEIGHT(QGCArchiveModelTest)

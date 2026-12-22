@@ -12,7 +12,7 @@
 #include "GeoMapCamera.h"
 #include "SurfacePatchModel.h"
 
-UT_REGISTER_TEST_STANDALONE(GeoMapPerfUITest, TestLabel::Integration)
+UT_REGISTER_TEST_STANDALONE(GeoMapPerfUITest)
 
 // Fixed benchmark pose: same land area with terrain relief the view starts on,
 // so imagery and elevation paths are exercised identically run to run

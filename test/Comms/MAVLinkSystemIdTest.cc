@@ -203,4 +203,4 @@ void MAVLinkSystemIdTest::_sequenceCacheEviction()
     QCOMPARE(statusSpy.at(0).at(3).toULongLong(), quint64(1));
 }
 
-UT_REGISTER_TEST(MAVLinkSystemIdTest, TestLabel::Integration, TestLabel::Comms)
+UT_REGISTER_TEST(MAVLinkSystemIdTest)

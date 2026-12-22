@@ -47,4 +47,4 @@ void BatteryFactGroupTest::_batteryStatusVoltage()
     QCOMPARE(battery.voltage()->rawValue().toDouble(), expected);
 }
 
-UT_REGISTER_TEST(BatteryFactGroupTest, TestLabel::Unit, TestLabel::Vehicle)
+UT_REGISTER_TEST(BatteryFactGroupTest)

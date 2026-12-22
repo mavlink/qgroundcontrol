@@ -223,4 +223,4 @@ void RTCMUdpInputTest::_testBurstYieldsBetweenDrains()
     }
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(RTCMUdpInputTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(RTCMUdpInputTest)

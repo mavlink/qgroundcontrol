@@ -6,7 +6,7 @@
 
 #include "MockLink.h"
 
-UT_REGISTER_TEST(PX4SerialPortsUITest, TestLabel::Integration)
+UT_REGISTER_TEST(PX4SerialPortsUITest)
 
 // MockLink runs MAVLink on TELEM1 and leaves TELEM2 unused. The page opens on In Use since a port is in use.
 void PX4SerialPortsUITest::_inUseFilterHidesUnusedPorts()

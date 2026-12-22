@@ -7,7 +7,7 @@
 #include "QGCCameraManager.h"
 #include "Vehicle.h"
 
-UT_REGISTER_TEST(FlyViewCameraCaptureUITest, TestLabel::Integration)
+UT_REGISTER_TEST(FlyViewCameraCaptureUITest)
 
 void FlyViewCameraCaptureUITest::_testTimelapseShutterStopsCapture()
 {

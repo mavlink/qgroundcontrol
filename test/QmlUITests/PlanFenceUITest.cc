@@ -25,7 +25,7 @@
 #include "QGCMapCircle.h"
 #include "QmlObjectListModel.h"
 
-UT_REGISTER_TEST(PlanFenceUITest, TestLabel::Integration, TestLabel::MissionManager)
+UT_REGISTER_TEST(PlanFenceUITest)
 
 namespace {
 

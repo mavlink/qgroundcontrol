@@ -254,4 +254,4 @@ void GstHwBuffersVulkanReadbackTest::_testVaStreamTakesDmaBufPath()
     QVERIFY2(textures, qPrintable(QStringLiteral("the delivered frame did not import (%1)").arg(negotiated)));
 }
 
-UT_REGISTER_TEST(GstHwBuffersVulkanReadbackTest, TestLabel::Integration)
+UT_REGISTER_TEST(GstHwBuffersVulkanReadbackTest)

@@ -282,4 +282,4 @@ void QGCMapEngineManagerTest::_deletingATileSetStopsItsDownload()
     waitForTileCache();
 }
 
-UT_REGISTER_TEST(QGCMapEngineManagerTest, TestLabel::Unit)
+UT_REGISTER_TEST(QGCMapEngineManagerTest)

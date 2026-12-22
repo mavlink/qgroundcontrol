@@ -1654,4 +1654,4 @@ void QGCTileCacheDatabaseTest::_testForeignKeyCascadeDelete()
     }
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(QGCTileCacheDatabaseTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(QGCTileCacheDatabaseTest)

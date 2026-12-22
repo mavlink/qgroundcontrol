@@ -91,4 +91,4 @@ void FTPControllerTest::_browseArchiveHappyPath()
     QVERIFY(controller.archiveModel()->contains(QStringLiteral("manifest.json")));
 }
 
-UT_REGISTER_TEST(FTPControllerTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(FTPControllerTest)

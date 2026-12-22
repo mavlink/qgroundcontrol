@@ -816,4 +816,4 @@ void MissionControllerTest::_testApplyDefaultMissionAltitudeSkipsItemsInOtherFra
     QCOMPARE(altFact->rawValue().toDouble(), expectUpdated ? newDefaultAlt : originalAlt);
 }
 
-UT_REGISTER_TEST(MissionControllerTest, TestLabel::Integration, TestLabel::MissionManager)
+UT_REGISTER_TEST(MissionControllerTest)

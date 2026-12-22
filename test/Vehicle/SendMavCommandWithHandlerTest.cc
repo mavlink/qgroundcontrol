@@ -165,4 +165,4 @@ void SendMavCommandWithHandlerTest::_everyAttemptWaitsTheAckTimeout()
     QCOMPARE(_mockLink->receivedMavCommandCount(testCase.command), testCase.expectedSendCount);
 }
 
-UT_REGISTER_TEST(SendMavCommandWithHandlerTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(SendMavCommandWithHandlerTest)

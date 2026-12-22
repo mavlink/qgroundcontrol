@@ -132,4 +132,4 @@ void FactControlsUnitsTest::_factSliderRepositionsOnUnitsChange_test()
     QTRY_VERIFY_WITH_TIMEOUT(qAbs(stripX.evaluate().toDouble() - expectedStripX.evaluate().toDouble()) < 1e-6, TestTimeout::mediumMs());
 }
 
-UT_REGISTER_TEST(FactControlsUnitsTest, TestLabel::Unit)
+UT_REGISTER_TEST(FactControlsUnitsTest)

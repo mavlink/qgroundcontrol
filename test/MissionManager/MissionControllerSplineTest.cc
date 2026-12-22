@@ -686,4 +686,4 @@ void MissionControllerSplineTest::_testSplineTerrainProfile()
     QTRY_VERIFY_WITH_TIMEOUT(verticalLeg->terrainCollision(), TestTimeout::longMs());
 }
 
-UT_REGISTER_TEST(MissionControllerSplineTest, TestLabel::Integration, TestLabel::MissionManager)
+UT_REGISTER_TEST(MissionControllerSplineTest)

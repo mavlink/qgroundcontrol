@@ -274,4 +274,4 @@ void HashCheckTest::_hashCheckMatrix()
     }
 }
 
-UT_REGISTER_TEST(HashCheckTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(HashCheckTest)

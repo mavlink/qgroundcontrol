@@ -16,7 +16,7 @@
 #include "Viewer3DCameraController.h"
 #include "Viewer3DSettings.h"
 
-UT_REGISTER_TEST(Viewer3DUITest, TestLabel::Integration)
+UT_REGISTER_TEST(Viewer3DUITest)
 
 void Viewer3DUITest::_test3DViewShowsVehicle()
 {

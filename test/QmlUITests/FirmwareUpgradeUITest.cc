@@ -22,7 +22,7 @@
 #include "Vehicle.h"
 #include "VehicleLinkManager.h"
 
-UT_REGISTER_TEST(FirmwareUpgradeUITest, TestLabel::Integration)
+UT_REGISTER_TEST(FirmwareUpgradeUITest)
 
 using Controller = FirmwareUpgradeController;
 

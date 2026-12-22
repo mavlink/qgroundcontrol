@@ -359,4 +359,4 @@ void SerialSettingsTest::_caseOnlyMatchesKeepTheExactPath()
 #endif
 }
 
-UT_REGISTER_TEST(SerialSettingsTest, TestLabel::Unit, TestLabel::Comms)
+UT_REGISTER_TEST(SerialSettingsTest)

@@ -283,4 +283,4 @@ void MissionControllerHomeTest::_testHomeMoveMarksPlanWithItemsChanged()
     QCOMPARE(_missionController->dirty(), expectDirty);
 }
 
-UT_REGISTER_TEST(MissionControllerHomeTest, TestLabel::Integration, TestLabel::MissionManager)
+UT_REGISTER_TEST(MissionControllerHomeTest)

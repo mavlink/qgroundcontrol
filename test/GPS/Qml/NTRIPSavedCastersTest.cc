@@ -352,4 +352,4 @@ void NTRIPSavedCastersTest::_failoverSwitchSetsTheSetting()
     QVERIFY(!part(group, "ntripFailoverSwitch")->property("checked").toBool());
 }
 
-UT_REGISTER_TEST(NTRIPSavedCastersTest, TestLabel::Unit)
+UT_REGISTER_TEST(NTRIPSavedCastersTest)

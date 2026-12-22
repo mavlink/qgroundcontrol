@@ -11,7 +11,7 @@
 #include "Vehicle.h"
 #include "VehicleComponent.h"
 
-UT_REGISTER_TEST(PX4BatteryUITest, TestLabel::Integration)
+UT_REGISTER_TEST(PX4BatteryUITest)
 
 void PX4BatteryUITest::_setBattery1Source(Vehicle* vehicle, int source)
 {

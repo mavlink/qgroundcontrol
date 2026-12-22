@@ -640,4 +640,4 @@ void VehicleCameraControlTest::_testStreamAnnouncedAnewIsUpdated()
     QCOMPARE(camera->streamLabels().size(), 2);
 }
 
-UT_REGISTER_TEST(VehicleCameraControlTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(VehicleCameraControlTest)

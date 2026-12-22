@@ -1379,4 +1379,4 @@ void VideoManagerTest::_testStreamUriAndTransport()
     QVERIFY(stream->transport().isEmpty());
 }
 
-UT_REGISTER_TEST(VideoManagerTest, TestLabel::Unit)
+UT_REGISTER_TEST(VideoManagerTest)

@@ -264,4 +264,4 @@ void GeoFenceControllerTest::_testBreachReturnPointNotSentWhenUnsupported()
     QVERIFY(!manager->breachReturnPoint().isValid());
 }
 
-UT_REGISTER_TEST(GeoFenceControllerTest, TestLabel::Integration, TestLabel::MissionManager)
+UT_REGISTER_TEST(GeoFenceControllerTest)

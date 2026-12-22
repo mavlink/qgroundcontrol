@@ -23,7 +23,7 @@
 #include "SettingsManager.h"
 #include "Vehicle.h"
 
-UT_REGISTER_TEST(ToolbarIndicatorUITest, TestLabel::Integration)
+UT_REGISTER_TEST(ToolbarIndicatorUITest)
 
 namespace {
 

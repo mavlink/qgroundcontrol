@@ -309,4 +309,4 @@ void ImageProtocolManagerTest::_testUnrelatedMessageIdIgnored()
     QCOMPARE(manager.flowImageIndex(), 0u);
 }
 
-UT_REGISTER_TEST(ImageProtocolManagerTest, TestLabel::Unit)
+UT_REGISTER_TEST(ImageProtocolManagerTest)
