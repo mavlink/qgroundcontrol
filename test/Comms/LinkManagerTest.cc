@@ -44,7 +44,7 @@ void LinkManagerTest::_reconnect()
 
 void LinkManagerTest::_expectUdpBindFailureLogs()
 {
-    expectLogMessage("Comms.UDPLink", QtWarningMsg, QRegularExpression(QStringLiteral("AddressInUseError")));
+    expectLogMessage("Comms.UDPLink", QtWarningMsg, QRegularExpression(QStringLiteral("AddressInUseError|SocketAccessError")));  // The second on Windows
     expectLogMessage("Comms.UDPLink", QtWarningMsg, QRegularExpression(QStringLiteral("Failed to bind UDP socket")));
     expectLogMessage("Comms.UDPLink", QtWarningMsg, QRegularExpression(QStringLiteral("Communication error")));
 }
@@ -178,6 +178,32 @@ void LinkManagerTest::_testUdpUnresolvedHostAllowedStaysConnected()
     QVERIFY(linkManager()->createConnectedLink(config));
     QTRY_VERIFY_WITH_TIMEOUT(config->link() && config->link()->isConnected(), TestTimeout::mediumMs());
     verifyExpectedLogMessage();
+
+    linkManager()->removeConfiguration(config.get());
+    QTRY_VERIFY_WITH_TIMEOUT(config->link() == nullptr, TestTimeout::mediumMs());
+}
+
+void LinkManagerTest::_testUdpEmptyDatagramKeepsReceiving()
+{
+    QUdpSocket peer;
+    QVERIFY(peer.bind(QHostAddress::LocalHost, 0));
+    quint16 port = 0;
+    {
+        QUdpSocket probe;
+        QVERIFY(probe.bind(QHostAddress::AnyIPv4, 0));
+        port = probe.localPort();
+    }
+    UDPConfiguration* const udpConfig = new UDPConfiguration(QStringLiteral("EmptyDatagramUdp"));
+    udpConfig->setLocalPort(port);
+    SharedLinkConfigurationPtr config = linkManager()->addConfiguration(udpConfig);
+    QVERIFY(linkManager()->createConnectedLink(config));
+    QTRY_VERIFY_WITH_TIMEOUT(config->link() && config->link()->isConnected(), TestTimeout::mediumMs());
+
+    QSignalSpy received(config->link(), &LinkInterface::bytesReceived);
+    QCOMPARE(peer.writeDatagram(QByteArray(), QHostAddress::LocalHost, port), 0);
+    QCOMPARE(peer.writeDatagram(QByteArrayLiteral("data"), QHostAddress::LocalHost, port), 4);
+    QTRY_COMPARE_WITH_TIMEOUT(received.size(), 1, TestTimeout::mediumMs());
+    QCOMPARE(received.first().at(1).toByteArray(), QByteArrayLiteral("data"));
 
     linkManager()->removeConfiguration(config.get());
     QTRY_VERIFY_WITH_TIMEOUT(config->link() == nullptr, TestTimeout::mediumMs());
