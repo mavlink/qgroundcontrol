@@ -284,6 +284,12 @@ bool hasSufficientDiskSpace(const QString& path, qint64 requiredBytes, double ma
 // URL/Path Utilities
 // ============================================================================
 
+/// True for a Windows path such as C:/logs, whose drive QUrl takes for a scheme.
+static bool startsWithDrive(const QString& path)
+{
+    return (path.size() >= 2) && (path[1] == QLatin1Char(':')) && path[0].isLetter();
+}
+
 QString toLocalPath(const QString& urlOrPath)
 {
     if (urlOrPath.isEmpty()) {
@@ -292,6 +298,10 @@ QString toLocalPath(const QString& urlOrPath)
 
     // Already a Qt resource path in :/ format (qrc:// URLs need conversion below)
     if (urlOrPath.startsWith(QLatin1String(":/"))) {
+        return urlOrPath;
+    }
+
+    if (startsWithDrive(urlOrPath)) {
         return urlOrPath;
     }
 
@@ -349,7 +359,7 @@ bool isLocalPath(const QString& urlOrPath)
     }
 
     // Qt resource paths are "local" (accessible via QFile)
-    if (isQtResource(urlOrPath)) {
+    if (isQtResource(urlOrPath) || startsWithDrive(urlOrPath)) {
         return true;
     }
 
