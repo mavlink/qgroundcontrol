@@ -258,7 +258,7 @@ function(add_qgc_test test_name)
         set(_timeout ${QGC_TEST_TIMEOUT_DEFAULT})
     endif()
 
-    set(_base_test_env "QT_LOGGING_RULES=*.debug=false")
+    set(_base_test_env "")
     if(NOT QGC_TEST_ONSCREEN)
         # Offscreen plugin + software Quick backend; LIBGL_ALWAYS_SOFTWARE forces the
         # GLX path (under xvfb, see cmake_helper.py) onto Mesa llvmpipe, no GPU needed.
