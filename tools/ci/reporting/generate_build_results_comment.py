@@ -92,7 +92,8 @@ STATE_LABELS = {
 _STATE_ICONS = {state: label.split(" ", 1)[0] for state, label in STATE_LABELS.items()}
 _PENDING = {"pending", "running", "action_required"}
 _FAILED_JOB_CONCLUSIONS = {"failure", "timed_out", "startup_failure"}
-_ADVISORY_WORKFLOWS = {"pre-commit-required-wip", "pre-commit-optional"}
+# Jobs of the pre-commit workflow whose failures it ignores.
+_ADVISORY_JOBS = {"pre-commit-required-wip", "pre-commit-optional"}
 # Inputs relative to --base-dir, where build-results.yml's steps write them; an environment
 # variable of the same name overrides each.
 INPUT_PATHS = {
@@ -614,20 +615,45 @@ def compare_times(suites: list[Suite], base_suites: list[Suite]) -> tuple[Slowdo
     return tuple(sorted(slower, key=lambda item: (item.base_seconds - item.seconds, item.name)))
 
 
+def _job_state(job: dict[str, Any]) -> str:
+    if job.get("status") != "completed":
+        return "running" if job.get("status") == "in_progress" else "pending"
+    conclusion = str(job.get("conclusion") or "")
+    return "failure" if conclusion in _FAILED_JOB_CONCLUSIONS else conclusion or "pending"
+
+
+def split_advisory_jobs(
+    run: dict[str, Any] | None,
+) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
+    """Return the pre-commit run without its advisory jobs, and those jobs as checks of their own."""
+    if run is None:
+        return None, []
+    jobs = [job for job in run.get("jobs") or [] if isinstance(job, dict)]
+    advisory = [job for job in jobs if job.get("name") in _ADVISORY_JOBS]
+    required = {**run, "jobs": [job for job in jobs if job not in advisory]}
+    return required, [
+        {"name": job["name"], "state": _job_state(job), "url": job.get("url", "")}
+        for job in advisory
+    ]
+
+
 def collect_report(env: Mapping[str, str], base_dir: Path, now: datetime) -> Report:
     status = _load_json(_input_path(env, base_dir, "BUILD_STATUS_JSON"), "status")
     if not isinstance(status, dict):
         status = {}
     platforms = [entry for entry in status.get("platforms") or [] if isinstance(entry, dict)]
     others = [entry for entry in status.get("others") or [] if isinstance(entry, dict)]
+    precommit = status.get("precommit")
+    precommit_run, advisory = split_advisory_jobs(
+        precommit if isinstance(precommit, dict) else None
+    )
+    others += advisory
     suites = load_suites(_input_path(env, base_dir, "ARTIFACTS_DIR"))
     base_suites = load_suites(_input_path(env, base_dir, "BASE_ARTIFACTS_DIR"))
     analysis_dir = _input_path(env, base_dir, "ANALYSIS_ARTIFACTS_DIR")
     return Report(
         platforms=tuple(platforms),
-        precommit_run=status.get("precommit")
-        if isinstance(status.get("precommit"), dict)
-        else None,
+        precommit_run=precommit_run,
         analysis_run=status.get("analysis") if isinstance(status.get("analysis"), dict) else None,
         others=tuple(others),
         suites=tuple(suites),
@@ -682,7 +708,7 @@ def render_verdict(report: Report) -> str:
             *(
                 (entry.get("name", ""), _state(entry))
                 for entry in report.others
-                if entry.get("name") not in _ADVISORY_WORKFLOWS
+                if entry.get("name") not in _ADVISORY_JOBS
             ),
         ]
         if state == "failure"
@@ -962,7 +988,7 @@ def _excerpt_block(case: JUnitCase, limits: Limits) -> str:
 def render_failures(report: Report, limits: Limits) -> str:
     job_lines: list[str] = []
     for entry in [*report.platforms, report.precommit_run, report.analysis_run, *report.others]:
-        if entry and _state(entry) == "failure" and entry.get("name") not in _ADVISORY_WORKFLOWS:
+        if entry and _state(entry) == "failure" and entry.get("name") not in _ADVISORY_JOBS:
             name = str(entry.get("name", ""))
             jobs = _failed_jobs(entry)
             if name == "pre-commit-required" and report.precommit and report.precommit.failed_hooks:

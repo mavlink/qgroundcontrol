@@ -178,7 +178,7 @@ and opens it through `devcontainer.json`. Only upstream pushes publish `ghcr.io/
 
 ## Lint, Docs, and Security Workflows
 
-- **pre-commit**: the `required`, `required-wip`, and `optional` workflows have no path filters and
+- **pre-commit**: the `required`, `required-wip`, and `optional` jobs have no path filters and
   check changed files ([categories and hooks](../../tools/README.md#pre_commitpy)). A changed lint
   config or locked tool version rechecks everything it governs. Python and workflow linting
   (including actionlint and zizmor) are hooks, not separate workflows.

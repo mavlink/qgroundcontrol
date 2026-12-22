@@ -186,18 +186,16 @@ def test_docs_config_changes_rescan_only_the_category_hooks(
     assert rescans == (expected if rescan_hooks else [])
 
 
-@pytest.mark.parametrize(
-    ("workflow", "job", "category"),
-    [
-        ("pre-commit.yml", "pre-commit", "required"),
-        ("pre-commit-required-wip.yml", "pre-commit-required-wip", "required-wip"),
-        ("pre-commit-optional.yml", "pre-commit-optional", "optional"),
-    ],
-)
-def test_workflows_select_distinct_categories(workflow: str, job: str, category: str) -> None:
-    steps = get_steps(load_workflow(workflow), job)
-    run = get_step(steps, "Run pre-commit")["run"]
-    assert f"--category {category}" in run
+def test_workflow_jobs_cover_every_category() -> None:
+    jobs = load_workflow("pre-commit.yml")["jobs"]
+    assert "--category required " in get_step(jobs["pre-commit"]["steps"], "Run pre-commit")["run"]
+    run = get_step(jobs["advisory"]["steps"], "Run pre-commit")
+    assert run["run"].endswith('--category "${CATEGORY}"')
+    assert run["env"] == {"CATEGORY": "${{ matrix.category }}"}
+    categories = jobs["advisory"]["strategy"]["matrix"]["category"]
+    for category in ("required", *categories):
+        assert parse_args(["--category", category]).category == category
+    assert len({"required", *categories}) == 3
 
 
 @pytest.mark.parametrize(
@@ -578,8 +576,10 @@ def test_ci_failure_writes_summary_and_annotation(
 
 
 def test_precommit_workflow_relies_on_step_failure_and_uploads_results() -> None:
-    job = load_workflow("pre-commit.yml")["jobs"]["pre-commit"]
-    assert job["env"] == {
+    workflow = load_workflow("pre-commit.yml")
+    job = workflow["jobs"]["pre-commit"]
+    assert "continue-on-error" not in job
+    assert workflow["env"] == {
         "PR_BASE_SHA": (
             "${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha"
             " || github.event.before }}"
@@ -626,9 +626,7 @@ def test_precommit_installs_qt_only_when_qml_is_checked() -> None:
     assert qt_hooks == {"qmllint"}
     assert _hooks_by_id()["qmllint"]["files"] == r"\.qml$"
     assert QT_PATHSPECS == ("*.qml",)
-    wip_steps = get_steps(load_workflow("pre-commit-required-wip.yml"), "pre-commit-required-wip")
-    assert not any(step.get("id") == "qml" for step in wip_steps)
-    assert not any(step.get("name") == "Install Qt (for qmllint)" for step in wip_steps)
+    assert "qmllint" not in {*pre_commit.WIP_HOOKS, *pre_commit.OPTIONAL_HOOKS}
 
 
 def test_precommit_workflow_runs_for_docs_and_translations() -> None:
@@ -714,6 +712,7 @@ PREK_CACHE_PATH = "~/.cache/prek\n!~/.cache/prek/cache\n"
     ("workflow", "job", "prefix"),
     [
         ("pre-commit.yml", "pre-commit", "prek-v1-"),
+        ("pre-commit.yml", "advisory", "prek-v1-"),
         ("copilot-setup-steps.yml", "copilot-setup-steps", "prek-v1-"),
     ],
 )
