@@ -30,6 +30,7 @@ tools/
 ├── build_profile.py         # Summarize Ninja and Clang time-trace build hotspots
 ├── check_deps.py            # Check for outdated dependencies
 ├── ci_script_index.py       # Generate the CI script index in ci/README.md from module docstrings
+├── ci_timing.py             # CI job, queue and step times and cache hit rates over recent runs
 ├── clean.py                 # Clean build artifacts and caches
 ├── configure.py             # CMake configuration wrapper
 ├── coverage_report.py       # Code coverage reports
@@ -294,6 +295,15 @@ CI script, or changing what runs it; the Python tests run `--check`.
 
 ```bash
 python tools/ci_script_index.py
+```
+
+### ci_timing.py
+
+Reports CI job, queue and step times, and with `--caches` the cache hit rates, over recent runs. Needs an
+authenticated `gh`.
+
+```bash
+python tools/ci_timing.py -w windows.yml --branch master --event push --caches
 ```
 
 ### PX4 metadata
