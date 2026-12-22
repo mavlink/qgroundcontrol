@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <optional>
 
 #include <QtCore/QByteArray>
@@ -9,9 +10,9 @@
 
 #include "MAVLinkEnums.h"
 #include "MAVLinkMessageType.h"
+#include "RuntimeScheduler.h"
 
 class StatusTextHandler;
-class QTimer;
 
 class StatusText
 {
@@ -45,7 +46,7 @@ class StatusTextHandler : public QObject
     Q_OBJECT
 
 public:
-    explicit StatusTextHandler(QObject* parent = nullptr);
+    explicit StatusTextHandler(QObject* parent = nullptr, RuntimeScheduler* scheduler = nullptr);
     ~StatusTextHandler();
 
     void mavlinkMessageReceived(const mavlink_message_t& message);
@@ -72,7 +73,7 @@ public:
     static QString getMessageText(const mavlink_message_t& message);
 
     /// A chunked message is emitted as incomplete when its component sends no further chunk for this long.
-    static constexpr int kChunkedStatusTextTimeoutMs = 1000;
+    static constexpr std::chrono::milliseconds kChunkedStatusTextTimeout{1000};
 
 signals:
     void newFormattedMessage(QString message);
@@ -91,6 +92,7 @@ private:
     void _resetUnreadSeverityCounts();
     static QString _displayText(const StatusText& message);
 
+    RuntimeScheduler* const m_scheduler;
     bool m_multiComp = false;
     MAV_COMPONENT m_activeComponent = MAV_COMPONENT::MAV_COMPONENT_ENUM_END;
     uint32_t m_unreadCriticalMessageCount = 0;
@@ -105,7 +107,7 @@ private:
         MAV_SEVERITY severity;
         // nullopt marks a chunk that was never received; an empty value is a received NUL-first terminator
         QList<std::optional<QByteArray>> rgMessageChunks;
-        QTimer* timer = nullptr;
+        RuntimeScheduler::TaskId timeoutTask = 0;
     } ChunkedStatusTextInfo_t;
 
     QMap<MAV_COMPONENT, ChunkedStatusTextInfo_t> m_chunkedStatusTextInfoMap;

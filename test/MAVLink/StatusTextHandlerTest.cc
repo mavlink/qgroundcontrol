@@ -1,12 +1,12 @@
 #include "StatusTextHandlerTest.h"
 
+#include <chrono>
 #include <cstring>
 
-#include <QtCore/QElapsedTimer>
-#include <QtCore/QTimer>
 #include <QtTest/QSignalSpy>
 
 #include "MAVLinkLib.h"
+#include "ManualScheduler.h"
 #include "StatusTextHandler.h"
 
 namespace {
@@ -342,55 +342,46 @@ void StatusTextHandlerTest::_testOtherComponentTrafficDoesNotDelayTimeout()
     QFETCH(bool, finishPending);
     const uint16_t otherId = static_cast<uint16_t>(otherChunkId);
 
-    StatusTextHandler statusTextHandler;
+    ManualScheduler scheduler;
+    StatusTextHandler statusTextHandler(nullptr, &scheduler);
     QSignalSpy textSpy(&statusTextHandler, &StatusTextHandler::textMessageReceived);
     QVERIFY(textSpy.isValid());
 
-    QString timedOutText;
-    (void) connect(&statusTextHandler, &StatusTextHandler::textMessageReceived, this, [&timedOutText](MAV_COMPONENT compId, MAV_SEVERITY, const QString& text, const QString&) {
-        if (compId == MAV_COMP_ID_USER1) {
-            timedOutText = text;
-        }
-    });
-
     const QByteArray pendingChunk(MAVLINK_MSG_STATUSTEXT_FIELD_TEXT_LEN, 'A');
     const QByteArray otherChunk = completeMessages ? QByteArrayLiteral("complete") : QByteArray(MAVLINK_MSG_STATUSTEXT_FIELD_TEXT_LEN, 'B');
-    statusTextHandler.mavlinkMessageReceived(_makeStatusTextMessage(MAV_COMP_ID_USER1, MAV_SEVERITY_INFO, pendingChunk, 7, 0));
     const auto otherMessage = _makeStatusTextMessage(MAV_COMP_ID_USER2, MAV_SEVERITY_INFO, otherChunk, otherId, 0);
-    statusTextHandler.mavlinkMessageReceived(otherMessage);
+    statusTextHandler.mavlinkMessageReceived(_makeStatusTextMessage(MAV_COMP_ID_USER1, MAV_SEVERITY_INFO, pendingChunk, 7, 0));
 
-    QTimer trafficTimer;
-    int trafficCount = 0;
-    (void) connect(&trafficTimer, &QTimer::timeout, &statusTextHandler, [&]() {
-        ++trafficCount;
+    constexpr int kTrafficCount = 10;
+    constexpr auto kTrafficInterval = StatusTextHandler::kChunkedStatusTextTimeout / kTrafficCount;
+    for (int i = 0; i < kTrafficCount; ++i) {
         statusTextHandler.mavlinkMessageReceived(otherMessage);
-    });
-    trafficTimer.start(StatusTextHandler::kChunkedStatusTextTimeoutMs / 10);
+        QCOMPARE(textSpy.count(), completeMessages ? (i + 1) : 0);
+        QVERIFY(scheduler.advanceBy(kTrafficInterval));
+    }
 
-    QVERIFY_TRUE_WAIT(!timedOutText.isEmpty(), TestTimeout::mediumMs());
-    trafficTimer.stop();
-    QVERIFY(trafficCount > 0);
-    QCOMPARE(timedOutText, QString(MAVLINK_MSG_STATUSTEXT_FIELD_TEXT_LEN, 'A') + QStringLiteral(" ... "));
+    // The pending sequence timed out on schedule
+    QCOMPARE(textSpy.count(), completeMessages ? (kTrafficCount + 1) : 1);
+    QCOMPARE(textSpy.constLast().at(0).toInt(), static_cast<int>(MAV_COMP_ID_USER1));
+    QCOMPARE(textSpy.constLast().at(2).toString(), QString(MAVLINK_MSG_STATUSTEXT_FIELD_TEXT_LEN, 'A') + QStringLiteral(" ... "));
 
-    if (completeMessages) {
-        // The first message, one per traffic tick, and the timed out sequence
-        QCOMPARE(textSpy.count(), trafficCount + 2);
-    } else {
-        QCOMPARE(textSpy.count(), 1);
+    if (!completeMessages) {
         if (finishPending) {
             statusTextHandler.mavlinkMessageReceived(_makeStatusTextMessage(MAV_COMP_ID_USER2, MAV_SEVERITY_INFO, QByteArrayLiteral("end"), otherId, 1));
-            QCOMPARE(textSpy.count(), 2);
         } else {
-            QCOMPARE_TRUE_WAIT(textSpy.count(), 2, TestTimeout::mediumMs());
+            QVERIFY(scheduler.advanceBy(StatusTextHandler::kChunkedStatusTextTimeout));
         }
+        QCOMPARE(textSpy.count(), 2);
         QCOMPARE(textSpy.at(1).at(0).toInt(), static_cast<int>(MAV_COMP_ID_USER2));
         QCOMPARE(textSpy.at(1).at(2).toString(), QString(MAVLINK_MSG_STATUSTEXT_FIELD_TEXT_LEN, 'B') + (finishPending ? QStringLiteral("end") : QStringLiteral(" ... ")));
     }
+    QCOMPARE(scheduler.pendingCount(), 0);
 }
 
 void StatusTextHandlerTest::_testChunkIdChangeRestartsChunkTimeout()
 {
-    StatusTextHandler statusTextHandler;
+    ManualScheduler scheduler;
+    StatusTextHandler statusTextHandler(nullptr, &scheduler);
     QSignalSpy textSpy(&statusTextHandler, &StatusTextHandler::textMessageReceived);
     QVERIFY(textSpy.isValid());
 
@@ -398,17 +389,16 @@ void StatusTextHandlerTest::_testChunkIdChangeRestartsChunkTimeout()
     const QByteArray secondChunk(MAVLINK_MSG_STATUSTEXT_FIELD_TEXT_LEN, 'B');
     statusTextHandler.mavlinkMessageReceived(_makeStatusTextMessage(MAV_COMP_ID_USER1, MAV_SEVERITY_INFO, firstChunk, 7, 0));
 
-    // Sent at half the chunk timeout: a timer left over from the first sequence would end the second one
-    // after about half its timeout. The stopwatch starts first so a stall can only lengthen the measurement.
-    QElapsedTimer secondSequenceTimer;
-    QTimer::singleShot(StatusTextHandler::kChunkedStatusTextTimeoutMs / 2, &statusTextHandler, [&]() {
-        secondSequenceTimer.start();
-        statusTextHandler.mavlinkMessageReceived(_makeStatusTextMessage(MAV_COMP_ID_USER1, MAV_SEVERITY_INFO, secondChunk, 8, 0));
-    });
-
-    QCOMPARE_TRUE_WAIT(textSpy.count(), 2, TestTimeout::mediumMs());
-    QVERIFY(secondSequenceTimer.elapsed() >= StatusTextHandler::kChunkedStatusTextTimeoutMs * 3 / 4);
+    // A timer left over from the first sequence would end the second one after half its timeout
+    QVERIFY(scheduler.advanceBy(StatusTextHandler::kChunkedStatusTextTimeout / 2));
+    statusTextHandler.mavlinkMessageReceived(_makeStatusTextMessage(MAV_COMP_ID_USER1, MAV_SEVERITY_INFO, secondChunk, 8, 0));
+    QCOMPARE(textSpy.count(), 1);
     QCOMPARE(textSpy.at(0).at(2).toString(), QString(MAVLINK_MSG_STATUSTEXT_FIELD_TEXT_LEN, 'A') + QStringLiteral(" ... "));
+
+    QVERIFY(scheduler.advanceBy(StatusTextHandler::kChunkedStatusTextTimeout - std::chrono::milliseconds(1)));
+    QCOMPARE(textSpy.count(), 1);
+    QVERIFY(scheduler.advanceBy(std::chrono::milliseconds(1)));
+    QCOMPARE(textSpy.count(), 2);
     QCOMPARE(textSpy.at(1).at(2).toString(), QString(MAVLINK_MSG_STATUSTEXT_FIELD_TEXT_LEN, 'B') + QStringLiteral(" ... "));
 }
 

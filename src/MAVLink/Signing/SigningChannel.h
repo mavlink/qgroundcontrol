@@ -77,6 +77,7 @@ public:
     void recordDetectMiss();
     void clearDetectCooldown();
     static constexpr qint64 kDetectCooldownMs = 2000;
+    static constexpr qint64 kTestDetectCooldownMs = 200;  ///< Shortened cooldown in unit tests
 
     /// Single-lock snapshot; 3 separate reads have TOCTOU window vs MockLink's thread.
     MAVLinkSigning::DetectSnapshot detectSnapshot() const;

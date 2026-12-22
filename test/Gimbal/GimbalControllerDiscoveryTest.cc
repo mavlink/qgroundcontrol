@@ -25,6 +25,7 @@ constexpr uint8_t kOutOfRangeDeviceId = 200;
 constexpr int kManagerInfoHeartbeatRetries = 6;  // GimbalController::PotentialGimbalManager
 constexpr int kStatusIntervalRetries = 6;        // Gimbal::_requestStatusRetries
 constexpr int kStatusIntervalFallbackUs = 5000000;
+constexpr int kUnansweredAckTimeoutMs = 100;     // the spent retry budget is up to 18 of these
 constexpr int kNoNewRequestWindowMs = 300;       // spans several MockLink heartbeats, which trigger requests
 
 }  // namespace
@@ -76,10 +77,7 @@ MockLinkGimbal* GimbalControllerDiscoveryTest::mockGimbal() const
 
 void GimbalControllerDiscoveryTest::_testDeviceInformationName()
 {
-    _startGimbalMockLink(nullptr, nullptr);
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_startGimbalMockLink(nullptr, nullptr));
 
     QVERIFY_TRUE_WAIT(activeGimbal() != nullptr, TestTimeout::longMs());
     // The name comes from GIMBAL_DEVICE_INFORMATION, which is requested once discovery completes
@@ -89,10 +87,7 @@ void GimbalControllerDiscoveryTest::_testDeviceInformationName()
 void GimbalControllerDiscoveryTest::_testAutopilotAttachedGimbal()
 {
     // Device ids 1-6 denote a gimbal without its own MAVLink component; all traffic comes from the manager
-    _startGimbalMockLink([](MockConfiguration* config) { config->setGimbalDeviceId(kAutopilotAttachedDeviceId); }, nullptr);
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_startGimbalMockLink([](MockConfiguration* config) { config->setGimbalDeviceId(kAutopilotAttachedDeviceId); }, nullptr));
 
     QVERIFY_TRUE_WAIT(activeGimbal() != nullptr, TestTimeout::longMs());
     Gimbal* const gimbal = activeGimbal();
@@ -116,10 +111,7 @@ void GimbalControllerDiscoveryTest::_testAutopilotAttachedGimbal()
 
 void GimbalControllerDiscoveryTest::_testInvalidMessagesIgnored()
 {
-    _startGimbalMockLink(nullptr, nullptr);
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_startGimbalMockLink(nullptr, nullptr));
     QVERIFY_TRUE_WAIT(activeGimbal() != nullptr, TestTimeout::longMs());
     Gimbal* const gimbal = activeGimbal();
     MockLinkGimbal* const mock = mockGimbal();
@@ -160,19 +152,17 @@ void GimbalControllerDiscoveryTest::_testManagerInformationUnavailable()
 {
     QFETCH(MockLinkGimbal::InformationResponse, response);
 
-    std::optional<TestFixtures::MavCommandAckTimeoutFixture> shortAckTimeout;
     if (response == MockLinkGimbal::InformationResponse::Silent) {
-        shortAckTimeout.emplace();
         // Every unanswered request exhausts the command queue's resends
         ignoreLogMessage("Vehicle.MavCommandQueue", QtWarningMsg,
                          QRegularExpression(QStringLiteral("Giving up sending command after max retries: MAV_CMD_REQUEST_MESSAGE "
                                                            "message: GIMBAL_MANAGER_INFORMATION")));
     }
 
-    _startGimbalMockLink(nullptr, [response](MockLinkGimbal* mock) { mock->setInformationResponse(response); });
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_startGimbalMockLink(nullptr, [response](MockLinkGimbal* mock) { mock->setInformationResponse(response); }));
+
+    // Once connected, nothing but the gimbal requests waits for an ack, and a silent gimbal lets each one time out
+    const TestFixtures::MavCommandAckTimeoutFixture ackTimeout(kUnansweredAckTimeoutMs);
 
     // Requests are issued per heartbeat while the retry budget lasts. Each unanswered request also carries the
     // command layer's own resend attempts, so only the upper bound and the eventual stop are deterministic.
@@ -209,10 +199,7 @@ void GimbalControllerDiscoveryTest::_testManagerInformationUnavailable()
 
 void GimbalControllerDiscoveryTest::_testInFlightRequestKeepsRetryBudget()
 {
-    _startGimbalMockLink(nullptr, nullptr);
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_startGimbalMockLink(nullptr, nullptr));
 
     GimbalController* const controller = gimbalController();
     QVERIFY(controller);
@@ -239,10 +226,7 @@ void GimbalControllerDiscoveryTest::_testStatusBeforeInformation()
                      QRegularExpression(QStringLiteral("Giving up sending command after max retries: "
                                                        "MAV_CMD_REQUEST_MESSAGE message: GIMBAL_MANAGER_INFORMATION")));
 
-    _startGimbalMockLink(nullptr, [](MockLinkGimbal* mock) { mock->setInformationResponse(MockLinkGimbal::InformationResponse::Silent); });
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_startGimbalMockLink(nullptr, [](MockLinkGimbal* mock) { mock->setInformationResponse(MockLinkGimbal::InformationResponse::Silent); }));
     MockLinkGimbal* const mock = mockGimbal();
 
     // Attitude for a device QGC has never heard of is dropped; status is what creates the potential gimbal.
@@ -267,10 +251,7 @@ void GimbalControllerDiscoveryTest::_testStatusIntervalRetryFallback()
 {
     // First four interval requests are ignored; QGC must fall back to an explicit 0.2 Hz interval and still complete
     constexpr int kIgnoredRequests = 4;
-    _startGimbalMockLink(nullptr, [](MockLinkGimbal* mock) { mock->setIgnoreStatusIntervalRequests(kIgnoredRequests); });
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_startGimbalMockLink(nullptr, [](MockLinkGimbal* mock) { mock->setIgnoreStatusIntervalRequests(kIgnoredRequests); }));
 
     // Each gimbal message lets QGC retry the ignored request; push attitude rather than wait on the 1Hz stream
     QElapsedTimer elapsed;
