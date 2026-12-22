@@ -10,6 +10,7 @@
 #include <QtCore/QScopeGuard>
 #include <QtCore/QSet>
 #include <QtCore/QTemporaryDir>
+#include <QtCore/QTimer>
 #include <QtTest/QSignalSpy>
 
 #include "QGCLoggingCategory.h"
@@ -197,7 +198,17 @@ bool UnitTestBase::waitForCondition(const std::function<bool()>& condition, std:
     QElapsedTimer waitTimer;
     waitTimer.start();
 
-    if (QTest::qWaitFor(condition, timeout)) {
+    // QTest::qWaitFor sleeps 10 ms between event passes, which slows exchanges of many messages such as a vehicle's
+    // initial connect. The timer wakes the event loop to check conditions that no event announces.
+    QTimer wakeUp;
+    wakeUp.start(std::chrono::milliseconds(10));
+    bool met = condition();
+    while (!met && (waitTimer.durationElapsed() < timeout)) {
+        QCoreApplication::processEvents(QEventLoop::WaitForMoreEvents);
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        met = condition();
+    }
+    if (met) {
         return true;
     }
 
