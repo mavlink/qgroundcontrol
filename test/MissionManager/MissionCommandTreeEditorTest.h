@@ -1,5 +1,8 @@
 #pragma once
 
+#include <QtCore/QSet>
+#include <QtCore/QString>
+
 #include "UnitTest.h"
 
 class QQmlApplicationEngine;
@@ -17,4 +20,6 @@ private slots:
 
 private:
     QQmlApplicationEngine* _engine = nullptr;
+    /// What the editors tested so far depend on
+    QSet<QString> _testedEditors;
 };

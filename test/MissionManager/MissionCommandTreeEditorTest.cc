@@ -3,18 +3,62 @@
 #include <memory>
 #include <utility>
 
+#include <QtCore/QDebug>
+#include <QtCore/QMetaProperty>
 #include <QtCore/QRegularExpression>
 #include <QtQml/QQmlApplicationEngine>
 #include <QtQml/QQmlComponent>
 #include <QtQml/QQmlContext>
 
 #include "AppSettings.h"
+#include "CameraSection.h"
 #include "FirmwarePlugin.h"
 #include "FirmwarePluginManager.h"
+#include "MissionCommandTree.h"
+#include "MissionCommandUIInfo.h"
 #include "PlanMasterController.h"
 #include "QGCCorePlugin.h"
 #include "SettingsManager.h"
 #include "SimpleMissionItem.h"
+#include "SpeedSection.h"
+#include "Vehicle.h"
+#include "VehicleSupports.h"
+
+namespace {
+
+/// The values of @p object's properties, but for the objects among them.
+QString describe(const QObject& object)
+{
+    QString values;
+    QDebug stream(&values);
+    const QMetaObject* const metaObject = object.metaObject();
+    for (int i = 0; i < metaObject->propertyCount(); i++) {
+        const QMetaProperty property = metaObject->property(i);
+        if (!property.metaType().flags().testFlag(QMetaType::PointerToQObject)) {
+            stream << property.read(&object);
+        }
+    }
+    return values;
+}
+
+/// What @p item's editor is made from: items with the same description get the same editor.
+QString describeEditor(SimpleMissionItem& item, Vehicle* vehicle)
+{
+    const MissionCommandUIInfo* const uiInfo = MissionCommandTree::instance()->getUIInfo(vehicle, QGCMAVLink::VehicleClassGeneric, item.mavCommand());
+    QString description =
+        QString::number(vehicle->vtol()) + QString::number(vehicle->supports()->terrainFrame()) + describe(item) + describe(*item.speedSection()) + describe(*item.cameraSection());
+    if (uiInfo) {
+        description += describe(*uiInfo);
+        for (int param = 1; param <= 7; param++) {
+            bool showUI = false;
+            const MissionCmdParamInfo* const paramInfo = uiInfo->getParamInfo(param, showUI);
+            description += QString::number(showUI) + (paramInfo ? describe(*paramInfo) : QString());
+        }
+    }
+    return description;
+}
+
+}  // namespace
 
 void MissionCommandTreeEditorTest::initTestCase()
 {
@@ -66,11 +110,16 @@ void MissionCommandTreeEditorTest::_testEditors()
     }
     QVERIFY(!commands.isEmpty());
 
+    // Most commands have the same editor for several vehicles and firmwares, and one of each is enough
     QVariantList missionItems;
     for (const MAV_CMD command : std::as_const(commands)) {
         SimpleMissionItem* const simpleItem = new SimpleMissionItem(&masterController, false /* flyView */, false /* forLoad */);
         simpleItem->setCommand(command);
-        missionItems.append(QVariant::fromValue(simpleItem));
+        const QString editor = describeEditor(*simpleItem, masterController.controllerVehicle());
+        if (!_testedEditors.contains(editor)) {
+            _testedEditors.insert(editor);
+            missionItems.append(QVariant::fromValue(simpleItem));
+        }
     }
 
     QQmlContext context(_engine->rootContext());
