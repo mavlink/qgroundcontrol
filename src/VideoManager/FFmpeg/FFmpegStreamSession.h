@@ -10,6 +10,8 @@
 #include <QtCore/QString>
 #include <QtCore/QtTypes>
 #include <QtMultimedia/QVideoFrame>
+#include <QtNetwork/QHostAddress>
+#include <QtNetwork/QSslCertificate>
 
 #include "FFmpegDecodeQueue.h"
 #include "FFmpegPointers.h"
@@ -50,6 +52,10 @@ public:
         bool hardwareDecoding = true;
         /// Frames are presented at their pixel aspect ratio.
         bool squarePixels = true;
+        /// Set for an rtsps:// server whose self-signed certificate was accepted: the only one trusted then, under any
+        /// name, and the address of the server that presented it.
+        QSslCertificate trustedCertificate;
+        QHostAddress trustedAddress;
     };
 
     struct Failure

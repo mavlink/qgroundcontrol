@@ -42,6 +42,23 @@ bool VideoReceiver::isValidFileFormat(int format)
     return (format >= static_cast<int>(FileFormat::Mkv)) && (format <= static_cast<int>(FileFormat::Mp4));
 }
 
+QString VideoReceiver::refusedCertificateMessage(StreamCertificateTrust::Verdict verdict)
+{
+    using StreamCertificateTrust::Verdict;
+
+    if (verdict == Verdict::NotOptedIn) {
+        return tr(
+            "The video stream was not opened: its server's certificate is self-signed. If you trust the server, turn on 'Accept self-signed certificates' in the video settings.");
+    }
+    if (verdict == Verdict::Changed) {
+        return tr(
+            "The video stream was not opened: its server's certificate changed since it was first trusted. If the change is expected, turn 'Accept self-signed certificates' off "
+            "and on "
+            "again in the video settings to trust the new certificate.");
+    }
+    return tr("The video stream was not opened: its server's certificate is not trusted. It may be self-signed, expired or issued for another address.");
+}
+
 QSize VideoReceiver::presentedSize(const QVideoFrame& frame, QSize pictureSize)
 {
     if (!frame.isValid()) {

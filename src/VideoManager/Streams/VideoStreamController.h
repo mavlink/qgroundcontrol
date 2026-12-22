@@ -226,6 +226,8 @@ signals:
     void recordingStarted(const QString& file);
     void recordingFinished(const QString& file, const QString& error);
     void errorOccurred(const QString& message);
+    /// VideoReceiver::certificateTrusted().
+    void certificateTrusted(const QString& endpoint, const QString& digest);
 
 private:
     /// What the receiver is (or will be) configured with; nullopt when there is no stream to play.

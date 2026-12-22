@@ -4,7 +4,7 @@
 
 /// What every VideoReceiver does with a stream, whichever backend plays it. Each case runs against the GStreamer and
 /// the Qt Multimedia receiver, and the FFmpeg receiver where it is built, with the same H.264 RTP stream sent to a UDP
-/// port on loopback.
+/// port on loopback, or with an RTSP server's certificate.
 class VideoReceiverContractTest : public GStreamerTestBase
 {
     Q_OBJECT
@@ -18,6 +18,10 @@ private slots:
     void _testListensUntilStreamStarts();
     void _testIncompleteAddressStops_data();
     void _testIncompleteAddressStops();
+    void _testUntrustedCertificateStops_data();
+    void _testUntrustedCertificateStops();
+    void _testSelfSignedCertificateAccepted_data();
+    void _testSelfSignedCertificateAccepted();
     void _testStreamLossRestartPolicy_data();
     void _testStreamLossRestartPolicy();
     void _testRestartReopensPort_data();

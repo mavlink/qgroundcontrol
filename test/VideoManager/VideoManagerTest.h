@@ -10,6 +10,7 @@ private slots:
     void _testSettingReachesReceiver_data();
     void _testSettingReachesReceiver();
     void _testSettingChangesCoalesce();
+    void _testTrustedCertificateIsSaved();
     void _testRestartingSettingsRestartStreams_data();
     void _testRestartingSettingsRestartStreams();
     void _testStopVideoCancelsEverything();

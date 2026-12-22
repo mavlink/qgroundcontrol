@@ -49,7 +49,8 @@ deinterlacing it, so moving edges look like a comb. Set such an encoder to progr
 Connection settings vary by source type:
 
 - **RTSP URL** — full RTSP stream address. An `rtsp://` stream arrives over UDP, or over TCP when no UDP data arrives;
-  enter `rtspt://` instead to receive it over TCP from the start, as through a firewall that blocks UDP.
+  enter `rtspt://` instead to receive it over TCP from the start, as through a firewall that blocks UDP. An `rtsps://`
+  stream, which is encrypted, needs a certificate this system trusts, or **Accept self-signed certificates** below.
 - **TCP URL** — TCP stream address
 - **UDP URL** — the local address and port to listen on for a UDP stream (default: `0.0.0.0:5600`). `:5600` alone
   listens on every IPv4 address. With GStreamer, the stream doesn't start while another program is listening on
@@ -102,6 +103,11 @@ Connection settings vary by source type:
   the stream starts. A stream times out when nothing arrives for 3 s, or for 8 s if it is an RTSP stream. Only the RTSP
   time can be changed, with the `rtspTimeout` setting (in seconds, at least 1), which has no control on this page: a
   [settings override file](../../qgc-dev-guide/file_formats/settings_override.md) or a custom build sets it.
+- **Accept self-signed certificates** — play `rtsps://` streams from a camera or server whose certificate is self-signed
+  (default: off). QGroundControl saves the first certificate of each address and port once its stream plays, and refuses
+  a different one later; turn this setting off to forget them all. Connect for the first time over a network you trust,
+  as nothing vouches for that first certificate. The name in a self-signed certificate isn't checked, but an expired
+  one is refused. Hidden for **Qt Multimedia**, which can't play these streams.
 - **Force CPU video path** — disable hardware-accelerated rendering (use if video displays incorrectly). Changing it
   restarts the video stream.
 - **Force video decoder priority** — override the automatic decoder selection: Default / Software / Hardware / NVIDIA / VA-API / Direct3D / VideoToolbox / Intel. Only the families of the installed decoders are listed. Changing it restarts the video stream.

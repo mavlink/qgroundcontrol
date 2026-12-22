@@ -58,6 +58,7 @@ GstVideoReceiver::GstVideoReceiver(QObject* parent, const GstReceiverTimings& ti
     (void) connect(_worker, &GstReceiverWorker::recordingStarted, this, &GstVideoReceiver::recordingStarted);
     (void) connect(_worker, &GstReceiverWorker::recordingFinished, this, &GstVideoReceiver::recordingFinished);
     (void) connect(_worker, &GstReceiverWorker::errorOccurred, this, &GstVideoReceiver::errorOccurred);
+    (void) connect(_worker, &GstReceiverWorker::certificateTrusted, this, &GstVideoReceiver::certificateTrusted);
     // The video sink goes with the pipeline: it too holds the device.
     (void) connect(_worker, &GstReceiverWorker::graphicsDeviceLost, this, &GstVideoReceiver::restart);
 

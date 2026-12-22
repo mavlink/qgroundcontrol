@@ -6,6 +6,7 @@
 #include <QtCore/QLoggingCategory>
 #include <QtCore/QTimer>
 
+#include "StreamCertificateCheck.h"
 #include "StreamSupervisor.h"
 #include "StreamWatchdog.h"
 #include "VideoReceiver.h"
@@ -22,7 +23,10 @@
 /// - A session that fails (fail()), or that its StreamWatchdog finds stalled, ends. The StreamSupervisor then
 ///   reconnects after 1 s, doubling up to 30 s, while autoReconnect is on, and the stream stops with errorOccurred()
 ///   otherwise, which also ends its recording. A UDP port nobody sends to yet hasn't failed: once FFmpeg gives up on
-///   it, a new session listens at once.
+///   it, a new session listens at once. An rtsps:// stream that didn't open stops for good, with a message that says
+///   so, when its server's certificate isn't trusted (StreamCertificateCheck). One that is accepted though self-signed
+///   has a new session open at once, for that certificate alone, of a backend that can (canTrustCertificate()). Once
+///   that certificate is saved, the server is asked for it before the session, which would fail without it.
 /// - Once a second while a session runs, the watchdog is asked, and then the backend for its stats (sampleSession()).
 ///
 /// The watchdog's sink frames are the pictures at the output, which the backend notes (_watchdog.noteSinkFrame()): one
@@ -57,6 +61,8 @@ protected:
     virtual bool hasSession() const = 0;
     /// Has open() called for the session start() started: now, or once what the last session held is free.
     virtual void openWhenReady() = 0;
+    /// Whether openSession() can have _trustedServer's certificate accepted.
+    virtual bool canTrustCertificate() const { return false; }
     /// Opens a session that plays @p source as _sessionConfig says. The watchdog watches it already.
     virtual void openSession(const VideoStreamUri::FFmpegSource& source) = 0;
     /// Ends the session, if any, without waiting for it: no picture from it any more, and what it counted is forgotten.
@@ -89,12 +95,21 @@ protected:
     Config _sessionConfig;
     /// Of the current session.
     StreamWatchdog _watchdog;
+    /// The server the current session is for, when only its self-signed certificate, which was accepted, is to be
+    /// trusted; no certificate otherwise.
+    StreamCertificateCheck::Result _trustedServer;
 
 private:
     /// Ends the session: no picture or stats.
     void _stopSession();
     /// The session listens on a UDP port, for at least its timeout, and no stream has arrived.
     bool _awaitingSender() const;
+    /// The session, which has ended, failed with @p message for the user and @p reason for the log.
+    void _sessionFailed(const QString& message, const QString& reason, bool permanent);
+    void _checkCertificate(const QString& failure);
+    void _onCertificateChecked(const StreamCertificateCheck::Result& result);
+    /// Tells of _trustedServer's certificate, now that the stream plays, unless it was trusted before.
+    void _reportTrustedCertificate();
     /// The stream has stopped for good, until it is started over: ends its recording and reports @p message.
     void _onHalted(const QString& message);
     void _sample();
@@ -103,4 +118,10 @@ private:
     const PacketsNoted _packetsNoted;
     /// Since the session was opened.
     QElapsedTimer _sinceOpened;
+    /// Runs between a session's failure and what follows from it, which _uncheckedFailure is the reason for, or ahead
+    /// of a session, when that is empty.
+    StreamCertificateCheck _certificateCheck;
+    QString _uncheckedFailure;
+    /// The session's server presented a certificate that needs no saved one.
+    bool _certificateChecked = false;
 };

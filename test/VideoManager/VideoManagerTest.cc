@@ -94,6 +94,37 @@ void VideoManagerTest::_testSettingChangesCoalesce()
     QCOMPARE(_primary->config().timeout, std::chrono::seconds(15));
 }
 
+void VideoManagerTest::_testTrustedCertificateIsSaved()
+{
+    Fact* const accept = _videoSettings->acceptSelfSignedCertificates();
+    Fact* const trusted = _videoSettings->trustedCertificates();
+    _facts->set(trusted, QStringLiteral("other.local:322|0a"));
+    _facts->set(accept, true);
+    _facts->set(_videoSettings->videoSource(), QString(VideoSettings::videoSourceRTSP));
+    _facts->set(_videoSettings->rtspUrl(), QStringLiteral("rtsps://user:pass@cam.local/main"));
+    _settle();
+    QVERIFY(_primary->config().acceptSelfSignedCertificate);
+    QVERIFY(_primary->config().trustedCertificate.isEmpty());
+    const VideoReceiver::Config untrusted = _primary->config();
+
+    emit _primary->certificateTrusted(QStringLiteral("cam.local:322"), QStringLiteral("0b"));
+    // Of another stream of the server that connected at the same time: the first one stays.
+    emit _primary->certificateTrusted(QStringLiteral("cam.local:322"), QStringLiteral("0c"));
+    _settle();
+    QCOMPARE(trusted->rawValue().toString(), QStringLiteral("other.local:322|0a cam.local:322|0b"));
+    QCOMPARE(_primary->config().trustedCertificate, QStringLiteral("0b"));
+    QVERIFY(_primary->config().sameStreamAs(untrusted));
+
+    _facts->set(accept, false);
+    _settle();
+    QVERIFY(trusted->rawValue().toString().isEmpty());
+    QVERIFY(!_primary->config().acceptSelfSignedCertificate);
+    QVERIFY(!_primary->config().sameStreamAs(untrusted));
+    // Late, from a stream that was still playing.
+    emit _primary->certificateTrusted(QStringLiteral("cam.local:322"), QStringLiteral("0b"));
+    QVERIFY(trusted->rawValue().toString().isEmpty());
+}
+
 void VideoManagerTest::_testRestartingSettingsRestartStreams_data()
 {
     QTest::addColumn<QString>("setting");

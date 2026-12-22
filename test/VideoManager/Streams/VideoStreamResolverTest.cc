@@ -133,6 +133,8 @@ void VideoStreamResolverTest::_testStreamSettingsPassThrough()
     settings.softwareDecoderThreads = 3;
     settings.autoReconnect = false;
     settings.audio = true;
+    // For rtsps:// streams only, which none of these is.
+    settings.acceptSelfSignedCertificates = true;
     const auto streamInfo = VideoTestHelpers::makeStreamInfo(VIDEO_STREAM_TYPE_RTSP, "rtsp://10.0.0.1/thermal");
 
     for (const auto& [info, role] :
@@ -143,9 +145,42 @@ void VideoStreamResolverTest::_testStreamSettingsPassThrough()
         QCOMPARE(config->rtpJitterLatencyMs, 250);
         QCOMPARE(config->softwareDecoderThreads, 3);
         QVERIFY(!config->autoReconnect);
+        QVERIFY(!config->acceptSelfSignedCertificate);
         // One stream is heard at a time: the main one.
         QCOMPARE(config->audio, role == Role::Primary);
     }
+}
+
+void VideoStreamResolverTest::_testTrustedCertificate_data()
+{
+    QTest::addColumn<QString>("url");
+    QTest::addColumn<QString>("expected");
+
+    QTest::newRow("default port") << QStringLiteral("rtsps://user:pass@cam.local/main") << QStringLiteral("0a");
+    QTest::newRow("same port given") << QStringLiteral("rtsps://CAM.local:322/other") << QStringLiteral("0a");
+    QTest::newRow("another port") << QStringLiteral("rtsps://cam.local:8322/main") << QStringLiteral("0b");
+    QTest::newRow("IPv6 address") << QStringLiteral("rtsps://[fd00::1]/main") << QStringLiteral("0c");
+    QTest::newRow("host whose name ends another's") << QStringLiteral("rtsps://local/main") << QString();
+}
+
+void VideoStreamResolverTest::_testTrustedCertificate()
+{
+    QFETCH(QString, url);
+    QFETCH(QString, expected);
+
+    VideoStreamResolver::Settings settings = manualSettings(VideoSettings::videoSourceRTSP);
+    settings.rtspUrl = url;
+    settings.trustedCertificates = QStringLiteral("cam.local:322|0a cam.local:8322|0b [fd00::1]:322|0c");
+    std::optional<VideoReceiver::Config> config = VideoStreamResolver::resolve(settings, nullptr, Role::Primary);
+    QVERIFY(config.has_value());
+    QVERIFY(!config->acceptSelfSignedCertificate);
+    QVERIFY(config->trustedCertificate.isEmpty());
+
+    settings.acceptSelfSignedCertificates = true;
+    config = VideoStreamResolver::resolve(settings, nullptr, Role::Primary);
+    QVERIFY(config.has_value());
+    QVERIFY(config->acceptSelfSignedCertificate);
+    QCOMPARE(config->trustedCertificate, expected);
 }
 
 void VideoStreamResolverTest::_testDisplayConfig_data()

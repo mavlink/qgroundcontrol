@@ -18,6 +18,7 @@ add_qgc_test_suites(
     Receiver/KeyframeIntervalMeterTest
     Receiver/RecordingPlanTest
     QtMultimedia/SharedVideoFrameTest
+    Receiver/StreamCertificateCheckTest
     Receiver/StreamSupervisorTest
     Receiver/StreamWatchdogTest
     UVC/UVCCameraControllerTest

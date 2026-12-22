@@ -6,6 +6,7 @@
 #include <QtCore/QCoreApplication>
 #include <QtCore/QThread>
 #include <QtCore/QTimer>
+#include <QtCore/QUrl>
 
 #include "GstSourceFactory.h"
 #include "GstVideoReceiver.h"
@@ -97,7 +98,7 @@ void GstReceiverWorker::_onConfigChanged(const VideoReceiver::Config& previous)
         return;
     }
 
-    // Only autoReconnect changed, which applies at once.
+    // Of what changed, only autoReconnect applies at once.
     switch (_supervisor->autoReconnectChanged(config.autoReconnect)) {
     case StreamSupervisor::AutoReconnectChange::Halted:
         _onHalted(_supervisor->lastFailure());
@@ -177,6 +178,7 @@ void GstReceiverWorker::_startSession()
         .rtpJitterLatencyMs = _requested.config.rtpJitterLatencyMs,
         .audio = _requested.config.audio,
         .softwareDecoderThreads = _requested.config.softwareDecoderThreads,
+        .certificatePolicy = _requested.config.certificatePolicy(),
         .timings = _timings,
     };
     _session = new PipelineSession(settings, *this, _watchdog, _dotDumper, this);
@@ -312,6 +314,9 @@ QString GstReceiverWorker::_redactedUri() const
 void GstReceiverWorker::onSessionStreaming()
 {
     _supervisor->sessionStreaming();
+    if (const QString accepted = _session->acceptedCertificate(); !accepted.isEmpty() && _requested.config.trustedCertificate.isEmpty()) {
+        emit certificateTrusted(StreamCertificateTrust::endpoint(QUrl(_requested.config.uri)), accepted);
+    }
 }
 
 void GstReceiverWorker::onSessionGraphicsDeviceLost()

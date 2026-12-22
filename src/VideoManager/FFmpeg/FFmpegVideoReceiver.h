@@ -55,6 +55,8 @@ protected:
 
     /// Once the sessions it replaces have ended.
     void openWhenReady() override;
+    bool canTrustCertificate() const override { return true; }
+
     void openSession(const VideoStreamUri::FFmpegSource& source) override;
     /// The session finishes on its thread.
     void closeSession() override;

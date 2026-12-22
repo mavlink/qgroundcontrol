@@ -6,6 +6,7 @@
 #include <QtCore/QCoreApplication>
 #include <QtCore/QFile>
 #include <QtCore/QLibrary>
+#include <QtCore/QTemporaryFile>
 #include <QtCore/QUrl>
 #ifdef Q_OS_ANDROID
 #include <QtCore/QJniEnvironment>
@@ -289,7 +290,20 @@ std::optional<FFmpegStreamSession::Failure> FFmpegStreamSession::_receive()
     if (source.takesNetworkTimeout()) {
         options.set("timeout", std::chrono::duration_cast<std::chrono::microseconds>(_settings.networkTimeout).count());
     }
-    if (!source.transport || (source.url.scheme() == QLatin1String("rtsps"))) {
+    QUrl url = source.url;
+    // FFmpeg reads it as it connects.
+    QTemporaryFile trustedCertificate;
+    if (!_settings.trustedCertificate.isNull()) {
+        if (!trustedCertificate.open() || (trustedCertificate.write(_settings.trustedCertificate.toPem()) < 0) || !trustedCertificate.flush()) {
+            return Failure{trustedCertificate.errorString()};
+        }
+        options.set("ca_file", QFile::encodeName(trustedCertificate.fileName()).constData());
+        // An empty name leaves the certificate's unchecked. FFmpeg takes one only for a server given by its address.
+        options.set("verifyhost", "");
+        if (QHostAddress(url.host()).isNull()) {
+            url.setHost(_settings.trustedAddress.toString());
+        }
+    } else if (!source.transport || (url.scheme() == QLatin1String("rtsps"))) {
         if (const QByteArray caBundle = FFmpegQtInternals::caBundleFile(); !caBundle.isEmpty()) {
             options.set("ca_file", caBundle.constData());
         }
@@ -318,8 +332,7 @@ std::optional<FFmpegStreamSession::Failure> FFmpegStreamSession::_receive()
 
     qCDebug(FFmpegVideoReceiverLog) << "Opening" << _settings.redactedUri;
     AVFormatContext* opened = input.release();
-    const QByteArray url = source.url.toEncoded();
-    const int openResult = avformat_open_input(&opened, url.constData(), format, &options.dictionary);
+    const int openResult = avformat_open_input(&opened, url.toEncoded().constData(), format, &options.dictionary);
     input.reset(opened);
     if (openResult < 0) {
         const bool permanent = (openResult == AVERROR_PROTOCOL_NOT_FOUND) || (openResult == AVERROR_DEMUXER_NOT_FOUND);

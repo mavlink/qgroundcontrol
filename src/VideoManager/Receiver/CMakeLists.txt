@@ -13,6 +13,10 @@ target_sources(
         RecordingPlan.h
         SessionVideoReceiver.cc
         SessionVideoReceiver.h
+        StreamCertificateCheck.cc
+        StreamCertificateCheck.h
+        StreamCertificateTrust.cc
+        StreamCertificateTrust.h
         StreamSupervisor.cc
         StreamSupervisor.h
         StreamWatchdog.cc

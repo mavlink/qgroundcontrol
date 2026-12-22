@@ -8,7 +8,14 @@
 #include <gst/rtsp/gstrtspurl.h>
 #include <gst/sdp/gstsdpmessage.h>
 
+// gdbusintrospection.h's `signals` member collides with Qt's `signals` keyword macro.
+#pragma push_macro("signals")
+#undef signals
+#include <gio/gio.h>
+#pragma pop_macro("signals")
+
 #include <QtCore/QUrl>
+#include <QtNetwork/QSslCertificate>
 
 #include "QGCNetworkHelper.h"
 #include "UdpReceiveBuffer.h"
@@ -96,6 +103,52 @@ gboolean skipPauseRequest([[maybe_unused]] GstElement* rtspsrc, GstRTSPMessage* 
     return pause ? FALSE : TRUE;
 }
 
+constexpr char kSourceName[] = "source";
+// The verdict, a StreamCertificateTrust::Verdict that isn't Accepted, which is 0.
+constexpr char kCertificateRefusalKey[] = "qgc-certificate-refusal";
+constexpr char kAcceptedCertificateKey[] = "qgc-accepted-certificate";
+
+QSslCertificate toQSslCertificate(GTlsCertificate* certificate)
+{
+    GByteArray* der = nullptr;
+    g_object_get(certificate, "certificate", &der, nullptr);
+    if (!der) {
+        return QSslCertificate();
+    }
+    const QSslCertificate converted(QByteArray(reinterpret_cast<const char*>(der->data), static_cast<qsizetype>(der->len)), QSsl::Der);
+    g_byte_array_unref(der);
+    return converted;
+}
+
+// Asked only about a certificate that failed the validation. @p data: the StreamCertificateTrust::Policy, this
+// handler's own.
+gboolean judgeCertificate(GstElement* rtspsrc, [[maybe_unused]] GTlsConnection* connection, GTlsCertificate* certificate, GTlsCertificateFlags errors, gpointer data)
+{
+    using StreamCertificateTrust::Verdict;
+
+    auto* const policy = static_cast<StreamCertificateTrust::Policy*>(data);
+    constexpr guint kIssuerOrNameErrors = G_TLS_CERTIFICATE_UNKNOWN_CA | G_TLS_CERTIFICATE_BAD_IDENTITY;
+    const QSslCertificate presented = toQSslCertificate(certificate);
+    const Verdict verdict = ((static_cast<guint>(errors) & ~kIssuerOrNameErrors) == 0) ? StreamCertificateTrust::judge(presented, *policy) : Verdict::NotTrusted;
+    qCDebug(GstSourceFactoryLog) << "The RTSP server's certificate is not trusted by itself, GTlsCertificateFlags" << Qt::hex << static_cast<guint>(errors)
+                                 << ((verdict == Verdict::Accepted) ? "but accepted as self-signed" : "and refused");
+    if (verdict != Verdict::Accepted) {
+        g_object_set_data(G_OBJECT(rtspsrc), kCertificateRefusalKey, GINT_TO_POINTER(static_cast<int>(verdict)));
+        return FALSE;
+    }
+    if (!g_object_get_data(G_OBJECT(rtspsrc), kAcceptedCertificateKey)) {
+        // rtspsrc connects anew as it falls back to TCP: to the same server.
+        policy->trustedDigest = StreamCertificateTrust::digest(presented);
+        g_object_set_data_full(G_OBJECT(rtspsrc), kAcceptedCertificateKey, g_strdup(policy->trustedDigest.toLatin1().constData()), g_free);
+    }
+    return TRUE;
+}
+
+void deleteCertificatePolicy(gpointer data, [[maybe_unused]] GClosure* closure)
+{
+    delete static_cast<StreamCertificateTrust::Policy*>(data);
+}
+
 }  // namespace
 
 bool isValidRtspUri(const gchar* uri_str)
@@ -122,6 +175,18 @@ bool isValidRtspUri(const gchar* uri_str)
     return hasHost;
 }
 
+std::optional<StreamCertificateTrust::Verdict> certificateRefusal(GstElement* rtspsrc)
+{
+    const int verdict = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(rtspsrc), kCertificateRefusalKey));
+    return (verdict != 0) ? std::optional(static_cast<StreamCertificateTrust::Verdict>(verdict)) : std::nullopt;
+}
+
+QString acceptedCertificate(GstElement* sourceBin)
+{
+    const GstElementPtr rtspsrc = adoptElement(gst_bin_get_by_name(GST_BIN(sourceBin), kSourceName));
+    return rtspsrc ? QString::fromLatin1(static_cast<const char*>(g_object_get_data(G_OBJECT(rtspsrc.get()), kAcceptedCertificateKey))) : QString();
+}
+
 bool isVideoMedia(const GstStructure* structure)
 {
     return g_strcmp0(gst_structure_get_string(structure, "media"), "video") == 0;
@@ -139,7 +204,7 @@ GstElementPtr buildRtspSource(const QString& uri, const QUrl& sourceUrl, const C
         return nullptr;
     }
 
-    GstElementPtr source = makeElement("rtspsrc", "source");
+    GstElementPtr source = makeElement("rtspsrc", kSourceName);
     if (!source) {
         qCWarning(GstSourceFactoryLog) << "gst_element_factory_make('rtspsrc') failed";
         return nullptr;
@@ -177,6 +242,8 @@ GstElementPtr buildRtspSource(const QString& uri, const QUrl& sourceUrl, const C
     (void) g_signal_connect(source.get(), "select-stream", G_CALLBACK(selectRtspStream), config.audio ? GINT_TO_POINTER(TRUE) : nullptr);
     (void) g_signal_connect(source.get(), "on-sdp", G_CALLBACK(advertiseKeyframeRequests), nullptr);
     (void) g_signal_connect(source.get(), "before-send", G_CALLBACK(skipPauseRequest), nullptr);
+    (void) g_signal_connect_data(source.get(), "accept-certificate", G_CALLBACK(judgeCertificate), new StreamCertificateTrust::Policy(config.certificatePolicy),
+                                 deleteCertificatePolicy, static_cast<GConnectFlags>(0));
     g_object_set(source.get(), "teardown-timeout", kRtspTeardownTimeoutNs, nullptr);
 
     const QString rtspUser = sourceUrl.userName(QUrl::FullyDecoded);

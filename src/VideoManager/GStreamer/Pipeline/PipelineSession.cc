@@ -8,6 +8,7 @@
 #include <QtCore/QDeadlineTimer>
 
 #include "GStreamerHelpers.h"
+#include "GstRtspSource.h"
 #include "GstSourceFactory.h"
 #include "GstVideoReceiver.h"
 #include "HwBuffers/HwBuffers.h"
@@ -74,6 +75,12 @@ bool isUnauthorizedError(const GError* error)
     return g_error_matches(error, GST_RESOURCE_ERROR, GST_RESOURCE_ERROR_NOT_AUTHORIZED);
 }
 
+/// Why the source refused the certificate of the RTSP server, if it did.
+std::optional<StreamCertificateTrust::Verdict> certificateRefusal(GstMessage* message)
+{
+    return postedByRtspSrc(message) ? GStreamer::SourceFactory::certificateRefusal(GST_ELEMENT(GST_MESSAGE_SRC(message))) : std::nullopt;
+}
+
 /// Errors that a reconnect can't fix.
 bool isPermanentError(GstMessage* message, const GError* error)
 {
@@ -82,7 +89,7 @@ bool isPermanentError(GstMessage* message, const GError* error)
         // is missing, and the next attempt may get one.
         return !postedByRtspSrc(message);
     }
-    return g_error_matches(error, GST_CORE_ERROR, GST_CORE_ERROR_MISSING_PLUGIN) || isUnauthorizedError(error);
+    return g_error_matches(error, GST_CORE_ERROR, GST_CORE_ERROR_MISSING_PLUGIN) || isUnauthorizedError(error) || certificateRefusal(message);
 }
 
 /// What the element added, in the debug string, to the text of its error's code: all there is to tell a refused
@@ -202,6 +209,7 @@ std::optional<PipelineSession::Failure> PipelineSession::start()
     sourceConfig.doRetransmission = (_settings.rtpJitterLatencyMs >= kMinRetransmissionLatencyMs) && (sourceConfig.jitterBuffer != GStreamer::SourceFactory::JitterBuffer::None);
     sourceConfig.rtspTcpTimeout = _settings.timings.rtspTcpTimeout;
     sourceConfig.audio = _settings.audio;
+    sourceConfig.certificatePolicy = _settings.certificatePolicy;
     if (_settings.audio) {
         _audio = std::make_unique<AudioBranch>(_pipeline.get(), _settings.redactedUri);
     }
@@ -449,9 +457,14 @@ void PipelineSession::_onBusError(GstMessage* message)
 
     qCWarning(GstVideoReceiverLog) << "GStreamer error from" << messageSourcePath(message) << ":" << text << "debug:" << debugText;
     _dotDumper.snapshot(_pipeline.get(), QStringLiteral("pipeline-error"));
-    const QString userMessage = isUnauthorizedError(error.get())
-        ? tr("The video stream refused the connection: its user name or password is missing or wrong.")
-        : tr("Video stream error: %1").arg(description);
+    QString userMessage;
+    if (isUnauthorizedError(error.get())) {
+        userMessage = tr("The video stream refused the connection: its user name or password is missing or wrong.");
+    } else if (const auto refusal = certificateRefusal(message)) {
+        userMessage = VideoReceiver::refusedCertificateMessage(*refusal);
+    } else {
+        userMessage = tr("Video stream error: %1").arg(description);
+    }
     _fail({.reason = QStringLiteral("pipeline error"), .message = userMessage, .permanent = isPermanentError(message, error.get())});
 }
 
@@ -499,6 +512,11 @@ void PipelineSession::_linkAudioPad(GstPad* pad)
         (void) _audio->link(pad);
     }
     _dotDumper.dump(_pipeline.get(), "pipeline-with-audio");
+}
+
+QString PipelineSession::acceptedCertificate() const
+{
+    return _source ? GStreamer::SourceFactory::acceptedCertificate(_source) : QString();
 }
 
 void PipelineSession::_onFirstFrame()

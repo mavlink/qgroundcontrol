@@ -54,6 +54,7 @@ public:
         /// Plays the RTSP stream's audio through an AudioBranch.
         bool audio = false;
         int softwareDecoderThreads = 1;
+        StreamCertificateTrust::Policy certificatePolicy{};
         GstReceiverTimings timings{};
     };
 
@@ -61,7 +62,7 @@ public:
     {
         QString reason;          ///< For the log.
         QString message;         ///< For the user.
-        bool permanent = false;  ///< Retrying can't help: unsupported URI, missing plugin, refused credentials.
+        bool permanent = false;  ///< Retrying can't help: unsupported URI, missing plugin, refused credentials or certificate.
     };
 
     /// Called on the worker. Only onSessionFailed(), which comes from the event loop, may end the session; the others
@@ -91,6 +92,9 @@ public:
     void setRecording(const std::optional<RecordingBranch::Request>& request);
     /// DecodingBranch::restartDecoder().
     void restartDecoder(const char* reason, const QString& cause);
+
+    /// Of a streaming session: SourceFactory::acceptedCertificate().
+    QString acceptedCertificate() const;
 
     bool displaying() const;
     GstQgc::PathStats sinkPathStats() const;

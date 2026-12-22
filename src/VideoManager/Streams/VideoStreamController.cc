@@ -180,6 +180,7 @@ void VideoStreamController::setReceiver(VideoReceiver* receiver)
             emit recordingFinished(file, error);
         });
         (void) connect(_receiver, &VideoReceiver::errorOccurred, this, &VideoStreamController::errorOccurred);
+        (void) connect(_receiver, &VideoReceiver::certificateTrusted, this, &VideoStreamController::certificateTrusted);
         _receiver->setDisplayConfig(_resolvedDisplayConfig());
         _receiver->setVideoOutput(_displaySuspended ? nullptr : _videoOutput.data());
         _apply();

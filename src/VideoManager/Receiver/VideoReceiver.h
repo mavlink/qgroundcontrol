@@ -12,6 +12,7 @@
 #include <QtMultimedia/QMediaRecorder>
 #include <QtQmlIntegration/QtQmlIntegration>
 
+#include "StreamCertificateTrust.h"
 #include "VideoScreenshot.h"
 #include "VideoStreamStats.h"
 
@@ -66,14 +67,24 @@ public:
         /// Frames a software decoder decodes at once, each on a thread of its own; above 1, each delays the picture
         /// by a frame at most. For the software decoders of the GStreamer receiver (libav) and of the FFmpeg receiver.
         int softwareDecoderThreads = 1;
-        /// Reconnect with backoff after a failure. Applies at once; changing any other field restarts the stream.
+        /// Play an rtsps:// stream whose server has a self-signed certificate, as StreamCertificateTrust says. Not Qt
+        /// Multimedia's receiver, whose player can't be told to.
+        bool acceptSelfSignedCertificate = false;
+        /// The certificate trusted for the URI's server, as StreamCertificateTrust::Policy has it. Used from the next
+        /// connection on.
+        QString trustedCertificate{};
+        /// Reconnect with backoff after a failure. Applies at once; changing any other field but trustedCertificate
+        /// restarts the stream.
         bool autoReconnect = true;
 
-        /// @p other describes the stream this one does: they differ in autoReconnect at most.
+        StreamCertificateTrust::Policy certificatePolicy() const { return {.acceptSelfSigned = acceptSelfSignedCertificate, .trustedDigest = trustedCertificate}; }
+
+        /// @p other describes the stream this one does: they differ in autoReconnect and trustedCertificate at most.
         bool sameStreamAs(const Config& other) const
         {
             Config same = other;
             same.autoReconnect = autoReconnect;
+            same.trustedCertificate = trustedCertificate;
             return same == *this;
         }
 
@@ -111,6 +122,8 @@ public:
     /// The comment every receiver's recordings carry: the application and its version.
     static QString recordingComment();
     static bool isValidFileFormat(int format);
+    /// The errorOccurred() message of a stream whose server's certificate was refused, as @p verdict says.
+    static QString refusedCertificateMessage(StreamCertificateTrust::Verdict verdict);
     /// The size @p frame is presented at: its format's viewport (the picture without decoder padding or crop), else the
     /// whole frame, turned by the rotation Qt presents it with. Invalid for an invalid frame. A valid @p pictureSize
     /// stands in for the viewport's, which is smaller where it leaves out the padding of a squeezed texture.
@@ -145,7 +158,7 @@ public:
     /// The stream's health, measured about once a second while it streams; invalid while it doesn't.
     VideoStreamStats stats() const { return _stats; }
 
-    /// Stores @p config. While active, a change to anything but autoReconnect restarts the stream; an empty URI stops
+    /// Stores @p config. While active, a change that makes it another stream (Config::sameStreamAs()) restarts it; an empty URI stops
     /// it until a URI is set again.
     void setConfig(const Config& config);
 
@@ -209,6 +222,9 @@ signals:
     /// can't be decoded, recording error, a screenshot that couldn't be saved). Not emitted for failures the receiver
     /// recovers from by reconnecting.
     void errorOccurred(const QString& message);
+    /// The stream plays from a server whose self-signed certificate, of @p digest, was accepted as the first one of
+    /// its @p endpoint: to be the config's trustedCertificate from now on (StreamCertificateTrust).
+    void certificateTrusted(const QString& endpoint, const QString& digest);
 
 protected:
     virtual void onConfigChanged() = 0;

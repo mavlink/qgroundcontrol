@@ -144,6 +144,14 @@ void VideoManager::_connectSource(VideoStreamController* source)
         qCWarning(VideoManagerLog) << source->name() << message;
         QGC::showAppMessage(message);
     });
+    (void) connect(source, &VideoStreamController::certificateTrusted, this, [this](const QString& endpoint, const QString& digest) {
+        Fact* const trusted = _videoSettings->trustedCertificates();
+        const QString saved = trusted->rawValue().toString();
+        // The setting may be off again by now, or another stream of the server have had its certificate saved.
+        if (_videoSettings->acceptSelfSignedCertificates()->rawValue().toBool() && StreamCertificateTrust::trustedDigest(saved, endpoint).isEmpty()) {
+            trusted->setRawValue(StreamCertificateTrust::withTrusted(saved, endpoint, digest));
+        }
+    });
 }
 
 void VideoManager::_updateSourceSummary()
@@ -192,6 +200,13 @@ void VideoManager::_connectSettings()
     // Connected before the reactions, which then find both settings as they are to be.
     (void) connect(_videoSettings->uvcTileCamera(), &Fact::rawValueChanged, this, [this] { _videoSettings->uvcTileCameraAsMainPicture()->setRawValue(false); });
 
+    // Also before the reactions. Turned on again, it trusts the certificates presented then.
+    (void) connect(_videoSettings->acceptSelfSignedCertificates(), &Fact::rawValueChanged, this, [this](const QVariant& accept) {
+        if (!accept.toBool()) {
+            _videoSettings->trustedCertificates()->setRawValue(QString());
+        }
+    });
+
     // How a change to a video setting reaches the sources. Not listed: forcedAspectRatio, which each
     // VideoStreamController follows itself; videoFit and gridLines, read by QML; showTelemetryOverlay, read by
     // VideoTelemetryOverlay; recordingFormat, uvcRecordingCodec and uvcRecordingQuality, read when a recording starts;
@@ -199,8 +214,8 @@ void VideoManager::_connectSettings()
     // uvcCameraRotation, uvcCameraMirror, uvcWhiteBalance, uvcZoom, uvcExposureCompensation and uvcFocusMode, which go
     // to the USB camera (below).
 
-    // Live: the sources resolve their config again. VideoReceiver restarts for a changed config, except for a change
-    // of autoReconnect alone, which applies at once.
+    // Live: the sources resolve their config again. VideoReceiver restarts for a config of another stream
+    // (VideoReceiver::Config::sameStreamAs()).
     const auto reconfigure = [this] {
         _updateState();
         for (VideoStreamController* source : std::as_const(_sources)) {
@@ -210,7 +225,7 @@ void VideoManager::_connectSettings()
     for (Fact* const fact :
          {_videoSettings->videoSource(), _videoSettings->udpUrl(), _videoSettings->tcpUrl(), _videoSettings->rtspUrl(), _videoSettings->rtspTimeout(),
           _videoSettings->lowLatencyMode(), _videoSettings->rtpJitterLatencyMs(), _videoSettings->audioEnabled(), _videoSettings->softwareDecoderThreads(),
-          _videoSettings->rtspAutoReconnect(), _videoSettings->disableWhenDisarmed(),
+          _videoSettings->rtspAutoReconnect(), _videoSettings->acceptSelfSignedCertificates(), _videoSettings->trustedCertificates(), _videoSettings->disableWhenDisarmed(),
           // Which sources there are, and what the camera source plays.
           _videoSettings->maxVideoTiles(), _videoSettings->uvcTileCamera(), _videoSettings->uvcTileCameraAsMainPicture()}) {
         (void) connect(fact, &Fact::rawValueChanged, this, reconfigure);

@@ -108,6 +108,8 @@ void FFmpegVideoReceiver::openSession(const VideoStreamUri::FFmpegSource& source
         // Off when the software decoder or the CPU video path is forced: frames decoded in software are in memory.
         .hardwareDecoding = displayConfig().gpuZeroCopy,
         .squarePixels = !displayConfig().disablePixelAspectRatio,
+        .trustedCertificate = _trustedServer.certificate,
+        .trustedAddress = _trustedServer.address,
     };
     FFmpegStreamSession::Listener& listener = *this;
     _session = std::make_unique<FFmpegStreamSession>(++_lastSessionId, settings, listener, *_recorder, _watchdog);

@@ -7,13 +7,21 @@
 #include <QtCore/QFileInfo>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QTemporaryDir>
+#include <QtCore/QtEndian>
 #include <QtMultimediaQuick/private/qquickvideooutput_p.h>
+#include <QtNetwork/QSslCertificate>
+#include <QtNetwork/QSslConfiguration>
+#include <QtNetwork/QSslKey>
+#include <QtNetwork/QSslServer>
+#include <QtNetwork/QSslSocket>
+#include <QtNetwork/QUdpSocket>
 #include <QtQuick/QQuickWindow>
 #include <QtTest/QSignalSpy>
 
 #include "GStreamerTestHelpers.h"
 #include "GstReceiverTimings.h"
 #include "GstVideoReceiver.h"
+#include "NTRIP/Support/NTRIPTlsTestFixtures.h"
 #include "QtMultimedia/QtMultimediaReceiverTestSupport.h"
 #include "QtMultimedia/QtMultimediaVideoReceiverTest.h"
 #include "QtMultimediaVideoReceiver.h"
@@ -159,6 +167,126 @@ struct ContractStream
     GstTest::FixtureRtpSender sender;
 };
 
+/// An RTSP server on loopback that sends the test stream over TLS, inside the RTSP connection. Every certificate of
+/// NTRIPTlsTestFixtures.h is for its key.
+class TlsRtspServer
+{
+public:
+    explicit TlsRtspServer(const QByteArray& certificatePem)
+    {
+        setCertificate(certificatePem);
+        (void) QObject::connect(&_server, &QSslServer::startedEncryptionHandshake, &_server, [this] { ++_connections; });
+        (void) QObject::connect(&_server, &QSslServer::pendingConnectionAvailable, &_server, [this] { _serve(_server.nextPendingConnection()); });
+        (void) QObject::connect(&_rtp, &QUdpSocket::readyRead, &_rtp, [this] { _forwardRtp(); });
+    }
+
+    /// Made so far, those that ended with the certificate too.
+    int connections() const { return _connections; }
+
+    /// Refuses connections from now on.
+    void close() { _server.close(); }
+
+    [[nodiscard]] bool listen() { return _server.listen(QHostAddress::LocalHost) && _rtp.bind(QHostAddress::LocalHost); }
+
+    /// For the connections from now on.
+    void setCertificate(const QByteArray& pem)
+    {
+        QSslConfiguration tls = QSslConfiguration::defaultConfiguration();
+        tls.setLocalCertificate(QSslCertificate(pem, QSsl::Pem));
+        tls.setPrivateKey(QSslKey(GPSTest::PRIVATE_KEY_PEM, QSsl::Rsa, QSsl::Pem));
+        _server.setSslConfiguration(tls);
+    }
+
+    QString endpoint() const { return QStringLiteral("localhost:%1").arg(_server.serverPort()); }
+
+    QString uri() const { return QStringLiteral("rtsps://%1/test").arg(endpoint()); }
+
+private:
+    void _serve(QTcpSocket* client)
+    {
+        _client = client;
+        _received.clear();
+        _sender.stop();
+        (void) QObject::connect(client, &QTcpSocket::readyRead, client, [this, client] {
+            if (client == _client) {
+                _received += client->readAll();
+                while (_takeMessage()) {
+                }
+            }
+        });
+        (void) QObject::connect(client, &QTcpSocket::disconnected, client, &QObject::deleteLater);
+    }
+
+    /// Takes the client's next request, which it answers, or RTCP packet.
+    bool _takeMessage()
+    {
+        if (_received.startsWith('$')) {
+            const qsizetype size = (_received.size() < 4) ? 4 : (4 + qFromBigEndian<quint16>(_received.constData() + 2));
+            if (_received.size() < size) {
+                return false;
+            }
+            _received.remove(0, size);
+            return true;
+        }
+        const qsizetype end = _received.indexOf("\r\n\r\n");
+        if (end < 0) {
+            return false;
+        }
+        const QString request = QString::fromLatin1(_received.first(end));
+        _received.remove(0, end + 4);
+        _answer(request);
+        return true;
+    }
+
+    void _answer(const QString& request)
+    {
+        static const QRegularExpression sequence(QStringLiteral("CSeq: *(\\d+)"), QRegularExpression::CaseInsensitiveOption);
+        QByteArray status = "200 OK";
+        QByteArray headers = "Session: 1\r\n";
+        QByteArray body;
+        if (request.startsWith(QLatin1String("OPTIONS"))) {
+            headers = "Public: DESCRIBE, SETUP, PLAY, TEARDOWN\r\n";
+        } else if (request.startsWith(QLatin1String("DESCRIBE"))) {
+            body =
+                "v=0\r\no=- 1 1 IN IP4 127.0.0.1\r\ns=test\r\nc=IN IP4 0.0.0.0\r\nt=0 0\r\n"
+                "m=video 0 RTP/AVP 96\r\na=rtpmap:96 H264/90000\r\na=control:video\r\n";
+            headers = "Content-Type: application/sdp\r\n";
+        } else if (request.startsWith(QLatin1String("SETUP"))) {
+            if (request.contains(QLatin1String("RTP/AVP/TCP"))) {
+                headers += "Transport: RTP/AVP/TCP;unicast;interleaved=0-1\r\n";
+            } else {
+                status = "461 Unsupported Transport";
+            }
+        }
+        _client->write("RTSP/1.0 " + status + "\r\nCSeq: " + sequence.match(request).captured(1).toLatin1() + "\r\n" + headers +
+                       "Content-Length: " + QByteArray::number(body.size()) + "\r\n\r\n" + body);
+        if (request.startsWith(QLatin1String("PLAY"))) {
+            (void) _sender.start(_rtp.localPort());
+        }
+    }
+
+    void _forwardRtp()
+    {
+        while (_rtp.hasPendingDatagrams()) {
+            QByteArray packet(4 + _rtp.pendingDatagramSize(), Qt::Uninitialized);
+            const qint64 size = _rtp.readDatagram(packet.data() + 4, packet.size() - 4);
+            packet[0] = '$';
+            packet[1] = 0;
+            qToBigEndian(static_cast<quint16>(size), packet.data() + 2);
+            if (_client && (_client->state() == QAbstractSocket::ConnectedState)) {
+                _client->write(packet);
+            }
+        }
+    }
+
+    QSslServer _server;
+    QUdpSocket _rtp;
+    QPointer<QTcpSocket> _client;
+    QByteArray _received;
+    int _connections = 0;
+    GstTest::FixtureRtpSender _sender;
+};
+
 }  // namespace
 
 void VideoReceiverContractTest::_ignoreBackendLogs()
@@ -255,6 +383,147 @@ void VideoReceiverContractTest::_testIncompleteAddressStops()
     QVERIFY_SIGNAL_COUNT_WAIT(stream.errorSpy, 2, TestTimeout::mediumMs());
     QVERIFY(!stream.receiver->recording());
     QVERIFY(QDir(dir.path()).isEmpty());
+}
+
+void VideoReceiverContractTest::_testUntrustedCertificateStops_data()
+{
+    using StreamCertificateTrust::Verdict;
+
+    QTest::addColumn<int>("backend");
+    QTest::addColumn<QByteArray>("certificate");
+    QTest::addColumn<bool>("acceptSelfSigned");
+    QTest::addColumn<int>("verdict");
+
+    const std::pair<const char*, ContractBackend> backends[] = {
+        {"GStreamer", ContractBackend::GStreamer},
+#ifdef QGC_FFMPEG_VIDEO
+        {"FFmpeg", ContractBackend::FFmpeg},
+#endif
+    };
+    for (const auto& [name, backend] : backends) {
+        QTest::addRow("%s, self-signed", name) << int(backend) << GPSTest::SERVER_CERT_PEM << false << int(Verdict::NotOptedIn);
+        QTest::addRow("%s, of an unknown issuer", name) << int(backend) << GPSTest::ISSUED_CERT_PEM << true << int(Verdict::NotTrusted);
+    }
+    // Its player takes no certificate, so the user isn't sent to the setting.
+    QTest::newRow("Qt Multimedia, self-signed") << int(ContractBackend::QtMultimedia) << GPSTest::SERVER_CERT_PEM << true << int(Verdict::NotTrusted);
+}
+
+void VideoReceiverContractTest::_testUntrustedCertificateStops()
+{
+    QFETCH(int, backend);
+    QFETCH(QByteArray, certificate);
+    QFETCH(bool, acceptSelfSigned);
+    QFETCH(int, verdict);
+    const auto contractBackend = static_cast<ContractBackend>(backend);
+    if (!QSslSocket::supportsSsl()) {
+        QSKIP("No TLS backend available");
+    }
+    _ignoreBackendLogs();
+
+    TlsRtspServer server(certificate);
+    QVERIFY(server.listen());
+    ContractStream stream(contractBackend, /*autoReconnect=*/true);
+    VideoReceiver::Config config = stream.receiver->config();
+    config.uri = server.uri();
+    config.timeout = std::chrono::seconds(5);
+    config.acceptSelfSignedCertificate = acceptSelfSigned;
+    stream.receiver->setConfig(config);
+
+    const bool gstreamer = (contractBackend == ContractBackend::GStreamer);
+    if (gstreamer) {
+        GSTTEST_SKIP_UNLESS_FACTORIES("rtspsrc");
+        expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^GStreamer error from ")));
+        expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^Video stream stopped:")));
+    } else if (contractBackend == ContractBackend::QtMultimedia) {
+        ignoreLogMessage("qt.multimedia.ffmpeg.mediadataholder", QtWarningMsg, QRegularExpression(QStringLiteral("^Could not open media")));
+    }
+    stream.receiver->setActive(true);
+
+    // Connecting again can't make the certificate trusted, and without a stop the user isn't told.
+    QVERIFY_SIGNAL_COUNT_WAIT(stream.errorSpy, 1, TestTimeout::mediumMs());
+    if (gstreamer) {
+        verifyExpectedLogMessage();
+        verifyExpectedLogMessage();
+    }
+    QCOMPARE(stream.errorSpy.constFirst().constFirst().toString(), VideoReceiver::refusedCertificateMessage(static_cast<StreamCertificateTrust::Verdict>(verdict)));
+    QVERIFY(stream.waitForState(VideoReceiver::State::Stopped));
+    QVERIFY(!stream.passedThrough(VideoReceiver::State::Reconnecting));
+}
+
+void VideoReceiverContractTest::_testSelfSignedCertificateAccepted_data()
+{
+    QTest::addColumn<int>("backend");
+
+    QTest::newRow("GStreamer") << int(ContractBackend::GStreamer);
+#ifdef QGC_FFMPEG_VIDEO
+    QTest::newRow("FFmpeg") << int(ContractBackend::FFmpeg);
+#endif
+}
+
+void VideoReceiverContractTest::_testSelfSignedCertificateAccepted()
+{
+    QFETCH(int, backend);
+    const auto contractBackend = static_cast<ContractBackend>(backend);
+    if (!QSslSocket::supportsSsl()) {
+        QSKIP("No TLS backend available");
+    }
+    const bool gstreamer = (contractBackend == ContractBackend::GStreamer);
+    if (gstreamer) {
+        GSTTEST_SKIP_UNLESS_FACTORIES("rtspsrc");
+    }
+
+    TlsRtspServer server(GPSTest::SERVER_CERT_PEM);
+    QVERIFY(server.listen());
+    ContractStream stream(contractBackend, /*autoReconnect=*/false);
+    QSignalSpy trustedSpy(stream.receiver.get(), &VideoReceiver::certificateTrusted);
+    VideoReceiver::Config config = stream.receiver->config();
+    config.uri = server.uri();
+    config.timeout = std::chrono::seconds(5);
+    config.acceptSelfSignedCertificate = true;
+    stream.receiver->setConfig(config);
+    stream.receiver->setActive(true);
+
+    QVERIFY(stream.waitForDisplay());
+    const QString digest = StreamCertificateTrust::digest(QSslCertificate(GPSTest::SERVER_CERT_PEM, QSsl::Pem));
+    QCOMPARE(trustedSpy.count(), 1);
+    QCOMPARE(trustedSpy.constFirst(), QVariantList({server.endpoint(), digest}));
+
+    // Once saved it is accepted again, and nothing new is told.
+    const int connections = server.connections();
+    config.trustedCertificate = digest;
+    stream.receiver->setConfig(config);
+    stream.receiver->restart();
+    QVERIFY(stream.waitForState(VideoReceiver::State::Connecting));
+    QVERIFY(stream.waitForDisplay());
+    QCOMPARE(trustedSpy.count(), 1);
+    if (!gstreamer) {
+        // Asked for its certificate first, which spares a session that fails for want of it.
+        QCOMPARE(server.connections() - connections, 2);
+    }
+
+    // Another certificate, though for the same key and names, isn't the trusted one.
+    server.setCertificate(GPSTest::ROTATED_CERT_PEM);
+    if (gstreamer) {
+        expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^GStreamer error from ")));
+        expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^Video stream stopped:")));
+    }
+    stream.receiver->restart();
+    QVERIFY_SIGNAL_COUNT_WAIT(stream.errorSpy, 1, TestTimeout::mediumMs());
+    if (gstreamer) {
+        verifyExpectedLogMessage();
+        verifyExpectedLogMessage();
+    }
+    QCOMPARE(stream.errorSpy.constFirst().constFirst().toString(), VideoReceiver::refusedCertificateMessage(StreamCertificateTrust::Verdict::Changed));
+    QCOMPARE(trustedSpy.count(), 1);
+
+    if (!gstreamer) {
+        // A server that is gone has no certificate to blame.
+        server.close();
+        stream.errorSpy.clear();
+        stream.receiver->restart();
+        QVERIFY_SIGNAL_COUNT_WAIT(stream.errorSpy, 1, TestTimeout::mediumMs());
+        QVERIFY(stream.errorSpy.constFirst().constFirst().toString().startsWith(QStringLiteral("Video stream failed: ")));
+    }
 }
 
 void VideoReceiverContractTest::_testStreamLossRestartPolicy_data()
