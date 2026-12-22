@@ -1,0 +1,40 @@
+#pragma once
+
+#include "PlanPanelUITestBase.h"
+
+/// UI test for the mission markers, paths, loiter circles and camera of the Plan View map. Tests are offline unless they connect a MockLink.
+class PlanGeoMapUITest : public PlanPanelUITestBase
+{
+    Q_OBJECT
+
+public:
+    PlanGeoMapUITest() = default;
+
+private slots:
+    void _testGeoMapMarkerClickSelectsItem_data();
+    void _testGeoMapMarkerClickSelectsItem();
+    void _testGeoMapWaypointMarkerShowsMissionGimbalYaw();
+    void _testSplitIndicatorInsertsWaypointOnTheCurrentLeg_data();
+    void _testSplitIndicatorInsertsWaypointOnTheCurrentLeg();
+    void _testGeoMapMarkerShowsWhileTerrainAltitudePending();
+    void _testGeoMapTerrainRelativeDragKeepsTheMarkerUnderTheCursor_data();
+    void _testGeoMapTerrainRelativeDragKeepsTheMarkerUnderTheCursor();
+    void _testGeoMapMissionPathReturnsToPlannedHome();
+    void _testGeoMapMissionPathClimbsOverHome();
+    void _testGeoMapMissionPathDropsTheCurveOfADeletedSpline();
+    void _testGeoMapDoesNotRecenterOnOffscreenVehicleInPlanView();
+    void _testGeoMapControlsReceiveClicksOverMissionMarkers();
+    void _testGeoMapDimsMissionOutsideTheMissionLayer();
+    void _testGeoMapDimsLandingPatternOutsideTheMissionLayer();
+    void _testGeoMapMarkerClickOutsideTheMissionLayerReachesTheMap();
+    void _testGeoMapMarkerDragMovesOnlyTheCurrentItem_data();
+    void _testGeoMapMarkerDragMovesOnlyTheCurrentItem();
+    void _testGeoMapLandingPatternDragMovesLandingAndTurnsApproach_data();
+    void _testGeoMapLandingPatternDragMovesLandingAndTurnsApproach();
+    void _testGeoMapLoiterCircleEditsTheSelectedItem();
+    void _testGeoMapLandingLoiterCircleEditsTheSelectedPattern();
+    void _testGeoMapModeButtonTogglesCameraMode();
+    void _testGeoMapCameraModeAndTiltRestoredAtStartup_data();
+    void _testGeoMapCameraModeAndTiltRestoredAtStartup();
+    void _testGeoMapCameraModeAndTiltSavedOnceSettled();
+};

@@ -11,6 +11,8 @@ target_sources(
         VehicleConfigUITestBase.h
         OfflineMapUITestBase.cc
         OfflineMapUITestBase.h
+        PlanPanelUITestBase.cc
+        PlanPanelUITestBase.h
         # Manual perf benchmark: standalone-registered, deliberately NOT added
         # via add_qgc_test so no ctest/CI sweep ever runs it
         GeoMapPerfUITest.cc
@@ -109,4 +111,13 @@ add_qgc_test_suites(LogViewerMapUITest LABELS Integration NoSanitizer TIMEOUT 12
 # Runs rows on the GeoMap Plan map, so it needs the same RHI environment
 add_qgc_test_suites(PlanViewUITest LABELS Integration MissionManager NoSanitizer TIMEOUT 180 ${_viewer3d_env_mod})
 # StockUI: asserts stock UI elements that custom builds intentionally replace/omit
-add_qgc_test_suites(PlanPanelUITest LABELS Integration MissionManager NoSanitizer StockUI TIMEOUT 180 SHARDS 3 ${_viewer3d_env_mod})
+add_qgc_test_suites(
+    PlanComplexItemUITest
+    PlanFenceUITest
+    PlanGeoMapUITest
+    PlanPanelUITest
+    LABELS Integration MissionManager NoSanitizer StockUI
+    TIMEOUT 180
+    SHARDS 2 ${_viewer3d_env_mod}
+)
+add_qgc_test_suites(PlanRallyUITest LABELS Integration MissionManager NoSanitizer StockUI TIMEOUT 180 ${_viewer3d_env_mod})
