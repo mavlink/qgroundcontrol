@@ -93,8 +93,8 @@ How CI runs, retries, and reports the application tests is described in
 - `test-phase` runs the Unit and Integration suites for Linux Debug (coverage and sanitizers) and
   macOS Debug. Call it only after a successful build. Unit tests run one CTest process per CPU,
   including coverage (GCC merges `.gcda` counters under file locks). Integration tests use two
-  processes by default and for coverage, where instrumented tests otherwise hit their timeouts;
-  Linux sanitizers use one per CPU.
+  processes by default (macOS) and one per CPU on Linux, where coverage and sanitizer builds raise the
+  test timeouts (`test/CMakeLists.txt`).
 - **Boot test**: `QGroundControl --simple-boot-test`, which every platform's package runs, also runs QGC's
   GStreamer self-test: H.264 (and, given a decoder, H.265) decoding, MP4 and MKV recording, every feature's
   elements, and for a bundled runtime its plugins, plugin scanner and GIO TLS/proxy modules

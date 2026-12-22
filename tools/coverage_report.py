@@ -23,8 +23,6 @@ from qgc_tools.cmake_configure import CMakeConfig, configure
 
 COVERAGE_PRESET = "Linux-coverage"
 DEFAULT_BUILD_DIR = Path("build") / COVERAGE_PRESET
-# Matches CI: instrumented integration tests run slower; at one per CPU MissionControllerTest times out.
-INTEGRATION_JOBS = 2
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -95,7 +93,8 @@ def run_tests(repo_root: Path, build_dir: Path) -> None:
     The coverage test preset supplies the excluded labels; each phase selects its label.
     """
     failed: list[str] = []
-    for label, jobs in (("Unit", os.cpu_count() or 1), ("Integration", INTEGRATION_JOBS)):
+    jobs = str(os.cpu_count() or 1)
+    for label in ("Unit", "Integration"):
         log_info(f"Running {label} tests...")
         result = subprocess.run(
             [
@@ -109,7 +108,7 @@ def run_tests(repo_root: Path, build_dir: Path) -> None:
                 "--label-regex",
                 label,
                 "--parallel",
-                str(jobs),
+                jobs,
             ],
             cwd=repo_root,
             check=False,
