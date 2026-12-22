@@ -82,4 +82,4 @@ void QGCTileSetTest::_testPlusEqualsChaining()
     QCOMPARE(a.tileSize, static_cast<quint64>(600));
 }
 
-UT_REGISTER_TEST(QGCTileSetTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(QGCTileSetTest, TestLabel::Unit)

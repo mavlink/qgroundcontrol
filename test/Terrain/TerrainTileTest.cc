@@ -231,4 +231,4 @@ void TerrainTileTest::_testNoNeighborBeyondTheNorthernmostRow()
     QCOMPARE(heightFrom(Tiles{{top, *tile}}, *sample), 0.0);
 }
 
-UT_REGISTER_TEST(TerrainTileTest, TestLabel::Unit, TestLabel::Terrain)
+UT_REGISTER_TEST_LIGHTWEIGHT(TerrainTileTest, TestLabel::Unit, TestLabel::Terrain)

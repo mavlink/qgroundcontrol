@@ -396,4 +396,4 @@ void NTRIPSettingsTest::_pinNamesAnIPv6CasterInBrackets()
     QCOMPARE(settings.savedCasters().first().pinnedCertificate, own ? held + digest : QString());
 }
 
-UT_REGISTER_TEST(NTRIPSettingsTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(NTRIPSettingsTest, TestLabel::Unit)

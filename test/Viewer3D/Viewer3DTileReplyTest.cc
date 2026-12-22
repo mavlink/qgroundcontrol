@@ -44,4 +44,4 @@ void Viewer3DTileReplyTest::_testDestructionOrderNoCrash()
     delete parentObj;
 }
 
-UT_REGISTER_TEST(Viewer3DTileReplyTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(Viewer3DTileReplyTest, TestLabel::Unit)

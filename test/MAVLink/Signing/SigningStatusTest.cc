@@ -55,4 +55,4 @@ void SigningStatusTest::_testEnumValues()
     QCOMPARE(QString::fromLatin1(me.valueToKey(static_cast<int>(SigningStatus::State::Disabling))), QStringLiteral("Disabling"));
 }
 
-UT_REGISTER_TEST(SigningStatusTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(SigningStatusTest, TestLabel::Unit)

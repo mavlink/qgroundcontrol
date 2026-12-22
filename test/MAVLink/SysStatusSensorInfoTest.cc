@@ -211,4 +211,4 @@ void SysStatusSensorInfoTest::_sensorNamesOrderingMirrorsStatusOrder_test()
     QCOMPARE(info.sensorStatus(), expectedStatus);
 }
 
-UT_REGISTER_TEST(SysStatusSensorInfoTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(SysStatusSensorInfoTest, TestLabel::Unit)

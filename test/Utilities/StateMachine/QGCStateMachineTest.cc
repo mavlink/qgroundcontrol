@@ -522,4 +522,4 @@ void QGCStateMachineTest::_testProgressWeightsReplaced()
     QCOMPARE(machine.progress(), 0.0f);
 }
 
-UT_REGISTER_TEST(QGCStateMachineTest, TestLabel::Unit, TestLabel::Utilities)
+UT_REGISTER_TEST_LIGHTWEIGHT(QGCStateMachineTest, TestLabel::Unit, TestLabel::Utilities)

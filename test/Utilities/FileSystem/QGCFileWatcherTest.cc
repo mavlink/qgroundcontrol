@@ -332,4 +332,4 @@ void QGCFileWatcherTest::_testWatchEmptyPath()
     verifyExpectedLogMessage();
 }
 
-UT_REGISTER_TEST(QGCFileWatcherTest, TestLabel::Unit, TestLabel::Utilities)
+UT_REGISTER_TEST_LIGHTWEIGHT(QGCFileWatcherTest, TestLabel::Unit, TestLabel::Utilities)

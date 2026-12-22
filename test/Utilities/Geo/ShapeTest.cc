@@ -453,4 +453,4 @@ void ShapeTest::_testKMLExportSchemaValidation()
     QVERIFY(badCoordsResult.errors.size() >= 2);  // lat and lon both out of range
 }
 
-UT_REGISTER_TEST(ShapeTest, TestLabel::Unit, TestLabel::Utilities)
+UT_REGISTER_TEST_LIGHTWEIGHT(ShapeTest, TestLabel::Unit, TestLabel::Utilities)

@@ -123,4 +123,4 @@ void UdpForwarderTest::testReconfigure()
     QCOMPARE(firstReceiver.receiveDatagram().data(), QByteArrayLiteral("restarted"));
 }
 
-UT_REGISTER_TEST(UdpForwarderTest, TestLabel::Unit, TestLabel::Utilities)
+UT_REGISTER_TEST_LIGHTWEIGHT(UdpForwarderTest, TestLabel::Unit, TestLabel::Utilities)

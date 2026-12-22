@@ -276,4 +276,4 @@ void AdditionalTransitionsCoverageTest::_testRetryTransitionKeepsSignalWhileRetr
     QVERIFY(!otherReached);
 }
 
-UT_REGISTER_TEST(AdditionalTransitionsCoverageTest, TestLabel::Unit, TestLabel::Utilities)
+UT_REGISTER_TEST_LIGHTWEIGHT(AdditionalTransitionsCoverageTest, TestLabel::Unit, TestLabel::Utilities)

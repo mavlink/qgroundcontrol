@@ -81,4 +81,4 @@ void QGCGeoBoundingCubeTest::_centerIsMidwayAlongTheCube()
     QVERIFY2(offCenter < 1e-9, qPrintable(QStringLiteral("center at %1").arg(actual.longitude())));
 }
 
-UT_REGISTER_TEST(QGCGeoBoundingCubeTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(QGCGeoBoundingCubeTest, TestLabel::Unit)
