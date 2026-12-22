@@ -51,7 +51,6 @@ set(_qgc_gps_suites
     NTRIP/NTRIPCaptureTest
     NTRIP/NTRIPConnectionPolicyTest
     NTRIP/NTRIPConnectionStatsTest
-    NTRIP/NTRIPDataUsageTest
     NTRIP/NTRIPFailoverTest
     NTRIP/NTRIPGgaReporterTest
     NTRIP/NTRIPHttpTransportTest

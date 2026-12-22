@@ -76,28 +76,15 @@ Select **Disconnect** to stop streaming and edit the server settings.
 | **Use TLS encryption** | Enable TLS when the caster supports it to protect your login and position reports. |
 | **Accept self-signed certificates** | Enable this for a trusted caster that uses a self-signed certificate. QGC saves the first certificate and rejects a different one on later connections. Turn this option off to forget the certificate. |
 | **Connect only with a vehicle** | Wait for a live vehicle before streaming. QGC keeps the stream open for 10 seconds after the last vehicle disconnects so a brief interruption can recover. |
-| **Data limit** | Stop the stream after downloading a specified number of MB. Enter 0 for unlimited use. |
 
 Enter an IPv6 address with or without brackets, for example `2001:db8::1`.
 For a link-local address, include the local interface, for example `fe80::1%eth0`.
 QGC keeps the interface name local and displays the address in brackets beside its port.
 
-### Data limits
-
-By default, QGC can stream without a vehicle and has no data limit.
-With a limit set, **Session download** tracks incoming data across reconnects, backup casters, and waits for a vehicle.
-One MB is 1,000,000 bytes. QGC counts HTTP headers, framing, and rejected data.
-The count excludes browsing, outgoing GGA reports, and network overhead.
-The panel warns you when the download reaches 80% of the limit.
-QGC stops on the read that reaches the limit, so the amount received can exceed it slightly.
-
-Select **Retry**, disconnect and reconnect manually, or restart QGC to reset the count.
-Raising or removing a reached limit resumes the stream with the existing count.
-
 ### Caster compatibility
 
 QGC starts with NTRIP v2. If the caster closes the connection without answering, QGC tries once with a v1 request using the same TLS and login settings.
-QGC remembers the last 16 casters that accepted v1 across restarts. This applies to both browsing and streaming.
+QGC remembers casters that accepted v1 until it closes. This applies to both browsing and streaming.
 If a caster refuses a v1 request, the next connection starts with v2 again.
 
 ## NTRIP mount point {#ntrip-mountpoint}

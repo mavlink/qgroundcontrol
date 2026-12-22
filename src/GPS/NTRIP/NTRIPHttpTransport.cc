@@ -61,7 +61,6 @@ NTRIPHttpSession* NTRIPHttpTransport::_attachSession(NTRIPHttpSession* session)
             emit certificatePinned(pin);
         }
     });
-    connect(session, &NTRIPHttpSession::dataReceived, this, &NTRIPTransport::dataReceived);
     connect(session, &NTRIPHttpSession::responseStarted, this, &NTRIPHttpTransport::_onResponseStarted);
     connect(session, &NTRIPHttpSession::bodyReceived, this, [this](const QByteArray& body, qint64 receivedAtMs) {
         if (!std::exchange(_dataReceived, true)) {

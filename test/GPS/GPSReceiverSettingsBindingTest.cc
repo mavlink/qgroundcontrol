@@ -801,9 +801,7 @@ void GPSReceiverSettingsBindingTest::_ntripSettingsBinding()
                        .pinnedCertificate = QStringLiteral("caster.example.com:443|") + QString(64, u'a')},
         .filter = {.whitelist = QStringLiteral("1005,1077")},
         .gga = {.source = NTRIPGgaReporter::PositionSource::GCSPosition, .interval = std::chrono::seconds(7)},
-        .version1Casters = QStringLiteral("https://caster.example.com:443/"),
-        .requireVehicle = true,
-        .dataCapMB = 32};
+        .requireVehicle = true};
     saved.setFactValue(settings->ntripServerHostAddress(), expected.connection.host);
     saved.setFactValue(settings->ntripServerPort(), expected.connection.port);
     saved.setFactValue(settings->ntripUsername(), expected.connection.username);
@@ -815,10 +813,8 @@ void GPSReceiverSettingsBindingTest::_ntripSettingsBinding()
     saved.setFactValue(settings->ntripWhitelist(), expected.filter.whitelist);
     saved.setFactValue(settings->ntripGgaPositionSource(), static_cast<int>(expected.gga.source));
     saved.setFactValue(settings->ntripRequireVehicle(), expected.requireVehicle);
-    saved.setFactValue(settings->ntripDataCapMB(), expected.dataCapMB);
     saved.setFactValue(settings->ntripFailoverEnabled(), false);
     saved.setFactValue(settings->ntripSavedCasters(), QString());
-    saved.setFactValue(settings->ntripVersion1Casters(), expected.version1Casters);
     saved.setFactValue(settings->ntripGgaIntervalSec(), 7);
 
     NTRIPManager manager;
@@ -838,8 +834,6 @@ void GPSReceiverSettingsBindingTest::_ntripSettingsBinding()
     QVERIFY(settings->removeSavedCaster(backup.name));
     QVERIFY(manager.configuration().savedCasters.isEmpty());
 
-    emit manager.version1CastersChanged(QString());
-    QVERIFY(settings->ntripVersion1Casters()->rawValue().toString().isEmpty());
     settings->ntripServerConnectEnabled()->setRawValue(true);
     QVERIFY(manager.configuration().enabled);
 }
@@ -868,7 +862,7 @@ void GPSReceiverSettingsBindingTest::_certificatePinWriteBackKeepsConnection()
     QCOMPARE(pins.first().first().toString(), pin);
 
     // An unrelated Fact rebuilds the configuration before any queued write-back could run.
-    settings.ntripDataCapMB()->setRawValue(100);
+    settings.ntripGgaIntervalSec()->setRawValue(9);
     deliverQueuedCalls();
     QCOMPARE(settings.ntripPinnedCertificate()->rawValue().toString(), pin);
     QCOMPARE(manager.configuration().connection.pinnedCertificate, pin);

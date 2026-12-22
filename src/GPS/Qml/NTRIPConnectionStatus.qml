@@ -91,20 +91,6 @@ QGCGroupBox {
     }
 
     LabelledLabel {
-        objectName: "ntripDataUsage"
-        label: qsTr("Session download")
-        labelText: root.ntripManager.dataUsage
-        visible: labelText !== ""
-    }
-
-    GPSNoteLabel {
-        objectName: "ntripDataLimitWarning"
-        text: qsTr("At least 80% of the data limit has been used. Corrections will stop at the limit.")
-        warning: true
-        visible: root.ntripManager.dataLimitWarning
-    }
-
-    LabelledLabel {
         objectName:      "ntripMountpoint"
         label:           qsTr("Mountpoint")
         labelText:       root._mountpoint
@@ -156,7 +142,7 @@ QGCGroupBox {
     GPSNoteLabel {
         text:           qsTr("Warning: Data usage: %1 — consider connection costs").arg(QGroundControl.bigSizeToString(root._stats.bytesReceived))
         warning:        true
-        visible:        root._connected && root._stats.dataUsageHigh && !root.ntripManager.dataLimitWarning
+        visible:        root._connected && root._stats.dataUsageHigh
     }
 
     LabelledLabel {

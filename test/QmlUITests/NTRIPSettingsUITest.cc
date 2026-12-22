@@ -52,7 +52,6 @@ void NTRIPSettingsUITest::_testControlsGated()
     QVERIFY(verifyEnabled(QStringLiteral("settingsCheckBox_ntripAllowSelfSignedCerts"), true, QStringLiteral("TLS on")));
 
     QVERIFY(verifyEnabled(QStringLiteral("settingsCheckBox_ntripRequireVehicle"), true, QStringLiteral("vehicle policy")));
-    QVERIFY(verifyEnabled(QStringLiteral("settingsTextField_ntripDataCapMB"), true, QStringLiteral("download limit")));
     QVERIFY(verifyEnabled(QStringLiteral("ntripSavedCasterSave"), false, QStringLiteral("empty profile name")));
     QVERIFY(verifyEnabled(QStringLiteral("ntripFailoverSwitch"), true, QStringLiteral("failover")));
 

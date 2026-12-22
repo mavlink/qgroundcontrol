@@ -9,7 +9,6 @@ class NTRIPManagerTest : public GPSTest::NTRIPTestBase
 private slots:
     void _casterChangeClearsListAndPendingFetch();
     void _version1CasterIsRemembered();
-    void _savedVersion1CasterIsAskedInThatFormAtOnce();
     void _stopFromIdleIsNoop();
     void _transportFactory();
     void _stopCancelsDeferredSettings_data();

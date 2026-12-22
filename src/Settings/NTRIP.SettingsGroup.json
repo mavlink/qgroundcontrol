@@ -100,13 +100,6 @@
             "label": "GGA Send Interval"
         },
         {
-            "name": "ntripVersion1Casters",
-            "shortDesc": "Casters that take NTRIP version 1 requests only",
-            "type": "string",
-            "default": "",
-            "label": "NTRIP version 1 casters"
-        },
-        {
             "name": "ntripSavedCasters",
             "shortDesc": "Saved NTRIP casters",
             "type": "string",
@@ -128,17 +121,6 @@
             "type": "bool",
             "default": false,
             "label": "Connect only with a vehicle"
-        },
-        {
-            "name": "ntripDataCapMB",
-            "shortDesc": "Stop after downloading this many MB. Enter 0 for unlimited use.",
-            "longDesc": "End the NTRIP connection once this many megabytes have arrived from the caster since it was connected, across reconnects. 0 sets no limit. The count starts again with Connect or Retry and is not kept when the application is closed.",
-            "type": "uint32",
-            "default": 0,
-            "min": 0,
-            "max": 1000000,
-            "units": "MB",
-            "label": "Data limit"
         }
     ]
 }

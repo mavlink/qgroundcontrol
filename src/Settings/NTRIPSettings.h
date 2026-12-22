@@ -119,15 +119,10 @@ public:
     DEFINE_SETTINGFACT(ntripPinnedCertificate)
     DEFINE_SETTINGFACT(ntripGgaPositionSource)
     DEFINE_SETTINGFACT(ntripGgaIntervalSec)
-    /// Not shown in the UI: the URLs of the casters found to take NTRIP version 1 requests only, the latest last, so
-    /// that they are asked in that form at once after a restart. A caster is taken out when it no longer accepts
-    /// such a request.
-    DEFINE_SETTINGFACT(ntripVersion1Casters)
     /// Not shown in the UI: the saved casters as JSON, each with its password.
     DEFINE_SETTINGFACT(ntripSavedCasters)
     DEFINE_SETTINGFACT(ntripFailoverEnabled)
     DEFINE_SETTINGFACT(ntripRequireVehicle)
-    DEFINE_SETTINGFACT(ntripDataCapMB)
 
 signals:
     void savedCastersChanged();

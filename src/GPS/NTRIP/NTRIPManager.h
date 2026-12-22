@@ -71,15 +71,12 @@ class NTRIPManager : public QObject
     Q_PROPERTY(QString          streamMountpoint     READ streamMountpoint     NOTIFY streamMountpointChanged   FINAL)
     Q_PROPERTY(QString          securityWarning      READ securityWarning      NOTIFY securityWarningChanged    FINAL)
     Q_PROPERTY(QString          ggaSource            READ ggaSource            NOTIFY ggaSourceChanged          FINAL)
-    Q_PROPERTY(QString          dataUsage            READ dataUsage            NOTIFY dataUsageChanged          FINAL)
-    Q_PROPERTY(bool             dataLimitWarning     READ dataLimitWarning     NOTIFY dataLimitWarningChanged   FINAL)
     Q_PROPERTY(QStringList      failoverIssues       READ failoverIssues       NOTIFY failoverIssuesChanged     FINAL)
     Q_PROPERTY(QString          activeBackup         READ activeBackup         NOTIFY activeBackupChanged       FINAL)
     Q_PROPERTY(QString          messageFilterError   READ messageFilterError   NOTIFY messageFilterErrorChanged FINAL)
     // clang-format on
 
     friend class NTRIPManagerTest;
-    friend class NTRIPDataUsageTest;
 
 public:
     /// Public connection status. Numeric values are stable — QML binds against them.
@@ -106,7 +103,6 @@ public:
         ReconnectDue,         ///< The reconnect delay elapsed or the network returned.
         ReconnectGaveUp,      ///< The reconnect attempt ceiling was reached.
         NoVehicle,            ///< Vehicle-only streaming has no connected vehicle.
-        DataCapReached,       ///< Reached the configured stream download limit.
         HotReconfigure,       ///< Transport-affecting setting changed while connected; reconnect in place.
     };
     Q_ENUM(Event)
@@ -125,11 +121,9 @@ public:
         NTRIPConnectionConfig connection;
         NTRIPRTCMFilterConfig filter;
         NTRIPGgaReporter::Configuration gga;
-        QString version1Casters = {};
         bool failover = false;
         QList<SavedCaster> savedCasters = {};
         bool requireVehicle = false;
-        quint32 dataCapMB = 0;  ///< Incoming bytes per run in decimal megabytes. Zero disables the limit.
         bool operator==(const Configuration&) const = default;
     };
 
@@ -159,9 +153,6 @@ public:
 
     /// Reports whether any vehicle is connected, independently of the active GGA source.
     void setVehicleConnected(bool connected);
-    QString dataUsage() const;
-
-    bool dataLimitWarning() const;
     /// One reason per saved caster in priority order. Empty entries are ready for failover.
     QStringList failoverIssues() const { return _failoverIssues; }
     QString activeBackup() const { return _connectionStatus == ConnectionStatus::Connected && _savedCaster ? _savedCaster->name : QString(); }
@@ -195,8 +186,6 @@ signals:
     void statusMessageChanged();
     void securityWarningChanged();
     void ggaSourceChanged();
-    void dataUsageChanged();
-    void dataLimitWarningChanged();
     void failoverIssuesChanged();
     void activeBackupChanged();
     void messageFilterErrorChanged();
@@ -204,7 +193,6 @@ signals:
     void enableRequested();
     /// The trusted self-signed caster certificate changed, or was forgotten (empty); the settings should store it.
     void certificatePinChanged(const QString& pin);
-    void version1CastersChanged(const QString& casters);
 
 private:
     /// What the change signals last announced.
@@ -214,8 +202,6 @@ private:
         QString message;
         QString streamMountpoint;
         QString activeBackup;
-        QString dataUsage;
-        bool dataLimitWarning = false;
         QString securityWarning;
     };
 
@@ -269,12 +255,6 @@ private:
     bool _shouldWaitForVehicle() const { return _configuration.requireVehicle && !_vehicleConnected; }
     bool _deferReconnect();
     void _resumeReconnect();
-    static constexpr quint64 BYTES_PER_MB = 1'000'000;
-    static constexpr quint64 _hundredthsOfMB(quint64 bytes) { return bytes / (BYTES_PER_MB / 100); }
-    bool _dataCapReached() const;
-    void _stopAtDataCap();
-    void _onDataReceived(qint64 bytes);
-    void _publishUsage();
 
     bool _shouldWaitForNetwork() const;
     bool _casterIsLoopback() const;
@@ -331,10 +311,8 @@ private:
     QHash<QString, qint64> _retryUntilMs;
     int _casterFailures = 0;
     bool _streamServed = false;
-    quint64 _linkBytes = 0;
     bool _vehicleConnected = false;
     bool _waitingForVehicle = false;
-    bool _stoppedAtCap = false;
     bool _reconfigureStream = false;
     bool _waitingForNetwork = false;
     bool _initialized = false;
