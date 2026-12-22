@@ -78,9 +78,15 @@ void FlyViewVirtualJoystickGrabUITest::_testMouseDragOnPadKeepsTheStickAndDoesNo
                         QTRY_VERIFY(pad->property("touchActive").toBool());
 
                         // Dragging well past the map's drag threshold must not let the pan DragHandler take the grab:
-                        // the stick follows the drag and the map does not pan
+                        // the stick follows the drag and the map does not pan. Assert while the mouse is still
+                        // down, before releasing: the pad re-centers on release, so the state during the drag
+                        // is not observable afterwards (a full press-move-release helper such as dragMouse()
+                        // ends with the release that resets the pad).
                         const QPoint dragEnd(padCenter.x() + 150, padCenter.y() - 60);
-                        dragMouse(padCenter, dragEnd, Qt::LeftButton, Qt::NoModifier);
+                        const QPoint delta = dragEnd - padCenter;
+                        for (int i = 1; i <= 10; i++) {
+                            QTest::mouseMove(_window, padCenter + ((delta * i) / 10));
+                        }
                         QVERIFY(pad->property("touchActive").toBool());
                         QVERIFY(pad->property("stickPositionX").toDouble() > pad->width() / 2);
                         QVERIFY(cam->center().distanceTo(centerBeforePan) < 1.0);
