@@ -10,6 +10,7 @@
 #include <QtMultimedia/QVideoSink>
 #include <QtQml/QQmlEngine>
 #include <QtQuick/QQuickItem>
+#include <QtQuick/QQuickWindow>
 #include <QtTest/QSignalSpy>
 
 #include "AppSettings.h"
@@ -861,17 +862,20 @@ void VideoManagerTest::_testScreenshotFailuresReachUser_data()
 {
     // The file is relative to the test's directory; none asks for the default, in the photo save path.
     QTest::addColumn<bool>("onDisplay");
+    QTest::addColumn<bool>("onRenderThread");
     QTest::addColumn<QString>("file");
     QTest::addColumn<QString>("message");
 
-    QTest::newRow("no video on display") << false << "shot.png" << "no video is on display";
-    QTest::newRow("file can't be written") << true << "missing/shot.png" << "Unable to save the photo shot\\.png";
-    QTest::newRow("no save path") << true << QString() << "save path must be specified";
+    QTest::newRow("no video on display") << false << false << "shot.png" << "no video is on display";
+    QTest::newRow("file can't be written") << true << false << "missing/shot.png" << "Unable to save the photo shot\\.png";
+    QTest::newRow("window not drawn") << true << true << "shot.png" << "Unable to save the photo shot\\.png";
+    QTest::newRow("no save path") << true << false << QString() << "save path must be specified";
 }
 
 void VideoManagerTest::_testScreenshotFailuresReachUser()
 {
     QFETCH(bool, onDisplay);
+    QFETCH(bool, onRenderThread);
     QFETCH(QString, file);
     QFETCH(QString, message);
 
@@ -880,8 +884,11 @@ void VideoManagerTest::_testScreenshotFailuresReachUser()
     _facts->set(SettingsManager::instance()->appSettings()->savePath(), QString());
 
     QQmlEngine engine;
+    QQuickWindow hidden;
     const std::unique_ptr<QQuickItem> output = createVideoOutput(engine);
     QVERIFY(output);
+    output->setParentItem(hidden.contentItem());
+    _primary->onRenderThread = onRenderThread;
     if (onDisplay) {
         _videoManager->primaryStream()->registerVideoOutput(output.get());
         QImage frame(QSize(64, 48), QImage::Format_RGBA8888);
@@ -893,7 +900,7 @@ void VideoManagerTest::_testScreenshotFailuresReachUser()
     QSignalSpy errorSpy(_videoManager->primaryStream(), &VideoStreamController::errorOccurred);
 
     const bool written = onDisplay && !file.isEmpty();
-    if (written) {
+    if (written && !onRenderThread) {
         // A debug build of Qt, which a Windows Debug build links, warns of the failed write as well.
         ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("^QImage::save: failed to write")));
         expectLogMessage("Video.VideoScreenshot", QtWarningMsg, QRegularExpression(QStringLiteral("Failed to save screenshot")));
@@ -906,6 +913,8 @@ void VideoManagerTest::_testScreenshotFailuresReachUser()
     if (written) {
         // The file is written, or not, off the GUI thread.
         QVERIFY_SIGNAL_COUNT_WAIT(errorSpy, 1, TestTimeout::mediumMs());
+    }
+    if (written && !onRenderThread) {
         verifyExpectedLogMessage();
     }
     if (written || !onDisplay) {
@@ -945,8 +954,18 @@ void VideoManagerTest::_testForcedAspectRatioAppliesToConfiguredStream()
     QVERIFY(!_primary->displayConfig().disablePixelAspectRatio);
 }
 
+void VideoManagerTest::_testScreenshotFollowsForcedAspectRatio_data()
+{
+    QTest::addColumn<bool>("onRenderThread");
+
+    QTest::newRow("converted on the GUI thread") << false;
+    QTest::newRow("converted on the render thread") << true;
+}
+
 void VideoManagerTest::_testScreenshotFollowsForcedAspectRatio()
 {
+    QFETCH(bool, onRenderThread);
+
     QTemporaryDir tempDir;
     QVERIFY(tempDir.isValid());
     _facts->set(_videoSettings->forcedAspectRatio(), static_cast<int>(VideoSettings::AspectRatio16x9));
@@ -955,6 +974,12 @@ void VideoManagerTest::_testScreenshotFollowsForcedAspectRatio()
     QVERIFY2(root, qPrintable(engine.error()));
     auto* const output = root->findChild<QQuickItem*>(QStringLiteral("output"));
     QVERIFY(output);
+
+    QQuickWindow window;
+    root->setParentItem(window.contentItem());
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+    _primary->onRenderThread = onRenderThread;
 
     // A frame of 64 × 48 is saved as wide as the output shows it, with every row it has.
     showFrame(output, VideoTestHelpers::redTopLeftQuadrant());

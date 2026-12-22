@@ -144,6 +144,17 @@ bool FFmpegVideoReceiver::pictureDue() const
     return videoSink() && !_sessionUndecodable && _session && (_session->counters().packets > 0);
 }
 
+bool FFmpegVideoReceiver::convertsOnRenderThread([[maybe_unused]] const QVideoFrame& frame) const
+{
+#ifdef Q_OS_ANDROID
+    // Qt defect, seen in Qt 6.12.1: QVideoFrame::toImage() converts a MediaCodec frame, which can't be copied to
+    // memory, only on a thread whose QRhi has displayed the stream.
+    return frame.surfaceFormat().pixelFormat() == QVideoFrameFormat::Format_SamplerExternalOES;
+#else
+    return false;
+#endif
+}
+
 void FFmpegVideoReceiver::_showFrame()
 {
     QVideoFrame frame;

@@ -65,6 +65,7 @@ protected:
     void beginRecording(const QString& file, FileFormat format, const RecordingEncoding& encoding) override;
     void endRecording() override;
     void startOver() override;
+    bool convertsOnRenderThread(const QVideoFrame& frame) const override;
 
 private:
     /// Tells the recorder what the recording records now: the current part's file, from the current session.

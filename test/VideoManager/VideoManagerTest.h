@@ -31,6 +31,7 @@ private slots:
     void _testScreenshotFailuresReachUser_data();
     void _testScreenshotFailuresReachUser();
     void _testForcedAspectRatioAppliesToConfiguredStream();
+    void _testScreenshotFollowsForcedAspectRatio_data();
     void _testScreenshotFollowsForcedAspectRatio();
     void _testAdvertisedRotationTurnsVideo_data();
     void _testAdvertisedRotationTurnsVideo();

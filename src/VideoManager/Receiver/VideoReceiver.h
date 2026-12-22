@@ -205,9 +205,10 @@ public:
 
     /// Saves the frame on display to @p file as shown: cropped to its format's viewport, rotated and mirrored as the
     /// frame and then the VideoOutput (its orientation and mirrored properties) say, and stretched to the ratio the
-    /// output forces (its forcedAspectRatio property), with @p exif for a JPEG. The frame is converted here; it is
-    /// stretched, encoded and written on the thread pool. Returns false, with a warning logged, when
-    /// there is no output or no frame. A file that can't be written is reported later, through errorOccurred().
+    /// output forces (its forcedAspectRatio property), with @p exif for a JPEG. The frame is converted here, or on
+    /// the render thread (convertsOnRenderThread()); it is stretched, encoded and written on the thread pool. Returns
+    /// false, with a warning logged, when there is no output or no frame. A photo that can't be converted there or
+    /// written is reported later, through errorOccurred().
     /// A receiver that takes photos saves one instead: see onTakeScreenshot().
     bool takeScreenshot(const QString& file, const VideoScreenshot::Exif& exif = {});
 
@@ -242,6 +243,9 @@ protected:
     virtual void onStopRecording() = 0;
     /// takeScreenshot() with an output set: saves the frame on display, unless overridden.
     virtual bool onTakeScreenshot(const QString& file, const VideoScreenshot::Exif& exif);
+
+    /// Whether only the thread that draws the output's window can convert @p frame to an image, for a screenshot.
+    virtual bool convertsOnRenderThread([[maybe_unused]] const QVideoFrame& frame) const { return false; }
 
     /// The VideoOutput's QVideoSink, or nullptr.
     QVideoSink* videoSink() const;

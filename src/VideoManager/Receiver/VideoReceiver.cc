@@ -1,12 +1,18 @@
 #include "VideoReceiver.h"
 
+#include <memory>
+
 #include <QtConcurrent/QtConcurrentRun>
 #include <QtCore/QCoreApplication>
 #include <QtCore/QFileInfo>
+#include <QtCore/QFuture>
+#include <QtCore/QPromise>
+#include <QtCore/QRunnable>
 #include <QtGui/QImage>
 #include <QtMultimedia/QVideoFrame>
 #include <QtMultimedia/QVideoSink>
 #include <QtQuick/QQuickItem>
+#include <QtQuick/QQuickWindow>
 
 #include "QGCLoggingCategory.h"
 #include "VideoScreenshot.h"
@@ -177,19 +183,36 @@ bool VideoReceiver::onTakeScreenshot(const QString& file, const VideoScreenshot:
     const bool outputMirrored = _videoOutput->property("mirrored").toBool();
     // The ratio a VideoStreamOutput stretches the picture to; 0 for any other output, and for the video's own.
     const double forcedAspectRatio = _videoOutput->property("forcedAspectRatio").toDouble();
-    // Converted on this thread, which a frame in GPU memory requires; encoding and writing would stall the UI.
-    const QImage image = VideoScreenshot::displayedImage(videoSink()->videoFrame(), outputRotation, outputMirrored);
+    const QVideoFrame frame = videoSink()->videoFrame();
+    const auto convert = [frame, outputRotation, outputMirrored] { return VideoScreenshot::displayedImage(frame, outputRotation, outputMirrored); };
+    // Encoding and writing would stall the thread that converts.
+    const auto save = [file, exif, forcedAspectRatio](const QImage& image) { return VideoScreenshot::saveImage(VideoScreenshot::stretched(image, forcedAspectRatio), file, exif); };
+    const auto report = [this, file](bool saved) {
+        if (!saved) {
+            emit errorOccurred(tr("Unable to save the photo %1.").arg(QFileInfo(file).fileName()));
+        }
+    };
+
+    if (QQuickWindow* const window = _videoOutput->window(); window && convertsOnRenderThread(frame)) {
+        const auto image = std::make_shared<QPromise<QImage>>();
+        // A window that isn't drawn deletes the job without running it, which cancels the promise.
+        (void) image->future().then(QtFuture::Launch::Async, save).then(this, report).onCanceled(this, [report] { report(false); });
+        image->start();
+        window->scheduleRenderJob(QRunnable::create([image, convert] {
+                                      image->addResult(convert());
+                                      image->finish();
+                                  }),
+                                  QQuickWindow::NoStage);
+        return true;
+    }
+
+    // Any other frame in GPU memory is converted on this thread.
+    const QImage image = convert();
     if (image.isNull()) {
         qCWarning(VideoReceiverLog) << "No video frame to take a screenshot from" << _name;
         return false;
     }
-    (void) QtConcurrent::run([image, file, exif, forcedAspectRatio] {
-        return VideoScreenshot::saveImage(VideoScreenshot::stretched(image, forcedAspectRatio), file, exif);
-    }).then(this, [this, file](bool saved) {
-        if (!saved) {
-            emit errorOccurred(tr("Unable to save the photo %1.").arg(QFileInfo(file).fileName()));
-        }
-    });
+    (void) QtConcurrent::run(save, image).then(this, report);
     return true;
 }
 

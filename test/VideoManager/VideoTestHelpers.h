@@ -57,6 +57,7 @@ public:
     QList<Recording> recordings;
     int recordingStops = 0;
     int screenshots = 0;
+    bool onRenderThread = false;
 
 protected:
     void onConfigChanged() override { ++configChanges; }
@@ -78,6 +79,8 @@ protected:
         ++screenshots;
         return VideoReceiver::onTakeScreenshot(file, exif);
     }
+
+    bool convertsOnRenderThread(const QVideoFrame&) const override { return onRenderThread; }
 };
 
 namespace VideoTestHelpers {
