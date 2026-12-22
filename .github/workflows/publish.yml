@@ -186,8 +186,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # Publishes to one target take turns and are neither cancelled nor, while they wait,
-    # replaced. Each decides again when its turn comes, so the order they waited in does not
-    # matter. A dry run writes nothing, so it gets a group of its own instead of a place in line.
+    # replaced. The script that writes the target decides again when its turn comes, so the
+    # order they waited in does not matter. A dry run writes nothing, so it gets a group of its
+    # own instead of a place in line.
     concurrency:
       group: publish-daily-release${{ needs.decide.outputs.dry-run == 'true' && format('-dry-run-{0}', github.run_id) || '' }}
       cancel-in-progress: false
@@ -220,20 +221,13 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
-      # Decided again now that this job has its turn: an earlier run may have published since.
-      - name: Confirm the release is behind this commit
-        id: confirm
-        run: python3 tools/ci/publish/publish_decide.py confirm --target daily
-
       - name: Download the verified packages
-        if: steps.confirm.outputs.proceed == 'true'
         uses: actions/download-artifact@v8
         with:
           name: publish-set
           path: ${{ runner.temp }}/publish-set
 
       - name: Update the daily release
-        if: steps.confirm.outputs.proceed == 'true'
         run: python3 tools/ci/publish/daily_release.py --set "${RUNNER_TEMP}/publish-set"
 
   s3-builds:
@@ -277,14 +271,7 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
-      # From the public record. The upload reads the record again, and stops before it writes
-      # when the directory holds a newer commit or S3 does not say.
-      - name: Confirm builds/ is behind this commit
-        id: confirm
-        run: python3 tools/ci/publish/publish_decide.py confirm --target s3
-
       - name: Download the verified packages
-        if: steps.confirm.outputs.proceed == 'true'
         uses: actions/download-artifact@v8
         with:
           name: publish-set
@@ -299,7 +286,6 @@ jobs:
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
 
       - name: Upload to builds/
-        if: steps.confirm.outputs.proceed == 'true'
         run: python3 tools/ci/publish/aws_upload.py publish --set "${RUNNER_TEMP}/publish-set"
 
       # One wildcard path for the directory, after every upload: the user guide links
@@ -363,12 +349,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Confirm latest/ does not hold this release
-        id: confirm
-        run: python3 tools/ci/publish/publish_decide.py confirm --target latest
-
       - name: Download the verified packages
-        if: steps.confirm.outputs.proceed == 'true'
         uses: actions/download-artifact@v8
         with:
           name: publish-set
@@ -383,10 +364,10 @@ jobs:
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
 
       # Refuses any tag that is not vX.Y.Z on a Stable* branch, as the decision already did. Unless
-      # force_latest is set, it also refuses a release older than the one latest/'s record names,
-      # and any release while latest/ has no record (platforms.md#seeding-the-latest-record).
+      # force_latest is set, a release older than the one latest/'s record names changes nothing,
+      # and any release fails while latest/ has no record
+      # (platforms.md#seeding-the-latest-record).
       - name: Upload to latest/
-        if: steps.confirm.outputs.proceed == 'true'
         run: python3 tools/ci/publish/aws_upload.py promote --set "${RUNNER_TEMP}/publish-set"
 
       # One wildcard path, after the record. As for builds/, not conditional on the upload:
@@ -440,15 +421,7 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
-      # The job waited its turn, and the tag may have been moved since. What the release is, a
-      # draft to attach the packages to or a published release to check, is the last step's to
-      # find out: only a token that may write is shown a draft.
-      - name: Confirm the tag still names this commit
-        id: confirm
-        run: python3 tools/ci/publish/publish_decide.py confirm --target release
-
       - name: Download the verified packages
-        if: steps.confirm.outputs.proceed == 'true'
         uses: actions/download-artifact@v8
         with:
           name: publish-set
@@ -457,5 +430,4 @@ jobs:
       # Never creates or publishes the release, and writes nothing but its assets. A published
       # release is only checked, and the step fails when it lacks a file (force_release replaces).
       - name: Attach the packages to the release
-        if: steps.confirm.outputs.proceed == 'true'
         run: python3 tools/ci/publish/release_assets.py --set "${RUNNER_TEMP}/publish-set"

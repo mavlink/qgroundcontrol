@@ -114,6 +114,10 @@ class PublishSetError(RuntimeError):
     """The packages cannot be published as they are."""
 
 
+class RewrittenHistoryError(RuntimeError):
+    """A target holds a commit that the ref no longer leads on from."""
+
+
 class RerunError(PublishSetError):
     """A run is no longer at the attempt that was approved, so its packages are not published."""
 
@@ -239,6 +243,42 @@ def tag_problem(repo: str, tag: str, commit: str) -> str | None:
             f"the tag {tag} now names {found}, not {commit}, which these packages were built from"
         )
     return None
+
+
+def target_verdict(
+    ref: str,
+    published: str | None,
+    commit: str,
+    relation: Callable[[str, str], str | None],
+    *,
+    republish: bool = False,
+) -> tuple[bool, str]:
+    """Return whether *commit* of the full ref *ref* replaces the commit a target holds, and why.
+
+    A branch's target only moves forward. *relation* is how its second commit relates to its
+    first (``compare_commits``). A tag names one commit, so its builds directory takes whatever
+    it names; ``latest/`` is ordered by ``aws_upload.release_verdict``. *republish* publishes a
+    commit again to a target that already holds it. ``publish_decide.py`` asks this first, and
+    each publishing job asks it again when its turn comes.
+    """
+    if published is None:
+        return True, "nothing is published yet"
+    if published == commit:
+        if republish:
+            return True, "holds this commit, which is published again"
+        return False, "already holds this commit"
+    if ref.startswith("refs/tags/"):
+        return True, f"replaces {published}"
+    found = relation(published, commit)
+    if found == "ahead":
+        return True, f"moves forward from {published}"
+    if found in ("behind", "identical"):
+        return False, f"holds the newer commit {published}"
+    raise RewrittenHistoryError(
+        f"{ref} was rewritten: the published commit {published} is not an ancestor of "
+        f"{commit} ({found or 'unknown to the repository'}). Remove the record of the "
+        "published commit to publish from the rewritten branch."
+    )
 
 
 def _run_entry(run: SourceRun) -> dict[str, Any]:

@@ -789,16 +789,19 @@ def test_the_packages_of_a_commit_that_the_tag_no_longer_names_are_not_attached(
     releases.after = move
     move(None)
 
-    assert _attach(files) == 1
+    # Before the first change there is nothing to do, and the tag's own builds publish it.
+    assert _attach(files) == (0 if moved_after is None else 1)
 
     assert releases.names(draft) == []
+    out = capsys.readouterr().out
     if moved_after is None:
         assert releases.log == []
+        assert f"nothing is attached: {problem}" in out and "::error" not in out
     else:
         assert releases.log[1:] == [f"delete {name}.next" for name in ASSETS]
-    assert f"::error title=Release assets not attached::Nothing more is attached: {problem}" in (
-        capsys.readouterr().out
-    )
+        assert (
+            f"::error title=Release assets not attached::Nothing more is attached: {problem}" in out
+        )
 
 
 def test_an_annotated_tag_is_followed_to_its_commit(releases: Releases, files: PublishSet) -> None:

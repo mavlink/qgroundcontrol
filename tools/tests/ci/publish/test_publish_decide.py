@@ -16,14 +16,13 @@ from ci.publish.aws_upload import PublishedStateError
 from ci.publish.publish_decide import (
     REQUIRED_WORKFLOWS,
     Ref,
-    RewrittenHistoryError,
     builds_of,
     decide,
     main,
     publishing_ref,
-    target_verdict,
     trigger_problem,
 )
+from ci.publish.publish_set import RewrittenHistoryError, target_verdict
 
 from ..._helpers import completed, read_github_file
 
@@ -881,16 +880,17 @@ def test_an_older_release_never_takes_latest_back_but_still_gets_its_builds_dire
     }
 
 
-def test_latest_without_a_public_record_is_left_to_the_job_that_reads_the_bucket(
+def test_latest_without_a_public_record_is_left_to_its_job_which_fails(
     upstream: Upstream,
 ) -> None:
     # latest/ holds whatever the build jobs uploaded for themselves, and no record. From here a
     # missing record and a private one look the same, so the decision neither skips latest/ nor
-    # takes it for empty: its job starts, reads the record again and stops without one.
+    # takes it for empty: its job starts, and fails without a record.
     left_to_the_job = (
-        "has no public record of what it holds: its job reads the record again, and "
-        "without one stops until the record is seeded or the release is published by hand with "
-        "force_latest"
+        "its job will refuse: has no publication record (published.json), so the release it holds "
+        "cannot be compared with v5.1.5. Write the record of the release that latest/ holds "
+        "(`aws_upload.py seed`, .github/ci-notes/platforms.md#seeding-the-latest-record) and "
+        "re-run this job, or publish v5.1.5 by hand with force_latest."
     )
 
     decision = _completes(upstream, "MacOS", "v5.1.5", S1)
@@ -918,10 +918,9 @@ def test_a_dry_run_reports_what_happens_to_a_latest_without_a_record(
     outputs = read_github_file(gh_output)
     assert (outputs["s3"], outputs["latest"], outputs["dry-run"]) == ("true", "true", "true")
     assert (
-        "| Target `latest` | has no public record of what it holds: its job reads the record "
-        "again, and without one stops until the record is seeded or the release is published "
-        "by hand with force_latest |"
-    ) in gh_summary.read_text(encoding="utf-8")
+        "| Target `latest` | its job will refuse: has no publication record"
+        in gh_summary.read_text(encoding="utf-8")
+    )
 
 
 def test_latest_goes_back_to_an_older_release_only_by_hand_with_force_latest(
@@ -1001,8 +1000,8 @@ def test_a_record_of_another_repository_is_reported_and_not_compared(
         "commit": "e" * 40,
     }
     reason = (
-        "holds a build of someone/qgroundcontrol, not of this repository: its commits are not "
-        "compared, and the job that uploads refuses to replace it"
+        "its job will refuse: holds a build of someone/qgroundcontrol, not of "
+        f"{REPO}: its record must be removed before this repository publishes there"
     )
 
     assert decide(REPO, ref_name="master").targets["s3"] == reason
@@ -1187,9 +1186,9 @@ def test_a_repository_without_targets_publishes_nothing(upstream: Upstream) -> N
 def test_a_branch_target_only_moves_forward(
     upstream: Upstream, ref: str, published: str | None, commit: str, verdict: tuple[bool, str]
 ) -> None:
-    kind = publishing_ref(ref)
-    assert kind is not None
-    assert target_verdict(kind, published, commit, upstream._relation) == verdict
+    found = publishing_ref(ref)
+    assert found is not None
+    assert target_verdict(found.full, published, commit, upstream._relation) == verdict
 
 
 @pytest.mark.parametrize("published", [S1, "f" * 40])
@@ -1197,7 +1196,7 @@ def test_a_branch_target_holding_an_unrelated_commit_is_refused(
     upstream: Upstream, published: str
 ) -> None:
     with pytest.raises(RewrittenHistoryError):
-        target_verdict(Ref("branch", "master"), published, M3, upstream._relation)
+        target_verdict("refs/heads/master", published, M3, upstream._relation)
 
 
 @pytest.fixture
@@ -1357,39 +1356,6 @@ def test_unreadable_published_state_fails_the_decision(
     assert gh_output.read_text() == ""
 
 
-@pytest.mark.parametrize(
-    ("target", "published", "republish", "proceed"),
-    [
-        ("daily", None, "false", "true"),
-        ("s3", M2, "false", "true"),
-        # Another run published this commit, or a newer one, while this job waited its turn.
-        ("s3", M3, "false", "false"),
-        ("daily", M4, "false", "false"),
-        # A run started by hand publishes the same commit again, but never an older one.
-        ("s3", M3, "true", "true"),
-        ("daily", M4, "true", "false"),
-    ],
-)
-def test_confirm_rechecks_one_target_inside_its_job(
-    upstream: Upstream,
-    actions: Callable[..., None],
-    gh_output: Path,
-    gh_summary: Path,
-    target: str,
-    published: str | None,
-    republish: str,
-    proceed: str,
-) -> None:
-    actions(PUBLISH_REF="refs/heads/master", PUBLISH_COMMIT=M3, PUBLISH_REPUBLISH=republish)
-    if published:
-        upstream.publish(published, target)
-
-    assert main(["confirm", "--target", target]) == 0
-
-    assert read_github_file(gh_output) == {"proceed": proceed}
-    assert ("not published" in gh_summary.read_text(encoding="utf-8")) == (proceed == "false")
-
-
 def test_a_tag_s_packages_go_to_its_github_release_and_a_published_one_is_only_checked(
     upstream: Upstream,
 ) -> None:
@@ -1441,7 +1407,7 @@ def test_a_tag_s_packages_go_to_its_github_release_and_a_published_one_is_only_c
     assert "release" not in decide(REPO, ref_name="master").targets
 
 
-def test_the_force_release_input_reaches_the_decision_and_the_job_that_writes_the_release(
+def test_the_force_release_input_reaches_the_decision(
     upstream: Upstream,
     actions: Callable[..., None],
     gh_output: Path,
@@ -1462,76 +1428,20 @@ def test_the_force_release_input_reaches_the_decision_and_the_job_that_writes_th
         gh_output.write_text("")
         actions(PUBLISH_FORCE_RELEASE=str(forced).lower())
         assert main(["decide", "--ref", "v5.1.5"]) == 0
-        assert main(["confirm", "--target", "release", "--republish"]) == 0
         assert read_github_file(gh_output)["release"] == "true"
-        assert read_github_file(gh_output)["proceed"] == "true"
         assert ("its files are replaced as requested" in capsys.readouterr().out) is forced
 
 
-def test_the_force_latest_input_reaches_the_decision_and_the_job_that_writes_latest(
+def test_the_force_latest_input_reaches_the_decision(
     upstream: Upstream, actions: Callable[..., None], gh_output: Path
 ) -> None:
     upstream.publish(S2, "latest", ref_name="v5.1.6")
     actions(PUBLISH_S3="true", PUBLISH_REF="refs/tags/v5.1.5", PUBLISH_COMMIT=S1)
 
     assert main(["decide", "--ref", "v5.1.5"]) == 0
-    assert main(["confirm", "--target", "latest", "--republish"]) == 0
     assert read_github_file(gh_output)["latest"] == "false"
-    assert read_github_file(gh_output)["proceed"] == "false"
 
     gh_output.write_text("")
     actions(PUBLISH_FORCE_LATEST="true")
     assert main(["decide", "--ref", "v5.1.5"]) == 0
-    assert main(["confirm", "--target", "latest", "--republish"]) == 0
     assert read_github_file(gh_output)["latest"] == "true"
-    assert read_github_file(gh_output)["proceed"] == "true"
-
-
-@pytest.mark.parametrize("target", ["s3", "latest", "release"])
-def test_confirm_stops_a_job_whose_tag_was_moved_or_deleted_while_it_waited(
-    upstream: Upstream,
-    actions: Callable[..., None],
-    gh_output: Path,
-    gh_summary: Path,
-    target: str,
-) -> None:
-    actions(PUBLISH_REF="refs/tags/v5.1.5", PUBLISH_COMMIT=S1)
-    del upstream.published["v5.1.5"]
-
-    # The annotated tag still names the commit whose packages wait.
-    assert main(["confirm", "--target", target]) == 0
-    assert read_github_file(gh_output) == {"proceed": "true"}
-
-    for now, problem in (
-        (S2, f"the tag v5.1.5 now names {S2}, not {S1}, which these packages were built from"),
-        (None, "the tag v5.1.5 no longer exists"),
-    ):
-        upstream.tags = {} if now is None else {"v5.1.5": now}
-        gh_output.write_text("")
-        assert main(["confirm", "--target", target]) == 0
-        assert read_github_file(gh_output) == {"proceed": "false"}
-        assert f"| Result | ⏭️ not published: {problem} |" in gh_summary.read_text(encoding="utf-8")
-
-    # A tag that is not annotated names its commit directly.
-    upstream.tags = {"v5.1.6": S1}
-    actions(PUBLISH_REF="refs/tags/v5.1.6")
-    gh_output.write_text("")
-    assert main(["confirm", "--target", target]) == 0
-    assert read_github_file(gh_output) == {"proceed": "true"}
-
-
-def test_confirm_refuses_a_target_or_ref_the_decision_could_not_have_chosen(
-    upstream: Upstream, actions: Callable[..., None], gh_output: Path
-) -> None:
-    actions()
-    argv = ["confirm", "--commit", M3]
-
-    assert main([*argv, "--target", "latest", "--ref", "refs/heads/master"]) == 1
-    assert main([*argv, "--target", "release", "--ref", "refs/heads/master"]) == 1
-    assert main([*argv, "--target", "daily", "--ref", "refs/heads/Stable_V5.1"]) == 1
-    assert main([*argv, "--target", "s3", "--ref", "refs/tags/master"]) == 1
-    assert main([*argv, "--target", "s3", "--ref", "refs/heads/feature"]) == 1
-    assert main(["confirm", "--target", "s3", "--ref", "refs/heads/master", "--commit", "x"]) == 1
-    upstream.publish(STRAY, "s3")
-    assert main([*argv, "--target", "s3", "--ref", "refs/heads/master"]) == 1
-    assert gh_output.read_text() == ""

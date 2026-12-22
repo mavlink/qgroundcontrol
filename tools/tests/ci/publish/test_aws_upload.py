@@ -12,7 +12,7 @@ from urllib.error import HTTPError
 import common.aws
 import common.gh_actions
 import pytest
-from ci.publish import aws_upload, publish_decide
+from ci.publish import aws_upload
 from ci.publish.aws_upload import (
     PublishedStateError,
     Record,
@@ -171,7 +171,10 @@ class Aws:
         self.missing_status = 403
         # Records by key: what `aws s3 cp` uploaded.
         self.records: dict[str, dict] = {}
-        self.relations = {(OLDER_COMMIT, COMMIT): "ahead", (COMMIT, OLDER_COMMIT): "behind"}
+        self.relations: dict[tuple[str, str], str | None] = {
+            (OLDER_COMMIT, COMMIT): "ahead",
+            (COMMIT, OLDER_COMMIT): "behind",
+        }
         # What GitHub says the release tags name, and whether as annotated tags.
         self.tags: dict[str, str] = {"v5.1.5": TAG_COMMIT}
         self.annotated = False
@@ -384,21 +387,16 @@ def test_a_failed_invalidation_fails_the_job_and_leaves_the_record_as_uploaded(
         "started by hand, like a new dispatch for the ref, uploads the files again first."
     ) in capsys.readouterr().out
 
-    # The re-run job's `confirm` step finds the directory up to date, so the job skips the
-    # upload, and this command is all that it repeats. A run that was started by hand
-    # publishes again whatever the directory holds, on a re-run too.
-    published = publish_decide.publishing_ref(files.ref_name)
-    assert published is not None
-    for by_hand in (False, True):
-        proceed, _ = publish_decide.verdict(
-            REPO, published, target, commit, lambda *_: None, republish=by_hand
-        )
-        assert proceed is by_hand
+    # The re-run job finds the directory up to date and uploads nothing, so this command is
+    # all that it repeats. A run that was started by hand publishes again, on a re-run too.
     aws.failing.clear()
     uploaded = list(aws.keys)
-    assert main(argv) == 0
+    assert _run(command, files) == 0
     assert aws.keys == uploaded
+    assert main(argv) == 0
     assert len(aws.invalidations) == 2
+    assert _run(command, files, "--republish") == 0
+    assert len(aws.keys) > len(uploaded)
 
 
 @pytest.mark.parametrize(("extra", "directory"), [((), "builds/master"), (("--latest",), "latest")])
@@ -489,9 +487,7 @@ def test_latest_takes_only_release_tags_on_a_stable_branch(
     assert message in capsys.readouterr().out
 
 
-@pytest.mark.parametrize(
-    ("command", "prefix"), [("publish", "builds/v5.1.5"), ("promote", "latest")]
-)
+@pytest.mark.parametrize("command", ["publish", "promote"])
 @pytest.mark.parametrize(
     ("now", "problem"),
     [
@@ -504,7 +500,6 @@ def test_a_tag_s_packages_are_not_uploaded_once_the_tag_names_another_commit(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
     command: str,
-    prefix: str,
     now: str | None,
     problem: str,
 ) -> None:
@@ -514,13 +509,14 @@ def test_a_tag_s_packages_are_not_uploaded_once_the_tag_names_another_commit(
     aws.tags = {} if now is None else {"v5.1.5": now}
     files = write_set(tmp_path / "set", ref=TAG, commit=TAG_COMMIT)
 
-    assert _run(command, files) == 1
+    assert _run(command, files) == 0
 
     assert aws.commands == []
     assert "builds/v5.1.5/published.json" not in aws.records
     assert aws.records["latest/published.json"]["ref"] == "refs/tags/v5.1.4"
+    # The tag's own builds publish it now, so this is no failure.
     out = capsys.readouterr().out
-    assert f"::error title=S3 {prefix}/ not published::Nothing is uploaded: {problem}" in out
+    assert f"nothing is uploaded: {problem}" in out and "::error" not in out
 
 
 @pytest.mark.parametrize("command", ["publish", "promote"])
@@ -743,29 +739,45 @@ def test_a_record_that_the_public_endpoint_hides_is_found_by_the_read_back_of_th
     ) in capsys.readouterr().out
 
 
-def test_a_newer_commit_in_a_branch_s_directory_is_not_replaced_by_an_older_one(
+@pytest.mark.parametrize(
+    ("relation", "status", "why"),
+    [
+        # An earlier run published a newer commit while this job waited its turn.
+        ("behind", 0, f"nothing is uploaded: builds/master/ holds the newer commit {COMMIT}"),
+        ("diverged", 1, "not published::refs/heads/master was rewritten"),
+        (None, 1, "not published::refs/heads/master was rewritten"),
+    ],
+)
+def test_a_commit_in_a_branch_s_directory_is_replaced_only_by_a_newer_one(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
+    gh_summary: Path,
+    relation: str | None,
+    status: int,
+    why: str,
 ) -> None:
     aws = Aws(monkeypatch)
     aws.records["builds/master/published.json"] = {"ref": MASTER, "commit": COMMIT}
+    aws.relations[COMMIT, OLDER_COMMIT] = relation
     files = write_set(tmp_path / "set", commit=OLDER_COMMIT)
 
-    assert _run("publish", files) == 1
+    # A request by hand does not go back either.
+    for extra in ((), ("--republish",)):
+        assert _run("publish", files, *extra) == status
 
     assert aws.commands == []
     assert aws.records["builds/master/published.json"]["commit"] == COMMIT
-    assert (
-        "::error title=S3 builds/master/ not published::Nothing is uploaded: builds/master/ "
-        f"holds {COMMIT}, and {OLDER_COMMIT} is behind relative to it"
-    ) in capsys.readouterr().out
+    assert capsys.readouterr().out.count(why) == 2
+    skipped = gh_summary.exists() and "⏭️ not published" in gh_summary.read_text(encoding="utf-8")
+    assert skipped is (status == 0)
 
 
 def test_latest_without_a_record_is_not_taken_for_empty(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
+    gh_summary: Path,
 ) -> None:
     # latest/ holds the release that the build jobs uploaded for themselves, and no record:
     # nothing says that it is older than v5.1.5, whose builds have just completed.
@@ -786,6 +798,12 @@ def test_latest_without_a_record_is_not_taken_for_empty(
         ".github/ci-notes/platforms.md#seeding-the-latest-record) and re-run this job, or "
         "publish v5.1.5 by hand with force_latest."
     ) in capsys.readouterr().out
+    # A dry run says what its real run would do.
+    assert _run("promote", files, "--dry-run") == 0
+    assert (
+        "nothing was uploaded, and the job would refuse to: latest/ has no publication record"
+        in (gh_summary.read_text(encoding="utf-8"))
+    )
 
 
 def test_a_request_by_hand_with_force_latest_promotes_without_a_record(
@@ -816,14 +834,14 @@ def test_a_seeded_record_orders_the_first_release_that_is_promoted(
     _seed(aws, held)
     files = write_set(tmp_path / "set", ref=TAG, commit=TAG_COMMIT)
 
-    assert _run("promote", files) == (0 if promoted else 1)
+    assert _run("promote", files) == 0
 
     record = public_record("latest")
     assert record is not None
     assert record.release == ("v5.1.5" if promoted else held)
     assert bool(aws.commands) is promoted
-    refused = f"Nothing is uploaded: latest/ holds the newer release {held}"
-    assert (refused in capsys.readouterr().out) is not promoted
+    kept = f"nothing is uploaded: latest/ holds the newer release {held}"
+    assert (kept in capsys.readouterr().out) is not promoted
 
 
 def test_seed_prints_the_record_of_a_release_without_touching_aws(
@@ -881,20 +899,23 @@ def test_a_branch_s_directory_moves_forward_and_takes_its_commit_again(
     assert aws.records["builds/master/published.json"]["commit"] == COMMIT
     # A request by hand publishes packages rebuilt for the same commit.
     assert _run("publish", files) == 0
+    assert len(aws.keys) == 2 * len(NAMES) + 1
+    monkeypatch.setenv("PUBLISH_REPUBLISH", "true")
+    assert _run("publish", files) == 0
     assert len(aws.keys) == 2 * (2 * len(NAMES) + 1)
 
 
 @pytest.mark.parametrize(
-    ("held", "force", "promoted"),
+    ("held", "force", "status", "promoted"),
     [
-        ("refs/tags/v5.1.4", "false", True),
-        ("refs/tags/v5.1.5", "false", True),
-        ("refs/tags/v5.1.6", "false", False),
-        ("refs/tags/v5.10.0", "false", False),
-        ("refs/tags/v5.1.6", "true", True),
+        ("refs/tags/v5.1.4", "false", 0, True),
+        ("refs/tags/v5.1.5", "false", 0, True),
+        ("refs/tags/v5.1.6", "false", 0, False),
+        ("refs/tags/v5.10.0", "false", 0, False),
+        ("refs/tags/v5.1.6", "true", 0, True),
         # A record that names no release cannot be compared with one.
-        ("", "false", False),
-        ("", "true", True),
+        ("", "false", 1, False),
+        ("", "true", 0, True),
     ],
 )
 def test_latest_goes_back_to_an_older_release_only_when_forced(
@@ -902,6 +923,7 @@ def test_latest_goes_back_to_an_older_release_only_when_forced(
     monkeypatch: pytest.MonkeyPatch,
     held: str,
     force: str,
+    status: int,
     promoted: bool,
 ) -> None:
     aws = Aws(monkeypatch, stable_branches="origin/Stable_V5.1\n")
@@ -909,7 +931,7 @@ def test_latest_goes_back_to_an_older_release_only_when_forced(
     monkeypatch.setenv("PUBLISH_FORCE_LATEST", force)
     files = write_set(tmp_path / "set", ref=TAG, commit=TAG_COMMIT)
 
-    assert _run("promote", files) == (0 if promoted else 1)
+    assert _run("promote", files) == status
 
     assert bool(aws.commands) is promoted
     assert aws.records["latest/published.json"]["commit"] == (TAG_COMMIT if promoted else COMMIT)
@@ -926,9 +948,11 @@ def test_latest_takes_the_release_it_holds_again_when_its_tag_names_another_comm
     assert _run("promote", files) == 0
 
     assert public_record("latest") == Record(TAG_COMMIT, TAG, tuple(NAMES), REPO)
-    # At the same commit it is uploaded again: only a request by hand gets this far.
+    # At the same commit only a request by hand uploads it again.
     uploads = len(aws.keys)
     assert _run("promote", files) == 0
+    assert len(aws.keys) == uploads
+    assert _run("promote", files, "--republish") == 0
     assert len(aws.keys) == 2 * uploads
 
 
@@ -962,6 +986,11 @@ def test_another_repository_s_build_is_neither_compared_with_nor_replaced(
         f"Nothing is uploaded: {prefix}/ holds a build of someone/qgroundcontrol, not of "
         f"{REPO}: its record must be removed before this repository publishes there"
     ) in capsys.readouterr().out
+
+    # A request by hand replaces whatever latest/ holds.
+    if command == "promote":
+        assert _run(command, files, "--force-latest") == 0
+        assert aws.records["latest/published.json"]["repository"] == REPO
 
 
 @pytest.mark.parametrize(
@@ -1003,7 +1032,7 @@ def test_a_set_with_fewer_packages_is_published_as_it_is_and_nothing_is_deleted(
     assert all(f"| `{name}` |" in summary for name in names)
 
     # Published again, nothing is left that the previous record lists.
-    assert _run(command, files) == 0
+    assert _run(command, files, "--republish") == 0
     assert "still holds" not in capsys.readouterr().out
 
 
