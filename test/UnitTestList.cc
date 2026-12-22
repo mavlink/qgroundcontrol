@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include <QtCore/QCoreApplication>
+#include <QtCore/QDir>
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QSet>
 #include <QtCore/QSettings>
@@ -104,6 +105,8 @@ void setupProcess(const QGCCommandLineParser::CommandLineParseResult& args)
     // What a test that crashes leaves behind must not end up among the user's own files
     QStandardPaths::setTestModeEnabled(true);
     QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation));
+    // On macOS this also moves a temporary folder below the home folder, to a path that does not exist
+    (void) QDir().mkpath(QStandardPaths::writableLocation(QStandardPaths::TempLocation));
 
     if (!args.onscreen) {
         if (!qEnvironmentVariableIsSet("QT_QPA_PLATFORM")) {
