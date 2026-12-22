@@ -311,6 +311,10 @@ void FFmpegVideoReceiverStreamTest::_testRecordsStream()
     // Two seconds of the stream, as the statistics tell.
     QTRY_VERIFY_WITH_TIMEOUT((stream.receiver->stats().recordingMs > 2000) && (stream.receiver->stats().recordingBytes > 0), TestTimeout::longMs());
     const qint64 recordedMs = stream.receiver->stats().recordingMs;
+    // What a crash now would leave: the video up to the last keyframe.
+    const QString leftByCrash = tempFilePath(QStringLiteral("crash.%1").arg(VideoReceiver::fileExtension(fileFormat)));
+    QVERIFY(QFile::copy(file, leftByCrash));
+    QVERIFY(readRecording(leftByCrash).frames > 0);
     stream.receiver->stopRecording();
     QVERIFY(!stream.receiver->recording());
     QTRY_COMPARE_WITH_TIMEOUT(finishedSpy.count(), 1, TestTimeout::longMs());
@@ -327,7 +331,7 @@ void FFmpegVideoReceiverStreamTest::_testRecordsStream()
     // The stream's times, from the first keyframe on: no more than the recording took, and its 30 frames a second.
     QVERIFY2((video.durationMs >= 1000) && (video.durationMs <= recordedMs + 2000), qPrintable(QStringLiteral("%1 ms of %2").arg(video.durationMs).arg(recordedMs)));
     QVERIFY2(qAbs((video.frames * 1000.0 / 30.0) - video.durationMs) < 500, qPrintable(QStringLiteral("%1 frames in %2 ms").arg(video.frames).arg(video.durationMs)));
-    // MP4 and MOV in fragments, which a crash leaves readable up to the last one.
+    // MP4 and MOV in fragments, which a crash leaves readable.
     if (fileFormat != VideoReceiver::FileFormat::Mkv) {
         QFile recorded(file);
         QVERIFY(recorded.open(QIODevice::ReadOnly));

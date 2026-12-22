@@ -282,6 +282,8 @@ bool FFmpegStreamRecorder::_open(const Target& target, const Stream& stream, con
     completeParameters(*outStream->codecpar, keyframe);
     outStream->time_base = AVRational{stream.timeBaseNum, stream.timeBaseDen};
     (void) av_dict_set(&output->metadata, "comment", _comment.constData(), 0);
+    // To the file with each packet: libavformat's buffer holds many seconds of a low bitrate, which a crash would lose.
+    output->flags |= AVFMT_FLAG_FLUSH_PACKETS;
 
     int result = avio_open(&output->pb, path.constData(), AVIO_FLAG_WRITE);
     if (result < 0) {
