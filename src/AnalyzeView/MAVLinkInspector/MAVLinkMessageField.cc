@@ -115,7 +115,7 @@ void QGCMAVLinkMessageField::updateValue(const QString& newValue, qreal v)
         return;
     }
 
-    const qreal now = QGCApplication::msecsSinceBoot();
+    const qreal now = static_cast<qreal>(QGCApplication::msecsSinceBoot());
 
     if (_currentBucketStart < 0) {
         // First sample — start first bucket
@@ -239,7 +239,7 @@ void QGCMAVLinkMessageField::updateSeries()
 
     // Append the in-progress bucket so the chart always shows the latest data
     if (_currentBucketStart >= 0) {
-        const qreal now = QGCApplication::msecsSinceBoot();
+        const qreal now = static_cast<qreal>(QGCApplication::msecsSinceBoot());
         s.append(QPointF(now, _currentBucketMin));
         if (std::abs(_currentBucketMax - _currentBucketMin) > kMinDelta) {
             s.append(QPointF(now, _currentBucketMax));
