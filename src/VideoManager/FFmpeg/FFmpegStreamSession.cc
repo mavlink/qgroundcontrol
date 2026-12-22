@@ -8,6 +8,7 @@
 #include <QtCore/QLibrary>
 #include <QtCore/QTemporaryFile>
 #include <QtCore/QUrl>
+#include <QtNetwork/QUdpSocket>
 #ifdef Q_OS_ANDROID
 #include <QtCore/QJniEnvironment>
 #endif
@@ -16,6 +17,7 @@
 #include "FFmpegQtInternals.h"
 #include "FFmpegVideoReceiver.h"
 #include "QGCLoggingCategory.h"
+#include "RtpFrameAssembler.h"
 #include "StreamWatchdog.h"
 #include "UdpReceiveBuffer.h"
 #include "VideoDecoderOptions.h"
@@ -36,7 +38,10 @@ extern "C" {
 
 namespace {
 
-constexpr int kFFmpegSdpBufferBytes = 4096;
+/// How long a wait for a packet lasts at most before a stop request is looked for, as FFmpeg's own do.
+constexpr std::chrono::milliseconds kFFmpegReceiveWait{100};
+/// The largest UDP datagram.
+constexpr qsizetype kFFmpegDatagramBytes = 65536;
 
 /// How often a packet the decoder doesn't take yet is offered again, a millisecond apart.
 constexpr int kFFmpegSendAttempts = 50;
@@ -146,26 +151,6 @@ void ffmpegKeepDecoder(AVFrame& frame, const std::shared_ptr<AVCodecContext>& de
         delete keeper;
     }
 }
-
-/// Reads the SDP description an RTP stream is opened from.
-struct FFmpegSdpReader
-{
-    QByteArray sdp;
-    qsizetype position = 0;
-
-    static int read(void* opaque, uint8_t* buffer, int size)
-    {
-        auto* const reader = static_cast<FFmpegSdpReader*>(opaque);
-        const qsizetype left = reader->sdp.size() - reader->position;
-        if (left <= 0) {
-            return AVERROR_EOF;
-        }
-        const int count = static_cast<int>(std::min<qsizetype>(left, size));
-        std::memcpy(buffer, reader->sdp.constData() + reader->position, static_cast<size_t>(count));
-        reader->position += count;
-        return count;
-    }
-};
 
 /// Owns the options handed to an FFmpeg open call.
 struct FFmpegOptions
@@ -281,16 +266,19 @@ std::optional<FFmpegStreamSession::Failure> FFmpegStreamSession::_receive()
 {
     const VideoStreamUri::FFmpegSource& source = _settings.source;
     using VideoStreamUri::Transport;
-    const bool rtp = (source.transport == Transport::Rtsp) || (source.transport == Transport::RtpUdpH264) || (source.transport == Transport::RtpUdpH265);
+    if ((source.transport == Transport::RtpUdpH264) || (source.transport == Transport::RtpUdpH265)) {
+        return _receiveRtp();
+    }
+    const bool rtsp = (source.transport == Transport::Rtsp);
 
     FFmpegOptions options;
     options.set("fflags", "nobuffer");
-    if (rtp) {
+    if (rtsp) {
         options.set("allowed_media_types", "video");
         // How long a packet that arrives out of order is waited for, as GStreamer's RTP jitter buffer would.
         options.set("max_delay", _settings.lowLatency ? int64_t{0} : int64_t{_settings.rtpJitterLatencyMs} * 1000);
     }
-    if (rtp || (source.transport == Transport::MpegTsUdp)) {
+    if (rtsp || (source.transport == Transport::MpegTsUdp)) {
         options.set("buffer_size", int64_t{udpReceiveBufferSize()});
     }
     if (source.rtspOverTcp) {
@@ -318,30 +306,16 @@ std::optional<FFmpegStreamSession::Failure> FFmpegStreamSession::_receive()
         }
     }
 
-    // Declared before the input, which reads them until it is closed.
-    FFmpegSdpReader sdpReader{.sdp = source.sdp};
-    FFmpegPointers::IoContext sdpIo;
     FFmpegPointers::Input input(avformat_alloc_context());
     if (!input) {
         return Failure{ffmpegErrorString(AVERROR(ENOMEM))};
     }
     input->interrupt_callback.callback = &FFmpegStreamSession::_interrupt;
     input->interrupt_callback.opaque = this;
-    const AVInputFormat* format = nullptr;
-    if (!source.sdp.isEmpty()) {
-        auto* const buffer = static_cast<unsigned char*>(av_malloc(kFFmpegSdpBufferBytes));
-        sdpIo.reset(avio_alloc_context(buffer, kFFmpegSdpBufferBytes, 0, &sdpReader, &FFmpegSdpReader::read, nullptr, nullptr));
-        if (!sdpIo) {
-            av_free(buffer);
-            return Failure{ffmpegErrorString(AVERROR(ENOMEM))};
-        }
-        input->pb = sdpIo.get();
-        format = av_find_input_format("sdp");
-    }
 
     qCDebug(FFmpegVideoReceiverLog) << "Opening" << _settings.redactedUri;
     AVFormatContext* opened = input.release();
-    const int openResult = avformat_open_input(&opened, url.toEncoded().constData(), format, &options.dictionary);
+    const int openResult = avformat_open_input(&opened, url.toEncoded().constData(), nullptr, &options.dictionary);
     input.reset(opened);
     if (openResult < 0) {
         const bool permanent = (openResult == AVERROR_PROTOCOL_NOT_FOUND) || (openResult == AVERROR_DEMUXER_NOT_FOUND);
@@ -376,7 +350,82 @@ std::optional<FFmpegStreamSession::Failure> FFmpegStreamSession::_receive()
     return std::nullopt;
 }
 
-void FFmpegStreamSession::_onVideoPacket(const AVStream& stream, AVPacket& packet)
+std::optional<FFmpegStreamSession::Failure> FFmpegStreamSession::_receiveRtp()
+{
+    const VideoStreamUri::FFmpegSource& source = _settings.source;
+    const bool h265 = (source.transport == VideoStreamUri::Transport::RtpUdpH265);
+
+    // The stream as libavformat would describe it, and its parser, which tells the keyframes of whole frames.
+    const FFmpegPointers::Input description(avformat_alloc_context());
+    AVStream* const stream = description ? avformat_new_stream(description.get(), nullptr) : nullptr;
+    const FFmpegPointers::Packet packet(av_packet_alloc());
+    const FFmpegPointers::CodecContext context(avcodec_alloc_context3(nullptr));
+    const AVCodecID codec = h265 ? AV_CODEC_ID_HEVC : AV_CODEC_ID_H264;
+    const FFmpegPointers::Parser parser(av_parser_init(codec));
+    if (!stream || !packet || !context || !parser) {
+        return Failure{ffmpegErrorString(AVERROR(ENOMEM))};
+    }
+    stream->codecpar->codec_type = AVMEDIA_TYPE_VIDEO;
+    stream->codecpar->codec_id = codec;
+    stream->time_base = AVRational{1, RtpFrameAssembler::kClockRate};
+    context->codec_id = codec;
+    context->codec_type = AVMEDIA_TYPE_VIDEO;
+    parser->flags |= PARSER_FLAG_COMPLETE_FRAMES;
+
+    qCDebug(FFmpegVideoReceiverLog) << "Listening for" << _settings.redactedUri;
+    // Used without an event loop, which this thread doesn't have.
+    QUdpSocket socket;
+    const QHostAddress group(source.host);
+    const bool multicast = group.isMulticast();
+    if (!socket.bind(QHostAddress::AnyIPv4, static_cast<quint16>(source.port),
+                     multicast ? (QAbstractSocket::ShareAddress | QAbstractSocket::ReuseAddressHint) : QAbstractSocket::DontShareAddress) ||
+        (multicast && !socket.joinMulticastGroup(group))) {
+        return Failure{socket.errorString()};
+    }
+    socket.setSocketOption(QAbstractSocket::ReceiveBufferSizeSocketOption, udpReceiveBufferSize());
+
+    RtpFrameAssembler frames(h265, std::chrono::milliseconds(_settings.lowLatency ? 0 : _settings.rtpJitterLatencyMs));
+    QByteArray datagram(kFFmpegDatagramBytes, Qt::Uninitialized);
+    const auto handOver = [&] {
+        while (const std::optional<RtpFrameAssembler::Frame> frame = frames.takeFrame()) {
+            if (av_new_packet(packet.get(), static_cast<int>(frame->data.size())) < 0) {
+                continue;
+            }
+            (void) std::memcpy(packet->data, frame->data.constData(), static_cast<size_t>(frame->data.size()));
+            packet->pts = frame->timestamp;
+            packet->dts = frame->timestamp;
+            uint8_t* parsed = nullptr;
+            int parsedSize = 0;
+            (void) av_parser_parse2(parser.get(), context.get(), &parsed, &parsedSize, packet->data, packet->size, packet->pts, packet->dts, 0);
+            packet->flags = (parser->key_frame == 1) ? AV_PKT_FLAG_KEY : 0;
+            _onVideoPacket(*stream, *packet, frame->start);
+            av_packet_unref(packet.get());
+        }
+    };
+    while (!_stopRequested.load()) {
+        std::chrono::milliseconds wait = kFFmpegReceiveWait;
+        if (const std::optional<RtpFrameAssembler::TimePoint> deadline = frames.deadline()) {
+            const auto left = std::chrono::ceil<std::chrono::milliseconds>(*deadline - std::chrono::steady_clock::now());
+            wait = std::clamp(left, std::chrono::milliseconds::zero(), wait);
+        }
+        if (!socket.hasPendingDatagrams() && !socket.waitForReadyRead(static_cast<int>(wait.count())) && (socket.error() != QAbstractSocket::SocketTimeoutError)) {
+            return Failure{socket.errorString()};
+        }
+        while (!_stopRequested.load() && socket.hasPendingDatagrams()) {
+            const qint64 size = socket.readDatagram(datagram.data(), datagram.size());
+            if (size < 0) {
+                break;
+            }
+            frames.push(QByteArrayView(datagram.constData(), size), std::chrono::steady_clock::now());
+            handOver();
+        }
+        frames.giveUpWaiting(std::chrono::steady_clock::now());
+        handOver();
+    }
+    return std::nullopt;
+}
+
+void FFmpegStreamSession::_onVideoPacket(const AVStream& stream, AVPacket& packet, std::optional<FFmpegDecodeQueue::TimePoint> frameStart)
 {
     const bool first = (_packets.fetch_add(1) == 0);
     _bytes.fetch_add(static_cast<quint64>(std::max(packet.size, 0)));
@@ -408,7 +457,7 @@ void FFmpegStreamSession::_onVideoPacket(const AVStream& stream, AVPacket& packe
         // FFmpeg's parser gives out an H.264 or H.265 frame as the next one starts to arrive: this one started as the last
         // one came out.
         const bool parsed = (stream.codecpar->codec_id == AV_CODEC_ID_H264) || (stream.codecpar->codec_id == AV_CODEC_ID_HEVC);
-        _decodeQueue.push(packet, arrival, parsed ? lastArrival : std::nullopt);
+        _decodeQueue.push(packet, arrival, (parsed && !frameStart) ? lastArrival : frameStart);
     } else {
         _decodeQueue.drop();
     }

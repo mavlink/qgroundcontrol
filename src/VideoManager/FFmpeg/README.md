@@ -60,14 +60,17 @@ decoder threads and the RTP jitter latency for it as for GStreamer, in a build w
 ## What it does
 
 - Plays the five stream types of the other receivers: RTSP (`rtsp://`, `rtsps://`; `rtspt://` over TCP, through
-  FFmpeg's `rtsp_transport`), H.264 (`udp://`) and H.265 (`udp265://`) RTP over UDP with payload type 96 through an
-  SDP description, and MPEG-TS over UDP (`mpegts://`) and TCP (`tcp://`).
+  FFmpeg's `rtsp_transport`), H.264 (`udp://`) and H.265 (`udp265://`) RTP over UDP with payload type 96, and
+  MPEG-TS over UDP (`mpegts://`) and TCP (`tcp://`).
+- Puts the frames of RTP over UDP together itself (`RtpFrameAssembler`), each as its last packet arrives, once the
+  stream's marker bits have proved right. FFmpeg's parser, which RTSP and MPEG-TS go through, gives a frame out as the
+  next one starts: a frame's time later.
 - Low delay: no input buffering (`fflags nobuffer`), no stream probing (`avformat_find_stream_info()` is not called:
   the decoder takes the picture's parameters from the stream), slice threads, and each frame shown as soon as it is
   decoded, with no clock; a frame the GUI thread hasn't shown when the next one arrives is dropped. RTP packets out
-  of order are waited for the RTP jitter latency setting (FFmpeg's `max_delay`), not at all in Low Latency Mode, which
-  also sets the decoder's `low_delay` flag and tells MediaCodec that no frame is reordered, where an H.264 stream
-  leaves it open (`H264FrameOrderHint`). More than one software decoder thread decodes on frame threads.
+  of order are waited for the RTP jitter latency setting (for RTSP, FFmpeg's `max_delay`), not at all in Low Latency
+  Mode, which also sets the decoder's `low_delay` flag and tells MediaCodec that no frame is reordered, where an H.264
+  stream leaves it open (`H264FrameOrderHint`). More than one software decoder thread decodes on frame threads.
 - Decodes on VA-API, then NVDEC, and on Android on MediaCodec, where the decoder and the device open, and in software
   otherwise. A hardware decoder that then gives no pictures for a second is opened again if it had worked, and
   replaced by software until the next connection if not. A forced software decoder or CPU video path
@@ -93,8 +96,9 @@ decoder threads and the RTP jitter latency for it as for GStreamer, in a build w
 
 ## What it doesn't
 
-- RTP statistics: FFmpeg counts lost packets and jitter only in its private RTP state, so `packetsLost`, `lossPercent`
-  and `jitterMs` stay -1. No RTP retransmission (RTCP NACK), no jitter buffer beyond FFmpeg's reordering wait.
+- RTP statistics: FFmpeg counts an RTSP stream's lost packets and jitter only in its private RTP state, and
+  `RtpFrameAssembler` doesn't count them, so `packetsLost`, `lossPercent` and `jitterMs` stay -1. No RTP
+  retransmission (RTCP NACK), no jitter buffer beyond the reordering wait.
 - The decoder priority's hardware choices: only a forced software decoder is followed.
 - `videoConversionElement`, GPU path fallback and decoder restart counters: GStreamer's only.
 - Platforms other than Linux and Android; NVDEC is untried. Audio.

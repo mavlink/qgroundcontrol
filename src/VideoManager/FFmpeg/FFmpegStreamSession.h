@@ -29,11 +29,12 @@ struct AVStream;
 class StreamWatchdog;
 
 /// One connection of an FFmpegVideoReceiver to its stream, on two threads of its own. The session's thread opens the
-/// stream with libavformat and reads its video packets; each goes to the receiver's recorder, which copies it while it
+/// stream with libavformat and reads its video packets, or puts them together itself from RTP over UDP
+/// (RtpFrameAssembler); each goes to the receiver's recorder, which copies it while it
 /// records this session, and while the receiver displays to the decoder's thread. That one decodes them with
 /// libavcodec, a hardware decoder first, and hands over each frame as soon as it is decoded (a MediaCodec decoder's
 /// when it is ready, see _awaitFrame()). Nothing waits for a clock, and packets queue only while the decoder is busy
-/// (FFmpegDecodeQueue): FFmpeg's input buffering is off, its RTP reordering waits the config's jitter latency (none in
+/// (FFmpegDecodeQueue): FFmpeg's input buffering is off, the RTP reordering waits the config's jitter latency (none in
 /// low-latency mode), and the decoder gives out each frame as it can (slice threads; frame threads only when the
 /// config asks for more than one).
 ///
@@ -146,7 +147,10 @@ private:
     void _run();
     /// Receives until a stop request (nullopt) or a failure.
     std::optional<Failure> _receive();
-    void _onVideoPacket(const AVStream& stream, AVPacket& packet);
+    /// _receive() for udp:// and udp265://.
+    std::optional<Failure> _receiveRtp();
+    /// @p frameStart: when the packet's frame started to arrive, if that is known.
+    void _onVideoPacket(const AVStream& stream, AVPacket& packet, std::optional<FFmpegDecodeQueue::TimePoint> frameStart = std::nullopt);
 
     // The decoder's thread.
     /// Decodes what _onVideoPacket() queues, until _decodeQueue is closed or no decoder opens.

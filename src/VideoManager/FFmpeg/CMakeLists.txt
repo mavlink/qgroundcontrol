@@ -236,6 +236,8 @@ target_sources(
         FFmpegStreamSession.h
         FFmpegVideoReceiver.cc
         FFmpegVideoReceiver.h
+        RtpFrameAssembler.cc
+        RtpFrameAssembler.h
 )
 
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

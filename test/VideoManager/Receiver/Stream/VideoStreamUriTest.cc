@@ -44,6 +44,8 @@ void VideoStreamUriTest::_testFFmpegSource()
         QVERIFY(source->sdp.isEmpty());
         return;
     }
+    QCOMPARE(source->host, QUrl(uri).host());
+    QCOMPARE(source->port, QUrl(uri).port());
     // RTP over UDP: an SDP description of payload type 96 at the URI's port.
     const QByteArray port = QByteArray::number(QUrl(uri).port());
     QVERIFY2(source->sdp.contains("m=video " + port + " RTP/AVP 96\r\n"), source->sdp.constData());

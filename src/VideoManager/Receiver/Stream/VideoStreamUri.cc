@@ -80,10 +80,14 @@ std::optional<FFmpegSource> ffmpegSource(const QString& uri)
         return std::nullopt;
     }
 
-    FFmpegSource source{.url = url, .sdp = {}, .transport = transport};
+    FFmpegSource source;
+    source.url = url;
+    source.transport = transport;
     if ((transport == Transport::RtpUdpH264) || (transport == Transport::RtpUdpH265)) {
         source.url = QUrl(QStringLiteral("stream.sdp"));
-        source.sdp = rtpSdp(url.host(), url.port(), (transport == Transport::RtpUdpH265) ? "H265" : "H264");
+        source.host = url.host();
+        source.port = url.port();
+        source.sdp = rtpSdp(source.host, source.port, (transport == Transport::RtpUdpH265) ? "H265" : "H264");
     } else if (transport == Transport::MpegTsUdp) {
         source.url.setScheme(QStringLiteral("udp"));
     } else if ((transport == Transport::Rtsp) && (url.scheme().compare(QStringLiteral("rtspt"), Qt::CaseInsensitive) == 0)) {

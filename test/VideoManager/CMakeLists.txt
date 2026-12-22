@@ -78,6 +78,7 @@ if(_qgc_ffmpeg_video_built)
     add_qgc_test_suites(
         FFmpeg/FFmpegDecodeQueueTest
         FFmpeg/FFmpegHardwareDecoderCheckTest
+        FFmpeg/RtpFrameAssemblerTest
         LABELS Unit
     )
 endif()

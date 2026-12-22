@@ -52,6 +52,9 @@ struct FFmpegSource
     QUrl url;
     /// RTP over UDP: the SDP description FFmpeg reads in place of a URL.
     QByteArray sdp;
+    /// RTP over UDP: the local address or multicast group, empty for none, and the port to listen on.
+    QString host;
+    int port = 0;
     /// nullopt for a URL that is none of VideoStreamResolver's, which FFmpeg opens as it is.
     std::optional<Transport> transport;
     /// RTSP interleaved over its TCP connection, rather than FFmpeg's choice, which tries UDP first.
