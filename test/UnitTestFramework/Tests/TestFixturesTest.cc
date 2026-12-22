@@ -284,4 +284,4 @@ void TestFixturesTest::_testLoggingCategoryFixtureRestore()
     }
 }
 
-UT_REGISTER_TEST(TestFixturesTest, TestLabel::Unit)
+UT_REGISTER_TEST(TestFixturesTest)

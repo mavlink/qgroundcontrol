@@ -289,4 +289,4 @@ void MapPositionTrackerTest::_occluderFollowGates()
     QCOMPARE(animRecenterSpy.count(), 1);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(MapPositionTrackerTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(MapPositionTrackerTest)

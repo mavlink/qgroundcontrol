@@ -494,4 +494,4 @@ void SimpleMissionItemTest::_testFlyViewTerrainQuery()
     QVERIFY(qIsNaN(relativeItem->terrainAltitude()));
 }
 
-UT_REGISTER_TEST(SimpleMissionItemTest, TestLabel::Unit, TestLabel::MissionManager)
+UT_REGISTER_TEST(SimpleMissionItemTest)

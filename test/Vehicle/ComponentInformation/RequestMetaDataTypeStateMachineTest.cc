@@ -739,4 +739,4 @@ void RequestMetaDataTypeStateMachineTest::_answerAfterRequestTimeoutIsNotUsed()
     QVERIFY(general.uriMetaData().isEmpty());
 }
 
-UT_REGISTER_TEST(RequestMetaDataTypeStateMachineTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(RequestMetaDataTypeStateMachineTest)

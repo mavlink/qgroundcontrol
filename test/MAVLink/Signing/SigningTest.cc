@@ -711,4 +711,4 @@ void SigningTest::_testKeyStoreAddRemove()
     QCOMPARE(signingKeys->keys()->count(), 0);
 }
 
-UT_REGISTER_TEST(SigningTest, TestLabel::Unit)
+UT_REGISTER_TEST(SigningTest)

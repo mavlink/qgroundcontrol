@@ -479,4 +479,4 @@ void GstVideoReceiverComponentsTest::_testRecordingNamesCodecNoContainerHolds()
     QVERIFY(!QFile::exists(file));
 }
 
-UT_REGISTER_TEST(GstVideoReceiverComponentsTest, TestLabel::Unit)
+UT_REGISTER_TEST(GstVideoReceiverComponentsTest)

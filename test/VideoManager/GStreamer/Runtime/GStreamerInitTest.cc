@@ -632,4 +632,4 @@ void GStreamerInitTest::_testSetCodecPrioritiesReplacesThePreviousOption()
     QCOMPARE(GstTest::videoDecoderRanks(), defaultRanks);
 }
 
-UT_REGISTER_TEST(GStreamerInitTest, TestLabel::Unit)
+UT_REGISTER_TEST(GStreamerInitTest)

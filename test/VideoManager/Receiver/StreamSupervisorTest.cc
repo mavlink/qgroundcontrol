@@ -186,4 +186,4 @@ void StreamSupervisorTest::_testReconnectNow()
     QVERIFY(supervisor.halted());
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(StreamSupervisorTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(StreamSupervisorTest)

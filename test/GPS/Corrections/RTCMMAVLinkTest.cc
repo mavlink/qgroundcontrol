@@ -93,4 +93,4 @@ void RTCMMAVLinkTest::_testSequenceAdvances()
     }
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(RTCMMAVLinkTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(RTCMMAVLinkTest)

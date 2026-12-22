@@ -10,7 +10,7 @@
 #include "QGCFileDialogController.h"
 #include "QGCMapEngineManager.h"
 
-UT_REGISTER_TEST(OfflineMapImportExportUITest, TestLabel::Integration)
+UT_REGISTER_TEST(OfflineMapImportExportUITest)
 
 void OfflineMapImportExportUITest::_exportedSetRoundTripsThroughImport()
 {

@@ -232,4 +232,4 @@ void FollowMeTest::_fallbackAltitudePerVehicle()
     QCOMPARE(secondSent.size(), 1);
 }
 
-UT_REGISTER_TEST(FollowMeTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(FollowMeTest)

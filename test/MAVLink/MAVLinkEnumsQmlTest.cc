@@ -72,4 +72,4 @@ void MAVLinkEnumsQmlTest::_qmlReadsMavlinkValues()
     QCOMPARE(valueOf("sensorMask"), static_cast<qlonglong>(MAV_SYS_STATUS_SENSOR_3D_GYRO | MAV_SYS_STATUS_SENSOR_GPS));
 }
 
-UT_REGISTER_TEST(MAVLinkEnumsQmlTest, TestLabel::Unit)
+UT_REGISTER_TEST(MAVLinkEnumsQmlTest)

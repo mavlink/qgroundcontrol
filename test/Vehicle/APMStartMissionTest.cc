@@ -10,7 +10,7 @@
 #include "MultiVehicleManager.h"
 #include "Vehicle.h"
 
-UT_REGISTER_TEST(APMStartMissionTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(APMStartMissionTest)
 
 void APMStartMissionTest::init()
 {

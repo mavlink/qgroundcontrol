@@ -25,10 +25,10 @@ protected:
     QList<TestLogMessage> capturedLogMessages() const override;
 };
 
-#define QGC_REGISTER_PORTABLE_TEST(className, ...) QTEST_GUILESS_MAIN(className)
+#define QGC_REGISTER_PORTABLE_TEST(className) QTEST_GUILESS_MAIN(className)
 #else
 #include "UnitTest.h"
 
 using PortableTest = UnitTest;
-#define QGC_REGISTER_PORTABLE_TEST(className, ...) UT_REGISTER_TEST_LIGHTWEIGHT(className, __VA_ARGS__)
+#define QGC_REGISTER_PORTABLE_TEST(className) UT_REGISTER_TEST_LIGHTWEIGHT(className)
 #endif

@@ -65,4 +65,4 @@ void MissionCommandTreeEditorTest::_testEditors()
     QTRY_COMPARE_WITH_TIMEOUT(qmlAppEngine->rootObjects().constFirst()->property("loadedEditorCount").toInt(), missionItems.size(), TestTimeout::mediumMs());
 }
 
-UT_REGISTER_TEST(MissionCommandTreeEditorTest, TestLabel::Integration, TestLabel::MissionManager)
+UT_REGISTER_TEST(MissionCommandTreeEditorTest)

@@ -300,4 +300,4 @@ void MavlinkLogTest::_removeOrphanedLogFiles_test()
     QCOMPARE(telemetryLogNames(inProgressTelemetryLogFilter).count(), 0);
 }
 
-UT_REGISTER_TEST(MavlinkLogTest, TestLabel::Integration, TestLabel::AnalyzeView, TestLabel::Vehicle)
+UT_REGISTER_TEST(MavlinkLogTest)

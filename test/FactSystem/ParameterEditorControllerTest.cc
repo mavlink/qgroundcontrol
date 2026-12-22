@@ -15,7 +15,7 @@
 #include "QmlObjectListModel.h"
 #include "UnitTest.h"
 
-UT_REGISTER_TEST(ParameterEditorControllerTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(ParameterEditorControllerTest)
 
 // QGC tab-delimited file with SYS_AUTOSTART changed from 4001 → 4002
 static const char* kQGCParamsWithDiff =

@@ -8,7 +8,7 @@
 #include "MockLink.h"
 #include "Vehicle.h"
 
-UT_REGISTER_TEST(APMVehicleConfigUITest, TestLabel::Integration)
+UT_REGISTER_TEST(APMVehicleConfigUITest)
 
 void APMVehicleConfigUITest::init()
 {

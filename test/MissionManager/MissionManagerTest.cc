@@ -343,4 +343,4 @@ void MissionManagerTest::_testDoSetActuatorParam5And6()
 
 #include "UnitTest.h"
 
-UT_REGISTER_TEST(MissionManagerTest, TestLabel::Integration, TestLabel::MissionManager)
+UT_REGISTER_TEST(MissionManagerTest)

@@ -493,4 +493,4 @@ void FactMetaDataTest::_unknownKeyRejected_test()
     delete parsedMeta;
 }
 
-UT_REGISTER_TEST(FactMetaDataTest, TestLabel::Unit)
+UT_REGISTER_TEST(FactMetaDataTest)

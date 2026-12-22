@@ -145,4 +145,4 @@ void RecordingPlanTest::_testRecordingTimeAndSize()
     QCOMPARE(plan.bytesWritten(), qint64(150));
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(RecordingPlanTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(RecordingPlanTest)

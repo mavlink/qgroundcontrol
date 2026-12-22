@@ -70,4 +70,4 @@ void VideoTelemetryOverlayTest::_testFollowsTelemetryBarEdits()
     QTRY_VERIFY_WITH_TIMEOUT(overlay.text().contains(heading), TestTimeout::mediumMs());
 }
 
-UT_REGISTER_TEST(VideoTelemetryOverlayTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(VideoTelemetryOverlayTest)

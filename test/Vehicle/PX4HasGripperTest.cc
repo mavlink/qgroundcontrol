@@ -25,4 +25,4 @@ void PX4HasGripperTest::_gripperDetectedFromGripperType()
     QVERIFY_TRUE_WAIT(!vehicle()->parameterManager()->pendingWrites(), TestTimeout::mediumMs());
 }
 
-UT_REGISTER_TEST(PX4HasGripperTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(PX4HasGripperTest)

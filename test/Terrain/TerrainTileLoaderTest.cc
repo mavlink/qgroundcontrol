@@ -62,4 +62,4 @@ void TerrainTileLoaderTest::_testCancelTakesAWaitingDownloadOffTheQueue()
     QVERIFY(loaded.contains(waiting));
 }
 
-UT_REGISTER_TEST(TerrainTileLoaderTest, TestLabel::Integration, TestLabel::Terrain)
+UT_REGISTER_TEST(TerrainTileLoaderTest)

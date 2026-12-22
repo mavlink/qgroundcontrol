@@ -36,4 +36,4 @@ void MAVLinkLogManagerTest::_testInitMAVLinkLogManager()
     QVERIFY2(logFile.fileName().startsWith(prefix), qPrintable(logFile.fileName()));
 }
 
-UT_REGISTER_TEST(MAVLinkLogManagerTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(MAVLinkLogManagerTest)

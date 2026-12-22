@@ -8,8 +8,8 @@
 #include "MockLink.h"
 #include "Vehicle.h"
 
-UT_REGISTER_TEST(FlyViewROIUITest, TestLabel::Integration)
-UT_REGISTER_TEST(FlyViewROIAPMUITest, TestLabel::Integration)
+UT_REGISTER_TEST(FlyViewROIUITest)
+UT_REGISTER_TEST(FlyViewROIAPMUITest)
 
 namespace {
 

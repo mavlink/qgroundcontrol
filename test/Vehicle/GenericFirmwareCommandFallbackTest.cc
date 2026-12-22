@@ -21,4 +21,4 @@ void GenericFirmwareCommandFallbackTest::_setCurrentMissionSequence_probesAndFal
     QCOMPARE(_mockLink->receivedMavCommandCount(MAV_CMD_DO_SET_MISSION_CURRENT), 1);
 }
 
-UT_REGISTER_TEST(GenericFirmwareCommandFallbackTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(GenericFirmwareCommandFallbackTest)

@@ -477,4 +477,4 @@ void GstHwBuffersD3DTest::_testWindowsGpuSinkPreservesDirectD3D11Memory()
     QCOMPARE(result.lastFormat.pixelFormat(), QVideoFrameFormat::Format_NV12);
 }
 
-UT_REGISTER_TEST(GstHwBuffersD3DTest, TestLabel::Integration)
+UT_REGISTER_TEST(GstHwBuffersD3DTest)

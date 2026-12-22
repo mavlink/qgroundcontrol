@@ -574,4 +574,4 @@ void TileImageSourceTest::_cancelAbortsNetworkFetch()
     QVERIFY(failedSpy.isEmpty());
 }
 
-UT_REGISTER_TEST(TileImageSourceTest, TestLabel::Integration)
+UT_REGISTER_TEST(TileImageSourceTest)

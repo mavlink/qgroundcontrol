@@ -23,4 +23,4 @@ void QmlUnitsConversionTest::_unitsChangedSignal_test()
     QCOMPARE(unitsConversion.appSettingsHorizontalDistanceUnitsString(), QStringLiteral("ft"));
 }
 
-UT_REGISTER_TEST(QmlUnitsConversionTest, TestLabel::Unit)
+UT_REGISTER_TEST(QmlUnitsConversionTest)

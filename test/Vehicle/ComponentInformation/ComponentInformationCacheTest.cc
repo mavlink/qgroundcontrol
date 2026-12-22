@@ -132,4 +132,4 @@ void ComponentInformationCacheTest::_multi_test()
     _cleanup();
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(ComponentInformationCacheTest, TestLabel::Unit, TestLabel::Vehicle)
+UT_REGISTER_TEST_LIGHTWEIGHT(ComponentInformationCacheTest)

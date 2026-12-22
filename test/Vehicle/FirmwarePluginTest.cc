@@ -162,4 +162,4 @@ void FirmwarePluginTest::_pressureOffsetMonotonic()
     QVERIFY(highAltitude < midAltitude);
 }
 
-UT_REGISTER_TEST(FirmwarePluginTest, TestLabel::Unit, TestLabel::Vehicle)
+UT_REGISTER_TEST(FirmwarePluginTest)

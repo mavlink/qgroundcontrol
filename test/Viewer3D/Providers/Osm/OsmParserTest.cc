@@ -119,4 +119,4 @@ void OsmParserTest::_testGpsRefSetReset()
     QVERIFY(!isRefSet);
 }
 
-UT_REGISTER_TEST(OsmParserTest, TestLabel::Unit)
+UT_REGISTER_TEST(OsmParserTest)

@@ -166,13 +166,20 @@ function(qgc_track_test_moc_sources target)
     )
 endfunction()
 
+# Call after registering the suites. Tells the test runner the labels that add_qgc_test() was given.
+function(qgc_generate_test_labels target)
+    get_property(_entries GLOBAL PROPERTY QGC_TEST_LABEL_ENTRIES)
+    configure_file("${CMAKE_SOURCE_DIR}/test/UnitTestFramework/UnitTestLabels.cc.in" "${CMAKE_CURRENT_BINARY_DIR}/UnitTestLabels.cc" @ONLY)
+    target_sources(${target} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/UnitTestLabels.cc")
+endfunction()
+
 # ----------------------------------------------------------------------------
 # add_qgc_test()
 # ----------------------------------------------------------------------------
 # Registers a test with CTest and configures properties.
 #
 # Arguments:
-#   test_name           - Name of the test (must match UnitTestList registration)
+#   test_name           - Class name given to UT_REGISTER_TEST
 #   LABELS label...     - Test labels for filtering (Unit, Integration, Slow, etc.)
 #   TIMEOUT seconds     - Override default timeout
 #   RESOURCE_LOCK res.. - Resources that prevent parallel execution
@@ -212,6 +219,10 @@ function(add_qgc_test test_name)
     if(DEFINED ARG_SHARDS AND (NOT ARG_SHARDS MATCHES "^[0-9]+$" OR ARG_SHARDS LESS 2))
         message(FATAL_ERROR "add_qgc_test(${test_name}): SHARDS must be an integer greater than 1")
     endif()
+
+    list(TRANSFORM ARG_LABELS REPLACE "(.+)" "QStringLiteral(\"\\1\")" OUTPUT_VARIABLE _label_literals)
+    list(JOIN _label_literals ", " _label_literals)
+    set_property(GLOBAL APPEND_STRING PROPERTY QGC_TEST_LABEL_ENTRIES "        {QStringLiteral(\"${test_name}\"), {${_label_literals}}},\n")
 
     set(_test_command $<TARGET_FILE:${CMAKE_PROJECT_NAME}> --unittest:${test_name} --allow-multiple)
     if(QGC_TEST_ONSCREEN)

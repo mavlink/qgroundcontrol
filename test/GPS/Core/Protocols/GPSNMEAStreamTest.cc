@@ -855,4 +855,4 @@ void GPSNMEAStreamTest::_positionSourceEquivalence()
     QCOMPARE(observation.position.attribute(QGeoPositionInfo::VerticalAccuracy), 6.0);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(GPSNMEAStreamTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(GPSNMEAStreamTest)

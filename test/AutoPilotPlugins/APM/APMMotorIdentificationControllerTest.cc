@@ -13,7 +13,7 @@
 #include "Vehicle.h"
 #include "VehicleLinkManager.h"
 
-UT_REGISTER_TEST(APMMotorIdentificationControllerTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(APMMotorIdentificationControllerTest)
 
 void APMMotorIdentificationControllerTest::_setFrame(int frameClass, int frameType)
 {

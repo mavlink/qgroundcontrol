@@ -495,4 +495,4 @@ void QGCCacheWorkerTest::_testMapEngineEnsureInitializedAcceptsTasks()
     engine.close();
 }
 
-UT_REGISTER_TEST(QGCCacheWorkerTest, TestLabel::Unit)
+UT_REGISTER_TEST(QGCCacheWorkerTest)

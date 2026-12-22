@@ -413,4 +413,4 @@ void UVCCameraControllerTest::_testStatsRestartWithoutOutput()
     QCOMPARE(controller.stats().uptimeMs, qint64(1000));
 }
 
-UT_REGISTER_TEST(UVCCameraControllerTest, TestLabel::Unit)
+UT_REGISTER_TEST(UVCCameraControllerTest)

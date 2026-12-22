@@ -37,4 +37,4 @@ void LocalHttpTestServerTest::_testFragmentedRequestHeader()
     QVERIFY(response.endsWith(QByteArrayLiteral("\r\n\r\nready")));
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(LocalHttpTestServerTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(LocalHttpTestServerTest)

@@ -46,4 +46,4 @@ void MockJoystickTest::_virtualInputsTest()
     }
 }
 
-UT_REGISTER_TEST(MockJoystickTest, TestLabel::Unit, TestLabel::Joystick)
+UT_REGISTER_TEST(MockJoystickTest)

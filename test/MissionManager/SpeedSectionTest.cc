@@ -210,4 +210,4 @@ void SpeedSectionTest::_testSpecifiedFlightSpeedChanged()
     QVERIFY(_spySpeed->emittedOnce("specifiedFlightSpeedChanged"));
 }
 
-UT_REGISTER_TEST(SpeedSectionTest, TestLabel::Unit, TestLabel::MissionManager)
+UT_REGISTER_TEST(SpeedSectionTest)

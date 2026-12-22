@@ -102,4 +102,4 @@ void SubtitleWriterTest::_testReadsBack()
     QVERIFY(track.events().isEmpty());
 }
 
-UT_REGISTER_TEST(SubtitleWriterTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(SubtitleWriterTest)

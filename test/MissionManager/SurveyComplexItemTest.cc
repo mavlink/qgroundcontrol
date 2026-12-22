@@ -654,4 +654,4 @@ void SurveyComplexItemTest::_testConditionGateFirmwareSupport()
     }
 }
 
-UT_REGISTER_TEST(SurveyComplexItemTest, TestLabel::Unit, TestLabel::MissionManager)
+UT_REGISTER_TEST(SurveyComplexItemTest)

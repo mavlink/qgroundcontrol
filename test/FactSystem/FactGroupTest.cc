@@ -254,4 +254,4 @@ void FactGroupTest::_qmlCallKeepsCppOwnership_test()
 
 #include "FactGroupTest.moc"
 
-UT_REGISTER_TEST_LIGHTWEIGHT(FactGroupTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(FactGroupTest)

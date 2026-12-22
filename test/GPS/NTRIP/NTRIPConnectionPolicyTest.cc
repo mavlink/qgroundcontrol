@@ -172,4 +172,4 @@ void NTRIPConnectionPolicyTest::_vehicleLostDuringBackoff()
     QCOMPARE(attempts.hosts.size(), 2);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(NTRIPConnectionPolicyTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(NTRIPConnectionPolicyTest)

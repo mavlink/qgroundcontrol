@@ -77,4 +77,4 @@ void ScaleBarUnitsTest::_scaleTextFollowsUnitsChange()
     QVERIFY2(feetText.endsWith(QStringLiteral(" ft")), qPrintable(feetText));
 }
 
-UT_REGISTER_TEST(ScaleBarUnitsTest, TestLabel::Unit)
+UT_REGISTER_TEST(ScaleBarUnitsTest)

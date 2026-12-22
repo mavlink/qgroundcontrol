@@ -6,7 +6,7 @@
 #include "PX4FlightModesController.h"
 #include "Vehicle.h"
 
-UT_REGISTER_TEST(PX4FlightModesControllerTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(PX4FlightModesControllerTest)
 
 // PX4 scales the raw PWM against each channel's RC#_MIN/RC#_MAX, which can lie outside 1000-2000 us, so the page's
 // live mode slot and switch positions need the unclamped values. Users that only need the mode names, such as the

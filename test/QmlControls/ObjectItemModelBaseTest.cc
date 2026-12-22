@@ -272,6 +272,6 @@ void ObjectItemModelBaseTest::_roleNamesContainObjectAndText()
     QVERIFY(roles.values().contains("text"));
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(ObjectItemModelBaseTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(ObjectItemModelBaseTest)
 
 #include "ObjectItemModelBaseTest.moc"

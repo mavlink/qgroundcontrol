@@ -315,4 +315,4 @@ void KMLDomDocumentTest::_addLookAt_test()
     QCOMPARE(lookAt.firstChildElement(QStringLiteral("range")).text(), QStringLiteral("2500"));
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(KMLDomDocumentTest, TestLabel::Unit, TestLabel::Utilities)
+UT_REGISTER_TEST_LIGHTWEIGHT(KMLDomDocumentTest)

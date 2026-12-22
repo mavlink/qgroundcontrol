@@ -11,7 +11,7 @@
 #include "Vehicle.h"
 #include "VehicleComponent.h"
 
-UT_REGISTER_TEST(PX4VehicleConfigUITest, TestLabel::Integration)
+UT_REGISTER_TEST(PX4VehicleConfigUITest)
 
 void PX4VehicleConfigUITest::_testNavigateVehicleConfig()
 {

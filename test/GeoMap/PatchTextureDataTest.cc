@@ -38,4 +38,4 @@ void PatchTextureDataTest::_transparencyTracksSourceImage()
     QVERIFY(texture.hasTransparency());
 }
 
-UT_REGISTER_TEST(PatchTextureDataTest, TestLabel::Unit)
+UT_REGISTER_TEST(PatchTextureDataTest)

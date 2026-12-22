@@ -10,7 +10,7 @@
 
 #include "MockLink.h"
 
-UT_REGISTER_TEST(CriticalVehicleMessageUITest, TestLabel::Integration)
+UT_REGISTER_TEST(CriticalVehicleMessageUITest)
 
 namespace {
 

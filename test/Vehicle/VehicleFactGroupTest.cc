@@ -7,7 +7,7 @@
 #include "Vehicle.h"
 #include "VehicleFactGroup.h"
 
-UT_REGISTER_TEST(VehicleFactGroupTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(VehicleFactGroupTest)
 
 void VehicleFactGroupTest::_attitudeQuaternionReprOffsetRates_data()
 {

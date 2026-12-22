@@ -9,4 +9,4 @@ void FactSystemTestPX4::init()
     _init(MAV_AUTOPILOT_PX4);
 }
 
-UT_REGISTER_TEST(FactSystemTestPX4, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(FactSystemTestPX4)

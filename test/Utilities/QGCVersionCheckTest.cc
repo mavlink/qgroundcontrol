@@ -57,4 +57,4 @@ void QGCVersionCheckTest::_notifyOncePerVersion()
     QCOMPARE(QGCVersionCheck::shouldNotify(latest, lastNotified), expected);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(QGCVersionCheckTest, TestLabel::Unit, TestLabel::Utilities)
+UT_REGISTER_TEST_LIGHTWEIGHT(QGCVersionCheckTest)

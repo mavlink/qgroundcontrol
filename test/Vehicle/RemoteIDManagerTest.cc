@@ -360,4 +360,4 @@ void RemoteIDManagerTest::_liveGpsArrivalBudget()
     QVERIFY(manager->gcsPositionUsable());
 }
 
-UT_REGISTER_TEST(RemoteIDManagerTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(RemoteIDManagerTest)

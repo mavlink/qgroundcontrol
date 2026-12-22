@@ -516,4 +516,4 @@ void LinkConfigurationTest::_testMockHomeLocationOutOfRangeFallsBackToPX4SITL()
     QCOMPARE(config.homeLocationEnum(), MockConfiguration::HomeLocationPX4SITL);
 }
 
-UT_REGISTER_TEST(LinkConfigurationTest, TestLabel::Unit, TestLabel::Comms)
+UT_REGISTER_TEST(LinkConfigurationTest)

@@ -293,4 +293,4 @@ void SurfacePatchImageryTest::_imagesRecoverAfterTransientOutage()
     QTRY_COMPARE_WITH_TIMEOUT(rowsWithImage(model), model.rowCount(), TestTimeout::longMs());
 }
 
-UT_REGISTER_TEST(SurfacePatchImageryTest, TestLabel::Integration)
+UT_REGISTER_TEST(SurfacePatchImageryTest)

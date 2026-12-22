@@ -482,4 +482,4 @@ void APMParameterMetaDataTest::_parseEnumNegativeSentinelIntType()
     QCOMPARE(fact->enumValues()[2].toInt(), 1);
 }
 
-UT_REGISTER_TEST(APMParameterMetaDataTest, TestLabel::Unit)
+UT_REGISTER_TEST(APMParameterMetaDataTest)

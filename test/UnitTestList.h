@@ -20,13 +20,10 @@ constexpr int kStressIterations = 20;
 /// @param labelFilter Optional label filter (empty = run all matching tests)
 /// @param shard Optional shard of each test's functions to run (default = all functions)
 /// @return 0 on success, negative number indicating failure count
-int runTests(const QStringList& unitTests = QStringList(), int iterations = 1, const QString& outputFile = QString(), TestLabels labelFilter = TestLabels(), TestShard shard = {});
+int runTests(const QStringList& unitTests = QStringList(), int iterations = 1, const QString& outputFile = QString(), const QStringList& labelFilter = {}, TestShard shard = {});
 
-/// Returns list of all registered test names
-QStringList registeredTestNames();
-
-/// Returns list of registered test names matching label filter
-QStringList registeredTestNames(TestLabels labelFilter);
+/// Returns the names of the registered tests, limited to those with any of the labels when there are some
+QStringList registeredTestNames(const QStringList& labelFilter = {});
 
 /// Returns total number of registered tests
 int registeredTestCount();

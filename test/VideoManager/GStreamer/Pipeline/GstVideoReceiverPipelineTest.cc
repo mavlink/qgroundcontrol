@@ -1054,4 +1054,4 @@ void GstVideoReceiverPipelineTest::_testSilentFlowErrorStaysInItsBranch()
     QVERIFY(stream.errorSpy.isEmpty());
 }
 
-UT_REGISTER_TEST(GstVideoReceiverPipelineTest, TestLabel::Integration)
+UT_REGISTER_TEST(GstVideoReceiverPipelineTest)

@@ -264,4 +264,4 @@ void Viewer3DInstancingTest::_testSelectedIndexSameValueNoop()
     QCOMPARE(spy.count(), 0);
 }
 
-UT_REGISTER_TEST(Viewer3DInstancingTest, TestLabel::Unit)
+UT_REGISTER_TEST(Viewer3DInstancingTest)

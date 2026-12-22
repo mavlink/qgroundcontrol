@@ -44,4 +44,4 @@ void JsonSchemaValidatorTest::_missingSchemaResourceFails_test()
     QVERIFY(!errorString.isEmpty());
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(JsonSchemaValidatorTest, TestLabel::Unit, TestLabel::Vehicle)
+UT_REGISTER_TEST_LIGHTWEIGHT(JsonSchemaValidatorTest)

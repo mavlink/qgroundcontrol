@@ -392,4 +392,4 @@ void SerialGPSTransportTest::_openRetriesUntilReleased()
 #endif
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(SerialGPSTransportTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(SerialGPSTransportTest)

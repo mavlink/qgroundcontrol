@@ -125,4 +125,4 @@ void VehicleDistanceSensorFactGroupTest::_testNoProximityWithoutOption()
     _disconnectMockLink();
 }
 
-UT_REGISTER_TEST(VehicleDistanceSensorFactGroupTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(VehicleDistanceSensorFactGroupTest)

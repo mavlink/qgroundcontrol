@@ -8,7 +8,7 @@
 #include "MultiVehicleManager.h"
 #include "Vehicle.h"
 
-UT_REGISTER_TEST(VehicleAirborneTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(VehicleAirborneTest)
 
 void VehicleAirborneTest::_airborneOnlyForAircraft_data()
 {

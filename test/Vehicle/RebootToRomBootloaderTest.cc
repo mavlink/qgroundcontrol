@@ -9,7 +9,7 @@
 #include "MultiVehicleManager.h"
 #include "Vehicle.h"
 
-UT_REGISTER_TEST(RebootToRomBootloaderTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(RebootToRomBootloaderTest)
 
 void RebootToRomBootloaderTest::_connect(MAV_AUTOPILOT autopilot, MAV_RESULT romBootloaderResult)
 {

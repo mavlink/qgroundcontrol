@@ -310,4 +310,4 @@ void BluetoothConfigurationTest::_testDestroyDuringAsyncRefresh()
     QVERIFY2(true, "destruction during async refresh must not crash");
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(BluetoothConfigurationTest, TestLabel::Unit, TestLabel::Comms)
+UT_REGISTER_TEST_LIGHTWEIGHT(BluetoothConfigurationTest)

@@ -17,7 +17,7 @@
 #include "QGCFileDialogController.h"
 #include "Vehicle.h"
 
-UT_REGISTER_TEST(ParameterDiffDialogUITest, TestLabel::Integration)
+UT_REGISTER_TEST(ParameterDiffDialogUITest)
 
 // QGC tab-delimited file with SYS_AUTOSTART changed from 4001 → 4002
 static const char* kQGCParamsWithDiff =

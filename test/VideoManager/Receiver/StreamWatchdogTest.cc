@@ -142,4 +142,4 @@ void StreamWatchdogTest::_testSinkLimits()
     QCOMPARE(watchdog.check(kWatchdogNowMs + 37001, true).stall, StreamWatchdog::Stall::Decoder);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(StreamWatchdogTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(StreamWatchdogTest)

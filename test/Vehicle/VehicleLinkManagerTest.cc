@@ -372,4 +372,4 @@ void VehicleLinkManagerTest::_startMockLink(int mockIndex, bool highLatency, boo
     QVERIFY(mockLink);
 }
 
-UT_REGISTER_TEST(VehicleLinkManagerTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(VehicleLinkManagerTest)

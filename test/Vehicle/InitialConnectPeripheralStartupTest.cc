@@ -56,4 +56,4 @@ void InitialConnectPeripheralStartupTest::_noCameraOrGimbalRequestsBeforeInitial
     _disconnectMockLink();
 }
 
-UT_REGISTER_TEST(InitialConnectPeripheralStartupTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(InitialConnectPeripheralStartupTest)

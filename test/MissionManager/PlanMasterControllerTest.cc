@@ -1711,4 +1711,4 @@ void PlanMasterControllerTest::_testFencePolygonTraceBlocksSaveAndUpload()
 
 #include "UnitTest.h"
 
-UT_REGISTER_TEST(PlanMasterControllerTest, TestLabel::Integration, TestLabel::MissionManager)
+UT_REGISTER_TEST(PlanMasterControllerTest)

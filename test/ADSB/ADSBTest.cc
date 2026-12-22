@@ -240,4 +240,4 @@ void ADSBTest::_adsbVehicleManagerStartStopTest()
     server->close();
 }
 
-UT_REGISTER_TEST(ADSBTest, TestLabel::Unit)
+UT_REGISTER_TEST(ADSBTest)

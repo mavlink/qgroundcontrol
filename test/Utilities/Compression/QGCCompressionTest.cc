@@ -1300,4 +1300,4 @@ void QGCCompressionTest::_testUnicodePaths()
     QVERIFY(QFile::exists(cyrillicDir + "/manifest.json"));
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(QGCCompressionTest, TestLabel::Unit, TestLabel::Utilities)
+UT_REGISTER_TEST_LIGHTWEIGHT(QGCCompressionTest)

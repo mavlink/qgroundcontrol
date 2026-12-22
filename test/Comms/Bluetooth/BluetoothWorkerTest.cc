@@ -226,4 +226,4 @@ void BluetoothWorkerTest::_testDestroyBleWorker()
     QVERIFY2(true, "BLE worker destruction must not crash");
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(BluetoothWorkerTest, TestLabel::Unit, TestLabel::Comms)
+UT_REGISTER_TEST_LIGHTWEIGHT(BluetoothWorkerTest)

@@ -431,4 +431,4 @@ void SDLTest::_mappingManagementTest()
     QVERIFY2(updated, "Updating existing mapping should succeed");
 }
 
-UT_REGISTER_TEST(SDLTest, TestLabel::Unit, TestLabel::Joystick)
+UT_REGISTER_TEST(SDLTest)

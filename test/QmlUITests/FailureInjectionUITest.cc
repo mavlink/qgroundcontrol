@@ -5,7 +5,7 @@
 
 #include "MockLink.h"
 
-UT_REGISTER_TEST(FailureInjectionUITest, TestLabel::Integration)
+UT_REGISTER_TEST(FailureInjectionUITest)
 
 void FailureInjectionUITest::_testInjectAndReset()
 {

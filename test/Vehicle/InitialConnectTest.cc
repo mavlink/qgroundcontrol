@@ -506,4 +506,4 @@ void InitialConnectTest::_stateRunMatrix()
     _disconnectMockLink();
 }
 
-UT_REGISTER_TEST(InitialConnectTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(InitialConnectTest)

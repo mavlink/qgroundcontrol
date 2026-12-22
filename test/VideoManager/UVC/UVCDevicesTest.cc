@@ -67,4 +67,4 @@ void UVCDevicesTest::_testFormatByName()
     QVERIFY(UVCDevices::format(camera(), QStringLiteral("3840x2160 30 fps MJPEG")).isNull());
 }
 
-UT_REGISTER_TEST(UVCDevicesTest, TestLabel::Unit)
+UT_REGISTER_TEST(UVCDevicesTest)

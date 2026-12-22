@@ -10,7 +10,7 @@
 #include "SensorsComponentController.h"
 #include "Vehicle.h"
 
-UT_REGISTER_TEST(PX4SensorsCalibrationUITest, TestLabel::Integration)
+UT_REGISTER_TEST(PX4SensorsCalibrationUITest)
 
 namespace {
 

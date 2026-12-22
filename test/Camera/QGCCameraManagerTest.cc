@@ -117,4 +117,4 @@ void QGCCameraManagerTest::_testLostCurrentCameraIsAnnounced()
     QCOMPARE(currentCameraSpy.count(), 1);
 }
 
-UT_REGISTER_TEST(QGCCameraManagerTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(QGCCameraManagerTest)

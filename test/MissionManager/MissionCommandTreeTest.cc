@@ -273,4 +273,4 @@ void MissionCommandTreeTest::testOverrideWithoutBaseSkipped()
     delete vehicle;
 }
 
-UT_REGISTER_TEST(MissionCommandTreeTest, TestLabel::Unit, TestLabel::MissionManager)
+UT_REGISTER_TEST(MissionCommandTreeTest)

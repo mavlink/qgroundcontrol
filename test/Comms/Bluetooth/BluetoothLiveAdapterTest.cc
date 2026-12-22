@@ -179,4 +179,4 @@ void BluetoothLiveAdapterTest::_testLiveScanLifecycle()
     }
 }
 
-UT_REGISTER_TEST(BluetoothLiveAdapterTest, TestLabel::Integration, TestLabel::Comms)
+UT_REGISTER_TEST(BluetoothLiveAdapterTest)

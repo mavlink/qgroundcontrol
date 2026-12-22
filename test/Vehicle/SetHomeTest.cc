@@ -567,4 +567,4 @@ void SetHomeTest::_deferredHomeUpdate()
     QVERIFY(sent.isEmpty());
 }
 
-UT_REGISTER_TEST(SetHomeTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(SetHomeTest)

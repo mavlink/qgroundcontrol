@@ -531,4 +531,4 @@ void HeightFieldTest::_samplePatchBenchmark()
     }
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(HeightFieldTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(HeightFieldTest)

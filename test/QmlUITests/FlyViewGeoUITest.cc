@@ -60,7 +60,7 @@
 #include "VideoSettings.h"
 #include "VisualMissionItem.h"
 
-UT_REGISTER_TEST(FlyViewGeoUITest, TestLabel::Integration)
+UT_REGISTER_TEST(FlyViewGeoUITest)
 
 namespace {
 

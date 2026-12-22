@@ -55,4 +55,4 @@ void Viewer3DMapProviderTest::_testMapChangedSignalEmission()
     QCOMPARE(spy.count(), 0);
 }
 
-UT_REGISTER_TEST(Viewer3DMapProviderTest, TestLabel::Unit)
+UT_REGISTER_TEST(Viewer3DMapProviderTest)

@@ -217,4 +217,4 @@ void GstVideoReceiverStatsTest::_testStatsCountNoLossWhenTheSenderStartsOver()
     QVERIFY(receiving.errorSpy.isEmpty());
 }
 
-UT_REGISTER_TEST(GstVideoReceiverStatsTest, TestLabel::Integration)
+UT_REGISTER_TEST(GstVideoReceiverStatsTest)

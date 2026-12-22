@@ -186,4 +186,4 @@ void ComponentInformationManagerTest::_requestCompletesForArduPilot()
     QVERIFY(vehicle()->isInitialConnectComplete());
 }
 
-UT_REGISTER_TEST(ComponentInformationManagerTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(ComponentInformationManagerTest)

@@ -124,4 +124,4 @@ void JsonResourceAuditTest::_allResourceJsonParsesClean_test()
     QVERIFY2(failures.isEmpty(), qPrintable(QStringLiteral("Warnings parsing resource JSON:\n  %1").arg(failures.join(QStringLiteral("\n  ")))));
 }
 
-UT_REGISTER_TEST(JsonResourceAuditTest, TestLabel::Unit, TestLabel::Utilities)
+UT_REGISTER_TEST(JsonResourceAuditTest)

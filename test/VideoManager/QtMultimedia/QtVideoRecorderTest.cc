@@ -235,4 +235,4 @@ void QtVideoRecorderTest::_testQueuedRetryYieldsToNewStart()
     QTRY_VERIFY_WITH_TIMEOUT(!recorder.active(), TestTimeout::mediumMs());
 }
 
-UT_REGISTER_TEST(QtVideoRecorderTest, TestLabel::Integration)
+UT_REGISTER_TEST(QtVideoRecorderTest)

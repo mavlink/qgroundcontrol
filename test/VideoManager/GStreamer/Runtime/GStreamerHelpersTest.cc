@@ -365,4 +365,4 @@ void GStreamerHelpersTest::_testForEachPlugin()
     QVERIFY(names.contains(QStringLiteral("coreelements")));
 }
 
-UT_REGISTER_TEST(GStreamerHelpersTest, TestLabel::Integration)
+UT_REGISTER_TEST(GStreamerHelpersTest)

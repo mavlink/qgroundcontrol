@@ -46,4 +46,4 @@ void GstSelfTestPipelineTest::_testFailingHardwareDecoderFallsBackToSoftware()
     QCOMPARE(GstTest::videoDecoderRanks(), ranks);
 }
 
-UT_REGISTER_TEST(GstSelfTestPipelineTest, TestLabel::Integration)
+UT_REGISTER_TEST(GstSelfTestPipelineTest)

@@ -173,4 +173,4 @@ void VideoScreenshotTest::_testOtherFormatsWithoutExif()
     QCOMPARE(QImage(file).size(), QSize(64, 48));
 }
 
-UT_REGISTER_TEST(VideoScreenshotTest, TestLabel::Unit)
+UT_REGISTER_TEST(VideoScreenshotTest)

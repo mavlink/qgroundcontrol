@@ -86,4 +86,4 @@ void MissionSettingsTest::_testPlannedHomeFollowsUnderwayVehicle()
 
 #include "UnitTest.h"
 
-UT_REGISTER_TEST(MissionSettingsTest, TestLabel::Unit, TestLabel::MissionManager)
+UT_REGISTER_TEST(MissionSettingsTest)

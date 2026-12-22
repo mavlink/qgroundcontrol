@@ -12,7 +12,7 @@
 #include "SettingsManager.h"
 #include "UnitTestTileGenerator.h"
 
-UT_REGISTER_TEST(OfflineMapSetInfoUITest, TestLabel::Integration)
+UT_REGISTER_TEST(OfflineMapSetInfoUITest)
 
 void OfflineMapSetInfoUITest::_setInfoShowsRegionZoomAndCounts()
 {

@@ -156,4 +156,4 @@ void MockLinkSigningTest::_testMissionTransferWithSigningEnabled()
     QVERIFY(mockLink()->signingEnabled());
 }
 
-UT_REGISTER_TEST(MockLinkSigningTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(MockLinkSigningTest)

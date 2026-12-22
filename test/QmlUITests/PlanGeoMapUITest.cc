@@ -42,7 +42,7 @@
 #include "Vehicle.h"
 #include "VisualMissionItem.h"
 
-UT_REGISTER_TEST(PlanGeoMapUITest, TestLabel::Integration, TestLabel::MissionManager)
+UT_REGISTER_TEST(PlanGeoMapUITest)
 
 namespace {
 

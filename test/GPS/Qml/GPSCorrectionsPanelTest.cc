@@ -712,4 +712,4 @@ void GPSCorrectionsPanelTest::_correctionsStatusShowsStreamContent()
     QVERIFY(!warning->property("visible").toBool());
 }
 
-UT_REGISTER_TEST(GPSCorrectionsPanelTest, TestLabel::Unit)
+UT_REGISTER_TEST(GPSCorrectionsPanelTest)

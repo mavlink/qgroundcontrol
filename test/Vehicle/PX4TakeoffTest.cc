@@ -119,4 +119,4 @@ void PX4TakeoffTest::_takeoffNoResponseDoesNotArm()
     _verifyArmCommandCount(0);
 }
 
-UT_REGISTER_TEST(PX4TakeoffTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(PX4TakeoffTest)

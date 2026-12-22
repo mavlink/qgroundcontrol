@@ -26,7 +26,7 @@
 #include "RallyPointController.h"
 #include "SettingsManager.h"
 
-UT_REGISTER_TEST(PlanRallyUITest, TestLabel::Integration, TestLabel::MissionManager)
+UT_REGISTER_TEST(PlanRallyUITest)
 
 namespace {
 

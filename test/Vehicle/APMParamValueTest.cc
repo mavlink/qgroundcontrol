@@ -66,4 +66,4 @@ void APMParamValueTest::_unsupportedTypeReencodedAsZero()
     QCOMPARE(std::bit_cast<quint32>(paramValue.param_value), quint32{0});
 }
 
-UT_REGISTER_TEST(APMParamValueTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(APMParamValueTest)

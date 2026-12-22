@@ -10,7 +10,7 @@
 #include "Vehicle.h"
 #include "VehicleComponent.h"
 
-UT_REGISTER_TEST(BetaflightSafetyComponentTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(BetaflightSafetyComponentTest)
 
 VehicleComponent* BetaflightSafetyComponentTest::_safetyComponent() const
 {

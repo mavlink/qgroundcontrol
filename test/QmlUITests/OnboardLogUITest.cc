@@ -16,7 +16,7 @@
 #include "QGCFileDialogController.h"
 #include "Vehicle.h"
 
-UT_REGISTER_TEST(OnboardLogUITest, TestLabel::Integration)
+UT_REGISTER_TEST(OnboardLogUITest)
 
 void OnboardLogUITest::_navigateToOnboardLogsPage()
 {

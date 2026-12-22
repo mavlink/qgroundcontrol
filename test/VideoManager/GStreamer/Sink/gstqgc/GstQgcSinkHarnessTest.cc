@@ -139,4 +139,4 @@ void GstQgcSinkHarnessTest::_testBinAppliesOrientationTag()
     QCOMPARE(frame.size(), QSize(64, 48));
 }
 
-UT_REGISTER_TEST(GstQgcSinkHarnessTest, TestLabel::Unit)
+UT_REGISTER_TEST(GstQgcSinkHarnessTest)

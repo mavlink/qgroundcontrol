@@ -20,6 +20,7 @@ private slots:
     void _testTestFunctionNamesAndShards();
     void _testTestOutputFileName();
     void _testLightweightSelection();
+    void _testLabelsMatchCTest();
 };
 
 /// Simple derived class to test VehicleTest base

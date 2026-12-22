@@ -704,4 +704,4 @@ void NTRIPHttpTransportTest::_reportsEverythingTheCasterSends()
     session.transport.stop();
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(NTRIPHttpTransportTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(NTRIPHttpTransportTest)

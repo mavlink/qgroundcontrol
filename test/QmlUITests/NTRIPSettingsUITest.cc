@@ -7,7 +7,7 @@
 #include "NTRIPSettings.h"
 #include "SettingsManager.h"
 
-UT_REGISTER_TEST(NTRIPSettingsUITest, TestLabel::Integration)
+UT_REGISTER_TEST(NTRIPSettingsUITest)
 
 void NTRIPSettingsUITest::init()
 {

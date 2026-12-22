@@ -351,7 +351,7 @@ QList<SharedLinkConfigurationPtr> LinkManagerTest::_configsNamed(const char* nam
     return configs;
 }
 
-UT_REGISTER_TEST(LinkManagerTest, TestLabel::Integration, TestLabel::Comms)
+UT_REGISTER_TEST(LinkManagerTest)
 
 #ifndef QGC_NO_SERIAL_LINK
 #include "SerialAutoConnect.h"

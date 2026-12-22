@@ -52,4 +52,4 @@ void ADSBMapItemUnitsTest::_altitudeLabelFollowsUnitsChange()
     QCOMPARE(labelText(item.get()), QStringLiteral("328 ft\nTEST"));
 }
 
-UT_REGISTER_TEST(ADSBMapItemUnitsTest, TestLabel::Unit)
+UT_REGISTER_TEST(ADSBMapItemUnitsTest)

@@ -1084,4 +1084,4 @@ void GstVideoReceiverRecordingTest::_testDestroyWithHungRecorderIsBounded()
         TestTimeout::mediumDuration(), u"abandoned pipeline released"));
 }
 
-UT_REGISTER_TEST(GstVideoReceiverRecordingTest, TestLabel::Integration)
+UT_REGISTER_TEST(GstVideoReceiverRecordingTest)

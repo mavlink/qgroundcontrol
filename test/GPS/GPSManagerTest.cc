@@ -759,4 +759,4 @@ void GPSManagerTest::_qmlServicesAvailableBeforeInit()
     QCOMPARE(root->property("positionFacts").value<FactGroup*>(), GPSManager::instance()->positionReceiver()->facts());
 }
 
-UT_REGISTER_TEST(GPSManagerTest, TestLabel::Unit)
+UT_REGISTER_TEST(GPSManagerTest)

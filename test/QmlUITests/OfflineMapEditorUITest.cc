@@ -24,7 +24,7 @@
 #include "SettingsManager.h"
 #include "UnitTestTileGenerator.h"
 
-UT_REGISTER_TEST(OfflineMapEditorUITest, TestLabel::Integration)
+UT_REGISTER_TEST(OfflineMapEditorUITest)
 
 void OfflineMapEditorUITest::_addNewSetOpensAtSharedViewWithoutSavingIt()
 {

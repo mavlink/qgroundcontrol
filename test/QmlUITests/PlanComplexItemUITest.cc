@@ -36,7 +36,7 @@
 #include "TransectStyleComplexItem.h"
 #include "VisualMissionItem.h"
 
-UT_REGISTER_TEST(PlanComplexItemUITest, TestLabel::Integration, TestLabel::MissionManager)
+UT_REGISTER_TEST(PlanComplexItemUITest)
 
 namespace {
 

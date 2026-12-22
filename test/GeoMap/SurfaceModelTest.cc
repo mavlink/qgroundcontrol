@@ -1275,4 +1275,4 @@ void SurfaceModelTest::_cliffMonitorFollowsSetting()
     QCOMPARE_GT(model.patch(edgeKey)->edgeStep, 0.0f);
 }
 
-UT_REGISTER_TEST(SurfaceModelTest, TestLabel::Unit)
+UT_REGISTER_TEST(SurfaceModelTest)

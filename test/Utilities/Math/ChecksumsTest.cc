@@ -93,4 +93,4 @@ void ChecksumsTest::_splitInputMatchesContiguous()
     }
 }
 
-QGC_REGISTER_PORTABLE_TEST(ChecksumsTest, TestLabel::Unit, TestLabel::Utilities)
+QGC_REGISTER_PORTABLE_TEST(ChecksumsTest)

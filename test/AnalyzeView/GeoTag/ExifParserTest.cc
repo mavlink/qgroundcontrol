@@ -235,4 +235,4 @@ void ExifParserTest::_writePreservesExistingDataTest()
     QCOMPARE(timeAfterWrite, originalTime);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(ExifParserTest, TestLabel::Unit, TestLabel::AnalyzeView)
+UT_REGISTER_TEST_LIGHTWEIGHT(ExifParserTest)

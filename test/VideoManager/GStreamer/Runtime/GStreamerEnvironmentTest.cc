@@ -367,4 +367,4 @@ void GStreamerEnvironmentTest::_testWriteIfChanged()
     QCOMPARE(content(), QByteArrayLiteral("other bundle"));
 }
 
-UT_REGISTER_TEST(GStreamerEnvironmentTest, TestLabel::Unit)
+UT_REGISTER_TEST(GStreamerEnvironmentTest)

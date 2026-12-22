@@ -606,6 +606,6 @@ void VehicleReadinessAPMTest::_testChecklistBlocksArming()
     appSettings->enforceChecklist()->setRawValue(enforceChecklist);
 }
 
-UT_REGISTER_TEST(VehicleReadinessTest, TestLabel::Unit, TestLabel::Vehicle)
-UT_REGISTER_TEST(VehicleReadinessPX4Test, TestLabel::Integration, TestLabel::Vehicle)
-UT_REGISTER_TEST(VehicleReadinessAPMTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(VehicleReadinessTest)
+UT_REGISTER_TEST(VehicleReadinessPX4Test)
+UT_REGISTER_TEST(VehicleReadinessAPMTest)
