@@ -70,6 +70,9 @@ void EpochAssembler::_orderOldestFirst()
 
 void EpochAssembler::_finish(std::optional<Epoch>& epoch, GPSDecodeContext& context)
 {
+    if (!epoch) {
+        return;
+    }
     if (epoch->hasPvt && (!_lastPublished || GPSTime::towAdvances(epoch->tow, *_lastPublished))) {
         epoch->position.navigation.timestampUs = epoch->receipt;
         context.publishPosition(epoch->position);

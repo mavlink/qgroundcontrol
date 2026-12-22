@@ -89,11 +89,11 @@ public:
     static constexpr unsigned BRIDGE_BAUDRATE = 115200;
     /// Received bytes a link buffers before it stops taking more (TCP), retires the session (serial) or drops the
     /// oldest (UDP).
-    static constexpr qint64 READ_BUFFER_BYTES = 64 * 1024;
+    static constexpr qint64 READ_BUFFER_BYTES = qint64{64} * 1024;
     /// Bytes a link queues for writing at once.
-    static constexpr qint64 WRITE_BUFFER_BYTES = 4 * 1024;
+    static constexpr qint64 WRITE_BUFFER_BYTES = qint64{4} * 1024;
     /// Bytes of corrections a link holds for a receiver, about two epochs of full observations.
-    static constexpr qint64 CORRECTION_BUFFER_BYTES = 8 * 1024;
+    static constexpr qint64 CORRECTION_BUFFER_BYTES = qint64{8} * 1024;
 
     /// A nonpositive timeout polls immediately available input. Failures never carry usable stream bytes. An empty
     /// @a buffer reports the failure of a failed link without reading.
