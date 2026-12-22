@@ -73,7 +73,8 @@ void UnitTestAsyncHelpersTest::_testWaitForConditionSuccess()
 void UnitTestAsyncHelpersTest::_testWaitForConditionTimeout()
 {
     bool ready = false;
-    expectLogMessage("Test.UnitTest", QtWarningMsg, QRegularExpression(QStringLiteral("Timeout waiting for condition")));
+    // The message names the line which waited, for the many conditions without a name of their own
+    expectLogMessage("Test.UnitTest", QtWarningMsg, QRegularExpression(QStringLiteral("Timeout waiting for condition ready at UnitTestAsyncHelpersTest\\.cc:\\d+ ")));
     QVERIFY(!UnitTest::waitForCondition([&ready]() { return ready; }, 50, QStringLiteral("ready")));
     verifyExpectedLogMessage();
 }

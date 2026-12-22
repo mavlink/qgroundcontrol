@@ -119,10 +119,12 @@ void logRecentDebugMessages(const char* header)
 }
 
 /// Logs why a waitFor*() helper failed. @a details follow the timeout, such as ", count:3".
-void logWaitFailure(const char* failure, QStringView name, const QElapsedTimer& waitTimer, std::chrono::milliseconds timeout, const QString& details = {})
+void logWaitFailure(const char* failure, QStringView name, const std::source_location& location, const QElapsedTimer& waitTimer, std::chrono::milliseconds timeout,
+                    const QString& details = {})
 {
-    qCWarning(UnitTestLog).noquote() << failure << (name.isEmpty() ? QStringLiteral("<unnamed>") : name.toString()) << "in" << currentTestName() << "after" << waitTimer.elapsed()
-                                     << "ms (timeout:" << timeout.count() << "ms" + details + ")";
+    const QString callSite = QStringLiteral("%1:%2").arg(QFileInfo(QString::fromUtf8(location.file_name())).fileName()).arg(location.line());
+    qCWarning(UnitTestLog).noquote() << failure << (name.isEmpty() ? QStringLiteral("<unnamed>") : name.toString()) << "at" << callSite << "in" << currentTestName() << "after"
+                                     << waitTimer.elapsed() << "ms (timeout:" << timeout.count() << "ms" + details + ")";
     logRecentDebugMessages("Recent test debug messages:");
 }
 
@@ -139,7 +141,7 @@ UnitTestBase::UnitTestBase(QObject* parent)
 
 UnitTestBase::~UnitTestBase() = default;
 
-bool UnitTestBase::waitForSignal(QSignalSpy& spy, std::chrono::milliseconds timeout, QStringView signalName)
+bool UnitTestBase::waitForSignal(QSignalSpy& spy, std::chrono::milliseconds timeout, QStringView signalName, std::source_location location)
 {
     QElapsedTimer waitTimer;
     waitTimer.start();
@@ -148,11 +150,11 @@ bool UnitTestBase::waitForSignal(QSignalSpy& spy, std::chrono::milliseconds time
         return true;
     }
 
-    logWaitFailure("Timeout waiting for signal", signalName, waitTimer, timeout, QStringLiteral(", count:%1").arg(spy.count()));
+    logWaitFailure("Timeout waiting for signal", signalName, location, waitTimer, timeout, QStringLiteral(", count:%1").arg(spy.count()));
     return false;
 }
 
-bool UnitTestBase::waitForNoSignal(QSignalSpy& spy, std::chrono::milliseconds timeout, QStringView signalName)
+bool UnitTestBase::waitForNoSignal(QSignalSpy& spy, std::chrono::milliseconds timeout, QStringView signalName, std::source_location location)
 {
     const int initialCount = spy.count();
     QElapsedTimer waitTimer;
@@ -163,11 +165,11 @@ bool UnitTestBase::waitForNoSignal(QSignalSpy& spy, std::chrono::milliseconds ti
         return true;
     }
 
-    logWaitFailure("Unexpected signal", signalName, waitTimer, timeout, QStringLiteral(", initial:%1, current:%2").arg(initialCount).arg(spy.count()));
+    logWaitFailure("Unexpected signal", signalName, location, waitTimer, timeout, QStringLiteral(", initial:%1, current:%2").arg(initialCount).arg(spy.count()));
     return false;
 }
 
-bool UnitTestBase::waitForSignalCount(QSignalSpy& spy, int expectedCount, std::chrono::milliseconds timeout, QStringView signalName)
+bool UnitTestBase::waitForSignalCount(QSignalSpy& spy, int expectedCount, std::chrono::milliseconds timeout, QStringView signalName, std::source_location location)
 {
     if (expectedCount <= 0 || spy.count() >= expectedCount) {
         return true;
@@ -188,11 +190,11 @@ bool UnitTestBase::waitForSignalCount(QSignalSpy& spy, int expectedCount, std::c
         return true;
     }
 
-    logWaitFailure("Timeout waiting for signal count", signalName, waitTimer, timeout, QStringLiteral(", expected:%1, actual:%2").arg(expectedCount).arg(spy.count()));
+    logWaitFailure("Timeout waiting for signal count", signalName, location, waitTimer, timeout, QStringLiteral(", expected:%1, actual:%2").arg(expectedCount).arg(spy.count()));
     return false;
 }
 
-bool UnitTestBase::waitForCondition(const std::function<bool()>& condition, std::chrono::milliseconds timeout, QStringView conditionName)
+bool UnitTestBase::waitForCondition(const std::function<bool()>& condition, std::chrono::milliseconds timeout, QStringView conditionName, std::source_location location)
 {
     QElapsedTimer waitTimer;
     waitTimer.start();
@@ -201,11 +203,11 @@ bool UnitTestBase::waitForCondition(const std::function<bool()>& condition, std:
         return true;
     }
 
-    logWaitFailure("Timeout waiting for condition", conditionName, waitTimer, timeout);
+    logWaitFailure("Timeout waiting for condition", conditionName, location, waitTimer, timeout);
     return false;
 }
 
-bool UnitTestBase::waitForDeleted(const QPointer<QObject>& objectPtr, std::chrono::milliseconds timeout, QStringView objectName)
+bool UnitTestBase::waitForDeleted(const QPointer<QObject>& objectPtr, std::chrono::milliseconds timeout, QStringView objectName, std::source_location location)
 {
     if (objectPtr.isNull()) {
         return true;
@@ -229,7 +231,7 @@ bool UnitTestBase::waitForDeleted(const QPointer<QObject>& objectPtr, std::chron
         return true;
     }
 
-    logWaitFailure("Timeout waiting for QObject deletion", objectName, waitTimer, timeout);
+    logWaitFailure("Timeout waiting for QObject deletion", objectName, location, waitTimer, timeout);
     return false;
 }
 
@@ -294,6 +296,7 @@ void UnitTestBase::ignoreLogMessage(const char* category, QtMsgType type, const 
 void UnitTestBase::init()
 {
     _failureContextDumped = false;
+    _testTimer.start();
     _expectedLogMessages->ignored.clear();
     _expectedLogMessages->pending.clear();
     _expectedLogMessages->consumedMessageIndices.clear();
@@ -303,6 +306,7 @@ void UnitTestBase::init()
 
 void UnitTestBase::cleanup()
 {
+    const auto timeGuard = qScopeGuard([this] { _functionTimes.append({currentTestName(), std::chrono::milliseconds(_testTimer.elapsed())}); });
     dumpFailureContextIfTestFailed(QStringLiteral("cleanup"));
     // Again on the way out, for a failure the checks below raise: QFAIL returns from here.
     const auto dumpGuard = qScopeGuard([this] { dumpFailureContextIfTestFailed(QStringLiteral("cleanup")); });
@@ -403,6 +407,8 @@ void UnitTestBase::dumpFailureContextIfTestFailed(QStringView reason)
     } else {
         qCWarning(UnitTestLog) << "Failure context dump for" << objectName() << "::" << testFunction << "(" << reason.toString() << ")";
     }
+
+    qCWarning(UnitTestLog) << "Failed after running for" << _testTimer.elapsed() << "ms";
 
     const QString fixtureSummary = failureContextSummary();
     if (!fixtureSummary.isEmpty()) {

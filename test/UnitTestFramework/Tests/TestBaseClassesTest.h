@@ -19,6 +19,7 @@ private slots:
     void _testCommsTestDerived();
     void _testTestFunctionNamesAndShards();
     void _testTestOutputFileName();
+    void _testSlowestFunctions();
     void _testLightweightSelection();
     void _testLabelsMatchCTest();
 };
@@ -41,6 +42,8 @@ public:
     void doInit() { init(); }
 
     void doCleanup() { cleanup(); }
+
+    QString doFailureContextSummary() const { return failureContextSummary(); }
 
 public slots:
 

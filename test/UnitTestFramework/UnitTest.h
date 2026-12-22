@@ -97,6 +97,9 @@ public:
     /// index when sharded, inserted before ".xml" so classes and parallel shards never share a file
     static QString testOutputFileName(const QString& outputFile, const QString& testName, TestShard shard = {});
 
+    /// Returns the three slowest of @a times that took a second or more with their times, slowest first
+    static QString slowestFunctions(QList<FunctionTime> times);
+
     /// Sets the output file for JUnit XML test results
     static void setOutputFile(const QString& outputFile);
 
@@ -212,6 +215,7 @@ protected:
     virtual const MockLink* keptMockLink() const { return nullptr; }
 
 private:
+    static QStringList _vehicleContext(Vehicle* vehicle, const Vehicle* activeVehicle);
     void _resetTestState();
     void _saveSettings();
     void _restoreSettings();

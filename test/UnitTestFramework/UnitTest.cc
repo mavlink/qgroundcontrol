@@ -1,7 +1,9 @@
 #include "UnitTest.h"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
+#include <cstdio>
 #include <cstring>
 #include <iterator>
 #include <utility>
@@ -19,7 +21,9 @@
 
 #include "AutoPilotPlugin.h"
 #include "Fact.h"
+#include "FatalStack.h"
 #include "FirmwarePluginManager.h"
+#include "InitialConnectStateMachine.h"
 #include "LinkConfiguration.h"
 #include "LinkInterface.h"
 #include "LinkManager.h"
@@ -27,6 +31,7 @@
 #include "LogManager.h"
 #include "MockLink.h"
 #include "MultiVehicleManager.h"
+#include "ParameterManager.h"
 #include "QGCApplication.h"
 #include "QmlObjectListModel.h"
 #include "SettingsFact.h"
@@ -34,6 +39,7 @@
 #include "UnitTestLabels.h"
 #include "Vehicle.h"
 #include "VehicleComponent.h"
+#include "VehicleLinkManager.h"
 
 namespace {
 
@@ -214,6 +220,19 @@ QString UnitTest::testOutputFileName(const QString& outputFile, const QString& t
     return fileName;
 }
 
+QString UnitTest::slowestFunctions(QList<FunctionTime> times)
+{
+    constexpr qsizetype kMaxFunctions = 3;
+    (void) times.removeIf([](const FunctionTime& function) { return function.time < std::chrono::seconds(1); });
+    std::ranges::stable_sort(times, std::ranges::greater{}, &FunctionTime::time);
+
+    QStringList slowest;
+    for (const FunctionTime& function : std::as_const(times).first(std::min(times.size(), kMaxFunctions))) {
+        slowest.append(QStringLiteral("%1 s %2").arg(function.time.count() / 1000.0, 0, 'f', 1).arg(function.name));
+    }
+    return slowest.join(QStringLiteral(", "));
+}
+
 int UnitTest::run(QStringView singleTest, const QString& outputFile, const QStringList& labelFilter, TestShard shard)
 {
     int ret = 0;
@@ -271,7 +290,7 @@ int UnitTest::run(QStringView singleTest, const QString& outputFile, const QStri
 
         bool maxWarningsOk = false;
         const int configuredMaxWarnings = qEnvironmentVariableIntValue("QGC_TEST_MAXWARNINGS", &maxWarningsOk);
-        const int maxWarnings = (maxWarningsOk && configuredMaxWarnings >= 0) ? configuredMaxWarnings : 100;
+        const int maxWarnings = (maxWarningsOk && configuredMaxWarnings >= 0) ? configuredMaxWarnings : 1000;
 
         QStringList args;
         args << "*" << "-maxwarnings" << QString::number(maxWarnings);
@@ -299,6 +318,13 @@ int UnitTest::run(QStringView singleTest, const QString& outputFile, const QStri
         const int testResult = QTest::qExec(test, args);
 
         const qint64 elapsed = testTimer.elapsed();
+
+        // Printed as Qt Test's own lines are, last, where CTest keeps it of a passed test's output
+        const QString slowest = slowestFunctions(test->functionTimes());
+        if (!slowest.isEmpty()) {
+            (void) std::fprintf(stdout, "Slowest: %s\n", qPrintable(slowest));
+            (void) std::fflush(stdout);
+        }
 
         if (testResult != 0) {
             failed++;
@@ -366,6 +392,18 @@ int UnitTest::run(QStringView singleTest, const QString& outputFile, const QStri
 
 static std::atomic<QtMessageHandler> s_qtestHandler{nullptr};
 
+/// The offscreen and software backends of the UI tests give these for every window and frame. Printed, they made up
+/// nearly all of a UI suite's output and used up its warning limit.
+static bool isOffscreenNoise(const QString& msg)
+{
+    static constexpr std::array kPrefixes{
+        QLatin1StringView("Unexpected condition met: \"QSGRendererInterface::isApiRhiBased"),
+        QLatin1StringView("The Qt Quick scene is using a rendering method that is not based on QRhi"),
+        QLatin1StringView("This plugin does not support propagateSizeHints"),
+    };
+    return std::ranges::any_of(kPrefixes, [&msg](QLatin1StringView prefix) { return msg.startsWith(prefix); });
+}
+
 static void testCaptureHandler(QtMsgType type, const QMessageLogContext& context, const QString& msg)
 {
     // Capture for unit‑test introspection
@@ -373,8 +411,11 @@ static void testCaptureHandler(QtMsgType type, const QMessageLogContext& context
 
     // Chain to QTest's handler for normal test output
     const QtMessageHandler handler = s_qtestHandler.load(std::memory_order_acquire);
-    if (handler) {
+    if (handler && !isOffscreenNoise(msg)) {
         handler(type, context, msg);
+    }
+    if (type == QtFatalMsg) {
+        printFatalStack();
     }
 }
 
@@ -663,6 +704,31 @@ QList<TestLogMessage> UnitTest::capturedLogMessages() const
     return messages;
 }
 
+QStringList UnitTest::_vehicleContext(Vehicle* vehicle, const Vehicle* activeVehicle)
+{
+    // The states the initial connect is in say what it is waiting for
+    QStringList initialConnect;
+    if (vehicle->isInitialConnectComplete()) {
+        initialConnect.append(QStringLiteral("complete"));
+    } else if (const auto* const machine = vehicle->findChild<InitialConnectStateMachine*>()) {
+        const QSet<QAbstractState*> states = machine->configuration();
+        for (const QAbstractState* const state : states) {
+            initialConnect.append(state->objectName());
+        }
+    }
+
+    const QString name = QStringLiteral("Vehicle %1%2").arg(vehicle->id()).arg((vehicle == activeVehicle) ? QStringLiteral(" (active)") : QString());
+    QStringList lines{QStringLiteral("%1: initialConnect=%2 parametersReady=%3 communicationLost=%4")
+                          .arg(name, initialConnect.join(QLatin1Char(',')))
+                          .arg(vehicle->parameterManager()->parametersReady())
+                          .arg(vehicle->vehicleLinkManager()->communicationLost())};
+    const QStringList commands = vehicle->pendingMavCommands();
+    for (const QString& command : commands) {
+        lines.append(QStringLiteral("%1 pending command: %2").arg(name, command));
+    }
+    return lines;
+}
+
 QString UnitTest::failureContextSummary() const
 {
     QStringList lines;
@@ -675,16 +741,20 @@ QString UnitTest::failureContextSummary() const
     MultiVehicleManager* vehicleManager = MultiVehicleManager::instance();
     QmlObjectListModel* vehicles = vehicleManager ? vehicleManager->vehicles() : nullptr;
     const int vehicleCount = vehicles ? vehicles->count() : 0;
-    Vehicle* activeVehicle = vehicleManager ? vehicleManager->activeVehicle() : nullptr;
+    const Vehicle* const activeVehicle = vehicleManager ? vehicleManager->activeVehicle() : nullptr;
 
     lines.append(QStringLiteral("MultiVehicleManager: vehicles=%1 activeVehicle=%2").arg(vehicleCount).arg(activeVehicle ? QStringLiteral("present") : QStringLiteral("null")));
-    if (activeVehicle) {
-        lines.append(QStringLiteral("Active vehicle: id=%1 initialConnectComplete=%2").arg(activeVehicle->id()).arg(activeVehicle->isInitialConnectComplete()));
+    for (int i = 0; i < vehicleCount; ++i) {
+        lines.append(_vehicleContext(vehicles->value<Vehicle*>(i), activeVehicle));
     }
 
     LinkManager* linkManager = LinkManager::instance();
-    const int linkCount = linkManager ? linkManager->links().count() : 0;
-    lines.append(QStringLiteral("LinkManager: links=%1").arg(linkCount));
+    const QList<SharedLinkInterfacePtr> links = linkManager ? linkManager->links() : QList<SharedLinkInterfacePtr>();
+    lines.append(QStringLiteral("LinkManager: links=%1").arg(links.count()));
+    for (const SharedLinkInterfacePtr& link : links) {
+        const SharedLinkConfigurationPtr config = link->linkConfiguration();
+        lines.append(QStringLiteral("Link %1: connected=%2").arg(config ? config->name() : QStringLiteral("(no configuration)")).arg(link->isConnected()));
+    }
 
     return lines.join('\n');
 }

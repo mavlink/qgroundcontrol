@@ -23,6 +23,13 @@ void TestBaseClassesTest::_testVehicleTestDerived()
     QVERIFY(vehicleTest.mockLink() != nullptr);
     // Verify vehicle properties
     QCOMPARE(vehicleTest.autopilotType(), MAV_AUTOPILOT_PX4);
+    // What the dump of a failed test says about the vehicle
+    Vehicle* const connected = vehicleTest.vehicle();
+    connected->sendMavCommand(connected->defaultComponentId(), MockLink::MAV_CMD_MOCKLINK_NO_RESPONSE, false /* showError */);
+    const QString context = vehicleTest.doFailureContextSummary();
+    for (const QString& expected : {QStringLiteral("(active): initialConnect=complete parametersReady="), QStringLiteral("pending command: ")}) {
+        QVERIFY2(context.contains(expected), qPrintable(context));
+    }
     // Cleanup using public wrapper
     vehicleTest.doCleanup();
     QVERIFY(vehicleTest.wasCleanupCalled());
@@ -78,16 +85,16 @@ void TestBaseClassesTest::_testTestFunctionNamesAndShards()
     // Matches the slots QTest runs: init/cleanup and other non-private slots are excluded
     const QStringList all = {
         QStringLiteral("_testVehicleTestDerived"),         QStringLiteral("_testOfflineMissionTestDerived"), QStringLiteral("_testCommsTestDerived"),
-        QStringLiteral("_testTestFunctionNamesAndShards"), QStringLiteral("_testTestOutputFileName"),        QStringLiteral("_testLightweightSelection"),
-        QStringLiteral("_testLabelsMatchCTest"),
+        QStringLiteral("_testTestFunctionNamesAndShards"), QStringLiteral("_testTestOutputFileName"),        QStringLiteral("_testSlowestFunctions"),
+        QStringLiteral("_testLightweightSelection"),       QStringLiteral("_testLabelsMatchCTest"),
     };
     QCOMPARE(UnitTest::testFunctionNames(this), all);
 
     // Shards take every count-th function, so together they cover every function exactly once
     QCOMPARE(UnitTest::testFunctionNames(this, TestShard{1, 3}), QStringList({all.at(0), all.at(3), all.at(6)}));
-    QCOMPARE(UnitTest::testFunctionNames(this, TestShard{2, 3}), QStringList({all.at(1), all.at(4)}));
+    QCOMPARE(UnitTest::testFunctionNames(this, TestShard{2, 3}), QStringList({all.at(1), all.at(4), all.at(7)}));
     QCOMPARE(UnitTest::testFunctionNames(this, TestShard{3, 3}), QStringList({all.at(2), all.at(5)}));
-    QVERIFY(UnitTest::testFunctionNames(this, TestShard{8, 8}).isEmpty());
+    QVERIFY(UnitTest::testFunctionNames(this, TestShard{9, 9}).isEmpty());
 }
 
 void TestBaseClassesTest::_testTestOutputFileName()
@@ -98,6 +105,16 @@ void TestBaseClassesTest::_testTestOutputFileName()
     // Parallel shards given the same output path must not overwrite each other's reports
     QCOMPARE(UnitTest::testOutputFileName(QStringLiteral("out/results.xml"), test, TestShard{2, 3}), QStringLiteral("out/results-MyTest.2.xml"));
     QCOMPARE(UnitTest::testOutputFileName(QStringLiteral("out/results"), test, TestShard{3, 3}), QStringLiteral("out/results-MyTest.3.xml"));
+}
+
+void TestBaseClassesTest::_testSlowestFunctions()
+{
+    using namespace std::chrono_literals;
+    QCOMPARE(UnitTest::slowestFunctions({}), QString());
+    QCOMPARE(UnitTest::slowestFunctions({{QStringLiteral("_quick"), 999ms}}), QString());
+    QCOMPARE(UnitTest::slowestFunctions(
+                 {{QStringLiteral("_c"), 1s}, {QStringLiteral("_quick"), 10ms}, {QStringLiteral("_a [row]"), 21440ms}, {QStringLiteral("_d"), 1s}, {QStringLiteral("_b"), 3s}}),
+             QStringLiteral("21.4 s _a [row], 3.0 s _b, 1.0 s _c"));
 }
 
 void TestBaseClassesTest::_testLightweightSelection()

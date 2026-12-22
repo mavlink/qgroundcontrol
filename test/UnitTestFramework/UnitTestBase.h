@@ -3,8 +3,10 @@
 #include <chrono>
 #include <functional>
 #include <memory>
+#include <source_location>
 
 #include <QtCore/QByteArray>
+#include <QtCore/QElapsedTimer>
 #include <QtCore/QList>
 #include <QtCore/QLoggingCategory>
 #include <QtCore/QObject>
@@ -128,40 +130,52 @@ public:
     explicit UnitTestBase(QObject* parent = nullptr);
     ~UnitTestBase() override;
 
-    /// Wait for a signal with standardized timeout diagnostics.
-    static bool waitForSignal(QSignalSpy& spy, std::chrono::milliseconds timeout, QStringView signalName = {});
+    /// @name Waits which log what they waited for, where and how long, when they fail
+    /// @{
+    static bool waitForSignal(QSignalSpy& spy, std::chrono::milliseconds timeout, QStringView signalName = {}, std::source_location location = std::source_location::current());
 
     /// Wait to ensure no additional signal emissions occur during timeout.
-    static bool waitForNoSignal(QSignalSpy& spy, std::chrono::milliseconds timeout, QStringView signalName = {});
+    static bool waitForNoSignal(QSignalSpy& spy, std::chrono::milliseconds timeout, QStringView signalName = {}, std::source_location location = std::source_location::current());
 
     /// Wait until a signal spy reaches at least expectedCount emissions.
-    static bool waitForSignalCount(QSignalSpy& spy, int expectedCount, std::chrono::milliseconds timeout, QStringView signalName = {});
+    static bool waitForSignalCount(QSignalSpy& spy, int expectedCount, std::chrono::milliseconds timeout, QStringView signalName = {},
+                                   std::source_location location = std::source_location::current());
 
-    /// Wait for a condition with standardized timeout diagnostics.
-    static bool waitForCondition(const std::function<bool()>& condition, std::chrono::milliseconds timeout, QStringView conditionName = {});
+    static bool waitForCondition(const std::function<bool()>& condition, std::chrono::milliseconds timeout, QStringView conditionName = {},
+                                 std::source_location location = std::source_location::current());
 
     /// Waits for a QObject to be deleted (QPointer becomes null) while draining deferred deletes.
-    static bool waitForDeleted(const QPointer<QObject>& objectPtr, std::chrono::milliseconds timeout, QStringView objectName = {});
+    static bool waitForDeleted(const QPointer<QObject>& objectPtr, std::chrono::milliseconds timeout, QStringView objectName = {},
+                               std::source_location location = std::source_location::current());
+
+    /// @}
 
     /// @name int millisecond overloads
     /// @{
-    static bool waitForSignal(QSignalSpy& spy, int timeoutMs, QStringView signalName = {}) { return waitForSignal(spy, std::chrono::milliseconds(timeoutMs), signalName); }
-
-    static bool waitForNoSignal(QSignalSpy& spy, int timeoutMs, QStringView signalName = {}) { return waitForNoSignal(spy, std::chrono::milliseconds(timeoutMs), signalName); }
-
-    static bool waitForSignalCount(QSignalSpy& spy, int expectedCount, int timeoutMs, QStringView signalName = {})
+    static bool waitForSignal(QSignalSpy& spy, int timeoutMs, QStringView signalName = {}, std::source_location location = std::source_location::current())
     {
-        return waitForSignalCount(spy, expectedCount, std::chrono::milliseconds(timeoutMs), signalName);
+        return waitForSignal(spy, std::chrono::milliseconds(timeoutMs), signalName, location);
     }
 
-    static bool waitForCondition(const std::function<bool()>& condition, int timeoutMs, QStringView conditionName = {})
+    static bool waitForNoSignal(QSignalSpy& spy, int timeoutMs, QStringView signalName = {}, std::source_location location = std::source_location::current())
     {
-        return waitForCondition(condition, std::chrono::milliseconds(timeoutMs), conditionName);
+        return waitForNoSignal(spy, std::chrono::milliseconds(timeoutMs), signalName, location);
     }
 
-    static bool waitForDeleted(const QPointer<QObject>& objectPtr, int timeoutMs, QStringView objectName = {})
+    static bool waitForSignalCount(QSignalSpy& spy, int expectedCount, int timeoutMs, QStringView signalName = {}, std::source_location location = std::source_location::current())
     {
-        return waitForDeleted(objectPtr, std::chrono::milliseconds(timeoutMs), objectName);
+        return waitForSignalCount(spy, expectedCount, std::chrono::milliseconds(timeoutMs), signalName, location);
+    }
+
+    static bool waitForCondition(const std::function<bool()>& condition, int timeoutMs, QStringView conditionName = {},
+                                 std::source_location location = std::source_location::current())
+    {
+        return waitForCondition(condition, std::chrono::milliseconds(timeoutMs), conditionName, location);
+    }
+
+    static bool waitForDeleted(const QPointer<QObject>& objectPtr, int timeoutMs, QStringView objectName = {}, std::source_location location = std::source_location::current())
+    {
+        return waitForDeleted(objectPtr, std::chrono::milliseconds(timeoutMs), objectName, location);
     }
 
     /// @}
@@ -170,6 +184,15 @@ public:
     /// If iterations <= 0, CI-aware defaults are used.
     /// If waitMs < 0, CI-aware defaults are used. If waitMs == 0, no sleep between iterations.
     static void settleEventLoopForCleanup(int iterations = 0, int waitMs = 0);
+
+    /// How long a test function or data row took, from init() to the end of cleanup()
+    struct FunctionTime
+    {
+        QString name;
+        std::chrono::milliseconds time;
+    };
+
+    const QList<FunctionTime>& functionTimes() const { return _functionTimes; }
 
 protected slots:
     /// Called before each test function: clears the expectations and starts capturing the log
@@ -243,5 +266,7 @@ private:
     std::unique_ptr<ExpectedLogMessages> _expectedLogMessages;
     std::unique_ptr<QTemporaryDir> _tempDir;
 
+    QElapsedTimer _testTimer;
+    QList<FunctionTime> _functionTimes;
     bool _failureContextDumped = false;
 };

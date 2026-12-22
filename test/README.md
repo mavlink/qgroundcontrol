@@ -297,7 +297,7 @@ one, check that what orders its two accesses is something TSan can't see.
 
 `QGC_TEST_VERBOSE=1 build/Debug/QGroundControl --unittest:MyTest` enables verbose output. Look for blocking operations
 before raising a `TIMEOUT`, for a shared resource when a test fails only in parallel, and for singletons that `cleanup()`
-doesn't reset.
+doesn't reset. The end of a suite's output, which CI keeps for passed tests too, names its slowest functions.
 
 - `QSKIP` in `init()` also skips `cleanup()`, which `UnitTest` requires once its `init()` has run: skip before calling
   `UnitTest::init()`, or inside the test function.
