@@ -6,7 +6,6 @@
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 #include <QtCore/QRegularExpression>
-#include <QtCore/QTemporaryDir>
 #include <QtTest/QSignalSpy>
 
 #include "LocalHttpTestServer.h"
@@ -117,11 +116,10 @@ void QGCFileDownloadTest::_testFileDownloadHashVerificationSuccess()
 
 void QGCFileDownloadTest::_testFileDownloadCustomOutputPath()
 {
-    QTemporaryDir tempDir;
     QGCFileDownload downloader(this);
     QSignalSpy finishedSpy(&downloader, &QGCFileDownload::finished);
 
-    const QString customOutput = tempDir.filePath(QStringLiteral("qgc_custom_download.apj"));
+    const QString customOutput = tempFilePath(QStringLiteral("qgc_custom_download.apj"));
     QFile::remove(customOutput);
     downloader.setOutputPath(customOutput);
 
@@ -139,11 +137,10 @@ void QGCFileDownloadTest::_testFileDownloadCustomOutputPath()
 
 void QGCFileDownloadTest::_testFileDownloadOutputPathIsDirectory()
 {
-    QTemporaryDir tempDir;
     QGCFileDownload downloader(this);
     QSignalSpy finishedSpy(&downloader, &QGCFileDownload::finished);
 
-    downloader.setOutputPath(tempDir.path());
+    downloader.setOutputPath(tempDirPath());
     QVERIFY(!downloader.start(":/unittest/arducopter.apj"));
     QCOMPARE(finishedSpy.count(), 0);
     QVERIFY(!downloader.errorString().isEmpty());
@@ -212,10 +209,8 @@ void QGCFileDownloadTest::_failedDownloadLeavesDestinationUntouched()
     QFETCH(int, cause);
     const FailedDownloadCause failure = static_cast<FailedDownloadCause>(cause);
 
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
     const QString destinationName = QStringLiteral("existing.bin");
-    const QString destination = tempDir.filePath(destinationName);
+    const QString destination = tempFilePath(destinationName);
     const QByteArray existingContents("existing contents");
     // What a download must leave alone is the file at its destination. For a commit to fail, it is instead a file in
     // a directory that takes the destination's place while the download runs: the staged file cannot replace that.
@@ -242,7 +237,7 @@ void QGCFileDownloadTest::_failedDownloadLeavesDestinationUntouched()
     }
     switch (failure) {
     case FailedDownloadCause::SourceUnreadable:
-        QVERIFY(downloader.start(tempDir.filePath(QStringLiteral("does_not_exist.bin"))));
+        QVERIFY(downloader.start(tempFilePath(QStringLiteral("does_not_exist.bin"))));
         break;
     case FailedDownloadCause::HttpNotFound:
         QVERIFY2(server.listen(), "Could not start local test HTTP server");
@@ -280,7 +275,7 @@ void QGCFileDownloadTest::_failedDownloadLeavesDestinationUntouched()
     QVERIFY(existing.open(QIODevice::ReadOnly));
     QCOMPARE(existing.readAll(), existingContents);
     // Nothing of the failed download is left next to it either
-    QCOMPARE(QDir(tempDir.path()).entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot), QStringList{destinationName});
+    QCOMPARE(QDir(tempDirPath()).entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot), QStringList{destinationName});
     QCOMPARE(QFileInfo(existingPath).dir().entryList(QDir::Files | QDir::Hidden), QStringList{QFileInfo(existingPath).fileName()});
 }
 
@@ -295,11 +290,9 @@ void QGCFileDownloadTest::_httpSchemeIsCaseInsensitive()
     QVERIFY(url.startsWith(QLatin1String("http:")));
     url.replace(0, 4, QStringLiteral("HTTP"));
 
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
     QGCFileDownload downloader(this);
     QSignalSpy finishedSpy(&downloader, &QGCFileDownload::finished);
-    downloader.setOutputPath(tempDir.filePath(QStringLiteral("downloaded.bin")));
+    downloader.setOutputPath(tempFilePath(QStringLiteral("downloaded.bin")));
 
     QVERIFY(downloader.start(url));
     QVERIFY_SIGNAL_WAIT(finishedSpy, TestTimeout::mediumMs());
@@ -414,7 +407,6 @@ void QGCFileDownloadTest::_testAutoDecompressUncompressedFile()
 // ============================================================================
 void QGCFileDownloadTest::_testDownloadAndExtractZip()
 {
-    QTemporaryDir tempDir;
     // Integration test: Download a ZIP archive and extract it
     // This tests the full workflow of QGCFileDownload + QGCCompression
     QGCFileDownload* const downloader = new QGCFileDownload(this);
@@ -435,7 +427,7 @@ void QGCFileDownloadTest::_testDownloadAndExtractZip()
     QVERIFY2(resultErrorMsg.isEmpty(), qPrintable(resultErrorMsg));
     QVERIFY2(QFile::exists(resultLocalFile), qPrintable("Downloaded file doesn't exist: " + resultLocalFile));
     // Create temp directory for extraction
-    const QString extractDir = tempDir.path() + "/extract_zip";
+    const QString extractDir = tempDirPath() + "/extract_zip";
     QDir().mkpath(extractDir);
     QVERIFY(!extractDir.isEmpty());
     // Extract the downloaded archive using QGCCompression

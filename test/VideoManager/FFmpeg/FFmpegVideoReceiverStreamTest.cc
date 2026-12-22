@@ -7,7 +7,6 @@
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QFile>
 #include <QtCore/QRegularExpression>
-#include <QtCore/QTemporaryDir>
 #include <QtCore/QUrl>
 #include <QtNetwork/QTcpServer>
 #include <QtNetwork/QUdpSocket>
@@ -291,8 +290,6 @@ void FFmpegVideoReceiverStreamTest::_testRecordsStream()
         QSKIP("This GStreamer install lacks an H.264 encoder");
     }
 
-    QTemporaryDir dir;
-    QVERIFY(dir.isValid());
     MockVideoStreamServer server;
     QVERIFY(server.start(StreamType::RtpUdpH264, QStringLiteral("127.0.0.1"), freeUdpPort()));
     FFmpegReceiverUnderTest stream(server.servedUri());
@@ -306,7 +303,7 @@ void FFmpegVideoReceiverStreamTest::_testRecordsStream()
     QVERIFY(stream.waitForState(VideoReceiver::State::Streaming));
 
     const auto fileFormat = static_cast<VideoReceiver::FileFormat>(format);
-    const QString file = dir.filePath(QStringLiteral("stream.%1").arg(VideoReceiver::fileExtension(fileFormat)));
+    const QString file = tempFilePath(QStringLiteral("stream.%1").arg(VideoReceiver::fileExtension(fileFormat)));
     stream.receiver->startRecording(file, fileFormat);
     QVERIFY(stream.receiver->recording());
     QTRY_COMPARE_WITH_TIMEOUT(startedSpy.count(), 1, TestTimeout::longMs());
@@ -346,8 +343,6 @@ void FFmpegVideoReceiverStreamTest::_testRecordingContinuesAfterReconnect()
         QSKIP("This GStreamer install lacks an H.264 encoder");
     }
 
-    QTemporaryDir dir;
-    QVERIFY(dir.isValid());
     const quint16 port = freeUdpPort();
     MockVideoStreamServer server;
     QVERIFY(server.start(StreamType::RtpUdpH264, QStringLiteral("127.0.0.1"), port));
@@ -357,7 +352,7 @@ void FFmpegVideoReceiverStreamTest::_testRecordingContinuesAfterReconnect()
     QSignalSpy finishedSpy(stream.receiver.get(), &VideoReceiver::recordingFinished);
     stream.receiver->setActive(true);
     QVERIFY(stream.waitForDisplay());
-    const QString file = dir.filePath(QStringLiteral("stream.mkv"));
+    const QString file = tempFilePath(QStringLiteral("stream.mkv"));
     stream.receiver->startRecording(file, VideoReceiver::FileFormat::Mkv);
     QTRY_COMPARE_WITH_TIMEOUT(startedSpy.count(), 1, TestTimeout::longMs());
 
@@ -370,7 +365,7 @@ void FFmpegVideoReceiverStreamTest::_testRecordingContinuesAfterReconnect()
 
     QVERIFY(server.start(StreamType::RtpUdpH264, QStringLiteral("127.0.0.1"), port));
     QTRY_COMPARE_WITH_TIMEOUT(startedSpy.count(), 2, TestTimeout::longMs());
-    const QString secondPart = dir.filePath(QStringLiteral("stream_part2.mkv"));
+    const QString secondPart = tempFilePath(QStringLiteral("stream_part2.mkv"));
     QCOMPARE(startedSpy.at(1).first().toString(), secondPart);
     stream.receiver->stopRecording();
     QTRY_COMPARE_WITH_TIMEOUT(finishedSpy.count(), 2, TestTimeout::longMs());

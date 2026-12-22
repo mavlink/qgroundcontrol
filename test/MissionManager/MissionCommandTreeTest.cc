@@ -222,11 +222,10 @@ void MissionCommandTreeTest::testBadCommandSkipped()
             { "id": 3, "rawName": "UNITTEST_3" }
         ]
     })";
-    TestFixtures::TempJsonFileFixture jsonFile;
-    QVERIFY(jsonFile.writeJson(QJsonDocument::fromJson(json)));
+    const QString jsonFile = writeTempFile(QStringLiteral("jsonFile.json"), json);
 
     expectLogMessage("MissionManager.MissionCommandList", QtWarningMsg, QRegularExpression("count mismatch"));
-    const MissionCommandList commandList(jsonFile.path(), true);
+    const MissionCommandList commandList(jsonFile, true);
     verifyExpectedLogMessage();
 
     QVERIFY(commandList.getUIInfo(static_cast<MAV_CMD>(1)));
@@ -255,15 +254,13 @@ void MissionCommandTreeTest::testOverrideWithoutBaseSkipped()
             { "id": 2, "paramRemove": "1" }
         ]
     })";
-    TestFixtures::TempJsonFileFixture baseFile;
-    QVERIFY(baseFile.writeJson(QJsonDocument::fromJson(baseJson)));
-    TestFixtures::TempJsonFileFixture overrideFile;
-    QVERIFY(overrideFile.writeJson(QJsonDocument::fromJson(overrideJson)));
+    const QString baseFile = writeTempFile(QStringLiteral("baseFile.json"), baseJson);
+    const QString overrideFile = writeTempFile(QStringLiteral("overrideFile.json"), overrideJson);
 
     expectLogMessage("MissionManager.MissionCommandList", QtWarningMsg, QRegularExpression("count mismatch"));
-    _commandTree->_staticCommandTree[MAV_AUTOPILOT_GENERIC][QGCMAVLink::VehicleClassGeneric] = new MissionCommandList(baseFile.path(), true, _commandTree);
+    _commandTree->_staticCommandTree[MAV_AUTOPILOT_GENERIC][QGCMAVLink::VehicleClassGeneric] = new MissionCommandList(baseFile, true, _commandTree);
     verifyExpectedLogMessage();
-    _commandTree->_staticCommandTree[MAV_AUTOPILOT_GENERIC][QGCMAVLink::VehicleClassFixedWing] = new MissionCommandList(overrideFile.path(), false, _commandTree);
+    _commandTree->_staticCommandTree[MAV_AUTOPILOT_GENERIC][QGCMAVLink::VehicleClassFixedWing] = new MissionCommandList(overrideFile, false, _commandTree);
 
     Vehicle* const vehicle = new Vehicle(MAV_AUTOPILOT_GENERIC, MAV_TYPE_FIXED_WING, this);
     expectLogMessage("Plan.MissionCommandTree", QtWarningMsg, QRegularExpression("no base command info"));

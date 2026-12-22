@@ -2,7 +2,6 @@
 
 #include <QtCore/QFile>
 #include <QtCore/QRegularExpression>
-#include <QtCore/QTemporaryDir>
 #include <QtCore/QTimer>
 #include <QtGui/QImage>
 #include <QtMultimedia/QMediaCaptureSession>
@@ -46,9 +45,7 @@ void selectCamera(UVCCameraController& controller, const QString& description)
 
 void UVCCameraControllerTest::_testScreenshotFromVideoOutput()
 {
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-    const QString shot = tempDir.filePath(QStringLiteral("uvc.png"));
+    const QString shot = tempFilePath(QStringLiteral("uvc.png"));
     const QRegularExpression noOutput(QStringLiteral("^No video output to take a screenshot from"));
 
     UVCCameraController controller;
@@ -78,9 +75,7 @@ void UVCCameraControllerTest::_testScreenshotFromVideoOutput()
 
 void UVCCameraControllerTest::_testPhotoFollowsTransform()
 {
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-    const QString photo = tempDir.filePath(QStringLiteral("photo.png"));
+    const QString photo = tempFilePath(QStringLiteral("photo.png"));
 
     UVCCameraController controller;
     controller.setTransform(QtVideo::Rotation::Clockwise90, true);
@@ -101,9 +96,7 @@ void UVCCameraControllerTest::_testPhotoFollowsTransform()
 
 void UVCCameraControllerTest::_testPhotoWithoutCameraIsScreenshot()
 {
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-    const QString photo = tempDir.filePath(QStringLiteral("photo.png"));
+    const QString photo = tempFilePath(QStringLiteral("photo.png"));
 
     UVCCameraController controller;
     QQmlEngine engine;
@@ -119,7 +112,7 @@ void UVCCameraControllerTest::_testPhotoWithoutCameraIsScreenshot()
     QTRY_COMPARE_WITH_TIMEOUT(QImage(photo).size(), QSize(64, 48), TestTimeout::mediumMs());
 
     // A failed capture falls back the same way.
-    const QString failed = tempDir.filePath(QStringLiteral("failed.png"));
+    const QString failed = tempFilePath(QStringLiteral("failed.png"));
     controller._photoFiles.insert(9, {failed, {}});
     expectLogMessage("Video.UVCCameraController", QtWarningMsg, QRegularExpression(QStringLiteral("Photo capture failed")));
     controller._onImageCaptureError(9, QStringLiteral("Camera busy"));
@@ -131,7 +124,7 @@ void UVCCameraControllerTest::_testPhotoWithoutCameraIsScreenshot()
     // of the failed write as well.
     ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("^QImage::save: failed to write")));
     expectLogMessage("Video.VideoScreenshot", QtWarningMsg, QRegularExpression(QStringLiteral("Failed to save screenshot")));
-    controller._photoFiles.insert(10, {tempDir.filePath(QStringLiteral("missing/unwritable.png")), {}});
+    controller._photoFiles.insert(10, {tempFilePath(QStringLiteral("missing/unwritable.png")), {}});
     controller._onImageAvailable(10, QVideoFrame(redTopLeftQuadrant()));
     QTRY_COMPARE_WITH_TIMEOUT(errorSpy.count(), 1, TestTimeout::mediumMs());
     QVERIFY(errorSpy.takeFirst().at(0).toString().contains(QStringLiteral("unwritable.png")));
@@ -139,7 +132,7 @@ void UVCCameraControllerTest::_testPhotoWithoutCameraIsScreenshot()
 
     // So is a failed capture once there is no output to take the photo from instead.
     controller.setVideoOutput(nullptr);
-    controller._photoFiles.insert(11, {tempDir.filePath(QStringLiteral("none.png")), {}});
+    controller._photoFiles.insert(11, {tempFilePath(QStringLiteral("none.png")), {}});
     expectLogMessage("Video.UVCCameraController", QtWarningMsg, QRegularExpression(QStringLiteral("Photo capture failed")));
     expectLogMessage("Video.UVCCameraController", QtWarningMsg, QRegularExpression(QStringLiteral("^No video on display to take the photo from")));
     controller._onImageCaptureError(11, QStringLiteral("Camera busy"));
@@ -279,9 +272,7 @@ void UVCCameraControllerTest::_testRecordingNeedsRunningCamera()
 
 void UVCCameraControllerTest::_testStartWhileRecordingIsRefused()
 {
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-    const QString second = tempDir.filePath(QStringLiteral("second.mp4"));
+    const QString second = tempFilePath(QStringLiteral("second.mp4"));
 
     UVCCameraController controller;
     ignoreLogMessage("Video.UVCCameraController", QtWarningMsg, QRegularExpression(QStringLiteral("No camera named")));
@@ -293,7 +284,7 @@ void UVCCameraControllerTest::_testStartWhileRecordingIsRefused()
     QVideoFrameInput input;
     session.setVideoFrameInput(&input);
     session.setRecorder(controller._recorder->mediaRecorder());
-    controller._recorder->start(tempDir.filePath(QStringLiteral("first.mp4")), QMediaFormat::MPEG4);
+    controller._recorder->start(tempFilePath(QStringLiteral("first.mp4")), QMediaFormat::MPEG4);
     QVERIFY(controller._recorder->active());
 
     // Whoever asks for another recording meanwhile is told that its file isn't recorded: the first one goes on.

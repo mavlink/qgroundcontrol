@@ -89,9 +89,7 @@ void VehicleCameraControlTest::_testCameraNamesCannotSteerCachePath()
     // The vendor/model strings are formatted into the camera-definition cache file name.
     // Whatever they contain, the result has to stay a single component inside the cache
     // directory.
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-    const QString base = QDir::cleanPath(QDir(tempDir.path()).absolutePath());
+    const QString base = QDir::cleanPath(QDir(tempDirPath()).absolutePath());
 
     const QList<QPair<QString, QString>> hostile = {
         {QStringLiteral("../../../Desktop/QGC01_PWNED"), QStringLiteral("marker")},
@@ -284,9 +282,7 @@ void VehicleCameraControlTest::_testFtpDefinitionDownloadIsSavedAsCacheFile()
 
     QVERIFY_NO_FAILURE(_connectVehicle(newMockConfiguration(QStringLiteral("CameraFtpCacheNameTest"))));
 
-    QTemporaryDir saveRoot;
-    QVERIFY(saveRoot.isValid());
-    const auto restoreSavePath = overrideSavePath(saveRoot.path());
+    const auto restoreSavePath = overrideSavePath(tempDirPath());
     const QString cacheDir = SettingsManager::instance()->appSettings()->parameterSavePath();
     QVERIFY(QDir(cacheDir).exists());
 

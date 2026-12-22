@@ -4,6 +4,7 @@
 #include <functional>
 #include <memory>
 
+#include <QtCore/QByteArray>
 #include <QtCore/QList>
 #include <QtCore/QLoggingCategory>
 #include <QtCore/QObject>
@@ -16,6 +17,7 @@
 #include "TestTimeout.h"
 
 class QRegularExpression;
+class QTemporaryDir;
 class QSignalSpy;
 
 /// @file
@@ -177,6 +179,16 @@ protected slots:
     virtual void cleanup();
 
 protected:
+    /// Folder of the running test function or data row. It is made on first use and deleted after cleanup().
+    QString tempDirPath();
+
+    /// Path of @a name in tempDirPath(). Nothing is created.
+    QString tempFilePath(const QString& name);
+
+    /// Write @a name in tempDirPath(), in place of a file that is there. Its folders are created.
+    /// @return Path of the file, empty after failing the test
+    QString writeTempFile(const QString& name, const QByteArray& data);
+
     /// Emits a one-time failure context dump for the currently running test function.
     void dumpFailureContextIfTestFailed(QStringView reason = {});
 
@@ -229,6 +241,7 @@ private:
     // Defined in UnitTestBase.cc to keep QRegularExpression out of test TUs.
     struct ExpectedLogMessages;
     std::unique_ptr<ExpectedLogMessages> _expectedLogMessages;
+    std::unique_ptr<QTemporaryDir> _tempDir;
 
     bool _failureContextDumped = false;
 };

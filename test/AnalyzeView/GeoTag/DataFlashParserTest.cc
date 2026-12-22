@@ -1,45 +1,23 @@
 #include "DataFlashParserTest.h"
 
-#include <QtCore/QTemporaryFile>
-
 #include "DataFlashParser.h"
 #include "DataFlashTestGenerator.h"
+#include "FileFixtures.h"
 #include "GeoTagData.h"
 
 namespace {
 
-QByteArray generateTestDataFlash(int numEvents = 20)
+/// Writes a log with generated camera events to @a path and returns its content
+QByteArray generateTestDataFlash(const QString& path, int numEvents)
 {
-    QTemporaryFile tempFile;
-    tempFile.setAutoRemove(false);  // Don't auto-remove on close
-    if (!tempFile.open()) {
-        return QByteArray();
-    }
-    const QString tempPath = tempFile.fileName();
-    tempFile.close();
-
-    const auto events = DataFlashTestGenerator::generateSampleEvents(numEvents);
-    if (!DataFlashTestGenerator::generateDataFlashLog(tempPath, events)) {
-        QFile::remove(tempPath);
-        return QByteArray();
-    }
-
-    QFile file(tempPath);
-    if (!file.open(QIODevice::ReadOnly)) {
-        QFile::remove(tempPath);
-        return QByteArray();
-    }
-    const QByteArray data = file.readAll();
-    file.close();
-    QFile::remove(tempPath);  // Clean up after reading
-    return data;
+    return DataFlashTestGenerator::generateDataFlashLog(path, DataFlashTestGenerator::generateSampleEvents(numEvents)) ? TestFixtures::readFile(path) : QByteArray();
 }
 
 }  // namespace
 
 void DataFlashParserTest::_getTagsFromLogTest()
 {
-    const QByteArray logBuffer = generateTestDataFlash(20);
+    const QByteArray logBuffer = generateTestDataFlash(tempFilePath(QStringLiteral("log.bin")), 20);
     QVERIFY(!logBuffer.isEmpty());
 
     QList<GeoTagData> cameraFeedback;
@@ -94,7 +72,7 @@ void DataFlashParserTest::_getTagsFromLogTruncatedValueTest()
 
 void DataFlashParserTest::_parseGeoTagDataFieldsTest()
 {
-    const QByteArray logBuffer = generateTestDataFlash(20);
+    const QByteArray logBuffer = generateTestDataFlash(tempFilePath(QStringLiteral("log.bin")), 20);
     QVERIFY(!logBuffer.isEmpty());
 
     QList<GeoTagData> cameraFeedback;
@@ -124,11 +102,7 @@ void DataFlashParserTest::_generatedDataFlashTest()
     const auto events = DataFlashTestGenerator::generateSampleEvents(numEvents);
     QCOMPARE(events.size(), numEvents);
 
-    QTemporaryFile tempFile;
-    tempFile.setAutoRemove(true);
-    QVERIFY(tempFile.open());
-    const QString tempPath = tempFile.fileName();
-    tempFile.close();
+    const QString tempPath = tempFilePath(QStringLiteral("generated.bin"));
 
     QVERIFY(DataFlashTestGenerator::generateDataFlashLog(tempPath, events));
 
@@ -164,7 +138,7 @@ void DataFlashParserTest::_generatedDataFlashTest()
 
 void DataFlashParserTest::_benchmarkGetTagsFromLog()
 {
-    const QByteArray logBuffer = generateTestDataFlash(50);
+    const QByteArray logBuffer = generateTestDataFlash(tempFilePath(QStringLiteral("log.bin")), 50);
     QVERIFY(!logBuffer.isEmpty());
 
     QList<GeoTagData> cameraFeedback;

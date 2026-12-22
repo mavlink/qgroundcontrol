@@ -3,7 +3,6 @@
 #include <QtCore/QPointer>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QScopeGuard>
-#include <QtCore/QTemporaryDir>
 #include <QtQuick/QQuickItem>
 #include <QtQuick/QQuickWindow>
 #include <QtTest/QTest>
@@ -241,12 +240,9 @@ void AppCloseWarningUITest::_testNoUnsavedMissionWarningAfterSuccessfulUpload()
 
 void AppCloseWarningUITest::_testNoUnsavedMissionWarningAfterSaveToFile()
 {
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-
     runWithMockLink(
         [] { return MockLink::startPX4MockLink(); },
-        [this, &tempDir](QPointer<MockLink> mockLink, Vehicle* vehicle) {
+        [this](QPointer<MockLink> mockLink, Vehicle* vehicle) {
             Q_UNUSED(mockLink);
             Q_UNUSED(vehicle);
 
@@ -259,7 +255,7 @@ void AppCloseWarningUITest::_testNoUnsavedMissionWarningAfterSaveToFile()
             masterController->missionController()->setDirty(true);
             QVERIFY2(masterController->dirtyForSave() && masterController->dirtyForUpload(), "Dirtying the mission controller did not propagate to the master controller");
 
-            QVERIFY(masterController->saveToFile(tempDir.filePath(QStringLiteral("close-warning-test"))));
+            QVERIFY(masterController->saveToFile(tempFilePath(QStringLiteral("close-warning-test"))));
 
             // Saving clears dirty-for-save but the plan was never uploaded.
             QVERIFY(!masterController->dirtyForSave());

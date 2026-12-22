@@ -17,11 +17,8 @@ private slots:
     void _testCoordWaypointPath();
 
     // TempFile/TempDir Fixtures
-    void _testTempFileFixture();
-    void _testTempFileFixtureWithTemplate();
-    void _testTempJsonFileFixture();
-    void _testTempDirFixture();
-    void _testTempDirFixtureCreateFile();
+    void _testTempFolder_data();
+    void _testTempFolder();
     void _testNetworkReplyFixture();
     void _testSingleInstanceLockFixture();
 

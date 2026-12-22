@@ -2,10 +2,10 @@
 
 #include <QtCore/QFile>
 #include <QtCore/QRegularExpression>
-#include <QtCore/QTemporaryDir>
 #include <QtQuick/QQuickItem>
 #include <QtTest/QTest>
 
+#include "FileFixtures.h"
 #include "QGCCachedTileSet.h"
 #include "QGCFileDialogController.h"
 #include "QGCMapEngineManager.h"
@@ -19,9 +19,7 @@ void OfflineMapImportExportUITest::_exportedSetRoundTripsThroughImport()
     const quint64 setID = seedTileSet(spec);
     QVERIFY(setID != 0);
 
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-    const QString exportPath = tempDir.filePath(QStringLiteral("exported_sets.qgctiledb"));
+    const QString exportPath = tempFilePath(QStringLiteral("exported_sets.qgctiledb"));
 
     QVERIFY_NO_FAILURE(startUI());
     QVERIFY(openSettingsPage(QStringLiteral("Maps")));
@@ -63,13 +61,9 @@ void OfflineMapImportExportUITest::_exportedSetRoundTripsThroughImport()
 
 void OfflineMapImportExportUITest::_importErrorShowsErrorDialog()
 {
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-    const QString bogusPath = tempDir.filePath(QStringLiteral("bogus.qgctiledb"));
+    const QString bogusPath = tempFilePath(QStringLiteral("bogus.qgctiledb"));
     {
-        QFile bogus(bogusPath);
-        QVERIFY(bogus.open(QIODevice::WriteOnly));
-        bogus.write("not a tile database");
+        QVERIFY(TestFixtures::writeFile(bogusPath, QByteArrayLiteral("not a tile database")));
     }
 
     QVERIFY_NO_FAILURE(startUI());

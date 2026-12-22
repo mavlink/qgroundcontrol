@@ -475,11 +475,9 @@ void RequestMetaDataTypeStateMachineTest::_downloadThatCannotStartLeavesTheOneIn
     _mockLink->mockLinkFTP()->setBurstReadDelayMs(1000);
     // The mock's blocking burst delay also starves unrelated commands sent to it during the download
     ignoreLogMessage("Vehicle.StandardModes", QtWarningMsg, QRegularExpression("Failed to retrieve available modes"));
-    QTemporaryDir directory;
-    QVERIFY(directory.isValid());
     FTPManager* const ftpManager = vehicle()->ftpManager();
     QSignalSpy downloadCompleteSpy(ftpManager, &FTPManager::downloadComplete);
-    QVERIFY(ftpManager->download(MAV_COMP_ID_AUTOPILOT1, uri, directory.path()));
+    QVERIFY(ftpManager->download(MAV_COMP_ID_AUTOPILOT1, uri, tempDirPath()));
 
     const char* category = "ComponentInformation.RequestMetaDataTypeStateMachine";
     expectLogMessage(category, QtWarningMsg, QRegularExpression("FTPManager::download returned failure"));
@@ -520,9 +518,7 @@ void RequestMetaDataTypeStateMachineTest::_metadataUriNamingALocalFileIsNotRead(
     QVERIFY(manager);
     QVERIFY_TRUE_WAIT(!manager->inProgress(), TestTimeout::mediumMs());
 
-    QTemporaryDir directory;
-    QVERIFY(directory.isValid());
-    const QString metadataFile = directory.filePath(QStringLiteral("parameter.json"));
+    const QString metadataFile = tempFilePath(QStringLiteral("parameter.json"));
     QVERIFY(TestFixtures::writeFile(metadataFile, R"({"version":1,"parameters":[{"name":"LOCAL_FILE_PARAM","type":"Float","shortDesc":"From a local file"}]})"));
 
     auto* param = manager->compInfoParam(MAV_COMP_ID_AUTOPILOT1);

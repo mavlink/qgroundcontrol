@@ -2,7 +2,6 @@
 
 #include <QtCore/QFile>
 #include <QtCore/QRegularExpression>
-#include <QtCore/QTemporaryDir>
 #include <QtTest/QSignalSpy>
 
 #include "GeoFenceController.h"
@@ -154,9 +153,7 @@ void MissionControllerHomeTest::_testPlanLoadKeepsUnderwayVehicleHome()
     }
     const QGeoCoordinate savedTakeoff = takeoff->coordinate();
 
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-    const QString planFile = tempDir.filePath(textFile ? QStringLiteral("saved_home.waypoints") : QStringLiteral("saved_home.plan"));
+    const QString planFile = tempFilePath(textFile ? QStringLiteral("saved_home.waypoints") : QStringLiteral("saved_home.plan"));
     if (textFile) {
         QFile file(planFile);
         QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Text));

@@ -9,7 +9,6 @@
 #include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
-#include <QtCore/QTemporaryDir>
 #include <QtCore/QUrl>
 #include <QtMultimedia/QMediaMetaData>
 #include <QtMultimedia/QMediaPlayer>
@@ -101,9 +100,7 @@ void GstRecordingSinkTest::_testRecordingSinkFinalizesMidStreamH265Mp4()
     QVERIFY(!secondAu.isEmpty());
     QVERIFY(!thirdAu.isEmpty());
 
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-    const QString outputPath = QDir(tempDir.path()).filePath(QStringLiteral("mid-stream.mp4"));
+    const QString outputPath = tempFilePath(QStringLiteral("mid-stream.mp4"));
 
     GstTest::TestPipeline pipeline;
     QVERIFY2(pipeline.launch(QStringLiteral("appsrc name=src format=time "
@@ -154,9 +151,7 @@ void GstRecordingSinkTest::_testRecordingSinkTimestampsDtsOnlyFrames()
 {
     GSTTEST_SKIP_UNLESS_FACTORIES("appsrc", "appsink", "mp4mux", "qtdemux");
 
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-    const QString outputPath = tempDir.filePath(QStringLiteral("dts-only.mp4"));
+    const QString outputPath = tempFilePath(QStringLiteral("dts-only.mp4"));
     constexpr int kFrames = 20;
     SinkRecording recording;
     QString failure = recording.build(outputPath, VideoReceiver::FileFormat::Mp4);
@@ -217,10 +212,8 @@ void GstRecordingSinkTest::_testRecordingSinkTagsFile()
     const QByteArray muxerFactory = muxer.toLatin1();
     GSTTEST_SKIP_UNLESS_FACTORIES("appsrc", "h264parse", muxerFactory.constData());
 
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
     const auto fileFormat = static_cast<VideoReceiver::FileFormat>(format);
-    const QString outputPath = tempDir.filePath(QStringLiteral("tagged.") + VideoReceiver::fileExtension(fileFormat));
+    const QString outputPath = tempFilePath(QStringLiteral("tagged.") + VideoReceiver::fileExtension(fileFormat));
     const QDateTime started = QDateTime::currentDateTimeUtc();
     SinkRecording recording;
     QString failure = recording.build(outputPath, fileFormat);
@@ -245,10 +238,8 @@ void GstRecordingSinkTest::_testMkvRecordingIsSynced()
 {
     GSTTEST_SKIP_UNLESS_FACTORIES("appsrc", "h264parse", "matroskamux");
 
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
     SinkRecording recording;
-    QString failure = recording.build(tempDir.filePath(QStringLiteral("synced.mkv")), VideoReceiver::FileFormat::Mkv);
+    QString failure = recording.build(tempFilePath(QStringLiteral("synced.mkv")), VideoReceiver::FileFormat::Mkv);
     QVERIFY2(failure.isEmpty(), qPrintable(failure));
 
     // What filesink is given, after the bin's own probe. matroskamux asks for no sync: without one, storage that
@@ -305,8 +296,6 @@ void GstRecordingSinkTest::_testRecordingIsSyncedAtItsEnd()
     const QByteArray muxerFactory = muxer.toLatin1();
     GSTTEST_SKIP_UNLESS_FACTORIES("appsrc", "h264parse", muxerFactory.constData());
 
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
     const auto fileFormat = static_cast<VideoReceiver::FileFormat>(format);
 
     // Whether the last buffer filesink is given asks for a sync, and what the file holds once the EOS that closes it
@@ -320,7 +309,7 @@ void GstRecordingSinkTest::_testRecordingIsSyncedAtItsEnd()
         QByteArray written;
     } ending;
 
-    ending.path = tempDir.filePath(QStringLiteral("ended.") + VideoReceiver::fileExtension(fileFormat));
+    ending.path = tempFilePath(QStringLiteral("ended.") + VideoReceiver::fileExtension(fileFormat));
 
     SinkRecording recording;
     QString failure = recording.build(ending.path, fileFormat);

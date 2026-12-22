@@ -1,7 +1,6 @@
 #include "MissionControllerTakeoffTest.h"
 
 #include <QtCore/QRegularExpression>
-#include <QtCore/QTemporaryDir>
 #include <QtMath>
 
 #include "MissionController.h"
@@ -184,9 +183,7 @@ void MissionControllerTakeoffTest::_testVTOLTakeoffJsonRoundTrip()
     takeoffItem->setCoordinate(home.atDistanceAndAzimuth(50.0, 0.0));
     QVERIFY(_missionController->insertSimpleMissionItem(home.atDistanceAndAzimuth(100.0, 0.0), 2));
 
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-    const QString filename = tempDir.filePath(QStringLiteral("VTOLTakeoff.plan"));
+    const QString filename = tempFilePath(QStringLiteral("VTOLTakeoff.plan"));
     QVERIFY(_masterController->saveToFile(filename));
 
     _masterController->removeAll();

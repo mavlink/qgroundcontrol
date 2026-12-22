@@ -4,14 +4,9 @@
 #include <optional>
 
 #include <QtCore/QByteArray>
-#include <QtCore/QJsonDocument>
-#include <QtCore/QJsonObject>
-#include <QtCore/QJsonParseError>
 #include <QtCore/QList>
 #include <QtCore/QPointer>
 #include <QtCore/QString>
-#include <QtCore/QTemporaryDir>
-#include <QtCore/QTemporaryFile>
 #include <QtCore/QUrl>
 #include <QtCore/QVariant>
 #include <QtNetwork/QNetworkReply>
@@ -81,68 +76,6 @@ private:
 };
 
 // ============================================================================
-// TempFileFixture - RAII wrapper for temporary files
-// ============================================================================
-
-/// RAII fixture for temporary files that auto-delete on destruction
-class TempFileFixture
-{
-public:
-    /// Create a temporary file
-    /// @param templateName Optional template (e.g., "test_XXXXXX.txt")
-    explicit TempFileFixture(const QString& templateName = QString());
-
-    ~TempFileFixture();
-
-    // Non-copyable
-    TempFileFixture(const TempFileFixture&) = delete;
-    TempFileFixture& operator=(const TempFileFixture&) = delete;
-
-    /// Check if file was created successfully
-    bool isValid() const { return _file && _file->isOpen(); }
-
-    /// Get the file path
-    QString path() const;
-
-    /// Write content to the file
-    bool write(const QByteArray& content);
-    bool write(const QString& content);
-
-    /// Read all content from the file
-    QByteArray readAll();
-
-    /// Get underlying QTemporaryFile
-    QTemporaryFile* file() const { return _file.get(); }
-
-private:
-    std::unique_ptr<QTemporaryFile> _file;
-};
-
-// ============================================================================
-// TempJsonFileFixture - JSON-focused temp file helper
-// ============================================================================
-
-class TempJsonFileFixture
-{
-public:
-    explicit TempJsonFileFixture(const QString& templateName = QStringLiteral("test_json_XXXXXX.json"));
-    ~TempJsonFileFixture();
-
-    TempJsonFileFixture(const TempJsonFileFixture&) = delete;
-    TempJsonFileFixture& operator=(const TempJsonFileFixture&) = delete;
-
-    bool isValid() const;
-    QString path() const;
-
-    bool writeJson(const QJsonDocument& json, bool compact = true);
-    bool writeJson(const QJsonObject& object, bool compact = true);
-    QJsonDocument readJson(QJsonParseError* error = nullptr);
-
-private:
-    TempFileFixture _file;
-};
-
-// ============================================================================
 // LoggingCategoryFixture - RAII guard that enables a logging category
 // ============================================================================
 
@@ -181,37 +114,6 @@ public:
 
 private:
     std::optional<int> _previousOverride;
-};
-
-// ============================================================================
-// TempDirFixture - RAII wrapper for temporary directories
-// ============================================================================
-
-/// RAII fixture for temporary directories that auto-delete on destruction
-class TempDirFixture
-{
-public:
-    TempDirFixture();
-    ~TempDirFixture();
-
-    // Non-copyable
-    TempDirFixture(const TempDirFixture&) = delete;
-    TempDirFixture& operator=(const TempDirFixture&) = delete;
-
-    /// Check if directory was created successfully
-    bool isValid() const { return _dir && _dir->isValid(); }
-
-    /// Get the directory path
-    QString path() const;
-
-    /// Create a file in the temp directory
-    /// @param relativePath Relative path within temp directory
-    /// @param content Optional content to write
-    /// @return Full path to created file, or empty string on failure
-    QString createFile(const QString& relativePath, const QByteArray& content = QByteArray());
-
-private:
-    std::unique_ptr<QTemporaryDir> _dir;
 };
 
 }  // namespace TestFixtures

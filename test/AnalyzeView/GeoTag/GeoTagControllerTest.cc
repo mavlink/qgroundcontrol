@@ -2,7 +2,6 @@
 
 #include <QtCore/QDir>
 #include <QtCore/QScopedPointer>
-#include <QtCore/QTemporaryDir>
 #include <QtCore/QUrl>
 #include <QtPositioning/QGeoCoordinate>
 #include <QtTest/QSignalSpy>
@@ -59,13 +58,12 @@ GeoTagData makeTriggerWithInvalidCoord(qint64 timestamp)
 
 void GeoTagControllerTest::_propertyAccessorsTest()
 {
-    QTemporaryDir tempDir;
-    const QString imageDirPath = tempDir.filePath(QStringLiteral("images"));
-    const QString taggedDirPath = tempDir.filePath(QStringLiteral("tagged"));
+    const QString imageDirPath = tempFilePath(QStringLiteral("images"));
+    const QString taggedDirPath = tempFilePath(QStringLiteral("tagged"));
     QVERIFY(QDir().mkpath(imageDirPath));
     QVERIFY(QDir().mkpath(taggedDirPath));
 
-    const QString ulogPath = generateTestULogFile(tempDir.path(), 10);
+    const QString ulogPath = generateTestULogFile(tempDirPath(), 10);
     QVERIFY(!ulogPath.isEmpty());
 
     QFile file(":/unittest/DSCN0010.jpg");
@@ -103,10 +101,9 @@ void GeoTagControllerTest::_propertyAccessorsTest()
 
 void GeoTagControllerTest::_urlPathConversionTest()
 {
-    QTemporaryDir tempDir;
     QScopedPointer<GeoTagController> controller(new GeoTagController(nullptr));
 
-    const QString testPath = tempDir.filePath(QStringLiteral("test_file.ulg"));
+    const QString testPath = tempFilePath(QStringLiteral("test_file.ulg"));
 
     QFile testFile(testPath);
     QVERIFY(testFile.open(QIODevice::WriteOnly));
@@ -140,14 +137,13 @@ void GeoTagControllerTest::_validationTest()
 
 void GeoTagControllerTest::_calibrationMismatchTest()
 {
-    QTemporaryDir tempDir;
-    const QString imageDirPath = tempDir.filePath(QStringLiteral("images"));
-    const QString taggedDirPath = tempDir.filePath(QStringLiteral("tagged"));
+    const QString imageDirPath = tempFilePath(QStringLiteral("images"));
+    const QString taggedDirPath = tempFilePath(QStringLiteral("tagged"));
     QVERIFY(QDir().mkpath(imageDirPath));
     QVERIFY(QDir().mkpath(taggedDirPath));
 
     const int numImages = 10;
-    const QString ulogPath = generateTestULogFile(tempDir.path(), numImages);
+    const QString ulogPath = generateTestULogFile(tempDirPath(), numImages);
     QVERIFY(!ulogPath.isEmpty());
 
     // Copy test images (same timestamp, so calibration will fail)
@@ -175,11 +171,10 @@ void GeoTagControllerTest::_calibrationMismatchTest()
 
 void GeoTagControllerTest::_fullGeotaggingTest()
 {
-    QTemporaryDir tempDir;
     const int numImages = 10;
 
-    const QString imageDirPath = tempDir.filePath(QStringLiteral("images"));
-    const QString taggedDirPath = tempDir.filePath(QStringLiteral("tagged"));
+    const QString imageDirPath = tempFilePath(QStringLiteral("images"));
+    const QString taggedDirPath = tempFilePath(QStringLiteral("tagged"));
     QVERIFY(QDir().mkpath(imageDirPath));
     QVERIFY(QDir().mkpath(taggedDirPath));
 
@@ -187,7 +182,7 @@ void GeoTagControllerTest::_fullGeotaggingTest()
     const auto events = ULogTestGenerator::generateSampleEvents(numImages, 1000000, 2.0);
     QCOMPARE(events.size(), numImages);
 
-    const QString ulogPath = tempDir.filePath(QStringLiteral("test.ulg"));
+    const QString ulogPath = tempFilePath(QStringLiteral("test.ulg"));
     QVERIFY(ULogTestGenerator::generateULog(ulogPath, events));
 
     // Load template image
@@ -212,10 +207,7 @@ void GeoTagControllerTest::_fullGeotaggingTest()
         exif_data_unref(exifData);
 
         const QString imagePath = imageDirPath + QStringLiteral("/image_%1.jpg").arg(i, 2, 10, QChar('0'));
-        QFile imageFile(imagePath);
-        QVERIFY(imageFile.open(QIODevice::WriteOnly));
-        imageFile.write(imageBuffer);
-        imageFile.close();
+        QVERIFY(TestFixtures::writeFile(imagePath, imageBuffer));
     }
 
     // Run geotagging via controller
@@ -262,19 +254,18 @@ void GeoTagControllerTest::_fullGeotaggingTest()
 
 void GeoTagControllerTest::_previewModeTest()
 {
-    QTemporaryDir tempDir;
     constexpr int numImages = 3;
 
     // Generate ULog with valid camera captures
     const auto events = ULogTestGenerator::generateSampleEvents(numImages, 1000000, 2.0);
     QCOMPARE(events.size(), numImages);
 
-    const QString ulogPath = tempDir.filePath(QStringLiteral("test.ulg"));
+    const QString ulogPath = tempFilePath(QStringLiteral("test.ulg"));
     QVERIFY(ULogTestGenerator::generateULog(ulogPath, events));
 
     // Create image directory and tagged output directory paths
-    const QString imageDirPath = tempDir.filePath(QStringLiteral("images"));
-    const QString taggedDirPath = tempDir.filePath(QStringLiteral("tagged"));
+    const QString imageDirPath = tempFilePath(QStringLiteral("images"));
+    const QString taggedDirPath = tempFilePath(QStringLiteral("tagged"));
     QVERIFY(QDir().mkpath(imageDirPath));
     // Don't create tagged directory - preview mode shouldn't need it
 
@@ -300,10 +291,7 @@ void GeoTagControllerTest::_previewModeTest()
         exif_data_unref(exifData);
 
         const QString imagePath = imageDirPath + QStringLiteral("/image_%1.jpg").arg(i, 2, 10, QChar('0'));
-        QFile imageFile(imagePath);
-        QVERIFY(imageFile.open(QIODevice::WriteOnly));
-        imageFile.write(imageBuffer);
-        imageFile.close();
+        QVERIFY(TestFixtures::writeFile(imagePath, imageBuffer));
     }
 
     // Run geotagging in preview mode

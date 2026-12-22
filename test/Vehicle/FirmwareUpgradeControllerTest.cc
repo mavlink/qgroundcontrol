@@ -29,12 +29,6 @@ namespace {
 
 constexpr int kTestBoardId = 53;
 
-QString writeFirmwareFile(const QTemporaryDir& dir, const QString& name, const QByteArray& contents)
-{
-    const QString path = dir.filePath(name);
-    return TestFixtures::writeFile(path, contents) ? path : QString();
-}
-
 QByteArray px4FirmwareFile(int boardId, const QByteArray& image, const QString& identity)
 {
     const QJsonObject json{
@@ -56,26 +50,16 @@ int countMessages(const QSignalSpy& spy, const QString& text)
 
 void FirmwareUpgradeControllerTest::_binImageSizeMustBeMultipleOf4()
 {
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-    const auto writeImage = [&tempDir](const QString& name, qsizetype size) {
-        QFile file(tempDir.filePath(name));
-        if (file.open(QIODevice::WriteOnly)) {
-            file.write(QByteArray(size, '\xff'));
-        }
-        return file.fileName();
-    };
-
     FirmwareImage image;
     QSignalSpy statusSpy(&image, &FirmwareImage::statusMessage);
 
     // The bootloader would reject the final 2-byte chunk after the board was erased
-    QVERIFY(!image.load(writeImage(QStringLiteral("unaligned.bin"), 70), 0));
+    QVERIFY(!image.load(writeTempFile(QStringLiteral("unaligned.bin"), QByteArray(70, '\xff')), 0));
     QCOMPARE(statusSpy.size(), 1);
     QVERIFY(statusSpy.first().first().toString().contains(QStringLiteral("multiple of 4")));
     QCOMPARE(image.imageSize(), 0U);
 
-    QVERIFY(image.load(writeImage(QStringLiteral("aligned.bin"), 72), 0));
+    QVERIFY(image.load(writeTempFile(QStringLiteral("aligned.bin"), QByteArray(72, '\xff')), 0));
     QCOMPARE(image.imageSize(), 72U);
     QCOMPARE(statusSpy.size(), 1);
 }
@@ -129,9 +113,8 @@ void FirmwareUpgradeControllerTest::_flashPortSuspendsConnectionsAgain()
 
 void FirmwareUpgradeControllerTest::_failedFirmwareKeepsBoard()
 {
-    QTemporaryDir tempDir;
-    const QString wrongPath = writeFirmwareFile(tempDir, QStringLiteral("wrong.px4"), px4FirmwareFile(kTestBoardId + 1, QByteArray(64, 'x'), QString()));
-    const QString rightPath = writeFirmwareFile(tempDir, QStringLiteral("right.px4"), px4FirmwareFile(kTestBoardId, QByteArray(64, 'x'), QString()));
+    const QString wrongPath = writeTempFile(QStringLiteral("wrong.px4"), px4FirmwareFile(kTestBoardId + 1, QByteArray(64, 'x'), QString()));
+    const QString rightPath = writeTempFile(QStringLiteral("right.px4"), px4FirmwareFile(kTestBoardId, QByteArray(64, 'x'), QString()));
     FirmwareUpgradeController controller;
 
     // Without a board there is nothing to check the file against
@@ -233,8 +216,7 @@ void FirmwareUpgradeControllerTest::_sharedNamesShowPlatform()
 
 void FirmwareUpgradeControllerTest::_radioFirmwareNeedsRadio()
 {
-    QTemporaryDir tempDir;
-    const QString path = writeFirmwareFile(tempDir, QStringLiteral("radio.ihx"), QByteArray(":0400000001020304F2\n:00000001FF\n"));
+    const QString path = writeTempFile(QStringLiteral("radio.ihx"), QByteArray(":0400000001020304F2\n:00000001FF\n"));
     FirmwareUpgradeController controller;
     controller.flashPort(QStringLiteral("noSuchPort"));
     controller._foundBoardInfo(5, kTestBoardId, 0);
@@ -278,8 +260,7 @@ void FirmwareUpgradeControllerTest::_singleFirmwareModeUsesItsUrl()
 
 void FirmwareUpgradeControllerTest::_flashStatesFollowWorker()
 {
-    QTemporaryDir tempDir;
-    const QString firmwarePath = writeFirmwareFile(tempDir, QStringLiteral("test.px4"), px4FirmwareFile(kTestBoardId, QByteArray(64, 'x'), QStringLiteral("v1.18.0")));
+    const QString firmwarePath = writeTempFile(QStringLiteral("test.px4"), px4FirmwareFile(kTestBoardId, QByteArray(64, 'x'), QStringLiteral("v1.18.0")));
     FirmwareUpgradeController controller;
     QList<FlashState> states;
     connect(&controller, &FirmwareUpgradeController::flashStateChanged, this, [&] { states.append(controller.flashState()); });
@@ -333,8 +314,7 @@ void FirmwareUpgradeControllerTest::_flashStatesFollowWorker()
 
 void FirmwareUpgradeControllerTest::_failedFlashReportsStateAndReason()
 {
-    QTemporaryDir tempDir;
-    const QString firmwarePath = writeFirmwareFile(tempDir, QStringLiteral("test.px4"), px4FirmwareFile(kTestBoardId, QByteArray(64, 'x'), QString()));
+    const QString firmwarePath = writeTempFile(QStringLiteral("test.px4"), px4FirmwareFile(kTestBoardId, QByteArray(64, 'x'), QString()));
     FirmwareUpgradeController controller;
     QSignalSpy errorSpy(&controller, &FirmwareUpgradeController::error);
 
@@ -359,8 +339,7 @@ void FirmwareUpgradeControllerTest::_failedFlashReportsStateAndReason()
 
 void FirmwareUpgradeControllerTest::_cancelIsNotFailure()
 {
-    QTemporaryDir tempDir;
-    const QString firmwarePath = writeFirmwareFile(tempDir, QStringLiteral("test.bin"), QByteArray(8, '\xff'));
+    const QString firmwarePath = writeTempFile(QStringLiteral("test.bin"), QByteArray(8, '\xff'));
     FirmwareUpgradeController controller;
     QSignalSpy errorSpy(&controller, &FirmwareUpgradeController::error);
 
@@ -419,7 +398,7 @@ void FirmwareUpgradeControllerTest::_metaDataCachedAfterFlash()
     json["airframe_xml_size"] = airframes.size();
     json["airframe_xml"] = QString::fromLatin1(qCompress(airframes).mid(4).toBase64());
     QTemporaryDir tempDir;
-    const QString path = writeFirmwareFile(tempDir, QStringLiteral("test.px4"), QJsonDocument(json).toJson());
+    const QString path = writeTempFile(QStringLiteral("test.px4"), QJsonDocument(json).toJson());
     FirmwareUpgradeController controller;
     controller.flashPort(QStringLiteral("noSuchPort"));
     controller._foundBoardInfo(5, kTestBoardId, 0);
