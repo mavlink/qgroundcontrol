@@ -417,10 +417,9 @@ void VehicleReadinessPX4Test::_testFirmwareOverridesActions()
 
     // An enforced checklist still blocks actions the firmware allows
     AppSettings* const appSettings = SettingsManager::instance()->appSettings();
-    TestFixtures::SettingsFixture saved;
     vehicle->setCheckListState(Vehicle::CheckListNotSetup);
-    saved.setFactValue(appSettings->useChecklist(), true);
-    saved.setFactValue(appSettings->enforceChecklist(), true);
+    appSettings->useChecklist()->setRawValue(true);
+    appSettings->enforceChecklist()->setRawValue(true);
     QVERIFY(!readiness.canArm());
 }
 

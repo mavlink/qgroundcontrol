@@ -87,7 +87,6 @@ void OsmParserTest::_testSetBuildingLevelHeight()
 {
     OsmParser parser;
     QSignalSpy spy(&parser, &OsmParser::buildingLevelHeightChanged);
-    QVERIFY(spy.isValid());
 
     parser._setBuildingLevelHeight(QVariant(4.5f));
     QCOMPARE(spy.count(), 1);
@@ -102,7 +101,6 @@ void OsmParserTest::_testGpsRefSetReset()
 {
     OsmParser parser;
     QSignalSpy spy(&parser, &OsmParser::gpsRefChanged);
-    QVERIFY(spy.isValid());
 
     QGeoCoordinate ref(47.3977, 8.5456, 400);
     parser.setGpsRef(ref);

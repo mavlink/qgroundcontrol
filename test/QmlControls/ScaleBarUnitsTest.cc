@@ -5,7 +5,6 @@
 #include <QtQml/QQmlComponent>
 #include <QtQml/QQmlEngine>
 
-#include "RAIIFixtures.h"
 #include "SettingsManager.h"
 #include "UnitsSettings.h"
 #include "Viewer3DCameraController.h"
@@ -50,8 +49,7 @@ void ScaleBarUnitsTest::_scaleTextFollowsUnitsChange()
     QFETCH(bool, viewer3D);
 
     Fact* const horizontalUnitsFact = SettingsManager::instance()->unitsSettings()->horizontalDistanceUnits();
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(horizontalUnitsFact, UnitsSettings::HorizontalDistanceUnitsMeters);
+    horizontalUnitsFact->setRawValue(UnitsSettings::HorizontalDistanceUnitsMeters);
 
     Viewer3DCameraController controller;
     controller.setViewportSize(QSizeF(800.0, 600.0));

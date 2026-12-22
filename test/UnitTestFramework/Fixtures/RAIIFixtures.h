@@ -29,41 +29,6 @@ class Fact;
 namespace TestFixtures {
 
 // ============================================================================
-// SettingsFixture - RAII wrapper for settings save/restore
-// ============================================================================
-
-/// Restores the Facts changed or registered through it on destruction. The offline vehicle's classes need no
-/// fixture for that: UnitTest::init() resets them before every test function.
-class SettingsFixture
-{
-public:
-    SettingsFixture() = default;
-    ~SettingsFixture();
-
-    // Non-copyable
-    SettingsFixture(const SettingsFixture&) = delete;
-    SettingsFixture& operator=(const SettingsFixture&) = delete;
-
-    /// Set offline editing firmware type
-    void setOfflineFirmware(MAV_AUTOPILOT autopilot);
-
-    /// Restore the Fact's current value on destruction if it still exists.
-    void restoreOnExit(Fact* fact);
-
-    /// restoreOnExit(), then set the Fact to \a value.
-    void setFactValue(Fact* fact, const QVariant& value);
-
-private:
-    struct SavedFact
-    {
-        QPointer<Fact> fact;
-        QVariant originalValue;
-    };
-
-    QList<SavedFact> _savedFacts;
-};
-
-// ============================================================================
 // NetworkReplyFixture - Lightweight fake QNetworkReply for helper tests
 // ============================================================================
 

@@ -913,9 +913,6 @@ void QGCCompressionTest::_testCompressionJobExtract()
     QSignalSpy progressSpy(&job, &QGCCompressionJob::progressChanged);
     QSignalSpy runningSpy(&job, &QGCCompressionJob::runningChanged);
     QSignalSpy finishedSpy(&job, &QGCCompressionJob::finished);
-    QVERIFY(progressSpy.isValid());
-    QVERIFY(runningSpy.isValid());
-    QVERIFY(finishedSpy.isValid());
     // Initial state
     QVERIFY(!job.isRunning());
     QCOMPARE(job.progress(), 0.0);
@@ -952,7 +949,6 @@ void QGCCompressionTest::_testCompressionJobReentrantStartFromFinished()
 
     QGCCompressionJob job;
     QSignalSpy finishedSpy(&job, &QGCCompressionJob::finished);
-    QVERIFY(finishedSpy.isValid());
 
     bool secondStartAttempted = false;
     bool secondStartAccepted = false;
@@ -989,7 +985,6 @@ void QGCCompressionTest::_testCompressionJobCancel()
 
     QGCCompressionJob job;
     QSignalSpy finishedSpy(&job, &QGCCompressionJob::finished);
-    QVERIFY(finishedSpy.isValid());
     job.extractArchive(QStringLiteral(":/unittest/manifest.json.zip"), outputDir);
     QVERIFY(job.isRunning());
     job.cancel();

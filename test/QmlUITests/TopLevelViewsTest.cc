@@ -9,7 +9,6 @@
 
 #include "Fact.h"
 #include "QtMultimediaVideoReceiver.h"
-#include "RAIIFixtures.h"
 #include "ScreenToolsController.h"
 #include "SettingsManager.h"
 #include "UVCDevices.h"
@@ -118,15 +117,6 @@ static QQuickItem* findVisibleFactControl(QQuickItem* root, const Fact* fact)
     return nullptr;
 }
 
-// Sets the video source and returns a guard restoring the original value on scope exit
-[[nodiscard]] static auto setVideoSourceWithRestore(const char* source)
-{
-    Fact* const videoSource = SettingsManager::instance()->videoSettings()->videoSource();
-    const QVariant savedVideoSource = videoSource->rawValue();
-    videoSource->setRawValue(QString::fromLatin1(source));
-    return qScopeGuard([videoSource, savedVideoSource] { videoSource->setRawValue(savedVideoSource); });
-}
-
 // A settings page's control by its label, whether it is shown or not
 static QQuickItem* findLabelledControl(QQuickItem* root, const QString& label)
 {
@@ -220,7 +210,7 @@ void TopLevelViewsTest::_testSettingsSectionVisibility()
 {
     QVERIFY_NO_FAILURE(startUI());
 
-    const auto restoreVideoSource = setVideoSourceWithRestore(VideoSettings::videoSourceRTSP);
+    SettingsManager::instance()->videoSettings()->videoSource()->setRawValue(QString::fromLatin1(VideoSettings::videoSourceRTSP));
 
     QVERIFY(clickToolSelectDropdownButton(QStringLiteral("toolbar_viewSettings")));
 
@@ -250,7 +240,7 @@ void TopLevelViewsTest::_testSettingsHiddenSectionAfterPageSwitch()
 {
     QVERIFY_NO_FAILURE(startUI());
 
-    const auto restoreVideoSource = setVideoSourceWithRestore(VideoSettings::videoSourceRTSP);
+    SettingsManager::instance()->videoSettings()->videoSource()->setRawValue(QString::fromLatin1(VideoSettings::videoSourceRTSP));
 
     QVERIFY(clickToolSelectDropdownButton(QStringLiteral("toolbar_viewSettings")));
 
@@ -289,7 +279,7 @@ void TopLevelViewsTest::_testSettingsSectionCollapseToSingle()
 {
     QVERIFY_NO_FAILURE(startUI());
 
-    const auto restoreVideoSource = setVideoSourceWithRestore(VideoSettings::videoSourceRTSP);
+    SettingsManager::instance()->videoSettings()->videoSource()->setRawValue(QString::fromLatin1(VideoSettings::videoSourceRTSP));
 
     QVERIFY(clickToolSelectDropdownButton(QStringLiteral("toolbar_viewSettings")));
 
@@ -348,7 +338,7 @@ void TopLevelViewsTest::_testSettingsSearchExcludesHiddenSections()
 {
     QVERIFY_NO_FAILURE(startUI());
 
-    const auto restoreVideoSource = setVideoSourceWithRestore(VideoSettings::videoSourceRTSP);
+    SettingsManager::instance()->videoSettings()->videoSource()->setRawValue(QString::fromLatin1(VideoSettings::videoSourceRTSP));
 
     QVERIFY(clickToolSelectDropdownButton(QStringLiteral("toolbar_viewSettings")));
 
@@ -432,11 +422,10 @@ void TopLevelViewsTest::_testDiscoveredCameraReceiverSettingsVisible()
     QSKIP("GStreamer receiver settings are unavailable in this build");
 #else
     // The default source: a camera-advertised stream plays without the user picking one, and nothing writes it.
-    const auto restoreVideoSource = setVideoSourceWithRestore(VideoSettings::videoDisabled);
+    SettingsManager::instance()->videoSettings()->videoSource()->setRawValue(QString::fromLatin1(VideoSettings::videoDisabled));
 
     Fact* const lowLatencyMode = SettingsManager::instance()->videoSettings()->lowLatencyMode();
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(lowLatencyMode, false);
+    lowLatencyMode->setRawValue(false);
 
     QVERIFY_NO_FAILURE(startUI());
 
@@ -484,7 +473,7 @@ void TopLevelViewsTest::_testDiscoveredCameraReceiverSettingsVisible()
 void TopLevelViewsTest::_testRecordingEncodingSettingsVisible()
 {
     // A stream source, which shows the recording settings. Without a URL it plays nothing.
-    const auto restoreVideoSource = setVideoSourceWithRestore(VideoSettings::videoSourceRTSP);
+    SettingsManager::instance()->videoSettings()->videoSource()->setRawValue(QString::fromLatin1(VideoSettings::videoSourceRTSP));
     VideoStreamController* const stream = VideoManager::instance()->primaryStream();
     const auto restoreReceiver = qScopeGuard([stream] { stream->setReceiver(nullptr); });
 
@@ -530,13 +519,10 @@ void TopLevelViewsTest::_testRecordingEncodingSettingsVisible()
 void TopLevelViewsTest::_testUsbCameraSettingsShowForTileCamera()
 {
     // A stream source: a USB camera plays beside it in a tile, not as the main picture.
-    const auto restoreVideoSource = setVideoSourceWithRestore(VideoSettings::videoSourceRTSP);
+    SettingsManager::instance()->videoSettings()->videoSource()->setRawValue(QString::fromLatin1(VideoSettings::videoSourceRTSP));
     VideoSettings* const videoSettings = SettingsManager::instance()->videoSettings();
     VideoManager* const videoManager = VideoManager::instance();
-    const auto restoreCamera = qScopeGuard([videoSettings, videoManager, tileCamera = videoSettings->uvcTileCamera()->rawValue()] {
-        videoManager->_cameraAttached = &UVCDevices::deviceExists;
-        videoSettings->uvcTileCamera()->setRawValue(tileCamera);
-    });
+    const auto restoreCamera = qScopeGuard([videoManager] { videoManager->_cameraAttached = &UVCDevices::deviceExists; });
 
     QVERIFY_NO_FAILURE(startUI());
 
@@ -567,7 +553,7 @@ void TopLevelViewsTest::_testUsbCameraSettingsShowForTileCamera()
 void TopLevelViewsTest::_testVideoDisplaySettingsShown()
 {
     // A USB camera, which the display settings apply to as they do to a stream. It isn't attached.
-    const auto restoreVideoSource = setVideoSourceWithRestore("Unplugged USB Camera");
+    SettingsManager::instance()->videoSettings()->videoSource()->setRawValue(QStringLiteral("Unplugged USB Camera"));
 
     QVERIFY_NO_FAILURE(startUI());
 
@@ -593,12 +579,11 @@ void TopLevelViewsTest::_testVideoDisplaySettingsShown()
 
 void TopLevelViewsTest::_testVideoIndicatorShownWithoutStream()
 {
-    const auto restoreVideoSource = setVideoSourceWithRestore(VideoSettings::videoDisabled);
+    SettingsManager::instance()->videoSettings()->videoSource()->setRawValue(QString::fromLatin1(VideoSettings::videoDisabled));
     VideoManager* const videoManager = VideoManager::instance();
     VideoStreamController* const stream = videoManager->primaryStream();
     Fact* const disableWhenDisarmed = SettingsManager::instance()->videoSettings()->disableWhenDisarmed();
-    const auto restoreVideo = qScopeGuard([videoManager, stream, disableWhenDisarmed, disable = disableWhenDisarmed->rawValue()] {
-        disableWhenDisarmed->setRawValue(disable);
+    const auto restoreVideo = qScopeGuard([videoManager, stream] {
         videoManager->startVideo();
         stream->setReceiver(nullptr);
     });
@@ -666,7 +651,7 @@ void TopLevelViewsTest::_testVideoIndicatorShownWithoutStream()
 
 void TopLevelViewsTest::_testVideoDrawerKeepsStreamControlsBesideMainCamera()
 {
-    const auto restoreVideoSource = setVideoSourceWithRestore(VideoSettings::videoSourceUDPH264);
+    SettingsManager::instance()->videoSettings()->videoSource()->setRawValue(QString::fromLatin1(VideoSettings::videoSourceUDPH264));
     VideoSettings* const videoSettings = SettingsManager::instance()->videoSettings();
     VideoManager* const videoManager = VideoManager::instance();
     VideoStreamController* const stream = videoManager->primaryStream();

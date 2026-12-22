@@ -19,7 +19,6 @@ void APMFreshFlashParamsTest::_connectAPMMockLink(const QString& vehicleKey, Moc
     QVERIFY2(!_mockLink, "MockLink already connected");
 
     QSignalSpy spyVehicle(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged);
-    QVERIFY2(spyVehicle.isValid(), "Failed to create spy for activeVehicleChanged");
 
     if (vehicleKey == QLatin1String("Copter")) {
         _mockLink = MockLink::startAPMArduCopterMockLink(options);
@@ -40,7 +39,6 @@ void APMFreshFlashParamsTest::_connectAPMMockLink(const QString& vehicleKey, Moc
     QVERIFY2(_vehicle, "Vehicle should not be null after connection");
 
     QSignalSpy spyConnect(_vehicle, &Vehicle::initialConnectComplete);
-    QVERIFY2(spyConnect.isValid(), "Failed to create spy for initialConnectComplete");
     QVERIFY2(UnitTest::waitForSignal(spyConnect, TestTimeout::longMs(), QStringLiteral("initialConnectComplete")), "Timeout waiting for initial connect");
 
     QVERIFY2(waitForParametersReady(), "Timeout waiting for parameters ready");

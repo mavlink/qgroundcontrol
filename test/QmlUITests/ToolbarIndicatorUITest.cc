@@ -20,7 +20,6 @@
 #include "MockLink.h"
 #include "MultiVehicleManager.h"
 #include "QGCPalette.h"
-#include "RAIIFixtures.h"
 #include "SettingsManager.h"
 #include "Vehicle.h"
 
@@ -311,9 +310,6 @@ void ToolbarIndicatorUITest::_testEmergencyStopReplacesDisarmInFlight()
         },
         [&](QPointer<MockLink> /*mockLink*/, Vehicle* vehicle) {
             if (takeoff) {
-                // The airborne transition creates QGCPressure, which warns on hosts without a pressure backend
-                ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Failed to connect to pressure backend")));
-                ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Error Initializing Pressure Sensor")));
                 // MockLink arms and climbs above home on takeoff
                 vehicle->sendMavCommand(vehicle->defaultComponentId(), MAV_CMD_NAV_TAKEOFF, false /* showError */, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 10.0f /* altitude */);
                 QVERIFY_TRUE_WAIT(vehicle->underway(), TestTimeout::longMs());
@@ -407,9 +403,6 @@ void ToolbarIndicatorUITest::_testTakeoffLandShareSlot()
             QVERIFY(takeoffButton->isEnabled());
             QVERIFY(!findVisibleItem(_rootItem, landName, 0));
 
-            // The airborne transition creates QGCPressure, which warns on hosts without a pressure backend
-            ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Failed to connect to pressure backend")));
-            ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Error Initializing Pressure Sensor")));
             vehicle->sendMavCommand(vehicle->defaultComponentId(), MAV_CMD_NAV_TAKEOFF, false /* showError */, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 10.0f /* altitude */);
             QVERIFY_TRUE_WAIT(vehicle->underway(), TestTimeout::longMs());
 
@@ -425,12 +418,6 @@ void ToolbarIndicatorUITest::_testArmRequiresEnforcedChecklist()
     AppSettings* const appSettings = SettingsManager::instance()->appSettings();
     Fact* const useChecklist = appSettings->useChecklist();
     Fact* const enforceChecklist = appSettings->enforceChecklist();
-    const QVariant savedUseChecklist = useChecklist->rawValue();
-    const QVariant savedEnforceChecklist = enforceChecklist->rawValue();
-    const auto guard = qScopeGuard([=] {
-        useChecklist->setRawValue(savedUseChecklist);
-        enforceChecklist->setRawValue(savedEnforceChecklist);
-    });
     useChecklist->setRawValue(true);
     enforceChecklist->setRawValue(true);
 
@@ -501,13 +488,11 @@ void ToolbarIndicatorUITest::_testDisarmReachableWithoutParameters()
     }
 
     Fact* const noInitialDownload = SettingsManager::instance()->mavlinkSettings()->noInitialDownloadWhenArmed();
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(noInitialDownload, true);
+    noInitialDownload->setRawValue(true);
 
     QVERIFY_NO_FAILURE(startUI());
 
     QSignalSpy spyVehicle(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged);
-    QVERIFY(spyVehicle.isValid());
 
     // Already armed on connect, so the parameter download is skipped and parameters never become ready
     auto* const mockConfig = new MockConfiguration(QStringLiteral("Disarm Without Parameters MockLink"));
@@ -724,8 +709,7 @@ void ToolbarIndicatorUITest::_testMockLinkBootStatusTextShowsNonCriticalIndicato
 void ToolbarIndicatorUITest::_testChecklistBadgeShownBesideOtherProblems()
 {
     Fact* const useChecklist = SettingsManager::instance()->appSettings()->useChecklist();
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(useChecklist, true);
+    useChecklist->setRawValue(true);
 
     runWithMockLink(
         [] { return MockLink::startPX4MockLink(); },
@@ -840,8 +824,7 @@ void ToolbarIndicatorUITest::_testChecklistProgressPersistsAcrossDropdownCloseAn
 {
     AppSettings* const appSettings = SettingsManager::instance()->appSettings();
     Fact* const useChecklist = appSettings->useChecklist();
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(useChecklist, true);
+    useChecklist->setRawValue(true);
 
     QPointer<MockLink> mockLink;
     Vehicle* vehicle = nullptr;
@@ -911,12 +894,6 @@ void ToolbarIndicatorUITest::_testStockChecklistLocksLaterSections()
     AppSettings* const appSettings = SettingsManager::instance()->appSettings();
     Fact* const useChecklist = appSettings->useChecklist();
     Fact* const audioMuted = appSettings->audioMuted();
-    const QVariant savedUseChecklist = useChecklist->rawValue();
-    const QVariant savedAudioMuted = audioMuted->rawValue();
-    const auto restoreSetting = qScopeGuard([=] {
-        useChecklist->setRawValue(savedUseChecklist);
-        audioMuted->setRawValue(savedAudioMuted);
-    });
     useChecklist->setRawValue(true);
     audioMuted->setRawValue(false);
 
@@ -1030,8 +1007,7 @@ void ToolbarIndicatorUITest::_testPreVehicleChecklistSurvivesConnectAndDisconnec
 {
     AppSettings* const appSettings = SettingsManager::instance()->appSettings();
     Fact* const useChecklist = appSettings->useChecklist();
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(useChecklist, true);
+    useChecklist->setRawValue(true);
     QVERIFY(_usePreVehicleChecksFixture());
 
     QVERIFY_NO_FAILURE(startUI());
@@ -1084,8 +1060,7 @@ void ToolbarIndicatorUITest::_testPreVehicleChecklistLocksVehicleChecks()
 {
     AppSettings* const appSettings = SettingsManager::instance()->appSettings();
     Fact* const useChecklist = appSettings->useChecklist();
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(useChecklist, true);
+    useChecklist->setRawValue(true);
     QVERIFY(_usePreVehicleChecksFixture());
 
     QPointer<MockLink> mockLink;
@@ -1110,8 +1085,7 @@ void ToolbarIndicatorUITest::_testPreVehicleChecklistResetsAfterFlight()
 {
     AppSettings* const appSettings = SettingsManager::instance()->appSettings();
     Fact* const useChecklist = appSettings->useChecklist();
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(useChecklist, true);
+    useChecklist->setRawValue(true);
     QVERIFY(_usePreVehicleChecksFixture());
 
     QVERIFY_NO_FAILURE(startUI());
@@ -1149,9 +1123,6 @@ void ToolbarIndicatorUITest::_testPreVehicleChecklistResetsAfterFlight()
     QVERIFY_TRUE_WAIT(!vehicle->armed(), TestTimeout::mediumMs());
     QCOMPARE(firstCheckState(), 1);
 
-    // The airborne transition creates QGCPressure, which warns on hosts without a pressure backend
-    ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Failed to connect to pressure backend")));
-    ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Error Initializing Pressure Sensor")));
     // MockLink arms and climbs above home on takeoff
     vehicle->sendMavCommand(vehicle->defaultComponentId(), MAV_CMD_NAV_TAKEOFF, false /* showError */, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 10.0f /* altitude */);
     QVERIFY_TRUE_WAIT(vehicle->airborne(), TestTimeout::longMs());
@@ -1165,12 +1136,6 @@ void ToolbarIndicatorUITest::_testEnforcedChecklistRequiresPreVehicleChecks()
     AppSettings* const appSettings = SettingsManager::instance()->appSettings();
     Fact* const useChecklist = appSettings->useChecklist();
     Fact* const enforceChecklist = appSettings->enforceChecklist();
-    const QVariant savedUseChecklist = useChecklist->rawValue();
-    const QVariant savedEnforceChecklist = enforceChecklist->rawValue();
-    const auto restoreSettings = qScopeGuard([=] {
-        useChecklist->setRawValue(savedUseChecklist);
-        enforceChecklist->setRawValue(savedEnforceChecklist);
-    });
     useChecklist->setRawValue(true);
     enforceChecklist->setRawValue(true);
     QVERIFY(_usePreVehicleChecksFixture());
@@ -1210,8 +1175,7 @@ void ToolbarIndicatorUITest::_testAutomaticPreVehicleChecksPassOnLoad()
 {
     AppSettings* const appSettings = SettingsManager::instance()->appSettings();
     Fact* const useChecklist = appSettings->useChecklist();
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(useChecklist, true);
+    useChecklist->setRawValue(true);
     QVERIFY(_usePreVehicleChecksFixture(kAutomaticPreVehicleChecksFixture));
 
     QVERIFY_NO_FAILURE(startUI());

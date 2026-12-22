@@ -14,7 +14,6 @@
 
 #include "Fact.h"
 #include "FactGroup.h"
-#include "Fixtures/RAIIFixtures.h"
 #include "GPSCorrectionManager.h"
 #include "GPSCorrectionSettings.h"
 #include "GPSManager.h"
@@ -73,10 +72,9 @@ void GPSManagerTest::_positionManagerLifecycle()
 {
     using Mode = PositionManager::SourceMode;
     using Status = PositionManager::SourceStatus;
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(SettingsManager::instance()->ntripSettings()->ntripServerConnectEnabled(), false);
+    SettingsManager::instance()->ntripSettings()->ntripServerConnectEnabled()->setRawValue(false);
     Fact* const sourceSetting = SettingsManager::instance()->rtkSettings()->gcsPositionSource();
-    saved.setFactValue(sourceSetting, static_cast<int>(Mode::InternalOnly));
+    sourceSetting->setRawValue(static_cast<int>(Mode::InternalOnly));
     // Receiver connection polling runs on this clock, which the test never advances.
     ManualScheduler scheduler;
     GPSManager manager(nullptr, &scheduler);
@@ -128,19 +126,19 @@ struct DualReceivers
     {
         auto* const settings = SettingsManager::instance();
         auto* const rtk = settings->rtkSettings();
-        saved.setFactValue(settings->ntripSettings()->ntripServerConnectEnabled(), false);
-        saved.setFactValue(rtk->receiverRole(), RTKSettings::ConfiguredBase);
-        saved.setFactValue(rtk->baseReceiverManufacturers(), gpsReceiverManufacturerForType(GPSType::ublox));
-        saved.setFactValue(rtk->useFixedBasePosition(), static_cast<int>(BaseModeDefinition::Mode::BaseSurveyIn));
-        saved.setFactValue(rtk->connectionType(), RTKSettings::Tcp);
-        saved.setFactValue(rtk->tcpHost(), QStringLiteral("base.test"));
-        saved.setFactValue(rtk->tcpPort(), 2101);
-        saved.setFactValue(rtk->autoConnect(), true);
-        saved.setFactValue(rtk->gcsPositionSource(), static_cast<int>(mode));
-        saved.setFactValue(position->enabled(), position->enabled()->rawDefaultValue());
-        saved.setFactValue(position->connectionType(), RTKSettings::Tcp);
-        saved.setFactValue(position->tcpHost(), QStringLiteral("position.test"));
-        saved.setFactValue(position->tcpPort(), 2102);
+        settings->ntripSettings()->ntripServerConnectEnabled()->setRawValue(false);
+        rtk->receiverRole()->setRawValue(RTKSettings::ConfiguredBase);
+        rtk->baseReceiverManufacturers()->setRawValue(gpsReceiverManufacturerForType(GPSType::ublox));
+        rtk->useFixedBasePosition()->setRawValue(static_cast<int>(BaseModeDefinition::Mode::BaseSurveyIn));
+        rtk->connectionType()->setRawValue(RTKSettings::Tcp);
+        rtk->tcpHost()->setRawValue(QStringLiteral("base.test"));
+        rtk->tcpPort()->setRawValue(2101);
+        rtk->autoConnect()->setRawValue(true);
+        rtk->gcsPositionSource()->setRawValue(static_cast<int>(mode));
+        position->enabled()->setRawValue(position->enabled()->rawDefaultValue());
+        position->connectionType()->setRawValue(RTKSettings::Tcp);
+        position->tcpHost()->setRawValue(QStringLiteral("position.test"));
+        position->tcpPort()->setRawValue(2102);
 
         positions->setPlatformSourceFactory([this](QObject*) { return &device; });
         manager.receiver()->setWorkerFactory(baseWorkers.workerFactory());
@@ -209,7 +207,6 @@ struct DualReceivers
 
     double latitude() const { return positions->acceptedObservation() ? positions->gcsPosition().latitude() : qQNaN(); }
 
-    TestFixtures::SettingsFixture saved;
     PositionReceiverSettings* const position = SettingsManager::instance()->positionReceiverSettings();
     GPSTest::PositionSource device;
     GPSTest::ScriptedReceiverWorkerFactory baseWorkers;
@@ -520,20 +517,19 @@ void GPSManagerTest::_discoveryLeavesPositionReceiverDevice()
     QSKIP("Receivers are discovered on serial devices");
 #else
     using namespace std::chrono_literals;
-    TestFixtures::SettingsFixture saved;
     SettingsManager* const settings = SettingsManager::instance();
     RTKSettings* const rtk = settings->rtkSettings();
     PositionReceiverSettings* const position = settings->positionReceiverSettings();
-    saved.setFactValue(settings->ntripSettings()->ntripServerConnectEnabled(), false);
+    settings->ntripSettings()->ntripServerConnectEnabled()->setRawValue(false);
     // A configured base without a saved device connects the RTK receiver it finds on USB, and configures it.
-    saved.setFactValue(rtk->receiverRole(), RTKSettings::ConfiguredBase);
-    saved.setFactValue(rtk->baseReceiverManufacturers(), gpsReceiverManufacturerForType(GPSType::ublox));
-    saved.setFactValue(rtk->connectionType(), RTKSettings::Serial);
-    saved.setFactValue(rtk->serialDevice(), QString());
-    saved.setFactValue(rtk->autoConnect(), true);
-    saved.setFactValue(position->connectionType(), RTKSettings::Serial);
-    saved.setFactValue(position->serialDevice(), QStringLiteral("/test/position"));
-    saved.setFactValue(position->enabled(), true);
+    rtk->receiverRole()->setRawValue(RTKSettings::ConfiguredBase);
+    rtk->baseReceiverManufacturers()->setRawValue(gpsReceiverManufacturerForType(GPSType::ublox));
+    rtk->connectionType()->setRawValue(RTKSettings::Serial);
+    rtk->serialDevice()->setRawValue(QString());
+    rtk->autoConnect()->setRawValue(true);
+    position->connectionType()->setRawValue(RTKSettings::Serial);
+    position->serialDevice()->setRawValue(QStringLiteral("/test/position"));
+    position->enabled()->setRawValue(true);
     // Both receivers are RTK receivers on USB. The position receiver's has two serial interfaces and is listed
     // first, so discovery would take it.
     SerialPortManager::Port positionFirst = GPSTest::rtkPort(QStringLiteral("/test/position-first"));

@@ -1,7 +1,10 @@
 #include "QmlUITestBase.h"
 
+#include <functional>
+
 #include <QtCore/QCoreApplication>
 #include <QtCore/QDeadlineTimer>
+#include <QtCore/QDir>
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QEventLoop>
 #include <QtCore/QRegularExpression>
@@ -9,6 +12,7 @@
 #include <QtCore/QSettings>
 #include <QtCore/QVariant>
 #include <QtCore/QtMath>
+#include <QtGui/QImage>
 #include <QtQml/QQmlApplicationEngine>
 #include <QtQml/QQmlIncubationController>
 #include <QtQuick/QQuickItem>
@@ -228,6 +232,11 @@ void QmlUITestBase::_createUIEngine()
 void QmlUITestBase::stopUI()
 {
     if (_window) {
+        if (QTest::currentTestFailed()) {
+            // cleanup() comes too late for these
+            _saveFailureScreenshot();
+            dumpFailureContextIfTestFailed(QStringLiteral("before the window closes"));
+        }
         if (!_window->close()) {
             // MainWindow vetoed the close to prompt about unsaved work; the prompt is irrelevant to teardown
             _window->hide();
@@ -298,6 +307,48 @@ void QmlUITestBase::_destroyUIEngine()
     _qmlUrlInterceptor.reset();
     _engine = nullptr;
     QCoreApplication::processEvents();
+}
+
+void QmlUITestBase::_saveFailureScreenshot()
+{
+    QString name = QStringLiteral("%1_%2").arg(objectName(), QString::fromUtf8(QTest::currentTestFunction()));
+    if (const char* const row = QTest::currentDataTag()) {
+        name += QLatin1Char('_') + QString::fromUtf8(row);
+    }
+    static const QRegularExpression unsafeCharacters(QStringLiteral("[^A-Za-z0-9_.-]+"));
+    name.replace(unsafeCharacters, QStringLiteral("-"));
+
+    const QDir dir(QDir::temp().filePath(QStringLiteral("failure-screenshots")));
+    const QString path = dir.filePath(name + QStringLiteral(".png"));
+    if (dir.mkpath(QStringLiteral(".")) && _window->grabWindow().save(path)) {
+        qCWarning(UnitTestLog).noquote() << "Screenshot of the failed test:" << path;
+    } else {
+        qCWarning(UnitTestLog).noquote() << "Could not save a screenshot of the failed test to" << path;
+    }
+}
+
+QString QmlUITestBase::failureContextSummary() const
+{
+    QStringList lines{UnitTest::failureContextSummary()};
+    if (_window) {
+        const QRectF windowRect(QPointF(), _window->size());
+        QStringList names;
+        const std::function<void(const QQuickItem*)> addVisible = [&](const QQuickItem* item) {
+            if (!item->isVisible()) {
+                return;
+            }
+            if (!item->objectName().isEmpty() && windowRect.intersects(item->mapRectToScene(item->boundingRect()))) {
+                names.append(item->objectName());
+            }
+            const QList<QQuickItem*> children = item->childItems();
+            for (const QQuickItem* const child : children) {
+                addVisible(child);
+            }
+        };
+        addVisible(_window->contentItem());
+        lines.append(QStringLiteral("Items in view: %1").arg(names.join(QStringLiteral(", "))));
+    }
+    return lines.join(QLatin1Char('\n'));
 }
 
 void QmlUITestBase::_verifyFileDialogTestHookConsumed()
@@ -778,12 +829,6 @@ QPointer<MockLink> QmlUITestBase::connectMockLinkAndWaitReady(const std::functio
 {
     vehicleOut = nullptr;
 
-    QSignalSpy spyVehicle(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged);
-    if (!spyVehicle.isValid()) {
-        QTest::qFail("Failed to create spy for activeVehicleChanged", __FILE__, __LINE__);
-        return {};
-    }
-
     QPointer<MockLink> mockLink = factory();
     if (!mockLink) {
         QTest::qFail("Failed to start MockLink", __FILE__, __LINE__);
@@ -798,36 +843,16 @@ QPointer<MockLink> QmlUITestBase::connectMockLinkAndWaitReady(const std::functio
         return {};
     };
 
-    if (!waitForSignal(spyVehicle, 10000, QStringLiteral("activeVehicleChanged"))) {
+    const MultiVehicleManager* const vehicleMgr = MultiVehicleManager::instance();
+    if (!waitForCondition([vehicleMgr] { return vehicleMgr->activeVehicle() != nullptr; }, TestTimeout::longMs(), QStringLiteral("active vehicle"))) {
         return failAndDisconnect("Timeout waiting for vehicle connection");
     }
-
-    Vehicle* vehicle = MultiVehicleManager::instance()->activeVehicle();
-    if (!vehicle) {
-        return failAndDisconnect("No active vehicle after MockLink connection");
+    const QPointer<Vehicle> vehicle = vehicleMgr->activeVehicle();
+    if (!waitForCondition([&vehicle] { return vehicle && vehicle->isInitialConnectComplete(); }, TestTimeout::longMs(), QStringLiteral("initial connect"))) {
+        return failAndDisconnect("Timeout waiting for initial connect");
     }
-
-    QSignalSpy spyConnect(vehicle, &Vehicle::initialConnectComplete);
-    if (!spyConnect.isValid()) {
-        return failAndDisconnect("Failed to create spy for initialConnectComplete");
-    }
-    if (!vehicle->isInitialConnectComplete()) {
-        if (!waitForSignal(spyConnect, 10000, QStringLiteral("initialConnectComplete"))) {
-            return failAndDisconnect("Timeout waiting for initial connect");
-        }
-    }
-
-    QSignalSpy spyParamsReady(MultiVehicleManager::instance(), &MultiVehicleManager::parameterReadyVehicleAvailableChanged);
-    if (!spyParamsReady.isValid()) {
-        return failAndDisconnect("Failed to create spy for parameterReadyVehicleAvailableChanged");
-    }
-    if (!MultiVehicleManager::instance()->parameterReadyVehicleAvailable()) {
-        if (!waitForSignal(spyParamsReady, 15000, QStringLiteral("parameterReadyVehicleAvailableChanged"))) {
-            return failAndDisconnect("Timeout waiting for parameters to be ready");
-        }
-    }
-    if (!MultiVehicleManager::instance()->parameterReadyVehicleAvailable()) {
-        return failAndDisconnect("Parameters should be ready after signal");
+    if (!waitForCondition([vehicleMgr] { return vehicleMgr->parameterReadyVehicleAvailable(); }, TestTimeout::longMs(), QStringLiteral("parameters ready"))) {
+        return failAndDisconnect("Timeout waiting for parameters to be ready");
     }
 
     vehicleOut = vehicle;

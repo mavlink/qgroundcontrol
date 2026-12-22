@@ -31,23 +31,8 @@ void RemoteIDManagerTest::init()
 {
     VehicleTestNoInitialConnect::init();
 
-    RemoteIDSettings* settings = SettingsManager::instance()->remoteIDSettings();
-    QVERIFY(settings);
     QVERIFY(vehicle());
     QVERIFY(vehicle()->remoteIDManager());
-
-    // Region is restored first: its change handler writes sendOperatorID and locationType
-    _savedSettings.emplace();
-    for (Fact* const fact :
-         {settings->region(), settings->operatorIDType(), settings->operatorIDEU(), settings->operatorIDFAA(), settings->sendOperatorID(), settings->locationType()}) {
-        _savedSettings->restoreOnExit(fact);
-    }
-}
-
-void RemoteIDManagerTest::cleanup()
-{
-    _savedSettings.reset();
-    VehicleTestNoInitialConnect::cleanup();
 }
 
 // The basic-ID-missing flag must track the CURRENT arm status error: it is set while the
@@ -265,10 +250,6 @@ void RemoteIDManagerTest::_gpsAltitudePolicy()
     auto* settings = SettingsManager::instance()->remoteIDSettings();
     auto* manager = vehicle()->remoteIDManager();
     auto* positioning = GPSManager::instance()->positionManager();
-    TestFixtures::SettingsFixture saved;
-    saved.restoreOnExit(settings->latitudeFixed());
-    saved.restoreOnExit(settings->longitudeFixed());
-    saved.restoreOnExit(settings->altitudeFixed());
     ManualScheduler scheduler;
     GPSSourceHealth health(nullptr, &scheduler);
     const ScopedPositionSource binding(*positioning, health, 7);

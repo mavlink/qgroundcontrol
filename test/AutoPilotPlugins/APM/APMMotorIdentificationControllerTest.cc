@@ -104,7 +104,6 @@ void APMMotorIdentificationControllerTest::_identify()
     QCOMPARE(controller.motorCount(), 4);
     QCOMPARE(controller.positionAngles().count(), 4);
     QSignalSpy runningSpy(&controller, &APMMotorIdentificationController::runningChanged);
-    QVERIFY(runningSpy.isValid());
 
     controller.start(throttlePercent);
     QVERIFY(controller.running());
@@ -137,7 +136,6 @@ void APMMotorIdentificationControllerTest::_ignoresUnavailablePositions()
     APMMotorIdentificationController controller;
     controller.setPulseIntervalMs(50);
     QSignalSpy selectionsSpy(&controller, &APMMotorIdentificationController::selectedPositionsChanged);
-    QVERIFY(selectionsSpy.isValid());
 
     controller.selectPosition(0);
     QVERIFY(selectionsSpy.isEmpty());

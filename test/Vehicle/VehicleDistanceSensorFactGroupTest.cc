@@ -36,7 +36,6 @@ void VehicleDistanceSensorFactGroupTest::_startVehicle(MockConfiguration::Option
     QVERIFY2(!_mockLink, "MockLink already connected");
 
     QSignalSpy activeVehicleSpy(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged);
-    QVERIFY(activeVehicleSpy.isValid());
 
     _mockLink = MockLink::startPX4MockLink(options);
     QVERIFY(_mockLink);

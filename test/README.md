@@ -17,8 +17,8 @@ ctest --test-dir build --rerun-failed
 
 `just test` uses the `default` test preset, which tests `build/` only; for a preset with its own build directory, run
 `ctest --preset <name>`. CI runs `Unit` and `Integration` as separate CTest runs; Linux CI uses one process per CPU for
-both. Settings and temporary directories are isolated per test and local network fixtures use ephemeral ports; preserve
-this when adding integration tests.
+both. Settings, cache and temporary directories are isolated per test and local network fixtures use ephemeral ports;
+preserve this when adding integration tests.
 
 The binary (`build/Debug/QGroundControl` on Linux) also runs tests directly:
 
@@ -92,9 +92,13 @@ private slots:
 UT_REGISTER_TEST(MyTest, TestLabel::Unit)
 ```
 
-Use `UT_REGISTER_TEST_LIGHTWEIGHT` for suites that need only `QCoreApplication` (no QML, vehicles, application settings
-or tile cache). CTest and `--unittest:<name>` runs then skip GUI, settings and map engine startup, if **every** named
-suite opts in and `--onscreen` isn't given.
+Use `UT_REGISTER_TEST_LIGHTWEIGHT` for suites that need only `QCoreApplication` (no QML, vehicles, `SettingsManager`
+or tile cache; `qgcApp()` is null). CTest and `--unittest:<name>` runs then skip GUI, settings and map engine startup, if
+**every** named suite opts in and `--onscreen` isn't given.
+
+After each test, `UnitTest` gives every app setting its earlier value, so set facts directly and don't restore them. It
+fails a test that leaves a vehicle or link behind. A UI test that fails saves a picture of the window under
+`failure-screenshots/` in its `TMPDIR`, which CI uploads with the test results.
 
 ### Register in CMakeLists.txt
 
@@ -205,7 +209,6 @@ earlier emission.
 ### QML tests
 
 The CTest entry `QmlQuickTests` runs the `tst_*.qml` files in the separate `QGCQmlQuickTests` executable; put real QML tests there.
-`QmlTestFileValidator` only checks test discovery and setup inside the `UnitTest` harness.
 
 ### Portable utility tests
 

@@ -22,7 +22,6 @@ void PX4FailsafesUITest::_navigateToFailsafes()
 void PX4FailsafesUITest::_setFactAndWait(Fact* fact, const QVariant& rawValue)
 {
     QSignalSpy ackSpy(fact, &Fact::vehicleUpdated);
-    QVERIFY(ackSpy.isValid());
     // The page marks the setting itself, so strict log checking fails the test if the reboot notice is shown
     qgcApp()->resetRebootMessageDebounce();
     fact->setRawValue(rawValue);

@@ -283,12 +283,11 @@ void RTCMMAVLinkVehicleTest::_settingSelectsVehicles()
     auto* vehicles = MultiVehicleManager::instance();
     QCOMPARE(vehicles->activeVehicle(), first);
 
-    TestFixtures::SettingsFixture saved;
     auto* settings = SettingsManager::instance()->gpsCorrectionSettings();
-    saved.setFactValue(settings->rtcmUdpInputEnabled(), false);
-    saved.setFactValue(settings->rtcmUdpOutputEnabled(), false);
-    saved.setFactValue(settings->correctionSource(), GPSCorrectionSettings::HighestPriority);
-    saved.setFactValue(settings->correctionVehicles(), GPSCorrectionSettings::AllVehicles);
+    settings->rtcmUdpInputEnabled()->setRawValue(false);
+    settings->rtcmUdpOutputEnabled()->setRawValue(false);
+    settings->correctionSource()->setRawValue(GPSCorrectionSettings::HighestPriority);
+    settings->correctionVehicles()->setRawValue(GPSCorrectionSettings::AllVehicles);
     GPSCorrectionManager corrections;
     GPSSettingsBindings::bindCorrections(settings, &corrections);
     const auto source = corrections.openSource(GPSCorrectionSettings::Ntrip, {});

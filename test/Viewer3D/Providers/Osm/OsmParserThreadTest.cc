@@ -12,7 +12,6 @@ void OsmParserThreadTest::_testParseValidOsmFile()
     QTemporaryDir tempDir;
     OsmParserThread thread;
     QSignalSpy spy(&thread, &OsmParserThread::fileParsed);
-    QVERIFY(spy.isValid());
 
     QTemporaryFile tmpFile;
     tmpFile.setFileTemplate(tempDir.filePath(QStringLiteral("test_XXXXXX.osm")));
@@ -54,7 +53,6 @@ void OsmParserThreadTest::_testParseInvalidFile()
 {
     OsmParserThread thread;
     QSignalSpy spy(&thread, &OsmParserThread::fileParsed);
-    QVERIFY(spy.isValid());
 
     // Non-existent path (strip leading slash since parseOsmFile adds one on unix)
     thread._parseOsmFile("nonexistent_path_12345.osm");
@@ -70,7 +68,6 @@ void OsmParserThreadTest::_testParseEmptyFile()
     QTemporaryDir tempDir;
     OsmParserThread thread;
     QSignalSpy spy(&thread, &OsmParserThread::fileParsed);
-    QVERIFY(spy.isValid());
 
     QTemporaryFile tmpFile;
     tmpFile.setFileTemplate(tempDir.filePath(QStringLiteral("test_empty_XXXXXX.osm")));

@@ -65,7 +65,6 @@ void BetaflightSafetyComponentTest::_summaryFollowsParameters()
     VehicleComponent* const safety = _safetyComponent();
     QVERIFY(safety);
     QSignalSpy changedSpy(safety, &VehicleComponent::summaryItemsChanged);
-    QVERIFY(changedSpy.isValid());
 
     struct Change
     {

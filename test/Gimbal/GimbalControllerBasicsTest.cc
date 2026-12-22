@@ -14,7 +14,6 @@
 #include "MultiSignalSpy.h"
 #include "MultiVehicleManager.h"
 #include "QmlObjectListModel.h"
-#include "RAIIFixtures.h"
 #include "SettingsManager.h"
 #include "UnitTest.h"
 #include "Vehicle.h"
@@ -121,8 +120,7 @@ void GimbalControllerBasicsTest::_testWideGcsSystemIdBlocksControl()
     GimbalController* const controller = gimbalController();
     MockLinkGimbal* const mock = mockGimbal();
     Fact* const gcsSystemId = SettingsManager::instance()->mavlinkSettings()->gcsMavlinkSystemID();
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(gcsSystemId, 0x800001ffU);
+    gcsSystemId->setRawValue(0x800001ffU);
 
     const int configureBefore = _mockLink->receivedMavCommandCount(MAV_CMD_DO_GIMBAL_MANAGER_CONFIGURE);
     const int pitchYawBefore = mock->lastPitchYawCommand().count;
@@ -328,8 +326,7 @@ void GimbalControllerBasicsTest::_testCenterAndTilt90YawLock()
     Gimbal* const gimbal = activeGimbal();
     MockLinkGimbal* const mock = mockGimbal();
     Fact* const preserveFact = SettingsManager::instance()->gimbalControllerSettings()->preserveYawLockOnPositionCommands();
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(preserveFact, preserveYawLock);
+    preserveFact->setRawValue(preserveYawLock);
 
     PUSH_ATTITUDE(kVehicleHeadingDeg, kGimbalBodyYawDeg, MockLinkGimbal::DeltaYawMode::Unknown, 0.0f);
     controller->acquireGimbalControl();

@@ -1,8 +1,5 @@
 #pragma once
 
-#include <memory>
-
-#include "Fixtures/RAIIFixtures.h"
 #include "QmlUITestBase.h"
 
 /// UI tests for the NTRIP sections of the RTK Corrections settings page.
@@ -22,11 +19,8 @@ public:
 
 private slots:
     void init() override;
-    void cleanup() override;
     void _testControlsGated();
 
 private:
     bool _navigateToNtripPage();
-
-    std::unique_ptr<TestFixtures::SettingsFixture> _settings;
 };

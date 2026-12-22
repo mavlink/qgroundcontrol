@@ -30,8 +30,6 @@ void GeoCoordinateTypeTest::_testSetGpsRefEmitsSignal()
 
     QSignalSpy refSpy(&geo, &Viewer3DGeoCoordinateType::gpsRefChanged);
     QSignalSpy localSpy(&geo, &Viewer3DGeoCoordinateType::localCoordinateChanged);
-    QVERIFY(refSpy.isValid());
-    QVERIFY(localSpy.isValid());
 
     // Set a coordinate first so that changing gpsRef triggers localCoordinate update
     geo.setCoordinate(QGeoCoordinate(47.3987, 8.5466, 410));
@@ -53,8 +51,6 @@ void GeoCoordinateTypeTest::_testSetCoordinateEmitsSignal()
 
     QSignalSpy coordSpy(&geo, &Viewer3DGeoCoordinateType::coordinateChanged);
     QSignalSpy localSpy(&geo, &Viewer3DGeoCoordinateType::localCoordinateChanged);
-    QVERIFY(coordSpy.isValid());
-    QVERIFY(localSpy.isValid());
 
     QGeoCoordinate coord(47.3987, 8.5466, 410);
     geo.setCoordinate(coord);
@@ -106,7 +102,6 @@ void GeoCoordinateTypeTest::_testCoordinateBeforeGpsRef()
     Viewer3DGeoCoordinateType geo;
 
     QSignalSpy localSpy(&geo, &Viewer3DGeoCoordinateType::localCoordinateChanged);
-    QVERIFY(localSpy.isValid());
 
     // Set coordinate before gpsRef
     QGeoCoordinate coord(47.3987, 8.5466, 410);

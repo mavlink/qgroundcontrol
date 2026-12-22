@@ -363,9 +363,6 @@ void ParameterEditorControllerTest::_sendDiffUnknownParamStopsAfterWriteFailure(
     QSignalSpy writeFailureSpy(paramMgr, &ParameterManager::_paramSetFailure);
     QSignalSpy readSuccessSpy(paramMgr, &ParameterManager::_paramRequestReadSuccess);
     QSignalSpy readFailureSpy(paramMgr, &ParameterManager::_paramRequestReadFailure);
-    QVERIFY(writeFailureSpy.isValid());
-    QVERIFY(readSuccessSpy.isValid());
-    QVERIFY(readFailureSpy.isValid());
 
     // MockLink rejects the PARAM_SET with PARAM_ERROR DOES_NOT_EXIST: exactly one
     // write-failed notification, and NO follow-up refresh read of the unknown param

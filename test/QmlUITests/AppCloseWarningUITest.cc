@@ -48,6 +48,14 @@ bool AppCloseWarningUITest::_forcePlanViewMissionDirty()
     return true;
 }
 
+void AppCloseWarningUITest::init()
+{
+    QmlUITestBase::init();
+
+    // Incidental one-time startup message when the map cache DB is upgraded.
+    ignoreLogMessage("API.QGCApplication.AppMessage", QtDebugMsg, QRegularExpression(QStringLiteral("Offline Map Cache database has been upgraded")));
+}
+
 void AppCloseWarningUITest::_testCloseWarningMatrix_data()
 {
     // Each row sets up some combination of the three close-warning conditions. The
@@ -85,9 +93,6 @@ void AppCloseWarningUITest::_testCloseWarningMatrix()
     // Pending writes belong to a vehicle, so they can only exist alongside a
     // connection. The data set never produces this combination.
     QVERIFY2(!pendingWrites || connection, "Invalid matrix row: pending writes without a connection");
-
-    // Incidental one-time startup message when the map cache DB is upgraded.
-    ignoreLogMessage("API.QGCApplication.AppMessage", QtDebugMsg, QRegularExpression(QStringLiteral("Offline Map Cache database has been upgraded")));
 
     QVERIFY_NO_FAILURE(startUI());
 
@@ -169,9 +174,6 @@ void AppCloseWarningUITest::_testCloseWarningMatrix()
 
 void AppCloseWarningUITest::_testNoUnsavedMissionWarningForDownloadedMission()
 {
-    // Incidental one-time startup message when the map cache DB is upgraded.
-    ignoreLogMessage("API.QGCApplication.AppMessage", QtDebugMsg, QRegularExpression(QStringLiteral("Offline Map Cache database has been upgraded")));
-
     // connectMockLinkAndWaitReady (used by runWithMockLink) waits for the
     // vehicle's initialConnectComplete signal. The InitialConnectStateMachine
     // requests the mission as one of its states, so by the time the body runs
@@ -203,9 +205,6 @@ void AppCloseWarningUITest::_testNoUnsavedMissionWarningForDownloadedMission()
 
 void AppCloseWarningUITest::_testNoUnsavedMissionWarningAfterSuccessfulUpload()
 {
-    // Incidental one-time startup message when the map cache DB is upgraded.
-    ignoreLogMessage("API.QGCApplication.AppMessage", QtDebugMsg, QRegularExpression(QStringLiteral("Offline Map Cache database has been upgraded")));
-
     runWithMockLink(
         [] { return MockLink::startPX4MockLink(); },
         [this](QPointer<MockLink> mockLink, Vehicle* vehicle) {
@@ -242,9 +241,6 @@ void AppCloseWarningUITest::_testNoUnsavedMissionWarningAfterSuccessfulUpload()
 
 void AppCloseWarningUITest::_testNoUnsavedMissionWarningAfterSaveToFile()
 {
-    // Incidental one-time startup message when the map cache DB is upgraded.
-    ignoreLogMessage("API.QGCApplication.AppMessage", QtDebugMsg, QRegularExpression(QStringLiteral("Offline Map Cache database has been upgraded")));
-
     QTemporaryDir tempDir;
     QVERIFY(tempDir.isValid());
 
@@ -299,9 +295,6 @@ void AppCloseWarningUITest::_testCloseNeedsConfirmation()
     QFETCH(bool, mission);
     QFETCH(bool, connection);
 
-    // Incidental one-time startup message when the map cache DB is upgraded.
-    ignoreLogMessage("API.QGCApplication.AppMessage", QtDebugMsg, QRegularExpression(QStringLiteral("Offline Map Cache database has been upgraded")));
-
     QVERIFY_NO_FAILURE(startUI());
 
     QPointer<MockLink> mockLink;
@@ -330,9 +323,6 @@ void AppCloseWarningUITest::_testCloseNeedsConfirmation()
 
 void AppCloseWarningUITest::_testBackKeyRaisesCloseWarning()
 {
-    // Incidental one-time startup message when the map cache DB is upgraded.
-    ignoreLogMessage("API.QGCApplication.AppMessage", QtDebugMsg, QRegularExpression(QStringLiteral("Offline Map Cache database has been upgraded")));
-
     runWithMockLink([] { return MockLink::startPX4MockLink(); },
                     [this](QPointer<MockLink> mockLink, Vehicle* vehicle) {
                         Q_UNUSED(mockLink);

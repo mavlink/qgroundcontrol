@@ -13,7 +13,6 @@
 #include "MockLink.h"
 #include "QGCCameraManager.h"
 #include "QGCMAVLink.h"
-#include "RAIIFixtures.h"
 #include "SettingsManager.h"
 #include "Vehicle.h"
 #include "VideoSettings.h"
@@ -106,10 +105,9 @@ void FlyViewCameraZoomUITest::_testPinchOnFullSizeVideoStepsZoom()
 {
     // A configured video stream is what makes the Fly View offer the video
     Fact* const videoSource = SettingsManager::instance()->videoSettings()->videoSource();
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(videoSource, QString::fromLatin1(VideoSettings::videoSourceUDPH264));
+    videoSource->setRawValue(QString::fromLatin1(VideoSettings::videoSourceUDPH264));
     Fact* const virtualJoystick = SettingsManager::instance()->appSettings()->virtualJoystick();
-    saved.setFactValue(virtualJoystick, true);
+    virtualJoystick->setRawValue(true);
 
     runWithMockLink([] { return MockLink::startPX4MockLink(MockConfiguration::OptionEnableCamera); },
                     [this](QPointer<MockLink> mockLink, Vehicle* vehicle) {
@@ -226,10 +224,8 @@ void FlyViewCameraZoomUITest::_testVirtualJoystickThrottleFollowsLayout()
 
     AppSettings* const settings = SettingsManager::instance()->appSettings();
     Fact* const leftHanded = settings->virtualJoystickLeftHandedMode();
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(settings->virtualJoystick(), true);
-    saved.restoreOnExit(leftHanded);
-    saved.setFactValue(settings->virtualJoystickAutoCenterThrottle(), setting);
+    settings->virtualJoystick()->setRawValue(true);
+    settings->virtualJoystickAutoCenterThrottle()->setRawValue(setting);
 
     runWithMockLink([] { return MockLink::startPX4MockLink(); },
                     [this, leftHanded, centers](QPointer<MockLink>, Vehicle*) {

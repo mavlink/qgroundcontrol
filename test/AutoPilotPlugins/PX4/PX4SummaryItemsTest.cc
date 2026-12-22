@@ -5,7 +5,6 @@
 #include "AutoPilotPlugin.h"
 #include "Fact.h"
 #include "ParameterManager.h"
-#include "RAIIFixtures.h"
 #include "SettingsManager.h"
 #include "UnitsSettings.h"
 #include "Vehicle.h"
@@ -94,9 +93,8 @@ void PX4SummaryItemsTest::_summaryItems()
     QFETCH(PX4SummaryItemsByComponent, expectedItems);
 
     UnitsSettings* const unitsSettings = SettingsManager::instance()->unitsSettings();
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(unitsSettings->horizontalDistanceUnits(), UnitsSettings::HorizontalDistanceUnitsMeters);
-    saved.setFactValue(unitsSettings->verticalDistanceUnits(), UnitsSettings::VerticalDistanceUnitsMeters);
+    unitsSettings->horizontalDistanceUnits()->setRawValue(UnitsSettings::HorizontalDistanceUnitsMeters);
+    unitsSettings->verticalDistanceUnits()->setRawValue(UnitsSettings::VerticalDistanceUnitsMeters);
 
     ParameterManager* const parameterManager = vehicle()->parameterManager();
     for (auto it = params.cbegin(); it != params.cend(); ++it) {
@@ -133,7 +131,6 @@ void PX4SummaryItemsTest::_summaryItemsChangedWithParameter()
     VehicleComponent* const collision = _component(QStringLiteral("Collision"));
     QVERIFY(collision);
     QSignalSpy changedSpy(collision, &VehicleComponent::summaryItemsChanged);
-    QVERIFY(changedSpy.isValid());
 
     Fact* const distance = vehicle()->parameterManager()->getParameter(ParameterManager::defaultComponentId, QStringLiteral("CP_DIST"));
     QVERIFY_NO_FAILURE(setVehicleParameter(distance, 7));
@@ -147,8 +144,6 @@ void PX4SummaryItemsTest::_summaryItemsChangedWhenBatteryFactAdded()
     QVERIFY(battery);
     QSignalSpy changedSpy(battery, &VehicleComponent::summaryItemsChanged);
     QSignalSpy setupSpy(battery, &VehicleComponent::setupCompleteChanged);
-    QVERIFY(changedSpy.isValid());
-    QVERIFY(setupSpy.isValid());
 
     ParameterManager* const parameterManager = vehicle()->parameterManager();
     Fact* const source = parameterManager->getParameter(ParameterManager::defaultComponentId, QStringLiteral("BAT1_SOURCE"));
@@ -165,7 +160,6 @@ void PX4SummaryItemsTest::_requiresSetupChangedWithParameter()
     QVERIFY(radio);
     QVERIFY(!radio->requiresSetup());
     QSignalSpy changedSpy(radio, &VehicleComponent::requiresSetupChanged);
-    QVERIFY(changedSpy.isValid());
 
     ParameterManager* const parameterManager = vehicle()->parameterManager();
     Fact* const rcInputMode = parameterManager->getParameter(ParameterManager::defaultComponentId, QStringLiteral("COM_RC_IN_MODE"));

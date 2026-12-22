@@ -109,7 +109,6 @@ void QGCVideoStreamInfoTest::_updateNoChange_test()
     QGCVideoStreamInfo streamInfo(info);
 
     QSignalSpy spy(&streamInfo, &QGCVideoStreamInfo::infoChanged);
-    QVERIFY(spy.isValid());
 
     const bool changed = streamInfo.update(_makeVideoStreamStatusFromInfo(info));
     QVERIFY(!changed);
@@ -122,7 +121,6 @@ void QGCVideoStreamInfoTest::_updateChangedFieldsEmitsSignal_test()
     QGCVideoStreamInfo streamInfo(info);
 
     QSignalSpy spy(&streamInfo, &QGCVideoStreamInfo::infoChanged);
-    QVERIFY(spy.isValid());
 
     mavlink_video_stream_status_t updated = _makeVideoStreamStatusFromInfo(info);
     updated.flags = VIDEO_STREAM_STATUS_FLAGS_RUNNING | VIDEO_STREAM_STATUS_FLAGS_THERMAL;

@@ -162,7 +162,6 @@ void FirmwareCatalogTest::_arduPilotFailureEndsDownload()
     FirmwareCatalog catalog;
     catalog._setDownloadingArduPilotManifest(true);
     QSignalSpy downloadingSpy(&catalog, &FirmwareCatalog::downloadingArduPilotManifestChanged);
-    QVERIFY(downloadingSpy.isValid());
 
     expectLogMessage(kCatalogLog, QtWarningMsg, QRegularExpression(warning));
     catalog._arduPilotManifestDownloadComplete(downloaded, QStringLiteral("noSuchFile.json"), QStringLiteral("simulated error"));
@@ -332,7 +331,6 @@ void FirmwareCatalogTest::_arduPilotNotesPerVehicle()
     QTemporaryDir tempDir;
     FirmwareCatalog catalog;
     QSignalSpy notesSpy(&catalog, &FirmwareCatalog::arduPilotNotesChanged);
-    QVERIFY(notesSpy.isValid());
 
     catalog._arduPilotNotesDownloadComplete(QStringLiteral("ArduCopter"), true, writeCatalogFile(tempDir, "Release 4.7.3 14-November-2026\r\nFor copters\r\n"), QString());
 

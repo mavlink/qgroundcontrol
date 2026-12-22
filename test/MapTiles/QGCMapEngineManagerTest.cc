@@ -112,7 +112,6 @@ void QGCMapEngineManagerTest::_importArchiveNoTileDatabase()
     QGCMapEngineManager manager;
 
     QSignalSpy actionSpy(&manager, &QGCMapEngineManager::importActionChanged);
-    QVERIFY(actionSpy.isValid());
 
     QVERIFY(manager.importArchive(QStringLiteral(":/unittest/manifest.json.zip")));
 

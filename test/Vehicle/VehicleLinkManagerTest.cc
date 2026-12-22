@@ -22,8 +22,6 @@ void VehicleLinkManagerTest::_simpleLinkTest()
 
     const QSignalSpy spyConfigDelete(mockConfig.get(), &QObject::destroyed);
     const QSignalSpy spyLinkDelete(mockLink.get(), &QObject::destroyed);
-    QVERIFY(spyConfigDelete.isValid());
-    QVERIFY(spyLinkDelete.isValid());
 
     Vehicle* const vehicle = waitForVehicleConnect(TestTimeout::shortMs());
     QVERIFY(vehicle);
@@ -327,7 +325,6 @@ void VehicleLinkManagerTest::_highLatencyLinkTest()
     //  Change primary link from 1 to 2
     //  Stop high latency transmission on 1
     QSignalSpy spyTransmissionEnabledChanged(pMockLink1, &MockLink::highLatencyTransmissionEnabledChanged);
-    QVERIFY(spyTransmissionEnabledChanged.isValid());
 
     _startMockLink(2, false /*highLatency*/, false /*incrementVehicleId*/, mockConfig2, mockLink2);
     MockLink* pMockLink2 = qobject_cast<MockLink*>(mockLink2.get());

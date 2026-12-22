@@ -385,11 +385,3 @@ int MultiSignalSpy::uniqueSignalsEmitted() const
     }
     return unique;
 }
-
-void MultiSignalSpy::printState() const
-{
-    qCDebug(MultiSignalSpyLog) << "Signal state:";
-    for (int i = 0; i < static_cast<int>(_spies.size()); ++i) {
-        qCDebug(MultiSignalSpyLog) << " " << _signalNames[i] << "count:" << _spies[i]->count();
-    }
-}

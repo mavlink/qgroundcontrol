@@ -27,10 +27,10 @@ private slots:
 
     void _testWaitForSignalCountHelper();
 
-    // SettingsFixture
-    void _testSettingsFixtureRestore();
-    void _testSettingsFixtureFactValue();
-    void _testSettingsFixtureDestroyedFact();
+    // UnitTest isolation
+    void _testSettingsRestored_data();
+    void _testSettingsRestored();
+    void _testLeftoversNameVehiclesAndLinks();
 
     // LoggingCategoryFixture
     void _testLoggingCategoryFixtureRestore();

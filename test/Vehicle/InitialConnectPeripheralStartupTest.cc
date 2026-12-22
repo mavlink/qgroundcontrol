@@ -20,7 +20,6 @@ void InitialConnectPeripheralStartupTest::_noCameraOrGimbalRequestsBeforeInitial
     QVERIFY2(!_mockLink, "MockLink already connected");
 
     QSignalSpy activeVehicleSpy(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged);
-    QVERIFY(activeVehicleSpy.isValid());
 
     _mockLink = MockLink::startPX4MockLink(MockConfiguration::OptionEnableCamera | MockConfiguration::OptionEnableGimbal);
     QVERIFY(_mockLink);

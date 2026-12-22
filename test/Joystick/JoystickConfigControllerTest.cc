@@ -111,7 +111,6 @@ void JoystickConfigControllerTest::_halfRangeStickSuspectedTest()
     QVERIFY(wizard.feedUntilStatus(throttleChannel, 32767, QStringLiteral("all the way down")));
 
     QSignalSpy suspectedSpy(&controller, &RemoteControlCalibrationController::halfRangeStickSuspected);
-    QVERIFY(suspectedSpy.isValid());
 
     // Fast clamped pull-down: the trigger output floor is 0, exactly the joystick-mode center
     // point. No high sample is fed in this step, so detection must rely on the channel maximum
@@ -162,7 +161,6 @@ void JoystickConfigControllerTest::_halfRangeStickSuspectedAtDetectTest()
     controller.nextButtonClicked();
 
     QSignalSpy suspectedSpy(&controller, &RemoteControlCalibrationController::halfRangeStickSuspected);
-    QVERIFY(suspectedSpy.isValid());
 
     // Full upward deflection pins the channel at the trigger ceiling, but the travel from rest
     // (16383) stays below the detection threshold so the step can never advance

@@ -68,7 +68,6 @@ void FirmwareUpgradeControllerTest::_binImageSizeMustBeMultipleOf4()
 
     FirmwareImage image;
     QSignalSpy statusSpy(&image, &FirmwareImage::statusMessage);
-    QVERIFY(statusSpy.isValid());
 
     // The bootloader would reject the final 2-byte chunk after the board was erased
     QVERIFY(!image.load(writeImage(QStringLiteral("unaligned.bin"), 70), 0));
@@ -87,8 +86,6 @@ void FirmwareUpgradeControllerTest::_emptyFirmwareUrlCancelsUpgrade()
     controller._bootloaderFound = true;
     QSignalSpy errorSpy(&controller, &FirmwareUpgradeController::error);
     QSignalSpy messageSpy(&controller, &FirmwareUpgradeController::statusMessage);
-    QVERIFY(errorSpy.isValid());
-    QVERIFY(messageSpy.isValid());
 
     controller.prepareFirmware(QString());
 
@@ -254,7 +251,6 @@ void FirmwareUpgradeControllerTest::_portsReportedWhenChanged()
 {
     FirmwareUpgradeController controller;
     QSignalSpy portsSpy(&controller, &FirmwareUpgradeController::availablePortsChanged);
-    QVERIFY(portsSpy.isValid());
     const QVariantList ports{QVariantMap{{"systemLocation", "/dev/a"}}};
 
     controller._portsAvailable(ports);
@@ -289,8 +285,6 @@ void FirmwareUpgradeControllerTest::_flashStatesFollowWorker()
     connect(&controller, &FirmwareUpgradeController::flashStateChanged, this, [&] { states.append(controller.flashState()); });
     QSignalSpy workerErrorSpy(controller._threadController, &PX4FirmwareUpgradeThreadController::error);
     QSignalSpy errorSpy(&controller, &FirmwareUpgradeController::error);
-    QVERIFY(workerErrorSpy.isValid());
-    QVERIFY(errorSpy.isValid());
 
     controller.flashPort(QStringLiteral("noSuchPort"));
     controller._foundBoardInfo(5, kTestBoardId, 0);
@@ -343,7 +337,6 @@ void FirmwareUpgradeControllerTest::_failedFlashReportsStateAndReason()
     const QString firmwarePath = writeFirmwareFile(tempDir, QStringLiteral("test.px4"), px4FirmwareFile(kTestBoardId, QByteArray(64, 'x'), QString()));
     FirmwareUpgradeController controller;
     QSignalSpy errorSpy(&controller, &FirmwareUpgradeController::error);
-    QVERIFY(errorSpy.isValid());
 
     controller.flashPort(QStringLiteral("noSuchPort"));
     controller._foundBoardInfo(5, kTestBoardId, 0);
@@ -370,7 +363,6 @@ void FirmwareUpgradeControllerTest::_cancelIsNotFailure()
     const QString firmwarePath = writeFirmwareFile(tempDir, QStringLiteral("test.bin"), QByteArray(8, '\xff'));
     FirmwareUpgradeController controller;
     QSignalSpy errorSpy(&controller, &FirmwareUpgradeController::error);
-    QVERIFY(errorSpy.isValid());
 
     controller.flashPort(QStringLiteral("noSuchPort"));
     controller.cancel();
@@ -477,9 +469,6 @@ void FirmwareUpgradeControllerTest::_missingDeviceIsNotErased()
     QSignalSpy errorSpy(&worker, &PX4FirmwareUpgradeThreadWorker::error);
     QSignalSpy eraseSpy(&worker, &PX4FirmwareUpgradeThreadWorker::eraseStarted);
     QSignalSpy completeSpy(&worker, &PX4FirmwareUpgradeThreadWorker::flashComplete);
-    QVERIFY(errorSpy.isValid());
-    QVERIFY(eraseSpy.isValid());
-    QVERIFY(completeSpy.isValid());
 
     worker._flash();
 
@@ -498,7 +487,6 @@ void FirmwareUpgradeControllerTest::_eraseFailureIsNotCompletion()
     PX4FirmwareUpgradeThreadWorker worker(&threadController);
     worker._bootloader = new Bootloader(false /* sikRadio */, &worker);
     QSignalSpy eraseSpy(&worker, &PX4FirmwareUpgradeThreadWorker::eraseComplete);
-    QVERIFY(eraseSpy.isValid());
 
     QVERIFY(!worker._erase());
 

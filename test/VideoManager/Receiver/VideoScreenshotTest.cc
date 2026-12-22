@@ -45,7 +45,6 @@ void VideoScreenshotTest::init()
 {
     UnitTest::init();
     // Qt Multimedia converts on the CPU when the platform (offscreen here) has no RHI, and says so.
-    ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("No RHI backend")));
 }
 
 void VideoScreenshotTest::_testJpegCarriesExif()

@@ -5,7 +5,6 @@
 #include <QtCore/QVariant>
 
 #include "Fact.h"
-#include "Fixtures/RAIIFixtures.h"
 #include "GPSManager.h"
 #include "GPSReceiver.h"
 #include "GPSReceiverFactGroup.h"
@@ -17,37 +16,37 @@
 /// Saved receiver settings and the application's scripted receiver, shared by the GPS panel and indicator suites.
 namespace GPSTest {
 
-/// The application's receiver settings for a manufacturer, restored when the fixture ends.
+/// Sets the application's receiver settings for a manufacturer.
 struct RTKSettingsFixture
 {
-    TestFixtures::SettingsFixture saved;
     RTKSettings* settings = SettingsManager::instance()->rtkSettings();
     Fact* autoConnect = settings->autoConnect();
 
     explicit RTKSettingsFixture(int manufacturer)
     {
         const bool passive = manufacturer == gpsReceiverManufacturerForType(GPSType::passive);
-        saved.setFactValue(autoConnect, false);
-        saved.setFactValue(settings->receiverRole(), passive ? RTKSettings::Passive : RTKSettings::ConfiguredBase);
-        saved.setFactValue(settings->forwardReceiverRtcm(), true);
-        saved.setFactValue(settings->baseReceiverManufacturers(), passive ? settings->baseReceiverManufacturers()->rawValue() : QVariant(manufacturer));
-        saved.setFactValue(settings->udpPort(), settings->udpPort()->rawValue());
-        saved.setFactValue(settings->useFixedBasePosition(), 0);
-        saved.setFactValue(settings->serialDevice(), QStringLiteral("/test/receiver"));
-        saved.setFactValue(settings->serialBaudRate(), 115200);
-        saved.setFactValue(settings->savedBaseSites(), QString());
-        saved.setFactValue(settings->fixedBasePositionLatitude(), 0);
-        saved.setFactValue(settings->fixedBasePositionLongitude(), 0);
-        saved.setFactValue(settings->fixedBasePositionAltitude(), 0);
-        saved.setFactValue(settings->fixedBasePositionFormat(), 0);
-        saved.setFactValue(settings->fixedBaseAntennaHeight(), 0);
-        saved.setFactValue(settings->fixedBasePositionAccuracy(), 0);
-        saved.setFactValue(settings->baseCorrectionConstellations(), GPS_ALL_CORRECTION_CONSTELLATIONS.toInt());
-        saved.setFactValue(settings->compactRtcmCorrections(), false);
-        saved.setFactValue(settings->connectionType(), RTKSettings::Serial);
+        autoConnect->setRawValue(false);
+        settings->receiverRole()->setRawValue(passive ? RTKSettings::Passive : RTKSettings::ConfiguredBase);
+        settings->forwardReceiverRtcm()->setRawValue(true);
+        if (!passive) {
+            settings->baseReceiverManufacturers()->setRawValue(manufacturer);
+        }
+        settings->useFixedBasePosition()->setRawValue(0);
+        settings->serialDevice()->setRawValue(QStringLiteral("/test/receiver"));
+        settings->serialBaudRate()->setRawValue(115200);
+        settings->savedBaseSites()->setRawValue(QString());
+        settings->fixedBasePositionLatitude()->setRawValue(0);
+        settings->fixedBasePositionLongitude()->setRawValue(0);
+        settings->fixedBasePositionAltitude()->setRawValue(0);
+        settings->fixedBasePositionFormat()->setRawValue(0);
+        settings->fixedBaseAntennaHeight()->setRawValue(0);
+        settings->fixedBasePositionAccuracy()->setRawValue(0);
+        settings->baseCorrectionConstellations()->setRawValue(GPS_ALL_CORRECTION_CONSTELLATIONS.toInt());
+        settings->compactRtcmCorrections()->setRawValue(false);
+        settings->connectionType()->setRawValue(RTKSettings::Serial);
         // Builds without serial links connect the saved serial selection over TCP.
-        saved.setFactValue(settings->tcpHost(), QStringLiteral("127.0.0.1"));
-        saved.setFactValue(settings->tcpPort(), 2102);
+        settings->tcpHost()->setRawValue(QStringLiteral("127.0.0.1"));
+        settings->tcpPort()->setRawValue(2102);
     }
 };
 

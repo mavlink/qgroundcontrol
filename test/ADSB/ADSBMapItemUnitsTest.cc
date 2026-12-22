@@ -6,7 +6,6 @@
 #include <QtQml/QQmlComponent>
 #include <QtQml/QQmlEngine>
 
-#include "RAIIFixtures.h"
 #include "SettingsManager.h"
 #include "UnitsSettings.h"
 
@@ -30,8 +29,7 @@ QString labelText(QObject* item)
 void ADSBMapItemUnitsTest::_altitudeLabelFollowsUnitsChange()
 {
     Fact* const verticalUnitsFact = SettingsManager::instance()->unitsSettings()->verticalDistanceUnits();
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(verticalUnitsFact, UnitsSettings::VerticalDistanceUnitsMeters);
+    verticalUnitsFact->setRawValue(UnitsSettings::VerticalDistanceUnitsMeters);
 
     QQmlEngine engine;
     engine.addImportPath(QStringLiteral("qrc:/qml"));

@@ -240,7 +240,6 @@ void PX4AirframeSetupUITest::_testApplyAirframe()
             // is required to observe the command result: polling MockLink would only see
             // the state after the link is already gone.
             QSignalSpy spyCmdResult(vehicle, &Vehicle::mavCommandResult);
-            QVERIFY2(spyCmdResult.isValid(), "Failed to create mavCommandResult spy");
 
             // SYS_AUTOSTART requires a vehicle reboot, so applying the airframe must
             // pop the reboot-required notice

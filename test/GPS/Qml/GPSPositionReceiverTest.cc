@@ -6,7 +6,6 @@
 #include <QtQuick/QQuickItem>
 
 #include "Fact.h"
-#include "Fixtures/RAIIFixtures.h"
 #include "GPSManager.h"
 #include "GPSReceiver.h"
 #include "GPSReceiverFactGroup.h"
@@ -282,9 +281,8 @@ void GPSPositionReceiverTest::_settingsDuringReconnect()
 
 void GPSPositionReceiverTest::_dropDownShowsStatusWhileInUse()
 {
-    TestFixtures::SettingsFixture saved;
     Fact* const enabled = SettingsManager::instance()->positionReceiverSettings()->enabled();
-    saved.setFactValue(enabled, false);
+    enabled->setRawValue(false);
     GPSTest::QmlWindowFixture window;
     GPSTest::QmlEngine engine;
     const std::unique_ptr<QObject> page = engine.create(

@@ -35,7 +35,6 @@ void GimbalControllerDiscoveryTest::_startGimbalMockLink(const std::function<voi
     QVERIFY2(!_mockLink, "MockLink already connected");
 
     QSignalSpy spyVehicle(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged);
-    QVERIFY(spyVehicle.isValid());
 
     MockConfiguration* const config = new MockConfiguration(QStringLiteral("Gimbal discovery MockLink"));
     config->setFirmwareType(MAV_AUTOPILOT_PX4);

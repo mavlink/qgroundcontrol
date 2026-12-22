@@ -133,7 +133,6 @@ void APMFreshFlashUITest::_testFreshFlashSetupState()
             Fact* frameClassFact = mgr->getParameter(ParameterManager::defaultComponentId, QStringLiteral("FRAME_CLASS"));
             Fact* frameTypeFact = mgr->getParameter(ParameterManager::defaultComponentId, QStringLiteral("FRAME_TYPE"));
             QSignalSpy frameClassAckSpy(frameClassFact, &Fact::vehicleUpdated);
-            QVERIFY2(frameClassAckSpy.isValid(), "Failed to create FRAME_CLASS vehicleUpdated spy");
 
             const QPointF boxCenter = quadBox->mapToScene(QPointF(quadBox->width() / 2, quadBox->height() / 2));
             QTest::mouseClick(_window, Qt::LeftButton, Qt::NoModifier, boxCenter.toPoint());

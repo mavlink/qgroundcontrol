@@ -9,7 +9,6 @@
 
 #include "Fact.h"
 #include "FactMetaData.h"
-#include "RAIIFixtures.h"
 #include "SettingsManager.h"
 #include "UnitsSettings.h"
 
@@ -44,8 +43,7 @@ std::unique_ptr<QObject> createControl(QQmlEngine& engine, const QByteArray& qml
 void FactControlsUnitsTest::_factTextFieldFocusOutKeepsRawValue_test()
 {
     Fact* const verticalUnitsFact = SettingsManager::instance()->unitsSettings()->verticalDistanceUnits();
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(verticalUnitsFact, UnitsSettings::VerticalDistanceUnitsMeters);
+    verticalUnitsFact->setRawValue(UnitsSettings::VerticalDistanceUnitsMeters);
 
     Fact fact(0, QStringLiteral("Altitude"), FactMetaData::valueTypeDouble);
     fact.metaData()->setRawUnits(QStringLiteral("vertical m"));
@@ -69,8 +67,7 @@ void FactControlsUnitsTest::_factTextFieldFocusOutKeepsRawValue_test()
 void FactControlsUnitsTest::_factSliderTracksUnitsChangeAfterDrag_test()
 {
     Fact* const horizontalUnitsFact = SettingsManager::instance()->unitsSettings()->horizontalDistanceUnits();
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(horizontalUnitsFact, UnitsSettings::HorizontalDistanceUnitsMeters);
+    horizontalUnitsFact->setRawValue(UnitsSettings::HorizontalDistanceUnitsMeters);
 
     Fact fact(0, QStringLiteral("Distance"), FactMetaData::valueTypeDouble);
     fact.metaData()->setRawUnits(QStringLiteral("m"));
@@ -103,8 +100,7 @@ void FactControlsUnitsTest::_factSliderTracksUnitsChangeAfterDrag_test()
 void FactControlsUnitsTest::_factSliderRepositionsOnUnitsChange_test()
 {
     Fact* const horizontalUnitsFact = SettingsManager::instance()->unitsSettings()->horizontalDistanceUnits();
-    TestFixtures::SettingsFixture saved;
-    saved.setFactValue(horizontalUnitsFact, UnitsSettings::HorizontalDistanceUnitsMeters);
+    horizontalUnitsFact->setRawValue(UnitsSettings::HorizontalDistanceUnitsMeters);
 
     Fact fact(0, QStringLiteral("Distance"), FactMetaData::valueTypeDouble);
     fact.metaData()->setRawUnits(QStringLiteral("m"));

@@ -78,8 +78,6 @@ void MissionControllerHomeTest::_testHomePositionFromUnderwayVehicleIsNotMovable
     QVERIFY(takeoffItem);
     QVERIFY(takeoffItem->launchTakeoffAtSameLocation());
 
-    ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Failed to connect to pressure backend")));
-    ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Error Initializing Pressure Sensor")));
     vehicle->_setUnderway(true);
 
     QVERIFY(_missionController->property("homePositionFromVehicle").toBool());
@@ -177,8 +175,6 @@ void MissionControllerHomeTest::_testPlanLoadKeepsUnderwayVehicleHome()
         vehicleHome.setAltitude(488.0);
     }
     vehicle->_setHomePosition(vehicleHome);
-    ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Failed to connect to pressure backend")));
-    ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Error Initializing Pressure Sensor")));
     vehicle->_setUnderway(true);
 
     _masterController->loadFromFile(planFile);
@@ -225,8 +221,6 @@ void MissionControllerHomeTest::_testVehicleMissionDownloadKeepsUnderwayVehicleH
     QCOMPARE(_missionManager->missionItems().count(), 2);
 
     Vehicle* const vehicle = _masterController->managerVehicle();
-    ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Failed to connect to pressure backend")));
-    ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Error Initializing Pressure Sensor")));
     vehicle->sendMavCommand(vehicle->defaultComponentId(), MAV_CMD_NAV_TAKEOFF, false, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 10.0f);
     QTRY_VERIFY_WITH_TIMEOUT(vehicle->underway() && vehicle->homePosition().isValid(), TestTimeout::longMs());
     const QGeoCoordinate vehicleHome = vehicle->homePosition();

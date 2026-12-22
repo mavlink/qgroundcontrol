@@ -31,8 +31,6 @@ void ComponentInformationManagerTest::_requestAllComponentInformationCompletes()
 
     QSignalSpy finishedSpy(manager, &QStateMachine::finished);
     QSignalSpy progressSpy(manager, &ComponentInformationManager::progressUpdate);
-    QVERIFY(finishedSpy.isValid());
-    QVERIFY(progressSpy.isValid());
 
     bool callbackCalled = false;
     manager->requestAllComponentInformation(_requestCompleteCallback, &callbackCalled);

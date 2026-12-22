@@ -10,7 +10,6 @@
 #include "AppSettings.h"
 #include "FirmwarePlugin.h"
 #include "FirmwarePluginManager.h"
-#include "Fixtures/RAIIFixtures.h"
 #include "PlanMasterController.h"
 #include "QGCCorePlugin.h"
 #include "SettingsManager.h"
@@ -36,10 +35,9 @@ void MissionCommandTreeEditorTest::_testEditors()
     QFETCH(QGCMAVLinkTypes::FirmwareClass_t, firmwareClass);
     QFETCH(QGCMAVLinkTypes::VehicleClass_t, vehicleClass);
 
-    TestFixtures::SettingsFixture saved;
     AppSettings* const appSettings = SettingsManager::instance()->appSettings();
-    saved.setFactValue(appSettings->offlineEditingFirmwareClass(), firmwareClass);
-    saved.setFactValue(appSettings->offlineEditingVehicleClass(), vehicleClass);
+    appSettings->offlineEditingFirmwareClass()->setRawValue(firmwareClass);
+    appSettings->offlineEditingVehicleClass()->setRawValue(vehicleClass);
 
     PlanMasterController masterController;
     FirmwarePluginManager* const pluginManager = FirmwarePluginManager::instance();
