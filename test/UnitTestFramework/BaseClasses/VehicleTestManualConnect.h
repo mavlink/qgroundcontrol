@@ -41,11 +41,4 @@ protected slots:
         UnitTest::init();
         MultiVehicleManager::instance()->init();
     }
-
-    void cleanup() override
-    {
-        dumpFailureContextIfTestFailed(QStringLiteral("before VehicleTestManualConnect teardown"));
-        _disconnectMockLink();
-        UnitTest::cleanup();
-    }
 };

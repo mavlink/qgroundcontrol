@@ -212,6 +212,8 @@ void TestFixturesTest::_testLeftoversNameVehiclesAndLinks()
     });
     QTRY_VERIFY_WITH_TIMEOUT(leftovers().contains(QStringLiteral("vehicle")), TestTimeout::longMs());
     QVERIFY(leftovers().contains(QStringLiteral("link")));
+    // A link which a fixture keeps is not a leftover, and neither is its vehicle
+    QCOMPARE(leftovers(mockLink), QString());
 }
 
 // ============================================================================

@@ -12,7 +12,9 @@ class PX4RepositionTest : public VehicleTest
 public:
     explicit PX4RepositionTest(QObject* parent = nullptr)
         : VehicleTest(parent)
-    {}
+    {
+        setShareVehicle();
+    }
 
 private slots:
     void _noChangeLatLonSentAsInt32Max();

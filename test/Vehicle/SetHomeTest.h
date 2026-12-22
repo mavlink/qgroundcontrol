@@ -12,7 +12,9 @@ class SetHomeTest : public VehicleTestManualConnect
 public:
     explicit SetHomeTest(QObject* parent = nullptr)
         : VehicleTestManualConnect(parent)
-    {}
+    {
+        setShareVehicle();
+    }
 
 private slots:
     void _setHomeHereSendsCommandInt();

@@ -205,8 +205,11 @@ protected:
     void stopLogCapture() override;
     QList<TestLogMessage> capturedLogMessages() const override;
 
-    /// Describes the vehicles and links that still exist; empty when there are none
-    static QString leftovers();
+    /// Describes the vehicles and links that still exist, but for @a kept and its vehicle; empty when there are none
+    static QString leftovers(const MockLink* kept = nullptr);
+
+    /// The link a fixture keeps connected from one test function to the next
+    virtual const MockLink* keptMockLink() const { return nullptr; }
 
 private:
     void _resetTestState();
