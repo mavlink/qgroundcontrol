@@ -661,7 +661,9 @@ void GstHwBuffersGlReadbackTest::_testGlMemoryMapLeavesFrameSyncMeta()
 
     // The sync meta a producer attaches for the consumers of its buffer, which glupload does for the buffers it
     // uploads into. The buffer is shared with them, so the meta's fence is theirs to wait on.
-    GstBuffer* const buffer = gst_sample_get_buffer(sample.get());
+    // The test changes the meta in a copy, sharing the frame's memory: the pipeline may still hold the buffer itself.
+    GstBuffer* const buffer = gst_buffer_copy(gst_sample_get_buffer(sample.get()));
+    const auto unrefBuffer = qScopeGuard([buffer] { gst_buffer_unref(buffer); });
     GstGLSyncMeta* frameSync = gst_buffer_get_gl_sync_meta(buffer);
     if (!frameSync) {
         frameSync = gst_buffer_add_gl_sync_meta(GST_GL_BASE_MEMORY_CAST(gst_buffer_peek_memory(buffer, 0))->context, buffer);
