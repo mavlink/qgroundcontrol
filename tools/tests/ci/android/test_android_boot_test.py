@@ -143,6 +143,7 @@ def test_defaults_are_the_emulator_actions_settings(monkeypatch: pytest.MonkeyPa
     assert script.startswith(
         'python3 tools/ci/android/android_boot_test.py --apk "$APK_PATH" --package "$APP_PACKAGE"; status=$?;'
     )
+    assert script.index("android_collect_diagnostics.py --adb") < script.index("pkill")
     # The action runs each line in a shell of its own.
     assert "\n" not in script
     assert script.endswith("; exit $status")

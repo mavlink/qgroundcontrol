@@ -130,17 +130,37 @@ class TestCollectAdbDiagnostics:
 
 
 class TestMain:
+    def test_adb_mode_collects_only_from_the_emulator(self, tmp_path):
+        def fake_run(cmd, _timeout):
+            stdout = {"devices": "emulator-5554\tdevice\n", "-e": "E gstreamer failed\n"}
+            return subprocess.CompletedProcess(cmd, 0, stdout=stdout.get(cmd[1], ""), stderr="")
+
+        with (
+            patch(
+                "ci.android.android_collect_diagnostics.shutil.which", return_value="/usr/bin/adb"
+            ),
+            patch("ci.android.android_collect_diagnostics._run", side_effect=fake_run),
+        ):
+            assert main(["--adb", "--out-dir", str(tmp_path)]) == 0
+        assert {path.name for path in tmp_path.iterdir()} == {
+            "adb-devices.txt",
+            "adb-logcat-full.txt",
+            "dumpsys-activity.txt",
+            "getprop.txt",
+            "gstreamer-logcat.txt",
+            "gstreamer-load-errors.txt",
+        }
+
     def test_main_succeeds_with_missing_build_artifacts(self, tmp_path):
-        with patch("ci.android.android_collect_diagnostics.shutil.which", return_value=None):
-            rc = main(
-                [
-                    "--out-dir",
-                    str(tmp_path / "out"),
-                    "--build-dir",
-                    str(tmp_path / "build"),
-                    "--avd-home",
-                    str(tmp_path / "avd"),
-                ]
-            )
+        rc = main(
+            [
+                "--out-dir",
+                str(tmp_path / "out"),
+                "--build-dir",
+                str(tmp_path / "build"),
+                "--avd-home",
+                str(tmp_path / "avd"),
+            ]
+        )
         assert rc == 0
-        assert (tmp_path / "out").is_dir()
+        assert list((tmp_path / "out").iterdir()) == []

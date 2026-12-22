@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Collect Android emulator failure diagnostics for upload as a CI artifact.
 
-Copies build logs, runs adb dumps if an emulator is online, greps the logcat
-for GStreamer-related errors, and includes AVD log/ini files.
+Copies build logs and AVD log/ini files. With ``--adb`` it instead runs adb dumps
+and greps the logcat for GStreamer-related errors, which needs a running emulator.
 
 Every step is best-effort — missing files or offline emulators must not abort
 the collection, since the parent step already failed and this is salvage.
@@ -153,11 +153,14 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         required=True,
         help="Directory to write diagnostics into (created if missing)",
     )
-    parser.add_argument(
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument(
+        "--adb", action="store_true", help="Collect only adb dumps from the running emulator"
+    )
+    source.add_argument(
         "--build-dir",
         type=Path,
-        required=True,
-        help="CMake build directory to pull qgc-build*.log and deployment-settings.json from",
+        help="CMake build directory to pull qgc-build.log and deployment-settings.json from",
     )
     parser.add_argument(
         "--boot-log",
@@ -177,9 +180,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     args.out_dir.mkdir(parents=True, exist_ok=True)
-    collect_build_artifacts(args.out_dir, args.build_dir, args.boot_log)
-    collect_adb_diagnostics(args.out_dir)
-    collect_avd_files(args.out_dir, args.avd_home)
+    if args.adb:
+        collect_adb_diagnostics(args.out_dir)
+    else:
+        collect_build_artifacts(args.out_dir, args.build_dir, args.boot_log)
+        collect_avd_files(args.out_dir, args.avd_home)
     print(f"Diagnostics written to {args.out_dir}")
     return 0
 
