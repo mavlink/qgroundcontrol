@@ -232,6 +232,7 @@ GPSReceiveUpdates Protocol::_decode(uint16_t message, std::span<const uint8_t> p
         const bool validFix = pvt.fixType == PVT_FIX_3D && (pvt.flags & FIX_OK) && !(pvt.flags3 & PVT_INVALID_LLH);
         if (!_measuredPosition && validFix && pvt.hAcc <= MAX_ACCURACY_MM && pvt.vAcc <= MAX_ACCURACY_MM && std::isfinite(latitude) && std::isfinite(longitude)) {
             _measuredPosition = GPSEllipsoidPosition{latitude, longitude, pvt.height * 1e-3};
+            _measuredAccuracyMeters = std::hypot(pvt.hAcc * 1e-3, pvt.vAcc * 1e-3);
         }
         return GPSReceiveUpdate::Activity;
     }

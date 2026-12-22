@@ -2185,12 +2185,15 @@ void UBXProtocolTest::_fixedBaseCheck()
     QVERIFY(wait != f.evidence().end() && !wait->required);
     const auto elapsed = std::chrono::microseconds(clock.nowUs() - started);
     const double apart = statuses[1].fixedCheck->distanceMeters;
+    const double accuracy = statuses[1].fixedCheck->measuredAccuracyMeters;
     if (result == Result::Unchecked) {
         QCOMPARE(wait->outcome, GPSCommandOutcome::TimedOut);
         QVERIFY(elapsed >= GPSFixedBaseCheck::WAIT && elapsed < GPSFixedBaseCheck::WAIT + 2s);
         QVERIFY(std::isnan(apart));
+        QVERIFY(std::isnan(accuracy));
     } else {
         QCOMPARE(wait->outcome, GPSCommandOutcome::ReadbackVerified);
+        QCOMPARE(accuracy, std::hypot(positions.last().horizontalAccuracyMm / 1000., positions.last().verticalAccuracyMm / 1000.));
         QVERIFY(elapsed < GPSFixedBaseCheck::WAIT);
         QVERIFY(result == Result::Plausible ? std::abs(apart - 20) < 0.001 : apart > 1000000);
     }

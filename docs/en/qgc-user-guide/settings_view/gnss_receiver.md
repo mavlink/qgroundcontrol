@@ -266,6 +266,7 @@ When you connect in **Fixed position** mode, QGroundControl compares the coordin
 - Other receiver families skip this comparison.
 
 The GNSS receiver status shows the distance between the two positions in your preferred distance units.
+For u-blox, it also shows the estimated accuracy of the measured position, since the first fix after the restart can be tens of meters off.
 If it exceeds 50 m (about 164 ft), the toolbar shows **RTK!**.
 Corrections still use the configured position.
 Verify the selected site, coordinate signs, and WGS84 ellipsoid height before relying on the corrections.

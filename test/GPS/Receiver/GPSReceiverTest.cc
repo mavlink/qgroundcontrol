@@ -620,6 +620,9 @@ void GPSReceiverTest::_fixedBaseCheck()
     QVERIFY(receiver.statusText().contains(QStringLiteral("%L1 ft").arg(39.4, 0, 'f', 1)));
     units->setRawValue(UnitsSettings::HorizontalDistanceUnitsMeters);
     QVERIFY(receiver.statusText().contains(QStringLiteral("%L1 m").arg(12., 0, 'f', 1)));
+    QVERIFY(!receiver.statusText().contains(QStringLiteral("estimated accuracy")));
+    worker->survey({.valid = true, .fixedCheck = GPSFixedBaseCheck{Result::Plausible, 12., 48.}});
+    QVERIFY(receiver.statusText().contains(QStringLiteral("estimated accuracy of the measured position is %L1 m").arg(48., 0, 'f', 1)));
     QVERIFY(!receiver.fixedBaseMismatch());
     QCOMPARE(receiver.summaryLabel(), QStringLiteral("Base"));
 }

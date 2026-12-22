@@ -11,17 +11,19 @@
 
 namespace {
 
+QString distanceText(double meters, int decimals)
+{
+    return QStringLiteral("%L1 %2")
+        .arg(FactMetaData::metersToAppSettingsHorizontalDistanceUnits(meters).toDouble(), 0, 'f', decimals)
+        .arg(FactMetaData::appSettingsHorizontalDistanceUnitsString());
+}
+
 QString fixedBaseDistance(double distanceMeters, double limit)
 {
     const int decimals = std::abs(distanceMeters - limit) <= 0.05 ? 2 : 1;
-    const auto format = [decimals](double meters) {
-        return QStringLiteral("%L1 %2")
-            .arg(FactMetaData::metersToAppSettingsHorizontalDistanceUnits(meters).toDouble(), 0, 'f', decimals)
-            .arg(FactMetaData::appSettingsHorizontalDistanceUnitsString());
-    };
-    const QString distance = format(distanceMeters);
+    const QString distance = distanceText(distanceMeters, decimals);
     // Even two decimal places can round a mismatch back to the displayed limit.
-    if (GPSProtocolMath::exceedsDistanceLimit(distanceMeters, limit) && distance == format(limit)) {
+    if (GPSProtocolMath::exceedsDistanceLimit(distanceMeters, limit) && distance == distanceText(limit, decimals)) {
         return GPSReceiver::tr("over %1", "Distance just above the fixed base warning threshold").arg(distance);
     }
     return distance;
@@ -251,6 +253,10 @@ QString receiverStatus(const ReceiverStatus& status)
                 break;
             case GPSFixedBaseCheck::Result::Waiting:
                 break;
+            }
+            // The receiver's first fix after a restart can be tens of meters off, which would look like a wrong site.
+            if (std::isfinite(check.distanceMeters) && std::isfinite(check.measuredAccuracyMeters)) {
+                messages << GPSReceiver::tr("The estimated accuracy of the measured position is %1.").arg(distanceText(check.measuredAccuracyMeters, 1));
             }
         }
         if (const auto rtcm = status.rtcmOffset) {

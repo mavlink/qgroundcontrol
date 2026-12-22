@@ -437,7 +437,12 @@ GPSFixedBaseCheck Protocol::_checkFixedBase(GPSCommandChannel& channel, const GP
     }
     const auto measured = _measuredPosition;
     channel.finishCommand(measured ? GPSCommandOutcome::ReadbackVerified : GPSCommandOutcome::TimedOut);
-    return measured ? GPSProtocolMath::checkFixedBase(position, *measured) : unchecked;
+    if (!measured) {
+        return unchecked;
+    }
+    GPSFixedBaseCheck check = GPSProtocolMath::checkFixedBase(position, *measured);
+    check.measuredAccuracyMeters = _measuredAccuracyMeters;
+    return check;
 }
 
 bool Protocol::_disableTimeMode(GPSCommandChannel& channel, NakPolicy policy)

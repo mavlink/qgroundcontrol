@@ -315,6 +315,8 @@ struct GPSFixedBaseCheck
 
     Result result = Result::Waiting;
     double distanceMeters = std::numeric_limits<double>::quiet_NaN();
+    /// Estimated accuracy of the measured position in three dimensions, like the distance; NaN when not reported.
+    double measuredAccuracyMeters = std::numeric_limits<double>::quiet_NaN();
 };
 
 struct GPSSurveyReport

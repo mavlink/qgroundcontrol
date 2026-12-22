@@ -4,6 +4,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <span>
 #include <vector>
@@ -201,6 +202,7 @@ private:
     std::optional<NavSvin> _surveyStatus;
     bool _checkingFixedBase = false;
     std::optional<GPSEllipsoidPosition> _measuredPosition;
+    double _measuredAccuracyMeters = std::numeric_limits<double>::quiet_NaN();
     bool _ready = false;
     bool _monitorSurvey = false;
     /// SEC-SIG jammingState supersedes the deprecated MON-RF flags.
