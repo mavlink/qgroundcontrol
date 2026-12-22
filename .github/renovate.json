@@ -79,7 +79,7 @@
       "extractVersionTemplate": "^v(?<version>\\d+\\.\\d+\\.\\d+)$"
     },
     {
-      "description": "Prebuilt CI tools in build-config.json's tools section (ccache, mold, sccache, Grype, Packer, RunsOn CLI, ClangBuildAnalyzer), tracked by their GitHub releases",
+      "description": "Prebuilt CI tools in build-config.json's tools section (ccache, mold, sccache, Grype, Syft, Packer, RunsOn CLI, ClangBuildAnalyzer), tracked by their GitHub releases",
       "customType": "regex",
       "managerFilePatterns": [
         "/^\\.github/build-config\\.json$/"
@@ -229,6 +229,7 @@
         "rui314/mold",
         "mozilla/sccache",
         "anchore/grype",
+        "anchore/syft",
         "hashicorp/packer",
         "runs-on/cli",
         "aras-p/ClangBuildAnalyzer"

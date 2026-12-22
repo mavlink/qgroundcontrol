@@ -221,10 +221,15 @@ def download_file(
 def fetch_release_member(url: str, sha256: str, member: str, staging: Path) -> Path:
     """Download a SHA-256-pinned release archive into *staging*, extract it, and return *member*.
 
+    A corrupted download is fetched once more: these archives are small, and CI has received one.
     The member must be a regular file; a symlink could point the install outside the archive.
     """
     archive = staging / url.rsplit("/", 1)[-1]
-    download_file(url, archive, expected_sha256=sha256)
+    try:
+        download_file(url, archive, expected_sha256=sha256)
+    except ChecksumMismatchError as error:
+        print(f"{error}; downloading it again", file=sys.stderr)
+        download_file(url, archive, expected_sha256=sha256)
     if archive.name.endswith(".zip"):
         extract_zip_safe(archive, staging)
     else:

@@ -47,6 +47,12 @@ inputs:
 runs:
   using: composite
   steps:
+    - name: Install Syft
+      if: github.event_name != 'pull_request'
+      id: install-syft
+      shell: bash
+      run: python3 "${GITHUB_WORKSPACE}/tools/ci/security/install_anchore_tool.py" syft
+
     - name: Prepare artifact checksum, dependency SBOM and build identity
       id: prepare
       shell: bash
@@ -72,11 +78,8 @@ runs:
     - name: Generate SBOM
       if: github.event_name != 'pull_request'
       uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
-      env:
-        # A 64 MiB gen0 budget (hex) avoids a PowerShell jump-list heap corruption that intermittently
-        # crashes the pwsh extracting syft on windows-11-arm (dotnet/runtime#131636).
-        DOTNET_GCgen0size: '4000000'
       with:
+        syft-version: v${{ steps.install-syft.outputs.version }}
         path: ${{ runner.temp }}/build
         format: spdx-json
         output-file: ${{ steps.prepare.outputs.sbom-path }}

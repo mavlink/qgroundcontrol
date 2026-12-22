@@ -587,6 +587,7 @@
         "mold",
         "sccache",
         "grype",
+        "syft",
         "packer",
         "roc",
         "clang_build_analyzer",
@@ -713,7 +714,7 @@
         },
         "grype": {
           "type": "object",
-          "description": "Grype release that install_grype.py installs for the Docker SBOM scans",
+          "description": "Grype release that install_anchore_tool.py installs for the Docker SBOM scans",
           "required": [
             "repository",
             "version",
@@ -731,15 +732,66 @@
               "type": "object",
               "description": "SHA-256 of each platform's release archive; update together with version",
               "required": [
-                "x86_64",
-                "aarch64"
+                "linux-x86_64",
+                "linux-aarch64"
               ],
               "additionalProperties": false,
               "properties": {
-                "x86_64": {
+                "linux-x86_64": {
                   "$ref": "#/definitions/sha256"
                 },
-                "aarch64": {
+                "linux-aarch64": {
+                  "$ref": "#/definitions/sha256"
+                }
+              }
+            }
+          }
+        },
+        "syft": {
+          "type": "object",
+          "description": "Syft release that install_anchore_tool.py installs for sbom-action",
+          "required": [
+            "repository",
+            "version",
+            "sha256"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "repository": {
+              "$ref": "#/definitions/github_repository"
+            },
+            "version": {
+              "$ref": "#/definitions/release_version"
+            },
+            "sha256": {
+              "type": "object",
+              "description": "SHA-256 of each platform's release archive; update together with version",
+              "required": [
+                "linux-x86_64",
+                "linux-aarch64",
+                "darwin-x86_64",
+                "darwin-aarch64",
+                "windows-x86_64",
+                "windows-aarch64"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "linux-x86_64": {
+                  "$ref": "#/definitions/sha256"
+                },
+                "linux-aarch64": {
+                  "$ref": "#/definitions/sha256"
+                },
+                "darwin-x86_64": {
+                  "$ref": "#/definitions/sha256"
+                },
+                "darwin-aarch64": {
+                  "$ref": "#/definitions/sha256"
+                },
+                "windows-x86_64": {
+                  "$ref": "#/definitions/sha256"
+                },
+                "windows-aarch64": {
                   "$ref": "#/definitions/sha256"
                 }
               }
