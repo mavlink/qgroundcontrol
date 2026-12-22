@@ -11,7 +11,10 @@ from analyzers.dependencies import DependencyScanError, scan_dependencies
 
 
 def test_header_scan_tracks_transitive_macro_includes_and_updates(tmp_path, monkeypatch):
-    scanner = shutil.which("clang-scan-deps-18") or shutil.which("clang-scan-deps")
+    # CI's runner images install only version-suffixed names.
+    names = ["clang-scan-deps-18", "clang-scan-deps"]
+    names += [f"clang-scan-deps-{version}" for version in range(22, 18, -1)]
+    scanner = next(filter(None, map(shutil.which, names)), None)
     if not scanner:
         pytest.skip("Clang dependency scanner unavailable")
     tool_dir = Path(scanner).resolve().parent

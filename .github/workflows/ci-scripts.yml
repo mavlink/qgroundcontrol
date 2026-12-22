@@ -124,6 +124,12 @@ jobs:
         with:
           groups: test,terrain,simulation,release
 
+      # test_coverage_cache.py skips without ccache, which the runner image does not have.
+      - name: Install ccache
+        run: |
+          python3 tools/setup/install_ccache.py --prefix "${RUNNER_TEMP}/ccache"
+          echo "${RUNNER_TEMP}/ccache/bin" >> "${GITHUB_PATH}"
+
       # -rs prints why each skipped test was skipped, such as a tool the runner lacks.
       - name: Run CI script tests
         run: pytest -q -rs -n auto tools/tests
