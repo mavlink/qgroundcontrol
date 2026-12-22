@@ -9,6 +9,7 @@
 #include <QtCore/QSemaphore>
 #include <QtCore/QThread>
 #include <QtCore/QTimer>
+#include <QtNetwork/QNetworkProxy>
 #include <QtNetwork/QTcpServer>
 #include <QtNetwork/QTcpSocket>
 
@@ -64,6 +65,21 @@ void TCPGPSTransportTest::_fixedRateAndPeerClose()
     QCOMPARE(QByteArray(reinterpret_cast<char*>(buffer), finalRead.bytesRead), payload);
     QCOMPARE(transport.read(buffer, 0ms).status, GPSReadStatus::Closed);
     QVERIFY(transport.write(payload, QDeadlineTimer(TestTimeout::shortMs())).status != GPSWriteStatus::Completed);
+}
+
+// The system proxy must not carry a receiver's connection, and a receiver that vanishes must not hold it open forever.
+void TCPGPSTransportTest::_directConnectionIsProbed()
+{
+    QTcpServer server;
+    QVERIFY(server.listen(QHostAddress::LocalHost));
+    GPSCancelSource stop;
+    InspectableTCPGPSTransport transport(QStringLiteral("localhost"), server.serverPort(), stop.token());
+    QCOMPARE(transport.open().status, GPSOpenStatus::Opened);
+    auto* const socket = qobject_cast<QTcpSocket*>(transport.device());
+    QVERIFY(socket);
+    QCOMPARE(socket->proxy().type(), QNetworkProxy::NoProxy);
+    // Platforms report an enabled option as any nonzero value.
+    QVERIFY(socket->socketOption(QAbstractSocket::KeepAliveOption).toInt() != 0);
 }
 
 void TCPGPSTransportTest::_cancelWait_data()

@@ -8,6 +8,7 @@
 
 #include "GPSReceiver.h"
 #include "GPSReceiverConnectionPolicy.h"
+#include "GPSReceiverSerialPorts.h"
 #include "GPSTransport.h"
 #include "ManualScheduler.h"
 #include "PositionManager.h"
@@ -1267,20 +1268,26 @@ void GPSReceiverConnectionPolicyTest::_savedSerialWaitsForReturningPort_data()
 {
     QTest::addColumn<bool>("autoConnect");
     QTest::addColumn<uint>("baud");
-    QTest::newRow("connect-automatically") << true << 4800U;
-    QTest::newRow("manual-only") << false << 4800U;
+    QTest::addColumn<QString>("device");
+    QTest::addColumn<QString>("label");
+    const QString saved = QStringLiteral("/test/saved");
+    QTest::newRow("connect-automatically") << true << 4800U << saved << saved;
+    QTest::newRow("manual-only") << false << 4800U << saved << saved;
+    QTest::newRow("usb-port") << true << 4800U << QStringLiteral("/test/by-path/pci-0000:00:14.0-usb-0:2.4:1.0") << GPSReceiverSerialPorts::tr("USB port %1").arg("2.4");
     // Without a rate, the session of a passive receiver listens for it.
-    QTest::newRow("listens-for-baud-rate") << true << 0U;
+    QTest::newRow("listens-for-baud-rate") << true << 0U << saved << saved;
 }
 
 void GPSReceiverConnectionPolicyTest::_savedSerialWaitsForReturningPort()
 {
     QFETCH(bool, autoConnect);
     QFETCH(uint, baud);
-    const QString device = QStringLiteral("/test/saved");
+    QFETCH(QString, device);
+    QFETCH(QString, label);
     const QList<SerialPortManager::Port> present{serialPort(QStringLiteral("/test/other")), serialPort(device)};
     auto configuration = savedSerialConfiguration(autoConnect);
     configuration.serialBaudRate = baud;
+    configuration.serialDevice = device;
     PolicyHarness harness(configuration);
     GPSReceiver& receiver = harness.receiver;
 
@@ -1299,7 +1306,7 @@ void GPSReceiverConnectionPolicyTest::_savedSerialWaitsForReturningPort()
         QVERIFY(!receiver.reconnecting());
         return;
     }
-    QCOMPARE(receiver.errorMessage(), GPSReceiver::tr("Waiting for the receiver on %1.").arg(device));
+    QCOMPARE(receiver.errorMessage(), GPSReceiver::tr("Waiting for the receiver on %1.").arg(label));
     QCOMPARE(receiver.statusText(), GPSReceiver::tr("Waiting for USB receiver..."));
     harness.serial.plug(present);
     harness.update();

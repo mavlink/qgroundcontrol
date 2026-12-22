@@ -80,7 +80,7 @@ public:
     /// one that survives replugging, or a system location.
     virtual bool serialPortAvailable(const QString& device) const = 0;
     /// What a message calls the device: the system location of its port, as the device picker shows it, or the name
-    /// itself while no port is listed by it. Empty for a device that then has no name the user knows it by.
+    /// itself, or the USB port in it, while no port is listed by it. Empty for a device that then has no name the user knows it by.
     virtual QString serialPortLabel(const QString& device) const = 0;
     /// Whether QGC may open the device. Only a USB device on Android can be one that it may not: the user has not
     /// allowed it.

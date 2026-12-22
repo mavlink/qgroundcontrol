@@ -12,6 +12,7 @@ private slots:
     void _cancelFromAnotherThread_data();
     void _cancelFromAnotherThread();
     void _fixedRateAndPeerClose();
+    void _directConnectionIsProbed();
     void _cancelWait_data();
     void _cancelWait();
     void _refusedConnection();

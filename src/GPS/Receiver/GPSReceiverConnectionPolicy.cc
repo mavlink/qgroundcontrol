@@ -220,7 +220,7 @@ void GPSReceiverConnectionPolicy::_updateSaved()
                 if (label.isEmpty()) {
                     _receiver.setConnectionError(tr("Waiting for the receiver on USB."));
                 } else {
-                    //: %1 is a serial device, such as /dev/ttyACM0 or COM3
+                    //: %1 is a serial device, such as /dev/ttyACM0, COM3 or USB port 9.3
                     _receiver.setConnectionError(tr("Waiting for the receiver on %1.").arg(label));
                 }
             }

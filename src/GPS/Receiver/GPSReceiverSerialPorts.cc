@@ -3,6 +3,7 @@
 #include <optional>
 #include <utility>
 
+#include <QtCore/QRegularExpression>
 #include <QtCore/QSet>
 #include <QtCore/QSettings>
 
@@ -73,7 +74,15 @@ QString GPSReceiverSerialPorts::label(const QString& device) const
     // open it. Its address is another one each time the device is attached and its stable name is made of IDs, so
     // neither tells the user which device is meant.
     const bool named = !_ports || _ports->port(device) || _ports->hasAccess(device);
-    return named ? location(device) : QString();
+    if (!named) {
+        return {};
+    }
+    const QString name = location(device);
+    // Linux links a USB port without a serial number by its place, such as pci-0000:80:14.0-usb-0:9.3:1.0.
+    static const QRegularExpression usbPath(QStringLiteral("/by-path/.*-usb(?:v\\d)?-\\d+:([\\d.]+):"));
+    const auto socket = usbPath.match(name);
+    //: %1 is the position of a USB port, such as 9.3 for the third port of a hub in port 9
+    return socket.hasMatch() ? tr("USB port %1").arg(socket.captured(1)) : name;
 }
 
 bool GPSReceiverSerialPorts::allowed(const QString& device) const
