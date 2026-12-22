@@ -174,14 +174,32 @@ void GStreamerInitTest::_testConfigureDebugLoggingDefaultsToDisabled()
     QCOMPARE(gst_debug_get_default_threshold(), GST_LEVEL_WARNING);
 }
 
+void GStreamerInitTest::_testRedirectGLibLogging_data()
+{
+    QTest::addColumn<QByteArray>("domain");
+    QTest::addColumn<int>("level");
+    QTest::addColumn<QByteArray>("message");
+    QTest::addColumn<QtMsgType>("expected");
+
+    QTest::newRow("debug") << QByteArray("TestDomain") << int(G_LOG_LEVEL_DEBUG) << QByteArray("a debug message") << QtDebugMsg;
+    QTest::newRow("warning") << QByteArray("TestDomain") << int(G_LOG_LEVEL_WARNING) << QByteArray("a warning") << QtWarningMsg;
+    QTest::newRow("macOS's proxy bypass entry") << QByteArray("pxbackend") << int(G_LOG_LEVEL_WARNING)
+                                                << QByteArray("Could not parse ignore mask: Could not parse \u201c169.254/16\u201d as IP address mask") << QtDebugMsg;
+    QTest::newRow("another libproxy warning") << QByteArray("pxbackend") << int(G_LOG_LEVEL_WARNING) << QByteArray("Could not read the settings") << QtWarningMsg;
+}
+
 void GStreamerInitTest::_testRedirectGLibLogging()
 {
-    GStreamer::redirectGLibLogging();
+    QFETCH(QByteArray, domain);
+    QFETCH(int, level);
+    QFETCH(QByteArray, message);
+    QFETCH(QtMsgType, expected);
 
-    ignoreLogMessage("Video.GStreamer.GStreamerLogging", QtDebugMsg, QRegularExpression(QStringLiteral("GStreamerInitTest debug message")));
-    expectLogMessage("Video.GStreamer.GStreamerLogging", QtWarningMsg, QRegularExpression(QStringLiteral("GStreamerInitTest warning message")));
-    g_log("TestDomain", G_LOG_LEVEL_DEBUG, "GStreamerInitTest debug message");
-    g_log("TestDomain", G_LOG_LEVEL_WARNING, "GStreamerInitTest warning message");
+    GStreamer::redirectGLibLogging();
+    const TestFixtures::LoggingCategoryFixture debugLog(QStringLiteral("Video.GStreamer.GStreamerLogging"));
+
+    expectLogMessage("Video.GStreamer.GStreamerLogging", expected, QRegularExpression(QRegularExpression::escape(QString::fromUtf8(message))));
+    g_log(domain.constData(), static_cast<GLogLevelFlags>(level), "%s", message.constData());
     verifyExpectedLogMessage();
 }
 

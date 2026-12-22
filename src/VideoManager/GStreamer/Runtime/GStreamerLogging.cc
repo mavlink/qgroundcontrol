@@ -48,6 +48,13 @@ void glib_log_handler(const gchar* log_domain, GLogLevelFlags log_level, const g
         return;
     }
 
+    // libproxy can't parse "169.254/16", which macOS lists by default among the hosts that bypass a proxy. It skips the
+    // entry, and says so each time rtspsrc looks up the proxy.
+    if ((domain == QStringLiteral("pxbackend")) && msg.startsWith(QStringLiteral("Could not parse ignore mask"))) {
+        qCDebug(GStreamerLoggingLog) << domain << msg;
+        return;
+    }
+
     switch (log_level & G_LOG_LEVEL_MASK) {
     case G_LOG_LEVEL_ERROR:
     case G_LOG_LEVEL_CRITICAL:
