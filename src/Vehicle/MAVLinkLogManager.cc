@@ -287,16 +287,20 @@ MAVLinkLogManager::MAVLinkLogManager(Vehicle* vehicle, QObject* parent)
     QSettings settings;
     settings.beginGroup(kMAVLinkLogGroup);
 
-    setEmailAddress(settings.value(kEmailAddressKey, QString()).toString());
-    setDescription(settings.value(kDescriptionsKey, QString(kDefaultDescr)).toString());
-    setUploadURL(settings.value(kPx4URLKey, QString(kDefaultPx4URL)).toString());
-    setVideoURL(settings.value(kVideoURLKey, QString()).toString());
-    setEnableAutoUpload(settings.value(kEnableAutoUploadKey, true).toBool());
-    setEnableAutoStart(settings.value(kEnableAutoStartKey, false).toBool());
-    setDeleteAfterUpload(settings.value(kEnableDeletetKey, false).toBool());
-    setWindSpeed(settings.value(kWindSpeedKey, -1).toInt());
-    setRating(settings.value(kRateKey, "notset").toString());
-    setPublicLog(settings.value(kPublicLogKey, true).toBool());
+    // Not through the setters, which would write each value back
+    _emailAddress = settings.value(kEmailAddressKey).toString();
+    _description = settings.value(kDescriptionsKey, QString(kDefaultDescr)).toString();
+    _uploadURL = settings.value(kPx4URLKey).toString();
+    if (_uploadURL.isEmpty()) {
+        _uploadURL = kDefaultPx4URL;
+    }
+    _videoURL = settings.value(kVideoURLKey).toString();
+    _enableAutoUpload = settings.value(kEnableAutoUploadKey, true).toBool();
+    _enableAutoStart = settings.value(kEnableAutoStartKey, false).toBool();
+    _deleteAfterUpload = settings.value(kEnableDeletetKey, false).toBool();
+    _windSpeed = settings.value(kWindSpeedKey, -1).toInt();
+    _rating = settings.value(kRateKey, "notset").toString();
+    _publicLog = settings.value(kPublicLogKey, true).toBool();
 
     settings.endGroup();
 
