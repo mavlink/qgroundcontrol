@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import re
 import subprocess
 import tarfile
@@ -12,6 +13,7 @@ import pytest
 from ci.cache import build_cache_artifact as cache
 from hypothesis import given
 from hypothesis import strategies as st
+from moccache.trim import trim
 
 from ..._helpers import completed, evaluate_expression, get_step, get_steps, load_action
 
@@ -124,6 +126,24 @@ def test_archive_roundtrip_preserves_both_caches_and_excludes_other_files(tmp_pa
     for root in cache.CACHE_ROOTS:
         assert (destination / root / "entry/data").read_bytes() == b"cached data"
     assert not (destination / "secret").exists()
+
+
+def test_a_restored_moc_cache_still_evicts_its_least_recently_used_entry(tmp_path):
+    moccache = tmp_path / "source/.cache/moccache"
+    for name, last_use in (("aa-recent", 2_000_000), ("bb-stale", 1_000_000)):
+        manifest = moccache / name[:2] / name / "manifest"
+        manifest.parent.mkdir(parents=True)
+        manifest.write_bytes(b"x" * 100)
+        os.utime(manifest, (last_use, last_use))
+    archive = cache.pack_cache(tmp_path / "source", tmp_path / "packed")
+    assert archive
+    restored = tmp_path / "restored"
+    restored.mkdir()
+    cache.unpack_cache(archive, restored)
+    # Directories carry their extraction time, here with the recently used entry extracted first.
+    os.utime(restored / ".cache/moccache/aa/aa-recent", (0, 0))
+    assert trim(restored / ".cache/moccache", max_bytes=150) == 1
+    assert [path.name for path in (restored / ".cache/moccache").glob("??/*")] == ["aa-recent"]
 
 
 @pytest.mark.parametrize(

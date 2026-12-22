@@ -814,7 +814,8 @@ def _fake_entry(cache_dir: Path, name: str, size: int, age: float) -> Path:
     (mdir / "output.cpp").write_bytes(b"x" * size)
     (mdir / "manifest").write_bytes(b"")
     when = os.stat(mdir).st_mtime - age
-    os.utime(mdir, (when, when))
+    for file in mdir.iterdir():
+        os.utime(file, (when, when))
     return mdir
 
 
@@ -867,15 +868,17 @@ class TestTrim:
         assert not mid.is_dir()
         assert not new.is_dir()
 
-    def test_hit_refreshes_entry_mtime_for_lru(self, harness: Harness) -> None:
+    def test_hit_refreshes_entry_recency_for_lru(self, harness: Harness) -> None:
         tree = harness.make_tree("build")
         harness.run(tree, out=tree.out_path("a.cpp"))
         entry = next(p for p in harness.cache.glob("??/*") if p.is_dir())
         stale = os.stat(entry).st_mtime - 10_000
-        os.utime(entry, (stale, stale))
+        for file in entry.iterdir():
+            os.utime(file, (stale, stale))
         harness.run(tree, out=tree.out_path("b.cpp"))
         assert harness.stats() == ["miss", "hit"]
-        assert os.stat(entry).st_mtime > stale + 5000
+        [(last_use, _, _)] = trim.scan_entries(harness.cache)
+        assert last_use > stale + 5000
 
     def test_trim_cli(self, harness: Harness, monkeypatch: pytest.MonkeyPatch) -> None:
         tree = harness.make_tree("build")

@@ -50,9 +50,9 @@ Who saves (with the default `save-cache: auto`):
 - **Budgets on GitHub storage** (`ci_cache_budget`): 3 GB for Windows, coverage, and sanitizer
   builds; 2 GB for other Debug and macOS builds; 1 GB otherwise. S3 uses the `ccache.conf` ceiling.
   Coverage's 3 GB is a trial: compare hits, evictions, and transfer time on warm runs.
-- moc save keys include the coverage/sanitizer variant but restore prefixes are shared, so the
-  shared moc cache holds every variant. `MOCCACHE_MAX_SIZE` defaults to 1G; a `miss-cache-evicted`
-  row in the job summary's moc events means it is too small.
+- A job restores its own leg's moc cache (build type, variant, and key suffix) before another
+  leg's, whose moc arguments mostly differ. `MOCCACHE_MAX_SIZE` defaults to 1G, several builds'
+  worth; a `miss-cache-evicted` row in the job summary's moc events means it is too small.
 - macOS passes the installed ccache binary to CMake, so Homebrew discovery cannot pick another.
 - Configure-check results (`check_include_file` and similar) ride in the ccache archive under
   `qgc-configure-checks/` (`cmake/modules/CheckResultCache.cmake`). They are salted with the CPM

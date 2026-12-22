@@ -634,7 +634,7 @@ def main() -> int:
                 if wants_json:
                     json_out.write_bytes(cached_json.read_bytes())
                 with contextlib.suppress(OSError):
-                    os.utime(mdir)  # refresh LRU recency
+                    os.utime(manifest)  # refresh LRU recency
                 _log_stat(cache_dir, "hit", input_file)
                 return 0
             except OSError:

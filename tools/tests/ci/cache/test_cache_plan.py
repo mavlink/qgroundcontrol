@@ -86,9 +86,15 @@ def test_pull_request_keys_match_the_previous_action(workspace) -> None:
                 f"{ccache}-shared-",
             ]
         ),
-        "moccache_key": f"{moc}-pr-42-{MOC_HASH}-Release-7-1",
+        "moccache_key": f"{moc}-pr-42-Release-{MOC_HASH}-7-1",
         "moccache_restore_keys": "\n".join(
-            [f"{moc}-pr-42-{MOC_HASH}-", f"{moc}-pr-42-", f"{moc}-shared-"]
+            [
+                f"{moc}-pr-42-Release-{MOC_HASH}-",
+                f"{moc}-pr-42-Release-",
+                f"{moc}-shared-Release-",
+                f"{moc}-pr-42-",
+                f"{moc}-shared-",
+            ]
         ),
         "gst_mode": "",
         "cpm_mode": "restore",
@@ -116,7 +122,7 @@ def test_pull_request_keys_match_the_previous_action(workspace) -> None:
         "MOCCACHE_STATS": "1",
         "QGC_SAVE_BUILD_CACHE": "false",
         "QGC_CCACHE_KEY": f"{ccache}-pr-42-{CCACHE_HASH}-7-1",
-        "QGC_MOCCACHE_KEY": f"{moc}-pr-42-{MOC_HASH}-Release-7-1",
+        "QGC_MOCCACHE_KEY": f"{moc}-pr-42-Release-{MOC_HASH}-7-1",
         "QGC_PR_CACHE_SAVE_MIN_MISSES": "20",
         "QGC_COMPILER_CACHE_TOOL": "ccache",
         "QGC_CHECK_RESULT_CACHE_DIR": f"{workspace.as_posix()}/.cache/ccache/qgc-configure-checks",
@@ -142,7 +148,7 @@ def test_variant_and_suffix_keys_match_the_previous_action(workspace) -> None:
         f"{ccache}-shared-",
         "ccache-linux-linux_gcc_64-Debug-shared-",
     ]
-    assert result.outputs["moccache_key"] == f"{moc}-{MOC_HASH}-Debug-custom-custom-debug-7-1"
+    assert result.outputs["moccache_key"] == f"{moc}-Debug-custom-custom-debug-{MOC_HASH}-7-1"
     assert result.outputs["cpm_key"] == f"{cpm}-custom-debug-shared-{fingerprint}"
     assert restore_keys(result.outputs["cpm_restore_keys"]) == [
         f"{cpm}-custom-debug-shared-",

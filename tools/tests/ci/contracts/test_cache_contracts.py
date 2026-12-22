@@ -90,7 +90,14 @@ def test_pr_keys_restore_matching_master_matrix_cache(plan, suffix) -> None:
     assert keys("shared", variant="sanitizers")[1][artifact] != master_env[artifact]
     for other in (keys("shared", "Release")[0], keys("shared", variant="sanitizers")[0]):
         assert other["moccache_key"] != master["moccache_key"]
-        assert other["moccache_key"].startswith(master_restore["moccache"][0])
+        # Another leg's moc cache is the last resort, after every copy of this leg's own.
+        assert [other["moccache_key"].startswith(key) for key in master_restore["moccache"]] == [
+            False,
+            False,
+            False,
+            True,
+            True,
+        ]
     for family in ("ccache", "moccache", "cpm"):
         assert any(master[f"{family}_key"].startswith(prefix) for prefix in pr_restore[family])
         assert not any(pr[f"{family}_key"].startswith(prefix) for prefix in master_restore[family])

@@ -299,8 +299,9 @@ def plan_caches(inputs: CacheInputs, workspace: Path) -> CachePlan:
     ccache_base = f"ccache-{host}-{target}-{build_type}{variant_suffix}"
     ccache_leg = f"{ccache_base}{key_suffix}"
     ccache_key = f"{ccache_leg}-{scope}-{inputs.ccache_hash}"
-    moccache_base = f"moccache-{host}-{target}-{scope}"
+    moccache_base = f"moccache-{host}-{target}"
     moccache_leg = f"{build_type}{variant_suffix}{key_suffix}"
+    moccache_key = f"{moccache_base}-{scope}-{moccache_leg}-{inputs.moccache_hash}"
 
     outputs = {
         "ccache_key": f"{ccache_key}-{generation}",
@@ -312,11 +313,14 @@ def plan_caches(inputs: CacheInputs, workspace: Path) -> CachePlan:
             f"{ccache_base}-shared-",
             f"ccache-{host}-{target}-{build_type}-shared-" if inputs.variant else "",
         ),
-        "moccache_key": f"{moccache_base}-{inputs.moccache_hash}-{moccache_leg}-{generation}",
+        "moccache_key": f"{moccache_key}-{generation}",
+        # Another leg's cache holds few entries this one can use, so it comes last.
         "moccache_restore_keys": _restore_keys(
-            f"{moccache_base}-{inputs.moccache_hash}-",
-            f"{moccache_base}-",
-            f"moccache-{host}-{target}-shared-",
+            f"{moccache_key}-",
+            f"{moccache_base}-{scope}-{moccache_leg}-",
+            f"{moccache_base}-shared-{moccache_leg}-",
+            f"{moccache_base}-{scope}-",
+            f"{moccache_base}-shared-",
         ),
         "gst_mode": "",
     }
@@ -403,10 +407,10 @@ def plan_caches(inputs: CacheInputs, workspace: Path) -> CachePlan:
                 and inputs.event in ARTIFACT_EVENTS
             ).lower(),
             "QGC_BUILD_CACHE_ARTIFACT_NAME": artifact_name(
-                f"{ccache_leg}-{scope}", f"{moccache_base}-{moccache_leg}"
+                f"{ccache_leg}-{scope}", f"{moccache_base}-{scope}-{moccache_leg}"
             ),
             "QGC_BUILD_CACHE_SHARED_ARTIFACT": artifact_name(
-                f"{ccache_leg}-shared", f"moccache-{host}-{target}-shared-{moccache_leg}"
+                f"{ccache_leg}-shared", f"{moccache_base}-shared-{moccache_leg}"
             ),
             "MOCCACHE_STATS": "1",
             "QGC_SAVE_BUILD_CACHE": "false" if uncached else scoped_save,

@@ -110,12 +110,12 @@ runs:
     # are safe to share across build types and branches; keys exist only for
     # platform scoping, implementation versioning, and eviction.
     #
-    # The saved key ends in build type + variant + key-suffix + run id + attempt so every saving job
+    # The saved key holds build type + variant + key-suffix + run id + attempt so every saving job
     # (including matrix legs sharing host/target and re-run attempts) writes a
     # fresh cache (an exact-key hit would otherwise freeze the cache: new
     # entries from jobs like linux-emulator or custom builds would never be
-    # saved back). Lookups go through the restore-keys prefixes, and each save
-    # includes the restored entries, so caches converge over successive runs.
+    # saved back). Lookups go through the restore-keys prefixes, the job's own
+    # leg first, and each save includes the restored entries.
     # MOCCACHE_MAX_SIZE (set by the launcher) bounds growth via LRU trim.
     - name: Restore moc output (moccache)
       id: moccache
