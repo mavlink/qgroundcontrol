@@ -85,6 +85,10 @@ setup: deps qt configure build
 test labels=env_var_or_default("LABELS", "Unit|Integration") exclude=env_var_or_default("EXCLUDE", "Flaky|Network"):
     {{ build_tool }} ctest --preset default --build-config {{ build_type }} --parallel {{ jobs }} --no-tests=error -L "{{ labels }}" -LE "{{ exclude }}"
 
+# Run many copies of one test suite at once to surface races (e.g. `just stress PlanGeoMapUITest --rounds 8`)
+stress NAME *ARGS:
+    {{ build_tool }} python ./tools/stress_test.py {{ NAME }} --build-dir {{ build_dir }} --build-config {{ build_type }} {{ ARGS }}
+
 # Run pre-commit hooks on all files with prek (pass hook ids and `--hook-stage manual` for manual hooks)
 lint *ARGS:
     uv run --frozen --project tools --group precommit prek run --all-files {{ ARGS }}
