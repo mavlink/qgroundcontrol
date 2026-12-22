@@ -23,6 +23,10 @@ inline constexpr const char* kWaypointButton = "planToolStrip_waypointButton";
 /// The GeoMap items live under Loaders, which only the item tree reaches
 QList<QQuickItem*> findGeoMapItems(QQuickItem* parent, const QString& objectName);
 
+/// The map loads the visuals of a mission item in the background. Until that is done \a item, a part of them, can
+/// already be visible while its bindings are not all evaluated and it can't be dragged.
+bool geoMapVisualsLoaded(const QQuickItem* item);
+
 QPointF mapScreenPoint(QQuickItem* map, const QGeoCoordinate& coordinate);
 
 /// Gives \a polygon a square of \a size meters around \a center

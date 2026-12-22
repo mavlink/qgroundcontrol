@@ -49,6 +49,7 @@ namespace {
 using PlanPanelUI::enterInvalidValue;
 using PlanPanelUI::findFactTextField;
 using PlanPanelUI::findGeoMapItems;
+using PlanPanelUI::geoMapVisualsLoaded;
 using PlanPanelUI::itemWindowCenter;
 using PlanPanelUI::kInspectorTitle;
 using PlanPanelUI::kWaypointButton;
@@ -462,10 +463,10 @@ void PlanGeoMapUITest::_testGeoMapLandingPatternDragMovesLandingAndTurnsApproach
                      const auto labels = findGeoMapItems(map, QStringLiteral("geoMapMissionLabel"));
                      return std::any_of(labels.cbegin(), labels.cend(), [&](QQuickItem* label) {
                          const QPointF center = label->mapToScene(QPointF(label->width() / 2, label->height() / 2));
-                         return label->isVisible() && ((center.toPoint() - start).manhattanLength() <= 2);
+                         return label->isVisible() && ((center.toPoint() - start).manhattanLength() <= 2) && geoMapVisualsLoaded(label);
                      });
                  },
-                 3000, QStringLiteral("landing pattern marker")),
+                 TestTimeout::mediumMs(), QStringLiteral("landing pattern marker")),
              "The landing pattern marker is not shown");
     // Across the approach direction, so that the approach point has to turn to follow
     const QPoint delta(-90, -60);
@@ -627,7 +628,12 @@ void PlanGeoMapUITest::_testGeoMapLandingLoiterCircleEditsTheSelectedPattern()
     const auto visibleItem = [&](const QString& objectName) { return findVisibleItem(map, objectName, 0); };
     const QString radiusHandleName = QLatin1String(kCircleRadiusHandle);
     const QString rotationIndicatorName = QLatin1String(kCircleRotationIndicator);
-    QVERIFY2(waitForCondition([&] { return visibleItem(radiusHandleName) != nullptr; }, 3000, QStringLiteral("radius handle")),
+    QVERIFY2(waitForCondition(
+                 [&] {
+                     const QQuickItem* const handle = visibleItem(radiusHandleName);
+                     return handle && geoMapVisualsLoaded(handle);
+                 },
+                 TestTimeout::mediumMs(), QStringLiteral("radius handle")),
              "The loiter circle of the selected landing pattern shows no radius handle");
     controller->setDirty(false);
 

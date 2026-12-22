@@ -50,6 +50,16 @@ QList<QQuickItem*> findGeoMapItems(QQuickItem* parent, const QString& objectName
     return items;
 }
 
+bool geoMapVisualsLoaded(const QQuickItem* item)
+{
+    for (const QQuickItem* parent = item->parentItem(); parent; item = parent, parent = parent->parentItem()) {
+        if (parent->inherits("QQuickLoader") && (parent->property("item").value<QQuickItem*>() != item)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 QPointF mapScreenPoint(QQuickItem* map, const QGeoCoordinate& coordinate)
 {
     QVariant screenPoint;

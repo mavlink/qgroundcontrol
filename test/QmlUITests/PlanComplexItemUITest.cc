@@ -41,6 +41,7 @@ UT_REGISTER_TEST(PlanComplexItemUITest, TestLabel::Integration, TestLabel::Missi
 namespace {
 
 using PlanPanelUI::findGeoMapItems;
+using PlanPanelUI::geoMapVisualsLoaded;
 using PlanPanelUI::itemWindowCenter;
 using PlanPanelUI::kWaypointButton;
 using PlanPanelUI::setSquareArea;
@@ -84,11 +85,10 @@ void PlanComplexItemUITest::_addGeoMapComplexItem(const QString& itemName, Visua
     QVERIFY(map);
     item = controller->insertComplexMissionItem(itemName, map->property("center").value<QGeoCoordinate>(), controller->visualItems()->count(), true /* makeCurrentItem */);
     QVERIFY2(item, qPrintable(QStringLiteral("The %1 was not inserted").arg(itemName)));
-    // The Loader is asynchronous: until it has its item, the bindings of the visuals have not all been evaluated
     QVERIFY2(waitForCondition(
                  [&] {
                      const auto visuals = findGeoMapItems(map, visualsObjectName);
-                     return !visuals.isEmpty() && (visuals.first()->parentItem()->property("item").value<QQuickItem*>() == visuals.first());
+                     return !visuals.isEmpty() && geoMapVisualsLoaded(visuals.first());
                  },
                  TestTimeout::mediumMs(), QStringLiteral("item visuals")),
              qPrintable(QStringLiteral("The %1 has no visuals on the GeoMap").arg(itemName)));
