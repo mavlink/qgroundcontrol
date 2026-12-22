@@ -16,5 +16,5 @@ QString GoogleMapProvider::_getURL(int x, int y, int zoom) const
     QString sec1;
     QString sec2;
     _getSecGoogleWords(x, y, sec1, sec2);
-    return _mapUrl.arg(_getServerNum(x, y, 4)).arg(_versionRequest, _version, _language).arg(x).arg(sec1).arg(y).arg(zoom).arg(sec2, _scale);
+    return _mapUrl.arg(_getServerNum(x, y, 4)).arg(_versionRequest, _version, _labelLanguage()).arg(x).arg(sec1).arg(y).arg(zoom).arg(sec2, _scale);
 }

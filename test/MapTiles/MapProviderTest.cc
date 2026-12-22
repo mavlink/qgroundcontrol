@@ -3,11 +3,19 @@
 #include <array>
 #include <memory>
 
+#include <QtCore/QLocale>
+#include <QtCore/QRegularExpression>
+#include <QtCore/QScopeGuard>
+#include <QtCore/QUrlQuery>
 #include <QtCore/QtMath>
 
+#include "AppSettings.h"
+#include "Fact.h"
 #include "GenericMapProvider.h"
 #include "MapProvider.h"
+#include "QGCMapUrlEngine.h"
 #include "QGCTileSet.h"
+#include "SettingsManager.h"
 #include "TianDiTuProvider.h"
 
 class TestableMapProvider : public MapProvider
@@ -46,6 +54,33 @@ void MapProviderTest::_testProviderLayerUrls()
         std::make_shared<JapanStdMapProvider>(),     std::make_shared<JapanSeamlessMapProvider>(), std::make_shared<StatkartTopoMapProvider>(),
         std::make_shared<StatkartBaseMapProvider>(), std::make_shared<MapQuestMapMapProvider>(),   std::make_shared<VWorldStreetMapProvider>()};
     QVERIFY(providers[provider]->getTileURL(53, 23, 6).path().endsWith(expectedPath));
+}
+
+void MapProviderTest::_testLabelsAreInTheLanguageOfQGC_data()
+{
+    QTest::addColumn<int>("language");
+    QTest::addColumn<QString>("tag");
+    QTest::newRow("German") << static_cast<int>(QLocale::German) << QStringLiteral("de-DE");
+    QTest::newRow("Chinese, whose locale names a script") << static_cast<int>(QLocale::Chinese) << QStringLiteral("zh-CN");
+}
+
+void MapProviderTest::_testLabelsAreInTheLanguageOfQGC()
+{
+    QFETCH(int, language);
+    QFETCH(QString, tag);
+
+    // Which translations there are depends on the Qt installation, and a change asks the user to restart
+    ignoreLogMessage("API.QGCApplication", QtWarningMsg, QRegularExpression(QStringLiteral("localization for")));
+    ignoreLogMessage("API.QGCApplication.AppMessage", QtDebugMsg, QRegularExpression(QStringLiteral(".*")));
+    const QLocale defaultLocale;
+    const auto restoreDefaultLocale = qScopeGuard([&defaultLocale]() { QLocale::setDefault(defaultLocale); });
+    SettingsManager::instance()->appSettings()->qLocaleLanguage()->setRawValue(language);
+
+    const QUrlQuery bingQuery(UrlFactory::getTileURL(QStringLiteral("Bing Road"), 53, 23, 6));
+    QCOMPARE(bingQuery.queryItemValue(QStringLiteral("mkt")), tag);
+    // Google has its parameters in the path
+    const QUrlQuery googleQuery(UrlFactory::getTileURL(QStringLiteral("Google Hybrid"), 53, 23, 6).fileName());
+    QCOMPARE(googleQuery.queryItemValue(QStringLiteral("hl")), tag);
 }
 
 void MapProviderTest::_testGetImageFormatPng()

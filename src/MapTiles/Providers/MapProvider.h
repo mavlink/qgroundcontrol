@@ -78,6 +78,9 @@ protected:
     QString _tileXYToQuadKey(int tileX, int tileY, int levelOfDetail) const;
     int _getServerNum(int x, int y, int max) const;
 
+    /// The language that a request names for the labels of its tile: the one QGroundControl is in, as "de-DE"
+    static QString _labelLanguage();
+
     virtual QString _getURL(int x, int y, int zoom) const = 0;
 
     const QString _mapName;
@@ -85,7 +88,6 @@ protected:
     const QString _imageFormat;
     const quint32 _averageSize;
     const MapStyle _mapStyle;
-    const QString _language;
     const int _mapId;
 
 private:

@@ -6,6 +6,7 @@
 #include <QtCore/QUrl>
 #include <QtCore/QtMath>
 
+#include "QGCApplication.h"
 #include "QGCLoggingCategory.h"
 #include "QGCTileSet.h"
 
@@ -20,7 +21,6 @@ MapProvider::MapProvider(const QString& mapName, const QString& referrer, const 
     , _imageFormat(imageFormat)
     , _averageSize(averageSize)
     , _mapStyle(mapStyle)
-    , _language(!QLocale::system().uiLanguages().isEmpty() ? QLocale::system().uiLanguages().constFirst() : "en")
     , _mapId(_mapIdIndex++)
 {
     // qCDebug(MapProviderLog) << Q_FUNC_INFO << this << _mapId;
@@ -34,6 +34,19 @@ MapProvider::~MapProvider()
 QUrl MapProvider::getTileURL(int x, int y, int zoom) const
 {
     return QUrl(_getURL(x, y, zoom));
+}
+
+QString MapProvider::_labelLanguage()
+{
+    const QGCApplication* const app = qgcApp();  // Null in lightweight unit tests
+    const QLocale locale = app ? app->getCurrentLanguage() : QLocale();
+    const QStringList uiLanguages = locale.uiLanguages();
+    // By way of the locale's name, which has no script: Bing answers a request for "de-Latn-DE" with English labels
+    const QLocale language = uiLanguages.isEmpty() ? locale : QLocale(uiLanguages.constFirst());
+    if (language.language() == QLocale::C) {
+        return QStringLiteral("en-US");
+    }
+    return language.name().replace(QLatin1Char('_'), QLatin1Char('-'));
 }
 
 QString MapProvider::getImageFormat(QByteArrayView image) const
