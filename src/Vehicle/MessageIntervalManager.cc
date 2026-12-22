@@ -170,15 +170,14 @@ void MessageIntervalManager::setMessageRate(uint8_t compId, uint16_t msgId, int3
 {
     QQueue<SetRateRequest>& queue = _setRateQueues[compId];
 
-    // Callers repeat their requests, and the head can wait a long time for its ack, so don't queue a
-    // request again behind an unsent one for the same message and rate
-    for (qsizetype i = queue.count() - 1; i >= 1; i--) {
-        if (queue[i].msgId == msgId) {
-            if (queue[i].rate == rate) {
-                queue[i].retryRefused = queue[i].retryRefused || retryRefused;
-                return;
-            }
-            break;
+    // Callers repeat and change their requests, and the head can wait a long time for its ack, so keep
+    // only the latest unsent request for each message
+    for (qsizetype i = 1; i < queue.count(); i++) {
+        SetRateRequest& unsent = queue[i];
+        if (unsent.msgId == msgId) {
+            unsent.retryRefused = retryRefused || (unsent.retryRefused && (unsent.rate == rate));
+            unsent.rate = rate;
+            return;
         }
     }
 

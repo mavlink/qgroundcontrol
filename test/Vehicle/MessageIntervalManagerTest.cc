@@ -309,16 +309,18 @@ void MessageIntervalManagerTest::_repeatedRequestsCoalesced()
                      QRegularExpression("Giving up sending command after max retries: MAV_CMD_SET_MESSAGE_INTERVAL "
                                         "message: VFR_HUD"));
 
-    // While VFR_HUD waits for its ack, a request repeated behind it is queued once. The repeat of the refused
-    // DEBUG request keeps the retry the user asked for, so it is sent.
+    // While VFR_HUD waits for its ack, a request repeated behind it is queued once, with the latest rate. The
+    // repeat of the refused DEBUG request keeps the retry the user asked for, so it is sent.
+    _mockLink->setReportMessageIntervals(true);
     vehicle->setMessageRate(MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_VFR_HUD, 1);
     vehicle->setMessageRate(MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_DEBUG, 1);
     vehicle->setMessageRate(MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_DEBUG, 1, true /* retryRefused */);
-    vehicle->setMessageRate(MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_ATTITUDE_TARGET, 1);
-    vehicle->setMessageRate(MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_ATTITUDE_TARGET, 1);
-    _setMessageRate(vehicle, MAVLINK_MSG_ID_ATTITUDE_TARGET);
+    vehicle->setMessageRate(MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_DEBUG, 1);
+    vehicle->setMessageRate(MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_ATTITUDE_TARGET, 5);
+    _setMessageRate(vehicle, MAVLINK_MSG_ID_ATTITUDE_TARGET, 10);
     verifyExpectedLogMessage();
     QCOMPARE(_mockLink->receivedMavCommandCount(MAV_CMD_SET_MESSAGE_INTERVAL), 3);
+    QCOMPARE_TRUE_WAIT(vehicle->getMessageRate(MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_ATTITUDE_TARGET), 10, TestTimeout::mediumMs());
 }
 
 void MessageIntervalManagerTest::_componentsQueuedSeparately()
@@ -361,6 +363,65 @@ void MessageIntervalManagerTest::_ardupilotRefusedRatesNotRequestedOnReinit()
 
     firmwarePlugin->initializeStreamRates(vehicle);
     QVERIFY(!vehicle->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_SET_MESSAGE_INTERVAL));
+}
+
+void MessageIntervalManagerTest::_pidTuningRates_data()
+{
+    QTest::addColumn<Vehicle::PIDTuningTelemetryMode>("mode");
+    QTest::addColumn<QList<int>>("messageIds");
+
+    QTest::newRow("rateAndAttitude") << Vehicle::ModeRateAndAttitude << QList<int>{MAVLINK_MSG_ID_ATTITUDE_QUATERNION, MAVLINK_MSG_ID_ATTITUDE_TARGET};
+    QTest::newRow("velocityAndPosition") << Vehicle::ModeVelocityAndPosition << QList<int>{MAVLINK_MSG_ID_LOCAL_POSITION_NED, MAVLINK_MSG_ID_POSITION_TARGET_LOCAL_NED};
+    QTest::newRow("altitudeAndAirspeed") << Vehicle::ModeAltitudeAndAirspeed << QList<int>{MAVLINK_MSG_ID_NAV_CONTROLLER_OUTPUT, MAVLINK_MSG_ID_VFR_HUD};
+}
+
+void MessageIntervalManagerTest::_pidTuningRates()
+{
+    QFETCH(const Vehicle::PIDTuningTelemetryMode, mode);
+    QFETCH(const QList<int>, messageIds);
+
+    Vehicle* vehicle = MultiVehicleManager::instance()->activeVehicle();
+    QVERIFY(vehicle);
+    _waitIdle(vehicle);
+
+    _mockLink->setReportMessageIntervals(true);
+    QSignalSpy spy(vehicle, &Vehicle::mavlinkMsgIntervalsChanged);
+
+    // Each mode raises its messages' rates, and leaving it restores the defaults
+    for (const auto& [requestedMode, rate] : {std::pair{mode, 100}, std::pair{Vehicle::ModeDisabled, 0}}) {
+        vehicle->setPIDTuningTelemetryMode(requestedMode);
+        QVERIFY_SIGNAL_COUNT_WAIT(spy, messageIds.count(), TestTimeout::mediumMs());
+        QCOMPARE(spy.count(), messageIds.count());
+        for (const int messageId : messageIds) {
+            const QList<QVariant> change = spy.takeFirst();
+            QCOMPARE(change.at(1).toInt(), messageId);
+            QCOMPARE(change.at(2).toInt(), rate);
+        }
+    }
+}
+
+void MessageIntervalManagerTest::_pidTuningContinuesAfterLostAck()
+{
+    Vehicle* vehicle = MultiVehicleManager::instance()->activeVehicle();
+    QVERIFY(vehicle);
+    _waitIdle(vehicle);
+
+    const TestFixtures::MavCommandAckTimeoutFixture shortAckTimeout;
+    _mockLink->setSetMessageIntervalNoAck(MAVLINK_MSG_ID_ATTITUDE_QUATERNION);
+    expectLogMessage("Vehicle.MavCommandQueue", QtWarningMsg,
+                     QRegularExpression("Giving up sending command after max retries: MAV_CMD_SET_MESSAGE_INTERVAL "
+                                        "message: ATTITUDE_QUATERNION"));
+
+    // ATTITUDE_QUATERNION is requested first, then ATTITUDE_TARGET
+    vehicle->setPIDTuningTelemetryMode(Vehicle::ModeRateAndAttitude);
+    QVERIFY_TRUE_WAIT(_mockLink->receivedMavCommandCount(MAV_CMD_SET_MESSAGE_INTERVAL) == 2, TestTimeout::longMs());
+    verifyExpectedLogMessage();
+    _waitIdle(vehicle);
+
+    // Both rates are restored before the next mode requests its own two
+    _mockLink->setSetMessageIntervalNoAck(MAVLINK_MSG_ID_ATTITUDE_QUATERNION, false);
+    vehicle->setPIDTuningTelemetryMode(Vehicle::ModeVelocityAndPosition);
+    QVERIFY_TRUE_WAIT(_mockLink->receivedMavCommandCount(MAV_CMD_SET_MESSAGE_INTERVAL) == 4, TestTimeout::longMs());
 }
 
 UT_REGISTER_TEST(MessageIntervalManagerTest)

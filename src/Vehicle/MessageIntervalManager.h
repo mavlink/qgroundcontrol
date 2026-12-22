@@ -32,7 +32,8 @@ public:
 
     /// Sends MAV_CMD_SET_MESSAGE_INTERVAL to update the rate for the given message id,
     /// then requests MESSAGE_INTERVAL on ack to confirm the new rate.
-    /// Requests to a component are sent one at a time, so that each ack can be attributed.
+    /// Requests to a component are sent one at a time, so that each ack can be attributed. A new
+    /// request replaces one for the same message which hasn't been sent yet.
     /// Does nothing for a rate the component has already refused (MAV_RESULT_DENIED or
     /// MAV_RESULT_UNSUPPORTED), so callers can repeat requests without re-asking for
     /// messages the vehicle can't send. Set retryRefused for a request the user made, which

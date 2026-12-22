@@ -3,7 +3,7 @@
 #include "BaseClasses/VehicleTest.h"
 
 /// Tests MessageIntervalManager: which SET_MESSAGE_INTERVAL refusals it remembers, how it queues requests,
-/// and how it confirms accepted rates.
+/// and how it confirms accepted rates. Also tests the rates PID tuning requests through it.
 class MessageIntervalManagerTest : public VehicleTestNoInitialConnect
 {
     Q_OBJECT
@@ -34,6 +34,9 @@ private slots:
     void _repeatedRequestsCoalesced();
     void _componentsQueuedSeparately();
     void _ardupilotRefusedRatesNotRequestedOnReinit();
+    void _pidTuningRates_data();
+    void _pidTuningRates();
+    void _pidTuningContinuesAfterLostAck();
 
 private:
     /// Calls setMessageRate() and waits for its SET_MESSAGE_INTERVAL to be acked
