@@ -47,7 +47,7 @@ void PlanRallyUITest::_testGeoMapRallyMarkerClickSelectsPoint()
     QVERIFY2(_selectTab(QStringLiteral("rally")), "Failed to open the Rally tab");
     _clickMap(0.3, 0.4);
     _clickMap(0.45, 0.6);
-    QVERIFY2(waitForCondition([&] { return rally->points()->count() == 2; }, 2000, QStringLiteral("points added")), "Map clicks did not add rally points");
+    QVERIFY2(waitForCondition([&] { return rally->points()->count() == 2; }, TestTimeout::mediumMs(), QStringLiteral("points added")), "Map clicks did not add rally points");
     QObject* const first = rally->points()->get(0);
     QCOMPARE(rally->currentRallyPoint(), rally->points()->get(1));
 
@@ -57,7 +57,7 @@ void PlanRallyUITest::_testGeoMapRallyMarkerClickSelectsPoint()
     QVERIFY2(QRectF(QPointF(0, 0), map->size()).contains(point), "The rally point is not on screen");
     QVERIFY2(clickItemFraction(QStringLiteral("planView_map"), point.x() / map->width(), point.y() / map->height()), "Failed to click the rally point marker");
 
-    QVERIFY2(waitForCondition([&] { return rally->currentRallyPoint() == first; }, 2000, QStringLiteral("marker selects point")),
+    QVERIFY2(waitForCondition([&] { return rally->currentRallyPoint() == first; }, TestTimeout::mediumMs(), QStringLiteral("marker selects point")),
              "Clicking the rally point marker did not select the point");
     QCOMPARE(rally->points()->count(), 2);
 }
@@ -86,7 +86,7 @@ void PlanRallyUITest::_testGeoMapRallyMarkerDragMovesOnlyTheCurrentPoint()
     QVERIFY2(_selectTab(QStringLiteral("rally")), "Failed to open the Rally tab");
     _clickMap(0.3, 0.4);
     _clickMap(0.45, 0.6);
-    QVERIFY2(waitForCondition([&] { return rally->points()->count() == 2; }, 2000, QStringLiteral("points added")), "Map clicks did not add rally points");
+    QVERIFY2(waitForCondition([&] { return rally->points()->count() == 2; }, TestTimeout::mediumMs(), QStringLiteral("points added")), "Map clicks did not add rally points");
     if (tab != QStringLiteral("rally")) {
         QVERIFY2(_selectTab(tab), "Failed to open the tab");
     }
@@ -109,7 +109,7 @@ void PlanRallyUITest::_testGeoMapRallyMarkerDragMovesOnlyTheCurrentPoint()
     dragMouse(start, start + delta);
 
     if (expectMove) {
-        QVERIFY2(waitForCondition([&] { return targetCoordinate().distanceTo(before) > 1.0; }, 2000, QStringLiteral("point moved")),
+        QVERIFY2(waitForCondition([&] { return targetCoordinate().distanceTo(before) > 1.0; }, TestTimeout::mediumMs(), QStringLiteral("point moved")),
                  "Dragging the current point's marker did not move the point");
         // The marker ends up under the cursor, with the point's altitude untouched
         const QPoint end = windowPoint(targetCoordinate());
@@ -120,7 +120,7 @@ void PlanRallyUITest::_testGeoMapRallyMarkerDragMovesOnlyTheCurrentPoint()
         QCOMPARE(rally->currentRallyPoint(), target);
     } else {
         // The press went to the map gesture: the map followed the cursor and the point stayed put
-        QVERIFY2(waitForCondition([&] { return (windowPoint(before) - start).manhattanLength() > 20; }, 2000, QStringLiteral("map panned")),
+        QVERIFY2(waitForCondition([&] { return (windowPoint(before) - start).manhattanLength() > 20; }, TestTimeout::mediumMs(), QStringLiteral("map panned")),
                  "Dragging a marker that is not draggable did not pan the map");
         QVERIFY2(targetCoordinate().distanceTo(before) < 0.01, "Dragging a non-current marker moved its point");
     }
@@ -190,7 +190,7 @@ void PlanRallyUITest::_testGeoMapRallyMarkerHeightFollowsFirmwareAndFrame()
         }
     };
     const auto markerAltitude = [&]() { return marker->property("coordinate").value<QGeoCoordinate>().altitude(); };
-    QVERIFY2(waitForCondition([&] { return qAbs(markerAltitude() - expectedAltitude()) < 0.01; }, 2000, QStringLiteral("marker altitude")),
+    QVERIFY2(waitForCondition([&] { return qAbs(markerAltitude() - expectedAltitude()) < 0.01; }, TestTimeout::mediumMs(), QStringLiteral("marker altitude")),
              qPrintable(QStringLiteral("Marker drawn at %1 m instead of %2 m").arg(markerAltitude()).arg(expectedAltitude())));
 }
 
@@ -235,7 +235,7 @@ void PlanRallyUITest::_testGeoMapRallyGroundMarkingMatchesMarkerSize()
     auto* const camera = map->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
     QVERIFY2(camera, "GeoMapCamera not found");
     camera->setMode(GeoMapCamera::Mode::Mode3D);
-    QVERIFY2(waitForCondition([&] { return qFuzzyCompare(camera->tilt(), GeoMapCamera::kDefault3DTilt); }, 3000, QStringLiteral("3D transition")),
+    QVERIFY2(waitForCondition([&] { return qFuzzyCompare(camera->tilt(), GeoMapCamera::kDefault3DTilt); }, TestTimeout::mediumMs(), QStringLiteral("3D transition")),
              "The camera did not finish the transition to 3D");
 
     const QList<QQuickItem*> markings = findGeoMapItems(marker, markingName);
@@ -259,7 +259,7 @@ void PlanRallyUITest::_testGeoMapRallyGroundMarkingMatchesMarkerSize()
     };
     const qreal markerSize = marker->property("_indicatorSize").toReal();
     QVERIFY(markerSize > 0);
-    QVERIFY2(waitForCondition([&] { return qAbs(markingWidth() - markerSize) < markerSize * 0.1; }, 3000, QStringLiteral("marking size")),
+    QVERIFY2(waitForCondition([&] { return qAbs(markingWidth() - markerSize) < markerSize * 0.1; }, TestTimeout::mediumMs(), QStringLiteral("marking size")),
              qPrintable(QStringLiteral("%1 is %2 px wide, the marker %3 px").arg(markingName).arg(markingWidth()).arg(markerSize)));
 }
 
@@ -277,27 +277,28 @@ void PlanRallyUITest::_testRallyTabListsSelectsAndDeletesPoints()
     // Map clicks on the Rally tab add points and select the newest
     QVERIFY_NO_FAILURE(_clickMap(0.3, 0.4));
     QVERIFY_NO_FAILURE(_clickMap(0.3, 0.6));
-    QVERIFY2(waitForCondition([&] { return rally->points()->count() == 2; }, 2000, QStringLiteral("points added")), "Map clicks did not add rally points");
+    QVERIFY2(waitForCondition([&] { return rally->points()->count() == 2; }, TestTimeout::mediumMs(), QStringLiteral("points added")), "Map clicks did not add rally points");
     verifyVisibility(QStringLiteral("planPanel_rallyRow_0"), true, QStringLiteral("first row"));
     verifyVisibility(QStringLiteral("planPanel_rallyRow_1"), true, QStringLiteral("second row"));
     verifyProperty(QStringLiteral("planPanel_rallyRow_1"), "selected", true, QStringLiteral("newest point selected"));
     QVERIFY_NO_FAILURE(verifyText(QStringLiteral("planPanel_rallyInspector_title"), QStringLiteral("Rally Point 2"), QStringLiteral("newest title")));
 
     QVERIFY2(clickButton(QStringLiteral("planPanel_rallyRow_0")), "Failed to click the first row");
-    QVERIFY2(waitForCondition([&] { return rally->currentRallyPoint() == rally->points()->get(0); }, 2000, QStringLiteral("row selects point")),
+    QVERIFY2(waitForCondition([&] { return rally->currentRallyPoint() == rally->points()->get(0); }, TestTimeout::mediumMs(), QStringLiteral("row selects point")),
              "Clicking a rally row did not select the point");
     verifyProperty(QStringLiteral("planPanel_rallyRow_0"), "selected", true, QStringLiteral("clicked row selected"));
     verifyProperty(QStringLiteral("planPanel_rallyRow_1"), "selected", false, QStringLiteral("other row deselected"));
     QVERIFY_NO_FAILURE(verifyText(QStringLiteral("planPanel_rallyInspector_title"), QStringLiteral("Rally Point 1"), QStringLiteral("clicked title")));
 
     QVERIFY2(clickButton(QStringLiteral("planPanel_rallyInspector_delete")), "Failed to delete the point");
-    QVERIFY2(waitForCondition([&] { return rally->points()->count() == 1; }, 2000, QStringLiteral("point deleted")), "Delete did not remove the rally point");
-    QVERIFY2(waitForCondition([&] { return !findVisibleItem(_rootItem, QStringLiteral("planPanel_rallyRow_1"), 0); }, 2000, QStringLiteral("row removed")),
+    QVERIFY2(waitForCondition([&] { return rally->points()->count() == 1; }, TestTimeout::mediumMs(), QStringLiteral("point deleted")), "Delete did not remove the rally point");
+    QVERIFY2(waitForCondition([&] { return !findVisibleItem(_rootItem, QStringLiteral("planPanel_rallyRow_1"), 0); }, TestTimeout::mediumMs(), QStringLiteral("row removed")),
              "Deleted point still has a row");
 
     // The inspector closes when the last point goes
     QVERIFY2(clickButton(QStringLiteral("planPanel_rallyInspector_delete")), "Failed to delete the last point");
-    QVERIFY2(waitForCondition([&] { return rally->points()->count() == 0; }, 2000, QStringLiteral("last point deleted")), "Delete did not remove the last rally point");
+    QVERIFY2(waitForCondition([&] { return rally->points()->count() == 0; }, TestTimeout::mediumMs(), QStringLiteral("last point deleted")),
+             "Delete did not remove the last rally point");
     verifyVisibility(QStringLiteral("planPanel_rallyInspector_title"), false, QStringLiteral("inspector closed"));
 }
 
@@ -311,7 +312,7 @@ void PlanRallyUITest::_testRallyInspectorStepsInDrillIn()
     for (int i = 0; i < 3; i++) {
         QVERIFY_NO_FAILURE(_clickMap(0.25 + (0.05 * i), 0.3 + (0.1 * i)));
     }
-    QVERIFY2(waitForCondition([&] { return rally->points()->count() == 3; }, 2000, QStringLiteral("points added")), "Map clicks did not add rally points");
+    QVERIFY2(waitForCondition([&] { return rally->points()->count() == 3; }, TestTimeout::mediumMs(), QStringLiteral("points added")), "Map clicks did not add rally points");
 
     QQuickItem* const listInspector = findItem(_rootItem, QStringLiteral("planPanel_rallyListInspector"));
     QVERIFY(listInspector);

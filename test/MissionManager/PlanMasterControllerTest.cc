@@ -571,17 +571,17 @@ void PlanMasterControllerTest::_testEmptyPlanLoadsVehicleOnce()
     QFETCH(bool, transferInProgress);
     QFETCH(bool, editDuringTransfer);
     _connectMockLink(MAV_AUTOPILOT_PX4);
-    QTRY_VERIFY_WITH_TIMEOUT(_vehicle->initialPlanRequestComplete(), 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(_vehicle->initialPlanRequestComplete(), TestTimeout::longMs());
 
     RallyPointManager* const manager = _vehicle->rallyPointManager();
     const QGeoCoordinate coordinate(47.1, 8.1, 10);
     QSignalSpy sendSpy(manager, &RallyPointManager::sendComplete);
     QSignalSpy loadSpy(manager, &RallyPointManager::loadComplete);
     manager->sendToVehicle({{coordinate, MAV_FRAME_GLOBAL_RELATIVE_ALT}});
-    QTRY_COMPARE_WITH_TIMEOUT(sendSpy.count(), 1, 10000);
+    QTRY_COMPARE_WITH_TIMEOUT(sendSpy.count(), 1, TestTimeout::longMs());
     QVERIFY(!sendSpy.first().at(0).toBool());
     manager->loadFromVehicle();
-    QTRY_COMPARE_WITH_TIMEOUT(loadSpy.count(), 1, 10000);
+    QTRY_COMPARE_WITH_TIMEOUT(loadSpy.count(), 1, TestTimeout::longMs());
     QVERIFY(_masterController->isEmpty());
 
     if (transferInProgress) {
@@ -593,12 +593,12 @@ void PlanMasterControllerTest::_testEmptyPlanLoadsVehicleOnce()
     RallyPointController* const rally = _masterController->rallyPointController();
     if (editDuringTransfer) {
         rally->addPoint(QGeoCoordinate(47.2, 8.2));
-        QTRY_VERIFY_WITH_TIMEOUT(!_masterController->initialPlanLoadPending(), 10000);
+        QTRY_VERIFY_WITH_TIMEOUT(!_masterController->initialPlanLoadPending(), TestTimeout::longMs());
         QCOMPARE(rally->points()->count(), 1);
         QCOMPARE(rally->points()->value<RallyPoint*>(0)->coordinate().latitude(), 47.2);
         QVERIFY(_masterController->dirtyForSave());
     } else {
-        QTRY_COMPARE_WITH_TIMEOUT(rally->points()->count(), 1, 10000);
+        QTRY_COMPARE_WITH_TIMEOUT(rally->points()->count(), 1, TestTimeout::longMs());
         QCOMPARE(rally->points()->value<RallyPoint*>(0)->coordinate(), coordinate);
         QVERIFY(!_masterController->dirtyForSave());
 
@@ -606,7 +606,7 @@ void PlanMasterControllerTest::_testEmptyPlanLoadsVehicleOnce()
         QCOMPARE(rally->points()->count(), 2);
     }
     _masterController->loadFromVehicle();
-    QTRY_VERIFY_WITH_TIMEOUT(!_masterController->syncInProgress(), 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(!_masterController->syncInProgress(), TestTimeout::longMs());
     QCOMPARE(rally->points()->count(), 1);
     QCOMPARE(rally->points()->value<RallyPoint*>(0)->coordinate(), coordinate);
 }
@@ -850,7 +850,7 @@ void PlanMasterControllerTest::_testEditsDuringBackgroundTransferAreDirty()
 {
     QFETCH(QString, transfer);
     _connectMockLink(MAV_AUTOPILOT_PX4);
-    QTRY_VERIFY_WITH_TIMEOUT(_vehicle->initialPlanRequestComplete(), 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(_vehicle->initialPlanRequestComplete(), TestTimeout::longMs());
     if (transfer.startsWith(QStringLiteral("upload home")) || transfer == QStringLiteral("download home")) {
         QGeoCoordinate home(47.3977, 8.5456, 488.0);
         _vehicle->_setHomePosition(home);
@@ -932,7 +932,7 @@ void PlanMasterControllerTest::_testEditsDuringBackgroundTransferAreDirty()
             }
         }
     }
-    QTRY_VERIFY_WITH_TIMEOUT(!_masterController->syncInProgress(), 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(!_masterController->syncInProgress(), TestTimeout::longMs());
     if (transfer.endsWith(QStringLiteral("error"))) {
         QCOMPARE(missionError.count(), 1);
     }
@@ -1246,7 +1246,7 @@ void PlanMasterControllerTest::_testStaleInitialPlanLoadRallyCompletePreservesPl
 void PlanMasterControllerTest::_testShowPlanFromVehicleClearsFileAssociation()
 {
     _connectMockLink(MAV_AUTOPILOT_PX4);
-    QTRY_VERIFY_WITH_TIMEOUT(_masterController->managerVehicle()->initialPlanRequestComplete(), 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(_masterController->managerVehicle()->initialPlanRequestComplete(), TestTimeout::longMs());
 
     _masterController->loadFromFile(":/unittest/MissionPlanner.waypoints");
     QVERIFY(!_masterController->currentPlanFile().isEmpty());
@@ -1655,7 +1655,7 @@ void PlanMasterControllerTest::_testRallyPointDefaultAltitude()
 void PlanMasterControllerTest::_testRallyPointFramesSurviveVehicleRoundTrip()
 {
     _connectMockLink(MAV_AUTOPILOT_PX4);
-    QTRY_VERIFY_WITH_TIMEOUT(_vehicle->initialPlanRequestComplete(), 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(_vehicle->initialPlanRequestComplete(), TestTimeout::longMs());
 
     RallyPointManager* const rallyPointManager = _vehicle->rallyPointManager();
     QSignalSpy sendSpy(rallyPointManager, &RallyPointManager::sendComplete);
@@ -1666,12 +1666,12 @@ void PlanMasterControllerTest::_testRallyPointFramesSurviveVehicleRoundTrip()
         {QGeoCoordinate(47.2, 8.2, 500), MAV_FRAME_GLOBAL},
     };
     rallyPointManager->sendToVehicle(sentPoints);
-    QTRY_COMPARE_WITH_TIMEOUT(sendSpy.count(), 1, 10000);
+    QTRY_COMPARE_WITH_TIMEOUT(sendSpy.count(), 1, TestTimeout::longMs());
     QVERIFY(!sendSpy.first().at(0).toBool());
 
     loadSpy.clear();
     rallyPointManager->loadFromVehicle();
-    QTRY_VERIFY_WITH_TIMEOUT(!loadSpy.isEmpty(), 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(!loadSpy.isEmpty(), TestTimeout::longMs());
 
     const QList<RallyPointData> loadedPoints = rallyPointManager->points();
     QCOMPARE(loadedPoints.count(), sentPoints.count());

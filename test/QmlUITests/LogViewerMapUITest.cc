@@ -109,7 +109,7 @@ QQuickItem* LogViewerMapUITest::_openLogOnMapTab(bool takesOff, const QList<QGeo
     if (!clickButton(QStringLiteral("logViewer_openBinButton")) || !clickButton(QStringLiteral("logViewer_mapTabButton"))) {
         return fail("Log not opened on the Map tab");
     }
-    QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("logViewer_map"), TestTimeout::mediumMs());
+    QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("logViewer_map"));
     if (!map) {
         return fail("Log Viewer map not shown");
     }

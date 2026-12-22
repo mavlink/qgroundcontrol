@@ -71,7 +71,7 @@ void FlyViewGuidedUnitsUITest::_testSliderFollowsUnitsChange()
             mockLink->clearReceivedMavCommandCounts();
 
             // Confirm by emitting the delay button's activated signal instead of simulating press-and-hold
-            QQuickItem* const confirmButton = findVisibleItem(_rootItem, QStringLiteral("guidedActionConfirmButton"), 3000);
+            QQuickItem* const confirmButton = findVisibleItem(_rootItem, QStringLiteral("guidedActionConfirmButton"));
             QVERIFY2(confirmButton, "Guided action confirm button never became visible");
             QVERIFY(QMetaObject::invokeMethod(confirmButton, "activated"));
 

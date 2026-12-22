@@ -110,7 +110,7 @@ QQuickItem* CriticalVehicleMessageUITest::_openMAVLinkConsolePage()
         QTest::qFail("MAVLink Console analyze page button not found", __FILE__, __LINE__);
         return nullptr;
     }
-    QQuickItem* const page = findVisibleItem(_rootItem, objName(kConsolePageObjectName), TestTimeout::mediumMs());
+    QQuickItem* const page = findVisibleItem(_rootItem, objName(kConsolePageObjectName));
     if (!page) {
         QTest::qFail("MAVLink Console page never loaded", __FILE__, __LINE__);
     }
@@ -119,7 +119,7 @@ QQuickItem* CriticalVehicleMessageUITest::_openMAVLinkConsolePage()
 
 QQuickItem* CriticalVehicleMessageUITest::_focusConsoleTextArea()
 {
-    QQuickItem* const textArea = findVisibleItem(_rootItem, objName(kConsoleTextAreaObjectName), TestTimeout::mediumMs());
+    QQuickItem* const textArea = findVisibleItem(_rootItem, objName(kConsoleTextAreaObjectName));
     if (!textArea) {
         QTest::qFail("MAVLink Console text area not found", __FILE__, __LINE__);
         return nullptr;
@@ -195,64 +195,64 @@ void CriticalVehicleMessageUITest::_testPopupDoesNotStealMAVLinkConsoleFocus()
 
 void CriticalVehicleMessageUITest::_testPopupAcknowledgedByClick()
 {
-    runWithMockLink([] { return MockLink::startPX4MockLink(); },
-                    [&](QPointer<MockLink> /*mockLink*/, Vehicle* /*vehicle*/) {
-                        QVERIFY(_activateWindow());
+    runWithMockLink(
+        [] { return MockLink::startPX4MockLink(); },
+        [&](QPointer<MockLink> /*mockLink*/, Vehicle* /*vehicle*/) {
+            QVERIFY(_activateWindow());
 
-                        // The main status indicator drawer is on the Fly view toolbar.
-                        QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("mainView_fly"), TestTimeout::mediumMs()), "Fly view not visible");
+            // The main status indicator drawer is on the Fly view toolbar.
+            QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("mainView_fly")), "Fly view not visible");
 
-                        QObject* const popup = _criticalMessagePopup();
-                        QVERIFY(popup);
+            QObject* const popup = _criticalMessagePopup();
+            QVERIFY(popup);
 
-                        QVERIFY(_showCriticalMessage(objName(kFirstMessage)));
-                        QVERIFY(_waitForPopupOpened(popup, objName(kFirstMessage)));
-                        QVERIFY2(!popup->property("additionalCriticalMessagesReceived").toBool(), "additionalCriticalMessagesReceived set by a single message");
+            QVERIFY(_showCriticalMessage(objName(kFirstMessage)));
+            QVERIFY(_waitForPopupOpened(popup, objName(kFirstMessage)));
+            QVERIFY2(!popup->property("additionalCriticalMessagesReceived").toBool(), "additionalCriticalMessagesReceived set by a single message");
 
-                        QVERIFY2(clickButton(objName(kMessageTextObjectName)), "could not click the critical message toast");
-                        QVERIFY2(_waitForPopupClosed(popup), "clicking the critical message toast did not close it");
+            QVERIFY2(clickButton(objName(kMessageTextObjectName)), "could not click the critical message toast");
+            QVERIFY2(_waitForPopupClosed(popup), "clicking the critical message toast did not close it");
 
-                        QStringList stackedMessages;
-                        for (int i = 1; i <= kMaxShownMessages + 1; i++) {
-                            stackedMessages.append(QStringLiteral("Stacked critical vehicle message %1").arg(i));
-                        }
+            QStringList stackedMessages;
+            for (int i = 1; i <= kMaxShownMessages + 1; i++) {
+                stackedMessages.append(QStringLiteral("Stacked critical vehicle message %1").arg(i));
+            }
 
-                        QVERIFY(_showCriticalMessage(stackedMessages.first()));
-                        QVERIFY(_waitForPopupOpened(popup, stackedMessages.first()));
+            QVERIFY(_showCriticalMessage(stackedMessages.first()));
+            QVERIFY(_waitForPopupOpened(popup, stackedMessages.first()));
 
-                        // Errors arriving while the toast is up are added to it, up to the limit.
-                        for (int i = 1; i < kMaxShownMessages; i++) {
-                            QVERIFY(_showCriticalMessage(stackedMessages[i]));
-                        }
-                        const QString shownText = stackedMessages.mid(0, kMaxShownMessages).join(QStringLiteral("<br/>"));
-                        QVERIFY(verifyText(objName(kMessageTextObjectName), shownText, QStringLiteral("toast text with stacked messages")));
-                        QVERIFY2(!popup->property("additionalCriticalMessagesReceived").toBool(), "additionalCriticalMessagesReceived set before the toast was full");
+            // Errors arriving while the toast is up are added to it, up to the limit.
+            for (int i = 1; i < kMaxShownMessages; i++) {
+                QVERIFY(_showCriticalMessage(stackedMessages[i]));
+            }
+            const QString shownText = stackedMessages.mid(0, kMaxShownMessages).join(QStringLiteral("<br/>"));
+            QVERIFY(verifyText(objName(kMessageTextObjectName), shownText, QStringLiteral("toast text with stacked messages")));
+            QVERIFY2(!popup->property("additionalCriticalMessagesReceived").toBool(), "additionalCriticalMessagesReceived set before the toast was full");
 
-                        // Beyond the limit only the flag is set; the text doesn't change.
-                        QVERIFY(_showCriticalMessage(stackedMessages.last()));
-                        QTRY_VERIFY2_WITH_TIMEOUT(popup->property("additionalCriticalMessagesReceived").toBool(),
-                                                  "message beyond the limit did not set additionalCriticalMessagesReceived", TestTimeout::shortMs());
-                        QVERIFY(verifyText(objName(kMessageTextObjectName), shownText, QStringLiteral("toast text after a message beyond the limit")));
+            // Beyond the limit only the flag is set; the text doesn't change.
+            QVERIFY(_showCriticalMessage(stackedMessages.last()));
+            QTRY_VERIFY2_WITH_TIMEOUT(
+                popup->property("additionalCriticalMessagesReceived").toBool(), "message beyond the limit did not set additionalCriticalMessagesReceived", TestTimeout::shortMs());
+            QVERIFY(verifyText(objName(kMessageTextObjectName), shownText, QStringLiteral("toast text after a message beyond the limit")));
 
-                        // The "Click to see more" heading straddles the popup's top edge: its top half must acknowledge too
-                        QQuickItem* const heading = findVisibleItem(_rootItem, objName(kHeadingObjectName));
-                        QVERIFY2(heading, "critical message toast heading not visible");
-                        QVERIFY(_clickItemAt(heading, 0.5, 0.25, objName(kHeadingObjectName)));
-                        QVERIFY2(_waitForPopupClosed(popup), "clicking the critical message toast heading did not close it");
+            // The "Click to see more" heading straddles the popup's top edge: its top half must acknowledge too
+            QQuickItem* const heading = findVisibleItem(_rootItem, objName(kHeadingObjectName));
+            QVERIFY2(heading, "critical message toast heading not visible");
+            QVERIFY(_clickItemAt(heading, 0.5, 0.25, objName(kHeadingObjectName)));
+            QVERIFY2(_waitForPopupClosed(popup), "clicking the critical message toast heading did not close it");
 
-                        QVERIFY2(!popup->property("additionalCriticalMessagesReceived").toBool(),
-                                 "click closed the toast without acknowledging it: additionalCriticalMessagesReceived still set");
-                        QVERIFY2(findVisibleItem(_rootItem, objName(kIndicatorDrawerObjectName), TestTimeout::mediumMs()),
-                                 "acknowledging with additional messages pending did not drop the main status indicator tool");
-                        QQuickItem* const messagesTab = findVisibleItem(_rootItem, QStringLiteral("mainStatusMessagesTab"), TestTimeout::mediumMs());
-                        QVERIFY2(messagesTab, "Vehicle Messages tab not shown in the dropped main status indicator");
-                        QVERIFY2(messagesTab->property("checked").toBool(), "acknowledging with additional messages pending did not open the Vehicle Messages tab");
+            QVERIFY2(
+                !popup->property("additionalCriticalMessagesReceived").toBool(), "click closed the toast without acknowledging it: additionalCriticalMessagesReceived still set");
+            QVERIFY2(findVisibleItem(_rootItem, objName(kIndicatorDrawerObjectName)), "acknowledging with additional messages pending did not drop the main status indicator tool");
+            QQuickItem* const messagesTab = findVisibleItem(_rootItem, QStringLiteral("mainStatusMessagesTab"));
+            QVERIFY2(messagesTab, "Vehicle Messages tab not shown in the dropped main status indicator");
+            QVERIFY2(messagesTab->property("checked").toBool(), "acknowledging with additional messages pending did not open the Vehicle Messages tab");
 
-                        QTest::keyClick(_window, Qt::Key_Escape);
-                        QVERIFY2(waitForCondition([this] { return findVisibleItem(_rootItem, objName(kIndicatorDrawerObjectName), 0) == nullptr; }, TestTimeout::mediumMs(),
-                                                  QStringLiteral("main status indicator drawer closed")),
-                                 "main status indicator drawer did not close on Escape");
-                    });
+            QTest::keyClick(_window, Qt::Key_Escape);
+            QVERIFY2(waitForCondition([this] { return findVisibleItem(_rootItem, objName(kIndicatorDrawerObjectName), 0) == nullptr; }, TestTimeout::mediumMs(),
+                                      QStringLiteral("main status indicator drawer closed")),
+                     "main status indicator drawer did not close on Escape");
+        });
 }
 
 void CriticalVehicleMessageUITest::_testPopupStacksOnlyMessagesThatFit()

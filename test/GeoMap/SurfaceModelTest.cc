@@ -826,7 +826,7 @@ void SurfaceModelTest::_tallTerrainRecullsOnDataArrival()
     QVERIFY(field.insertTile(TileMath::TileKey{0, 0, 0}, constantGrid(500.0f)));
     QVERIFY2(!model.updateSettled(), "tall data arrival did not schedule a re-cull");
 
-    QTRY_VERIFY_WITH_TIMEOUT(model.updateSettled(), 5000);
+    QTRY_VERIFY_WITH_TIMEOUT(model.updateSettled(), TestTimeout::mediumMs());
     const QPointF cameraGround = camera.cameraGroundPosition();
     QVERIFY(model.visibleGroundRect().contains(cameraGround));
     bool renderedUnderCamera = false;

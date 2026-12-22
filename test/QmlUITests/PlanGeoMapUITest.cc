@@ -49,7 +49,6 @@ namespace {
 using PlanPanelUI::enterInvalidValue;
 using PlanPanelUI::findFactTextField;
 using PlanPanelUI::findGeoMapItems;
-using PlanPanelUI::geoMapVisualsLoaded;
 using PlanPanelUI::itemWindowCenter;
 using PlanPanelUI::kInspectorTitle;
 using PlanPanelUI::kWaypointButton;
@@ -142,7 +141,7 @@ void PlanGeoMapUITest::_testGeoMapMarkerClickSelectsItem()
         QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
         QVERIFY(map);
         VisualMissionItem* const waypoint = controller->visualItems()->value<VisualMissionItem*>(itemCount - 1);
-        QVERIFY(waitForCondition([&] { return !geoMapMarkerLabelText(map, waypoint).isEmpty(); }, 3000, QStringLiteral("markers")));
+        QVERIFY(waitForCondition([&] { return !geoMapMarkerLabelText(map, waypoint).isEmpty(); }, TestTimeout::mediumMs(), QStringLiteral("markers")));
         QCOMPARE(geoMapMarkerLabelText(map, target), QStringLiteral("T"));
         QCOMPARE(geoMapMarkerLabelText(map, waypoint), QString::number(waypoint->sequenceNumber()));
     }
@@ -159,7 +158,7 @@ void PlanGeoMapUITest::_testGeoMapMarkerClickSelectsItem()
         QVERIFY2(clickItemFraction(QStringLiteral("planView_map"), point.x() / map->width(), point.y() / map->height()), "Failed to click the item marker");
     }
 
-    QVERIFY2(waitForCondition([&] { return controller->currentPlanViewItem() == target; }, 2000, QStringLiteral("marker selects item")),
+    QVERIFY2(waitForCondition([&] { return controller->currentPlanViewItem() == target; }, TestTimeout::mediumMs(), QStringLiteral("marker selects item")),
              "Clicking the item marker did not select the item");
     QCOMPARE(controller->visualItems()->count(), itemCount);
     verifyText(QString::fromLatin1(kInspectorTitle), target->commandName(), QStringLiteral("inspector title"));
@@ -188,16 +187,18 @@ void PlanGeoMapUITest::_testGeoMapWaypointMarkerShowsMissionGimbalYaw()
         }
         return nullptr;
     };
-    QVERIFY2(waitForCondition([&] { return gimbalYawIndicator() != nullptr; }, 3000, QStringLiteral("marker loaded")), "The waypoint marker has no gimbal yaw indicator");
+    QVERIFY2(waitForCondition([&] { return gimbalYawIndicator() && isItemLoaded(gimbalYawIndicator()); }, TestTimeout::mediumMs(), QStringLiteral("marker loaded")),
+             "The waypoint marker has no gimbal yaw indicator");
     QVERIFY(qIsNaN(waypoint->missionGimbalYaw()));
     QVERIFY2(!gimbalYawIndicator()->isVisible(), "A waypoint without a gimbal yaw shows one");
 
     constexpr double gimbalYaw = 90.0;
     waypoint->cameraSection()->setSpecifyGimbal(true);
     waypoint->cameraSection()->gimbalYaw()->setRawValue(gimbalYaw);
-    QVERIFY2(waitForCondition([&] { return qFuzzyCompare(waypoint->missionGimbalYaw(), gimbalYaw); }, 3000, QStringLiteral("mission gimbal yaw")),
+    QVERIFY2(waitForCondition([&] { return qFuzzyCompare(waypoint->missionGimbalYaw(), gimbalYaw); }, TestTimeout::mediumMs(), QStringLiteral("mission gimbal yaw")),
              "The mission has no gimbal yaw at the waypoint");
-    QVERIFY2(waitForCondition([&] { return gimbalYawIndicator()->isVisible(); }, 2000, QStringLiteral("gimbal yaw shown")), "The waypoint marker does not show the gimbal yaw");
+    QVERIFY2(waitForCondition([&] { return gimbalYawIndicator()->isVisible(); }, TestTimeout::mediumMs(), QStringLiteral("gimbal yaw shown")),
+             "The waypoint marker does not show the gimbal yaw");
 
     // Relative to the vehicle's yaw there, and turned with the map
     const auto turnedTo = [&](double degrees) { return qAbs(std::remainder(gimbalYawIndicator()->rotation() - degrees, 360.0)) < 0.01; };
@@ -206,7 +207,8 @@ void PlanGeoMapUITest::_testGeoMapWaypointMarkerShowsMissionGimbalYaw()
         turnedTo(bearing + camera->heading()), qPrintable(QStringLiteral("The gimbal yaw is drawn at %1 for a bearing of %2").arg(gimbalYawIndicator()->rotation()).arg(bearing)));
     const double headingBefore = camera->heading();
     camera->setHeading(headingBefore + 30.0);
-    QVERIFY2(waitForCondition([&] { return turnedTo(bearing + camera->heading()); }, 2000, QStringLiteral("turned with the map")), "The gimbal yaw did not turn with the map");
+    QVERIFY2(waitForCondition([&] { return turnedTo(bearing + camera->heading()); }, TestTimeout::mediumMs(), QStringLiteral("turned with the map")),
+             "The gimbal yaw did not turn with the map");
     QVERIFY(!qFuzzyCompare(camera->heading() + 1, headingBefore + 1));
 }
 
@@ -317,9 +319,12 @@ void PlanGeoMapUITest::_testGeoMapMarkerDragMovesOnlyTheCurrentItem()
         return projected ? map->mapToScene(screenPoint.toPointF()).toPoint() : QPoint(-1, -1);
     };
 
-    // A home altitude that no terrain answer gives, to tell a drag that keeps it from one that resets it
+    // A home altitude that no terrain answer gives, to tell a drag that keeps it from one that resets it. The answer for
+    // the home position just set comes first: it would replace this altitude, which the other altitudes build on.
     constexpr double homeAltitudeBefore = 123.0;
-    auto* const homeAltitudeFact = controller->visualItems()->value<VisualMissionItem*>(0)->property("plannedHomePositionAltitude").value<Fact*>();
+    auto* const homeItem = controller->visualItems()->value<VisualMissionItem*>(0);
+    QVERIFY(waitForCondition([&] { return !qIsNaN(homeItem->terrainAltitude()); }, TestTimeout::mediumMs(), QStringLiteral("terrain altitude of home")));
+    auto* const homeAltitudeFact = homeItem->property("plannedHomePositionAltitude").value<Fact*>();
     QVERIFY(homeAltitudeFact);
     homeAltitudeFact->setRawValue(homeAltitudeBefore);
     QCOMPARE(controller->plannedHomePosition().altitude(), homeAltitudeBefore);
@@ -366,7 +371,7 @@ void PlanGeoMapUITest::_testGeoMapMarkerDragMovesOnlyTheCurrentItem()
     dragMouse(press, press + delta, Qt::LeftButton, modifiers);
 
     if (expectMove) {
-        QVERIFY2(waitForCondition([&] { return markerCoordinate().distanceTo(before) > 1.0; }, 2000, QStringLiteral("item moved")),
+        QVERIFY2(waitForCondition([&] { return markerCoordinate().distanceTo(before) > 1.0; }, TestTimeout::mediumMs(), QStringLiteral("item moved")),
                  "Dragging the current item's marker did not move the item");
         // The marker follows the cursor from where it was grabbed, so the item moves as far as the cursor did, with
         // its altitude untouched
@@ -388,7 +393,7 @@ void PlanGeoMapUITest::_testGeoMapMarkerDragMovesOnlyTheCurrentItem()
     } else {
         // The press went to the map gesture: the map followed the cursor and the item stayed put
         if (!modifiers) {
-            QVERIFY2(waitForCondition([&] { return (windowPoint(before) - start).manhattanLength() > 20; }, 2000, QStringLiteral("map panned")),
+            QVERIFY2(waitForCondition([&] { return (windowPoint(before) - start).manhattanLength() > 20; }, TestTimeout::mediumMs(), QStringLiteral("map panned")),
                      "Dragging another item's marker did not pan the map");
         }
         QVERIFY2(markerCoordinate().distanceTo(before) < 0.01, "Dragging a non-current marker moved its item");
@@ -407,7 +412,7 @@ void PlanGeoMapUITest::_testGeoMapMarkerDragMovesOnlyTheCurrentItem()
             unlockedPress = pin->mapToScene(QPointF(pin->width() / 2, pin->height() * kHomeMarkerHeadFractionY)).toPoint();
         }
         dragMouse(unlockedPress, unlockedPress + delta, Qt::LeftButton);
-        QVERIFY2(waitForCondition([&] { return markerCoordinate().distanceTo(unlockedBefore) > 1.0; }, 2000, QStringLiteral("unlocked item moved")),
+        QVERIFY2(waitForCondition([&] { return markerCoordinate().distanceTo(unlockedBefore) > 1.0; }, TestTimeout::mediumMs(), QStringLiteral("unlocked item moved")),
                  "Home or takeoff remained locked after the vehicle stopped");
     }
 }
@@ -463,7 +468,7 @@ void PlanGeoMapUITest::_testGeoMapLandingPatternDragMovesLandingAndTurnsApproach
                      const auto labels = findGeoMapItems(map, QStringLiteral("geoMapMissionLabel"));
                      return std::any_of(labels.cbegin(), labels.cend(), [&](QQuickItem* label) {
                          const QPointF center = label->mapToScene(QPointF(label->width() / 2, label->height() / 2));
-                         return label->isVisible() && ((center.toPoint() - start).manhattanLength() <= 2) && geoMapVisualsLoaded(label);
+                         return label->isVisible() && ((center.toPoint() - start).manhattanLength() <= 2) && isItemLoaded(label);
                      });
                  },
                  TestTimeout::mediumMs(), QStringLiteral("landing pattern marker")),
@@ -476,7 +481,7 @@ void PlanGeoMapUITest::_testGeoMapLandingPatternDragMovesLandingAndTurnsApproach
     dragMouse(start, start + delta);
 
     if (!selected) {
-        QVERIFY2(waitForCondition([&] { return (windowPoint(landingBefore) - start).manhattanLength() > 20; }, 2000, QStringLiteral("map panned")),
+        QVERIFY2(waitForCondition([&] { return (windowPoint(landingBefore) - start).manhattanLength() > 20; }, TestTimeout::mediumMs(), QStringLiteral("map panned")),
                  "Dragging the marker of an unselected landing pattern did not pan the map");
         QCOMPARE(pattern->landingCoordinate(), landingBefore);
         QCOMPARE(pattern->finalApproachCoordinate(), approachBefore);
@@ -486,9 +491,9 @@ void PlanGeoMapUITest::_testGeoMapLandingPatternDragMovesLandingAndTurnsApproach
 
     if (dragLandingPoint) {
         // The whole pattern follows the landing point
-        QVERIFY2(
-            waitForCondition([&] { return (windowPoint(pattern->landingCoordinate()) - (start + delta)).manhattanLength() <= 4; }, 2000, QStringLiteral("landing point dragged")),
-            "Dragging the landing point did not move it under the cursor");
+        QVERIFY2(waitForCondition([&] { return (windowPoint(pattern->landingCoordinate()) - (start + delta)).manhattanLength() <= 4; }, TestTimeout::mediumMs(),
+                                  QStringLiteral("landing point dragged")),
+                 "Dragging the landing point did not move it under the cursor");
         QCOMPARE_LT(azimuthDifference(approachAzimuth(), azimuthBefore), 0.1);
     } else {
         // The approach point only turns about the landing point, towards the cursor
@@ -497,7 +502,7 @@ void PlanGeoMapUITest::_testGeoMapLandingPatternDragMovesLandingAndTurnsApproach
             map, "toCoordinate", Q_RETURN_ARG(QVariant, cursor), Q_ARG(QVariant, QVariant::fromValue(map->mapFromScene(start + delta))), Q_ARG(QVariant, false)));
         const double cursorAzimuth = landingBefore.azimuthTo(cursor.value<QGeoCoordinate>());
         QCOMPARE_GT(azimuthDifference(cursorAzimuth, azimuthBefore), 5.0);
-        QVERIFY2(waitForCondition([&] { return azimuthDifference(approachAzimuth(), cursorAzimuth) < 1.0; }, 2000, QStringLiteral("approach point turned")),
+        QVERIFY2(waitForCondition([&] { return azimuthDifference(approachAzimuth(), cursorAzimuth) < 1.0; }, TestTimeout::mediumMs(), QStringLiteral("approach point turned")),
                  "Dragging the approach point did not turn it towards the cursor");
         QCOMPARE_LT(pattern->landingCoordinate().distanceTo(landingBefore), 0.01);
     }
@@ -537,7 +542,8 @@ void PlanGeoMapUITest::_testGeoMapLoiterCircleEditsTheSelectedItem()
     loiter->setCommand(MAV_CMD_NAV_LOITER_UNLIM);
     loiter->setRadius(-radiusBefore);
     QVERIFY(loiter->showLoiterRadius());
-    QVERIFY2(waitForCondition([&] { return visibleItem(radiusHandleName) != nullptr; }, 3000, QStringLiteral("radius handle")), "The selected loiter item shows no radius handle");
+    QVERIFY2(waitForCondition([&] { return visibleItem(radiusHandleName) != nullptr; }, TestTimeout::mediumMs(), QStringLiteral("radius handle")),
+             "The selected loiter item shows no radius handle");
     QQuickItem* const circleVisuals = visibleItem(QStringLiteral("geoMapWaypointLoiterCircle"));
     QVERIFY(circleVisuals);
     auto* const circle = qobject_cast<QGCMapCircle*>(circleVisuals->property("mapCircle").value<QObject*>());
@@ -564,7 +570,7 @@ void PlanGeoMapUITest::_testGeoMapLoiterCircleEditsTheSelectedItem()
     // Ground distance of the two pixels the ends of a drag are rounded by
     const double tolerance = 2.0 * (radiusAfter - radiusBefore) / (end.x() - start.x());
     dragMouse(start, end);
-    QVERIFY2(waitForCondition([&] { return qAbs(loiter->loiterRadius() + radiusAfter) < tolerance; }, 2000, QStringLiteral("radius dragged")),
+    QVERIFY2(waitForCondition([&] { return qAbs(loiter->loiterRadius() + radiusAfter) < tolerance; }, TestTimeout::mediumMs(), QStringLiteral("radius dragged")),
              qPrintable(QStringLiteral("Dragging the radius handle left the radius at %1").arg(loiter->loiterRadius())));
     QVERIFY2(controller->dirty(), "The drag did not mark the plan as changed");
 
@@ -573,19 +579,19 @@ void PlanGeoMapUITest::_testGeoMapLoiterCircleEditsTheSelectedItem()
     QQuickItem* const arrow = visibleItem(rotationIndicatorName);
     QVERIFY2(arrow, "The loiter circle shows no direction arrow");
     QTest::mouseClick(_window, Qt::LeftButton, Qt::NoModifier, itemWindowCenter(arrow));
-    QVERIFY2(waitForCondition([&] { return qFuzzyCompare(loiter->loiterRadius(), -draggedRadius); }, 2000, QStringLiteral("direction flipped")),
+    QVERIFY2(waitForCondition([&] { return qFuzzyCompare(loiter->loiterRadius(), -draggedRadius); }, TestTimeout::mediumMs(), QStringLiteral("direction flipped")),
              "Clicking the direction arrow did not reverse the loiter direction");
 
     // A handle dragged onto the loiter point leaves a radius: none would lose the direction, which is its sign
     dragMouse(itemWindowCenter(visibleItem(radiusHandleName)), itemWindowCenter(loiterMarker));
-    QVERIFY2(waitForCondition([&] { return loiter->loiterRadius() != -draggedRadius; }, 2000, QStringLiteral("radius dragged to the loiter point")),
+    QVERIFY2(waitForCondition([&] { return loiter->loiterRadius() != -draggedRadius; }, TestTimeout::mediumMs(), QStringLiteral("radius dragged to the loiter point")),
              "Dragging the radius handle to the loiter point did not change the radius");
     QCOMPARE(loiter->loiterRadius(), 1.0);
     loiter->setRadius(-draggedRadius);
 
     // Another item selected: the circle stays, without its handle and with arrows that no longer take clicks
     controller->setCurrentPlanViewSeqNum(0, true /* force */);
-    QVERIFY2(waitForCondition([&] { return !visibleItem(radiusHandleName); }, 2000, QStringLiteral("radius handle hidden")),
+    QVERIFY2(waitForCondition([&] { return !visibleItem(radiusHandleName); }, TestTimeout::mediumMs(), QStringLiteral("radius handle hidden")),
              "The radius handle of an unselected loiter item is still shown");
     QVERIFY2(visibleItem(rotationIndicatorName), "The loiter circle of an unselected item is not shown");
     QTest::mouseClick(_window, Qt::LeftButton, Qt::NoModifier, itemWindowCenter(arrow));
@@ -594,7 +600,7 @@ void PlanGeoMapUITest::_testGeoMapLoiterCircleEditsTheSelectedItem()
 
     // Zoomed far out the takeoff marker stands for both items, and the circle stays
     map->setProperty("zoomLevel", 3.0);
-    QVERIFY2(waitForCondition([&] { return loiterMarker->property("collapsed").toBool(); }, 3000, QStringLiteral("markers grouped")),
+    QVERIFY2(waitForCondition([&] { return loiterMarker->property("collapsed").toBool(); }, TestTimeout::mediumMs(), QStringLiteral("markers grouped")),
              "The loiter marker did not join the overlap group of the takeoff marker");
     QVERIFY2(visibleItem(QStringLiteral("geoMapWaypointLoiterCircle")), "The loiter circle is hidden with its collapsed marker");
 }
@@ -628,13 +634,9 @@ void PlanGeoMapUITest::_testGeoMapLandingLoiterCircleEditsTheSelectedPattern()
     const auto visibleItem = [&](const QString& objectName) { return findVisibleItem(map, objectName, 0); };
     const QString radiusHandleName = QLatin1String(kCircleRadiusHandle);
     const QString rotationIndicatorName = QLatin1String(kCircleRotationIndicator);
-    QVERIFY2(waitForCondition(
-                 [&] {
-                     const QQuickItem* const handle = visibleItem(radiusHandleName);
-                     return handle && geoMapVisualsLoaded(handle);
-                 },
-                 TestTimeout::mediumMs(), QStringLiteral("radius handle")),
-             "The loiter circle of the selected landing pattern shows no radius handle");
+    QQuickItem* const radiusHandle = findVisibleItem(map, radiusHandleName);
+    QVERIFY2(radiusHandle, "The loiter circle of the selected landing pattern shows no radius handle");
+    QVERIFY(waitForItemReady(radiusHandle, radiusHandleName));
     controller->setDirty(false);
 
     // A radius change keeps the point the glide slope starts at and moves the loiter point, so the handle is across
@@ -655,8 +657,9 @@ void PlanGeoMapUITest::_testGeoMapLandingLoiterCircleEditsTheSelectedPattern()
     QCOMPARE_GT(handleTravel.manhattanLength(), 10);
     const double tolerance = 2.0 * (2 * (radiusAfter - radiusBefore)) / std::hypot(handleTravel.x(), handleTravel.y());
     dragMouse(start, end);
-    QVERIFY2(waitForCondition([&] { return qAbs(pattern->loiterRadius()->rawValue().toDouble() - radiusAfter) < tolerance; }, 2000, QStringLiteral("radius dragged")),
-             qPrintable(QStringLiteral("Dragging the radius handle left the radius at %1").arg(pattern->loiterRadius()->rawValue().toDouble())));
+    QVERIFY2(
+        waitForCondition([&] { return qAbs(pattern->loiterRadius()->rawValue().toDouble() - radiusAfter) < tolerance; }, TestTimeout::mediumMs(), QStringLiteral("radius dragged")),
+        qPrintable(QStringLiteral("Dragging the radius handle left the radius at %1").arg(pattern->loiterRadius()->rawValue().toDouble())));
     QCOMPARE_LT(pattern->slopeStartCoordinate().distanceTo(slopeStart), 0.01);
     QVERIFY2((itemWindowCenter(visibleItem(radiusHandleName)) - windowPoint(handleAfter)).manhattanLength() <= 4,
              "The radius handle did not stay on the diameter through the start of the glide slope");
@@ -668,7 +671,8 @@ void PlanGeoMapUITest::_testGeoMapLandingLoiterCircleEditsTheSelectedPattern()
     const QPoint pastSlopeStart = windowPoint(slopeStart.atDistanceAndAzimuth(100, diameterAzimuth + 180));
     QVERIFY2(map->contains(map->mapFromScene(pastSlopeStart)), "The drag ends off screen");
     dragMouse(itemWindowCenter(visibleItem(radiusHandleName)), pastSlopeStart);
-    QVERIFY2(waitForCondition([&] { return pattern->loiterRadius()->rawValue().toDouble() < radiusBefore; }, 2000, QStringLiteral("radius dragged past the glide slope start")),
+    QVERIFY2(waitForCondition([&] { return pattern->loiterRadius()->rawValue().toDouble() < radiusBefore; }, TestTimeout::mediumMs(),
+                              QStringLiteral("radius dragged past the glide slope start")),
              "Dragging the radius handle past the start of the glide slope did not shrink the circle");
     QCOMPARE(pattern->loiterRadius()->rawValue().toDouble(), minimumRadius);
     pattern->loiterRadius()->setRawValue(radiusAfter);
@@ -676,13 +680,13 @@ void PlanGeoMapUITest::_testGeoMapLandingLoiterCircleEditsTheSelectedPattern()
     QQuickItem* const arrow = visibleItem(rotationIndicatorName);
     QVERIFY2(arrow, "The loiter circle shows no direction arrow");
     QTest::mouseClick(_window, Qt::LeftButton, Qt::NoModifier, itemWindowCenter(arrow));
-    QVERIFY2(waitForCondition([&] { return !pattern->loiterClockwise()->rawValue().toBool(); }, 2000, QStringLiteral("direction flipped")),
+    QVERIFY2(waitForCondition([&] { return !pattern->loiterClockwise()->rawValue().toBool(); }, TestTimeout::mediumMs(), QStringLiteral("direction flipped")),
              "Clicking the direction arrow did not reverse the loiter direction");
 
     // Another item selected: the circle stays, without its handle and with arrows that no longer take clicks
     const double draggedRadius = pattern->loiterRadius()->rawValue().toDouble();
     controller->setCurrentPlanViewSeqNum(0, true /* force */);
-    QVERIFY2(waitForCondition([&] { return !visibleItem(radiusHandleName); }, 2000, QStringLiteral("radius handle hidden")),
+    QVERIFY2(waitForCondition([&] { return !visibleItem(radiusHandleName); }, TestTimeout::mediumMs(), QStringLiteral("radius handle hidden")),
              "The radius handle of an unselected landing pattern is still shown");
     QVERIFY2(visibleItem(rotationIndicatorName), "The loiter circle of an unselected landing pattern is not shown");
     QTest::mouseClick(_window, Qt::LeftButton, Qt::NoModifier, itemWindowCenter(arrow));
@@ -691,7 +695,7 @@ void PlanGeoMapUITest::_testGeoMapLandingLoiterCircleEditsTheSelectedPattern()
 
     // Without a loiter the pattern has no circle
     pattern->useLoiterToAlt()->setRawValue(false);
-    QVERIFY2(waitForCondition([&] { return !visibleItem(rotationIndicatorName); }, 2000, QStringLiteral("circle hidden")),
+    QVERIFY2(waitForCondition([&] { return !visibleItem(rotationIndicatorName); }, TestTimeout::mediumMs(), QStringLiteral("circle hidden")),
              "A landing pattern without a loiter still shows a loiter circle");
 }
 
@@ -736,7 +740,7 @@ void PlanGeoMapUITest::_testSplitIndicatorInsertsWaypointOnTheCurrentLeg()
                      const auto indicators = findGeoMapItems(map, indicatorName);
                      return !indicators.isEmpty() && indicators.first()->isVisible();
                  },
-                 3000, QStringLiteral("split indicator shown")),
+                 TestTimeout::mediumMs(), QStringLiteral("split indicator shown")),
              "The split indicator is not shown on the current leg");
 
     QQuickItem* const indicator = findGeoMapItems(map, indicatorName).first();
@@ -750,15 +754,16 @@ void PlanGeoMapUITest::_testSplitIndicatorInsertsWaypointOnTheCurrentLeg()
         QVERIFY(previous && climbTo);
         climbTo->altitude()->setRawValue(previous->altitude()->rawValue().toDouble() + 400.0);
         climbTo->setCoordinate(previous->coordinate());
-        QVERIFY2(
-            waitForCondition([&] { return !indicatorVisible(); }, 3000, QStringLiteral("split indicator hidden")), "The split indicator shows on a leg with no length on screen");
+        QVERIFY2(waitForCondition([&] { return !indicatorVisible(); }, TestTimeout::mediumMs(), QStringLiteral("split indicator hidden")),
+                 "The split indicator shows on a leg with no length on screen");
 
         auto* const camera = map->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
         QVERIFY2(camera, "GeoMapCamera not found");
         camera->setMode(GeoMapCamera::Mode::Mode3D);
-        QVERIFY2(waitForCondition([&] { return qFuzzyCompare(camera->tilt(), GeoMapCamera::kDefault3DTilt); }, 3000, QStringLiteral("3D tilt")), "The camera did not tilt into 3D");
-        QVERIFY2(
-            waitForCondition(indicatorVisible, 3000, QStringLiteral("split indicator shown in 3D")), "The split indicator is not shown on a climb that is long on screen in 3D");
+        QVERIFY2(waitForCondition([&] { return qFuzzyCompare(camera->tilt(), GeoMapCamera::kDefault3DTilt); }, TestTimeout::mediumMs(), QStringLiteral("3D tilt")),
+                 "The camera did not tilt into 3D");
+        QVERIFY2(waitForCondition(indicatorVisible, TestTimeout::mediumMs(), QStringLiteral("split indicator shown in 3D")),
+                 "The split indicator is not shown on a climb that is long on screen in 3D");
 
         // Halfway up the climb, clear of the markers at its two ends
         const auto* const climb = controller->property("splitSegment").value<FlightPathSegment*>();
@@ -777,7 +782,7 @@ void PlanGeoMapUITest::_testSplitIndicatorInsertsWaypointOnTheCurrentLeg()
                          editorField = findFactTextField(findVisibleItem(_rootItem, QStringLiteral("planPanel_inspectorEditor"), 0));
                          return editorField != nullptr;
                      },
-                     2000, QStringLiteral("editor field")),
+                     TestTimeout::mediumMs(), QStringLiteral("editor field")),
                  "The item editor shows no Fact text field");
         const QVariant validValue = editorField->property("fact").value<QObject*>()->property("valueString");
         QVERIFY2(enterInvalidValue(editorField), "Non-numeric value was accepted");
@@ -789,7 +794,7 @@ void PlanGeoMapUITest::_testSplitIndicatorInsertsWaypointOnTheCurrentLeg()
     }
     QVERIFY2(clickButton(indicatorName), "Failed to click the split indicator");
 
-    QVERIFY2(waitForCondition([&] { return controller->visualItems()->count() == itemCount + 1; }, 2000, QStringLiteral("waypoint inserted")),
+    QVERIFY2(waitForCondition([&] { return controller->visualItems()->count() == itemCount + 1; }, TestTimeout::mediumMs(), QStringLiteral("waypoint inserted")),
              "Clicking the split indicator did not insert a waypoint");
     // The new waypoint is in the middle of the leg, before the item the leg arrived at, and is the one being edited
     VisualMissionItem* const inserted = controller->visualItems()->value<VisualMissionItem*>(itemCount - 1);
@@ -866,7 +871,7 @@ void PlanGeoMapUITest::_testGeoMapTerrainRelativeDragKeepsTheMarkerUnderTheCurso
     QVERIFY(map->setProperty("zoomLevel", 17.0));
     QVERIFY(map->setProperty("center", QVariant::fromValue(targetCoordinate())));
     camera->setMode(GeoMapCamera::Mode::Mode3D);
-    QVERIFY2(waitForCondition([&] { return qFuzzyCompare(camera->tilt(), GeoMapCamera::kDefault3DTilt); }, 3000, QStringLiteral("3D transition")),
+    QVERIFY2(waitForCondition([&] { return qFuzzyCompare(camera->tilt(), GeoMapCamera::kDefault3DTilt); }, TestTimeout::mediumMs(), QStringLiteral("3D transition")),
              "The camera did not finish the transition to 3D");
 
     const auto markerPoint = [&]() {
@@ -879,7 +884,7 @@ void PlanGeoMapUITest::_testGeoMapTerrainRelativeDragKeepsTheMarkerUnderTheCurso
                      const QPoint point = markerPoint();
                      return map->contains(map->mapFromScene(point));
                  },
-                 5000, QStringLiteral("marker on screen")),
+                 TestTimeout::mediumMs(), QStringLiteral("marker on screen")),
              "The marker is not on screen");
 
     const QGeoCoordinate before = targetCoordinate();
@@ -890,7 +895,8 @@ void PlanGeoMapUITest::_testGeoMapTerrainRelativeDragKeepsTheMarkerUnderTheCurso
     QTest::mouseMove(_window, start + delta);
     QTest::mouseRelease(_window, Qt::LeftButton, Qt::NoModifier, start + delta);
 
-    QVERIFY2(waitForCondition([&] { return targetCoordinate().distanceTo(before) > 1.0; }, 2000, QStringLiteral("marker moved")), "Dragging the current marker did not move it");
+    QVERIFY2(waitForCondition([&] { return targetCoordinate().distanceTo(before) > 1.0; }, TestTimeout::mediumMs(), QStringLiteral("marker moved")),
+             "Dragging the current marker did not move it");
     // Half a second after it moves, a waypoint asks QGC's terrain query for its altitude. The unit test terrain
     // answering it has no debug hills and would take the marker off them, so that answer is dropped: the marker
     // is checked where the drag left it, at its height above the hills. The marker is usually there before an
@@ -908,7 +914,7 @@ void PlanGeoMapUITest::_testGeoMapTerrainRelativeDragKeepsTheMarkerUnderTheCurso
         return !terrainAnswerDropped || (end - (start + delta)).manhattanLength() <= 6;
     };
     QVERIFY2(
-        waitForCondition(markerUnderCursor, 5000, QStringLiteral("marker under the cursor")),
+        waitForCondition(markerUnderCursor, TestTimeout::mediumMs(), QStringLiteral("marker under the cursor")),
         qPrintable(QStringLiteral("Marker ended at %1,%2 instead of under the cursor at %3,%4").arg(end.x()).arg(end.y()).arg(start.x() + delta.x()).arg(start.y() + delta.y())));
     QVERIFY2(terrainAnswerDropped, "VisualMissionItem::_terrainHeightsReceived(TerrainHeights) could not be invoked");
 }
@@ -941,21 +947,22 @@ void PlanGeoMapUITest::_testGeoMapMarkerShowsWhileTerrainAltitudePending()
         return nullptr;
     };
     QQuickItem* marker = nullptr;
-    QVERIFY2(waitForCondition([&] { return (marker = findMarker(map)) != nullptr; }, 3000, QStringLiteral("waypoint marker created")), "No marker was created for the waypoint");
+    QVERIFY2(waitForCondition([&] { return (marker = findMarker(map)) != nullptr; }, TestTimeout::mediumMs(), QStringLiteral("waypoint marker created")),
+             "No marker was created for the waypoint");
 
     // The direction arrows show once every altitude of their segment is known, and not while one is pending
     const auto arrowsVisible = [&](bool visible) {
         const auto arrows = findGeoMapItems(map, QStringLiteral("geoMapDirectionArrow"));
         return !arrows.isEmpty() && std::all_of(arrows.cbegin(), arrows.cend(), [&](QQuickItem* arrow) { return arrow->isVisible() == visible; });
     };
-    QVERIFY2(waitForCondition(
-                 [&] { return !qIsNaN(waypoint->property("amslEntryAlt").toDouble()) && arrowsVisible(true); }, 8000, QStringLiteral("direction arrows with known altitudes")),
+    QVERIFY2(waitForCondition([&] { return !qIsNaN(waypoint->property("amslEntryAlt").toDouble()) && arrowsVisible(true); }, TestTimeout::longMs(),
+                              QStringLiteral("direction arrows with known altitudes")),
              "The direction arrows are not shown once the terrain altitudes are known");
 
     // Back to waiting on the terrain query
     QVERIFY(QMetaObject::invokeMethod(waypoint, "_terrainHeightsReceived", Q_ARG(TerrainHeights, TerrainHeights())));
     QVERIFY2(qIsNaN(waypoint->property("amslEntryAlt").toDouble()), "The waypoint must be waiting on terrain data");
-    QVERIFY2(waitForCondition([&] { return arrowsVisible(false); }, 3000, QStringLiteral("direction arrows hidden")),
+    QVERIFY2(waitForCondition([&] { return arrowsVisible(false); }, TestTimeout::mediumMs(), QStringLiteral("direction arrows hidden")),
              "The direction arrows are not hidden while a terrain altitude is pending");
 
     // Without an altitude the marker would sit at sea level, below the terrain surface, until the query answers
@@ -980,16 +987,17 @@ void PlanGeoMapUITest::_testGeoMapMarkerShowsWhileTerrainAltitudePending()
         QMetaObject::invokeMethod(surfaceModel, "terrainHeightAt", Q_RETURN_ARG(double, terrainHeight), Q_ARG(QGeoCoordinate, coordinate));
         return terrainHeight;
     };
-    QVERIFY2(waitForCondition([&] { return terrainHeightAt(waypointCoordinate) >= 5.0; }, 3000, QStringLiteral("hills under the waypoint")),
+    QVERIFY2(waitForCondition([&] { return terrainHeightAt(waypointCoordinate) >= 5.0; }, TestTimeout::mediumMs(), QStringLiteral("hills under the waypoint")),
              "The debug hills did not raise the terrain under the waypoint");
     const double heightAboveTerrain = qvariant_cast<Fact*>(waypoint->property("altitude"))->rawValue().toDouble();
     const auto standsAboveTerrain = [&](const QGeoCoordinate& coordinate, double bias) {
         return qAbs(coordinate.altitude() + bias - terrainHeightAt(coordinate) - heightAboveTerrain) < 0.5;
     };
-    QVERIFY2(waitForCondition([&] { return standsAboveTerrain(marker->property("coordinate").value<QGeoCoordinate>(), 0); }, 3000, QStringLiteral("marker follows the terrain")),
+    QVERIFY2(waitForCondition([&] { return standsAboveTerrain(marker->property("coordinate").value<QGeoCoordinate>(), 0); }, TestTimeout::mediumMs(),
+                              QStringLiteral("marker follows the terrain")),
              "The waypoint marker did not follow the terrain that arrived while its altitude is pending");
 
-    QQuickItem* const missionPath = findVisibleItem(_rootItem, QStringLiteral("geoMapMissionPath"), 3000);
+    QQuickItem* const missionPath = findVisibleItem(_rootItem, QStringLiteral("geoMapMissionPath"));
     QVERIFY(missionPath);
     const auto routeFollowsTerrain = [&] {
         const QVariantList points = missionPath->property("_routePoints").toList();
@@ -1003,7 +1011,7 @@ void PlanGeoMapUITest::_testGeoMapMarkerShowsWhileTerrainAltitudePending()
         }
         return false;
     };
-    QVERIFY2(waitForCondition(routeFollowsTerrain, 3000, QStringLiteral("route follows the terrain")),
+    QVERIFY2(waitForCondition(routeFollowsTerrain, TestTimeout::mediumMs(), QStringLiteral("route follows the terrain")),
              "The mission route did not follow the terrain that arrived while an altitude is pending");
 }
 
@@ -1021,14 +1029,14 @@ void PlanGeoMapUITest::_testGeoMapMissionPathReturnsToPlannedHome()
     const QGeoCoordinate plannedHome = controller->plannedHomePosition();
     QVERIFY(plannedHome.isValid());
 
-    QQuickItem* const missionPath = findVisibleItem(_rootItem, QStringLiteral("geoMapMissionPath"), 3000);
+    QQuickItem* const missionPath = findVisibleItem(_rootItem, QStringLiteral("geoMapMissionPath"));
     QVERIFY(missionPath);
     const auto routeEnd = [&] {
         const QVariantList points = missionPath->property("_routePoints").toList();
         return points.isEmpty() ? QGeoCoordinate() : points.last().toMap().value(QStringLiteral("coordinate")).value<QGeoCoordinate>();
     };
     // The offline editing vehicle has no home position of its own, only the planned one
-    QVERIFY2(waitForCondition([&] { return routeEnd().isValid() && routeEnd().distanceTo(plannedHome) < 0.5; }, 3000, QStringLiteral("route returns home")),
+    QVERIFY2(waitForCondition([&] { return routeEnd().isValid() && routeEnd().distanceTo(plannedHome) < 0.5; }, TestTimeout::mediumMs(), QStringLiteral("route returns home")),
              "The route of a mission ending in Return does not go back to the planned home");
 
     // A multirotor flies home level and descends over it
@@ -1063,7 +1071,7 @@ void PlanGeoMapUITest::_testGeoMapMissionPathClimbsOverHome()
     const QGeoCoordinate plannedHome = controller->plannedHomePosition();
     QVERIFY(plannedHome.isValid());
 
-    QQuickItem* const missionPath = findVisibleItem(_rootItem, QStringLiteral("geoMapMissionPath"), 3000);
+    QQuickItem* const missionPath = findVisibleItem(_rootItem, QStringLiteral("geoMapMissionPath"));
     QVERIFY(missionPath);
     const auto climbsOverHome = [&] {
         const QVariantList points = missionPath->property("_routePoints").toList();
@@ -1074,7 +1082,7 @@ void PlanGeoMapUITest::_testGeoMapMissionPathClimbsOverHome()
         const QGeoCoordinate top = points[1].toMap().value(QStringLiteral("coordinate")).value<QGeoCoordinate>();
         return (ground.distanceTo(plannedHome) < 0.5) && (top.distanceTo(plannedHome) < 0.5) && (qAbs(top.altitude() - takeoff->amslExitAlt()) < 0.01);
     };
-    QVERIFY2(waitForCondition(climbsOverHome, 3000, QStringLiteral("climb over home")), "The route does not climb over home to the takeoff altitude");
+    QVERIFY2(waitForCondition(climbsOverHome, TestTimeout::mediumMs(), QStringLiteral("climb over home")), "The route does not climb over home to the takeoff altitude");
 }
 
 void PlanGeoMapUITest::_testGeoMapMissionPathDropsTheCurveOfADeletedSpline()
@@ -1098,7 +1106,7 @@ void PlanGeoMapUITest::_testGeoMapMissionPathDropsTheCurveOfADeletedSpline()
     QVERIFY(spline);
     spline->setCommand(MAV_CMD_NAV_SPLINE_WAYPOINT);
 
-    QQuickItem* const missionPath = findVisibleItem(_rootItem, QStringLiteral("geoMapMissionPath"), 3000);
+    QQuickItem* const missionPath = findVisibleItem(_rootItem, QStringLiteral("geoMapMissionPath"));
     QVERIFY(missionPath);
     auto* const geometry = qobject_cast<FlightPathGeometry*>(missionPath->property("_geometry").value<QObject*>());
     QVERIFY(geometry);
@@ -1113,8 +1121,8 @@ void PlanGeoMapUITest::_testGeoMapMissionPathDropsTheCurveOfADeletedSpline()
     };
     const auto routePointCount = [&] { return static_cast<int>(missionPath->property("_routePoints").toList().count()); };
     QVERIFY2(waitForCondition(
-                 [&] { return !controller->splinePathFrom(waypoint).isEmpty() && (expectedPointCount() > routePointCount()) && (drawnPointCount() == expectedPointCount()); }, 3000,
-                 QStringLiteral("curve drawn")),
+                 [&] { return !controller->splinePathFrom(waypoint).isEmpty() && (expectedPointCount() > routePointCount()) && (drawnPointCount() == expectedPointCount()); },
+                 TestTimeout::mediumMs(), QStringLiteral("curve drawn")),
              "The spline leg is not drawn as a curve");
 
     // The path is redrawn before the segments catch up with the deletion: it must not draw the old curve meanwhile
@@ -1125,9 +1133,9 @@ void PlanGeoMapUITest::_testGeoMapMissionPathDropsTheCurveOfADeletedSpline()
 
     // The leg from the waypoint now ends at a plain waypoint, so it is straight
     controller->removeVisualItem(3);
-    QVERIFY2(waitForCondition([&] { return controller->splinePathFrom(waypoint).isEmpty(); }, 3000, QStringLiteral("segments rebuilt")),
+    QVERIFY2(waitForCondition([&] { return controller->splinePathFrom(waypoint).isEmpty(); }, TestTimeout::mediumMs(), QStringLiteral("segments rebuilt")),
              "The leg from the waypoint still has spline samples");
-    QVERIFY2(waitForCondition([&] { return drawnPointCount() == expectedPointCount(); }, 3000, QStringLiteral("straight leg drawn")),
+    QVERIFY2(waitForCondition([&] { return drawnPointCount() == expectedPointCount(); }, TestTimeout::mediumMs(), QStringLiteral("straight leg drawn")),
              qPrintable(QStringLiteral("The route draws %1 points instead of %2").arg(drawnPointCount()).arg(expectedPointCount())));
     QCOMPARE(expectedPointCount(), routePointCount());
     QVERIFY2(mostDrawnPoints <= drawnPointCount(), qPrintable(QStringLiteral("The deleted spline's curve was drawn with %1 points").arg(mostDrawnPoints)));
@@ -1143,7 +1151,7 @@ void PlanGeoMapUITest::_testGeoMapDimsMissionOutsideTheMissionLayer()
     QVERIFY(map);
     auto* const camera = map->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
     QVERIFY2(camera, "GeoMapCamera not found");
-    QQuickItem* const missionPath = findVisibleItem(_rootItem, QStringLiteral("geoMapMissionPath"), 3000);
+    QQuickItem* const missionPath = findVisibleItem(_rootItem, QStringLiteral("geoMapMissionPath"));
     QVERIFY(missionPath);
 
     // The 3D nodes do not follow the item opacity the 2D content is dimmed with
@@ -1152,20 +1160,22 @@ void PlanGeoMapUITest::_testGeoMapDimsMissionOutsideTheMissionLayer()
         return node ? node->property("opacity").toReal() : qQNaN();
     };
     camera->setMode(GeoMapCamera::Mode::Mode3D);
-    QVERIFY2(waitForCondition([&] { return qFuzzyCompare(camera->tilt(), GeoMapCamera::kDefault3DTilt); }, 3000, QStringLiteral("3D transition")),
+    QVERIFY2(waitForCondition([&] { return qFuzzyCompare(camera->tilt(), GeoMapCamera::kDefault3DTilt); }, TestTimeout::mediumMs(), QStringLiteral("3D transition")),
              "The camera did not finish the transition to 3D");
     // The crossfade settles on 1 asymptotically
     const auto allMarkersAt = [&](double opacity) {
         const auto markers = findGeoMapWaypointMarkers(map);
         return !markers.isEmpty() && std::all_of(markers.cbegin(), markers.cend(), [&](QQuickItem* marker) { return qAbs(nodeOpacity(marker) - opacity) < 0.01; });
     };
-    QVERIFY2(waitForCondition([&] { return allMarkersAt(1.0); }, 3000, QStringLiteral("opaque 3D markers")), "The 3D markers must be opaque while the mission is edited");
+    QVERIFY2(waitForCondition([&] { return allMarkersAt(1.0); }, TestTimeout::mediumMs(), QStringLiteral("opaque 3D markers")),
+             "The 3D markers must be opaque while the mission is edited");
     QCOMPARE(nodeOpacity(missionPath), 1.0);
 
     QVERIFY2(_selectTab(QStringLiteral("fence")), "Failed to open the Fence tab");
-    QVERIFY2(waitForCondition([&] { return qFuzzyCompare(nodeOpacity(missionPath), 0.5); }, 3000, QStringLiteral("dimmed route")),
+    QVERIFY2(waitForCondition([&] { return qFuzzyCompare(nodeOpacity(missionPath), 0.5); }, TestTimeout::mediumMs(), QStringLiteral("dimmed route")),
              "The 3D route is not dimmed outside the mission layer");
-    QVERIFY2(waitForCondition([&] { return allMarkersAt(0.5); }, 3000, QStringLiteral("dimmed 3D markers")), "The 3D markers are not dimmed outside the mission layer");
+    QVERIFY2(waitForCondition([&] { return allMarkersAt(0.5); }, TestTimeout::mediumMs(), QStringLiteral("dimmed 3D markers")),
+             "The 3D markers are not dimmed outside the mission layer");
 }
 
 void PlanGeoMapUITest::_testGeoMapControlsReceiveClicksOverMissionMarkers()
@@ -1204,10 +1214,12 @@ void PlanGeoMapUITest::_testGeoMapControlsReceiveClicksOverMissionMarkers()
         }
         return false;
     };
-    QVERIFY2(waitForCondition(markerIsUnderButton, 3000, QStringLiteral("marker under the control")), "The waypoint marker did not move under the camera control");
+    QVERIFY2(
+        waitForCondition(markerIsUnderButton, TestTimeout::mediumMs(), QStringLiteral("marker under the control")), "The waypoint marker did not move under the camera control");
 
     QVERIFY2(clickButton(QStringLiteral("geoMapModeButton")), "Failed to click the 2D/3D button");
-    QVERIFY2(waitForCondition([&] { return camera->mode() == GeoMapCamera::Mode::Mode3D; }, 2000, QStringLiteral("3D mode")), "The marker under the 2D/3D button took its click");
+    QVERIFY2(waitForCondition([&] { return camera->mode() == GeoMapCamera::Mode::Mode3D; }, TestTimeout::mediumMs(), QStringLiteral("3D mode")),
+             "The marker under the 2D/3D button took its click");
     QCOMPARE(controller->currentPlanViewItem(), current);
 }
 
@@ -1223,7 +1235,8 @@ void PlanGeoMapUITest::_testGeoMapDoesNotRecenterOnOffscreenVehicleInPlanView()
                         QVERIFY2(camera, "GeoMapCamera not found");
                         QObject* const tracker = map->property("positionTracker").value<QObject*>();
                         QVERIFY(tracker);
-                        QVERIFY2(waitForCondition([&] { return tracker->property("firstVehiclePositionReceived").toBool(); }, 5000, QStringLiteral("first vehicle position")),
+                        QVERIFY2(waitForCondition(
+                                     [&] { return tracker->property("firstVehiclePositionReceived").toBool(); }, TestTimeout::mediumMs(), QStringLiteral("first vehicle position")),
                                  "The map never took the vehicle position");
 
                         // Editing the plan away from the vehicle: the map stays where the user put it
@@ -1263,7 +1276,7 @@ void PlanGeoMapUITest::_testGeoMapMarkerClickOutsideTheMissionLayerReachesTheMap
     // The click belongs to the map, which adds the rally point, and not to the dimmed marker under it
     const int rallyPointCount = rally->points()->count();
     QVERIFY2(clickItemFraction(QStringLiteral("planView_map"), point.x() / map->width(), point.y() / map->height()), "Failed to click the map");
-    QVERIFY2(waitForCondition([&] { return rally->points()->count() == rallyPointCount + 1; }, 2000, QStringLiteral("rally point added")),
+    QVERIFY2(waitForCondition([&] { return rally->points()->count() == rallyPointCount + 1; }, TestTimeout::mediumMs(), QStringLiteral("rally point added")),
              "The click on a dimmed marker did not reach the map");
     QCOMPARE(_currentTab(), QStringLiteral("rally"));
 }
@@ -1285,7 +1298,7 @@ void PlanGeoMapUITest::_testGeoMapDimsLandingPatternOutsideTheMissionLayer()
     auto* const camera = map->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
     QVERIFY2(camera, "GeoMapCamera not found");
     camera->setMode(GeoMapCamera::Mode::Mode3D);
-    QVERIFY2(waitForCondition([&] { return qFuzzyCompare(camera->tilt(), GeoMapCamera::kDefault3DTilt); }, 3000, QStringLiteral("3D transition")),
+    QVERIFY2(waitForCondition([&] { return qFuzzyCompare(camera->tilt(), GeoMapCamera::kDefault3DTilt); }, TestTimeout::mediumMs(), QStringLiteral("3D transition")),
              "The camera did not finish the transition to 3D");
 
     // The landing pattern's markers show the sequence numbers of its items; the fence and rally labels show none
@@ -1301,11 +1314,11 @@ void PlanGeoMapUITest::_testGeoMapDimsLandingPatternOutsideTheMissionLayer()
             return node && qAbs(node->property("opacity").toReal() - opacity) < 0.01;
         });
     };
-    QVERIFY2(waitForCondition([&] { return labelsAt(1.0); }, 3000, QStringLiteral("opaque 3D landing markers")),
+    QVERIFY2(waitForCondition([&] { return labelsAt(1.0); }, TestTimeout::mediumMs(), QStringLiteral("opaque 3D landing markers")),
              "The landing pattern markers must be opaque while the mission is edited");
     QVERIFY2(_selectTab(QStringLiteral("fence")), "Failed to open the Fence tab");
-    QVERIFY2(
-        waitForCondition([&] { return labelsAt(0.5); }, 3000, QStringLiteral("dimmed 3D landing markers")), "The landing pattern markers are not dimmed outside the mission layer");
+    QVERIFY2(waitForCondition([&] { return labelsAt(0.5); }, TestTimeout::mediumMs(), QStringLiteral("dimmed 3D landing markers")),
+             "The landing pattern markers are not dimmed outside the mission layer");
 }
 
 void PlanGeoMapUITest::_testGeoMapModeButtonTogglesCameraMode()
@@ -1321,12 +1334,13 @@ void PlanGeoMapUITest::_testGeoMapModeButtonTogglesCameraMode()
     const QString modeButton = QStringLiteral("geoMapModeButton");
     verifyText(modeButton, QStringLiteral("3D"), QStringLiteral("button offers 3D from 2D"));
     QVERIFY2(clickButton(modeButton), "Failed to click the 2D/3D button");
-    QVERIFY2(waitForCondition([&] { return camera->mode() == GeoMapCamera::Mode::Mode3D; }, 2000, QStringLiteral("3D mode")), "The 2D/3D button did not switch the Plan map to 3D");
+    QVERIFY2(waitForCondition([&] { return camera->mode() == GeoMapCamera::Mode::Mode3D; }, TestTimeout::mediumMs(), QStringLiteral("3D mode")),
+             "The 2D/3D button did not switch the Plan map to 3D");
     verifyText(modeButton, QStringLiteral("2D"), QStringLiteral("button offers 2D from 3D"));
 
     QVERIFY2(clickButton(modeButton), "Failed to click the 2D/3D button back");
-    QVERIFY2(
-        waitForCondition([&] { return camera->mode() == GeoMapCamera::Mode::Mode2D; }, 2000, QStringLiteral("2D mode")), "The 2D/3D button did not switch the Plan map back to 2D");
+    QVERIFY2(waitForCondition([&] { return camera->mode() == GeoMapCamera::Mode::Mode2D; }, TestTimeout::mediumMs(), QStringLiteral("2D mode")),
+             "The 2D/3D button did not switch the Plan map back to 2D");
 }
 
 void PlanGeoMapUITest::_testGeoMapCameraModeAndTiltRestoredAtStartup_data()

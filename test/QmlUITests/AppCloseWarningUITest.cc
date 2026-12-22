@@ -164,7 +164,7 @@ void AppCloseWarningUITest::_testCloseWarningMatrix()
     QVERIFY_NO_FAILURE(closeAndAccept(expectedDialogs.size()));
 
     // Every shown dialog (if any) was accepted, so the app must finish closing.
-    QVERIFY2(QTest::qWaitFor([this] { return _window && !_window->isVisible(); }, 3000), "App did not close after accepting all close-warning dialogs");
+    QVERIFY2(QTest::qWaitFor([this] { return _window && !_window->isVisible(); }, TestTimeout::mediumMs()), "App did not close after accepting all close-warning dialogs");
     appClosed = true;
 }
 
@@ -352,7 +352,7 @@ void AppCloseWarningUITest::_testBackKeyRaisesCloseWarning()
                         // An open popup takes back first. onClosing runs synchronously and sets the guard
                         // before any warning is shown, so an unset guard proves the checks never started.
                         QVERIFY2(clickButton(QStringLiteral("toolbar_qgcLogo")), "Failed to open the tool select drawer");
-                        QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("toolbar_viewClose"), TestTimeout::mediumMs()), "Tool select drawer did not open");
+                        QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("toolbar_viewClose")), "Tool select drawer did not open");
                         QTest::keyClick(_window, Qt::Key_Back);
                         QVERIFY2(!_window->property("_reentrantCloseGuard").toBool(), "Back with a popup open started the close checks");
 

@@ -58,18 +58,18 @@ void RemoteIDManagerTest::_basicIDMissingFlagFollowsArmStatusError()
     RemoteIDManager* manager = vehicle()->remoteIDManager();
 
     mockLink()->setRemoteIDArmStatus(MAV_ODID_ARM_STATUS_PRE_ARM_FAIL_GENERIC, QStringLiteral("missing basic_id message"));
-    QTRY_VERIFY_WITH_TIMEOUT(manager->vehicleReportsBasicIDMissing(), 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(manager->vehicleReportsBasicIDMissing(), TestTimeout::longMs());
     QVERIFY(!manager->armStatusGoodToArm());
 
     // Different pre-arm failure: basic ID is no longer the reported problem
     mockLink()->setRemoteIDArmStatus(MAV_ODID_ARM_STATUS_PRE_ARM_FAIL_GENERIC, QStringLiteral("operator location invalid"));
-    QTRY_VERIFY_WITH_TIMEOUT(!manager->vehicleReportsBasicIDMissing(), 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(!manager->vehicleReportsBasicIDMissing(), TestTimeout::longMs());
     QVERIFY(!manager->armStatusGoodToArm());
 
     // Device recovers: the stale error text must clear so the UI stops showing it
     mockLink()->setRemoteIDArmStatus(MAV_ODID_ARM_STATUS_GOOD_TO_ARM, QString());
-    QTRY_VERIFY_WITH_TIMEOUT(manager->armStatusGoodToArm(), 10000);
-    QTRY_VERIFY_WITH_TIMEOUT(manager->armStatusError().isEmpty(), 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(manager->armStatusGoodToArm(), TestTimeout::longMs());
+    QTRY_VERIFY_WITH_TIMEOUT(manager->armStatusError().isEmpty(), TestTimeout::longMs());
 }
 
 // Operator ID broadcast starts when the ID is valid and stops when it becomes invalid
@@ -82,7 +82,7 @@ void RemoteIDManagerTest::_operatorIDBroadcastGating()
     settings->operatorIDEU()->setRawValue(QString::fromLatin1(kValidFullOperatorID));
 
     // MockLink sends GOOD_TO_ARM at 1Hz which brings comms up and starts the send loop
-    QTRY_VERIFY_WITH_TIMEOUT(mockLink()->receivedMavlinkMessageCount(MAVLINK_MSG_ID_OPEN_DRONE_ID_OPERATOR_ID) >= 1, 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(mockLink()->receivedMavlinkMessageCount(MAVLINK_MSG_ID_OPEN_DRONE_ID_OPERATOR_ID) >= 1, TestTimeout::longMs());
 
     settings->operatorIDEU()->setRawValue(QString());
     QVERIFY(!SettingsManager::instance()->remoteIDSettings()->operatorIDValidForRegion());
@@ -91,7 +91,7 @@ void RemoteIDManagerTest::_operatorIDBroadcastGating()
     const auto sendAndWaitForSystem = [this] {
         const int systemCount = mockLink()->receivedMavlinkMessageCount(MAVLINK_MSG_ID_OPEN_DRONE_ID_SYSTEM);
         QVERIFY(QMetaObject::invokeMethod(vehicle()->remoteIDManager(), "_sendMessages", Qt::DirectConnection));
-        QTRY_VERIFY_WITH_TIMEOUT(mockLink()->receivedMavlinkMessageCount(MAVLINK_MSG_ID_OPEN_DRONE_ID_SYSTEM) >= systemCount + 1, 5000);
+        QTRY_VERIFY_WITH_TIMEOUT(mockLink()->receivedMavlinkMessageCount(MAVLINK_MSG_ID_OPEN_DRONE_ID_SYSTEM) >= systemCount + 1, TestTimeout::mediumMs());
     };
     QVERIFY_NO_FAILURE(sendAndWaitForSystem());
 
@@ -111,7 +111,7 @@ void RemoteIDManagerTest::_operatorIDBroadcastNullPadded()
 
     // Send directly; _operatorIDBroadcastGating covers the periodic send loop
     QVERIFY(QMetaObject::invokeMethod(vehicle()->remoteIDManager(), "_sendMessages", Qt::DirectConnection));
-    QTRY_VERIFY_WITH_TIMEOUT(mockLink()->receivedMavlinkMessageCount(MAVLINK_MSG_ID_OPEN_DRONE_ID_OPERATOR_ID) >= 1, 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(mockLink()->receivedMavlinkMessageCount(MAVLINK_MSG_ID_OPEN_DRONE_ID_OPERATOR_ID) >= 1, TestTimeout::longMs());
 
     mavlink_message_t message{};
     QVERIFY(mockLink()->lastReceivedMavlinkMessage(MAVLINK_MSG_ID_OPEN_DRONE_ID_OPERATOR_ID, message));
@@ -194,7 +194,7 @@ void RemoteIDManagerTest::_liveGpsFailureDiagnostics()
                                  mavlink_msg_open_drone_id_system_decode(&message, &system);
                                  return system.operator_latitude == 470000000 && system.operator_longitude == 80000000;
                              })(),
-                             5000);
+                             TestTimeout::mediumMs());
 
     expectLogMessage("Vehicle.RemoteIDManager", QtWarningMsg, QRegularExpression(QRegularExpression::escape(diagnostic)));
     if (error != QGeoPositionInfoSource::NoError) {
@@ -205,7 +205,7 @@ void RemoteIDManagerTest::_liveGpsFailureDiagnostics()
         fix.setAttribute(QGeoPositionInfo::HorizontalAccuracy, 101);
         publish(fix);
     }
-    QTRY_COMPARE_WITH_TIMEOUT(positioning->sourceStatus(), status, 1000);
+    QTRY_COMPARE_WITH_TIMEOUT(positioning->sourceStatus(), status, TestTimeout::mediumMs());
     QVERIFY(QMetaObject::invokeMethod(manager, "_sendMessages", Qt::DirectConnection));
     verifyExpectedLogMessage();
     QVERIFY(!manager->gcsPositionUsable());
@@ -218,7 +218,7 @@ void RemoteIDManagerTest::_liveGpsFailureDiagnostics()
                                  mavlink_msg_open_drone_id_system_decode(&message, &system);
                                  return system.operator_latitude == 0 && system.operator_longitude == 0;
                              })(),
-                             5000);
+                             TestTimeout::mediumMs());
 
     fix.setTimestamp(QDateTime::currentDateTimeUtc());
     fix.setAttribute(QGeoPositionInfo::HorizontalAccuracy, 1);

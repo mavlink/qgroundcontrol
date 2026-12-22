@@ -21,9 +21,9 @@ void PX4SerialPortsUITest::_inUseFilterHidesUnusedPorts()
                         QVERIFY_NO_FAILURE(navigateToConfigureView());
                         QVERIFY(clickSidebarButton(QStringLiteral("vehicleConfig_comp_Ports")));
 
-                        QQuickItem* const filterBar = findVisibleItem(_rootItem, QStringLiteral("ports_filter"), 3000);
+                        QQuickItem* const filterBar = findVisibleItem(_rootItem, QStringLiteral("ports_filter"));
                         QVERIFY(filterBar);
-                        QVERIFY(findVisibleItem(_rootItem, telem1, 3000));
+                        QVERIFY(findVisibleItem(_rootItem, telem1));
                         QVERIFY(!findVisibleItem(_rootItem, telem2, 0));
                         QVERIFY(findItem(_rootItem, telem2));
 

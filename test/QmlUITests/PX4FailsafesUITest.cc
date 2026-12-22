@@ -26,7 +26,7 @@ void PX4FailsafesUITest::_setFactAndWait(Fact* fact, const QVariant& rawValue)
     // The page marks the setting itself, so strict log checking fails the test if the reboot notice is shown
     qgcApp()->resetRebootMessageDebounce();
     fact->setRawValue(rawValue);
-    QVERIFY(ackSpy.wait(5000));
+    QVERIFY(ackSpy.wait(TestTimeout::mediumMs()));
 }
 
 // A reboot-required setting is a muted hint until it changes from its value when the page opened. The page shows
@@ -42,7 +42,7 @@ void PX4FailsafesUITest::_testRebootChip()
 
                         QVERIFY_NO_FAILURE(_navigateToFailsafes());
 
-                        QQuickItem* const chip = findVisibleItem(_rootItem, QStringLiteral("failsafes_rebootChip_FD_ACT_EN"), 3000);
+                        QQuickItem* const chip = findVisibleItem(_rootItem, QStringLiteral("failsafes_rebootChip_FD_ACT_EN"));
                         QVERIFY(chip);
                         QCOMPARE(chip->property("text").toString(), QStringLiteral("Applies after reboot"));
 
@@ -93,7 +93,7 @@ void PX4FailsafesUITest::_activeFilterHidesInactiveFailsafes()
                     [&](QPointer<MockLink> /*mockLink*/, Vehicle* vehicle) {
                         QVERIFY_NO_FAILURE(_navigateToFailsafes());
 
-                        QQuickItem* const filterBar = findVisibleItem(_rootItem, QStringLiteral("failsafes_filter"), 3000);
+                        QQuickItem* const filterBar = findVisibleItem(_rootItem, QStringLiteral("failsafes_filter"));
                         QVERIFY(filterBar);
                         QVERIFY(findItem(_rootItem, QStringLiteral("failsafes_row_attitude")));
 

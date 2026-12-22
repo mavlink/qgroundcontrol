@@ -71,7 +71,7 @@ void ParameterDiffDialogUITest::_openDiffDialogForFile(const QString& filePath)
 
 bool ParameterDiffDialogUITest::_labelTextContains(const QString& objectName, const QString& substring)
 {
-    QQuickItem* label = findVisibleItem(_rootItem, objectName, 2000);
+    QQuickItem* label = findVisibleItem(_rootItem, objectName);
     if (!label) {
         QTest::qFail(qPrintable(QStringLiteral("Label not found: %1").arg(objectName)), __FILE__, __LINE__);
         return false;
@@ -92,7 +92,7 @@ void ParameterDiffDialogUITest::_testDiffDialogCases()
 
                         QVERIFY_NO_FAILURE(clickSidebarButton(QStringLiteral("vehicleConfig_parametersButton")));
 
-                        QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("parameterEditor_toolsButton"), 3000), "Parameter editor Tools button never appeared");
+                        QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("parameterEditor_toolsButton")), "Parameter editor Tools button never appeared");
 
                         // -------------------------------------------------------------------------
                         // Case: all parameters already match the vehicle (MP format)
@@ -192,7 +192,7 @@ void ParameterDiffDialogUITest::_testDiffDialogCases()
                                 return std::any_of(msgs.cbegin(), msgs.cend(),
                                                    [](const LogEntry& entry) { return entry.message.contains(QStringLiteral("Parameter write failed: param: NO_SUCH_PARAM")); });
                             };
-                            QTRY_VERIFY_WITH_TIMEOUT(writeFailedCaptured(), 10000);
+                            QTRY_VERIFY_WITH_TIMEOUT(writeFailedCaptured(), TestTimeout::longMs());
                             QVERIFY_NO_FAILURE(verifyExpectedLogMessage());
 
                             // Dismiss the app message dialog(s) so the next case can use the menus. The write failure already
@@ -253,7 +253,7 @@ void ParameterDiffDialogUITest::_testDiffDialogCases()
                             QVERIFY2(acceptDialog(), "Failed to accept checkbox-case dialog");
 
                             // COM_DL_LOSS_T (checked) reaches the vehicle...
-                            QTRY_COMPARE_WITH_TIMEOUT(mockLink->paramValue(1, QStringLiteral("COM_DL_LOSS_T")).toInt(), 20, 5000);
+                            QTRY_COMPARE_WITH_TIMEOUT(mockLink->paramValue(1, QStringLiteral("COM_DL_LOSS_T")).toInt(), 20, TestTimeout::mediumMs());
                             // ...while SYS_AUTOSTART (unchecked) must remain at the vehicle default
                             QCOMPARE(mockLink->paramValue(1, QStringLiteral("SYS_AUTOSTART")).toInt(), 4001);
 
@@ -282,12 +282,12 @@ void ParameterDiffDialogUITest::_testDiffDialogCases()
                             QVERIFY2(acceptDialog(), "Failed to accept diff dialog");
 
                             // Verify the new value actually reached the (mock) vehicle
-                            QTRY_COMPARE_WITH_TIMEOUT(mockLink->paramValue(1, QStringLiteral("SYS_AUTOSTART")).toInt(), 4002, 5000);
+                            QTRY_COMPARE_WITH_TIMEOUT(mockLink->paramValue(1, QStringLiteral("SYS_AUTOSTART")).toInt(), 4002, TestTimeout::mediumMs());
                             verifyExpectedLogMessage();
 
                             Fact* fact = vehicle->parameterManager()->getParameter(1, QStringLiteral("SYS_AUTOSTART"));
                             QVERIFY2(fact, "SYS_AUTOSTART fact not found");
-                            QTRY_COMPARE_WITH_TIMEOUT(fact->rawValue().toInt(), 4002, 5000);
+                            QTRY_COMPARE_WITH_TIMEOUT(fact->rawValue().toInt(), 4002, TestTimeout::mediumMs());
 
                             // Let in-flight PARAM_SET/PARAM_REQUEST_READ traffic settle before link teardown
                             waitForParamRefreshQuiet(vehicle);

@@ -71,15 +71,15 @@ void OfflineMapEditorUITest::_addNewSetOpensAtSharedViewWithoutSavingIt()
     // Opens exactly at the shared view
     QTRY_VERIFY2_WITH_TIMEOUT(
         cam->center().distanceTo(savedCenter) < 1.0,
-        qPrintable(QStringLiteral("editor opened at %1, not the shared position %2").arg(cam->center().toString(), savedCenter.toString())), kSettleTimeoutMs);
+        qPrintable(QStringLiteral("editor opened at %1, not the shared position %2").arg(cam->center().toString(), savedCenter.toString())), TestTimeout::mediumMs());
     QTRY_VERIFY2_WITH_TIMEOUT(
         std::abs(cam->zoomLevelForDistance(cam->distance()) - kSavedZoom) < 0.01,
-        qPrintable(QStringLiteral("editor opened at zoom %1, not the shared zoom %2").arg(cam->zoomLevelForDistance(cam->distance())).arg(kSavedZoom)), kSettleTimeoutMs);
+        qPrintable(QStringLiteral("editor opened at zoom %1, not the shared zoom %2").arg(cam->zoomLevelForDistance(cam->distance())).arg(kSavedZoom)), TestTimeout::mediumMs());
 
     // Camera moves inside the editor must not be saved back to the shared view
     cam->setCenter(QGeoCoordinate(47.3769, 8.5417));
     cam->setDistance(cam->distanceForZoomLevel(5.0));
-    QTRY_VERIFY2_WITH_TIMEOUT(cam->center().distanceTo(savedCenter) > 1000.0, "editor camera did not move", kSettleTimeoutMs);
+    QTRY_VERIFY2_WITH_TIMEOUT(cam->center().distanceTo(savedCenter) > 1000.0, "editor camera did not move", TestTimeout::mediumMs());
     QVERIFY2(QGroundControlQmlGlobal::flightMapPosition().distanceTo(savedCenter) < 1.0,
              qPrintable(QStringLiteral("editor camera move was saved to the shared position: %1").arg(QGroundControlQmlGlobal::flightMapPosition().toString())));
     QVERIFY2(std::abs(QGroundControlQmlGlobal::flightMapZoom() - kSavedZoom) < 0.01,
@@ -103,22 +103,22 @@ void OfflineMapEditorUITest::_addNewSetTileCountFollowsControls()
     QVERIFY(minSlider->setProperty("value", 10.0));
     QVERIFY(maxSlider->setProperty("value", 10.0));
 
-    QTRY_VERIFY2_WITH_TIMEOUT(manager->tileCount() > 0, "the viewport never produced a tile count", kPatchTimeoutMs);
+    QTRY_VERIFY2_WITH_TIMEOUT(manager->tileCount() > 0, "the viewport never produced a tile count", TestTimeout::longMs());
     const quint64 countZoom10 = manager->tileCount();
     QVERIFY2(manager->tileSize() > 0, "estimated size is empty");
 
     // Widening the zoom range adds tiles
     QVERIFY(maxSlider->setProperty("value", 12.0));
-    QTRY_VERIFY2_WITH_TIMEOUT(manager->tileCount() > countZoom10, "a wider zoom range did not raise the count", kSettleTimeoutMs);
+    QTRY_VERIFY2_WITH_TIMEOUT(manager->tileCount() > countZoom10, "a wider zoom range did not raise the count", TestTimeout::mediumMs());
     const quint64 countZoom12 = manager->tileCount();
 
     // Elevation off: its tiles leave the count
     QVERIFY(clickButtonScrolled(QStringLiteral("offlineMapEditor_fetchElevation"), QStringLiteral("offlineMapEditor_flickable")));
-    QTRY_VERIFY2_WITH_TIMEOUT(manager->tileCount() < countZoom12, "disabling elevation did not lower the count", kSettleTimeoutMs);
+    QTRY_VERIFY2_WITH_TIMEOUT(manager->tileCount() < countZoom12, "disabling elevation did not lower the count", TestTimeout::mediumMs());
 
     // The min slider pushed past the max drags the max along
     QVERIFY(minSlider->setProperty("value", 15.0));
-    QTRY_COMPARE_WITH_TIMEOUT(maxSlider->property("value").toDouble(), 15.0, kSettleTimeoutMs);
+    QTRY_COMPARE_WITH_TIMEOUT(maxSlider->property("value").toDouble(), 15.0, TestTimeout::mediumMs());
 
     stopUI();
 }
@@ -136,7 +136,7 @@ void OfflineMapEditorUITest::_addNewSetTooManyTilesBlocksDownload()
     QQuickItem* const maxSlider = findItem(_rootItem, QStringLiteral("offlineMapEditor_maxZoomSlider"));
     QVERIFY(maxSlider);
     QVERIFY(maxSlider->setProperty("value", 16.0));
-    QTRY_VERIFY2_WITH_TIMEOUT(QGCMapEngineManager::instance()->tileCount() > 1, "tile count never exceeded the limit", kPatchTimeoutMs);
+    QTRY_VERIFY2_WITH_TIMEOUT(QGCMapEngineManager::instance()->tileCount() > 1, "tile count never exceeded the limit", TestTimeout::longMs());
 
     QVERIFY(verifyVisibility(QStringLiteral("offlineMapEditor_tooManyTiles"), true, QStringLiteral("over the limit")));
     QVERIFY(verifyEnabled(QStringLiteral("offlineMapEditor_downloadButton"), false, QStringLiteral("over the limit")));
@@ -157,12 +157,12 @@ void OfflineMapEditorUITest::_addNewSetDuplicateNameRejected()
     QVERIFY(zoomEditorMapTo(dupeEditor, QGeoCoordinate(47.3847, 8.5473), 15.0));
     // The name field resets itself to a unique name while the tile sets load: type only once that settled
     QVERIFY(UnitTestTileGenerator::waitForTileCache());
-    QTRY_VERIFY2_WITH_TIMEOUT(listedSetByName(spec.name) != nullptr, "seeded set never listed", kSettleTimeoutMs);
+    QTRY_VERIFY2_WITH_TIMEOUT(listedSetByName(spec.name) != nullptr, "seeded set never listed", TestTimeout::mediumMs());
 
     QQuickItem* const nameField = findItem(_rootItem, QStringLiteral("offlineMapEditor_setName"));
     QVERIFY(nameField);
     QVERIFY(nameField->setProperty("text", spec.name));
-    QTRY_VERIFY2_WITH_TIMEOUT(QGCMapEngineManager::instance()->tileCount() > 0, "the viewport never produced a tile count", kPatchTimeoutMs);
+    QTRY_VERIFY2_WITH_TIMEOUT(QGCMapEngineManager::instance()->tileCount() > 0, "the viewport never produced a tile count", TestTimeout::longMs());
     QVERIFY(verifyEnabled(QStringLiteral("offlineMapEditor_downloadButton"), true, QStringLiteral("small area")));
 
     QVERIFY(clickButtonScrolled(QStringLiteral("offlineMapEditor_downloadButton"), QStringLiteral("offlineMapEditor_flickable")));
@@ -198,18 +198,18 @@ void OfflineMapEditorUITest::_addNewSetDownloadCreatesCompleteSet()
     QVERIFY(nameField);
     QVERIFY(nameField->setProperty("text", setName));
 
-    QTRY_VERIFY2_WITH_TIMEOUT(manager->tileCount() > 0, "the viewport never produced a tile count", kPatchTimeoutMs);
+    QTRY_VERIFY2_WITH_TIMEOUT(manager->tileCount() > 0, "the viewport never produced a tile count", TestTimeout::longMs());
     QVERIFY(verifyEnabled(QStringLiteral("offlineMapEditor_downloadButton"), true, QStringLiteral("small area")));
     QVERIFY(clickButtonScrolled(QStringLiteral("offlineMapEditor_downloadButton"), QStringLiteral("offlineMapEditor_flickable")));
 
     // The editor closes, the set is listed, and the canned downloads complete it
     QVERIFY(verifyVisibility(QStringLiteral("offlineMapEditor"), false, QStringLiteral("editor closed")));
     QGCCachedTileSet* created = nullptr;
-    QTRY_VERIFY2_WITH_TIMEOUT((created = listedSetByName(setName)) != nullptr, "new set never listed", kSettleTimeoutMs);
+    QTRY_VERIFY2_WITH_TIMEOUT((created = listedSetByName(setName)) != nullptr, "new set never listed", TestTimeout::mediumMs());
     trackSetForCleanup(created->id());
     QTRY_VERIFY2_WITH_TIMEOUT(
         created->complete(), qPrintable(QStringLiteral("download never completed: %1 of %2 tiles").arg(created->savedTileCount()).arg(created->totalTileCount())),
-        kItemAppearTimeoutMs);
+        TestTimeout::longMs());
     QVERIFY(findVisibleItemScrolled(QStringLiteral("offlineMaps_setRow_") + setName, QStringLiteral("settingsPageFlickable")));
     // The unchecked elevation checkbox suppressed the companion elevation set
     QVERIFY2(!listedSetByName(setName + QStringLiteral(" Elevation")), "elevation set was created despite the unchecked checkbox");
@@ -225,7 +225,7 @@ void OfflineMapEditorUITest::_editorMapNorthLockedPanZoomOnly()
     QVERIFY(editor);
     GeoMapCamera* const cam = editorCamera(editor);
     QVERIFY(cam);
-    QTRY_VERIFY_WITH_TIMEOUT(cam->center().isValid(), kSettleTimeoutMs);
+    QTRY_VERIFY_WITH_TIMEOUT(cam->center().isValid(), TestTimeout::mediumMs());
 
     const QPoint center(static_cast<int>(_rootItem->width() / 2), static_cast<int>(_rootItem->height() / 2));
     const QPoint target = center + QPoint(80, 50);
@@ -242,10 +242,10 @@ void OfflineMapEditorUITest::_editorMapNorthLockedPanZoomOnly()
 
     // Pan and wheel zoom still work
     dragMouse(center, target);
-    QTRY_VERIFY2_WITH_TIMEOUT(cam->center().distanceTo(centerBefore) > 10.0, "left-drag did not pan", kSettleTimeoutMs);
+    QTRY_VERIFY2_WITH_TIMEOUT(cam->center().distanceTo(centerBefore) > 10.0, "left-drag did not pan", TestTimeout::mediumMs());
     const double distanceBefore = cam->distance();
     QTest::wheelEvent(_window, center, QPoint(0, 120));
-    QTRY_VERIFY2_WITH_TIMEOUT(cam->distance() < distanceBefore, "wheel did not zoom", kSettleTimeoutMs);
+    QTRY_VERIFY2_WITH_TIMEOUT(cam->distance() < distanceBefore, "wheel did not zoom", TestTimeout::mediumMs());
     QCOMPARE(cam->heading(), 0.0);
     QCOMPARE(cam->tilt(), 0.0);
 
@@ -266,7 +266,7 @@ void OfflineMapEditorUITest::_editorMapScaleBecomesValid()
     // distance is required, not just a change: the scale starts at a placeholder.
     const QRegularExpression scalePattern(QStringLiteral("^[1-9]\\d*(\\.\\d+)? (m|km|ft|miles?)$"));
     QTRY_VERIFY2_WITH_TIMEOUT(scalePattern.match(scaleText->property("text").toString()).hasMatch(),
-                              qPrintable(QStringLiteral("scale never showed a distance: \"%1\"").arg(scaleText->property("text").toString())), kPatchTimeoutMs);
+                              qPrintable(QStringLiteral("scale never showed a distance: \"%1\"").arg(scaleText->property("text").toString())), TestTimeout::longMs());
 
     stopUI();
 }
@@ -287,16 +287,16 @@ void OfflineMapEditorUITest::_zoomPreviewsTrackMainMapAndHide()
     QVERIFY(minCam);
 
     // Pinned to the main map's center at the slider's fixed zoom
-    QTRY_VERIFY_WITH_TIMEOUT(minCam->center().distanceTo(mainCam->center()) < 1.0, kSettleTimeoutMs);
+    QTRY_VERIFY_WITH_TIMEOUT(minCam->center().distanceTo(mainCam->center()) < 1.0, TestTimeout::mediumMs());
     const double minZoomValue = findItem(_rootItem, QStringLiteral("offlineMapEditor_minZoomSlider"))->property("value").toDouble();
     QTRY_VERIFY2_WITH_TIMEOUT(
         std::abs(minCam->zoomLevelForDistance(minCam->distance()) - minZoomValue) < 0.05,
-        qPrintable(QStringLiteral("preview zoom %1 is not the slider's %2").arg(minCam->zoomLevelForDistance(minCam->distance())).arg(minZoomValue)), kSettleTimeoutMs);
+        qPrintable(QStringLiteral("preview zoom %1 is not the slider's %2").arg(minCam->zoomLevelForDistance(minCam->distance())).arg(minZoomValue)), TestTimeout::mediumMs());
 
     // Panning the main map moves the previews with it
     const QGeoCoordinate moved(mainCam->center().latitude() + 0.02, mainCam->center().longitude());
     mainCam->setCenter(moved);
-    QTRY_VERIFY_WITH_TIMEOUT(minCam->center().distanceTo(moved) < 1.0, kSettleTimeoutMs);
+    QTRY_VERIFY_WITH_TIMEOUT(minCam->center().distanceTo(moved) < 1.0, TestTimeout::mediumMs());
 
     // The map's pan handler cannot steal a drag off the preview, nor the wheel zoom it: the camera
     // stays pinned. The drag's press-release pair counts as the hide click, hiding both previews.
@@ -313,14 +313,14 @@ void OfflineMapEditorUITest::_zoomPreviewsTrackMainMapAndHide()
     const QGeoCoordinate hiddenCenter = minCam->center();
     const QGeoCoordinate movedAgain(moved.latitude() + 0.02, moved.longitude());
     mainCam->setCenter(movedAgain);
-    QTRY_VERIFY_WITH_TIMEOUT(mainCam->center().distanceTo(movedAgain) < 1.0, kSettleTimeoutMs);
+    QTRY_VERIFY_WITH_TIMEOUT(mainCam->center().distanceTo(movedAgain) < 1.0, TestTimeout::mediumMs());
     QVERIFY2(minCam->center().distanceTo(hiddenCenter) < 1.0, "hidden preview was synced");
 
     // The Show button brings them back, snapped to wherever the main map moved meanwhile
     QVERIFY(clickButton(QStringLiteral("offlineMapEditor_showPreviewsButton")));
     QVERIFY(verifyVisibility(QStringLiteral("offlineMapEditor_minZoomPreview"), true, QStringLiteral("previews shown")));
     QVERIFY(verifyVisibility(QStringLiteral("offlineMapEditor_maxZoomPreview"), true, QStringLiteral("previews shown")));
-    QTRY_VERIFY_WITH_TIMEOUT(minCam->center().distanceTo(movedAgain) < 1.0, kSettleTimeoutMs);
+    QTRY_VERIFY_WITH_TIMEOUT(minCam->center().distanceTo(movedAgain) < 1.0, TestTimeout::mediumMs());
 
     stopUI();
 }
@@ -333,7 +333,7 @@ void OfflineMapEditorUITest::_mapBlocksPointerEventsFromItemsBehind()
     QVERIFY(editor);
     GeoMapCamera* const cam = editorCamera(editor);
     QVERIFY(cam);
-    QTRY_VERIFY_WITH_TIMEOUT(cam->center().isValid(), kSettleTimeoutMs);
+    QTRY_VERIFY_WITH_TIMEOUT(cam->center().isValid(), TestTimeout::mediumMs());
 
     // An instrumented MouseArea stacked behind the full-screen map, where the settings page sits.
     // Without the map's pointer-event floor the gesture handlers leave presses, hovers and wheel
@@ -351,7 +351,7 @@ void OfflineMapEditorUITest::_mapBlocksPointerEventsFromItemsBehind()
         "    onWheel: (wheel) => wheelCount++\n"
         "}\n",
         QUrl());
-    QTRY_VERIFY2_WITH_TIMEOUT(!component.isLoading(), qPrintable(component.errorString()), kSettleTimeoutMs);
+    QTRY_VERIFY2_WITH_TIMEOUT(!component.isLoading(), qPrintable(component.errorString()), TestTimeout::mediumMs());
     const std::unique_ptr<QQuickItem> probe(qobject_cast<QQuickItem*>(component.create(qmlContext(editor))));
     QVERIFY2(probe, qPrintable(component.errorString()));
     probe->setParentItem(editor->parentItem());
@@ -369,13 +369,13 @@ void OfflineMapEditorUITest::_mapBlocksPointerEventsFromItemsBehind()
 
     const double distanceBefore = cam->distance();
     QTest::wheelEvent(_window, overMap, QPoint(0, 120));
-    QTRY_VERIFY2_WITH_TIMEOUT(cam->distance() < distanceBefore, "wheel did not zoom over the probe", kSettleTimeoutMs);
+    QTRY_VERIFY2_WITH_TIMEOUT(cam->distance() < distanceBefore, "wheel did not zoom over the probe", TestTimeout::mediumMs());
     QCOMPARE(probe->property("wheelCount").toInt(), 0);
 
     // The floor must not hold the grab either: a drag still steals and pans
     const QGeoCoordinate centerBefore = cam->center();
     dragMouse(overMap, overMap + QPoint(80, 50));
-    QTRY_VERIFY2_WITH_TIMEOUT(cam->center().distanceTo(centerBefore) > 10.0, "left-drag did not pan over the probe", kSettleTimeoutMs);
+    QTRY_VERIFY2_WITH_TIMEOUT(cam->center().distanceTo(centerBefore) > 10.0, "left-drag did not pan over the probe", TestTimeout::mediumMs());
     QCOMPARE(probe->property("pressCount").toInt(), 0);
 
     stopUI();

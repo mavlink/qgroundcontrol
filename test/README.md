@@ -171,6 +171,8 @@ QVERIFY(UnitTest::waitForCondition([&]() { return thing.ready(); }, TestTimeout:
   has settled. Better, use a positive barrier: send a trailing valid input and expect exactly one signal, or wait for the
   terminal signal and check the spy is empty. If the reply is handled synchronously, check right after the call. In UI
   tests, use `findVisibleItem(root, name, 0)` for negative checks after a positive barrier and inside `QTRY_*`.
+- An item in an asynchronous `Loader` is visible before it takes input. `clickButton()` waits for that; call
+  `waitForItemReady()` before a `dragMouse()` that starts on an item.
 - Once the test function has failed, `QSignalSpy::wait()` and the two signal wait macros return immediately. Teardown
   helpers must poll with `QTest::qWaitFor(condition, timeout)` and settle before asserting.
 - MockLink sends MAVLink v1 until QGC's first v2 message, and QGC drops v1 messages other than HEARTBEAT and

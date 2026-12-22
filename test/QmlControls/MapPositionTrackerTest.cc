@@ -189,7 +189,7 @@ void MapPositionTrackerTest::_interactionPausesAndResumes()
     QCOMPARE(centerSpy.count(), 0);
 
     // Cooldown expiry recenters on the vehicle
-    QTRY_COMPARE_WITH_TIMEOUT(centerSpy.count(), 1, 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(centerSpy.count(), 1, TestTimeout::mediumMs());
     QCOMPARE(centerSpy.last().at(0).value<QGeoCoordinate>(), kVehicleCoord2);
     QCOMPARE(centerSpy.last().at(1).toBool(), false);
 }

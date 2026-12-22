@@ -1309,7 +1309,7 @@ void LogFileParserTest::_startParsingAsyncProgressTest()
     QCOMPARE(parser.parseProgress(), 0.f);
 
     // Wait for the async parse to complete (up to 10 seconds)
-    QTRY_COMPARE_WITH_TIMEOUT(doneSpy.count(), 1, 10000);
+    QTRY_COMPARE_WITH_TIMEOUT(doneSpy.count(), 1, TestTimeout::longMs());
 
     // parsing must be false after completion
     QCOMPARE(parser.parsing(), false);

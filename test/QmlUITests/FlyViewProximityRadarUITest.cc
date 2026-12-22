@@ -14,7 +14,7 @@ void FlyViewProximityRadarUITest::_testRadarVisibleWithProximity()
                     [this](QPointer<MockLink> /*mockLink*/, Vehicle* /*vehicle*/) {
                         // The radar becomes visible once DISTANCE_SENSOR telemetry arrives (1Hz task loop)
                         // and the vehicle has a valid coordinate.
-                        QQuickItem* const radar = findVisibleItem(_rootItem, QStringLiteral("flyViewGeoProximityRadar"), 15000);
+                        QQuickItem* const radar = findVisibleItem(_rootItem, QStringLiteral("flyViewGeoProximityRadar"), TestTimeout::longMs());
                         QVERIFY2(radar, "Proximity radar map item never became visible");
                     });
 }

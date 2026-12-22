@@ -174,9 +174,9 @@ void TopLevelViewsTest::_testNavigateViews()
         const QString buttonName = QStringLiteral("toolbar_view") + view;
         QVERIFY2(clickToolSelectDropdownButton(buttonName), qPrintable(QStringLiteral("Failed to navigate to %1").arg(view)));
 
-        const int flyTimeout = expectFlyView ? 1000 : 0;
-        const int planTimeout = expectPlanView ? 1000 : 0;
-        const int drawerTimeout = expectToolDrawer ? 1000 : 0;
+        const int flyTimeout = expectFlyView ? TestTimeout::mediumMs() : 0;
+        const int planTimeout = expectPlanView ? TestTimeout::mediumMs() : 0;
+        const int drawerTimeout = expectToolDrawer ? TestTimeout::mediumMs() : 0;
         QVERIFY2((findVisibleItem(_rootItem, QStringLiteral("mainView_fly"), flyTimeout) != nullptr) == expectFlyView,
                  qPrintable(QStringLiteral("mainView_fly visibility wrong after switching to %1").arg(view)));
         QVERIFY2((findVisibleItem(_rootItem, QStringLiteral("mainView_plan"), planTimeout) != nullptr) == expectPlanView,
@@ -409,7 +409,7 @@ void TopLevelViewsTest::_testVehicleConfigDividersNoVehicle()
     QVERIFY_NO_FAILURE(startUI());
 
     QVERIFY(clickToolSelectDropdownButton(QStringLiteral("toolbar_viewConfigure")));
-    QVERIFY(findVisibleItem(_rootItem, QStringLiteral("vehicleConfig_root"), 3000));
+    QVERIFY(findVisibleItem(_rootItem, QStringLiteral("vehicleConfig_root")));
 
     QQuickItem* const parametersButton = findItem(_rootItem, QStringLiteral("vehicleConfig_parametersButton"));
     QQuickItem* const firmwareButton = findItem(_rootItem, QStringLiteral("vehicleConfig_firmwareButton"));
@@ -612,7 +612,7 @@ void TopLevelViewsTest::_testVideoIndicatorShownWithoutStream()
     // No source, no indicator. The GPS indicator, which always shows, tells that the indicators are up.
     const QString indicatorName = QStringLiteral("toolbar_videoStreamIndicator");
     const QString stateName = QStringLiteral("videoStreamState");
-    QVERIFY(findVisibleItem(_rootItem, QStringLiteral("toolbar_gpsIndicator"), TestTimeout::mediumMs()));
+    QVERIFY(findVisibleItem(_rootItem, QStringLiteral("toolbar_gpsIndicator")));
     QVERIFY(!findVisibleItem(_rootItem, indicatorName, 0));
 
     // A stream that hasn't arrived is awaited, with nothing to measure.
@@ -640,7 +640,7 @@ void TopLevelViewsTest::_testVideoIndicatorShownWithoutStream()
     QVERIFY(_clickItemAt(indicator, 0.5, 0.5, indicatorName));
     QVERIFY(clickButton(QStringLiteral("indicatorDrawerExpandButton")));
     const QString restartName = QStringLiteral("videoStreamRestartButton");
-    QVERIFY(findVisibleItem(_rootItem, restartName, TestTimeout::mediumMs()));
+    QVERIFY(findVisibleItem(_rootItem, restartName));
     const int restartsBefore = receiver->restarts;
     QVERIFY(clickButton(restartName));
     QCOMPARE(receiver->restarts, restartsBefore + 1);
@@ -690,7 +690,7 @@ void TopLevelViewsTest::_testVideoDrawerKeepsStreamControlsBesideMainCamera()
     QVERIFY(clickButton(QStringLiteral("indicatorDrawerExpandButton")));
     const QString restartName = QStringLiteral("videoStreamRestartButton");
     const QString cpuPathName = QStringLiteral("videoForceCpuPath");
-    QVERIFY(findVisibleItem(_rootItem, restartName, TestTimeout::mediumMs()));
+    QVERIFY(findVisibleItem(_rootItem, restartName));
     // Which decoding settings there are to show depends on the build.
     const bool decodingShown = findVisibleItem(_rootItem, cpuPathName, 0);
 
