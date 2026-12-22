@@ -20,6 +20,7 @@ from ci.ios.ios_boot_test import (
     LOG_SHOW_TIMEOUT,
     MAX_BOOT_ATTEMPTS,
     MAX_BOOT_TIMEOUT,
+    SELF_TEST_STALL_MS,
     SIMULATOR_LOG_PREDICATE,
     Progress,
     boot_test,
@@ -310,6 +311,43 @@ def test_launch_failure_with_output_is_not_retried(app, tmp_path, simulator, fai
     assert "application error" in log.read_text()
     assert "failed during launch" in log.read_text()
     assert "Retrying" not in log.read_text()
+
+
+def _self_test_failure(milliseconds: int) -> str:
+    return f"GStreamer self-test failed 4 check(s) in {milliseconds} ms\nSimple boot test failed\n"
+
+
+@pytest.mark.parametrize("app_exit", [0, 1])
+@pytest.mark.parametrize(
+    ("milliseconds", "retried"), [(92_400, True), (SELF_TEST_STALL_MS - 1, False)]
+)
+def test_only_a_stalled_self_test_is_retried(
+    app, tmp_path, simulator, app_exit, milliseconds, retried
+):
+    process, responses = simulator
+    output = _self_test_failure(milliseconds)
+    responses[launch_command("uuid-1")] = (
+        subprocess.CalledProcessError(app_exit, "launch", output="", stderr=output)
+        if app_exit
+        else ("", output)
+    )
+    log = tmp_path / "log"
+    if retried:
+        boot_test(app, log)
+        assert "Retrying with a fresh simulator after the launch failure" in log.read_text()
+    else:
+        with pytest.raises((RuntimeError, subprocess.CalledProcessError)):
+            boot_test(app, log)
+    launches = [command for command in commands(process) if command[0] == "launch"]
+    assert len(launches) == 1 + retried
+
+
+def test_self_test_that_stalls_on_every_simulator_fails(app, tmp_path, simulator):
+    _, responses = simulator
+    for device in ("uuid-1", "uuid-2"):
+        responses[launch_command(device)] = ("", _self_test_failure(92_400))
+    with pytest.raises(RuntimeError, match="successful"):
+        boot_test(app, tmp_path / "log")
 
 
 @pytest.mark.parametrize("output", [None, b"", " \n"])
