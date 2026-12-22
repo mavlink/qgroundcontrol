@@ -194,16 +194,14 @@ void HashCheckTest::_hashCheckMatrix()
 
         _mockLink->clearReceivedMavlinkMessageCounts();
 
-        // refreshAllParameters() toggles parametersReady (false -> true) as
-        // the refresh state machine restarts and completes. Wait on the
-        // ready-transition rather than a fixed 100 ms sleep so the test
-        // advances as soon as the refresh is observable. The 100 ms ceiling
-        // matches the previous qWait bound so unexpected regressions still
-        // fail loudly.
-        QSignalSpy readySpy(_vehicle->parameterManager(), &ParameterManager::parametersReadyChanged);
+        // The parameters stay ready during a refresh, so only a value changed on the vehicle shows that it ran
+        const QString changedParam = QStringLiteral("BAT1_V_CHARGED");
+        constexpr float kChangedValue = 99.0f;
+        const Fact* const fact = _vehicle->parameterManager()->getParameter(MAV_COMP_ID_AUTOPILOT1, changedParam);
+        QCOMPARE_NE(fact->rawValue().toFloat(), kChangedValue);
+        _mockLink->setMockParamValue(MAV_COMP_ID_AUTOPILOT1, changedParam, kChangedValue);
         _vehicle->parameterManager()->refreshAllParameters();
-        (void) readySpy.wait(100);
-        QCoreApplication::processEvents();
+        QTRY_COMPARE_WITH_TIMEOUT(fact->rawValue().toFloat(), kChangedValue, TestTimeout::mediumMs());
 
     } else if (highLatency) {
         _mockLink = _startPX4MockLinkHighLatency();
