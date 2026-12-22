@@ -75,7 +75,7 @@ ColumnLayout {
             objectName: "gpsFirstFix"
             visible: root.diagnostics.firstFixMs >= 0
             label: qsTr("First fix")
-            labelText: qsTr("%1 ms").arg(root.diagnostics.firstFixMs)
+            labelText: Duration.formatMs(root.diagnostics.firstFixMs)
         }
 
         DurationRow {
@@ -118,8 +118,7 @@ ColumnLayout {
             objectName: "gpsRecovery"
             visible: root.diagnostics.recoveryMs >= 0
             label: qsTr("Recovery time")
-            labelText: root.diagnostics.recoveryMs < 1000 ? qsTr("%1 ms").arg(root.diagnostics.recoveryMs)
-                                                      : Duration.format(Math.floor(root.diagnostics.recoveryMs / 1000))
+            labelText: Duration.formatMs(root.diagnostics.recoveryMs)
         }
 
         GPSNoteLabel {

@@ -1,5 +1,9 @@
 .pragma library
 
+function formatMs(ms) {
+    return ms < 1000 ? qsTr("%1 ms").arg(ms) : format(Math.floor(ms / 1000))
+}
+
 function format(seconds) {
     if (seconds < 60) {
         return qsTr("%1s").arg(seconds)

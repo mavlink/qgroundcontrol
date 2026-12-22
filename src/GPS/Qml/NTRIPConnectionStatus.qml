@@ -13,6 +13,7 @@ QGCGroupBox {
     id: root
 
     property NTRIPManager ntripManager: QGroundControl.gpsManager.ntrip
+    property GPSCorrectionManager corrections: QGroundControl.gpsManager.corrections
     property Fact enabledFact: root._ntripSettings.ntripServerConnectEnabled
 
     readonly property NTRIPSettings _ntripSettings: QGroundControl.settingsManager.ntripSettings
@@ -24,6 +25,11 @@ QGCGroupBox {
     readonly property string _ggaSource: root.ntripManager.ggaSource
     readonly property string _securityWarning: root.ntripManager.securityWarning
     readonly property string _mountpoint: root.ntripManager.streamMountpoint
+    /// CorrectionsStatus shows the same stream beside this panel. A message filter makes its counts differ.
+    readonly property bool   _streamShownElsewhere: root.corrections.state === GPSCorrectionManager.Fresh
+                                                    && root.corrections.selectedStream.source === GPSCorrectionSettings.Ntrip
+                                                    && root._ntripSettings.ntripWhitelist.rawValue === ""
+    readonly property bool   _showStream: root._connected && !root._streamShownElsewhere
 
     heading: qsTr("NTRIP Connection")
     visible: root._ntripSettings.userVisible
@@ -95,7 +101,7 @@ QGCGroupBox {
         label:           qsTr("Mountpoint")
         labelText:       root._mountpoint
         labelTextFormat: Text.PlainText
-        visible:         root._mountpoint !== "" && root._connected
+        visible:         root._showStream && root._mountpoint !== ""
     }
 
     LabelledLabel {
@@ -109,13 +115,14 @@ QGCGroupBox {
     LabelledLabel {
         label:     qsTr("Messages")
         labelText: root._stats.messagesReceived
-        visible:   root._connected && root._stats.messagesReceived > 0
+        visible:   root._showStream && root._stats.messagesReceived > 0
     }
 
     ColumnLayout {
+        objectName: "ntripMessageTypes"
         Layout.fillWidth: true
         spacing: ScreenTools.defaultFontPixelHeight / 4
-        visible: root._connected && root._stats.messageCountsById.length > 0
+        visible: root._showStream && root._stats.messageCountsById.length > 0
 
         QGCLabel {
             text: qsTr("Message Types")
@@ -132,10 +139,14 @@ QGCGroupBox {
     }
 
     LabelledLabel {
+        objectName: "ntripDataReceived"
         label:     qsTr("Data Received")
-        //: %1 is the total data size, %2 the data size received per second
-        labelText: qsTr("%1 (%2/s)").arg(QGroundControl.bigSizeToString(root._stats.bytesReceived))
-                                    .arg(QGroundControl.bigSizeToString(root._stats.dataRateBytesPerSec))
+        labelText: {
+            const total = QGroundControl.bigSizeToString(root._stats.bytesReceived)
+            //: %1 is the total data size, %2 the data size received per second
+            return root._showStream ? qsTr("%1 (%2/s)").arg(total).arg(QGroundControl.bigSizeToString(root._stats.dataRateBytesPerSec))
+                                    : total
+        }
         visible:   root._connected && root._stats.bytesReceived > 0
     }
 

@@ -633,6 +633,60 @@ void GPSCorrectionsPanelTest::_ntripMountpointIsTheStreamsOwn()
     ntrip.manager.shutdown();
 }
 
+void GPSCorrectionsPanelTest::_ntripHidesStreamShownInCorrections_data()
+{
+    QTest::addColumn<int>("source");
+    QTest::addColumn<QString>("filter");
+    QTest::addColumn<bool>("shown");
+    QTest::newRow("ntrip-selected") << static_cast<int>(GPSCorrectionSettings::Ntrip) << QString() << false;
+    // The corrections panel counts what the filter lets through, and this one what the caster sends.
+    QTest::newRow("filtered") << static_cast<int>(GPSCorrectionSettings::Ntrip) << QStringLiteral("1005") << true;
+    QTest::newRow("other-source-selected") << static_cast<int>(GPSCorrectionSettings::Udp) << QString() << true;
+}
+
+void GPSCorrectionsPanelTest::_ntripHidesStreamShownInCorrections()
+{
+    QFETCH(int, source);
+    QFETCH(QString, filter);
+    QFETCH(bool, shown);
+    TestFixtures::SettingsFixture saved;
+    saved.setFactValue(SettingsManager::instance()->ntripSettings()->ntripWhitelist(), filter);
+    ScriptedNTRIP ntrip;
+    auto* transport = ntrip.nextTransport(true);
+    ntrip.manager.init();
+    transport->simulateRtcmData(rtcmMessage(1005), ntrip.scheduler.nowMs());
+    deliverQueuedCalls();
+    QVERIFY(ntrip.scheduler.advanceBy(std::chrono::seconds(1)));
+
+    ManualScheduler scheduler;
+    GPSCorrectionManager corrections(nullptr, &scheduler);
+    GPSTest::QmlWindowFixture window(640, 400);
+    GPSTest::QmlEngine engine;
+    Fact enabled(0, QStringLiteral("enabled"), FactMetaData::valueTypeBool);
+    enabled.setRawValue(true);
+    const auto panel = createConnectionPanel(engine, window, ntrip.manager, enabled);
+    QVERIFY2(panel, qPrintable(engine.lastError()));
+    QVERIFY(panel->setProperty("corrections", QVariant::fromValue(&corrections)));
+    QVERIFY(window.show());
+    auto* mountpoint = panel->findChild<QQuickItem*>(QStringLiteral("ntripMountpoint"));
+    auto* types = panel->findChild<QQuickItem*>(QStringLiteral("ntripMessageTypes"));
+    auto* received = panel->findChild<QQuickItem*>(QStringLiteral("ntripDataReceived"));
+    QVERIFY(mountpoint && types && received);
+    const auto rateShown = [received] { return received->property("labelText").toString().contains(QStringLiteral("/s")); };
+    // No stream is selected yet, so only this panel can show it.
+    QVERIFY(mountpoint->isVisible() && types->isVisible() && rateShown());
+
+    const auto stream = corrections.openSource(static_cast<GPSCorrectionSettings::CorrectionSource>(source), QStringLiteral("stream"));
+    stream->submit(rtcmMessage(1005), scheduler.nowMs());
+    QVERIFY(GPSTest::advanceTick(scheduler));
+    QCOMPARE(corrections.state(), GPSCorrectionManager::State::Fresh);
+    QCOMPARE(mountpoint->isVisible(), shown);
+    QCOMPARE(types->isVisible(), shown);
+    QCOMPARE(rateShown(), shown);
+    // The total counts towards the user's data plan, so it always stays.
+    QVERIFY(received->isVisible());
+}
+
 void GPSCorrectionsPanelTest::_ntripMountpointButtonsAligned()
 {
     NTRIPSourceTableModel model;

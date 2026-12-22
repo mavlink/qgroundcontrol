@@ -62,6 +62,7 @@ If a receiver reports totals without individual satellite details, the status sh
 
 The settings are:
 
+- **Connect** / **Disconnect** (button): Connects the receiver with these settings, or disconnects it.
 - **Receiver role:** _Configured base_ sets up a supported receiver as an RTK base station. _Passive_ uses a receiver's existing output without configuring it.
 - **Forward receiver RTCM** (_Passive_ only): Sends the receiver's RTCM output to vehicles, for a receiver that is already a base station.
 - **Receiver manufacturer** (_Configured base_ only): The receiver family QGroundControl configures as a base station.
@@ -93,6 +94,7 @@ The settings are:
   - **Survey-In:** The receiver surveys its own position.
     **Survey-In accuracy** (u-blox) is the position accuracy the survey must reach, and **Min observation time** how long it lasts at least.
     A Quectel receiver shows **Observation accuracy limit**, which filters each 1 Hz observation, and **Accepted observation time**, which counts the accepted observations.
+    The limit does not guarantee the accuracy of the final position.
   - **Fixed position:** The base starts from a known position: **Base Position Latitude**, **Base Position Longitude**, **Base Position Alt (WGS84)** and, for u-blox, **Base Position Accuracy**.
     - By default, enter WGS84 latitude, longitude, and ellipsoid height.
       To use Earth-centered, Earth-fixed (ECEF) coordinates, change **Base position format** and enter X, Y, and Z in meters.
@@ -118,6 +120,10 @@ The settings are:
   If the base keeps sending MSM7 with MSM4 selected, or MSM4 with MSM7 selected, **GNSS Receiver Status** warns you.
   Two distinct observation epochs for the same constellation trigger the warning. It clears after five seconds without the unexpected format. Forwarding continues.
 - **Allow flash save and restart** (Quectel): For the next connection only, lets QGroundControl save base settings to the receiver's flash and restart it.
+  Without this permission, the receiver still restarts, and connecting fails unless its saved role and base settings already match.
+  Changes may stay saved even if connecting fails. QGroundControl never performs a factory reset.
+  In **Survey-In** mode, the receiver may also save the completed survey position itself.
+  To use the receiver as a rover again, restore its role with Quectel QGNSS, or send `$PQTMCFGRCVRMODE,W,1` followed by `$PQTMSAVEPAR`.
 - **Connect automatically:** On by default. QGroundControl connects the saved receiver when it starts, reconnects it with increasing delays when the connection is lost, and reconnects a serial receiver as soon as it is plugged back in.
   With _Any RTK receiver on USB_ selected, it connects to an RTK receiver detected on USB instead.
   The status counts down to the next attempt. Select **Retry now** to skip the current delay.
@@ -126,9 +132,8 @@ The settings are:
   **Disconnect** pauses automatic connection until you select **Connect** again or turn the setting back on.
   When off, the receiver connects only when you select **Connect**, and a lost connection is only reported.
   Automatic connections never save settings to the receiver's flash.
-- **Connect** / **Disconnect** (button): Connects the receiver with these settings, or disconnects it.
 
-A message below the settings, also shown in the GNSS indicator's drop-down, explains a failed or lost connection.
+A warning in **GNSS Receiver Status**, also shown in the GNSS indicator's drop-down, explains a failed or lost connection.
 If detection fails, check whether the link supports the requested baud rate and whether the receiver is sending data.
 If QGC confirms the rate but cannot identify the receiver family, the message tells you whether it received NMEA, RTCM, or both.
 Select _Passive_ to read the existing output. To send RTCM corrections to vehicles, also enable **Forward receiver RTCM**.
@@ -213,13 +218,13 @@ You can keep up to 50 sites with names of up to 64 characters.
 - After a survey, enter a new **Site name** and select **Save Survey Position**.
   Leave the name blank to update the fixed position without saving a site.
 - To save coordinates you entered, select **Fixed position**, enter a name, and select **Save Site**.
-- To overwrite a saved site from either screen, enter its name and select **Replace Site**, then **Confirm Replace**.
-  If the name, saved site, or position changes, confirm the replacement again.
+- To overwrite a saved site from either screen, enter its name, select **Replace Site** and confirm.
+  If the position or the saved sites change while you decide, QGroundControl asks again.
 - To return to a site, select **Fixed position** and choose a saved site.
   Review its coordinates, WGS84 ellipsoid height, antenna height, and accuracy. In the toolbar drawer, select **Show saved position** to see these values.
   The panel shows whether they match the configured fixed position. Selecting a name alone leaves the settings unchanged.
   If the values differ, disconnect the receiver and select **Use Site** to apply them for the next connection.
-- To remove a site, choose **Delete Site**, then **Confirm Delete**.
+- To remove a site, select **Delete Site** and confirm.
   Removing a site keeps the current fixed position and any active connection.
 
 #### Checking a fixed position

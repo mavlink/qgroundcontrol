@@ -27,7 +27,7 @@ ColumnLayout {
         spacing: root.spacing
     }
 
-    GPSNoteLabel {
+    GPSDescriptionLabel {
         visible: text !== ""
         text: root.note
     }

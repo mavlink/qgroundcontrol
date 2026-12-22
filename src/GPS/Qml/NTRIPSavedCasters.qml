@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 
 import QGroundControl
@@ -12,8 +13,6 @@ QGCGroupBox {
     id: root
 
     property NTRIPManager ntripManager: QGroundControl.gpsManager.ntrip
-    property string _pendingName: ""
-    property bool _pendingDelete: false
     property bool _useFailed: false
     readonly property bool _failover: root._ntrip.ntripFailoverEnabled.rawValue
     readonly property list<string> _issues: root.ntripManager.failoverIssues
@@ -47,11 +46,7 @@ QGCGroupBox {
     heading: qsTr("Saved Casters")
     visible: root._ntrip.userVisible
 
-    onVisibleChanged: if (!visible) _pendingName = ""
-    on_IsActiveChanged: {
-        _pendingName = ""
-        _useFailed = false
-    }
+    on_IsActiveChanged: _useFailed = false
 
     GPSField {
         objectName: "ntripSavedCasterList"
@@ -68,10 +63,7 @@ QGCGroupBox {
             Layout.minimumWidth: 0
             model: root._ntrip.savedCasters
             textRole: "name"
-            onCurrentTextChanged: {
-                root._pendingName = ""
-                root._useFailed = false
-            }
+            onCurrentTextChanged: root._useFailed = false
         }
 
         GPSNoteLabel {
@@ -114,10 +106,7 @@ QGCGroupBox {
                 objectName: "ntripSavedCasterUse"
                 text: qsTr("Use Caster")
                 enabled: !root._isActive && casterPicker.currentIndex >= 0
-                onClicked: {
-                    root._pendingName = ""
-                    root._useFailed = !root._ntrip.useSavedCaster(casterPicker.currentText)
-                }
+                onClicked: root._useFailed = !root._ntrip.useSavedCaster(casterPicker.currentText)
             }
 
             CasterButton {
@@ -125,8 +114,9 @@ QGCGroupBox {
                 text: qsTr("Delete Caster")
                 enabled: casterPicker.currentIndex >= 0
                 onClicked: {
-                    root._pendingDelete = true
-                    root._pendingName = casterPicker.currentText
+                    const name = casterPicker.currentText
+                    QGroundControl.showMessageDialog(root, text, qsTr("Delete “%1” and its saved credentials?").arg(name),
+                        Dialog.Ok | Dialog.Cancel, () => root._ntrip.removeSavedCaster(name))
                 }
             }
         }
@@ -162,10 +152,7 @@ QGCGroupBox {
             Layout.minimumWidth: 0
             maximumLength: NTRIPSettings.MaxSavedCasterNameLength
             placeholderText: qsTr("Caster name")
-            onTextChanged: {
-                root._pendingName = ""
-                casterSave.failed = false
-            }
+            onTextChanged: casterSave.failed = false
         }
 
         CasterButton {
@@ -179,8 +166,9 @@ QGCGroupBox {
             onClicked: {
                 const name = casterName.text.trim()
                 if (casterPicker.find(name) >= 0) {
-                    root._pendingDelete = false
-                    root._pendingName = name
+                    QGroundControl.showMessageDialog(root, qsTr("Replace Caster"),
+                        qsTr("Replace “%1” and its saved credentials with the current settings?").arg(name),
+                        Dialog.Ok | Dialog.Cancel, () => root._save(name))
                 } else {
                     root._save(name)
                 }
@@ -192,38 +180,6 @@ QGCGroupBox {
             visible: casterSave.failed
             warning: true
             text: qsTr("Could not save the caster. Check the name and server settings or delete a caster if the list is full.")
-        }
-    }
-
-    GPSField {
-        visible: root._pendingName !== ""
-        label: root._pendingDelete
-               ? qsTr("Delete “%1” and its saved credentials?").arg(root._pendingName)
-               : qsTr("Replace “%1” and its saved credentials with the current settings?").arg(root._pendingName)
-
-        RowLayout {
-            spacing: ScreenTools.defaultFontPixelWidth
-
-            CasterButton {
-                objectName: "ntripSavedCasterCancel"
-                text: qsTr("Cancel")
-                onClicked: root._pendingName = ""
-            }
-
-            CasterButton {
-                objectName: "ntripSavedCasterConfirm"
-                text: root._pendingDelete ? qsTr("Confirm Delete") : qsTr("Confirm Replace")
-                enabled: root._pendingName !== "" && (root._pendingDelete || casterSave.enabled)
-                onClicked: {
-                    const name = root._pendingName
-                    root._pendingName = ""
-                    if (root._pendingDelete) {
-                        root._ntrip.removeSavedCaster(name)
-                    } else {
-                        root._save(name)
-                    }
-                }
-            }
         }
     }
 
@@ -243,7 +199,6 @@ QGCGroupBox {
     Connections {
         target: root._ntrip
         function onSavedCastersChanged() {
-            root._pendingName = ""
             root._useFailed = false
             casterSave.failed = false
         }

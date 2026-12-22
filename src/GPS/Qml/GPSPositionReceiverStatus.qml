@@ -31,10 +31,5 @@ Loader {
             objectName: "positionReceiverConnectButton"
             receiver: root.receiver
         }
-
-        GPSNoteLabel {
-            visible: text.length > 0
-            text: root.receiver.errorMessage
-        }
     }
 }

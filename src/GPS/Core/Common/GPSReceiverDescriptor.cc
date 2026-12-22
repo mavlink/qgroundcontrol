@@ -65,7 +65,6 @@ constexpr std::array DESCRIPTORS{
         .surveyAccuracy = Accuracy::ObservationFilter,
         .surveyDuration = Duration::AcceptedObservations,
         .configurableSurveyDuration = true,
-        .restartOnConnect = true,
         .surveyMaySavePosition = true,
     },
     GPSReceiverDescriptor{
@@ -195,7 +194,6 @@ GPSReceiverPresentation buildPresentation(int manufacturer)
         // Automatic offers these for whichever family it identifies: the consent a connection may pass and the notes
         // on that family's side effects.
         presentation.persistentConfiguration |= descriptor.capabilities.persistentConfiguration;
-        presentation.restartOnConnect |= descriptor.restartOnConnect;
         presentation.surveyMaySavePosition |= descriptor.surveyMaySavePosition;
     };
     if (automatic) {

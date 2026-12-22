@@ -37,7 +37,7 @@ ColumnLayout {
         comboBox.objectName: root.namePrefix + "ConnectionType"
         comboBox.enabled: root.editable
 
-        GPSNoteLabel {
+        GPSDescriptionLabel {
             objectName: root.namePrefix + "TcpOnly"
             visible: !root.receiver.serialSupported && root.connectionType.rawValue === RTKSettings.Serial
             text: qsTr("Serial receivers are not supported on this platform, so the receiver connects over TCP.")
@@ -67,7 +67,7 @@ ColumnLayout {
         enabled: root.editable
         shown: root.receiver.effectiveConnectionType === RTKSettings.Udp
 
-        GPSNoteLabel {
+        GPSDescriptionLabel {
             objectName: root.namePrefix + "UdpExplanation"
             warning: !root.receiver.connectionSupported
             text: root.receiver.connectionSupported

@@ -40,11 +40,11 @@
         },
         {
             "name": "ntripMountpoint",
-            "shortDesc": "Mount Point",
-            "longDesc": "Enter the stream name or use Browse to select a mount point before connecting.",
+            "shortDesc": "Mountpoint",
+            "longDesc": "Enter the stream name or use Browse to select a mountpoint before connecting.",
             "type": "string",
             "default": "",
-            "label": "Mount Point"
+            "label": "Mountpoint"
         },
         {
             "name": "ntripWhitelist",

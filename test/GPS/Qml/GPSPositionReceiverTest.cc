@@ -200,6 +200,7 @@ void GPSPositionReceiverTest::_switchProtocolClearsDisplayedSolution()
     worker->position(fix);
     QVERIFY(detected->property("labelText").toString().contains(QStringLiteral("UBX")));
     QVERIFY(!section.receiver.errorMessage().isEmpty());
+    QVERIFY(section.shows("gpsReceiverError"));
     QTRY_VERIFY_WITH_TIMEOUT(section.shows("rtkSatellitesUsed"), TestTimeout::mediumMs());
     worker->detected(GPSType::ublox);
     QVERIFY(section.shows("rtkSatellitesInView") && section.shows("rtkJamming") && section.shows("rtkFixType"));

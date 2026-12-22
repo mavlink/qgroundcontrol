@@ -15,8 +15,8 @@ QGCGroupBox {
     property SettingsFact autoConnectFact: settings.autoConnect as SettingsFact
     property alias serialPorts: connection.serialPorts
     property alias serialBaudRates: connection.serialBaudRates
-    /// Hosts that already show receiver errors elsewhere can hide the inline message.
-    property bool showErrorMessage: true
+    /// For hosts that show these settings without GPSReceiverStatus, which shows the error otherwise.
+    property bool showErrorMessage: false
     property bool collapseSitePosition: false
 
     readonly property int role: settings.receiverRole.rawValue
@@ -27,9 +27,6 @@ QGCGroupBox {
     readonly property bool _ecef: settings.fixedBasePositionFormat.rawValue === RTKSettings.Ecef
     readonly property bool _editable: connection.editable
     readonly property list<string> _baseModeNames: settings.useFixedBasePosition.enumStrings
-    // Automatic detection words the Quectel notes for a receiver that may not be one.
-    readonly property string _quectelOnly: presentation.automatic
-                                           ? qsTr("Applies only if a Quectel receiver is identified.") + " " : ""
 
     heading: qsTr("GNSS Receiver")
 
@@ -38,6 +35,87 @@ QGCGroupBox {
         Layout.minimumWidth: 0
         focusPolicy: Qt.StrongFocus
         wrapMode: Text.Wrap
+    }
+
+    GPSNoteLabel {
+        objectName: "rtkErrorMessage"
+        visible: root.showErrorMessage && text.length > 0
+        warning: true
+        text: root.receiver.errorMessage
+    }
+
+    ColumnLayout {
+        Layout.minimumWidth: 0
+        visible: root.receiver.surveyDecisionRequired
+        spacing: ScreenTools.defaultFontPixelHeight / 4
+
+        GPSNoteLabel {
+            text: root.baseMode === BaseModeDefinition.BaseSurveyIn
+                  ? qsTr("Automatic connection is paused. Use the existing survey only if the antenna has stayed in place. The duration and accuracy settings must match.")
+                  : qsTr("Automatic connection is paused. Switching to a fixed position will discard the existing survey.")
+        }
+
+        GPSNoteLabel {
+            objectName: "rtkSurveyIdentityWarning"
+            visible: root.receiver.surveyIdentityUnverified
+            text: qsTr("This USB receiver has no unique serial number. Check which receiver is connected before using or discarding its survey.")
+        }
+
+        QGCButton {
+            objectName: "rtkLeaveSurvey"
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            wrapMode: Text.Wrap
+            text: qsTr("Leave receiver unchanged")
+            onClicked: {
+                if (root.receiver.surveyDecisionRequired) {
+                    root.receiver.disconnectReceiver()
+                }
+            }
+        }
+
+        QGCButton {
+            objectName: "rtkContinueSurvey"
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            wrapMode: Text.Wrap
+            text: qsTr("Use existing survey")
+            visible: root.baseMode === BaseModeDefinition.BaseSurveyIn
+            enabled: root.receiver.canConnect && !discardSurvey.checked
+            onClicked: root.receiver.continueSurvey()
+        }
+
+        QGCCheckBox {
+            id: discardSurvey
+            objectName: "rtkDiscardSurvey"
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            wrapMode: Text.Wrap
+            text: qsTr("Discard the receiver's survey and all its observations")
+            onVisibleChanged: checked = false
+        }
+
+        QGCButton {
+            objectName: "rtkReplaceSurvey"
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            wrapMode: Text.Wrap
+            text: root.baseMode === BaseModeDefinition.BaseSurveyIn ? qsTr("Start new survey") : qsTr("Use fixed position")
+            enabled: discardSurvey.checked && !ecef.pending && root.receiver.canConnect
+            onClicked: {
+                if (enabled) {
+                    discardSurvey.checked = false
+                    root.receiver.replaceSurvey()
+                }
+            }
+        }
+    }
+
+    GPSReceiverConnectButton {
+        objectName: "rtkConnectButton"
+        visible: !root.receiver.surveyDecisionRequired
+        pendingEdits: ecef.pending
+        receiver: root.receiver
     }
 
     GPSFactComboField {
@@ -63,7 +141,7 @@ QGCGroupBox {
         comboBox.objectName: "rtkManufacturer"
         comboBox.enabled: root._editable
 
-        GPSNoteLabel {
+        GPSDescriptionLabel {
             objectName: "rtkAutomaticExplanation"
             visible: root.presentation.automatic
             text: root.settings.baseReceiverManufacturers.shortDescription
@@ -84,25 +162,13 @@ QGCGroupBox {
         serialBaudRate: root.settings.serialBaudRate
     }
 
-    GPSNoteLabel {
+    GPSDescriptionLabel {
         visible: root._editable && root.configuredBase
         text: root.presentation.automatic
               ? qsTr("If the identified receiver does not support the selected base mode, connecting fails and names the receiver. Auto baud tries every rate the supported receivers use.")
               : !root.presentation.specificReceiver
                 ? qsTr("Select a receiver type and its connection to connect manually. Auto baud detects the rate of configurable receivers.")
                 : qsTr("Connect only the selected receiver; automatic connections configure it too. A USB adapter's identity only decides which USB ports are tried, not the GNSS manufacturer.")
-    }
-
-    GPSNoteLabel {
-        objectName: "rtkPersistentConfigurationWarning"
-        visible: root.presentation.restartOnConnect
-        text: root._quectelOnly + qsTr("Without permission to save, Quectel role and base settings must already match settings saved externally. The receiver restarts on connection. Survey-In counts accepted 1 Hz observations; its accuracy limit filters each observation and does not guarantee final position accuracy.")
-    }
-
-    GPSNoteLabel {
-        objectName: "rtkSurveySavesPosition"
-        visible: root.presentation.surveyMaySavePosition && root.baseMode === BaseModeDefinition.BaseSurveyIn
-        text: root._quectelOnly + qsTr("The Quectel receiver may automatically store the completed survey position in its own memory.")
     }
 
     ColumnLayout {
@@ -291,9 +357,11 @@ QGCGroupBox {
             onClicked: root.receiver.persistentChangesAllowed = checked
         }
 
-        GPSNoteLabel {
+        GPSDescriptionLabel {
             objectName: "rtkPersistentConsentWarning"
-            text: root._quectelOnly + qsTr("For this connection only, allow QGroundControl to write requested base role or base-setting changes to receiver flash and restart it. Changes may remain saved even if reconnecting fails. No factory reset is performed. Permission is cleared after each attempt and is never used by automatic connections. To use the receiver as a rover again, restore its role with Quectel QGNSS or $PQTMCFGRCVRMODE,W,1 followed by $PQTMSAVEPAR.")
+            text: qsTr("A Quectel receiver restarts when it connects. Without this permission, connecting fails unless its saved settings already match. Permission covers one attempt, never an automatic connection. Changes may stay saved even if connecting fails.")
+                  + (root.presentation.surveyMaySavePosition && root.baseMode === BaseModeDefinition.BaseSurveyIn
+                     ? " " + qsTr("The receiver may also save the completed survey position.") : "")
         }
     }
 
@@ -301,86 +369,6 @@ QGCGroupBox {
         fact: root.autoConnectFact
         note: root.autoConnectFact.rawValue ? root.autoConnectFact.shortDescription : ""
         toggle.objectName: "rtkAutoConnect"
-    }
-
-    GPSNoteLabel {
-        objectName: "rtkErrorMessage"
-        visible: root.showErrorMessage && text.length > 0
-        text: root.receiver.errorMessage || ""
-    }
-
-    ColumnLayout {
-        Layout.minimumWidth: 0
-        visible: root.receiver.surveyDecisionRequired
-        spacing: ScreenTools.defaultFontPixelHeight / 4
-
-        GPSNoteLabel {
-            text: root.baseMode === BaseModeDefinition.BaseSurveyIn
-                  ? qsTr("Automatic connection is paused. Use the existing survey only if the antenna has stayed in place. The duration and accuracy settings must match.")
-                  : qsTr("Automatic connection is paused. Switching to a fixed position will discard the existing survey.")
-        }
-
-        GPSNoteLabel {
-            objectName: "rtkSurveyIdentityWarning"
-            visible: root.receiver.surveyIdentityUnverified
-            text: qsTr("This USB receiver has no unique serial number. Check which receiver is connected before using or discarding its survey.")
-        }
-
-        QGCButton {
-            objectName: "rtkLeaveSurvey"
-            Layout.fillWidth: true
-            Layout.minimumWidth: 0
-            wrapMode: Text.Wrap
-            text: qsTr("Leave receiver unchanged")
-            onClicked: {
-                if (root.receiver.surveyDecisionRequired) {
-                    root.receiver.disconnectReceiver()
-                }
-            }
-        }
-
-        QGCButton {
-            objectName: "rtkContinueSurvey"
-            Layout.fillWidth: true
-            Layout.minimumWidth: 0
-            wrapMode: Text.Wrap
-            text: qsTr("Use existing survey")
-            visible: root.baseMode === BaseModeDefinition.BaseSurveyIn
-            enabled: root.receiver.canConnect && !discardSurvey.checked
-            onClicked: root.receiver.continueSurvey()
-        }
-
-        QGCCheckBox {
-            id: discardSurvey
-            objectName: "rtkDiscardSurvey"
-            Layout.fillWidth: true
-            Layout.minimumWidth: 0
-            wrapMode: Text.Wrap
-            text: qsTr("Discard the receiver's survey and all its observations")
-            onVisibleChanged: checked = false
-        }
-
-        QGCButton {
-            objectName: "rtkReplaceSurvey"
-            Layout.fillWidth: true
-            Layout.minimumWidth: 0
-            wrapMode: Text.Wrap
-            text: root.baseMode === BaseModeDefinition.BaseSurveyIn ? qsTr("Start new survey") : qsTr("Use fixed position")
-            enabled: discardSurvey.checked && !ecef.pending && root.receiver.canConnect
-            onClicked: {
-                if (enabled) {
-                    discardSurvey.checked = false
-                    root.receiver.replaceSurvey()
-                }
-            }
-        }
-    }
-
-    GPSReceiverConnectButton {
-        objectName: "rtkConnectButton"
-        visible: !root.receiver.surveyDecisionRequired
-        pendingEdits: ecef.pending
-        receiver: root.receiver
     }
 
     // The permission is for the configuration shown here, so leaving the page withdraws it.

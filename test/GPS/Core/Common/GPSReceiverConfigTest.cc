@@ -283,18 +283,22 @@ void GPSReceiverConfigTest::_presentation_data()
     QTest::addColumn<QStringList>("falseKeys");
 
     // Automatic offers Quectel's flash-save consent and notes, for the case that it identifies a Quectel receiver.
-    QTest::newRow("automatic") << 0 << false
-                               << QStringList{"automatic",         "rtkBase",
-                                              "surveyIn",          "receiverAveraging",
-                                              "surveyAccuracy",    "surveyDuration",
-                                              "fixedBaseAccuracy", "persistentConfiguration",
-                                              "restartOnConnect",  "surveyMaySavePosition"}
-                               << QStringList{"specificReceiver", "passive", "observationAccuracyFilter", "acceptedObservationTime", "reportsSurveyDuration"};
+    QTest::newRow("automatic")
+        << 0 << false
+        << QStringList{"automatic",
+                       "rtkBase",
+                       "surveyIn",
+                       "receiverAveraging",
+                       "surveyAccuracy",
+                       "surveyDuration",
+                       "fixedBaseAccuracy",
+                       "persistentConfiguration",
+                       "surveyMaySavePosition"}
+        << QStringList{"specificReceiver", "passive", "observationAccuracyFilter", "acceptedObservationTime", "reportsSurveyDuration"};
     QTest::newRow("ublox") << 4 << true << QStringList{"specificReceiver", "rtkBase", "surveyIn", "surveyAccuracy", "surveyDuration", "fixedBaseAccuracy", "reportsSurveyDuration"}
-                           << QStringList{"receiverAveraging", "passive", "persistentConfiguration", "restartOnConnect", "surveyMaySavePosition"};
-    QTest::newRow("unicore")
-        << 5 << true << QStringList{"specificReceiver", "rtkBase", "receiverAveraging"}
-        << QStringList{"surveyIn", "passive", "surveyAccuracy", "surveyDuration", "fixedBaseAccuracy", "persistentConfiguration", "restartOnConnect", "surveyMaySavePosition"};
+                           << QStringList{"receiverAveraging", "passive", "persistentConfiguration", "surveyMaySavePosition"};
+    QTest::newRow("unicore") << 5 << true << QStringList{"specificReceiver", "rtkBase", "receiverAveraging"}
+                             << QStringList{"surveyIn", "passive", "surveyAccuracy", "surveyDuration", "fixedBaseAccuracy", "persistentConfiguration", "surveyMaySavePosition"};
     QTest::newRow("quectel")
         << 6 << true
         << QStringList{"specificReceiver",
@@ -306,20 +310,11 @@ void GPSReceiverConfigTest::_presentation_data()
                        "acceptedObservationTime",
                        "reportsSurveyDuration",
                        "persistentConfiguration",
-                       "restartOnConnect",
                        "surveyMaySavePosition"}
         << QStringList{"receiverAveraging", "passive", "fixedBaseAccuracy"};
-    QTest::newRow("passive")
-        << 7 << true << QStringList{"specificReceiver", "passive"}
-        << QStringList{"rtkBase",
-                       "surveyIn",
-                       "receiverAveraging",
-                       "surveyAccuracy",
-                       "surveyDuration",
-                       "fixedBaseAccuracy",
-                       "persistentConfiguration",
-                       "restartOnConnect",
-                       "surveyMaySavePosition"};
+    QTest::newRow("passive") << 7 << true << QStringList{"specificReceiver", "passive"}
+                             << QStringList{"rtkBase",        "surveyIn",          "receiverAveraging",       "surveyAccuracy",
+                                            "surveyDuration", "fixedBaseAccuracy", "persistentConfiguration", "surveyMaySavePosition"};
     QTest::newRow("unknown-manufacturer") << 999 << false << QStringList{} << QStringList{"specificReceiver", "automatic", "rtkBase", "surveyIn", "receiverAveraging", "passive"};
 }
 

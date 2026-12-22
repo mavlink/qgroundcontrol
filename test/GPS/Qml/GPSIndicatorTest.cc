@@ -263,6 +263,14 @@ void GPSIndicatorTest::_pageOffersNtripConnect()
     auto* connect = section->findChild<QObject*>(QStringLiteral("ntripConnectButton"));
     QVERIFY(connect);
     QVERIFY(connect->property("enabled").toBool());
+
+    // The action stays above the correction details, which can fill the drawer.
+    const auto* const actions = qobject_cast<QQuickItem*>(section);
+    const auto* const corrections = page->findChild<QQuickItem*>(QStringLiteral("gpsIndicatorCorrections"));
+    QVERIFY(actions && corrections);
+    QCOMPARE(corrections->parentItem(), actions->parentItem());
+    const auto siblings = actions->parentItem()->childItems();
+    QVERIFY(siblings.indexOf(actions) < siblings.indexOf(corrections));
 }
 
 void GPSIndicatorTest::_pageVehicleMeasurements()

@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 
 import QGroundControl
@@ -17,12 +18,10 @@ ColumnLayout {
     readonly property rtkBaseSite _selected: baseSitePicker.currentIndex >= 0 && baseSitePicker.currentIndex < settings.baseSites.length
                                             ? settings.baseSites[baseSitePicker.currentIndex] : settings.fixedBasePosition
     readonly property bool _matches: _selected.matchesPosition(settings.fixedBasePosition)
-    property bool _confirming: false
     property string _error: ""
 
     Layout.minimumWidth: 0
     spacing: ScreenTools.defaultFontPixelHeight / 2
-    onEditableChanged: baseSiteSave.cancelConfirmation()
 
     GPSField {
         label: qsTr("Saved base sites")
@@ -56,10 +55,6 @@ ColumnLayout {
                 if (restoredIndex >= 0) {
                     currentIndex = restoredIndex
                 }
-            }
-            onCurrentTextChanged: {
-                root._confirming = false
-                baseSiteSave.cancelConfirmation()
             }
 
             Component.onCompleted: _selectConfiguredSite()
@@ -113,17 +108,11 @@ ColumnLayout {
                 Layout.minimumWidth: 0
                 wrapMode: Text.Wrap
                 focusPolicy: Qt.StrongFocus
-
-                text: root._confirming ? qsTr("Confirm Delete") : qsTr("Delete Site")
-                onActiveFocusChanged: if (!activeFocus) root._confirming = false
-                onVisibleChanged: if (!visible) root._confirming = false
+                text: qsTr("Delete Site")
                 onClicked: {
-                    if (root._confirming) {
-                        root._confirming = false
-                        root._error = root.settings.removeBaseSite(baseSitePicker.currentText) ? "" : qsTr("Could not delete the selected site.")
-                    } else {
-                        root._confirming = true
-                    }
+                    const name = baseSitePicker.currentText
+                    QGroundControl.showMessageDialog(root, text, qsTr("Delete the saved site “%1”?").arg(name), Dialog.Ok | Dialog.Cancel,
+                        () => root._error = root.settings.removeBaseSite(name) ? "" : qsTr("Could not delete the selected site."))
                 }
             }
         }
@@ -168,9 +157,6 @@ ColumnLayout {
 
     Connections {
         target: root.settings
-        function onBaseSitesChanged() {
-            root._error = ""
-            root._confirming = false
-        }
+        function onBaseSitesChanged() { root._error = "" }
     }
 }

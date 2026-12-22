@@ -27,7 +27,8 @@ QGCGroupBox {
     readonly property bool _surveySaved: root.facts.currentBasePositionSaved
 
     heading: qsTr("GNSS Receiver Status")
-    visible: root._connected || root.receiver.canDisconnect || root.receiver.surveyDecisionRequired || root.showWhenDisconnected
+    visible: root._connected || root.receiver.canDisconnect || root.receiver.surveyDecisionRequired
+             || root.receiver.errorMessage.length > 0 || root.showWhenDisconnected
 
     /// A status Fact, labelled with its description.
     component FactRow: LabelledLabel {
@@ -40,6 +41,13 @@ QGCGroupBox {
         objectName: "rtkReceiverStatus"
         warning: root.receiver.surveyOverdue || root.receiver.fixedBaseMismatch
         text: root.receiver.statusText || root.disconnectedText
+    }
+
+    GPSNoteLabel {
+        objectName: "gpsReceiverError"
+        visible: text.length > 0
+        warning: true
+        text: root.receiver.errorMessage
     }
 
     GPSNoteLabel {
@@ -179,12 +187,12 @@ QGCGroupBox {
 
     Connections {
         target: root.facts
-        function onCurrentBasePositionChanged() { surveySave.cancelConfirmation() }
+        function onCurrentBasePositionChanged() { surveySave.invalidateConfirmation() }
     }
 
     Connections {
         target: root.facts.currentAccuracy
-        function onRawValueChanged() { surveySave.cancelConfirmation() }
+        function onRawValueChanged() { surveySave.invalidateConfirmation() }
     }
 
     FactRow {

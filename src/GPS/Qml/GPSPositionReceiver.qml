@@ -39,7 +39,7 @@ QGCGroupBox {
         serialBaudRate: root.settings.serialBaudRate
     }
 
-    GPSNoteLabel {
+    GPSDescriptionLabel {
         visible: forgetDevice.visible
         text: qsTr("Automatic RTK base discovery skips %1 even when the position receiver is off.").arg(root.settings.serialDevice.rawValue)
     }
@@ -52,7 +52,7 @@ QGCGroupBox {
         onClicked: root.settings.serialDevice.rawValue = ""
     }
 
-    GPSNoteLabel {
+    GPSDescriptionLabel {
         objectName: "positionReceiverOutputNote"
         visible: root._inUse && root._editable
         text: qsTr("Use the manufacturer's tool to enable NMEA, u-blox UBX or Septentrio SBF position output.")

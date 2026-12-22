@@ -24,6 +24,7 @@ qt_add_qml_module(
         GPSBaseSites.qml
         GPSConnectionDetails.qml
         GPSConstellationPalette.qml
+        GPSDescriptionLabel.qml
         GPSDuration.js
         GPSFactComboField.qml
         GPSFactField.qml
