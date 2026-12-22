@@ -134,6 +134,7 @@ public:
         }
     }
 
+    /// The maps whose tiles can be downloaded
     static QStringList mapList();
     static QStringList mapProviderList();
 

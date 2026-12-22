@@ -51,6 +51,8 @@ public:
 
 signals:
     void updateTotals(quint32 totaltiles, quint64 totalsize, quint32 defaulttiles, quint64 defaultsize);
+    /// An import finished: the map \a mapType may have tiles that it was asked for in vain before
+    void tilesImported(const QString& mapType);
 
 private slots:
     void _updateTotals(quint32 totaltiles, quint64 totalsize, quint32 defaulttiles, quint64 defaultsize);

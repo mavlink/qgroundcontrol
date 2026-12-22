@@ -83,6 +83,12 @@ public:
     /// The cache is replaced as a whole or, if anything fails, stays as it was
     DatabaseResult importSetsReplace(const QString& path, ProgressCallback progressCb);
     DatabaseResult importSetsMerge(const QString& path, ProgressCallback progressCb);
+    /// Whether the file is an MBTiles file: the tiles of a map, as other programs save them
+    static bool isMBTiles(const QString& path);
+    /// Adds the images of an MBTiles file as tiles of the map ImportedMapProvider, in an offline tile set of their own.
+    /// They take the place of the same tiles of a file imported before. If anything fails, the cache stays as it was.
+    /// @param replace deletes every other tile and offline tile set
+    DatabaseResult importMBTiles(const QString& path, const QString& setName, bool replace, ProgressCallback progressCb);
     DatabaseResult exportSets(const QList<TileSetRecord>& sets, const QString& path, ProgressCallback progressCb);
 
     // Exposed for unit tests only
@@ -142,6 +148,13 @@ private:
     static constexpr int kPruneBatchSize = 128;
     static constexpr qint64 kUseDateGranularitySecs = 24 * 60 * 60;
     static constexpr int kIncrementalAutoVacuum = 2;  ///< value of PRAGMA auto_vacuum
+    /// An upsert: a tile fetched again replaces the stored body, so an entry whose body a consumer
+    /// rejected (treating it as a cache miss) does not outlive the fetch that corrects it. The
+    /// tileID is kept, so the SetTiles rows of other sets holding the tile stand.
+    static constexpr const char* kSaveTileSql =
+        "INSERT INTO Tiles(hash, format, tile, size, type, date) VALUES(?, ?, ?, ?, ?, ?) "
+        "ON CONFLICT(hash) DO UPDATE SET format = excluded.format, tile = excluded.tile, "
+        "size = excluded.size, type = excluded.type, date = excluded.date";
     static constexpr const char* kUniqueTilesSubquery =
         "SELECT A.tileID FROM SetTiles A JOIN SetTiles B ON A.tileID = B.tileID "
         "WHERE B.setID = ? GROUP BY A.tileID HAVING COUNT(A.tileID) = 1";

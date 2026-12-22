@@ -19,6 +19,7 @@ private slots:
     void _networkGarbageBodyFailsAndNotCached();
     void _tileWithoutImageryShowsCoarserTile_data();
     void _tileWithoutImageryShowsCoarserTile();
+    void _mapWithoutServerShowsOnlyItsCachedTiles();
     void _imageWithinStaysInsideTheImage();
     void _tilesWithoutImageryAreForgottenBeyondLimit();
     void _tilesWithinOneCoarserTileShareItsFetch();

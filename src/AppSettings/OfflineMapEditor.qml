@@ -76,9 +76,10 @@ GeoMapView {
     }
 
     function addNewSet() {
+        mapType = _fmSettings.mapProvider.rawValue + " " + _fmSettings.mapType.rawValue
+        // The view picks another map if this one cannot be downloaded
         _addNewSetViewObject = addNewSetViewComponent.createObject(_map)
         isMapInteractive = true
-        mapType = _fmSettings.mapProvider.rawValue + " " + _fmSettings.mapType.rawValue
         resetMapToDefaults()
         handleChanges()
     }
@@ -530,12 +531,13 @@ GeoMapView {
                                     _map.mapType = textAt(index)
                                 }
                                 Component.onCompleted: {
-                                    const index = mapCombo.find(_map.mapType)
+                                    let index = mapCombo.find(_map.mapType)
                                     if (index === -1) {
-                                        console.warn("Active map name not in combo", _map.mapType)
-                                    } else {
-                                        mapCombo.currentIndex = index
+                                        // The map of imported tiles, which has none to download
+                                        index = 0
+                                        _map.mapType = textAt(index)
                                     }
+                                    mapCombo.currentIndex = index
                                 }
                             }
                             QGCCheckBox {

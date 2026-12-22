@@ -12,6 +12,7 @@ class OfflineMapEditorUITest : public OfflineMapUITestBase
 private slots:
     void _addNewSetOpensAtSharedViewWithoutSavingIt();
     void _addNewSetTileCountFollowsControls();
+    void _addNewSetIsOfAMapThatCanBeDownloaded();
     void _addNewSetTooManyTilesBlocksDownload();
     void _addNewSetDuplicateNameRejected();
     void _addNewSetDownloadCreatesCompleteSet();

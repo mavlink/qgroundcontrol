@@ -1,6 +1,9 @@
 #include "QGCTileCacheDatabase.h"
 
+#include <algorithm>
+#include <array>
 #include <atomic>
+#include <cmath>
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QDateTime>
@@ -13,6 +16,7 @@
 #include <QtSql/QSqlError>
 #include <QtSql/QSqlQuery>
 
+#include "GenericMapProvider.h"
 #include "MapProvider.h"
 #include "QGCCacheTile.h"
 #include "QGCLoggingCategory.h"
@@ -24,6 +28,40 @@
 QGC_LOGGING_CATEGORY(QGCTileCacheDatabaseLog, "MapTiles.QGCTileCacheDatabase")
 
 static std::atomic<quint64> s_connectionCounter{0};
+
+namespace {
+
+struct TileArea
+{
+    double west = 0.;
+    double south = 0.;
+    double east = 0.;
+    double north = 0.;
+};
+
+/// The area that an MBTiles file names as "west,south,east,north" in degrees, or none if that is no area
+std::optional<TileArea> mbtilesBounds(const QString& bounds)
+{
+    const QStringList edges = bounds.split(QLatin1Char(','));
+    std::array<double, 4> degrees;
+    if (edges.size() != static_cast<qsizetype>(degrees.size())) {
+        return std::nullopt;
+    }
+    for (size_t i = 0; i < degrees.size(); i++) {
+        bool isNumber = false;
+        degrees[i] = edges[static_cast<qsizetype>(i)].trimmed().toDouble(&isNumber);
+        if (!isNumber || !std::isfinite(degrees[i])) {
+            return std::nullopt;
+        }
+    }
+    const TileArea area{.west = degrees[0], .south = degrees[1], .east = degrees[2], .north = degrees[3]};
+    if ((area.west < -180.) || (area.east > 180.) || (area.west >= area.east) || (area.south < -90.) || (area.north > 90.) || (area.south >= area.north)) {
+        return std::nullopt;
+    }
+    return area;
+}
+
+}  // namespace
 
 QGCTileCacheDatabase::QGCTileCacheDatabase(const QString& databasePath)
     : _databasePath(databasePath)
@@ -199,12 +237,7 @@ bool QGCTileCacheDatabase::saveTile(const QString& hash, const QString& format, 
     }
 
     QSqlQuery query(_database());
-    // An upsert: a tile fetched again replaces the stored body, so an entry whose body a consumer
-    // rejected (treating it as a cache miss) does not outlive the fetch that corrects it. The
-    // tileID is kept, so the SetTiles rows of other sets holding the tile stand.
-    if (!query.prepare("INSERT INTO Tiles(hash, format, tile, size, type, date) VALUES(?, ?, ?, ?, ?, ?) "
-                       "ON CONFLICT(hash) DO UPDATE SET format = excluded.format, tile = excluded.tile, "
-                       "size = excluded.size, type = excluded.type, date = excluded.date")) {
+    if (!query.prepare(kSaveTileSql)) {
         qCWarning(QGCTileCacheDatabaseLog) << "Map Cache SQL error (prepare saveTile):" << query.lastError().text();
         return false;
     }
@@ -1307,6 +1340,190 @@ DatabaseResult QGCTileCacheDatabase::importSetsMerge(const QString& path, Progre
         result.errorString = "No unique tiles in imported database";
     }
     result.success = result.errorString.isEmpty();
+    return result;
+}
+
+bool QGCTileCacheDatabase::isMBTiles(const QString& path)
+{
+    const QGCSqlHelper::ScopedConnection file(path, /*readOnly=*/true, QStringLiteral("QGeoTileImportSession"));
+    if (!file.isValid()) {
+        return false;
+    }
+    // Of a table or a view. The table of this name in a tile cache has no such column.
+    QSqlQuery query(file.database());
+    return query.exec(QStringLiteral("SELECT 1 FROM pragma_table_info('tiles') WHERE name = 'tile_data'")) && query.next();
+}
+
+DatabaseResult QGCTileCacheDatabase::importMBTiles(const QString& path, const QString& setName, bool replace, ProgressCallback progressCb)
+{
+    DatabaseResult result;
+    if (!_ensureConnected()) {
+        result.errorString = "Database not connected";
+        return result;
+    }
+    const QString mapType = QString::fromLatin1(ImportedMapProvider::kProviderKey);
+    const SharedMapProvider provider = UrlFactory::getMapProviderFromProviderType(mapType);
+    const QGCSqlHelper::ScopedConnection file(path, /*readOnly=*/true, QStringLiteral("QGeoTileImportSession"));
+    if (!provider || !file.isValid()) {
+        result.errorString = "Error opening import database";
+        return result;
+    }
+
+    QSqlQuery source(file.database());
+    source.setForwardOnly(true);
+    std::optional<TileArea> area;
+    if (source.exec(QStringLiteral("SELECT name, value FROM metadata WHERE name IN ('bounds', 'format')"))) {
+        while (source.next()) {
+            const QString value = source.value(1).toString();
+            if (source.value(0).toString() == QStringLiteral("bounds")) {
+                area = mbtilesBounds(value);
+            } else if ((value == QStringLiteral("pbf")) || (value == QStringLiteral("mvt"))) {
+                result.errorString = "The file has vector tiles, which cannot be shown";
+                return result;
+            }
+        }
+    }
+    quint64 tileCount = 0;
+    if (source.exec(QStringLiteral("SELECT COUNT(*) FROM tiles")) && source.next()) {
+        tileCount = source.value(0).toULongLong();
+    }
+
+    // One transaction, so that whatever fails leaves the cache as it was, the sets to replace included
+    QGCSqlHelper::Transaction txn(_database());
+    if (!txn.ok()) {
+        result.errorString = "Failed to start transaction for import set";
+        return result;
+    }
+    QSqlQuery query(_database());
+    const auto fail = [&result](const QSqlQuery& failed) {
+        qCWarning(QGCTileCacheDatabaseLog) << "Failed to import MBTiles:" << failed.lastError().text();
+        result.errorString = "Error importing the map tiles of the file";
+        return result;
+    };
+    if (replace) {
+        for (const char* const sql : {"DELETE FROM TilesDownload", "DELETE FROM SetTiles", "DELETE FROM Tiles", "DELETE FROM TileSets WHERE defaultSet = 0"}) {
+            if (!query.exec(QLatin1String(sql))) {
+                return fail(query);
+            }
+        }
+    }
+    if (!query.prepare(QStringLiteral("INSERT INTO TileSets(name, typeStr, type, date) VALUES(?, ?, ?, ?)"))) {
+        return fail(query);
+    }
+    const qint64 now = QDateTime::currentSecsSinceEpoch();
+    query.addBindValue(_deduplicateSetName(setName));
+    query.addBindValue(mapType);
+    query.addBindValue(provider->cacheId());
+    query.addBindValue(now);
+    if (!query.exec()) {
+        return fail(query);
+    }
+    const quint64 setID = query.lastInsertId().toULongLong();
+
+    QSqlQuery insertTile(_database());
+    QSqlQuery linkTile(_database());
+    if (!insertTile.prepare(kSaveTileSql)) {
+        return fail(insertTile);
+    }
+    if (!linkTile.prepare(QStringLiteral("INSERT OR IGNORE INTO SetTiles(tileID, setID) SELECT tileID, ? FROM Tiles WHERE hash = ?"))) {
+        return fail(linkTile);
+    }
+    if (!source.exec(QStringLiteral("SELECT zoom_level, tile_column, tile_row, tile_data FROM tiles"))) {
+        return fail(source);
+    }
+
+    int minZoom = QGC_MAX_MAP_ZOOM;
+    int maxZoom = -1;
+    QGCTileSet deepest;  // the columns and rows of the tiles of maxZoom
+    quint64 tilesRead = 0;
+    int lastProgress = -1;
+    while (source.next()) {
+        tilesRead++;
+        const int progress = static_cast<int>((std::min(tilesRead, tileCount) * 100) / std::max<quint64>(tileCount, 1));
+        if (progressCb && (progress != lastProgress)) {
+            lastProgress = progress;
+            progressCb(progress);
+        }
+
+        // Checked at their full size: a large number cut to an int can pass for a valid one
+        const qint64 fileZoom = source.value(0).toLongLong();
+        const qint64 fileColumn = source.value(1).toLongLong();
+        const qint64 fileRow = source.value(2).toLongLong();
+        const qint64 tilesAcross = ((fileZoom >= 0) && (fileZoom <= QGC_MAX_MAP_ZOOM)) ? (qint64(1) << fileZoom) : 0;
+        if ((fileColumn < 0) || (fileColumn >= tilesAcross) || (fileRow < 0) || (fileRow >= tilesAcross)) {
+            continue;
+        }
+        const int zoom = static_cast<int>(fileZoom);
+        const int x = static_cast<int>(fileColumn);
+        const int y = static_cast<int>(tilesAcross - 1 - fileRow);  // MBTiles counts the rows from the south
+        const QByteArray image = source.value(3).toByteArray();
+        const QString format = provider->getImageFormat(image);
+        if (format.isEmpty()) {
+            continue;
+        }
+
+        const QString hash = UrlFactory::getTileHash(mapType, x, y, zoom);
+        insertTile.bindValue(0, hash);
+        insertTile.bindValue(1, format);
+        insertTile.bindValue(2, image);
+        insertTile.bindValue(3, image.size());
+        insertTile.bindValue(4, provider->cacheId());
+        insertTile.bindValue(5, now);
+        if (!insertTile.exec()) {
+            return fail(insertTile);
+        }
+        linkTile.bindValue(0, setID);
+        linkTile.bindValue(1, hash);
+        if (!linkTile.exec()) {
+            return fail(linkTile);
+        }
+
+        minZoom = std::min(minZoom, zoom);
+        if (zoom > maxZoom) {
+            maxZoom = zoom;
+            deepest.tileX0 = deepest.tileX1 = x;
+            deepest.tileY0 = deepest.tileY1 = y;
+        } else if (zoom == maxZoom) {
+            deepest.tileX0 = std::min(deepest.tileX0, x);
+            deepest.tileX1 = std::max(deepest.tileX1, x);
+            deepest.tileY0 = std::min(deepest.tileY0, y);
+            deepest.tileY1 = std::max(deepest.tileY1, y);
+        }
+    }
+    if (source.lastError().isValid()) {
+        return fail(source);  // the tiles read so far are not the whole map
+    }
+    if (maxZoom < 0) {
+        result.errorString = "The file has no map tiles that can be shown";
+        return result;
+    }
+
+    if (!area) {
+        area = TileArea{.west = provider->tileX2long(deepest.tileX0, maxZoom),
+                        .south = provider->tileY2lat(deepest.tileY1 + 1, maxZoom),
+                        .east = provider->tileX2long(deepest.tileX1 + 1, maxZoom),
+                        .north = provider->tileY2lat(deepest.tileY0, maxZoom)};
+    }
+    if (!query.prepare(QStringLiteral("UPDATE TileSets SET topleftLat = ?, topleftLon = ?, bottomRightLat = ?, bottomRightLon = ?, minZoom = ?, maxZoom = ?, "
+                                      "numTiles = (SELECT COUNT(*) FROM SetTiles S WHERE S.setID = TileSets.setID) WHERE setID = ?"))) {
+        return fail(query);
+    }
+    query.addBindValue(area->north);
+    query.addBindValue(area->west);
+    query.addBindValue(area->south);
+    query.addBindValue(area->east);
+    query.addBindValue(minZoom);
+    query.addBindValue(maxZoom);
+    query.addBindValue(setID);
+    if (!query.exec()) {
+        return fail(query);
+    }
+
+    if (!txn.commit()) {
+        result.errorString = "Failed to save the imported map tiles";
+        return result;
+    }
+    result.success = true;
     return result;
 }
 

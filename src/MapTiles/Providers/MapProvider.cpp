@@ -128,7 +128,7 @@ QGCTileSet MapProvider::getTileCount(int zoom, double topleftLon, double topleft
 {
     // Past maximumZoom() the server only has a placeholder: counting these tiles would make an
     // offline download save (and a user pay for) blank levels.
-    if (zoom > maximumZoom()) {
+    if (!hasServer() || (zoom > maximumZoom())) {
         return QGCTileSet();
     }
 

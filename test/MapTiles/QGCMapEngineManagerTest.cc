@@ -13,6 +13,7 @@
 #include "ElevationMapProvider.h"
 #include "FileFixtures.h"
 #include "Fixtures/CannedNetwork.h"
+#include "MBTilesTestFile.h"
 #include "QGCCachedTileSet.h"
 #include "QGCMapEngine.h"
 #include "QGCMapEngineManager.h"
@@ -305,6 +306,39 @@ void QGCMapEngineManagerTest::_importTellsTheUserOfTerrainItLeftOut()
     QTRY_COMPARE_WITH_TIMEOUT(manager.importAction(), QGCMapEngineManager::ImportAction::ActionDone, TestTimeout::mediumMs());
     verifyExpectedLogMessage();
     QVERIFY2(manager.errorMessage().isEmpty(), qPrintable(manager.errorMessage()));
+}
+
+void QGCMapEngineManagerTest::_importedMBTilesFileIsATileSetOfItsName()
+{
+    const QString path = tempFilePath(QStringLiteral("Imported Field.mbtiles"));
+    QVERIFY(MBTilesTestFile::create(path, QString(), QStringLiteral("(3, 4, 5, x'%1')").arg(MBTilesTestFile::kPngHex)));
+
+    getQGCMapEngine()->ensureInitialized();
+    QGCMapEngineManager manager;
+    const auto cleanup = qScopeGuard([&manager]() { deleteLoadedTileSets(manager); });
+    QSignalSpy importedSpy(getQGCMapEngine(), &QGCMapEngine::tilesImported);
+    QVERIFY(manager.importSets(path));
+    QTRY_COMPARE_WITH_TIMEOUT(manager.importAction(), QGCMapEngineManager::ImportAction::ActionDone, TestTimeout::mediumMs());
+    QVERIFY2(manager.errorMessage().isEmpty(), qPrintable(manager.errorMessage()));
+
+    const QString importedMap = QStringLiteral("MBTiles Imported");
+    QCOMPARE(importedSpy.count(), 1);
+    QCOMPARE(importedSpy.first().first().toString(), importedMap);
+    // Offered to look at, but not to download
+    QVERIFY(QGCMapEngineManager::mapProviderList().contains(QStringLiteral("MBTiles")));
+    QCOMPARE(QGCMapEngineManager::mapTypeList(QStringLiteral("MBTiles")), QStringList{QStringLiteral("Imported")});
+    QVERIFY(!QGCMapEngineManager::mapList().contains(importedMap));
+
+    QTRY_VERIFY_WITH_TIMEOUT(manager.findName(QStringLiteral("Imported Field")), TestTimeout::mediumMs());
+    for (int i = 0; i < manager.tileSets()->count(); i++) {
+        QGCCachedTileSet* const tileSet = qobject_cast<QGCCachedTileSet*>(manager.tileSets()->get(i));
+        if (tileSet && (tileSet->name() == QStringLiteral("Imported Field"))) {
+            QCOMPARE(tileSet->mapTypeStr(), importedMap);
+            QCOMPARE(tileSet->savedTileCount(), 1U);
+            QVERIFY(tileSet->complete());
+            QVERIFY(getQGCMapEngine()->addTask(new QGCDeleteTileSetTask(tileSet->id())));
+        }
+    }
 }
 
 void QGCMapEngineManagerTest::_newSetTileCountIncludesEveryZoomOfItsTerrain()

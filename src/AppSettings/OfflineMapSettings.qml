@@ -160,7 +160,7 @@ Item {
             onAccepted: {
                 close()
                 fileDialog.title = qsTr("Import Tiles")
-                fileDialog.nameFilters = [ qsTr("Tile Sets") + " (*.%1 *.zip)".arg(_appSettings.tilesetFileExtension) ]
+                fileDialog.nameFilters = [ qsTr("Tile Sets and MBTiles") + " (*.%1 *.mbtiles *.zip)".arg(_appSettings.tilesetFileExtension) ]
                 fileDialog.openForLoad()
             }
 

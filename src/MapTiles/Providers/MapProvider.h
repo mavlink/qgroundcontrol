@@ -59,6 +59,9 @@ public:
     virtual bool isElevationProvider() const { return false; }
     virtual bool isBingProvider() const { return false; }
 
+    /// False for a map all of whose tiles are in the tile cache: a tile that is not there does not exist
+    virtual bool hasServer() const { return true; }
+
     /// Finest zoom the provider has imagery for. Above it the server answers with a
     /// placeholder instead of an error (TianDiTu returns the same fixed image for every
     /// level past 18), so tiles must be shown from this level rather than requested.

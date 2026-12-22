@@ -1,6 +1,7 @@
 #include "QGCTileCacheWorker.h"
 
 #include <QtCore/QCoreApplication>
+#include <QtCore/QFileInfo>
 #include <QtCore/QSettings>
 
 #include "QGCCacheTile.h"
@@ -457,7 +458,11 @@ void QGCCacheWorker::_importSets(QGCMapTask* mtask)
     auto progress = [task](int pct) { task->setProgress(pct); };
 
     DatabaseResult result;
-    if (task->replace()) {
+    if (QGCTileCacheDatabase::isMBTiles(task->path())) {
+        // A file named by its extension alone has no name to give the set
+        const QString fileName = QFileInfo(task->path()).completeBaseName();
+        result = _database->importMBTiles(task->path(), fileName.isEmpty() ? QStringLiteral("MBTiles") : fileName, task->replace(), progress);
+    } else if (task->replace()) {
         result = _database->importSetsReplace(task->path(), progress);
     } else {
         result = _database->importSetsMerge(task->path(), progress);

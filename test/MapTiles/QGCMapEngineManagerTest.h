@@ -14,6 +14,7 @@ private slots:
     UT_PARAMETERIZED_TEST(_failedImportOrExportEnds);
     UT_PARAMETERIZED_TEST(_exportAddsMissingExtension);
     void _importTellsTheUserOfTerrainItLeftOut();
+    void _importedMBTilesFileIsATileSetOfItsName();
     void _newSetTileCountIncludesEveryZoomOfItsTerrain();
     void _listedTileSetsKeepTheirObjects();
     void _tileSetsDeletedForTheirDataVersionLeaveTheList();

@@ -103,6 +103,8 @@ private:
     QList<Waiter> _takeWaiters(const TileMath::TileKey& key);
     void _fetchFromNetwork(const TileMath::TileKey& key);
     void _startNetworkFetch(const TileMath::TileKey& key);
+    /// The provider has no imagery for key: each request waiting for it gets its part of a coarser tile, or fails
+    void _showCoarserTile(const TileMath::TileKey& key, const QList<Waiter>& waiters);
     void _failAsync(int requestId, bool forGood);
     void _deliver(const TileMath::TileKey& key, const QByteArray& data);
     void _finishSucceeded(const QList<Waiter>& waiters, const TileMath::TileKey& key, const QImage& image);
@@ -113,6 +115,7 @@ private:
 
     const QString _mapType;
     const int _mapId;
+    bool _hasServer = true;  ///< see MapProvider::hasServer
     QNetworkAccessManager* _networkManager = nullptr;
     int _requestIdCounter = 0;
     QSet<int> _pending;                            ///< ids that have not finished or been cancelled

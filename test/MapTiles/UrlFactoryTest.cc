@@ -111,6 +111,7 @@ void UrlFactoryTest::_testCacheIdsArePermanent()
         {QStringLiteral("Street Map"), 37},          {QStringLiteral("OpenAIP"), 38},
         {QStringLiteral("CustomURL Custom"), 39},    {QStringLiteral("Copernicus"), 40},
         {QStringLiteral("Terrarium"), 41},           {QStringLiteral("QGC Terrain"), 42},
+        {QStringLiteral("MBTiles Imported"), 43},
     };
     // clang-format on
 
@@ -332,6 +333,13 @@ void UrlFactoryTest::_testGetTileCountValid()
     const auto set = UrlFactory::getTileCount(1, -179.9, 85.0, 179.9, -85.0, kBingRoad);
     QVERIFY(set.tileCount > 0);
     QCOMPARE(set.tileCount, static_cast<quint64>(4));
+}
+
+void UrlFactoryTest::_testGetTileCountOfMapWithoutServer()
+{
+    // It has no tiles to download
+    const auto set = UrlFactory::getTileCount(10, -73.0, 41.0, -72.0, 40.0, QStringLiteral("MBTiles Imported"));
+    QCOMPARE(set.tileCount, static_cast<quint64>(0));
 }
 
 void UrlFactoryTest::_testGetTileCountInvalidType()

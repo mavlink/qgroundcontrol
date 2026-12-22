@@ -56,6 +56,12 @@ private slots:
     void _testGetTileDownloadListBatch();
     void _testSaveTileLinksToDifferentSet();
     void _testExportImportNoLingeringConnections();
+    void _testImportMBTiles();
+    void _testImportMBTilesReplacesTilesImportedBefore();
+    void _testImportMBTilesWithoutBoundsHasTheAreaOfItsTiles_data();
+    void _testImportMBTilesWithoutBoundsHasTheAreaOfItsTiles();
+    void _testImportMBTilesInPlaceOfTheCache_data();
+    void _testImportMBTilesInPlaceOfTheCache();
     void _testCreateTileSet();
     void _testCreateTileSetQueuesTheWorldTileAtZoomZero();
     void _testDeleteBingNoTileTiles();

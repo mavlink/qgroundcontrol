@@ -16,6 +16,7 @@
 #include "Compression.h"
 #include "CompressionJob.h"
 #include "ElevationMapProvider.h"
+#include "GenericMapProvider.h"
 #include "QGCCachedTileSet.h"
 #include "QGCFileHelper.h"
 #include "QGCFormat.h"
@@ -42,7 +43,7 @@ bool isTileDatabaseName(const QString& name)
         return false;
     }
     const QString suffix = info.suffix().toLower();
-    return (suffix == QLatin1StringView(AppSettings::tilesetFileExtension)) || (suffix == "db"_L1) || (suffix == "sqlite"_L1);
+    return (suffix == QLatin1StringView(AppSettings::tilesetFileExtension)) || (suffix == "db"_L1) || (suffix == "sqlite"_L1) || (suffix == "mbtiles"_L1);
 }
 
 }  // namespace
@@ -262,7 +263,7 @@ QString QGCMapEngineManager::loadSetting(const QString& key, const QString& defa
 
 QStringList QGCMapEngineManager::mapTypeList(const QString& provider)
 {
-    QStringList mapStringList = mapList();
+    QStringList mapStringList = UrlFactory::getProviderTypes();
     mapStringList = mapStringList.filter(QRegularExpression(provider));
 
     static const QRegularExpression providerType = QRegularExpression(uR"(^([^\ ]*) (.*)$)"_s);
@@ -576,6 +577,8 @@ void QGCMapEngineManager::_actionCompleted()
 
     if (oldState == ImportAction::ActionImporting) {
         _reloadTileSets();
+        QGCMapEngine* const mapEngine = getQGCMapEngine();
+        emit mapEngine->tilesImported(QString::fromLatin1(ImportedMapProvider::kProviderKey));
     }
 }
 
@@ -598,12 +601,18 @@ QString QGCMapEngineManager::getUniqueName() const
 
 QStringList QGCMapEngineManager::mapList()
 {
-    return UrlFactory::getProviderTypes();
+    QStringList types;
+    for (const SharedMapProvider& provider : UrlFactory::getProviders()) {
+        if (provider->hasServer()) {
+            types.append(provider->getMapName());
+        }
+    }
+    return types;
 }
 
 QStringList QGCMapEngineManager::mapProviderList()
 {
-    QStringList mapStringList = mapList();
+    QStringList mapStringList = UrlFactory::getProviderTypes();
     // Elevation providers are not imagery
     const QStringList elevationStringList = UrlFactory::getElevationProviderTypes();
     for (const QString& elevationProviderName : elevationStringList) {

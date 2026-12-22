@@ -14,4 +14,5 @@ private slots:
     void _imagesRecoverAfterGestureChurn();
     void _imagesRecoverAfterTransientOutage();
     void _tilesTheServerDoesNotHaveAreNotAskedForAgain();
+    void _importedTilesShowAtOnce();
 };

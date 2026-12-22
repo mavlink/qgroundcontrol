@@ -13,6 +13,22 @@ private:
     QString _getURL(int x, int y, int zoom) const final;
 };
 
+/// The map of the tiles that were imported from MBTiles files (QGCTileCacheDatabase::importMBTiles)
+class ImportedMapProvider : public MapProvider
+{
+public:
+    static constexpr const char* kProviderKey = "MBTiles Imported";
+
+    ImportedMapProvider()
+        : MapProvider(QString::fromLatin1(kProviderKey), QString(), QString())
+    {}
+
+    bool hasServer() const final { return false; }
+
+private:
+    QString _getURL(int, int, int) const final { return QString(); }
+};
+
 class CyberJapanMapProvider : public MapProvider
 {
 protected:

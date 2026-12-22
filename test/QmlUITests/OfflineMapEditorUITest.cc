@@ -16,6 +16,7 @@
 #include <QtTest/QTest>
 
 #include "Fact.h"
+#include "FlightMapSettings.h"
 #include "GeoMapCamera.h"
 #include "OfflineMapsSettings.h"
 #include "QGCCachedTileSet.h"
@@ -119,6 +120,26 @@ void OfflineMapEditorUITest::_addNewSetTileCountFollowsControls()
     // The min slider pushed past the max drags the max along
     QVERIFY(minSlider->setProperty("value", 15.0));
     QTRY_COMPARE_WITH_TIMEOUT(maxSlider->property("value").toDouble(), 15.0, TestTimeout::mediumMs());
+
+    stopUI();
+}
+
+void OfflineMapEditorUITest::_addNewSetIsOfAMapThatCanBeDownloaded()
+{
+    // The user looks at the map of imported tiles, which has none to download
+    FlightMapSettings* const flightMapSettings = SettingsManager::instance()->flightMapSettings();
+    flightMapSettings->mapProvider()->setRawValue(QStringLiteral("MBTiles"));
+    flightMapSettings->mapType()->setRawValue(QStringLiteral("Imported"));
+
+    QVERIFY_NO_FAILURE(startUI());
+    QVERIFY(openSettingsPage(QStringLiteral("Maps")));
+    QQuickItem* const editor = openAddNewSet();
+    QVERIFY(editor);
+    QQuickItem* const mapCombo = findItem(_rootItem, QStringLiteral("offlineMapEditor_mapTypeCombo"));
+    QVERIFY(mapCombo);
+    const QString firstMap = QGCMapEngineManager::mapList().constFirst();
+    QCOMPARE(mapCombo->property("currentText").toString(), firstMap);
+    QCOMPARE(editor->property("mapType").toString(), firstMap);
 
     stopUI();
 }

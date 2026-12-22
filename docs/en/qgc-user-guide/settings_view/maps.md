@@ -21,6 +21,14 @@ Download map tiles for use without an internet connection. You can create multip
 - **Export** — save selected tile sets to a file for transfer to another device
 - **Default Tile Set** — the tiles saved while you looked at maps. Its **Delete** button clears them, and leaves the tile sets you created as they are
 
+### MBTiles Files
+
+**Import** also takes an [MBTiles](https://github.com/mapbox/mbtiles-spec) file (`.mbtiles`), the format in which QGIS, MapTiler, MOBAC and other programs save the tiles of a map.
+
+- The file becomes a tile set of its own, named after the file. With **Replace existing sets** selected, it takes the place of every other tile set and of all cached tiles. A file that cannot be imported leaves them as they were.
+- To see its tiles, select the provider **MBTiles** and the type **Imported**. That map shows the tiles of every imported file and never contacts a server, so it is empty where no file has tiles. Where files overlap, it shows the one imported last.
+- The tiles must be images (PNG, JPEG, GIF or WebP) in the Web Mercator tile scheme of web maps. Files with vector tiles are refused.
+
 ### Offline Terrain Elevation
 
 With **Fetch elevation data** checked, **Add New Set** creates a second tile set, named after the first with "Elevation" appended. It holds QGroundControl's own terrain tiles for the area at every zoom level (0 to 13). Tiles over land average about 48 KB, so a 50 × 50 km area is roughly 7 to 20 MB, depending on latitude and terrain.

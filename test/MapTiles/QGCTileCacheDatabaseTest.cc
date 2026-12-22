@@ -8,8 +8,12 @@
 #include <QtCore/QRegularExpression>
 #include <QtCore/QSettings>
 #include <QtSql/QSqlDatabase>
+#include <QtSql/QSqlError>
 #include <QtSql/QSqlQuery>
+#include <QtSql/QSqlRecord>
 
+#include "MBTilesTestFile.h"
+#include "MapProvider.h"
 #include "QGCCacheTile.h"
 #include "QGCMapUrlEngine.h"
 #include "QGCSqlHelper.h"
@@ -17,6 +21,25 @@
 #include "QGCTileCacheDatabase.h"
 
 static const QString kFixedProviderType = QStringLiteral("Bing Road");
+static const QString kImportedMapType = QStringLiteral("MBTiles Imported");
+
+/// The rows that a query of the tile cache gives, each with its values joined by "|"
+static QStringList tileCacheRows(const QGCTileCacheDatabase& db, const QString& sql)
+{
+    QSqlQuery query(db.database());
+    if (!query.exec(sql)) {
+        return {query.lastError().text()};
+    }
+    QStringList rows;
+    while (query.next()) {
+        QStringList values;
+        for (int i = 0; i < query.record().count(); i++) {
+            values.append(query.value(i).toString());
+        }
+        rows.append(values.join(QLatin1Char('|')));
+    }
+    return rows;
+}
 
 std::unique_ptr<QGCTileCacheDatabase> QGCTileCacheDatabaseTest::_createInitializedDB()
 {
@@ -1739,6 +1762,161 @@ void QGCTileCacheDatabaseTest::_testForeignKeyCascadeDelete()
     {
         auto tile = db->getTile(hash);
         QVERIFY(tile != nullptr);
+    }
+}
+
+void QGCTileCacheDatabaseTest::_testImportMBTiles()
+{
+    auto db = _createInitializedDB();
+    QVERIFY(db);
+    const QString path = tempFilePath(QStringLiteral("airfield.mbtiles"));
+    // The third tile is no image, and the last ones are outside the map
+    QVERIFY(MBTilesTestFile::create(
+        path, QStringLiteral("('format', 'png'), ('bounds', '8.5, 47.3,8.6,47.4')"),
+        QStringLiteral("(1, 0, 0, x'%1AA'), (2, 1, 3, x'%2BBBB'), (2, 2, 1, x'CCCC'), (2, 4, 1, x'%1'), (2, 1, -9223372036854775807, x'%1'), (99, 1, 1, x'%1')")
+            .arg(MBTilesTestFile::kPngHex, MBTilesTestFile::kJpegHex)));
+    QVERIFY(QGCTileCacheDatabase::isMBTiles(path));
+    // A tile cache has a table of tiles as well
+    QVERIFY(!QGCTileCacheDatabase::isMBTiles(tempFilePath(QStringLiteral("tiles.db"))));
+
+    QList<int> progress;
+    const DatabaseResult result = db->importMBTiles(path, QStringLiteral("airfield"), false, [&progress](int percentage) { progress.append(percentage); });
+    QVERIFY2(result.success, qPrintable(result.errorString));
+    QCOMPARE(progress.constLast(), 100);
+
+    // Rows count from the north in the cache, and each tile has the format of its image
+    QCOMPARE(tileCacheRows(*db, QStringLiteral("SELECT hash, format, hex(tile), size, type FROM Tiles ORDER BY hash")),
+             (QStringList{
+                 QStringLiteral("%1|png|%2AA|9|43").arg(UrlFactory::getTileHash(kImportedMapType, 0, 1, 1), MBTilesTestFile::kPngHex),
+                 QStringLiteral("%1|jpg|%2BBBB|5|43").arg(UrlFactory::getTileHash(kImportedMapType, 1, 0, 2), MBTilesTestFile::kJpegHex),
+             }));
+    QCOMPARE(tileCacheRows(*db,
+                           QStringLiteral("SELECT name, typeStr, type, topleftLat, topleftLon, bottomRightLat, bottomRightLon, minZoom, maxZoom, numTiles "
+                                          "FROM TileSets WHERE defaultSet = 0")),
+             QStringList{QStringLiteral("airfield|MBTiles Imported|43|47.4|8.5|47.3|8.6|1|2|2")});
+    QCOMPARE(tileCacheRows(*db, QStringLiteral("SELECT COUNT(*) FROM SetTiles")), QStringList{QStringLiteral("2")});
+}
+
+void QGCTileCacheDatabaseTest::_testImportMBTilesReplacesTilesImportedBefore()
+{
+    auto db = _createInitializedDB();
+    QVERIFY(db);
+    const QString olderPath = tempFilePath(QStringLiteral("older.mbtiles"));
+    const QString newerPath = tempFilePath(QStringLiteral("newer.mbtiles"));
+    QVERIFY(MBTilesTestFile::create(olderPath, QString(), QStringLiteral("(3, 4, 5, x'%1AA'), (3, 5, 5, x'%1BB')").arg(MBTilesTestFile::kPngHex)));
+    // With a view for its tiles, as files that store equal images once have
+    QVERIFY(MBTilesTestFile::create(newerPath, QString(), QStringLiteral("(3, 4, 5, x'%1CC'), (2, 0, 0, x'%1DD')").arg(MBTilesTestFile::kPngHex),
+                                    {QStringLiteral("ALTER TABLE tiles RENAME TO images"), QStringLiteral("CREATE VIEW tiles AS SELECT * FROM images")}));
+    for (const QString& path : {olderPath, newerPath}) {
+        const DatabaseResult result = db->importMBTiles(path, QStringLiteral("field"), false, nullptr);
+        QVERIFY2(result.success, qPrintable(result.errorString));
+    }
+
+    QCOMPARE(tileCacheRows(*db, QStringLiteral("SELECT hash, substr(hex(tile), 17) FROM Tiles ORDER BY hash")),
+             (QStringList{
+                 UrlFactory::getTileHash(kImportedMapType, 0, 3, 2) + QStringLiteral("|DD"),
+                 UrlFactory::getTileHash(kImportedMapType, 4, 2, 3) + QStringLiteral("|CC"),
+                 UrlFactory::getTileHash(kImportedMapType, 5, 2, 3) + QStringLiteral("|BB"),
+             }));
+    // Each file is a set of its own, with all the tiles of the file
+    QCOMPARE(
+        tileCacheRows(*db, QStringLiteral("SELECT name, numTiles, (SELECT COUNT(*) FROM SetTiles S WHERE S.setID = T.setID) FROM TileSets T WHERE defaultSet = 0 ORDER BY setID")),
+        (QStringList{QStringLiteral("field|2|2"), QStringLiteral("field 0001|2|2")}));
+}
+
+void QGCTileCacheDatabaseTest::_testImportMBTilesWithoutBoundsHasTheAreaOfItsTiles_data()
+{
+    QTest::addColumn<QString>("bounds");  // west, south, east, north
+
+    QTest::newRow("none") << QString();
+    QTest::newRow("an edge that is no number") << QStringLiteral("8.5,nan,8.6,47.4");
+    QTest::newRow("west of the west edge") << QStringLiteral("8.6,47.3,8.5,47.4");
+    QTest::newRow("beyond the pole") << QStringLiteral("8.5,47.3,8.6,97.4");
+    QTest::newRow("three edges") << QStringLiteral("8.5,47.3,8.6");
+}
+
+void QGCTileCacheDatabaseTest::_testImportMBTilesWithoutBoundsHasTheAreaOfItsTiles()
+{
+    QFETCH(QString, bounds);
+
+    auto db = _createInitializedDB();
+    QVERIFY(db);
+    const QString path = tempFilePath(QStringLiteral("bounds.mbtiles"));
+    // The whole world at a coarse zoom, as many files have, does not count
+    QVERIFY(MBTilesTestFile::create(path, bounds.isEmpty() ? QString() : QStringLiteral("('bounds', '%1')").arg(bounds),
+                                    QStringLiteral("(0, 0, 0, x'%1'), (3, 5, 4, x'%1'), (3, 4, 5, x'%1')").arg(MBTilesTestFile::kPngHex)));
+    const DatabaseResult result = db->importMBTiles(path, QStringLiteral("bounds"), false, nullptr);
+    QVERIFY2(result.success, qPrintable(result.errorString));
+
+    // Columns 4 and 5 of 8, and the third and fourth row from the north
+    const TileSetRecord set = db->getTileSets().constLast();
+    const SharedMapProvider provider = UrlFactory::getMapProviderFromProviderType(kImportedMapType);
+    QCOMPARE(set.topleftLon, 0.);
+    QCOMPARE(set.bottomRightLon, 90.);
+    QCOMPARE(set.topleftLat, provider->tileY2lat(2, 3));
+    QCOMPARE(set.bottomRightLat, provider->tileY2lat(4, 3));
+}
+
+void QGCTileCacheDatabaseTest::_testImportMBTilesInPlaceOfTheCache_data()
+{
+    QTest::addColumn<QString>("metadata");
+    QTest::addColumn<QString>("tiles");
+    QTest::addColumn<QStringList>("moreSql");
+    QTest::addColumn<QString>("error");  // none if the file is imported
+
+    const QString png = QStringLiteral("(1, 0, 0, x'%1')").arg(MBTilesTestFile::kPngHex);
+    QTest::newRow("images") << QString() << png << QStringList() << QString();
+    QTest::newRow("vector tiles") << QStringLiteral("('format', 'pbf')") << QStringLiteral("(1, 0, 0, x'1F8B0800')") << QStringList() << QStringLiteral("vector tiles");
+    QTest::newRow("no image") << QString() << QStringLiteral("(1, 0, 0, x'1F8B0800')") << QStringList() << QStringLiteral("no map tiles");
+    // The image of its last row cannot be computed: the argument of abs() is the lowest integer there
+    QTest::newRow("a file that cannot be read to its end")
+        << QString() << png + QStringLiteral(", (1, 1, 1, x'00')")
+        << QStringList{QStringLiteral("ALTER TABLE tiles RENAME TO images"),
+                       QStringLiteral("CREATE VIEW tiles AS SELECT zoom_level, tile_column, tile_row, "
+                                      "CASE WHEN tile_row = 1 THEN abs(-9223372036854775807 - tile_row) ELSE tile_data END AS tile_data FROM images")}
+        << QStringLiteral("Error importing");
+}
+
+void QGCTileCacheDatabaseTest::_testImportMBTilesInPlaceOfTheCache()
+{
+    QFETCH(QString, metadata);
+    QFETCH(QString, tiles);
+    QFETCH(QStringList, moreSql);
+    QFETCH(QString, error);
+
+    auto db = _createInitializedDB();
+    QVERIFY(db);
+    quint64 earlierSetID = 0;
+    _insertTileSet(db.get(), QStringLiteral("Earlier"), earlierSetID);
+    QVERIFY(db->saveTile(QStringLiteral("cached_tile"), QStringLiteral("png"), QByteArray(10, 'C'), kFixedProviderType, QGCTileCacheDatabase::kInvalidTileSet));
+    QVERIFY(db->saveTile(QStringLiteral("earlier_tile"), QStringLiteral("png"), QByteArray(10, 'E'), kFixedProviderType, earlierSetID));
+    _insertDownloadRecord(db.get(), earlierSetID, QStringLiteral("earlier_download"), QGCTile::StatePending);
+    const auto cacheContent = [&db]() {
+        return tileCacheRows(*db,
+                             QStringLiteral("SELECT name FROM TileSets UNION ALL SELECT hash FROM Tiles UNION ALL SELECT hash FROM TilesDownload "
+                                            "UNION ALL SELECT 'links ' || COUNT(*) FROM SetTiles"));
+    };
+    const QStringList contentBefore = cacheContent();
+
+    const QString path = tempFilePath(QStringLiteral("field.mbtiles"));
+    QVERIFY(MBTilesTestFile::create(path, metadata, tiles, moreSql));
+    const bool unreadable = error.startsWith(QStringLiteral("Error"));
+    if (unreadable) {
+        expectLogMessage("MapTiles.QGCTileCacheDatabase", QtWarningMsg, QRegularExpression(QStringLiteral("Failed to import MBTiles")));
+    }
+    const DatabaseResult result = db->importMBTiles(path, QStringLiteral("field"), true /* replace */, nullptr);
+    if (unreadable) {
+        verifyExpectedLogMessage();
+    }
+
+    QCOMPARE(result.success, error.isEmpty());
+    if (result.success) {
+        QCOMPARE(cacheContent(),
+                 (QStringList{QStringLiteral("Default Tile Set"), QStringLiteral("field"), UrlFactory::getTileHash(kImportedMapType, 0, 1, 1), QStringLiteral("links 1")}));
+    } else {
+        // What the user chose to replace is not lost to a file that cannot be imported
+        QVERIFY2(result.errorString.contains(error), qPrintable(result.errorString));
+        QCOMPARE(cacheContent(), contentBefore);
     }
 }
 

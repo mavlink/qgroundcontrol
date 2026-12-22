@@ -145,7 +145,9 @@ const QList<SharedMapProvider> UrlFactory::_providers = {
 
     _provider<CustomURLMapProvider>(39),
 
-    _provider<QGCTerrainElevationProvider>(42)};
+    _provider<QGCTerrainElevationProvider>(42),
+
+    _provider<ImportedMapProvider>(43)};
 // clang-format on
 
 QString UrlFactory::getImageFormat(int mapId, QByteArrayView image)

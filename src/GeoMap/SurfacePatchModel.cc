@@ -24,6 +24,7 @@
 #include "HeightField.h"
 #include "HeightSource.h"
 #include "QGCLoggingCategory.h"
+#include "QGCMapEngine.h"
 #include "SurfaceAnalysis.h"
 #include "SurfaceModel.h"
 #include "TerrariumTileFetcher.h"
@@ -120,7 +121,19 @@ void SurfacePatchModel::setMapType(const QString& mapType)
     qCDebug(GeoMapSurfacePatchModelLog) << "mapType" << _mapType << "->" << mapType;
     _mapType = mapType;
     emit mapTypeChanged();
+    (void) connect(getQGCMapEngine(), &QGCMapEngine::tilesImported, this, &SurfacePatchModel::_tilesImported, Qt::UniqueConnection);
+    _loadImagery();
+}
 
+void SurfacePatchModel::_tilesImported(const QString& mapType)
+{
+    if (mapType == _mapType) {
+        _loadImagery();
+    }
+}
+
+void SurfacePatchModel::_loadImagery()
+{
     _resetImagery();
     delete _tileSource;
     _tileSource = nullptr;

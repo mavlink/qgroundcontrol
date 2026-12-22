@@ -6,6 +6,7 @@
 #include "Fixtures/CannedNetwork.h"
 #include "GeoMapCamera.h"
 #include "GeoScene.h"
+#include "QGCMapEngine.h"
 #include "QGCMapUrlEngine.h"
 #include "SurfacePatchModel.h"
 #include "UnitTestTileGenerator.h"
@@ -272,6 +273,27 @@ void SurfacePatchImageryTest::_tilesTheServerDoesNotHaveAreNotAskedForAgain()
     // They stay in view, and nothing is left to retry
     QCOMPARE_GT(nam.requestCount, 0);
     QCOMPARE(model.imagesAwaitingRetry(), 0);
+}
+
+void SurfacePatchImageryTest::_importedTilesShowAtOnce()
+{
+    const QString type = QStringLiteral("MBTiles Imported");
+    GeoMapCamera camera;
+    GeoScene scene;
+    SurfacePatchModel model;
+    UnitTestTileGenerator::setForcedMissCount(10000);
+    const auto guard = qScopeGuard([] { UnitTestTileGenerator::setForcedMissCount(0); });
+    attach(model, scene, camera);
+    model.setMapType(type);
+    QCOMPARE_GT(model.rowCount(), 0);
+    QTRY_COMPARE_WITH_TIMEOUT(model.pendingImageCount(), 0, 10000);
+    QCOMPARE(rowsWithImage(model), 0);
+
+    // The cache has the tiles from here on
+    UnitTestTileGenerator::setForcedMissCount(0);
+    QGCMapEngine* const mapEngine = getQGCMapEngine();
+    emit mapEngine->tilesImported(type);
+    QTRY_COMPARE_WITH_TIMEOUT(rowsWithImage(model), model.rowCount(), 5000);
 }
 
 UT_REGISTER_TEST(SurfacePatchImageryTest)

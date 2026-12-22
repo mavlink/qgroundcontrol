@@ -405,6 +405,30 @@ void TileImageSourceTest::_tileWithoutImageryShowsCoarserTile()
     QVERIFY(readySpy.isEmpty());
 }
 
+void TileImageSourceTest::_mapWithoutServerShowsOnlyItsCachedTiles()
+{
+    const QString type = QStringLiteral("MBTiles Imported");
+    CannedNetworkAccessManager nam;
+    TileImageSource source(type, nullptr, &nam);
+    QSignalSpy readySpy(&source, &TileImageSource::tileImageReady);
+    QSignalSpy failedSpy(&source, &TileImageSource::tileImageFailed);
+    UnitTestTileGenerator::setForcedMissCount(100);
+    const auto guard = qScopeGuard([] { UnitTestTileGenerator::setForcedMissCount(0); });
+
+    // Past the deepest tiles of the file, a tile shows its part of the one it is within: here the north-east quarter
+    const TileMath::TileKey key{5321, 2866, 13};
+    QGCMapEngine::cacheTile(type, key.x >> 1, key.y >> 1, key.zoom - 1, quarteredPngBody(), QStringLiteral("png"));
+    source.requestTileImage(key);
+    QTRY_COMPARE_WITH_TIMEOUT(readySpy.count(), 1, 5000);
+    QCOMPARE(readySpy.first().at(1).value<QImage>().pixelColor(0, 0), QColor(Qt::green));
+
+    // Outside the file: nothing to warn of, and nothing to ask for again
+    source.requestTileImage(TileMath::TileKey{321, 2866, 13});
+    QTRY_COMPARE_WITH_TIMEOUT(failedSpy.count(), 1, 5000);
+    QCOMPARE(failedSpy.first().at(1).toBool(), true);
+    QCOMPARE(nam.requestCount, 0);
+}
+
 void TileImageSourceTest::_imageWithinStaysInsideTheImage()
 {
     // An image of fewer pixels than the tiles within it at this depth, as a tile shown from a far coarser one has:

@@ -224,11 +224,14 @@ private slots:
     void _sceneOriginChanged();
     void _tileImageReady(int requestId, const QImage& image);
     void _tileImageFailed(int requestId, bool forGood);
+    void _tilesImported(const QString& mapType);
     void _statsTick();
 
 private:
     void _rebuildSurfaceModel();
     double _surfaceHeightAt(const QPointF& world) const;
+    /// Requests the images of every patch anew
+    void _loadImagery();
     void _resetImagery();
     void _requestTileImage(const TileMath::TileKey& key);
     void _retryFailedImages();

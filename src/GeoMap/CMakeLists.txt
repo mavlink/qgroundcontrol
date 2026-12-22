@@ -138,6 +138,7 @@ target_link_libraries(
         QGCGeoMath
     PRIVATE
         QGCLogging
+        QGCMapTiles
         earcut_hpp::earcut_hpp
 )
 

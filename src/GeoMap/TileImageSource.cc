@@ -54,6 +54,8 @@ TileImageSource::TileImageSource(const QString& mapType, QObject* parent, QNetwo
 {
     getQGCMapEngine()->ensureInitialized();
 
+    const SharedMapProvider provider = UrlFactory::getMapProviderFromMapId(_mapId);
+    _hasServer = !provider || provider->hasServer();
     if (_mapId < 0) {
         qCWarning(GeoMapTileImageSourceLog) << "unknown map type" << _mapType << "- all tile requests will fail";
     }
@@ -208,6 +210,10 @@ void TileImageSource::cancelRequest(int requestId)
 
 void TileImageSource::_fetchFromNetwork(const TileMath::TileKey& key)
 {
+    if (!_hasServer) {
+        _showCoarserTile(key, _takeWaiters(key));
+        return;
+    }
     const bool held = TileServerPauses::instance()->hold(_mapType, this, [this, key] {
         if (!_stillWanted(key)) {
             return false;
@@ -254,19 +260,7 @@ void TileImageSource::_startNetworkFetch(const TileMath::TileKey& key)
         }
         const QByteArray data = reply->readAll();
         if (hasNoTile || isBingEmptyTile(_mapId, data)) {
-            // The provider has no imagery this fine here: the tile shows its part of a coarser one
-            if (_tilesWithoutImagery.size() >= _maxTilesWithoutImagery) {
-                _tilesWithoutImagery.clear();
-            }
-            _tilesWithoutImagery.insert(key);
-            qCDebug(GeoMapTileImageSourceLog) << "tile" << key << "has no imagery, trying the tile it is within";
-            for (const Waiter& waiter : waiters) {
-                if (!_pending.contains(waiter.requestId) || _lookUpCoarserTile(waiter.requestId, waiter.requestedKey, key)) {
-                    continue;
-                }
-                _warnFailure(waiter.requestedKey, QStringLiteral("no imagery in it or the %1 levels above it").arg(kMaxCoarserTileLevels));
-                _finishFailed(waiter.requestId, true);
-            }
+            _showCoarserTile(key, waiters);
             return;
         }
         if (data.isEmpty()) {
@@ -291,6 +285,24 @@ void TileImageSource::_startNetworkFetch(const TileMath::TileKey& key)
         }
         _finishSucceeded(waiters, key, image);
     });
+}
+
+void TileImageSource::_showCoarserTile(const TileMath::TileKey& key, const QList<Waiter>& waiters)
+{
+    if (_tilesWithoutImagery.size() >= _maxTilesWithoutImagery) {
+        _tilesWithoutImagery.clear();
+    }
+    _tilesWithoutImagery.insert(key);
+    qCDebug(GeoMapTileImageSourceLog) << "tile" << key << "has no imagery, trying the tile it is within";
+    for (const Waiter& waiter : waiters) {
+        if (!_pending.contains(waiter.requestId) || _lookUpCoarserTile(waiter.requestId, waiter.requestedKey, key)) {
+            continue;
+        }
+        if (_hasServer) {
+            _warnFailure(waiter.requestedKey, QStringLiteral("no imagery in it or the %1 levels above it").arg(kMaxCoarserTileLevels));
+        }
+        _finishFailed(waiter.requestId, true);
+    }
 }
 
 void TileImageSource::_deliver(const TileMath::TileKey& key, const QByteArray& data)
