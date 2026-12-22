@@ -100,14 +100,13 @@ loading the whole SDK hung or crashed QGC.
 - The coverage leg runs `just translations --check`, which fails on `tr()` calls `lupdate` cannot
   extract (no `Q_OBJECT` or `Q_DECLARE_TR_FUNCTIONS`, outside a class, or through an object).
 - `custom-plugin` job: a separate Debug build of `custom-example` (different global definitions),
-  running Unit tests except `StockUI`.
-- `no-gpu-path` job: the only build with `QGC_GST_ENABLE_GPU_PATHS=OFF`.
+  running Unit tests except `StockUI`. It is also the only build with `QGC_GST_ENABLE_GPU_PATHS=OFF`.
 - ClusterFuzzLite runs on PRs only, with the seed corpus, so a reproducible crash fails the PR even
   if it predates it.
 
 ### Android
 
-- Legs: Linux (primary), macOS, Windows (not on PRs), and a Linux emulator smoke test. PRs build
+- Legs: Linux (primary), macOS and Windows (neither on PRs), and a Linux emulator smoke test. PRs build
   `arm64-v8a` only.
 - `android_apk_check.py` requires 16 KB `PT_LOAD` alignment on 64-bit ABIs (Google Play needs it),
   packaged dependencies for each `DT_NEEDED`, and `zipalign -P 16`.

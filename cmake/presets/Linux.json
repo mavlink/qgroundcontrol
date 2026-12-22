@@ -62,11 +62,12 @@
     },
     {
       "name": "Linux-custom",
-      "displayName": "Linux Debug (example custom build)",
+      "displayName": "Linux Debug (example custom build, no video GPU paths)",
       "inherits": ["debug", "lean-debug", "linux-base"],
       "binaryDir": "${sourceDir}/build/Linux-custom",
       "cacheVariables": {
-        "QGC_CUSTOM_DIR": "custom-example"
+        "QGC_CUSTOM_DIR": "custom-example",
+        "QGC_GST_ENABLE_GPU_PATHS": "OFF"
       }
     },
     {
