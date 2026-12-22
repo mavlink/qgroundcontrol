@@ -158,6 +158,49 @@ def test_failure_report_tolerates_a_hung_logcat(capsys: pytest.CaptureFixture[st
     assert "::warning::adb logcat timed out" in capsys.readouterr().out
 
 
+def test_every_command_is_bounded() -> None:
+    with patch.object(mod, "run_bytes", return_value=_cp(b"")) as run:
+        mod.get_process_table()
+        mod.install_with_retries(Path("qgc.apk"), retries=1, retry_delay=0)
+    assert [call.kwargs["timeout"] for call in run.call_args_list] == [
+        mod.ADB_COMMAND_TIMEOUT_SECONDS,
+        mod.ADB_INSTALL_TIMEOUT_SECONDS,
+    ]
+
+
+def test_a_hung_install_is_retried(capsys: pytest.CaptureFixture[str]) -> None:
+    hung = subprocess.TimeoutExpired(["adb", "install"], mod.ADB_INSTALL_TIMEOUT_SECONDS)
+    with (
+        patch.object(mod, "run_command", side_effect=[hung, _cp(b"Success")]),
+        patch.object(mod.time, "sleep", lambda *_: None),
+    ):
+        assert mod.install_with_retries(Path("qgc.apk"), retries=2, retry_delay=5) is True
+    assert (
+        "::warning::adb install attempt 1/2 failed. adb did not respond within 120s: adb install"
+        in capsys.readouterr().out
+    )
+
+
+def test_a_frozen_emulator_fails_with_the_command_that_hung(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def hung(cmd: list[str], **_kwargs: object) -> subprocess.CompletedProcess[bytes]:
+        raise subprocess.TimeoutExpired(cmd, mod.ADB_COMMAND_TIMEOUT_SECONDS)
+
+    with (
+        patch.object(mod, "wait_for_adb_ready", return_value=True),
+        patch.object(mod, "install_with_retries", return_value=True),
+        patch.object(mod, "run_command", side_effect=hung),
+        patch.object(mod.time, "sleep", lambda *_: None),
+    ):
+        exit_code = mod.main(["--apk", "qgc.apk", "--log-output", str(tmp_path / "boot.log")])
+    assert exit_code == 1
+    assert (
+        "::error::adb did not respond within 60s: "
+        "adb shell am force-stop org.mavlink.qgroundcontrol\n"
+    ) in capsys.readouterr().out
+
+
 class TestRunBootAttempt:
     def _run(self, logcat: list[str], processes: list[bool]):
         """Run an attempt that reads each logcat delta in turn while the process table says *processes*."""
@@ -359,6 +402,15 @@ class TestWatchAppExit:
             "::warning::QGroundControl (pid 9653) was still running 3s after the boot test"
             in capsys.readouterr().out
         )
+
+    def test_a_hung_adb_only_warns(self, capsys: pytest.CaptureFixture[str]) -> None:
+        hung = subprocess.TimeoutExpired(["adb", "shell", "ps", "-A"], 60)
+        with patch.object(mod, "get_process_table", side_effect=hung):
+            assert mod.watch_app_exit(_COMPLETED, 5) == ([], _COMPLETED)
+        assert (
+            "::warning::Stopped watching QGroundControl exit: "
+            "adb did not respond within 60s: adb shell ps -A"
+        ) in capsys.readouterr().out
 
     def test_without_a_pid_only_warns(self, capsys: pytest.CaptureFixture[str]) -> None:
         with patch.object(mod, "get_process_table") as process_table:

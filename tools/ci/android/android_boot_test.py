@@ -29,6 +29,10 @@ ADB_PROBE_TIMEOUT_SECONDS = 20
 ADB_READY_TIMEOUT_SECONDS = 360
 # Failure reports read logcat even when the device never became ready.
 LOGCAT_TIMEOUT_SECONDS = 60
+# Bounds every other command, so a frozen emulator fails the test before the workflow step times out.
+ADB_COMMAND_TIMEOUT_SECONDS = 60
+# Installing the APK takes about 40 s in CI.
+ADB_INSTALL_TIMEOUT_SECONDS = 120
 BOOT_TEST_COMPLETED = "Simple boot test completed"
 BOOT_TEST_FAILED = "Simple boot test failed"
 # QGC logs what failed its boot test, like the findings of its GStreamer and USB serial self-tests,
@@ -49,7 +53,7 @@ MAX_CRASH_REPORT_LINES = 10
 
 
 def run_command(
-    cmd: list[str], check: bool = False, timeout: float | None = None
+    cmd: list[str], check: bool = False, timeout: float = ADB_COMMAND_TIMEOUT_SECONDS
 ) -> subprocess.CompletedProcess[bytes]:
     """Bytes-mode adb wrapper — logcat can contain non-UTF8 on native crashes."""
     result = run_bytes(cmd, timeout=timeout)
@@ -62,6 +66,10 @@ def run_command(
             f"stderr:\n{stderr}"
         )
     return result
+
+
+def adb_timeout_message(error: subprocess.TimeoutExpired) -> str:
+    return f"adb did not respond within {error.timeout:g}s: {' '.join(error.cmd)}"
 
 
 def adb_ready() -> bool:
@@ -92,15 +100,19 @@ def wait_for_adb_ready(timeout: int) -> bool:
 
 def install_with_retries(apk_path: Path, retries: int, retry_delay: int) -> bool:
     for attempt in range(1, retries + 1):
-        result = run_command(["adb", "install", "-r", str(apk_path)])
-        if result.returncode == 0:
-            return True
-
-        stdout = output_text(result.stdout).strip()
-        stderr = output_text(result.stderr).strip()
-        gh_warning(
-            f"adb install attempt {attempt}/{retries} failed. stdout={stdout!r} stderr={stderr!r}"
-        )
+        try:
+            result = run_command(
+                ["adb", "install", "-r", str(apk_path)], timeout=ADB_INSTALL_TIMEOUT_SECONDS
+            )
+        except subprocess.TimeoutExpired as error:
+            detail = adb_timeout_message(error)
+        else:
+            if result.returncode == 0:
+                return True
+            stdout = output_text(result.stdout).strip()
+            stderr = output_text(result.stderr).strip()
+            detail = f"stdout={stdout!r} stderr={stderr!r}"
+        gh_warning(f"adb install attempt {attempt}/{retries} failed. {detail}")
         if attempt < retries:
             time.sleep(retry_delay)
     return False
@@ -285,7 +297,8 @@ def watch_app_exit(logcat_content: str, timeout: int) -> tuple[list[str], str]:
     """Read logcat until the boot-tested process exits, for at most *timeout* seconds.
 
     Returns the lines reporting a crash of that process and the attempt's logcat. A process that
-    is still running at the end only warns.
+    is still running at the end only warns, and so does an adb that stops responding: the boot
+    test has already passed.
     """
     pid = boot_test_pid(logcat_content)
     if pid is None:
@@ -295,18 +308,22 @@ def watch_app_exit(logcat_content: str, timeout: int) -> tuple[list[str], str]:
     print(f"Watching QGroundControl (pid {pid}) exit (timeout: {timeout}s)...")
     poller = LogcatPoller()
     content = ""
-    for _ in range(timeout):
-        running = pid_in_process_table(pid, get_process_table())
-        content, delta = poller.poll()
-        crashes = crash_lines(delta, pid)
-        if crashes or not running:
-            if not crashes:
-                # Let logd take what the process and crash_dump logged as it ended.
-                time.sleep(1)
-                content, delta = poller.poll()
-                crashes = crash_lines(delta, pid)
-            return crashes, content or logcat_content
-        time.sleep(1)
+    try:
+        for _ in range(timeout):
+            running = pid_in_process_table(pid, get_process_table())
+            content, delta = poller.poll()
+            crashes = crash_lines(delta, pid)
+            if crashes or not running:
+                if not crashes:
+                    # Let logd take what the process and crash_dump logged as it ended.
+                    time.sleep(1)
+                    content, delta = poller.poll()
+                    crashes = crash_lines(delta, pid)
+                return crashes, content or logcat_content
+            time.sleep(1)
+    except subprocess.TimeoutExpired as error:
+        gh_warning(f"Stopped watching QGroundControl exit: {adb_timeout_message(error)}")
+        return [], content or logcat_content
 
     gh_warning(f"QGroundControl (pid {pid}) was still running {timeout}s after the boot test")
     return [], content or logcat_content
@@ -566,15 +583,19 @@ def main(argv: list[str] | None = None) -> int:
 
     for attempt in range(1, args.launch_retries + 1):
         print(f"Starting boot test attempt {attempt}/{args.launch_retries}...")
-        passed, message, notice, logcat_content, log_pattern = run_boot_attempt(
-            package_name=args.package,
-            timeout=args.timeout,
-            app_launch_pattern=app_launch_pattern,
-            app_log_pattern=app_log_pattern,
-            crash_signature_pattern=crash_signature_pattern,
-            crash_context_pattern=crash_context_pattern,
-            crash_log_pattern=crash_log_pattern,
-        )
+        try:
+            passed, message, notice, logcat_content, log_pattern = run_boot_attempt(
+                package_name=args.package,
+                timeout=args.timeout,
+                app_launch_pattern=app_launch_pattern,
+                app_log_pattern=app_log_pattern,
+                crash_signature_pattern=crash_signature_pattern,
+                crash_context_pattern=crash_context_pattern,
+                crash_log_pattern=crash_log_pattern,
+            )
+        except subprocess.TimeoutExpired as error:
+            passed, message, notice = False, adb_timeout_message(error), None
+            logcat_content, log_pattern = "", app_log_pattern
 
         if passed:
             # A crash at exit is QGC's, not the emulator's, so a new attempt must not hide it.
