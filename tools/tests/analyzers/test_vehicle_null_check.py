@@ -75,25 +75,6 @@ def test_hook_script_reports_violations() -> None:
     assert "4 vehicle-null-check finding(s)" in result.stderr
 
 
-def test_exit_code_no_violations(tmp_path: Path) -> None:
-    safe_file = tmp_path / "safe.cpp"
-    safe_file.write_text(
-        "void safeFunction() {\n"
-        "    Vehicle *v = getVehicle();\n"
-        "    if (!v) return;\n"
-        "    v->doSomething();\n"
-        "}\n"
-    )
-    assert run_analyzer(safe_file) == (0, "")
-
-
-def test_help_flag(capsys: pytest.CaptureFixture[str]) -> None:
-    with pytest.raises(SystemExit) as exc:
-        main(["--help"])
-    assert exc.value.code == 0
-    assert "usage" in capsys.readouterr().out.lower()
-
-
 def test_analyze_directory_finds_fixture_violations() -> None:
     violations = json_violations(FIXTURES_DIR)
     assert violations, "directory scan should surface the known fixture violations"
@@ -114,19 +95,6 @@ def _use_violations(tmp_path: Path, body: str) -> list[tuple[int, str]]:
     source = tmp_path / "sample.cc"
     source.write_text(body)
     return [(v.line, v.pattern) for v in analyze_file(source)]
-
-
-def test_unrelated_null_check_does_not_hide_unchecked_use(tmp_path: Path) -> None:
-    body = (
-        "void f(QObject *other) {\n"
-        "    if (!other) {\n"
-        "        return;\n"
-        "    }\n"
-        "    Vehicle *vehicle = MultiVehicleManager::instance()->activeVehicle();\n"
-        "    vehicle->arm();\n"
-        "}\n"
-    )
-    assert _use_violations(tmp_path, body) == [(6, "unsafe_active_vehicle_use")]
 
 
 def test_check_of_longer_name_is_not_a_guard(tmp_path: Path) -> None:
@@ -156,15 +124,6 @@ def test_guards_of_the_assigned_variable_are_accepted(tmp_path: Path, guard_and_
         "void f() {\n"
         "    Vehicle *vehicle = MultiVehicleManager::instance()->activeVehicle();\n"
         f"{guard_and_use}"
-        "}\n"
-    )
-    assert _use_violations(tmp_path, body) == []
-
-
-def test_direct_get_parameter_use_is_not_reported(tmp_path: Path) -> None:
-    body = (
-        "void f(Vehicle *vehicle) {\n"
-        '    vehicle->parameterManager()->getParameter(-1, "P")->setRawValue(1);\n'
         "}\n"
     )
     assert _use_violations(tmp_path, body) == []

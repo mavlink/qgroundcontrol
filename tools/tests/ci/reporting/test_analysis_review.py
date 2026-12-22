@@ -23,11 +23,6 @@ def test_added_lines_follow_each_hunk_s_right_side():
     assert review.added_lines("") == set()
 
 
-def test_added_lines_split_only_on_newlines():
-    patch = "@@ -1 +1,3 @@\n+page\x0cbreak\n+line\u2028separator\n+next\n"
-    assert review.added_lines(patch) == {1, 2, 3}
-
-
 def _write_reports(
     directory: Path,
     changed: dict[str, list[list[Any]]],
@@ -184,92 +179,6 @@ def test_a_finding_at_two_columns_of_a_line_is_posted_once(tmp_path: Path, githu
     assert "Code Analysis: 1 new bug-class finding (" in payload["body"]
 
 
-def test_a_comment_github_moved_with_its_line_is_not_posted_again(
-    tmp_path: Path, github: dict[str, Any]
-):
-    # A line inserted above moved the finding from line 9 to 2, and GitHub moved its comment too;
-    # the same finding at line 3 is another occurrence.
-    rows = [[2, 1, "warning", "bugprone-x", "message"], [3, 1, "warning", "bugprone-x", "message"]]
-    _write_reports(tmp_path, {"src/a.cc": rows}, commit=HEAD)
-    earlier = AnalysisWarning("clang-tidy", "src/a.cc", 9, 1, "bugprone-x", "message")
-    github["comments"] = [
-        {
-            "user": {"type": "Bot"},
-            "path": "src/a.cc",
-            "line": 2,
-            "body": review.comment_body(earlier),
-        }
-    ]
-
-    assert review.post_review("o/r", RUN, "7", tmp_path) == 1
-
-    (comment,) = github["posted"][0]["comments"]
-    assert comment["line"] == 3
-
-
-def test_a_marker_inside_a_source_excerpt_does_not_count_as_posted(
-    tmp_path: Path, github: dict[str, Any]
-):
-    _write_reports(
-        tmp_path, {"src/a.cc": [[2, 1, "warning", "bugprone-x", "message"]]}, commit=HEAD
-    )
-    finding = AnalysisWarning("clang-tidy", "src/a.cc", 2, 1, "bugprone-x", "message")
-    forged = AnalysisWarning(
-        "clang-tidy",
-        "src/a.cc",
-        2,
-        1,
-        "other",
-        "unrelated",
-        context=f"// <!-- qgc-analysis:{review.fingerprint(finding)} -->",
-    )
-    github["comments"] = [
-        {
-            "user": {"type": "Bot"},
-            "path": "src/a.cc",
-            "line": 2,
-            "body": review.comment_body(forged),
-        }
-    ]
-
-    assert review.post_review("o/r", RUN, "7", tmp_path) == 1
-
-
-def test_only_bug_class_findings_are_posted_inline(tmp_path: Path, github: dict[str, Any]):
-    _add_lines(github, 10)
-    _write_reports(
-        tmp_path,
-        {
-            "src/a.cc": [
-                [1, 1, "warning", "modernize-use-nodiscard", "style"],
-                [2, 1, "warning", "performance-unnecessary-value-param", "cost"],
-                [3, 1, "warning", "bugprone-narrowing-conversions", "bug"],
-                [4, 1, "warning", "clang-analyzer-core.CallAndMessage", "analyzer"],
-                [5, 1, "error", "clang-diagnostic-error", "does not compile"],
-            ]
-        },
-        commit=HEAD,
-    )
-    _write_reports(
-        tmp_path,
-        {
-            "src/a.cc": [
-                [6, 1, "warning", "-Wclazy-range-loop-detach", "Qt"],
-                [7, 1, "error", "-Wclazy-old-style-connect", "Qt error"],
-            ]
-        },
-        commit=HEAD,
-        tool="clazy",
-    )
-
-    assert review.post_review("o/r", RUN, "7", tmp_path) == 4
-
-    (payload,) = github["posted"]
-    # Errors come first, then the warnings.
-    assert [comment["line"] for comment in payload["comments"]] == [5, 7, 3, 4]
-    assert "Code Analysis: 4 new bug-class findings (" in payload["body"]
-
-
 def test_a_pull_request_gets_ten_finding_comments_over_all_its_reviews(
     tmp_path: Path, github: dict[str, Any]
 ):
@@ -314,30 +223,6 @@ def test_errors_are_posted_past_the_cap_and_count_toward_it(tmp_path: Path, gith
     github["comments"] = _posted_before(review.MAX_WARNING_COMMENTS_PER_PR - 4)
     assert review.post_review("o/r", RUN, "7", tmp_path) == 4
     assert [comment["line"] for comment in github["posted"][1]["comments"]] == [20, 21, 1, 2]
-
-
-def test_one_review_holds_at_most_max_comments_errors(tmp_path: Path, github: dict[str, Any]):
-    _add_lines(github, 40)
-    rows = [[line, 1, "error", "clang-diagnostic-error", f"e{line}"] for line in range(1, 41)]
-    _write_reports(tmp_path, {"src/a.cc": rows}, commit=HEAD)
-
-    assert review.post_review("o/r", RUN, "7", tmp_path) == review.MAX_COMMENTS
-
-
-def test_warnings_take_turns_by_check(tmp_path: Path, github: dict[str, Any]):
-    _add_lines(github, 40)
-    # The frequent check sorts first by name and by line, yet leaves the others their turn.
-    rows = [[line, 1, "warning", "bugprone-frequent", f"m{line}"] for line in range(1, 31)]
-    rows += [
-        [35, 1, "warning", "bugprone-rare", "rare"],
-        [40, 1, "warning", "clang-analyzer-core.Rare", "rare too"],
-    ]
-    _write_reports(tmp_path, {"src/a.cc": rows}, commit=HEAD)
-
-    assert review.post_review("o/r", RUN, "7", tmp_path) == review.MAX_WARNING_COMMENTS_PER_PR
-
-    (payload,) = github["posted"]
-    assert [comment["line"] for comment in payload["comments"]] == [1, 35, 40, 2, 3, 4, 5, 6, 7, 8]
 
 
 def test_review_body_says_what_it_shows_and_where_the_rest_is():

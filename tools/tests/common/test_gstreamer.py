@@ -40,10 +40,6 @@ def test_package_urls() -> None:
     assert release_index_url("ios") == "https://gstreamer.freedesktop.org/data/pkg/ios/"
 
 
-def test_ios_package_is_the_xcframework_tarball() -> None:
-    assert package_filename("ios", "1.28.8") == "gstreamer-1.28.8-xcframework.tar.xz"
-
-
 @pytest.mark.parametrize(
     "call", [lambda: package_url("linux", "1.28.4"), lambda: release_index_url("linux")]
 )

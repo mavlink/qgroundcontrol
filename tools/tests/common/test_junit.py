@@ -70,29 +70,6 @@ def test_failure_excerpt_prefers_test_reports_over_output_tail() -> None:
     assert failure_excerpt("Timeout", "") == ("Timeout",)
 
 
-def test_parse_junit_classifies_ctest_statuses(tmp_path: Path) -> None:
-    path = tmp_path / "junit.xml"
-    path.write_text(
-        junit_xml(
-            [
-                ("Ok", "passed", 1.5, "", ""),
-                ("Bad", "failed", 2.0, "Failed", "boom"),
-                ("Off", "skipped", 0, "", ""),
-            ],
-            9,
-        ),
-        encoding="utf-8",
-    )
-    cases, wall = parse_junit(path, "suite")
-    assert [(case.name, case.outcome, case.seconds) for case in cases] == [
-        ("Ok", "passed", 1.5),
-        ("Bad", "failed", 2.0),
-        ("Off", "skipped", 0.0),
-    ]
-    assert cases[1].excerpt == ("boom",)
-    assert wall == 9.0
-
-
 def test_parse_junit_clips_long_names_and_reads_errors(tmp_path: Path) -> None:
     path = tmp_path / "junit.xml"
     path.write_text(

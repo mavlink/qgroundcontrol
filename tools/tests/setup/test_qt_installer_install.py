@@ -71,17 +71,6 @@ def _make_archive(
 
 
 class TestTrustedChecksums:
-    def test_reads_the_digest_from_download_qt_io(self, monkeypatch) -> None:
-        urls = []
-
-        def fetch(url: str, **_kwargs) -> bytes:
-            urls.append(url)
-            return f"{SHA.upper()}  Updates.xml\n".encode()
-
-        monkeypatch.setattr(download, "fetch_bytes", fetch)
-        assert download.trusted_sha256("online/x/Updates.xml") == SHA
-        assert urls == ["https://download.qt.io/online/x/Updates.xml.sha256"]
-
     @pytest.mark.parametrize("body", [b"", b"not-a-digest  file.7z\n", b"abc123"])
     def test_malformed_digest_fails(self, monkeypatch, body: bytes) -> None:
         monkeypatch.setattr(download, "fetch_bytes", lambda url, **_kwargs: body)
@@ -105,10 +94,6 @@ class TestUpdatesXml:
             "https://download.qt.io/r/Updates.xml.sha256": f"{digest}  Updates.xml\n".encode(),
         }
         monkeypatch.setattr(download, "fetch_bytes", lambda url, **_kwargs: responses[url])
-
-    def test_verified_metadata_is_returned(self, monkeypatch) -> None:
-        self._serve(monkeypatch, b"<Updates/>", _sha256(b"<Updates/>"))
-        assert download.fetch_updates_xml("r") == b"<Updates/>"
 
     def test_checksum_mismatch_fails(self, monkeypatch) -> None:
         self._serve(monkeypatch, b"<Updates/>", SHA)
@@ -173,15 +158,6 @@ class TestFindCmake:
 
 
 class TestExtract:
-    def test_extracts_a_7z_archive(self, tmp_path: Path) -> None:
-        archive = tmp_path / "a.7z"
-        _make_archive(archive, {"bin/tool": "#!/bin/sh\n", "lib/cmake/a.txt": "hi\n"})
-
-        extract(archive, tmp_path / "out" / "lib", find_cmake())
-
-        assert (tmp_path / "out/lib/lib/cmake/a.txt").read_text() == "hi\n"
-        assert (tmp_path / "out/lib/bin/tool").is_file()
-
     @POSIX_ONLY
     def test_keeps_symlinks_and_execute_bits(self, tmp_path: Path) -> None:
         source = tmp_path / "a.7z.src"

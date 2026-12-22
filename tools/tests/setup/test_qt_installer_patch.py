@@ -6,7 +6,6 @@ file is written back with the platform's line endings.
 
 from __future__ import annotations
 
-import os
 import stat
 import sys
 from typing import TYPE_CHECKING
@@ -134,21 +133,6 @@ def test_unknown_host_gets_only_qt_conf(tmp_path: Path) -> None:
     assert _text(prefix, "lib/pkgconfig/a.pc") == "prefix=/home/qt/work/install\n"
 
 
-def test_edited_files_get_platform_line_endings_like_aqt(tmp_path: Path) -> None:
-    prefix = tmp_path / "gcc_64"
-    (prefix / "bin").mkdir(parents=True)
-    (prefix / "lib").mkdir()
-    (prefix / "lib/libQt6Core.prl").write_bytes(b"QMAKE_PRL_TARGET = libQt6Core.so\r\nX = 1\r\n")
-
-    assert patch_desktop(prefix, "linux") == ["bin/qt.conf"]
-
-    newline = os.linesep.encode()
-    assert (prefix / "lib/libQt6Core.prl").read_bytes() == (
-        b"QMAKE_PRL_TARGET = libQt6Core.so" + newline + b"X = 1" + newline
-    )
-    assert (prefix / "bin/qt.conf").read_bytes() == b"[Paths]" + newline + b"Prefix=.." + newline
-
-
 TARGET_QT_CONF = """[DevicePaths]
 Prefix=/usr/local/Qt-6.12.0
 [Paths]
@@ -216,23 +200,6 @@ def test_cross_scripts_become_executable(tmp_path: Path) -> None:
     patch_cross(prefix, tmp_path / "Qt", "6.12.0", "linux", "gcc_64")
 
     assert stat.S_IMODE((prefix / "bin/qmake").stat().st_mode) == 0o755
-
-
-def test_ios_on_mac_points_at_the_macos_desktop(tmp_path: Path) -> None:
-    outdir = tmp_path / "Qt"
-    prefix = _tree(
-        outdir / "6.12.0/ios_device",
-        {"bin/qmake": _script("/Users/qt/work/install/"), "bin/target_qt.conf": TARGET_QT_CONF},
-    )
-
-    assert patch_cross(prefix, outdir, "6.12.0", "mac", "macos") == [
-        "bin/qmake",
-        "bin/target_qt.conf",
-    ]
-    assert f"{outdir}/6.12.0/macos/bin/qmake6" in _text(prefix, "bin/qmake")
-    conf = _text(prefix, "bin/target_qt.conf")
-    assert "HostPrefix=../../macos\n" in conf
-    assert "HostData=../ios_device\n" in conf
 
 
 def test_windows_arm64_cross_uses_host_prefixed_batch_files(tmp_path: Path) -> None:

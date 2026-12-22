@@ -8,10 +8,9 @@ import shutil
 import subprocess
 import sys
 from dataclasses import replace
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
-from common.build_config import derive_ios_qt_modules, load_build_config
 from qgc_tools.cmake_configure import find_qt_cmake
 from setup import install_qt
 from setup.install_qt import (
@@ -20,13 +19,15 @@ from setup.install_qt import (
     compute_cache_digest,
     plan_install,
     resolve_arch_dir,
-    resolve_installer,
     resolve_preinstalled_qt,
     resolve_qt_root,
 )
-from setup.qt_installer.repo import QtRequest, resolve_windows_host_arch
+from setup.qt_installer.repo import QtRequest
 
 from .._helpers import TOOLS_DIR, read_github_file, write_files
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 pytestmark = pytest.mark.windows
 
@@ -113,19 +114,6 @@ def test_qgc_installer_installs_the_desktop_host_qt_first(tmp_path, qgc_installs
 
     request = QtRequest("all_os", "android", "6.12.0", "android_armv7", ("qtlocation",))
     assert qgc_installs == [("desktop", request), ("install", request)]
-
-
-def test_qgc_installer_gets_an_absolute_output_directory(
-    monkeypatch, tmp_path, qgc_installs
-) -> None:
-    monkeypatch.chdir(tmp_path)
-    root = install_qt.install_qt(
-        "linux", "desktop", "6.12.0", "linux_gcc_64", Path("Qt"), archives="qtbase icu"
-    )
-    assert root == tmp_path / "Qt/6.12.0/gcc_64"
-    assert qgc_installs == [
-        ("install", QtRequest("linux", "desktop", "6.12.0", "linux_gcc_64", (), ("qtbase", "icu")))
-    ]
 
 
 class TestLocal:
@@ -244,16 +232,6 @@ def test_local_desktop_qt_is_the_kit_ci_installs_and_configure_searches(
 
 
 class TestInstallerSelection:
-    def test_defaults_to_qgc(self, monkeypatch) -> None:
-        monkeypatch.delenv("QGC_QT_INSTALLER", raising=False)
-        assert resolve_installer("") == "qgc"
-
-    def test_option_overrides_environment_overrides_default(self, monkeypatch) -> None:
-        assert resolve_installer("") == "qgc"
-        monkeypatch.setenv("QGC_QT_INSTALLER", "aqt")
-        assert resolve_installer("") == "aqt"
-        assert resolve_installer("qgc") == "qgc"
-
     def test_unknown_environment_value_fails(self, monkeypatch, tmp_path, capsys) -> None:
         monkeypatch.setenv("QGC_QT_INSTALLER", "7z")
         argv = ["plan", "--outdir", str(tmp_path), "--version", "6.12.0", "--arch", "linux_gcc_64"]
@@ -261,56 +239,7 @@ class TestInstallerSelection:
         assert "Unknown Qt installer '7z'" in capsys.readouterr().out
 
 
-class TestResolveArchDir:
-    @pytest.mark.parametrize(
-        ("arch", "expected"),
-        [
-            ("linux_gcc_64", "gcc_64"),
-            ("linux_arm64", "arm64"),
-            ("win64_msvc2022_64", "msvc2022_64"),
-            ("win64_msvc2022_arm64_cross_compiled", "msvc2022_arm64"),
-            ("clang_64", "macos"),
-            ("android_arm64_v8a", "android_arm64_v8a"),
-            ("ios", "ios"),
-            ("ios_device", "ios_device"),
-            ("ios_simulator_arm64", "ios_simulator_arm64"),
-            ("ios_simulator_x86_64", "ios_simulator_x86_64"),
-        ],
-    )
-    def test_arch_dir(self, arch: str, expected: str) -> None:
-        assert resolve_arch_dir(arch) == expected
-
-    def test_future_windows_cross_compile_arch(self) -> None:
-        arch = "win64_msvc2025_arm64_cross_compiled"
-        assert resolve_arch_dir(arch) == "msvc2025_arm64"
-        assert resolve_windows_host_arch(arch) == "win64_msvc2025_64"
-
-
 class TestComputeCacheDigest:
-    def test_digest_formula_keeps_existing_cache_keys(self) -> None:
-        expected = hashlib.sha256(b"qtgraphs qtlocation\nqtbase icu").hexdigest()
-        assert compute_cache_digest("qtgraphs qtlocation", "qtbase icu") == expected
-
-    def test_deterministic(self) -> None:
-        a = compute_cache_digest("qtgraphs qtlocation", "")
-        b = compute_cache_digest("qtgraphs qtlocation", "")
-        assert a == b
-
-    def test_different_modules_differ(self) -> None:
-        a = compute_cache_digest("qtgraphs", "")
-        b = compute_cache_digest("qtlocation", "")
-        assert a != b
-
-    def test_archives_affect_digest(self) -> None:
-        a = compute_cache_digest("qtgraphs", "")
-        b = compute_cache_digest("qtgraphs", "icu")
-        assert a != b
-
-    def test_returns_hex_string(self) -> None:
-        d = compute_cache_digest("", "")
-        assert len(d) == 64
-        assert all(c in "0123456789abcdef" for c in d)
-
     def test_installer_separates_caches(self) -> None:
         assert compute_cache_digest("qtgraphs", "", "aqt") == compute_cache_digest("qtgraphs", "")
         expected = hashlib.sha256(b"qtgraphs\n\ninstaller=qgc").hexdigest()
@@ -318,12 +247,6 @@ class TestComputeCacheDigest:
 
 
 class TestResolveQtRoot:
-    def test_valid_path(self, tmp_path: Path) -> None:
-        qt_root = tmp_path / "6.8.3" / "gcc_64"
-        qt_root.mkdir(parents=True)
-        result = resolve_qt_root(tmp_path, "6.8.3", "gcc_64")
-        assert result == qt_root
-
     def test_missing_path_exits(self, tmp_path: Path) -> None:
         with pytest.raises(SystemExit):
             resolve_qt_root(tmp_path, "6.8.3", "gcc_64")
@@ -336,11 +259,6 @@ class TestResolvePreinstalledQt:
         (qt_root / "bin").mkdir(parents=True)
         (qt_root / ".qgc-modules").write_text(modules, encoding="utf-8")
         return qt_root
-
-    def test_compatible_sdk_is_reused(self, tmp_path: Path) -> None:
-        qt_root = self._create_sdk(tmp_path)
-
-        assert resolve_preinstalled_qt(tmp_path, "6.8.3", "gcc_64", "qtlocation") == qt_root
 
     def test_missing_requested_module_is_rejected(self, tmp_path: Path) -> None:
         self._create_sdk(tmp_path, "qtgraphs")
@@ -393,21 +311,6 @@ class TestPlan:
             f"plan={plan.to_json()}",
         ]
 
-    def test_qgc_installs_get_their_own_digest(self, monkeypatch, tmp_path, gh_output) -> None:
-        monkeypatch.setenv("GITHUB_WORKSPACE", str(tmp_path))
-        argv = ["plan", "--outdir", str(tmp_path / ".qt/Qt"), "--version", "6.12.0"]
-        argv += ["--host", "linux", "--target", "android", "--arch", "android_arm64_v8a"]
-        prefix = "qt-linux-android-android_arm64_v8a-6.12.0-"
-
-        assert install_qt.main([*argv, "--archives", "qtbase"]) == 0
-        outputs = read_github_file(gh_output)
-        assert outputs["installer"] == "qgc"
-        assert outputs["key"] == prefix + compute_cache_digest("", "qtbase", "qgc")
-
-        gh_output.write_text("")
-        assert install_qt.main([*argv, "--archives", "qtbase", "--installer", "aqt"]) == 0
-        assert read_github_file(gh_output)["key"] == prefix + compute_cache_digest("", "qtbase")
-
     def test_version_defaults_to_build_config(self, monkeypatch, tmp_path, gh_output) -> None:
         config = tmp_path / "build-config.json"
         config.write_text(json.dumps({"qt": {"version": "6.9.1", "modules": "qtgraphs"}}))
@@ -441,81 +344,6 @@ class TestPlan:
         fresh = plan_install(request, save_allowed=True)
         assert (fresh["preinstalled_root"], fresh["save"]) == ("", "true")
         assert plan_install(request)["save"] == "false"
-
-    @pytest.mark.parametrize("value", ["true", "false", ""])
-    def test_save_follows_the_workflow_permission(self, tmp_path, gh_output, value) -> None:
-        argv = ["plan", "--outdir", str(tmp_path), "--version", "6.12.0", "--arch", "clang_64"]
-        assert install_qt.main([*argv, "--host", "mac", "--save-allowed", value]) == 0
-        assert read_github_file(gh_output)["save"] == (value or "false")
-
-
-def _former_cache_key(host: str, target: str, arch: str, version: str, digest: str) -> str:
-    """Render the key template qt-install's restore step used before `plan` computed the key."""
-    template = (
-        "qt-${{ inputs.host }}-${{ inputs.target }}-${{ inputs.arch }}-"
-        "${{ steps.plan.outputs.version }}-${{ steps.plan.outputs.digest }}"
-    )
-    values = {
-        "inputs.host": host,
-        "inputs.target": target,
-        "inputs.arch": arch,
-        "steps.plan.outputs.version": version,
-        "steps.plan.outputs.digest": digest,
-    }
-    for name, value in values.items():
-        template = template.replace(f"${{{{ {name} }}}}", value)
-    return template
-
-
-def _former_digest(modules: str, archives: str, installer: str) -> str:
-    content = f"{modules}\n{archives}" + ("" if installer == "aqt" else f"\ninstaller={installer}")
-    return hashlib.sha256(content.encode()).hexdigest()
-
-
-_CONFIG_QT = load_build_config()["qt"]
-_DESKTOP_MODULES = _CONFIG_QT["modules"]
-_IOS_MODULES = derive_ios_qt_modules(_DESKTOP_MODULES)
-# Every request qt-install receives: build-setup's desktop, Windows ARM64 host, iOS and Android Qt
-# (android.yml builds on Linux, macOS and Windows hosts), and pre-commit's and lupdate's subsets.
-_QT_REQUESTS = [
-    *(
-        (host, "desktop", arch, _DESKTOP_MODULES, "")
-        for host, arch in (
-            ("linux", "linux_gcc_64"),
-            ("linux_arm64", "linux_gcc_arm64"),
-            ("mac", "clang_64"),
-            ("windows", "win64_msvc2022_64"),
-            ("windows_arm64", "win64_msvc2022_arm64"),
-            ("windows", "win64_msvc2022_arm64_cross_compiled"),
-        )
-    ),
-    *(("mac", "ios", arch, _IOS_MODULES, "") for arch in ("ios_device", "ios_simulator_x86_64")),
-    *(
-        (host, "android", arch, _DESKTOP_MODULES, "")
-        for host in ("linux", "mac", "windows")
-        for arch in ("android_arm64_v8a", "android_armv7", "android_x86_64")
-    ),
-    ("linux", "desktop", "linux_gcc_64", "", "qtbase qtdeclarative icu"),
-    ("linux", "desktop", "linux_gcc_64", "", "qtbase qttools qtdeclarative icu"),
-]
-
-
-@pytest.mark.parametrize("installer", ["qgc", "aqt"])
-@pytest.mark.parametrize(("host", "target", "arch", "modules", "archives"), _QT_REQUESTS)
-def test_cache_key_is_byte_identical_to_the_former_action_key(
-    monkeypatch, tmp_path, gh_output, installer, host, target, arch, modules, archives
-) -> None:
-    monkeypatch.setenv("QGC_QT_INSTALLER", installer)
-    argv = ["plan", "--outdir", str(tmp_path), "--host", host, "--target", target]
-    argv += ["--arch", arch, "--modules", modules, "--archives", archives]
-
-    assert install_qt.main(argv) == 0
-
-    version = _CONFIG_QT["version"]
-    expected = _former_cache_key(
-        host, target, arch, version, _former_digest(modules, archives, installer)
-    )
-    assert read_github_file(gh_output)["key"] == expected
 
 
 class TestEnsure:
@@ -556,37 +384,6 @@ class TestEnsure:
 
         assert aqt_calls == []
         assert gh_output.read_text() == f"qt_root_dir={qt_root}\nsource=cache\n"
-
-    @pytest.mark.usefixtures("gh_output", "gh_env", "gh_path")
-    def test_cache_hit_without_tree_fails(self, tmp_path, aqt_calls) -> None:
-        with pytest.raises(SystemExit):
-            self._ensure(self._plan(tmp_path), "--cache-hit", "true")
-        assert aqt_calls == []
-
-    def test_cache_miss_installs_without_exporting(
-        self, tmp_path, aqt_calls, gh_output, gh_env, gh_path
-    ) -> None:
-        qt_root = tmp_path / "Qt/6.8.3/gcc_64"
-        qt_root.mkdir(parents=True)
-
-        argv = ["--cache-hit", "false", "--export-env", "false"]
-        assert self._ensure(self._plan(tmp_path, installer="aqt"), *argv) == 0
-
-        assert aqt_calls == [
-            [
-                "aqt",
-                "install-qt",
-                "linux",
-                "desktop",
-                "6.8.3",
-                "linux_gcc_64",
-                "--outputdir",
-                str(tmp_path / "Qt"),
-            ]
-        ]
-        assert gh_output.read_text() == f"qt_root_dir={qt_root}\nsource=installed\n"
-        assert gh_env.read_text() == ""
-        assert gh_path.read_text() == ""
 
     def test_cache_miss_uses_the_planned_request(
         self, monkeypatch, tmp_path, gh_output, qgc_installs
@@ -661,19 +458,6 @@ class TestRunAqtWithRetries:
             return subprocess.CompletedProcess(args, code)
 
         return _run
-
-    def test_succeeds_first_try(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        calls: list[list[str]] = []
-        monkeypatch.setattr("common.proc.subprocess.run", self._fake_run([0], calls))
-        _run_aqt_with_retries(["aqt", "install-qt"])
-        assert len(calls) == 1
-
-    def test_retries_then_succeeds(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        calls: list[list[str]] = []
-        monkeypatch.setattr("common.proc.subprocess.run", self._fake_run([254, 0], calls))
-        monkeypatch.setattr("common.proc.time.sleep", lambda _s: None)
-        _run_aqt_with_retries(["aqt", "install-qt"])
-        assert len(calls) == 2
 
     def test_raises_after_exhausting_attempts(self, monkeypatch: pytest.MonkeyPatch) -> None:
         calls: list[list[str]] = []

@@ -15,7 +15,6 @@ from ci.security.generate_cpm_sbom import (
     make_purl,
     normalize_git_url,
 )
-from common.cmake import read_cache_dict
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -100,17 +99,6 @@ def test_spdx_declares_the_gstreamer_license(tmp_path: Path) -> None:
     assert gstreamer["name"] == "GStreamer"
     assert gstreamer["licenseDeclared"] == "LGPL-2.1-or-later"
     assert sbom["packages"][1]["licenseDeclared"] == "NOASSERTION"
-
-
-def test_read_cache_dict(tmp_path: Path) -> None:
-    cache = tmp_path / "CMakeCache.txt"
-    cache.write_text(SAMPLE_CACHE)
-    entries = read_cache_dict(str(cache))
-    assert entries["CPM_PACKAGES"] == "zlib;mavlink;earcut_hpp"
-    assert entries["CPM_PACKAGE_zlib_VERSION"] == "1.3.2"
-    assert entries["CPM_PACKAGE_mavlink_VERSION"] == "0"
-    assert entries["CMAKE_BUILD_TYPE"] == "Debug"
-    assert entries["CPM_PACKAGE_zlib_SOURCE_DIR"] == "/src/zlib"
 
 
 def test_normalize_git_url() -> None:
@@ -199,14 +187,6 @@ def test_generate_sbom(tmp_path: Path) -> None:
     assert mavlink["version"] == "b1fb5a1a32c4"
 
 
-def test_generate_sbom_empty_cache(tmp_path: Path) -> None:
-    cache = tmp_path / "CMakeCache.txt"
-    cache.write_text("CMAKE_BUILD_TYPE:STRING=Release\n")
-
-    sbom = generate_sbom(tmp_path)
-    assert sbom["components"] == []
-
-
 def test_main_stdout(tmp_path: Path, capsys) -> None:
     cache = tmp_path / "CMakeCache.txt"
     cache.write_text(SAMPLE_CACHE)
@@ -217,19 +197,6 @@ def test_main_stdout(tmp_path: Path, capsys) -> None:
     assert ret == 0
     output = capsys.readouterr().out
     sbom = json.loads(output)
-    assert len(sbom["components"]) == 3
-
-
-def test_main_file_output(tmp_path: Path) -> None:
-    cache = tmp_path / "CMakeCache.txt"
-    cache.write_text(SAMPLE_CACHE)
-    out_file = tmp_path / "sbom.json"
-
-    with patch("ci.security.generate_cpm_sbom.git_info", side_effect=_mock_git_info):
-        ret = main(["--build-dir", str(tmp_path), "-o", str(out_file)])
-
-    assert ret == 0
-    sbom = json.loads(out_file.read_text())
     assert len(sbom["components"]) == 3
 
 

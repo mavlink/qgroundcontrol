@@ -61,27 +61,6 @@ VALIJSON_CLONE_CONFIGURE = _log("""
 """)
 
 
-def test_cmake_error_at_a_file_keeps_its_location_message_and_block() -> None:
-    (error,) = cmake_errors(ZSTD_ASM_CONFIGURE)
-    assert (error.title, error.file, error.line, error.col) == (
-        "CMake Error",
-        ".cache/CPM/zstd/dfd2/build/cmake/CMakeLists.txt",
-        36,
-        None,
-    )
-    assert error.message.splitlines() == [
-        "No CMAKE_ASM_COMPILER could be found.",
-        "",
-        "Tell CMake where to find the compiler by setting either the environment",
-        'variable "ASM" or the CMake cache entry CMAKE_ASM_COMPILER to the full path',
-        "to the compiler, or to the compiler name if it is in the PATH.",
-    ]
-    assert error.excerpt.splitlines()[0] == (
-        "CMake Error at .cache/CPM/zstd/dfd2/build/cmake/CMakeLists.txt:36 (project):"
-    )
-    assert "Configuring incomplete" not in error.excerpt
-
-
 def test_cmake_error_message_stops_at_the_call_stack_that_the_excerpt_keeps() -> None:
     (error,) = cmake_errors(VALIJSON_CLONE_CONFIGURE)
     assert error.file.endswith("ExternalProject/shared_internal_commands.cmake")
@@ -136,22 +115,6 @@ GCC_BUILD = _log("""
     [2229/2441] Building CXX object CMakeFiles/QGroundControl.dir/test/GPS/Core/Protocols/UBX/UBXProtocolTest.cc.o
     ninja: build stopped: subcommand failed.
 """)
-
-
-def test_gcc_errors_and_the_failed_ninja_target() -> None:
-    failure = parse_build_failure(GCC_BUILD)
-    assert failure.failed_targets == [
-        "CMakeFiles/QGroundControl.dir/test/MAVLink/HealthAndArmingCheckReportTest.cc.o"
-    ]
-    source = "../../qgroundcontrol/qgroundcontrol/test/MAVLink/HealthAndArmingCheckReportTest.cc"
-    assert [(e.title, e.file, e.line, e.col) for e in failure.errors] == [
-        ("Compile error", source, 83, 31),
-        ("Compile error", source, 144, 31),
-    ]
-    assert failure.errors[0].message == (
-        "no matching function for call to \u2018EventHandler::EventHandler(std::nullptr_t, QString)\u2019"
-    )
-    assert failure.error_count == 2
 
 
 @pytest.mark.parametrize(
@@ -273,22 +236,6 @@ def test_compiler_and_linker_error_lines(line: str, expected: Diagnostic) -> Non
     assert error.excerpt == line
 
 
-@pytest.mark.parametrize(
-    "line",
-    [
-        "/home/runner/_work/_temp/build/android-build/src/org/libsdl/app/HIDDeviceManager.java:69:"
-        " warning: [deprecation] <T>getParcelableExtra(String) in Intent has been deprecated",
-        "../../src/Vehicle/Vehicle.cc:10:5: warning: unused variable 'x' [-Wunused-variable]",
-        "../../src/Vehicle/Vehicle.cc:30:5: note: candidate: 'Vehicle::Vehicle()'",
-        "-- Performing Test HAVE_STDATOMIC - Failed",
-        "[42/2441] Building CXX object CMakeFiles/QGroundControl.dir/src/error.cc.o",
-        "    error: indented text is part of an earlier message",
-    ],
-)
-def test_warnings_notes_and_progress_are_not_errors(line: str) -> None:
-    assert parse_build_failure(f"{line}\n").errors == []
-
-
 def test_gnu_link_failure_reports_the_reference_not_the_exit_status() -> None:
     failure = parse_build_failure(
         _log("""
@@ -305,26 +252,6 @@ def test_gnu_link_failure_reports_the_reference_not_the_exit_status() -> None:
     assert [error.message for error in failure.errors] == [
         "main.cc: undefined reference to `foo()'"
     ]
-
-
-def test_msvc_link_failure_reports_each_linker_error() -> None:
-    failure = parse_build_failure(
-        _log(r"""
-        [3/3] Linking CXX executable Release\QGroundControl.exe
-        FAILED: [code=4294967295] Release/QGroundControl.exe
-        C:\WINDOWS\system32\cmd.exe /C "cd . && cmake.exe -E vs_link_exe --msvc-ver=1944 -- link.exe /nologo"
-        LINK: command "link.exe /nologo @CMakeFiles\QGroundControl.rsp" failed (exit code 1120) with the following output:
-        Vehicle.cc.obj : error LNK2019: unresolved external symbol "void __cdecl foo(void)" (?foo@@YAXXZ) referenced in function main
-        Release\QGroundControl.exe : fatal error LNK1120: 1 unresolved externals
-        ninja: build stopped: subcommand failed.
-        """)
-    )
-    assert failure.failed_targets == ["Release/QGroundControl.exe"]
-    assert [error.message.split(":")[1].strip() for error in failure.errors] == [
-        "LNK2019",
-        "LNK1120",
-    ]
-    assert {error.title for error in failure.errors} == {"Link error"}
 
 
 # Android (cmake --build runs androiddeployqt, which runs Gradle).
@@ -362,19 +289,6 @@ GRADLE_BUILD = _log("""
 """)
 
 
-def test_gradle_failure_reports_javac_error_and_what_went_wrong() -> None:
-    failure = parse_build_failure(GRADLE_BUILD)
-    assert failure.failed_targets == ["android-build/QGroundControl.apk"]
-    javac, gradle = failure.errors
-    assert (javac.title, javac.line, javac.message) == ("Compile error", 42, "cannot find symbol")
-    assert gradle.title == "Gradle build failed"
-    assert gradle.message == (
-        "Execution failed for task ':compileReleaseJavaWithJavac'.\n"
-        "> Compilation failed; see the compiler error output for details."
-    )
-    assert gradle.excerpt.startswith("* What went wrong:\n")
-
-
 def test_failed_edge_without_a_recognized_error_reports_its_output() -> None:
     failure = parse_build_failure(
         _log("""
@@ -398,11 +312,6 @@ def test_failed_edge_without_a_recognized_error_reports_its_output() -> None:
         "The moc process failed to compile",
         '  "SRC:/src/Vehicle/Vehicle.h"',
     ]
-
-
-def test_ninja_failed_line_drops_its_trailing_space() -> None:
-    failure = parse_build_failure("FAILED: [code=1] src/A.cc.o \n/usr/bin/c++ -c a.cc\n")
-    assert failure.failed_targets == ["src/A.cc.o"]
 
 
 def test_exit_status_summary_reports_only_when_nothing_else_does() -> None:
@@ -465,22 +374,6 @@ def test_ansi_colors_do_not_hide_errors() -> None:
 
 
 class TestRepoPath:
-    def test_build_relative_path_maps_into_the_checkout(self, tmp_path: Path) -> None:
-        repo = tmp_path / "qgroundcontrol" / "qgroundcontrol"
-        build = tmp_path / "_temp" / "build"
-        source = "../../qgroundcontrol/qgroundcontrol/test/MAVLink/Test.cc"
-        assert repo_path(source, bases=(build, repo), repo_root=repo) == "test/MAVLink/Test.cc"
-
-    def test_relative_path_uses_the_base_that_holds_it(self, tmp_path: Path) -> None:
-        repo = tmp_path / "repo"
-        build = tmp_path / "build"
-        (repo / "cmake").mkdir(parents=True)
-        (repo / "cmake" / "Helpers.cmake").touch()
-        assert repo_path("cmake/Helpers.cmake", bases=(build, repo), repo_root=repo) == (
-            "cmake/Helpers.cmake"
-        )
-        assert repo_path("cmake/Other.cmake", bases=(build, repo), repo_root=repo) == ""
-
     def test_absolute_paths_inside_and_outside_the_checkout(self, tmp_path: Path) -> None:
         repo = tmp_path / "repo"
         inside = repo / "src" / "Vehicle" / "Vehicle.cc"

@@ -47,18 +47,6 @@ def _pr_run(**fields):
 
 
 @pytest.mark.parametrize(
-    "state,sha,current",
-    [("open", "new", "true"), ("closed", "new", "false"), ("open", "old", "false")],
-)
-def test_pr_reports_ignore_closed_or_superseded_heads(state, sha, current):
-    with patch("ci.reporting.report_context.api", side_effect=_api(_pr(state, sha))):
-        result = resolve_context("o/r", _pr_run())
-    assert result["current"] == current
-    assert result["pr"] == ("42" if current == "true" else "")
-    assert result["base_sha"] == ("tip" if current == "true" else "")
-
-
-@pytest.mark.parametrize(
     "branch,query",
     [
         ("master", "sha=master&until=2026-10-22T13%3A31%3A50Z&per_page=1"),

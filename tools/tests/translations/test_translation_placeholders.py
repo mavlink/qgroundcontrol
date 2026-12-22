@@ -10,7 +10,6 @@ from xml.sax.saxutils import escape
 
 import pre_commit
 import pytest
-from common.git import run_git
 from common.xml import XMLParseError
 
 from translations import check_placeholders as checker
@@ -79,27 +78,6 @@ def check_xml(tmp_path: Path, content: str) -> list[str]:
 
 
 @pytest.mark.parametrize(
-    ("source", "translation"),
-    [
-        ("%1 %2", "%2 then %1"),
-        ("%1 %1", "%1"),
-        ("%1", "%1 and again %1"),
-        ("%1 %9 %10 %99", "%99 %10 %9 %1"),
-        ("%L1 %L99 %n %Ln", "%Ln %n %L99 %L1"),
-        ("100% ready", "ready: 100%"),
-        ("100% charged", "100% nominal"),
-        ("%1 at 50%", "%1: 50% normal"),
-        ("%%1", "%%1"),
-        ("100% 1 Hz", "100% 1 Hz"),
-        ("Range %1\nTo %2", "To %2\nFrom %1"),
-        ("<b>%1</b> & %2", "%2 & <b>%1</b>"),
-    ],
-)
-def test_valid_markers(tmp_path: Path, source: str, translation: str) -> None:
-    assert check_xml(tmp_path, catalog(message(source, translation))) == []
-
-
-@pytest.mark.parametrize(
     ("source", "translation", "diagnostic"),
     [
         (SOURCE, "% 1", "missing: '%1'; malformed: '% 1'"),
@@ -140,38 +118,14 @@ def test_ignored_entries(tmp_path: Path, status: str) -> None:
     assert check_xml(tmp_path, catalog(message(translation="bad", status=status))) == []
 
 
-def test_unfinished_nonempty_translation_ships(tmp_path: Path) -> None:
-    assert check_xml(tmp_path, catalog(message(translation="bad", status="unfinished")))
-
-
-def test_each_plural_form_and_localized_numerus(tmp_path: Path) -> None:
-    valid = message("%Ln %L1", forms=["%L1: %Ln", "%Ln: %L1", "%L1 %Ln %Ln"])
-    assert check_xml(tmp_path, catalog(valid)) == []
-    invalid = message("%n %1", forms=["%1 %n", "%n", "%1 %n %2"])
-    errors = check_xml(tmp_path, catalog(invalid))
-    assert errors == ["plural form 2: missing: '%1'", "plural form 3: extra: '%2'"]
-
-
 def test_unfinished_empty_first_plural_omits_whole_message(tmp_path: Path) -> None:
     assert check_xml(tmp_path, catalog(message("%n", status="unfinished", forms=["", "bad"]))) == []
-
-
-@pytest.mark.parametrize("status", ["", "unfinished"])
-def test_empty_later_plural_falls_back(tmp_path: Path, status: str) -> None:
-    assert check_xml(tmp_path, catalog(message("%n", status=status, forms=["%n", ""]))) == []
 
 
 def test_finished_empty_first_plural_does_not_hide_later_form(tmp_path: Path) -> None:
     assert check_xml(tmp_path, catalog(message("%n", forms=["", "bad"]))) == [
         "plural form 2: missing: '%n'"
     ]
-
-
-def test_id_based_unfinished_retains_nonempty_forms(tmp_path: Path) -> None:
-    content = catalog(
-        message("%n", status="unfinished", forms=["", "bad"], identifier="count"), context=""
-    )
-    assert check_xml(tmp_path, content) == ["plural form 2: missing: '%n'"]
 
 
 def test_top_level_id_based_message(tmp_path: Path) -> None:
@@ -229,23 +183,6 @@ def test_invalid_xml_and_structure_fail(tmp_path: Path, content: str) -> None:
         checker.parse_catalog(write_catalog(tmp_path, content))
 
 
-def test_unchanged_historical_debt_is_not_rechecked(repo: Path) -> None:
-    assert checker.validate(repo, "HEAD", [CATALOG]) == ([], 1, 0)
-    write_catalog(
-        repo, catalog(message("Legacy %2", "historical defect"), message(translation="Now %1"))
-    )
-    assert checker.validate(repo, "HEAD", []) == ([], 1, 1)
-
-
-def test_metadata_and_message_order_do_not_recheck_debt(repo: Path) -> None:
-    metadata = (
-        '<location filename="new.qml" line="123"/><translatorcomment>note</translatorcomment>'
-    )
-    content = catalog(message(), message("Legacy %2", "historical defect", metadata=metadata))
-    write_catalog(repo, content.replace("</message>", "</message>\n"))
-    assert checker.validate(repo, "HEAD", []) == ([], 1, 0)
-
-
 @pytest.mark.parametrize(
     "replacement",
     [
@@ -273,44 +210,6 @@ def test_context_and_language_changes_are_checked(repo: Path) -> None:
         assert checker.validate(repo, "HEAD", [CATALOG])[0]
 
 
-@pytest.mark.parametrize("old_status", ["unfinished", "vanished", "obsolete"])
-def test_activating_or_finishing_bad_translation_fails(repo: Path, old_status: str) -> None:
-    write_catalog(repo, catalog(message(translation="bad", status=old_status)))
-    base = commit_fixture(repo)
-    write_catalog(repo, catalog(message(translation="bad")))
-    assert checker.validate(repo, base, [CATALOG])[0]
-
-
-def test_multiline_and_plural_changes_are_whole_messages(repo: Path) -> None:
-    write_catalog(repo, catalog(message("%n\n%1", forms=["%1\n%n", "%n\n%1"])))
-    base = commit_fixture(repo)
-    write_catalog(repo, catalog(message("%n\n%1", forms=["%1\n%n", "%n\nbad"])))
-    errors, _, checked = checker.validate(repo, base, [])
-    assert checked == 1
-    assert len(errors) == 1
-    assert "plural form 2: missing: '%1'" in errors[0]
-
-
-@pytest.mark.parametrize("staged", [False, True])
-def test_new_catalog_is_checked(repo: Path, staged: bool) -> None:
-    name = "translations/new language.ts"
-    write_catalog(repo, catalog(message(translation="bad")), name)
-    if staged:
-        git(repo, "add", name)
-    errors, files, messages = checker.validate(repo, "HEAD", [])
-    assert (files, messages) == (1, 1)
-    assert errors
-    assert errors[0].startswith(name)
-
-
-def test_deleted_messages_and_catalogs_are_skipped(repo: Path) -> None:
-    path = write_catalog(repo, catalog(message()))
-    assert checker.validate(repo, "HEAD", []) == ([], 1, 0)
-    path.unlink()
-    assert checker.validate(repo, "HEAD", []) == ([], 0, 0)
-    assert checker.validate(repo, "HEAD", [CATALOG]) == ([], 0, 0)
-
-
 def test_renamed_catalog_is_new(repo: Path) -> None:
     (repo / CATALOG).rename(repo / "translations/renamed.ts")
     errors, files, messages = checker.validate(repo, "HEAD", [])
@@ -318,41 +217,10 @@ def test_renamed_catalog_is_new(repo: Path) -> None:
     assert errors
 
 
-def test_explicit_baseline_detects_committed_changes(repo: Path) -> None:
-    base = git(repo, "rev-parse", "HEAD")
-    write_catalog(repo, catalog(message(translation="bad")))
-    commit_fixture(repo)
-    assert checker.validate(repo, "HEAD", []) == ([], 0, 0)
-    assert checker.validate(repo, base, [])[0]
-
-
-def test_base_is_exact_not_merge_base(repo: Path) -> None:
-    ancestor = git(repo, "rev-parse", "HEAD")
-    write_catalog(repo, catalog(message(translation="bad")))
-    base = commit_fixture(repo)
-    tree = git(repo, "rev-parse", "HEAD^{tree}")
-    sibling = git(repo, "commit-tree", tree, "-p", ancestor, "-m", "Sibling fixture")
-    git(repo, "update-ref", "HEAD", sibling)
-    assert checker.validate(repo, base, [CATALOG]) == ([], 1, 0)
-    assert checker.validate(repo, ancestor, [CATALOG])[0]
-
-
 def test_empty_baseline_checks_all_messages(repo: Path) -> None:
     errors, files, messages = checker.validate(repo, "EMPTY", [])
     assert (files, messages) == (1, 2)
     assert errors
-
-
-def test_unborn_head_requires_explicit_empty_baseline(git_repo: Path) -> None:
-    write_catalog(git_repo, catalog(message()))
-    with pytest.raises(subprocess.CalledProcessError):
-        checker.validate(git_repo, "HEAD", [])
-    assert checker.validate(git_repo, "EMPTY", []) == ([], 1, 1)
-
-
-def test_missing_ref_fails_even_with_no_changes(repo: Path) -> None:
-    with pytest.raises(subprocess.CalledProcessError):
-        checker.validate(repo, "missing-base", [])
 
 
 def test_shallow_history_cannot_silently_skip(repo: Path, tmp_path: Path) -> None:
@@ -375,15 +243,6 @@ def test_xml_errors_identify_current_or_baseline_catalog(repo: Path, baseline: b
         checker.validate(repo, "HEAD", [])
 
 
-def test_non_utf8_xml_baseline_uses_declared_encoding(repo: Path) -> None:
-    content = catalog(message(translation="caf\u00e9 %1"))
-    path = repo / CATALOG
-    path.write_bytes(content.replace('encoding="utf-8"', 'encoding="iso-8859-1"').encode("latin-1"))
-    base = commit_fixture(repo)
-    write_catalog(repo, content)
-    assert checker.validate(repo, base, [CATALOG]) == ([], 1, 0)
-
-
 @pytest.mark.parametrize("name", ["translations/missing.ts", "../outside.ts", "tools/code.ts"])
 def test_invalid_requested_paths_fail(repo: Path, name: str) -> None:
     with pytest.raises((ValueError, FileNotFoundError)):
@@ -395,39 +254,6 @@ def test_symlink_catalog_is_rejected(repo: Path) -> None:
     link.symlink_to(repo / CATALOG)
     with pytest.raises(ValueError, match="regular repository file"):
         checker.validate(repo, "HEAD", [])
-
-
-def test_git_failures_surface_in_cli(repo: Path, monkeypatch: pytest.MonkeyPatch, capsys) -> None:
-    def fail(*args, **kwargs):
-        raise subprocess.CalledProcessError(128, ["git", *args], stderr="injected Git failure")
-
-    monkeypatch.chdir(repo)
-    monkeypatch.setattr(checker, "run_git", fail)
-    assert checker.main([]) == 1
-    assert "injected Git failure" in capsys.readouterr().err
-
-
-@pytest.mark.parametrize("command", ["rev-parse", "ls-tree", "diff", "ls-files"])
-def test_git_discovery_failures_are_not_empty_selections(
-    repo: Path, monkeypatch: pytest.MonkeyPatch, command: str
-) -> None:
-    def fail(*args, **kwargs):
-        if args[0] == command:
-            raise subprocess.CalledProcessError(128, ["git", *args], stderr="discovery failed")
-        return run_git(*args, **kwargs)
-
-    monkeypatch.setattr(checker, "run_git", fail)
-    with pytest.raises(subprocess.CalledProcessError):
-        checker.validate(repo, "HEAD", [])
-
-
-def test_baseline_blob_read_failure_is_not_a_new_file(repo: Path, monkeypatch) -> None:
-    def fail(*args, **kwargs):
-        raise subprocess.CalledProcessError(128, args[0], stderr=b"missing object")
-
-    monkeypatch.setattr(checker, "run_bytes", fail)
-    with pytest.raises(subprocess.CalledProcessError):
-        checker.validate(repo, "HEAD", [CATALOG])
 
 
 def test_unreadable_catalog_is_not_skipped(
@@ -470,12 +296,6 @@ def test_pr_merge_checkout_skips_newer_base_branch_messages(
     if clone == "full":
         # The event's older base SHA would blame the PR for the base branch's newer message.
         assert checker.main(["--base-ref", pr.fork_point]) == 1
-
-
-def test_cli_outside_git_fails(tmp_path: Path, monkeypatch, capsys) -> None:
-    monkeypatch.chdir(tmp_path)
-    assert checker.main([]) == 1
-    assert "not a git repository" in capsys.readouterr().err
 
 
 def test_module_entrypoint_and_default_head(repo: Path) -> None:

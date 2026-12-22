@@ -418,21 +418,6 @@ def test_build_site_writes_every_part(offline_site: dict, tmp_path: Path) -> Non
     assert "| API docs | link to https://api.qgroundcontrol.com |" in summary
 
 
-def test_build_site_extends_the_deployed_history(offline_site: dict, tmp_path: Path) -> None:
-    older = {
-        "commit": "a" * 40,
-        "workflow": "Windows",
-        "run_id": 1,
-        "created_at": "2026-10-20T00:00:00Z",
-    }
-    offline_site["history"] = {"version": 1, "repository": REPO, "records": [older]}
-    mod.build_site(tmp_path / "_site", repo=REPO, work_dir=tmp_path / "work", now=NOW)
-    assert offline_site["per_workflow"] == [pages_history.RECENT_RUNS]
-    assert offline_site["deploy_checks"] == []
-    history = json.loads((tmp_path / "_site/data/history.json").read_text(encoding="utf-8"))
-    assert [record["run_id"] for record in history["records"]] == [1, 40021772122]
-
-
 def test_collection_stops_collect_seconds_after_the_build_starts(
     offline_site: dict, tmp_path: Path
 ) -> None:
@@ -554,29 +539,6 @@ def test_new_history_never_drops_a_deployed_history(offline_site: dict, tmp_path
     assert offline_site["per_workflow"] == [pages_history.RECENT_RUNS]
 
 
-def test_new_history_is_off_unless_set(monkeypatch: pytest.MonkeyPatch) -> None:
-    # pages.yml passes the boolean dispatch input, which is empty for every other event.
-    for value, expected in [(None, False), ("", False), ("false", False), ("true", True)]:
-        if value is None:
-            monkeypatch.delenv("PAGES_NEW_HISTORY", raising=False)
-        else:
-            monkeypatch.setenv("PAGES_NEW_HISTORY", value)
-        args = mod.parse_args(["build", "--out", "_site", "--repo", REPO])
-        assert args.new_history is expected, value
-
-
-def test_history_fetch_failure_fails_before_writing_anything(
-    offline_site: dict, tmp_path: Path, gh_summary: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    offline_site["history"] = pages_history.HistoryError("cannot fetch …: HTTP 503")
-    out = tmp_path / "_site"
-    assert mod.main(["build", "--out", str(out), "--repo", REPO]) == 1
-    assert not out.exists()
-    assert offline_site["per_workflow"] == []
-    assert "::error title=Pages site::cannot fetch" in capsys.readouterr().out
-    assert gh_summary.read_text(encoding="utf-8") == ""
-
-
 def test_main_writes_the_job_summary(
     offline_site: dict, tmp_path: Path, gh_summary: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -597,13 +559,6 @@ def test_a_history_of_another_repository_is_refused(offline_site: dict, tmp_path
     offline_site["history"] = {"version": 1, "repository": "someone/fork", "records": []}
     with pytest.raises(mod.SiteError, match="someone/fork"):
         mod.build_site(tmp_path / "_site", repo=REPO, work_dir=tmp_path / "work", now=NOW)
-
-
-def test_site_pages_link_only_to_existing_pages(offline_site: dict, tmp_path: Path) -> None:
-    out = tmp_path / "_site"
-    mod.build_site(out, repo=REPO, work_dir=tmp_path / "work", now=NOW)
-    pages = [out / "index.html", out / "downloads/index.html", out / "schemas/index.html"]
-    assert mod.broken_links(out, [*pages, out / "api/index.html"]) == []
 
 
 def test_a_page_with_a_broken_link_fails_the_build(

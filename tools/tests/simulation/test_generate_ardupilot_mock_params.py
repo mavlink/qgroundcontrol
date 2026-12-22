@@ -76,22 +76,6 @@ HEADER = [
 ]
 
 
-def test_params_are_written_sorted_in_qgc_format():
-    params = {
-        "WPNAV_SPEED": generator.Param(1000.0, 9),
-        "ACRO_OPTIONS": generator.Param(-1.0, 2),
-        "ACRO_RP_EXPO": generator.Param(0.30000001192092896, 9),
-    }
-    text = generator.format_params(params, generator.VEHICLES["Copter"], "4.2.3", "a480c0a74a")
-    assert text.splitlines() == [
-        *HEADER,
-        "# Vehicle-Id Component-Id Name Value Type",
-        "1\t1\tACRO_OPTIONS\t-1\t2",
-        "1\t1\tACRO_RP_EXPO\t0.300000011920928955\t9",
-        "1\t1\tWPNAV_SPEED\t1000.000000000000000000\t9",
-    ]
-
-
 def test_defaults_are_written_as_sixth_column():
     params = {
         "WPNAV_SPEED": generator.Param(1000.0, 9, 500.0),

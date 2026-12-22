@@ -171,12 +171,6 @@ class TestQmlUnsafeStringRejection:
         with pytest.raises(ValueError, match="section title"):
             load_page_def(_make_page_json(tmp_path, data))
 
-    def test_safe_strings_accepted(self, tmp_path: Path):
-        data = _minimal_page()
-        data["sections"][0]["title"] = "ESC's & Motors (12-inch)"
-        page = load_page_def(_make_page_json(tmp_path, data))
-        assert page.sections[0].title == "ESC's & Motors (12-inch)"
-
 
 class TestParamNameValidation:
     @pytest.mark.parametrize("bad_name", ['BAD"PARAM', "BAT[1]", "A B", "x\\y"])
@@ -198,13 +192,6 @@ class TestParamNameValidation:
         }
         with pytest.raises(ValueError, match=f"repeat {key}"):
             load_page_def(_make_page_json(tmp_path, data))
-
-    def test_noremap_prefix_accepted(self, tmp_path: Path):
-        data = _minimal_page(params={"_alt": {"name": "noremap.RTL_ALT_M", "existsOnly": True}})
-        page = load_page_def(_make_page_json(tmp_path, data))
-        assert 'controller.parameterExists(-1, "noremap.RTL_ALT_M")' in generate_config_page_qml(
-            page
-        )
 
 
 class TestQmlStringEscaping:

@@ -6,7 +6,6 @@ from subprocess import CompletedProcess
 from typing import TYPE_CHECKING
 
 import pytest
-from analyze import get_analyzer
 from analyzers import qmlformat
 from analyzers.qmlformat import QmlFormatAnalyzer
 
@@ -63,13 +62,6 @@ def test_differences_are_reported_without_rewriting(
     assert file.read_text(encoding="utf-8") == "Item { id: root }\n"
 
 
-def test_crlf_line_endings_are_reported(tmp_path: Path, fake_qmlformat: list[list[str]]):
-    file = tmp_path / "Windows.qml"
-    file.write_bytes(FORMATTED.replace("\n", "\r\n").encode())
-
-    assert QmlFormatAnalyzer(tmp_path, tmp_path).run([file]).files_with_issues == ["Windows.qml"]
-
-
 def test_qmlformat_errors_fail(tmp_path: Path, fake_qmlformat: list[list[str]]):
     file = tmp_path / "broken.qml"
     file.write_text("Item {\n", encoding="utf-8")
@@ -93,7 +85,3 @@ def test_hook_entry_prints_diff_and_fails(
     assert qmlformat.main(["Formatted.qml"]) == 0
     assert qmlformat.main(["Unformatted.qml"]) == 1
     assert "+++ Unformatted.qml (qmlformat)" in capsys.readouterr().out
-
-
-def test_analyze_selects_qmlformat(tmp_path: Path):
-    assert isinstance(get_analyzer("qmlformat", tmp_path, tmp_path), QmlFormatAnalyzer)

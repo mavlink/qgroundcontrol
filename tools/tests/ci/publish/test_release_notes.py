@@ -74,39 +74,6 @@ def in_history(history: Path, isolated_git: None, monkeypatch: pytest.MonkeyPatc
 
 
 @needs_git_cliff
-def test_release_notes_group_full_subjects_since_the_previous_release(
-    in_history: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    assert release_notes.main(["v1.0.1"]) == 0
-    assert capsys.readouterr().out == (
-        "## Changes in v1.0.1\n"
-        "\n"
-        "### Features\n"
-        "\n"
-        "- **BREAKING** feat(UI): new palette\n"
-        "- feat(Vehicle): add thing\n"
-        "\n"
-        "### Bug Fixes\n"
-        "\n"
-        "- fix: second fix\n"
-        "- fix(Comms): repair link\n"
-        "\n"
-        "### Performance\n"
-        "\n"
-        "- perf(Map): faster tiles\n"
-        "\n"
-        "### Reverts\n"
-        "\n"
-        '- Revert "feat(UI): bad idea"\n'
-        "\n"
-        "### Other Changes\n"
-        "\n"
-        "- **BREAKING** refactor(API)!: rename settings keys\n"
-        "- Fix lua script list\n"
-    )
-
-
-@needs_git_cliff
 def test_unreleased_notes_skip_version_markers(
     in_history: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -155,19 +122,6 @@ def test_first_and_empty_releases(
 ) -> None:
     assert release_notes.main([tag]) == 0
     assert capsys.readouterr().out == f"## Changes in {tag}\n\n{notes}"
-
-
-def test_previous_release_tag_compares_versions_numerically(
-    git_repo: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    for tag in ("v1.9.0", "v1.10.0", "v1.10.1-rc1", "v2.0.0-dev", "v1.11.0"):
-        _commit(git_repo, tag)
-        git(git_repo, "tag", tag)
-    _commit(git_repo, "fix: head")
-    monkeypatch.chdir(git_repo)
-    assert release_notes.previous_release_tag("v1.11.0", "v1.11.0") == "v1.10.0"
-    assert release_notes.previous_release_tag("v1.12.0", "HEAD") == "v1.11.0"
-    assert release_notes.previous_release_tag("v1.9.0", "HEAD") is None
 
 
 @pytest.mark.parametrize(

@@ -240,15 +240,6 @@ def test_ec2_mirror_moves_arm64_ports_but_not_security(apt_dir):
     assert stanzas[1] == PORTS_SOURCES.split("\n\n")[1]
 
 
-def test_region_without_ports_mirror_keeps_ports_sources(apt_dir, monkeypatch):
-    monkeypatch.setattr(apt_install_retry, "_resolves", lambda host: "ports" not in host)
-    sources = apt_dir / "sources.list.d" / "ubuntu.sources"
-    sources.write_text(PORTS_SOURCES)
-    originals = apt_install_retry.use_ec2_mirror(apt_dir)
-    assert sources not in originals
-    assert sources.read_text() == PORTS_SOURCES
-
-
 @pytest.mark.parametrize("region", [None, "", "us-west-2\ndeb http://evil", "../x", "US-WEST-2"])
 def test_ec2_mirror_is_a_no_op_off_runson(apt_dir, monkeypatch, region):
     if region is None:

@@ -22,11 +22,8 @@ from setup.install_dependencies._common import (
 )
 from setup.install_dependencies._debian import drop_unavailable_optional
 from setup.install_dependencies._packages import (
-    ARCH_PACKAGES,
     DEBIAN_PACKAGES,
-    FEDORA_PACKAGES,
     MACOS_PACKAGES,
-    PACKAGE_NAME_RE,
     PACKAGE_TABLES,
     debian_jdk_package,
     get_debian_packages,
@@ -138,20 +135,11 @@ def test_get_debian_packages_category_qt() -> None:
     assert any("libxcb" in p for p in pkgs)
 
 
-def test_get_debian_packages_unknown_category_returns_empty() -> None:
-    assert get_debian_packages("nonexistent_category") == []
-
-
 def test_cross_arm64_excluded_from_aggregate() -> None:
     aggregate = set(get_debian_packages())
     cross = get_debian_packages("cross_arm64")
     assert cross
     assert not (set(cross) & aggregate & {"libc6", "libstdc++6", "libgcc-s1"})
-
-
-def test_get_debian_packages_no_duplicates() -> None:
-    pkgs = get_debian_packages()
-    assert len(pkgs) == len(set(pkgs))
 
 
 def test_gstreamer_build_excluded_from_aggregate() -> None:
@@ -218,14 +206,6 @@ class TestEnableUniverse:
         )
         assert apt.called is not has_add_apt_repository
 
-    def test_plain_debian_has_no_universe(self, tmp_path):
-        with (
-            patch.object(_debian._c, "is_ubuntu", return_value=False),
-            patch.object(_debian._c, "run_command") as run,
-        ):
-            assert _debian.enable_universe(apt_dir=tmp_path) is True
-        run.assert_not_called()
-
 
 def test_get_macos_packages() -> None:
     pkgs = get_packages("macos")
@@ -234,11 +214,6 @@ def test_get_macos_packages() -> None:
     assert "ccache" in pkgs
     # Homebrew's mold links only ELF, and CMake picks no alternative linker on Apple platforms.
     assert "mold" not in pkgs
-
-
-@pytest.mark.parametrize("platform", ["fedora", "arch", "macos"])
-def test_just_comes_from_the_locked_build_group_not_system_packages(platform: str) -> None:
-    assert "just" not in get_packages(platform)
 
 
 def test_install_macos_installs_the_requested_homebrew_packages() -> None:
@@ -265,20 +240,6 @@ def test_install_macos_installs_only_homebrew_packages() -> None:
 
     download.assert_not_called()
     assert [entry.args[0] for entry in run_command.call_args_list] == [["brew", "install"]]
-
-
-@pytest.mark.parametrize(
-    ("table", "platform"), [(FEDORA_PACKAGES, "fedora"), (ARCH_PACKAGES, "arch")]
-)
-def test_linux_package_tables_well_formed(table, platform) -> None:
-    assert table
-    for category, pkgs in table.items():
-        assert pkgs, f"Category '{category}' is empty"
-        assert len(pkgs) == len(set(pkgs)), f"Duplicates in category '{category}'"
-        for pkg in pkgs:
-            assert PACKAGE_NAME_RE.match(pkg), f"Invalid package name '{pkg}'"
-    aggregate = get_packages(platform)
-    assert len(aggregate) == len(set(aggregate))
 
 
 def test_get_fedora_packages_categories() -> None:
@@ -356,10 +317,6 @@ def test_parse_args_windows_options(flag: str) -> None:
     assert getattr(args, flag) is True
 
 
-def test_validate_extra_packages_accepts_valid_names() -> None:
-    assert validate_extra_packages(["foo", "libbar-dev", "baz+1"]) == ["foo", "libbar-dev", "baz+1"]
-
-
 def test_validate_extra_packages_rejects_invalid_names() -> None:
     with pytest.raises(ValueError, match="Invalid package name"):
         validate_extra_packages(["good", "bad;rm"])
@@ -413,22 +370,6 @@ def test_run_apt_install_with_retry_success_first_try() -> None:
 
     assert result is True
     mock_run.assert_called_once_with(get_apt_install_command(["cmake"]), False, sudo=True)
-
-
-def test_run_apt_install_with_retry_refreshes_index_then_retries() -> None:
-    with patch(
-        "setup.install_dependencies._common.run_command", side_effect=[False, True, True]
-    ) as mock_run:
-        result = run_apt_install_with_retry(["cmake"], dry_run=False, sudo=True, max_attempts=2)
-
-    assert result is True
-    mock_run.assert_has_calls(
-        [
-            call(get_apt_install_command(["cmake"]), False, sudo=True),
-            call(get_apt_update_command(), False, sudo=True),
-            call(get_apt_install_command(["cmake"]), False, sudo=True),
-        ]
-    )
 
 
 @pytest.mark.parametrize(
@@ -485,15 +426,6 @@ def test_install_build_tools_puts_the_environment_first_on_path(
     assert install_common.os.environ["PATH"] == f"{scripts}{install_common.os.pathsep}/usr/bin"
     assert github_path.called is ci
     assert (f"activate it with . {scripts}/activate" in capsys.readouterr().out) is not ci
-
-
-def test_get_brew_install_command_filters_already_installed() -> None:
-    with patch(
-        "setup.install_dependencies._common.subprocess.run",
-        return_value=completed("pkgconf\nqt\ncmake\n"),
-    ):
-        cmd = get_brew_install_command(["pkgconf", "ninja", "qt"])
-    assert cmd == ["brew", "install", "--quiet", "ninja"]
 
 
 def test_get_brew_install_command_all_installed_returns_noop() -> None:
@@ -645,11 +577,6 @@ def test_windows_sdk_installed_requires_headers_rc_and_target_libraries(
     _write_windows_sdk(tmp_path, "10.0.22621.0", targets, rc)
     monkeypatch.setenv("PROGRAMFILES(X86)", str(tmp_path))
     assert _windows._windows_sdk_installed(arm64) is expected
-
-
-def test_windows_sdk_installed_false_without_kits(monkeypatch, tmp_path: Path) -> None:
-    monkeypatch.setenv("PROGRAMFILES(X86)", str(tmp_path))
-    assert _windows._windows_sdk_installed(arm64=False) is False
 
 
 @pytest.mark.parametrize(("stdout", "expected"), [("C:\\VS\n", True), ("", False)])

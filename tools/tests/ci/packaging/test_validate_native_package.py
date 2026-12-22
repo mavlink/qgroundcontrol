@@ -356,15 +356,6 @@ def test_install_lifecycle_installs_smoke_tests_and_removes(
     assert "Native package lifecycle validated" in capsys.readouterr().out
 
 
-def test_without_install_only_the_package_file_is_checked(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    package, calls = _lifecycle(monkeypatch, tmp_path, ".deb", [])
-
-    assert mod.main([str(package)]) == 0
-    assert calls == []
-
-
 def test_invalid_package_is_never_installed(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

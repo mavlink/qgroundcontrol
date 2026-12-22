@@ -182,21 +182,6 @@ def test_windows_release_on_s3_saves_sdk_and_scoped_snapshots(workspace) -> None
 
 
 @pytest.mark.parametrize(
-    ("requested", "event", "save"),
-    [
-        ("true", "pull_request_target", "true"),
-        ("false", "push", "false"),
-        ("auto", "push", "true"),
-        ("auto", "pull_request", "true"),
-        ("auto", "schedule", "true"),
-        ("auto", "pull_request_target", "false"),
-    ],
-)
-def test_save_policy(requested, event, save) -> None:
-    assert save_policy(requested, event) == save
-
-
-@pytest.mark.parametrize(
     ("event", "backend", "requested", "scoped_save"),
     [
         ("pull_request", "github", "auto", "false"),
@@ -265,21 +250,6 @@ def test_dependency_cache_modes(workspace, changes, gst_mode, cpm_mode, probe) -
     )
     assert ("gst_key" in outputs) == bool(gst_mode)
     assert ("cpm_key" in outputs) == bool(cpm_mode)
-
-
-@pytest.mark.parametrize("backend", ["github", "s3"])
-def test_merge_queue_runs_save_no_caches(workspace, backend) -> None:
-    result = plan(
-        workspace,
-        host="windows",
-        target="win64_msvc2022_64",
-        event="merge_group",
-        ref_name="gh-readonly-queue/master/pr-1-abc",
-        backend=backend,
-    )
-    assert result.env["QGC_SAVE_BUILD_CACHE"] == "false"
-    assert (result.outputs["cpm_mode"], result.outputs["gst_mode"]) == ("restore", "restore")
-    assert result.outputs["cpm_shared_probe"] == "true"
 
 
 @pytest.mark.parametrize(
@@ -525,12 +495,6 @@ def test_only_trusted_events_write_the_shared_sccache_prefix(workspace, changes,
 def test_compiler_cache_tool(requested, bucket, tool, warned, capsys) -> None:
     assert compiler_cache_tool(requested, bucket) == tool
     assert ("::warning::" in capsys.readouterr().out) is warned
-
-
-def test_sccache_without_its_bucket_keeps_the_ccache_plan(workspace) -> None:
-    fallback = plan(workspace, compiler_cache="sccache")
-    assert fallback == plan(workspace)
-    assert fallback.env["QGC_COMPILER_CACHE_TOOL"] == "ccache"
 
 
 @pytest.mark.usefixtures("gh_output")

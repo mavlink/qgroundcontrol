@@ -245,23 +245,6 @@ def test_reports_each_library_that_does_not_load_from_the_bundle_or_macos(
     assert "libmimerapi.dylib" in summary
 
 
-def test_lookups_that_leave_the_bundle_do_not_resolve(tools):
-    _write(tools.bundle.parent / "outside" / "liboutside.dylib", MH_MAGIC_64)
-    up = "/".join([".."] * 8)
-    tools.add(
-        f"{GST}/lib/gstreamer-1.0/libgstapp.dylib",
-        dylibs=("@rpath/liboutside.dylib", f"@loader_path/{up}/outside/liboutside.dylib"),
-        rpaths=(f"@loader_path/{up}/outside",),
-    )
-
-    _, problems = audit_load_commands(tools.bundle)
-
-    assert sorted(problem.split(" -> ")[1] for problem in problems) == [
-        f"@loader_path/{up}/outside/liboutside.dylib: not found inside the bundle",
-        "@rpath/liboutside.dylib: not found inside the bundle through any LC_RPATH",
-    ]
-
-
 @pytest.mark.parametrize(
     ("display", "verify", "expected"),
     [

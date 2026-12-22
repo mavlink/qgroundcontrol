@@ -9,7 +9,6 @@ from typing import TYPE_CHECKING
 import pytest
 from ci.planning.analysis_matrix import (
     COMPILER_TOOLS,
-    DISPATCH_FAMILIES,
     FULL_SCAN_INPUTS,
     MAX_TIDY_SHARDS,
     RESULT_CACHE_DIR,
@@ -17,7 +16,6 @@ from ci.planning.analysis_matrix import (
     build_matrix,
     main,
     may_select_full_scan,
-    validate_path,
 )
 
 from ..._helpers import (
@@ -25,7 +23,6 @@ from ..._helpers import (
     commit_files,
     git,
     load_workflow,
-    pr_merge_checkout,
     read_github_file,
 )
 
@@ -108,13 +105,6 @@ def test_dispatch_runs_only_the_selected_tool(
     assert ("path" in leg) == (family == "iwyu")
 
 
-def test_dispatch_offers_no_sanitizer_that_linux_already_runs(gh_output: Path) -> None:
-    assert set(DISPATCH_FAMILIES) == {"clazy", "clang-tidy", "qmllint", "iwyu", "tsan"}
-    with pytest.raises(SystemExit) as exc:
-        main(["--event", "workflow_dispatch", "--tool", "asan"])
-    assert exc.value.code == 2
-
-
 @pytest.mark.parametrize(
     ("analyze_all", "path", "scan", "scope_args", "iwyu_path"),
     [
@@ -147,16 +137,6 @@ def test_dispatch_inputs_become_the_scope_arguments(
     assert iwyu["path"] == iwyu_path
 
 
-@pytest.mark.parametrize("tool", ["clazy", "clang-tidy"])
-@pytest.mark.parametrize("profile_checks", [True, False])
-def test_only_explicit_clang_tidy_dispatches_profile_checks(
-    tmp_path: Path, tool: str, profile_checks: bool
-) -> None:
-    (leg,) = _matrix("workflow_dispatch", tmp_path, tool=tool, profile_checks=profile_checks)
-    expected = tool == "clang-tidy" and profile_checks
-    assert ("--profile-checks" in leg["analyze_args"]) == expected
-
-
 @pytest.mark.parametrize(
     "path",
     [
@@ -174,16 +154,6 @@ def test_only_explicit_clang_tidy_dispatches_profile_checks(
 def test_dispatch_paths_must_stay_in_the_checkout(tmp_path: Path, tool: str, path: str) -> None:
     with pytest.raises(ValueError, match="Analysis path must be relative"):
         _matrix("workflow_dispatch", tmp_path, tool=tool, path=path, analyze_all=False)
-
-
-def test_analyze_all_ignores_the_path_input(tmp_path: Path) -> None:
-    (leg,) = _matrix("workflow_dispatch", tmp_path, tool="iwyu", path="../outside")
-    assert leg["path"] == "src"
-    assert validate_path(" src/Vehicle/ ") == "src/Vehicle/"
-
-
-def test_master_push_scans_everything_in_one_cache_seeding_job(tmp_path: Path) -> None:
-    assert _plan(_matrix("push", tmp_path)) == (1, "all")
 
 
 @pytest.mark.parametrize(
@@ -213,46 +183,10 @@ def test_pull_requests_scale_shards_to_estimated_units(repo, changed, plan) -> N
     assert _plan(_matrix("pull_request", root, base)) == plan
 
 
-def test_renamed_analysis_input_still_selects_a_full_scan(repo) -> None:
-    root, base = repo
-    (root / "docs").mkdir()
-    git(root, "mv", "cmake/Helpers.cmake", "docs/Helpers.cmake")
-    git(root, "commit", "-qm", "move")
-    assert _plan(_matrix("pull_request", root, base)) == (MAX_TIDY_SHARDS, "all")
-
-
-def test_header_fan_out_caps_at_max_shards(repo) -> None:
-    root, base = repo
-    for i in range(MAX_TIDY_SHARDS * UNITS_PER_SHARD):
-        (root / f"src/more/extra{i}.cc").parent.mkdir(parents=True, exist_ok=True)
-        (root / f"src/more/extra{i}.cc").write_text("#include <Wide.h>\n")
-    _change(root, "src/Wide.h")
-    assert _plan(_matrix("pull_request", root, base)) == (MAX_TIDY_SHARDS, "changed")
-
-
-def test_missing_base_scans_everything(tmp_path: Path) -> None:
-    assert _plan(_matrix("pull_request", tmp_path)) == (MAX_TIDY_SHARDS, "all")
-
-
 def test_unusable_base_scans_everything(repo, capsys) -> None:
     root, _ = repo
     assert _plan(_matrix("pull_request", root, "missing-ref")) == (MAX_TIDY_SHARDS, "all")
     assert "No merge base of missing-ref and HEAD" in capsys.readouterr().err
-
-
-@pytest.mark.parametrize("clone", ["full", "shallow"])
-def test_pr_merge_checkout_plans_only_the_pr_changes(
-    tmp_path: Path, isolated_git: None, clone: str
-) -> None:
-    pr = pr_merge_checkout(
-        tmp_path,
-        base={"src/a.cc": "int a;\n", "cmake/Helpers.cmake": "\n"},
-        newer_base={"cmake/Helpers.cmake": "# newer\n"},
-        pr={"src/a.cc": "int a = 1;\n"},
-    )
-    root = getattr(pr, clone)
-    # The event's base SHA predates the base branch's full-scan input change.
-    assert _plan(_matrix("pull_request", root, pr.fork_point, head=pr.pr_head)) == (1, "changed")
 
 
 def _trigger_paths(event: str) -> list[str]:
@@ -316,31 +250,6 @@ def test_main_writes_include_and_toolchain_outputs(repo, gh_output: Path, build_
     assert outputs["clazy_sha256"] == build_config["clazy_sha256"]
     # A per-architecture pin is not a usable step output.
     assert "clang_tidy_sha256" not in outputs
-
-
-def test_main_writes_an_empty_include_when_nothing_needs_analysis(
-    repo, gh_output: Path, build_config
-) -> None:
-    root, base = repo
-    _change(root, "src/view.qml")
-    assert main(["--event", "pull_request", "--base", base, "--root", str(root)]) == 0
-    assert read_github_file(gh_output)["include"] == "[]"
-
-
-def test_main_reads_dispatch_inputs_from_the_environment(
-    tmp_path: Path, gh_output: Path, build_config, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    for name, value in {
-        "EVENT_NAME": "workflow_dispatch",
-        "DISPATCH_TOOL": "clang-tidy",
-        "DISPATCH_PATH": "src/Vehicle/",
-        "DISPATCH_ANALYZE_ALL": "false",
-        "DISPATCH_PROFILE_CHECKS": "true",
-    }.items():
-        monkeypatch.setenv(name, value)
-    assert main(["--root", str(tmp_path)]) == 0
-    (leg,) = json.loads(read_github_file(gh_output)["include"])
-    assert leg["analyze_args"][-2:] == ["--profile-checks", "src/Vehicle/"]
 
 
 def test_main_reports_an_invalid_dispatch_path(

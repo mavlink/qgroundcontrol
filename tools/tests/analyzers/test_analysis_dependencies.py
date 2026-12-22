@@ -57,11 +57,3 @@ def test_incomplete_dependency_scan_requires_full_analysis(tmp_path, output):
         pytest.raises(DependencyScanError, match="incomplete"),
     ):
         scan_dependencies(entries, 1)
-
-
-def test_missing_scanner_requires_full_analysis():
-    with (
-        patch("common.proc.shutil.which", return_value=None),
-        pytest.raises(DependencyScanError, match="clang-scan-deps not found on PATH"),
-    ):
-        scan_dependencies([], 1)

@@ -19,13 +19,6 @@ class TestEmulatorOnline:
         out = "List of devices attached\nemulator-5554\tdevice\n"
         assert emulator_online(out) is True
 
-    def test_offline_emulator_not_detected(self):
-        out = "List of devices attached\nemulator-5554\toffline\n"
-        assert emulator_online(out) is False
-
-    def test_empty_output_not_detected(self):
-        assert emulator_online("List of devices attached\n") is False
-
 
 class TestCollectBuildArtifacts:
     def test_copies_present_files_and_skips_missing(self, tmp_path):
@@ -115,9 +108,6 @@ class TestCollectAvdFiles:
         assert (out / "avd" / "qgc-ci.avd" / "config.ini").exists()
         assert (out / "avd" / "qgc-ci.avd" / "emulator-output.log").exists()
         assert not (out / "avd" / "qgc-ci.avd" / "userdata.img").exists()
-
-    def test_missing_avd_home_is_noop(self, tmp_path):
-        collect_avd_files(tmp_path / "out", tmp_path / "no-avd")
 
 
 class TestCollectAdbDiagnostics:

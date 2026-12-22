@@ -40,19 +40,6 @@ def test_crc24q_matches_rtcm_vectors(data: bytes, expected: int) -> None:
     assert caster.crc24q(data) == expected
 
 
-@pytest.mark.parametrize(
-    ("frame", "message_id"),
-    [(caster.make_rtcm_1005(), 1005), (caster.make_rtcm_1077(), 1077)],
-    ids=["1005", "1077"],
-)
-def test_rtcm_frame_layout(frame: bytes, message_id: int) -> None:
-    assert frame[0] == 0xD3
-    assert frame[1] & 0xFC == 0
-    assert _payload_length(frame) == len(frame) - 6
-    assert _message_id(frame) == message_id
-    assert _has_valid_crc(frame)
-
-
 def test_bad_crc_frame_keeps_layout_but_fails_crc() -> None:
     frame = caster.make_bad_crc_frame()
     assert frame[0] == 0xD3

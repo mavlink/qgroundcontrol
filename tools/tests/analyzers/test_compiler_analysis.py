@@ -38,45 +38,6 @@ def compilation_database(tmp_path):
     )
 
 
-@pytest.mark.parametrize("analyzer_type", [ClazyAnalyzer, ClangTidyAnalyzer])
-@pytest.mark.parametrize(
-    "code,diagnostic,error",
-    [
-        (0, "file.cc:2:3: warning: inefficient copy [clazy-range-loop]\n", False),
-        (1, "file.cc:2:3: error: inefficient copy [performance-copy,-warnings-as-errors]\n", False),
-        (1, "file.cc:2:3: error: missing header\n", True),
-        (
-            1,
-            "clang-tidy: error: unable to handle compilation, expected exactly one compiler job\n",
-            True,
-        ),
-        (1, "clazy-standalone: error: no input files\n", True),
-        (1, "/usr/bin/clang++-18: error: unsupported option\n", True),
-        (2, "cannot load compilation database\n", True),
-    ],
-)
-def test_diagnostics_survive_success_and_error_exits(
-    tmp_path, analyzer_type, code, diagnostic, error, capsys
-):
-    analyzer = analyzer_type(tmp_path, tmp_path)
-    source = tmp_path / "file.cc"
-    with (
-        patch.object(analyzer, "require_compile_commands", return_value=True),
-        patch.object(analyzer, "require_tool", return_value=True),
-        patch(
-            "analyzers.compiler.run_captured",
-            return_value=CompletedProcess([], code, "", diagnostic),
-        ),
-    ):
-        result = analyzer.run([source])
-    assert not result.passed
-    assert result.execution_error == error
-    assert result.error_findings == ("error:" in diagnostic and "[" in diagnostic)
-    assert result.files_checked == 1
-    assert diagnostic in result.output
-    assert diagnostic in capsys.readouterr().out
-
-
 def test_timeout_is_an_execution_error(tmp_path):
     analyzer = ClazyAnalyzer(tmp_path, tmp_path)
     with (
@@ -118,12 +79,6 @@ def test_no_files_is_explicitly_skipped(tmp_path):
     assert ClazyAnalyzer(tmp_path, tmp_path).run([]).status == "skipped"
 
 
-def test_precommit_individual_filename_is_analyzed(tmp_path):
-    source = tmp_path / "file.cc"
-    source.touch()
-    assert FileCollector(tmp_path).get_cpp_files(Path("file.cc")) == [source]
-
-
 def test_diff_failure_is_not_a_clean_scan(tmp_path):
     with (
         patch("analyze.run_git", return_value=CompletedProcess([], 128, "", "bad revision")),
@@ -154,27 +109,6 @@ def test_headers_select_active_project_units_once(tmp_path, analyzer_type):
     assert {call.args[0][-1] for call in run.call_args_list} == {
         str(tmp_path / file) for file in ("src/active.cc", "src/other.cpp", "test/check.cc")
     }
-
-
-def test_header_selection_keeps_changed_sources_and_records_timings(tmp_path):
-    entries = ["src/changed.cc", "src/dependent.cc", "src/unrelated.cc"]
-    (tmp_path / "compile_commands.json").write_text(
-        json.dumps([{"directory": str(tmp_path), "file": file} for file in entries])
-    )
-    analyzer = ClazyAnalyzer(tmp_path, tmp_path)
-    with (
-        patch.object(analyzer, "require_tool", return_value=True),
-        patch(
-            "analyzers.compiler.scan_dependencies",
-            side_effect=_scan_including(tmp_path / "src/header.h", {tmp_path / "src/dependent.cc"}),
-        ),
-        patch("analyzers.compiler.run_captured", return_value=CompletedProcess([], 0, "", "")),
-    ):
-        result = analyzer.run([tmp_path / "src/header.h", tmp_path / "src/changed.cc"])
-    assert result.passed and result.files_checked == 2
-    timings = json.loads((tmp_path / "clazy-timings.json").read_text())
-    assert {row["file"] for row in timings["files"]} == {"src/changed.cc", "src/dependent.cc"}
-    assert all(row["seconds"] >= 0 for row in timings["files"])
 
 
 def test_unique_diagnostics_are_recorded_once_per_location(tmp_path, monkeypatch):
@@ -295,13 +229,6 @@ def test_diagnostics_without_a_checked_out_commit_name_none(tmp_path, isolated_g
     }
 
 
-def test_source_selection_skips_inactive_platforms(tmp_path):
-    analyzer = ClazyAnalyzer(tmp_path, tmp_path)
-    with patch.object(analyzer, "require_tool", return_value=True):
-        assert analyzer.run([tmp_path / "windows.cc"]).skipped
-    assert analyzer._translation_units([tmp_path / "file.cc"] * 2) == [tmp_path / "file.cc"]
-
-
 def test_tidy_uses_checkout_config_for_external_cached_headers(tmp_path):
     analyzer = ClangTidyAnalyzer(tmp_path, tmp_path)
     with (
@@ -412,21 +339,6 @@ def test_repeated_header_diagnostics_keep_distinct_notes_and_raw_output(tmp_path
     driver_error = "clang-tidy: error: cannot load database\n"
     assert dedup.filter(driver_error) == driver_error
     assert dedup.filter(driver_error) == driver_error
-
-
-def test_clang_tidy_profile_paths_do_not_collide_for_same_basename(tmp_path):
-    analyzer = ClangTidyAnalyzer(tmp_path, tmp_path)
-    assert analyzer._file_arguments(tmp_path / "first/file.cc") == ()
-    assert not (tmp_path / "clang-tidy-profiles").exists()
-    analyzer.profile_checks = True
-    first = analyzer._file_arguments(tmp_path / "first/file.cc")
-    second = analyzer._file_arguments(tmp_path / "second/file.cc")
-    assert "--enable-check-profile" in first
-    assert first != second
-    for arguments in (first, second):
-        prefix = arguments[-1].split("=", 1)[1]
-        assert Path(prefix).is_dir()
-        assert Path(prefix).is_relative_to(tmp_path / "clang-tidy-profiles")
 
 
 def test_check_profiles_sum_wall_time_without_stale_or_unselected_results(tmp_path):

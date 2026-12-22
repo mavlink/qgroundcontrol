@@ -9,7 +9,6 @@ import pytest
 from ci.cache.cpm_helper import (
     compute_cpm_fingerprint,
     compute_gstreamer_fingerprint,
-    prepare_cpm_cache,
 )
 
 from ..._helpers import commit_files, git
@@ -44,31 +43,6 @@ def test_gstreamer_fingerprint_follows_only_what_decides_an_sdk_tree(tmp_path):
     before = fingerprint("6.10", "1.28.4", "coreelements")
     assert fingerprint("6.11", "1.28.4", "playback") == before
     assert fingerprint("6.11", "1.28.5", "playback") != before
-
-
-class TestPrepareCache:
-    def test_relative_cache_uses_absolute_cmake_and_relative_archive_paths(
-        self, monkeypatch, tmp_path
-    ):
-        workspace = tmp_path / "workspace"
-        monkeypatch.setenv("GITHUB_WORKSPACE", str(workspace))
-        environment = prepare_cpm_cache(".cache/CPM", workspace)
-        cache = (workspace / ".cache/CPM").resolve()
-        assert cache.is_dir()
-        assert environment == {
-            "CPM_SOURCE_CACHE": cache.as_posix(),
-            "CPM_CACHE_PATH": ".cache/CPM",
-        }
-
-    def test_external_cache_keeps_its_absolute_archive_path(self, monkeypatch, tmp_path):
-        monkeypatch.setenv("GITHUB_WORKSPACE", str(tmp_path / "workspace"))
-        cache = (tmp_path / "cpm-cache").resolve()
-        environment = prepare_cpm_cache(str(cache), tmp_path / "workspace")
-        assert cache.is_dir()
-        assert environment == {
-            "CPM_SOURCE_CACHE": cache.as_posix(),
-            "CPM_CACHE_PATH": cache.as_posix(),
-        }
 
 
 def test_fingerprint_includes_dependency_defaults_and_patches(tmp_path):

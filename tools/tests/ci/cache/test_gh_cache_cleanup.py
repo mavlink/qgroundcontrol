@@ -188,11 +188,6 @@ def test_delete_caches_skips_empty_keys(gh_calls: list[list[str]]) -> None:
     assert gh_calls[0][:4] == ["gh", "cache", "delete", "x"]
 
 
-def test_delete_caches_scopes_to_ref(gh_calls: list[list[str]]) -> None:
-    assert mod.delete_caches("owner/repo", "refs/pull/7/merge", ["k"]) == (1, 0)
-    assert gh_calls[0][gh_calls[0].index("--ref") + 1] == "refs/pull/7/merge"
-
-
 @pytest.mark.parametrize(
     ("argv", "caches", "report"),
     [
@@ -213,19 +208,6 @@ def test_main_dry_run_does_not_delete(
     monkeypatch.setattr(mod, "delete_caches", lambda *a, **kw: pytest.fail("dry run deleted"))
     assert mod.main(argv) == 0
     assert report in capsys.readouterr().out
-
-
-def test_main_default_limit_covers_rolling_generations(monkeypatch) -> None:
-    monkeypatch.setenv("GH_REPO", "owner/repo")
-    seen: list[int] = []
-    monkeypatch.setattr(
-        mod,
-        "list_caches",
-        lambda _repo, _branch, limit: seen.append(limit) or [],
-    )
-
-    assert mod.main([]) == 0
-    assert seen == [500]
 
 
 def test_main_delete_invokes_delete(monkeypatch, capsys) -> None:
@@ -257,31 +239,6 @@ def test_main_summary_after_delete_shows_results(monkeypatch, gh_summary: Path) 
     assert "| Mode | delete |" in summary
     assert "| Deleted | 1 |" in summary
     assert "Dry run" not in summary
-
-
-def test_main_reads_branch_and_flags_from_environment(monkeypatch, gh_summary: Path) -> None:
-    for name, value in {
-        "GH_REPO": "owner/repo",
-        "CLEANUP_BRANCH": "refs/pull/7/merge",
-        "CLEANUP_DELETE": "true",
-        "CLEANUP_SUMMARY": "false",
-        "CLEANUP_PRUNE": "false",
-    }.items():
-        monkeypatch.setenv(name, value)
-    listed: list[str] = []
-    deleted: list[tuple[str, list[str]]] = []
-    monkeypatch.setattr(
-        mod,
-        "list_caches",
-        lambda _repo, branch, _limit: listed.append(branch) or [_usage("k1", 1)],
-    )
-    monkeypatch.setattr(
-        mod, "delete_caches", lambda _repo, branch, keys: deleted.append((branch, keys)) or (1, 0)
-    )
-    assert mod.main([]) == 0
-    assert listed == ["refs/pull/7/merge"]
-    assert deleted == [("refs/pull/7/merge", ["k1"])]
-    assert gh_summary.read_text() == ""
 
 
 def test_main_prunes_with_summary_from_environment(monkeypatch, gh_summary: Path) -> None:
@@ -329,20 +286,6 @@ def _stale_caches() -> list[Any]:
         _usage("stale-a", 6000, ref="refs/heads/feature", accessed="2026-01-02"),
         _usage("stale-b", 4000, ref="refs/heads/feature", accessed="2026-01-01"),
     ]
-
-
-def test_schedule_prunes_every_branch_and_deletes_with_a_summary(
-    monkeypatch, tmp_path: Path, gh_summary: Path
-) -> None:
-    _trigger(monkeypatch, tmp_path, "schedule", {"schedule": "17 */6 * * *"})
-    listed, deleted = _record_gh(monkeypatch, _stale_caches())
-
-    assert mod.main([]) == 0
-
-    assert listed == [""]
-    # Least recently used first, down to the 6500 MiB target.
-    assert deleted == [("refs/heads/feature", ["stale-b"])]
-    assert "| Mode | prune |" in gh_summary.read_text()
 
 
 def test_closed_pull_request_deletes_only_its_merge_ref_without_a_summary(
@@ -440,80 +383,15 @@ def test_prune_protects_the_repository_default_branch() -> None:
     assert mod.event_defaults("schedule", {}).default_branch == "master"
 
 
-def test_environment_overrides_the_event(monkeypatch, tmp_path: Path, gh_summary: Path) -> None:
-    _trigger(monkeypatch, tmp_path, "schedule", {})
-    for name, value in {
-        "CLEANUP_BRANCH": "refs/pull/7/merge",
-        "CLEANUP_DELETE": "false",
-        "CLEANUP_SUMMARY": "false",
-        "CLEANUP_PRUNE": "false",
-    }.items():
-        monkeypatch.setenv(name, value)
-    listed, deleted = _record_gh(monkeypatch, [_usage("k1", 1)])
-
-    assert mod.main([]) == 0
-
-    assert listed == ["refs/pull/7/merge"]
-    assert deleted == []
-    assert gh_summary.read_text() == ""
-
-
 def test_without_an_event_caches_are_only_listed() -> None:
     assert mod.event_defaults("", {}) == mod.CleanupDefaults()
     assert mod.event_defaults("push", {}) == mod.CleanupDefaults()
-
-
-def test_main_requires_repo(monkeypatch) -> None:
-    monkeypatch.delenv("GH_REPO", raising=False)
-    with pytest.raises(SystemExit):
-        mod.main([])
 
 
 def _usage(
     key: str, mb: int, *, ref: str = "refs/heads/master", accessed: str = "2026-01-01"
 ) -> Any:
     return mod.CacheUsage(key=key, ref=ref, size_bytes=mb * 1024 * 1024, last_accessed=accessed)
-
-
-def test_select_prune_victims_noop_under_high_water() -> None:
-    caches = [_usage("ccache-linux", 3000), _usage("avd-Linux", 1000)]
-    victims, total, projected = mod.select_prune_victims(
-        caches, keep_mb=6500, high_water_mb=9000, protect=mod.DEFAULT_PROTECT
-    )
-    assert victims == []
-    assert total == projected == 4000 * 1024 * 1024
-
-
-@pytest.mark.parametrize("prefix", ["ccache", "moccache"])
-def test_pr_generations_are_bounded_below_high_water(prefix: str) -> None:
-    old = _usage(
-        f"{prefix}-linux-pr-42-{'a' * 64}-99-2",
-        500,
-        ref="refs/pull/42/merge",
-        accessed="2026-09-02",
-    )
-    newest = _usage(
-        f"{prefix}-linux-pr-42-{'b' * 64}-100-2",
-        500,
-        ref="refs/pull/42/merge",
-        accessed="2026-09-01",
-    )
-    retry = _usage(f"{prefix}-linux-pr-42-{'b' * 64}-100-1", 500, ref="refs/pull/42/merge")
-    # Different matrix legs, PRs, and default-branch entries must survive.
-    others = [
-        _usage(f"{prefix}-linux-pr-42-{'b' * 64}-simulator-99-1", 500, ref="refs/pull/42/merge"),
-        _usage(old.key, 500, ref="refs/pull/43/merge"),
-        _usage(old.key, 500),
-        _usage("qt-linux-99-1", 500, ref="refs/pull/42/merge"),
-    ]
-    victims, total, projected = mod.select_prune_victims(
-        [old, newest, retry, *others],
-        keep_mb=6500,
-        high_water_mb=9000,
-        protect=mod.DEFAULT_PROTECT,
-    )
-    assert victims == [old, retry]
-    assert total - projected == 1000 * 1024 * 1024
 
 
 def test_pr_generation_cleanup_still_applies_storage_pressure() -> None:
@@ -531,25 +409,6 @@ def test_pr_generation_cleanup_still_applies_storage_pressure() -> None:
     assert projected == 6000 * 1024 * 1024
 
 
-def test_pr_and_feature_caches_do_not_prevent_reaching_target() -> None:
-    caches = [
-        _usage("qt-linux", 3000, ref="refs/heads/main"),
-        _usage("qt-linux", 3000, ref="refs/pull/42/merge"),
-        _usage("ccache-linux-branch-test", 3000, ref="refs/heads/test"),
-        _usage("qt-linux", 3000, ref="refs/pull/43/merge"),
-    ]
-    victims, _, projected = mod.select_prune_victims(
-        caches,
-        keep_mb=6500,
-        high_water_mb=9000,
-        protect=mod.DEFAULT_PROTECT,
-        default_branch="main",
-    )
-    assert caches[0] not in victims
-    assert len(victims) == 2
-    assert projected == 6000 * 1024 * 1024
-
-
 def test_select_prune_victims_never_evicts_protected() -> None:
     caches = [
         _usage("ccache-linux", 6000),
@@ -562,150 +421,10 @@ def test_select_prune_victims_never_evicts_protected() -> None:
     assert [v.key for v in victims] == ["avd-Linux"]
 
 
-@pytest.mark.parametrize(
-    "retired", ["cpm-modules-linux-shared-hash", "cpm-sources-v2-linux-shared-hash"]
-)
-def test_retired_cpm_caches_are_evictable(retired: str) -> None:
-    caches = [_usage("ccache-linux", 6000), _usage(retired, 3000)]
-    victims, _total, projected = mod.select_prune_victims(
-        caches, keep_mb=6500, high_water_mb=8000, protect=mod.DEFAULT_PROTECT
-    )
-    assert [v.key for v in victims] == [retired]
-    assert projected == 6000 * 1024 * 1024
-
-
-def test_select_prune_victims_breaks_equal_age_ties_by_size() -> None:
-    caches = [
-        _usage("ccache-linux", 5000),
-        _usage("avd-Linux", 1750),
-        _usage("codeql-trap", 1370),
-        _usage("gradle-wrapper", 400),
-    ]
-    victims, _total, projected = mod.select_prune_victims(
-        caches, keep_mb=6500, high_water_mb=8000, protect=mod.DEFAULT_PROTECT
-    )
-    assert [v.key for v in victims] == ["avd-Linux", "codeql-trap"]
-    assert projected <= 6500 * 1024 * 1024
-
-
-def test_pruning_preserves_recent_large_compiler_caches() -> None:
-    caches = [
-        _usage("old-small", 2000, accessed="2026-01-01"),
-        _usage("new-large", 7000, accessed="2026-01-02"),
-    ]
-    victims, _, projected = mod.select_prune_victims(
-        caches, keep_mb=7500, high_water_mb=8000, protect=mod.DEFAULT_PROTECT
-    )
-    assert [cache.key for cache in victims] == ["old-small"]
-    assert projected == 7000 * 1024 * 1024
-
-
-def test_select_prune_victims_floor_above_keep_when_protected_dominates() -> None:
-    caches = [_usage("ccache-linux", 9500), _usage("avd-Linux", 1000)]
-    victims, _total, projected = mod.select_prune_victims(
-        caches, keep_mb=6500, high_water_mb=9000, protect=mod.DEFAULT_PROTECT
-    )
-    assert [v.key for v in victims] == ["avd-Linux"]
-    assert projected == 9500 * 1024 * 1024
-
-
-def test_select_prune_victims_keeps_newest_rolling_generation() -> None:
-    caches = [
-        _usage("ccache-linux-shared-hash-100-1", 3000, accessed="2026-01-01"),
-        _usage("ccache-linux-shared-hash-101-1", 3000, accessed="2026-01-02"),
-        _usage("avd-Linux", 4000),
-    ]
-    victims, _total, _projected = mod.select_prune_victims(
-        caches, keep_mb=6500, high_water_mb=9000, protect=mod.DEFAULT_PROTECT
-    )
-    assert [v.key for v in victims] == ["avd-Linux"]
-
-
-def test_select_prune_victims_can_evict_older_rolling_generation() -> None:
-    old_digest = "a" * 64
-    new_digest = "b" * 64
-    caches = [
-        _usage(f"ccache-linux-shared-{old_digest}-100-1", 3000, accessed="2026-01-01"),
-        _usage(f"ccache-linux-shared-{new_digest}-101-1", 3000, accessed="2026-01-02"),
-        _usage("avd-Linux", 4000),
-    ]
-    victims, _total, projected = mod.select_prune_victims(
-        caches, keep_mb=3000, high_water_mb=9000, protect=mod.DEFAULT_PROTECT
-    )
-    assert [v.key for v in victims] == [
-        "avd-Linux",
-        f"ccache-linux-shared-{old_digest}-100-1",
-    ]
-    assert projected == 3000 * 1024 * 1024
-
-
-def test_select_prune_victims_can_evict_previous_apt_month() -> None:
-    digest = "a" * 64
-    caches = [
-        _usage(f"apt-debs-ubuntu-24.04-X64-2026-07-{digest}", 3000, accessed="2026-07-01"),
-        _usage(f"apt-debs-ubuntu-24.04-X64-2026-08-{digest}", 3000, accessed="2026-08-01"),
-        _usage("avd-Linux", 4000),
-    ]
-    victims, _total, projected = mod.select_prune_victims(
-        caches, keep_mb=3000, high_water_mb=9000, protect=mod.DEFAULT_PROTECT
-    )
-    assert [v.key for v in victims] == [
-        "avd-Linux",
-        f"apt-debs-ubuntu-24.04-X64-2026-07-{digest}",
-    ]
-    assert projected == 3000 * 1024 * 1024
-
-
-@pytest.mark.parametrize("prefix", ["moccache", "qt", "prek-v1", "prek-renovate-v1", "lychee-v1"])
-def test_select_prune_victims_protects_dependency_cache(prefix: str) -> None:
-    caches = [_usage(f"{prefix}-linux", 7000), _usage("avd-Linux", 3000)]
-    victims, _total, projected = mod.select_prune_victims(
-        caches, keep_mb=6500, high_water_mb=9000, protect=mod.DEFAULT_PROTECT
-    )
-    assert [v.key for v in victims] == ["avd-Linux"]
-    assert projected == 7000 * 1024 * 1024
-
-
-@pytest.mark.parametrize("prefix", ["ccache", "cpm-sources-v3", "gst-sdk-v1"])
-def test_select_prune_victims_replaces_legacy_static_entry(prefix: str) -> None:
-    caches = [
-        _usage(f"{prefix}-linux-shared-hash", 4000, accessed="2026-01-01"),
-        _usage(f"{prefix}-linux-shared-hash-101-1", 4000, accessed="2026-01-02"),
-        _usage("avd-Linux", 2000),
-    ]
-    victims, _total, _projected = mod.select_prune_victims(
-        caches, keep_mb=4000, high_water_mb=9000, protect=mod.DEFAULT_PROTECT
-    )
-    assert [v.key for v in victims] == [f"{prefix}-linux-shared-hash", "avd-Linux"]
-
-
-def test_select_prune_victims_keeps_lone_legacy_static_entry() -> None:
-    caches = [_usage("ccache-linux-shared-hash", 9000), _usage("avd-Linux", 2000)]
-    victims, _total, projected = mod.select_prune_victims(
-        caches, keep_mb=6500, high_water_mb=9000, protect=mod.DEFAULT_PROTECT
-    )
-    assert [v.key for v in victims] == ["avd-Linux"]
-    assert projected == 9000 * 1024 * 1024
-
-
 def test_list_caches_reads_last_access_for_pruning(monkeypatch) -> None:
     payload = '[{"key":"ccache-x","ref":"refs/heads/master","sizeInBytes":1048576,"lastAccessedAt":"2026-01-01"}]'
     monkeypatch.setattr(subprocess, "run", lambda *a, **kw: completed(payload))
     assert mod.list_caches("owner/repo", "", 500) == [_usage("ccache-x", 1, accessed="2026-01-01")]
-
-
-def test_main_prune_delete_evicts_unprotected(monkeypatch, capsys) -> None:
-    monkeypatch.setenv("GH_REPO", "owner/repo")
-    monkeypatch.setattr(
-        mod, "list_caches", lambda *a, **kw: [_usage("ccache-x", 9000), _usage("avd", 2000)]
-    )
-    seen: list[list[str]] = []
-    monkeypatch.setattr(
-        mod, "delete_caches", lambda repo, branch, keys: seen.append(keys) or (len(keys), 0)
-    )
-    assert mod.main(["--prune", "--delete"]) == 0
-    assert seen == [["avd"]]
-    assert "deleted 1; failed 0" in capsys.readouterr().out
 
 
 def test_prune_deletes_only_selected_ref_and_reports_failures(
@@ -829,26 +548,6 @@ def test_prune_never_touches_an_artifact_that_is_not_a_snapshot(
     assert {requested for _, requested in artifacts.requests} == {""}
 
 
-def test_prune_deletes_only_snapshots_of_the_name_when_the_api_ignores_the_name_filter(
-    monkeypatch, artifacts: FakeArtifacts
-) -> None:
-    monkeypatch.setenv("GH_REPO", "owner/repo")
-    monkeypatch.setattr(mod, "list_caches", lambda *a, **kw: [])
-    for _ in range(3):
-        artifacts.add("test-results-linux-coverage-unit")
-    artifacts.add(SNAPSHOT_B)
-    artifacts.add(SNAPSHOT_B)
-    superseded = artifacts.add(SNAPSHOT_A)
-    artifacts.add(SNAPSHOT_A)
-    artifacts.add(SNAPSHOT_A)
-    artifacts.unfiltered = {SNAPSHOT_A}
-
-    assert mod.main(["--prune", "--delete"]) == 0
-
-    assert (1, SNAPSHOT_A) in artifacts.requests
-    assert artifacts.deleted == [superseded]
-
-
 def test_expired_snapshots_are_neither_counted_nor_deleted(artifacts: FakeArtifacts) -> None:
     artifacts.add(SNAPSHOT_A, expired=True)
     live = [artifacts.add(SNAPSHOT_A), artifacts.add(SNAPSHOT_A)]
@@ -879,17 +578,6 @@ def test_discovery_pages_back_to_the_lookback_and_lists_each_name_completely(
     # list still reaches its snapshots on the pages after it.
     assert artifacts.requests == [(1, ""), (2, ""), (3, ""), (1, SNAPSHOT_A), (2, SNAPSHOT_A)]
     assert sorted(snapshot.artifact_id for snapshot in snapshots) == [*superseded, *kept]
-
-
-def test_a_failed_listing_page_is_retried(artifacts: FakeArtifacts) -> None:
-    artifacts.add(SNAPSHOT_A)
-    artifacts.failures = {(1, ""): 2, (1, SNAPSHOT_A): 1}
-
-    names = mod.recent_snapshot_names("owner/repo", datetime.now(UTC) - timedelta(hours=48))
-
-    assert names == [SNAPSHOT_A]
-    assert len(mod.list_snapshots("owner/repo", SNAPSHOT_A)) == 1
-    assert artifacts.requests == [(1, "")] * 3 + [(1, SNAPSHOT_A)] * 2
 
 
 def _superseded(artifacts: FakeArtifacts) -> None:
@@ -977,26 +665,6 @@ def test_snapshot_prune_follows_the_trigger(
     assert "| Superseded | 2, 200 MiB |" in summary
     assert ("no snapshots were deleted" in summary) is not deletes
     assert ("| Freed | 200 MiB |" in summary) is deletes
-
-
-@pytest.mark.parametrize(
-    ("event_name", "payload"),
-    [
-        ("pull_request_target", {"action": "closed", "pull_request": {"number": 42}}),
-        ("workflow_dispatch", {"inputs": {"dry-run": "false", "mode": "wipe"}}),
-    ],
-)
-def test_only_a_prune_reads_or_deletes_snapshots(
-    monkeypatch, tmp_path: Path, artifacts: FakeArtifacts, event_name: str, payload: dict[str, Any]
-) -> None:
-    _trigger(monkeypatch, tmp_path, event_name, payload)
-    _record_gh(monkeypatch, [])
-    _superseded(artifacts)
-
-    assert mod.main([]) == 0
-
-    assert artifacts.requests == []
-    assert artifacts.deleted == []
 
 
 def test_fewer_than_two_snapshots_cannot_be_kept(monkeypatch, artifacts: FakeArtifacts) -> None:

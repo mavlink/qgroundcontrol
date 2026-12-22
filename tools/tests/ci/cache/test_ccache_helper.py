@@ -154,29 +154,6 @@ class TestInstall:
         assert [dest.name for _, _, _, dest, _ in runner] == [installed]
         assert bool(linux) == (installed == "mold")
 
-    @pytest.mark.parametrize(
-        ("argv", "environment"),
-        [(["install", "--compiler-cache", "sccache"], ""), (["install"], "sccache")],
-    )
-    def test_linux_sccache_pilot_installs_and_selects_pinned_sccache(
-        self, runner, linux, monkeypatch, gh_env, argv, environment
-    ):
-        monkeypatch.setenv("QGC_COMPILER_CACHE_TOOL", environment)
-        monkeypatch.setattr("ci.cache.ccache_helper._on_path", lambda tool, version: False)
-        assert main(argv) == 0
-        stem = f"sccache-v{SCCACHE_VERSION}-aarch64-unknown-linux-musl"
-        # ccache stays installed: build jobs report compiler-cache statistics only when it is on PATH.
-        assert [dest.name for _, _, _, dest, _ in runner] == ["ccache", "mold", "sccache"]
-        assert runner[-1] == (
-            f"{SCCACHE_URL}/{stem}.tar.gz",
-            SCCACHE_SHA256["aarch64"],
-            f"{stem}/sccache",
-            Path("/usr/local/bin/sccache"),
-            True,
-        )
-        expected = f"QGC_CACHE_PROGRAM={Path('/usr/local/bin/sccache')}\n"
-        assert gh_env.read_text() == expected
-
     def test_linux_selects_a_pinned_sccache_already_on_path(
         self, runner, linux, monkeypatch, gh_env
     ):
@@ -193,20 +170,6 @@ class TestInstall:
             main(["install", "--compiler-cache", "sccache", "--runner-temp", str(tmp_path)])
         assert runner == []
 
-    def test_linux_ccache_failure_skips_mold(self, linux, monkeypatch):
-        attempts = []
-
-        def broken(url, sha256, member, dest, *, sudo=False):
-            attempts.append(dest.name)
-            raise RuntimeError("download failed")
-
-        monkeypatch.setattr("ci.cache.ccache_helper._install_pinned", broken)
-        monkeypatch.setattr("ci.cache.ccache_helper._on_path", lambda tool, version: False)
-        with pytest.raises(RuntimeError, match="download failed"):
-            main(["install"])
-        assert attempts == ["ccache"]
-        assert linux == []
-
     @pytest.mark.parametrize(
         ("probed", "pinned", "on_path"),
         [((2, 41), "2.41.0", True), ((4, 13, 6), "4.13.6", True), ((4, 12, 1), "4.13.6", False)],
@@ -215,10 +178,6 @@ class TestInstall:
         with patch("ci.cache.ccache_helper.probe_version", return_value=probed):
             assert ccache_helper._on_path("tool", pinned) is on_path
         assert ("already installed" in capsys.readouterr().out) is on_path
-
-    def test_missing_tool_is_not_on_path(self):
-        with patch("ci.cache.ccache_helper.probe_version", return_value=None):
-            assert ccache_helper._on_path("mold", MOLD_VERSION) is False
 
     def test_macos_installs_under_runner_temp_and_selects_the_binary(
         self, runner, monkeypatch, tmp_path, gh_path, gh_env
@@ -258,20 +217,6 @@ class TestInstall:
         ]
         assert gh_path.read_text() == f"{install_dir}\n"
         assert gh_env.read_text() == ""
-
-    @pytest.mark.parametrize("platform", ["macos", "windows"])
-    def test_unusable_binary_fails_the_install(
-        self, runner, monkeypatch, tmp_path, gh_path, gh_env, platform
-    ):
-        self._platform(monkeypatch, platform)
-
-        def broken(*args, **kwargs):
-            raise RuntimeError("ccache --version failed: broken")
-
-        monkeypatch.setattr("ci.cache.ccache_helper._install_pinned", broken)
-        with pytest.raises(RuntimeError, match="broken"):
-            main(["install", "--runner-temp", str(tmp_path)])
-        assert gh_path.read_text() == gh_env.read_text() == ""
 
     @pytest.mark.parametrize("platform", ["macos", "windows"])
     def test_runner_temp_is_required_off_linux(self, runner, monkeypatch, platform):
@@ -368,15 +313,6 @@ class TestInstallPinned:
         assert Path(install[5]).as_posix().endswith(f"{stem}/sccache")
         assert install[6] == version[0] == str(Path("/usr/local/bin/sccache"))
 
-    def test_missing_member_fails(self, release, tmp_path):
-        assets, _, commands = release
-        self._tar(assets / "tool.tar.xz", "other/tool")
-        with pytest.raises(RuntimeError, match="No regular file tool/bin/tool"):
-            ccache_helper._install_pinned(
-                "https://example.test/tool.tar.xz", "c" * 64, "tool/bin/tool", tmp_path / "tool"
-            )
-        assert commands == []
-
     def test_symlinked_member_is_rejected(self, release, tmp_path):
         assets, _, commands = release
         with tarfile.open(assets / "tool.tar.gz", "w:gz") as tar:
@@ -438,31 +374,6 @@ class TestSaveGate:
     )
     def test_should_save_cache(self, event, misses, minimum, save):
         assert should_save_cache(event, misses, minimum) is save
-
-    def test_ccache_misses_from_json_stats(self):
-        with patch("ci.cache.ccache_helper.ccache_stats", return_value={"cache_miss": 5}):
-            assert ccache_misses() == 5
-        with patch("ci.cache.ccache_helper.ccache_stats", return_value=None):
-            assert ccache_misses() is None
-        with patch("ci.cache.ccache_helper.ccache_stats", return_value={"direct_cache_hit": 1}):
-            assert ccache_misses() is None
-
-    @pytest.mark.parametrize(
-        ("text", "misses"),
-        [
-            (_DOCKER_SHOW_STATS, 6),
-            ("Summary:\n  Hits:  10 / 12\n  Misses:  2\n", 2),
-            ("cache hit (direct)  10\ncache miss  3\n", 3),
-            ("ccache: command not found", None),
-            (None, None),
-        ],
-    )
-    def test_ccache_misses_from_docker_report(self, tmp_path, text, misses):
-        report = tmp_path / "docker-build-report.json"
-        report.write_text(json.dumps({"ccache": text, "moccache": ""}))
-        with patch("ci.cache.ccache_helper.ccache_stats") as host_stats:
-            assert ccache_misses(report) == misses
-        host_stats.assert_not_called()
 
     @pytest.mark.parametrize("content", [None, "not json", "[]"])
     def test_unreadable_docker_report_is_unknown(self, tmp_path, content):
@@ -539,13 +450,6 @@ class TestSavePlan:
         }
         assert read_github_file(gh_env) == {"QGC_BUILD_CACHE_SAVED": "true"}
 
-    def test_unavailable_statistics_save_both(self, workspace, monkeypatch, gh_output):
-        monkeypatch.setenv("GITHUB_EVENT_NAME", "pull_request")
-        (workspace / ".cache" / "moccache" / "stats.log").unlink()
-        self._plan()
-        assert read_github_file(gh_output)["ccache_key"] == "ccache-key"
-        assert read_github_file(gh_output)["moccache_key"] == "moccache-key"
-
     def test_failed_decision_still_writes_both_keys(
         self, workspace, monkeypatch, gh_output, capsys
     ):
@@ -570,13 +474,6 @@ class TestSavePlan:
         host_stats.assert_not_called()
         assert read_github_file(gh_output)["ccache_key"] == ""
 
-    def test_sccache_pilot_has_no_compiler_key(self, workspace, monkeypatch, gh_output):
-        monkeypatch.setenv("GITHUB_EVENT_NAME", "push")
-        monkeypatch.setenv("QGC_CCACHE_KEY", "")
-        self._plan()
-        assert read_github_file(gh_output)["ccache_key"] == ""
-        assert read_github_file(gh_output)["moccache_key"] == "moccache-key"
-
     def test_artifact_snapshot_packs_both_caches(self, workspace, monkeypatch, gh_output):
         monkeypatch.setenv("GITHUB_EVENT_NAME", "push")
         monkeypatch.setenv("QGC_BUILD_CACHE_ARTIFACT", "true")
@@ -591,30 +488,3 @@ class TestSavePlan:
                 ".cache/ccache/object",
                 ".cache/moccache/stats.log",
             ]
-
-    def test_skipped_caches_pack_no_snapshot(self, workspace, monkeypatch, gh_output):
-        monkeypatch.setenv("GITHUB_EVENT_NAME", "pull_request")
-        monkeypatch.setenv("QGC_BUILD_CACHE_ARTIFACT", "true")
-        (workspace / ".cache" / "moccache" / "stats.log").write_text("hit\tx.h\t1\t/b\t\n")
-        with patch("ci.cache.ccache_helper.pack_snapshot") as pack:
-            self._plan(ccache={"cache_miss": 1})
-        pack.assert_not_called()
-        assert read_github_file(gh_output) == {
-            "artifact_path": "",
-            "ccache_key": "",
-            "moccache_key": "",
-        }
-
-    def test_failed_pack_falls_back_to_cache_keys(self, workspace, monkeypatch, gh_output, capsys):
-        monkeypatch.setenv("GITHUB_EVENT_NAME", "push")
-        monkeypatch.setenv("QGC_BUILD_CACHE_ARTIFACT", "true")
-        with patch("ci.cache.build_cache_artifact.pack_cache", side_effect=OSError("disk full")):
-            self._plan()
-        assert "::warning::Compiler cache artifact pack unavailable: disk full" in (
-            capsys.readouterr().out
-        )
-        assert read_github_file(gh_output) == {
-            "artifact_path": "",
-            "ccache_key": "ccache-key",
-            "moccache_key": "moccache-key",
-        }

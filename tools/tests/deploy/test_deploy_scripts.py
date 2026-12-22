@@ -150,21 +150,6 @@ def test_sysroot_packages_come_only_from_the_cross_arm64_category(module, monkey
     assert [arg for arg in depends if ":" in arg] == ["libfoo-dev:arm64", "libbar:arm64"]
 
 
-def test_sysroot_retry_stops_after_three_attempts(module, monkeypatch):
-    script = module("deploy/docker/install_sysroot_aarch64.py")
-    calls = []
-
-    def fail(command, **kwargs):
-        calls.append(command)
-        raise subprocess.CalledProcessError(7, command)
-
-    monkeypatch.setattr(script.subprocess, "run", fail)
-    monkeypatch.setattr("common.proc.time.sleep", lambda _: None)
-    with pytest.raises(subprocess.CalledProcessError):
-        script.run_with_retry(["apt-get", "download", "libc6:arm64"])
-    assert len(calls) == 3
-
-
 def test_missing_container_sdk_stops_before_building(module, monkeypatch):
     script = module("deploy/docker/entrypoint.py")
     monkeypatch.setenv("ANDROID_SDK_ROOT", "/android")

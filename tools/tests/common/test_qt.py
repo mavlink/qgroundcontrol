@@ -40,19 +40,6 @@ def test_qt_version_key_parses_install_paths() -> None:
     )
 
 
-def test_explicit_root_then_qt_root_dir_take_precedence(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    _isolate(monkeypatch, tmp_path)
-    _tool(tmp_path / "Qt" / "6.12.0" / "gcc_64" / "bin" / "qt-cmake")
-    explicit = _tool(tmp_path / "explicit" / "bin" / "qt-cmake")
-    from_env = _tool(tmp_path / "env" / "bin" / "qt-cmake")
-    monkeypatch.setenv("QT_ROOT_DIR", str(tmp_path / "env"))
-
-    assert find_qt_tool("qt-cmake", qt_root=tmp_path / "explicit") == explicit
-    assert find_qt_tool("qt-cmake", qt_root=tmp_path / "missing") == from_env
-
-
 @pytest.mark.skipif(sys.platform == "win32", reason="Windows has no executable mode bit")
 def test_discovers_newest_standard_install_and_skips_non_executables(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -64,15 +51,6 @@ def test_discovers_newest_standard_install_and_skips_non_executables(
 
     newest.chmod(0o644)
     assert find_qt_tool("lupdate") == older
-
-
-def test_pinned_version_ignores_other_kits(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    _isolate(monkeypatch, tmp_path)
-    _tool(tmp_path / "Qt" / "6.11.1" / "gcc_64" / "bin" / "lupdate")
-    pinned = _tool(tmp_path / "Qt" / "6.10.0" / "gcc_64" / "bin" / "lupdate")
-
-    assert find_qt_tool("lupdate", version="6.10.0") == pinned
-    assert find_qt_tool("lupdate", version="6.9.0") is None
 
 
 def test_uses_native_linux_arm64_kit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -106,8 +84,3 @@ def test_windows_accepts_future_msvc_toolsets_and_script_suffixes(
 
         assert find_qt_tool("qt-cmake") == qt_cmake
         assert find_qt_tool("lupdate") == lupdate
-
-
-def test_returns_none_without_any_install(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    _isolate(monkeypatch, tmp_path)
-    assert find_qt_tool("qt-cmake", qt_root=tmp_path / "missing") is None

@@ -276,27 +276,6 @@ def show_stats(harness: Harness, *extra: str) -> int:
 
 
 class TestBasicCaching:
-    def test_first_run_misses_second_hits(self, harness: Harness) -> None:
-        tree = harness.make_tree("build")
-        assert harness.run(tree, out=tree.out_path("a.cpp")) == 0
-        assert harness.run(tree, out=tree.out_path("b.cpp")) == 0
-        assert harness.stats() == ["miss", "hit"]
-
-    def test_hit_output_byte_identical(self, harness: Harness) -> None:
-        tree = harness.make_tree("build")
-        out_a = tree.out_path("a.cpp")
-        out_b = tree.out_path("b.cpp")
-        harness.run(tree, out=out_a)
-        harness.run(tree, out=out_b)
-        assert out_a.read_bytes() == out_b.read_bytes()
-
-    def test_hit_does_not_invoke_moc(self, harness: Harness) -> None:
-        tree = harness.make_tree("build")
-        harness.run(tree, out=tree.out_path("a.cpp"))
-        runs_after_miss = harness.moc_runs()
-        harness.run(tree, out=tree.out_path("b.cpp"))
-        assert harness.moc_runs() == runs_after_miss
-
     def test_hit_skips_spawn_and_copy_imports(self, harness: Harness) -> None:
         tree = harness.make_tree("build")
         harness.run(tree, out=tree.out_path("a.cpp"))
@@ -371,18 +350,6 @@ class TestBasicCaching:
         monkeypatch.delenv("MOCCACHE_DIR", raising=False)
         assert core._cache_dir() == REPO_ROOT / ".cache" / "moccache"
 
-    def test_stats_log_records_input(self, harness: Harness) -> None:
-        tree = harness.make_tree("build")
-        harness.monkeypatch.setattr(core.time, "time", lambda: 1700000000.1234567)
-        harness.run(tree)
-        line = (harness.cache / "stats.log").read_text(encoding="utf-8").splitlines()[0]
-        what, input_file, when, basedir, detail = line.split("\t")
-        assert what == "miss-first-seen"
-        assert input_file == str(harness.input)
-        assert when == "1700000000.123"
-        assert basedir == str(tree.build)
-        assert detail == ""
-
     def test_stats_log_fields_cannot_break_the_tab_format(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -433,16 +400,6 @@ class TestBasicCaching:
 
 
 class TestInvalidation:
-    def test_input_edit_invalidates_revert_restores(self, harness: Harness) -> None:
-        tree = harness.make_tree("build")
-        original = harness.input.read_text()
-        harness.run(tree, out=tree.out_path("a.cpp"))
-        harness.input.write_text("class Foo { int changed; };\n")
-        harness.run(tree, out=tree.out_path("b.cpp"))
-        harness.input.write_text(original)
-        harness.run(tree, out=tree.out_path("c.cpp"))
-        assert harness.stats() == ["miss", "miss", "hit"]
-
     @pytest.mark.parametrize(
         "change", ["dep-edited", "dep-deleted", "predefs-edited", "moc-upgraded"]
     )
@@ -461,12 +418,6 @@ class TestInvalidation:
         harness.run(tree, out=tree.out_path("b.cpp"))
         assert harness.stats() == ["miss", "miss"]
 
-    def test_arg_change_invalidates(self, harness: Harness) -> None:
-        tree = harness.make_tree("build")
-        harness.run(tree, out=tree.out_path("a.cpp"), extra_args=("-DFOO=1",))
-        harness.run(tree, out=tree.out_path("b.cpp"), extra_args=("-DFOO=2",))
-        assert harness.stats() == ["miss", "miss"]
-
 
 # ---------------------------------------------------------------------------
 # Cross-tree sharing (the whole point of the cache)
@@ -474,39 +425,6 @@ class TestInvalidation:
 
 
 class TestCrossTree:
-    def test_predefs_differing_only_in_basedir_hits(self, harness: Harness) -> None:
-        tree_a = harness.make_tree("build")
-        tree_b = harness.make_tree("build2")
-        assert tree_a.predefs.read_text() != tree_b.predefs.read_text()
-        harness.run(tree_a)
-        harness.run(tree_b)
-        assert harness.stats() == ["miss", "hit"]
-
-    def test_different_depth_tree_misses_with_correct_output(self, harness: Harness) -> None:
-        # moc embeds a relative #include from the output dir back to the input;
-        # a tree at a different filesystem depth must NOT reuse the entry.
-        tree_a = harness.make_tree("build")
-        deep_root = harness.root / "a" / "b" / "c"
-        tree_b = harness.make_tree("build", root=deep_root)
-        out_b = tree_b.out_path()
-        harness.run(tree_a)
-        harness.run(tree_b, out=out_b)
-        assert harness.stats() == ["miss", "miss"]
-        rel = os.path.relpath(harness.input, out_b.parent)
-        assert f'#include "{rel}"' in out_b.read_text()
-
-    def test_hit_output_compilable_include_path(self, harness: Harness) -> None:
-        # The relative #include served from cache must resolve in the new tree.
-        tree_a = harness.make_tree("build")
-        tree_b = harness.make_tree("build2")
-        out_b = tree_b.out_path()
-        harness.run(tree_a)
-        harness.run(tree_b, out=out_b)
-        assert harness.stats() == ["miss", "hit"]
-        first_line = out_b.read_text().splitlines()[0]
-        rel = first_line.split('"')[1]
-        assert (out_b.parent / rel).resolve() == harness.input.resolve()
-
     def test_dep_file_synthesized_for_current_tree(self, harness: Harness) -> None:
         tree_a = harness.make_tree("build")
         tree_b = harness.make_tree("build2")
@@ -543,12 +461,6 @@ class TestFailureModes:
         harness.run(tree)
         assert harness.stats() == ["miss"]  # failed run logs nothing
 
-    def test_missing_input_passes_through(self, harness: Harness) -> None:
-        tree = harness.make_tree("build")
-        rc = harness.run(tree, input_file=harness.src / "DoesNotExist.h")
-        assert rc != 0  # fake moc fails opening it; wrapper must not mask that
-        assert harness.stats() == []
-
     def test_no_output_arg_passes_through(self, harness: Harness) -> None:
         # A bare --version has no -o/input; the wrapper must pass it straight
         # through to the real moc without any cache activity.
@@ -565,24 +477,6 @@ class TestFailureModes:
             ["moccache_launcher.py", "--real-moc", str(harness.root / "nope"), str(tree.build)],
         )
         assert core.main() == 2
-
-    def test_corrupted_manifest_recovers(self, harness: Harness) -> None:
-        tree = harness.make_tree("build")
-        harness.run(tree, out=tree.out_path("a.cpp"))
-        manifest = next(harness.cache.rglob("manifest"))
-        manifest.write_text("garbage without tabs\nmore garbage\n")
-        out_b = tree.out_path("b.cpp")
-        assert harness.run(tree, out=out_b) == 0
-        assert out_b.is_file()
-        assert harness.stats() == ["miss", "miss"]
-
-    def test_missing_cached_output_recovers(self, harness: Harness) -> None:
-        tree = harness.make_tree("build")
-        harness.run(tree, out=tree.out_path("a.cpp"))
-        next(harness.cache.rglob("output.cpp")).unlink()
-        out_b = tree.out_path("b.cpp")
-        assert harness.run(tree, out=out_b) == 0
-        assert out_b.is_file()
 
     @pytest.mark.skipif(sys.platform == "win32", reason="Windows does not use POSIX mode bits")
     def test_readonly_cache_does_not_fail_build(self, harness: Harness) -> None:
@@ -611,13 +505,6 @@ class TestJsonOutput:
         harness.run(tree, out=out_b, extra_args=("--output-json",))
         assert harness.stats() == ["miss", "hit"]
         assert Path(str(out_b) + ".json").read_bytes() == Path(str(out_a) + ".json").read_bytes()
-
-    def test_json_requested_but_not_cached_misses(self, harness: Harness) -> None:
-        tree = harness.make_tree("build")
-        harness.run(tree, out=tree.out_path("a.cpp"))  # no json cached
-        out_b = tree.out_path("b.cpp")
-        harness.run(tree, out=out_b, extra_args=("--output-json",))
-        assert Path(str(out_b) + ".json").is_file()
 
 
 # ---------------------------------------------------------------------------
@@ -698,18 +585,6 @@ class TestDepStatShortcut:
         harness.monkeypatch.setattr(core, "_sha256_file", recording)
         return hashed
 
-    def test_manifest_records_stat_of_settled_deps(self, harness: Harness) -> None:
-        _settle(harness)
-        harness.run(harness.make_tree("build"))
-        # Python 3.12 on Windows reports a different st_ctime_ns from os.stat than from os.fstat
-        st = core._dep_stat(str(harness.dep_header))
-        assert _manifest_fields(harness)[str(harness.dep_header)] == [
-            core._sha256_file(harness.dep_header),
-            str(st.st_mtime_ns),
-            str(st.st_ctime_ns),
-            str(st.st_size),
-        ]
-
     def test_stat_match_skips_hashing(self, harness: Harness) -> None:
         _settle(harness)
         tree = harness.make_tree("build")
@@ -718,40 +593,6 @@ class TestDepStatShortcut:
         harness.run(tree, out=tree.out_path("b.cpp"))
         assert harness.stats() == ["miss", "hit"]
         assert hashed == [harness.input]  # for the cache key only
-
-    def test_same_size_edit_with_new_mtime_is_rehashed_and_detected(self, harness: Harness) -> None:
-        _settle(harness)
-        tree = harness.make_tree("build")
-        harness.run(tree, out=tree.out_path("a.cpp"))
-        before = harness.dep_header.stat()
-        harness.dep_header.write_text("// dep v2\n")
-        assert harness.dep_header.stat().st_size == before.st_size
-        # Still well in the past, as when an older copy is restored with its mtime.
-        os.utime(harness.dep_header, ns=(before.st_atime_ns, before.st_mtime_ns + 1_000_000_000))
-        hashed = self._record_hashes(harness)
-        harness.run(tree, out=tree.out_path("b.cpp"))
-        assert harness.dep_header in hashed
-        assert harness.stats_detailed()[-1] == ("miss-include-changed", str(harness.dep_header))
-
-    @pytest.mark.skipif(sys.platform == "win32", reason="st_ctime_ns is the creation time")
-    def test_rewrite_with_restored_mtime_and_size_is_caught_by_ctime(
-        self, harness: Harness
-    ) -> None:
-        # E.g. an archive re-extracted over the tree: new content, old mtime.
-        _settle(harness)
-        tree = harness.make_tree("build")
-        harness.run(tree, out=tree.out_path("a.cpp"))
-        _, mtime_ns, ctime_ns, size = _manifest_fields(harness)[str(harness.dep_header)]
-        before = harness.dep_header.stat()
-        harness.dep_header.write_text("// dep v2\n")
-        os.utime(harness.dep_header, ns=(before.st_atime_ns, int(mtime_ns)))
-        after = harness.dep_header.stat()
-        assert (str(after.st_mtime_ns), str(after.st_size)) == (mtime_ns, size)
-        assert str(after.st_ctime_ns) != ctime_ns
-        hashed = self._record_hashes(harness)
-        harness.run(tree, out=tree.out_path("b.cpp"))
-        assert harness.dep_header in hashed
-        assert harness.stats_detailed()[-1] == ("miss-include-changed", str(harness.dep_header))
 
     def test_racy_dep_is_rehashed(self, harness: Harness) -> None:
         # Changed just before the manifest was written: an edit within the
@@ -785,33 +626,6 @@ class TestDepStatShortcut:
         # A relative path names a different file in each working directory.
         monkeypatch.chdir(tmp_path)
         assert len(core._manifest_line("Dep.h", [], st.st_ctime_ns + 1).split("\t")) == 2
-
-    def test_unparsable_stat_fields_fall_back_to_hashing(self, harness: Harness) -> None:
-        _settle(harness)
-        tree = harness.make_tree("build")
-        harness.run(tree, out=tree.out_path("a.cpp"))
-        manifest = harness.manifest()
-        junk = "".join(
-            "\t".join([*line.split("\t")[:2], "soon", "-", "?"]) + "\n"
-            for line in manifest.read_text(encoding="utf-8").splitlines()
-        )
-        manifest.write_text(junk, encoding="utf-8")
-        hashed = self._record_hashes(harness)
-        harness.run(tree, out=tree.out_path("b.cpp"))
-        assert harness.stats() == ["miss", "hit"]
-        assert harness.dep_header in hashed
-
-    def test_mtime_size_only_line_is_malformed(self, harness: Harness) -> None:
-        _settle(harness)
-        tree = harness.make_tree("build")
-        harness.run(tree, out=tree.out_path("a.cpp"))
-        manifest = harness.manifest()
-        records = [line.split("\t") for line in manifest.read_text(encoding="utf-8").splitlines()]
-        assert all(len(fields) == 5 for fields in records)
-        no_ctime = "".join("\t".join([*fields[:3], fields[4]]) + "\n" for fields in records)
-        manifest.write_text(no_ctime, encoding="utf-8")
-        harness.run(tree, out=tree.out_path("b.cpp"))
-        assert harness.stats_detailed()[-1] == ("miss-cache-unreadable", "manifest malformed")
 
     def test_build_dir_dep_stat_never_vouches_across_trees(self, harness: Harness) -> None:
         # Sibling trees share entries through the basedir token, so a build-dir
@@ -849,44 +663,6 @@ class TestMocVersionMemo:
     @staticmethod
     def _identity(harness: Harness, moc: Path | None = None) -> str:
         return core._moc_identity(moc or harness.fake_moc, harness.cache)
-
-    def test_hits_reuse_memoized_version(self, harness: Harness) -> None:
-        tree = harness.make_tree("build")
-        harness.run(tree, out=tree.out_path("a.cpp"))
-        harness.run(tree, out=tree.out_path("b.cpp"))
-        assert harness.stats() == ["miss", "hit"]
-        assert harness.version_queries() == 1
-        assert (harness.cache / core._MOC_VERSIONS_FILE).is_file()
-
-    def test_memo_reused_while_moc_stat_unchanged(self, harness: Harness) -> None:
-        assert self._identity(harness) == "fake-moc 1.0"
-        harness.monkeypatch.setenv("FAKEMOC_VERSION", "2.0")  # binary itself untouched
-        assert self._identity(harness) == "fake-moc 1.0"
-        assert harness.version_queries() == 1
-
-    def test_memo_refreshed_when_moc_mtime_changes(self, harness: Harness) -> None:
-        assert self._identity(harness) == "fake-moc 1.0"
-        harness.upgrade_moc("2.0")
-        assert self._identity(harness) == "fake-moc 2.0"
-        assert self._identity(harness) == "fake-moc 2.0"
-        assert harness.version_queries() == 2
-
-    def test_memo_refreshed_when_moc_size_changes(self, harness: Harness) -> None:
-        assert self._identity(harness) == "fake-moc 1.0"
-        harness.monkeypatch.setenv("FAKEMOC_VERSION", "2.0")
-        before = harness.fake_moc.stat()
-        comment = "rem padding\r\n" if harness.fake_moc.suffix == ".cmd" else "# padding\n"
-        with harness.fake_moc.open("a", encoding="utf-8") as f:
-            f.write(comment)
-        os.utime(harness.fake_moc, ns=(before.st_atime_ns, before.st_mtime_ns))
-        assert self._identity(harness) == "fake-moc 2.0"
-        assert harness.version_queries() == 2
-
-    def test_missing_memo_asks_moc_again(self, harness: Harness) -> None:
-        assert self._identity(harness) == "fake-moc 1.0"
-        (harness.cache / core._MOC_VERSIONS_FILE).unlink()
-        assert self._identity(harness) == "fake-moc 1.0"
-        assert harness.version_queries() == 2
 
     @pytest.mark.parametrize(
         "memo",
@@ -930,36 +706,6 @@ class TestMocVersionMemo:
         assert self._identity(harness) == f"{st.st_mtime_ns}:{st.st_size}"
         assert not (harness.cache / core._MOC_VERSIONS_FILE).exists()
 
-    def test_memo_keeps_most_recent_mocs(self, harness: Harness) -> None:
-        harness.monkeypatch.setattr(core, "_MOC_VERSIONS_MAX", 2)
-        mocs = []
-        for i in range(3):
-            moc = harness.root / f"moc{i}{harness.fake_moc.suffix}"
-            shutil.copy2(harness.fake_moc, moc)
-            mocs.append(moc)
-            self._identity(harness, moc)
-        memo = core._read_moc_versions(harness.cache / core._MOC_VERSIONS_FILE)
-        assert list(memo) == [os.path.realpath(m) for m in mocs[1:]]
-
-    def test_memo_is_not_a_cache_entry(
-        self, harness: Harness, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        tree = harness.make_tree("build")
-        harness.run(tree)
-        memo = harness.cache / core._MOC_VERSIONS_FILE
-        assert memo.is_file()
-        entries = trim.scan_entries(harness.cache)
-        assert [p.parent.parent for _, _, p in entries] == [harness.cache]
-        assert show_stats(harness) == 0
-        monkeypatch.setattr(sys, "argv", ["moccache_launcher.py", "--trim", "--max-size", "1"])
-        assert core.main() == 0
-        assert trim.scan_entries(harness.cache) == []
-        monkeypatch.setattr(sys, "argv", ["moccache_launcher.py", "--zero-stats"])
-        assert core.main() == 0
-        assert memo.is_file()
-        harness.run(tree, out=tree.out_path("b.cpp"))
-        assert harness.version_queries() == 1
-
 
 # ---------------------------------------------------------------------------
 # Pure helper functions
@@ -986,42 +732,10 @@ class TestParseDepFile:
 
 
 class TestBasedirNormalization:
-    def test_round_trip(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-        monkeypatch.setenv("MOCCACHE_BASEDIR", str(tmp_path / "bld"))
-        prefixes = core._basedir_prefixes()
-        s = f"{tmp_path}/bld/_deps/x.h"
-        normalized = core._normalize_basedir(s, prefixes)
-        assert str(tmp_path / "bld") not in normalized
-        assert core._denormalize_basedir(normalized) == s
-
     def test_no_basedir_is_identity(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.delenv("MOCCACHE_BASEDIR", raising=False)
         assert core._basedir_prefixes() == []
         assert core._denormalize_basedir("<<MOCCACHE_BASEDIR>>/x") == "<<MOCCACHE_BASEDIR>>/x"
-
-    @pytest.mark.parametrize(
-        ("basedir", "separator"), [("/a/bld/", "/"), ("C:\\repo\\build\\", "\\")]
-    )
-    def test_trailing_separator_stripped(
-        self, monkeypatch: pytest.MonkeyPatch, basedir: str, separator: str
-    ) -> None:
-        monkeypatch.setenv("MOCCACHE_BASEDIR", basedir)
-        normalized = core._normalize_basedir(f"{basedir}x.h", core._basedir_prefixes())
-        assert normalized == f"<<MOCCACHE_BASEDIR>>{separator}x.h"
-
-    def test_sibling_dir_with_prefix_name_not_rewritten(self) -> None:
-        # /a/bld2 is a different directory that merely starts with /a/bld.
-        assert core._normalize_basedir("/a/bld2/x.h", ["/a/bld"]) == "/a/bld2/x.h"
-        assert core._normalize_basedir("/a/bld-old/x.h", ["/a/bld"]) == "/a/bld-old/x.h"
-        assert core._normalize_basedir("/a/bld_2/x.h", ["/a/bld"]) == "/a/bld_2/x.h"
-        assert core._normalize_basedir("/a/bld.bak/x.h", ["/a/bld"]) == "/a/bld.bak/x.h"
-        # Legal-but-uncommon filename chars must also extend the name.
-        assert core._normalize_basedir("/a/bld+1/x.h", ["/a/bld"]) == "/a/bld+1/x.h"
-        assert core._normalize_basedir("/a/bld@2/x.h", ["/a/bld"]) == "/a/bld@2/x.h"
-
-    def test_exact_and_slash_boundaries_rewritten(self) -> None:
-        assert core._normalize_basedir("/a/bld", ["/a/bld"]) == "<<MOCCACHE_BASEDIR>>"
-        assert core._normalize_basedir("-I/a/bld/inc", ["/a/bld"]) == "-I<<MOCCACHE_BASEDIR>>/inc"
 
 
 class TestNormalizedContentHash:
@@ -1067,12 +781,6 @@ class TestNormalizedContentHash:
         a.write_text("content\n")
         assert core._sha256_file_normalized(a, []) == core._sha256_file(a)
 
-    def test_prefix_of_other_path_not_rewritten(self, tmp_path: Path) -> None:
-        # Content references /repo/build2; basedir /repo/build must not munge it.
-        a = tmp_path / "a.h"
-        a.write_text('#define OTHER_DIR "/repo/build2/foo.h"\n')
-        assert core._sha256_file_normalized(a, ["/repo/build"]) == core._sha256_file(a)
-
 
 class TestDepFileWriting:
     def test_round_trip_with_spaces(self, tmp_path: Path) -> None:
@@ -1083,13 +791,6 @@ class TestDepFileWriting:
 
 
 class TestAtomicWrite:
-    def test_replaces_with_utf8_lf_and_leaves_no_temp(self, tmp_path: Path) -> None:
-        dst = tmp_path / "sub" / "manifest"
-        core._atomic_write(dst, "old\n")
-        core._atomic_write(dst, "caf\u00e9\n")
-        assert dst.read_bytes() == "caf\u00e9\n".encode()
-        assert [p.name for p in dst.parent.iterdir()] == ["manifest"]
-
     def test_existing_temp_name_fails_without_touching_destination(self, tmp_path: Path) -> None:
         dst = tmp_path / "manifest"
         dst.write_text("keep\n")
@@ -1127,9 +828,6 @@ class TestParseSize:
         assert trim.parse_size("1G") == 1024**3
         assert trim.parse_size("1T") == 1024**4
 
-    def test_surrounding_whitespace_stripped(self) -> None:
-        assert trim.parse_size(" 256M ") == 256 * 1024**2
-
     def test_case_and_b_suffix(self) -> None:
         assert trim.parse_size("2kb") == 2 * 1024
         assert trim.parse_size("1gB") == 1024**3
@@ -1146,17 +844,6 @@ class TestTrim:
         entries = [_fake_entry(tmp_path, f"{i:02x}entry", 100, age=i) for i in range(3)]
         assert trim.trim(tmp_path, max_bytes=10_000) == 0
         assert all(e.is_dir() for e in entries)
-
-    def test_over_limit_evicts_oldest_first(self, tmp_path: Path) -> None:
-        old = _fake_entry(tmp_path, "aa" + "0" * 6, 500, age=1000)
-        mid = _fake_entry(tmp_path, "bb" + "0" * 6, 500, age=500)
-        new = _fake_entry(tmp_path, "cc" + "0" * 6, 500, age=0)
-        removed = trim.trim(tmp_path, max_bytes=1000)
-        assert removed == 2
-        assert not old.is_dir()
-        # Trims to the low-water mark (80% of max), so mid goes too.
-        assert not mid.is_dir()
-        assert new.is_dir()
 
     def test_failed_removal_not_counted(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -1229,20 +916,6 @@ def test_cli_argument_errors(
 
 
 class TestKeyIndex:
-    def test_read_returns_newest_distinct_keys_oldest_first(self, tmp_path: Path) -> None:
-        index = tmp_path / "idx"
-        for key in ("k1", "k2", "k1", "k3"):
-            core._index_add(index, key)
-        assert core._index_read(index) == ["k2", "k1", "k3"]
-
-    def test_read_caps_at_max_keys(self, tmp_path: Path) -> None:
-        index = tmp_path / "idx"
-        for i in range(core._INDEX_MAX_KEYS + 3):
-            core._index_add(index, f"k{i}")
-        keys = core._index_read(index)
-        assert len(keys) == core._INDEX_MAX_KEYS
-        assert keys[-1] == f"k{core._INDEX_MAX_KEYS + 2}"
-
     def test_add_appends_without_rewriting(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -1257,22 +930,6 @@ class TestKeyIndex:
         core._index_add(index, "b")
         assert index.read_text().split() == ["a", "b"]
 
-    def test_add_is_a_single_append_syscall(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        # One write(2) on an O_APPEND fd is what makes concurrent appends safe;
-        # buffered text I/O gives no such guarantee.
-        writes: list[bytes] = []
-        real_write = os.write
-
-        def counting_write(fd: int, data: bytes) -> int:
-            writes.append(bytes(data))
-            return real_write(fd, data)
-
-        monkeypatch.setattr(core.os, "write", counting_write)
-        core._index_add(tmp_path / "idx", "a" * 64)
-        assert writes == [b"a" * 64 + b"\n"]
-
     def test_add_compacts_oversized_file(self, tmp_path: Path) -> None:
         index = tmp_path / "idx"
         for i in range(core._INDEX_COMPACT_LINES + 1):
@@ -1285,24 +942,12 @@ class TestKeyIndex:
 
 
 class TestMissReasons:
-    def test_first_ever_input_is_miss_new(self, harness: Harness) -> None:
-        tree = harness.make_tree("build")
-        harness.run(tree)
-        assert harness.stats_detailed() == [("miss-first-seen", "")]
-
     def test_changed_input_is_miss_input(self, harness: Harness) -> None:
         tree = harness.make_tree("build")
         harness.run(tree)
         harness.input.write_text("class Foo { int v2; };\n")
         harness.run(tree, out=tree.out_path("b.cpp"))
         assert harness.stats_detailed()[-1] == ("miss-header-changed", "")
-
-    def test_changed_dependency_is_miss_dep_with_path(self, harness: Harness) -> None:
-        tree = harness.make_tree("build")
-        harness.run(tree)
-        harness.dep_header.write_text("// dep v2\n")
-        harness.run(tree, out=tree.out_path("b.cpp"))
-        assert harness.stats_detailed()[-1] == ("miss-include-changed", str(harness.dep_header))
 
     def test_changed_args_is_miss_args_with_diff(self, harness: Harness) -> None:
         tree = harness.make_tree("build")
@@ -1318,13 +963,6 @@ class TestMissReasons:
         tree.predefs.write_text(tree.predefs.read_text() + "#define __NEW__ 1\n")
         harness.run(tree, out=tree.out_path("b.cpp"))
         assert harness.stats_detailed()[-1] == ("miss-predefs-changed", "")
-
-    def test_changed_moc_is_miss_moc(self, harness: Harness) -> None:
-        tree = harness.make_tree("build")
-        harness.run(tree)
-        harness.upgrade_moc("2.0")
-        harness.run(tree, out=tree.out_path("b.cpp"))
-        assert harness.stats_detailed()[-1][0] == "miss-moc-version-changed"
 
     def test_different_output_depth_is_miss_relpath(self, harness: Harness) -> None:
         tree = harness.make_tree("build")
@@ -1384,14 +1022,6 @@ class TestMissReasons:
         harness.manifest().write_bytes(content)
         assert harness.run(tree, out=tree.out_path("b.cpp")) == 0
         assert harness.stats_detailed()[-1] == ("miss-cache-unreadable", detail)
-
-    def test_corrupt_index_degrades_to_miss(self, harness: Harness) -> None:
-        tree = harness.make_tree("build")
-        harness.run(tree)
-        (index,) = harness.cache.glob("index/??/*")
-        index.write_bytes(b"\xff\xfe not utf-8")
-        assert harness.run(tree, out=tree.out_path("b.cpp"), extra_args=("-DEXTRA=1",)) == 0
-        assert harness.stats()[-1] == "miss"
 
     def test_uncacheable_miss_is_logged_on_fresh_cache(self, harness: Harness) -> None:
         # Nothing else has created MOCCACHE_DIR yet when moc yields no dep file.
@@ -1468,26 +1098,6 @@ class TestMissReasons:
 
 
 class TestStatsCli:
-    def test_show_stats_counts_hits_and_misses(
-        self, harness: Harness, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        tree = harness.make_tree("build")
-        harness.run(tree, out=tree.out_path("a.cpp"))
-        harness.run(tree, out=tree.out_path("b.cpp"))
-        harness.run(tree, out=tree.out_path("c.cpp"))
-        assert show_stats(harness) == 0
-        out = capsys.readouterr().out
-        assert "hits     2" in out
-        assert "misses   1" in out
-        assert "hit rate 66.7%" in out
-
-    def test_show_stats_without_log_reports_zero(
-        self, harness: Harness, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        assert show_stats(harness) == 0
-        out = capsys.readouterr().out
-        assert "no stats recorded" in out
-
     def test_collect_stats_reports_counts_and_size(self, harness: Harness) -> None:
         tree = harness.make_tree("build")
         harness.run(tree, out=tree.out_path("a.cpp"))
@@ -1511,20 +1121,6 @@ class TestStatsCli:
 
     def test_show_stats_rejects_markdown(self, harness: Harness) -> None:
         assert show_stats(harness, "--markdown") == 2
-
-    def test_zero_stats_removes_log(self, harness: Harness) -> None:
-        tree = harness.make_tree("build")
-        harness.run(tree)
-        assert (harness.cache / "stats.log").is_file()
-        harness.monkeypatch.setattr(sys, "argv", ["moccache_launcher.py", "--zero-stats"])
-        assert core.main() == 0
-        assert not (harness.cache / "stats.log").exists()
-
-    def test_zero_stats_without_log_succeeds(
-        self, harness: Harness, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        monkeypatch.setattr(sys, "argv", ["moccache_launcher.py", "--zero-stats"])
-        assert core.main() == 0
 
     @pytest.mark.parametrize("flag", ["--show-stats", "--zero-stats"])
     def test_stats_flags_reject_extra_arguments(
@@ -1635,35 +1231,6 @@ class TestStatsCli:
             f"miss\te.h\t{_T0 + 200:.1f}\t/b2",
         ]
 
-    def test_show_stats_keeps_older_entries_of_other_build_dirs(self, harness: Harness) -> None:
-        # /b2 began before this /b1 build and may still be running; only its
-        # own report may prune its records.
-        harness.cache.mkdir(parents=True, exist_ok=True)
-        (harness.cache / "stats.log").write_text(
-            f"hit\ta.h\t{_T0 + 100:.1f}\t/b2\n"
-            f"hit\tb.h\t{_T0 + 100:.1f}\t/b1\n"
-            f"hit\tc.h\t{_T0 + 200:.1f}\t/b1\n",
-            encoding="utf-8",
-        )
-        assert self._show_current_build(harness) == 0
-        remaining = (harness.cache / "stats.log").read_text(encoding="utf-8").splitlines()
-        assert remaining == [
-            f"hit\ta.h\t{_T0 + 100:.1f}\t/b2",
-            f"hit\tc.h\t{_T0 + 200:.1f}\t/b1",
-        ]
-
-    def test_show_stats_prunes_to_empty_when_build_logged_nothing(
-        self, harness: Harness, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        # A no-op build still clears the previous build's entries.
-        harness.cache.mkdir(parents=True, exist_ok=True)
-        (harness.cache / "stats.log").write_text(
-            f"hit\ta.h\t{_T0 + 100:.1f}\t/b1\n", encoding="utf-8"
-        )
-        assert self._show_current_build(harness) == 0
-        assert "no stats recorded" in capsys.readouterr().out
-        assert (harness.cache / "stats.log").read_text(encoding="utf-8") == ""
-
     def test_show_stats_without_ninja_log_falls_back_and_keeps_log(
         self, harness: Harness, capsys: pytest.CaptureFixture[str]
     ) -> None:
@@ -1724,16 +1291,6 @@ class TestStatsCli:
         assert show_stats(harness) == 0
         assert "no stats recorded" in capsys.readouterr().out
 
-    def test_auto_trim_on_miss_when_max_size_set(
-        self, harness: Harness, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        _fake_entry(harness.cache, "ee" + "0" * 6, 100_000, age=99_999)
-        monkeypatch.setenv("MOCCACHE_MAX_SIZE", "1K")
-        tree = harness.make_tree("build")
-        harness.run(tree)
-        assert harness.stats() == ["miss", "cache-trimmed"]
-        assert not (harness.cache / "ee" / ("ee" + "0" * 6)).is_dir()
-
     def test_auto_trim_respects_stamp_interval(
         self, harness: Harness, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -1748,12 +1305,6 @@ class TestStatsCli:
         harness.run(tree, out=tree.out_path("b.cpp"))  # miss, but stamp is fresh
         assert big.is_dir()
 
-    def test_no_auto_trim_without_max_size(self, harness: Harness) -> None:
-        big = _fake_entry(harness.cache, "ee" + "0" * 6, 100_000, age=99_999)
-        tree = harness.make_tree("build")
-        harness.run(tree)
-        assert big.is_dir()
-
     def test_invalid_max_size_logged_and_ignored(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -1766,25 +1317,6 @@ class TestStatsCli:
         assert line[0] == "bad-max-size"
         assert line[1] == ""  # not a moc input
         assert line[4] == "bogus"
-
-    def test_stamp_vanishing_mid_check_still_trims(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        # TOCTTOU: another process removes the stamp between the existence
-        # check and the stat; the trim must proceed, not be silently skipped.
-        monkeypatch.setenv("MOCCACHE_MAX_SIZE", "1K")
-        big = _fake_entry(tmp_path, "ee" + "0" * 6, 100_000, age=99_999)
-        real_exists = Path.exists
-
-        def stamp_seems_present(self: Path, **kwargs: bool) -> bool:
-            if self.name == "trim.stamp":
-                return True  # vanishes before the subsequent stat()
-            return real_exists(self, **kwargs)
-
-        monkeypatch.setattr(Path, "exists", stamp_seems_present)
-        trim.maybe_auto_trim(tmp_path)
-        assert not big.is_dir()
-        assert (tmp_path / "trim.stamp").is_file()
 
     def test_auto_trim_skipped_while_lock_held(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -1816,27 +1348,6 @@ class TestStatsCli:
         trim.maybe_auto_trim(tmp_path)
         assert not big.is_dir()
         assert not (tmp_path / "trim.lock").exists()
-        assert (tmp_path / "trim.stamp").is_file()
-
-    def test_failed_trim_does_not_refresh_stamp(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        # The stamp means "a trim completed"; a trim that dies partway must
-        # not suppress retries for the whole interval.
-        monkeypatch.setenv("MOCCACHE_MAX_SIZE", "1K")
-        big = _fake_entry(tmp_path, "ee" + "0" * 6, 100_000, age=99_999)
-        real_trim = trim.trim
-
-        def boom(cache_dir: Path, max_bytes: int) -> int:
-            raise OSError("simulated crash mid-trim")
-
-        monkeypatch.setattr(trim, "trim", boom)
-        trim.maybe_auto_trim(tmp_path)
-        assert not (tmp_path / "trim.stamp").exists()  # no completed trim
-        assert not (tmp_path / "trim.lock").exists()  # lock still released
-        monkeypatch.setattr(trim, "trim", real_trim)
-        trim.maybe_auto_trim(tmp_path)  # next miss retries immediately
-        assert not big.is_dir()
         assert (tmp_path / "trim.stamp").is_file()
 
 

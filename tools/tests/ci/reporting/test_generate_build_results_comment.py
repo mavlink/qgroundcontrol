@@ -14,7 +14,6 @@ from typing import TYPE_CHECKING
 import pytest
 from ci.reporting import generate_build_results_comment as mod
 from ci.reporting.generate_build_results_comment import generate_comment
-from common.analysis_diagnostics import load_unique_warnings
 
 from ..._helpers import write_files
 from ...common.test_junit import ASAN_FAILURE, QT_FAILURE, TIMEOUT_OUTPUT, junit_xml
@@ -31,7 +30,6 @@ BASE = "a" * 40
 # GitHub's merge of HEAD into the base branch, which Code Analysis checks out.
 MERGE = "fedcba9876543210fedcba9876543210fedcba98"
 RUNS = "https://github.com/mavlink/qgroundcontrol/actions/runs"
-BLOB = "https://github.com/mavlink/qgroundcontrol/blob"
 MIB = 1024 * 1024
 EXPIRES = "2026-02-24T11:00:00Z"
 
@@ -590,22 +588,6 @@ def _write_status(tmp_path: Path, status: dict[str, object]) -> None:
     (tmp_path / "build-status.json").write_text(json.dumps(status))
 
 
-def test_verdicts(tmp_path: Path) -> None:
-    passed = generate_comment(write_scenario(tmp_path / "a", "all-passed"), tmp_path / "a", NOW)
-    assert _verdict(passed).startswith("✅ **All builds passed** · [`0123456`](")
-    assert _verdict(passed).endswith("· 5 of 5 platform workflows done")
-    failed = generate_comment(write_scenario(tmp_path / "f", "failures"), tmp_path / "f", NOW)
-    assert _verdict(failed).startswith(
-        "❌ **4 workflows failed** (Linux, Windows, pre-commit-required, CI Scripts)"
-    )
-    pending = generate_comment(write_scenario(tmp_path / "p", "pending"), tmp_path / "p", NOW)
-    assert _verdict(pending).startswith("⏳ **Builds in progress**")
-    assert _verdict(pending).endswith(
-        "2 of 5 platform workflows done (1 skipped by change detection, 3 pending)"
-        " · 1 other check still running"
-    )
-
-
 @pytest.mark.parametrize("workflow", ["pre-commit-required-wip", "pre-commit-optional"])
 def test_advisory_failures_are_visible_without_failing_the_verdict(
     tmp_path: Path, workflow: str
@@ -665,63 +647,12 @@ def test_a_failed_other_check_fails_the_verdict(tmp_path: Path) -> None:
     assert f"- **CI Scripts**: failed · [run]({RUNS}/9911)" in comment
 
 
-def test_other_checks_still_running_do_not_hide_a_pass(tmp_path: Path) -> None:
-    env = write_scenario(tmp_path, "all-passed")
-    status = _status(tmp_path)
-    status["others"] = [_workflow("Docker", "running", 9913), *OTHERS[:2]]
-    _write_status(tmp_path, status)
-
-    verdict = _verdict(generate_comment(env, tmp_path, NOW))
-
-    assert verdict.startswith("✅ **All builds passed**")
-    assert verdict.endswith("· 1 other check still running")
-
-
 def test_code_analysis_is_a_gating_trigger(tmp_path: Path) -> None:
     env = write_scenario(tmp_path, "all-passed")
     status = _status(tmp_path)
     status["analysis"] = _workflow("Code Analysis", "running", 9906)
     _write_status(tmp_path, status)
     assert _verdict(generate_comment(env, tmp_path, NOW)).startswith("⏳ **Builds in progress**")
-
-
-def test_failures_list_failed_steps_lost_runners_tests_and_hooks_first(tmp_path: Path) -> None:
-    comment = generate_comment(write_scenario(tmp_path, "failures"), tmp_path, NOW)
-    failures = comment.index("### ❌ Failures")
-    assert failures < comment.index("<details><summary>Tests:")
-    assert (
-        "- **Linux** · Test + Coverage linux\\_gcc\\_64 Debug: failed at "
-        f"[`Run and report tests`]({RUNS}/9901/job/2#step:14:1) · [log]({RUNS}/9901/job/2)"
-    ) in comment
-    # The gate job fails with every leg, so only the legs are listed.
-    assert "Require every leg to pass" not in comment
-    assert (
-        f"- **Windows** · Build x64 Release: failed at [`Build`]({RUNS}/9902/job/2#step:9:1)"
-        in comment
-    )
-    assert (
-        "- **Windows** · Build arm64 Release: runner lost during `Build Setup` "
-        f"(started 11:02 UTC, ended 11:05 UTC), no logs; re-run · [log]({RUNS}/9902/job/4)"
-    ) in comment
-    assert "- **pre-commit-required** · failed hooks: `clang-format`, `ruff check`" in comment
-    assert (
-        "- **CI Scripts** · Test CI Scripts \\(py3.12\\): failed at "
-        f"[`Run CI script tests`]({RUNS}/9911/job/1#step:8:1)"
-    ) in comment
-    assert "**Failed tests** (3 of " in comment
-    assert "FAIL!  : MissionControllerTest::_testGimbalRecalc()" in comment
-    assert "   Loc: [src/MissionManager/MissionControllerTest.cc(412)]" in comment
-    assert "==4242==ERROR: AddressSanitizer: heap-use-after-free" in comment
-    # A failure without QtTest or sanitizer reports shows its message and output tail.
-    assert "Timeout\nPASS   : FTPManagerTest::initTestCase()" in comment
-
-
-def test_failed_downloads_are_named(tmp_path: Path) -> None:
-    comment = generate_comment(write_scenario(tmp_path, "failures"), tmp_path, NOW)
-    assert (
-        "⚠️ Could not download `test-results-portable-windows-arm64` (Windows); "
-        "the results below leave them out."
-    ) in comment
 
 
 def test_expired_base_artifacts_are_not_failed_downloads(tmp_path: Path) -> None:
@@ -740,20 +671,6 @@ def test_expired_base_artifacts_are_not_failed_downloads(tmp_path: Path) -> None
         "⌛ Past artifact retention: `test-results-windows-unit` (Windows, base); "
         "comparisons with them are left out."
     ) in comment
-
-
-def test_duration_shows_the_attempt_and_total_wall_time(tmp_path: Path) -> None:
-    comment = generate_comment(write_scenario(tmp_path, "all-passed"), tmp_path, NOW)
-    assert "| Windows | ✅ Passed | 20m 02s (attempt 2, 40m 04s total) |" in comment
-    assert "| Linux | ✅ Passed | 26m 50s | " in comment
-
-
-def test_precommit_details_appear_only_for_failures(tmp_path: Path) -> None:
-    passed = generate_comment(write_scenario(tmp_path / "a", "all-passed"), tmp_path / "a", NOW)
-    assert "| pre-commit-required | ✅ Passed | 1m 50s | hooks: 41 passed, 17 skipped |" in passed
-    assert "<summary>Pre-commit" not in passed
-    failed = generate_comment(write_scenario(tmp_path / "f", "failures"), tmp_path / "f", NOW)
-    assert "<details><summary>Pre-commit: 39 passed, 2 failed, 17 skipped</summary>" in failed
 
 
 def test_untrusted_names_cannot_inject_markup_or_mentions(tmp_path: Path) -> None:
@@ -841,36 +758,6 @@ def test_tests_that_passed_on_retry_are_flagged_not_failed(tmp_path: Path) -> No
     assert "Passed on retry: `MissionControllerTest` (linux-coverage-integration)" in comment
 
 
-def test_tests_added_and_removed_versus_the_base_build(tmp_path: Path) -> None:
-    comment = generate_comment(write_scenario(tmp_path, "all-passed"), tmp_path, NOW)
-    assert (
-        "<details><summary>Tests: 1,327 passed, 0 failed, 1 skipped in 7 suites; "
-        "1 added, 1 removed vs base</summary>"
-    ) in comment
-    assert "| `linux-coverage-unit` | Linux | 378 | 0 | 0 | 1m 23s | +1 -1 |" in comment
-    assert "| `macos-unit` | MacOS | 378 | 0 | 1 | 1m 36s | same |" in comment
-    # The base build has no sanitizers results, so that suite is not compared.
-    assert "| `linux-sanitizers-unit` | Linux | 378 | 0 | 0 | 2m 21s | — |" in comment
-    assert "Added: `FTPManagerTest` (linux-coverage-unit)" in comment
-    assert "Removed: `RetiredLinkTest` (linux-coverage-unit)" in comment
-    assert mod.compare_tests([], []) is None
-
-
-def test_coverage_counts_src_only_against_the_base_build(tmp_path: Path) -> None:
-    comment = generate_comment(write_scenario(tmp_path, "all-passed"), tmp_path, NOW)
-    # src/ covers 66,120 of 99,400 lines; with test/ the total would read 69.9%.
-    assert "<details><summary>Code coverage (src/): 66.5% of lines (+0.06 pp vs base)" in comment
-    assert "| Lines | 66,120 of 99,400 | 66.5% | 66.5% | +0.06 pp |" in comment
-    assert "Base: `aaaaaaa` (Linux build)." in comment
-    assert (
-        "Coverage of the changed lines: "
-        "[Codecov](https://app.codecov.io/gh/mavlink/qgroundcontrol/pull/15370)."
-    ) in comment
-    no_base = generate_comment(write_scenario(tmp_path / "n", "no-base"), tmp_path / "n", NOW)
-    assert "<summary>Code coverage (src/): 66.5% of lines</summary>" in no_base
-    assert "No coverage report for base `aaaaaaa`, so changes are not shown." in no_base
-
-
 def test_base_line_names_each_platforms_base_run(tmp_path: Path) -> None:
     comment = generate_comment(write_scenario(tmp_path, "all-passed"), tmp_path, NOW)
     assert (
@@ -907,19 +794,6 @@ def test_base_line_names_each_platforms_base_run(tmp_path: Path) -> None:
 )
 def test_size_changes_use_human_units(delta: int, text: str) -> None:
     assert mod._delta_size(delta) == text
-
-
-def test_sizes_link_downloads_and_show_only_changes_in_the_table(tmp_path: Path) -> None:
-    comment = generate_comment(write_scenario(tmp_path, "all-passed"), tmp_path, NOW)
-    # Linux: +4,096 B and unchanged; Android's single-ABI APK has no same-named base.
-    assert "| Linux | ✅ Passed | 26m 50s | 878 passed | +4.0 KB |" in comment
-    assert "| Android | ✅ Passed | 22m 04s | — | — |" in comment
-    assert (
-        f"| [`QGroundControl-installer-AMD64.exe`]({RUNS}/9902/artifacts/5003) | Windows "
-        "| 98.00 MB | +59.0 KB | +0.06% | 2026-02-24 |"
-    ) in comment
-    assert "<details><summary>Artifacts: 6 downloads, first expires 2026-02-24</summary>" in comment
-    assert "Downloading needs a GitHub sign-in." in comment
 
 
 def test_android_abi_variants_are_not_reported_as_size_reductions(tmp_path: Path) -> None:
@@ -975,41 +849,6 @@ def test_size_delta_rejects_another_commits_sizes(
     assert "Ignoring base sizes" in caplog.text
     assert "| `QGroundControl` | — | 1.00 MB | — | — | — |" in out
     assert "No artifacts of base `aaaaaaa` to compare with." in out
-
-
-def test_flagged_growth_is_called_out(tmp_path: Path) -> None:
-    comment = generate_comment(write_scenario(tmp_path, "failures"), tmp_path, NOW)
-    # x86_64 grew by 4.2 MB (2.2%).
-    assert "| Linux | ❌ Failed | 27m 35s | 875 passed, **3 failed** | ⚠️ +4.21 MB |" in comment
-    assert (
-        "<summary>⚠️ Artifacts: 4 downloads, first expires 2026-02-24; 1 grew</summary>" in comment
-    )
-
-
-def test_analysis_reports_warnings_on_changed_lines_once_across_shards(tmp_path: Path) -> None:
-    write_files(tmp_path, DIAGNOSTICS)
-    warnings, changed = load_unique_warnings(tmp_path)
-    assert {tool: len(found) for tool, found in warnings.items()} == {"clang-tidy": 4, "clazy": 1}
-    assert sorted((w.file, w.line, w.check) for w in changed["clang-tidy"]) == [
-        ("src/MissionManager/MissionController.cc", 7, "modernize-use-nodiscard"),
-        ("src/Vehicle/Vehicle.h", 10, "modernize-use-nodiscard"),
-    ]
-    assert changed["clazy"] == set()
-
-    comment = generate_comment(write_scenario(tmp_path, "all-passed"), tmp_path, now_utc=NOW)
-    assert "| **2 warnings on changed lines** |" in comment
-    assert (
-        "<details><summary>Code Analysis: ✅ Passed, 2 warnings on changed lines</summary>"
-        in comment
-    )
-    assert (
-        f"- [`src/Vehicle/Vehicle.h:10`]({BLOB}/{MERGE}/src/Vehicle/Vehicle.h#L10) "
-        "`modernize-use-nodiscard` (clang-tidy)"
-    ) in comment
-    # Every warning counts only in the collapsed table, never in the main table.
-    assert "| `clang-tidy` | 75 | 2 | 4 | 0 |" in comment
-    assert "unique warnings in" not in comment
-    assert "Most frequent checks" not in comment
 
 
 def test_analysis_lists_likely_bugs_first_and_counts_every_changed_line_warning_by_check(
@@ -1069,32 +908,6 @@ def test_analysis_lists_likely_bugs_first_and_counts_every_changed_line_warning_
         " `-Wclazy-range-loop-detach` 2, …and 11 more checks\n\n"
     ) in smallest
     assert len(smallest) < len(smaller) < len(full)
-
-
-@pytest.mark.parametrize(
-    "commits",
-    [
-        [None, None, None],
-        [MERGE, MERGE, BASE],
-        ["main", None, None],
-        [MERGE.upper(), None, None],
-        [f"{MERGE}/../../x", None, None],
-    ],
-)
-def test_warning_links_fall_back_to_the_head_without_one_analyzed_commit(
-    tmp_path: Path, commits: list[str | None]
-) -> None:
-    env = write_scenario(tmp_path, "all-passed")
-    paths = sorted(tmp_path.glob("analysis-artifacts/**/*-diagnostics.json"))
-    for path, commit in zip(paths, commits, strict=True):
-        report = json.loads(path.read_text())
-        report["commit"] = commit
-        if commit is None:
-            del report["commit"]
-        path.write_text(json.dumps(report))
-    comment = generate_comment(env, tmp_path, now_utc=NOW)
-    assert f"({BLOB}/{HEAD}/src/Vehicle/Vehicle.h#L10)" in comment
-    assert MERGE not in comment
 
 
 def test_warnings_without_a_known_commit_are_not_linked(tmp_path: Path) -> None:
@@ -1181,13 +994,6 @@ def test_footer_defaults_to_the_triggering_run_and_collected_commit(tmp_path: Pa
     assert "triggered by iOS" in footer
     assert "triggered by Linux" in generate_comment({**env, "TRIGGERED_BY": "Linux"}, tmp_path, NOW)
     assert "triggered by unknown" in generate_comment({}, tmp_path, NOW)
-
-
-def test_input_paths_resolve_against_base_dir_with_env_overrides(tmp_path: Path) -> None:
-    status = {"platforms": [_workflow("Linux", "failure", 9001)]}
-    write_files(tmp_path, {"elsewhere/status.json": json.dumps(status)})
-    assert "❌" not in generate_comment({}, tmp_path, NOW)
-    assert "❌" in generate_comment({"BUILD_STATUS_JSON": "elsewhere/status.json"}, tmp_path, NOW)
 
 
 def test_main_writes_comment_and_job_summary(

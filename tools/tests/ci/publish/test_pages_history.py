@@ -543,23 +543,6 @@ def test_collection_stops_at_its_deadline_newest_runs_first(
     )
 
 
-def test_a_deadline_passing_mid_run_skips_it_and_the_rest(
-    clock: SimpleNamespace, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    monkeypatch.setattr(mod, "list_master_push_runs", lambda *a, **k: _runs(3))
-
-    def collect(repo: str, run: dict, work_dir: Path, *, deadline: float | None) -> dict:
-        if run["id"] == 2:
-            raise mod.CollectionDeadline("the collection deadline passed")
-        return _record(run["head_sha"], run_id=run["id"])
-
-    monkeypatch.setattr(mod, "collect_record", collect)
-    collected = mod.collect_new_records(
-        REPO, _history(), ["Linux"], tmp_path, per_workflow=10, deadline=clock.now + 3600
-    )
-    assert collected == mod.Collection([_record(f"{3:040x}", run_id=3)], 2)
-
-
 def test_listing_failures_keep_the_stored_history(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:

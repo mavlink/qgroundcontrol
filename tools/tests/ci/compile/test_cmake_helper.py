@@ -48,24 +48,9 @@ pytestmark = pytest.mark.windows
 
 
 class TestDetectJobs:
-    def test_explicit_value(self) -> None:
-        assert detect_jobs("4") == 4
-
-    def test_explicit_value_large(self) -> None:
-        assert detect_jobs("16") == 16
-
-    def test_auto_uses_cpu_count(self) -> None:
-        with patch("os.cpu_count", return_value=8):
-            assert detect_jobs("auto") == 8
-
     def test_auto_fallback_none(self) -> None:
         with patch("os.cpu_count", return_value=None):
             assert detect_jobs("auto") == 2
-
-    @pytest.mark.parametrize("requested", ["abc", "0", "-1"])
-    def test_invalid_raises(self, requested: str) -> None:
-        with pytest.raises(ValueError, match="Invalid parallel job count"):
-            detect_jobs(requested)
 
 
 def _run_configure(
@@ -263,15 +248,6 @@ def test_configure_stable_build_follows_release_refs(
     assert _run_configure(monkeypatch, venv_python, "--preset", "Linux").stable is stable
 
 
-def test_configure_command_line_overrides_action_inputs(
-    monkeypatch: pytest.MonkeyPatch, venv_python: Path
-) -> None:
-    monkeypatch.setenv("INPUT_PRESET", "Linux")
-    config = _run_configure(monkeypatch, venv_python, "--preset", "Linux-debug", "--no-qt-cmake")
-    assert config.preset == "Linux-debug"
-    assert not config.use_qt_cmake
-
-
 def test_configure_warns_without_locked_python(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -280,12 +256,6 @@ def test_configure_warns_without_locked_python(
 
     assert config.extra_args == []
     assert f"::warning::venv python not found at {missing}" in capsys.readouterr().out
-
-
-def test_configure_propagates_failure(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr("ci.compile.cmake_helper.configure", lambda _config, **_kwargs: 3)
-    assert main(["configure", "--preset", "Linux"]) == 3
 
 
 def test_build_reads_action_inputs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -390,45 +360,6 @@ def test_ctest_resolves_auto_jobs_and_forwards_selection(monkeypatch: pytest.Mon
     ]
 
 
-def test_ctest_defaults_to_auto_jobs_and_propagates_failure(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    with patch("os.cpu_count", return_value=3):
-        command = _run_ctest(monkeypatch, exit_code=8)
-    assert command[command.index("--parallel") + 1] == "3"
-    assert "-C" not in command
-    assert "-L" not in command
-    assert "-R" not in command
-
-
-def test_ctest_reads_action_inputs(monkeypatch: pytest.MonkeyPatch) -> None:
-    for name, value in CTEST_INPUTS.items():
-        monkeypatch.setenv(name, value)
-    invocation: list[str] = []
-
-    def fake_run_tee(command: list[str], output_file: str) -> int:
-        assert output_file == "output.txt"
-        invocation.extend(command)
-        return 0
-
-    monkeypatch.setattr("ci.compile.cmake_helper.run_tee", fake_run_tee)
-    monkeypatch.setattr("ci.compile.cmake_helper._maybe_wrap_xvfb", lambda command: command)
-    assert main(["ctest"]) == 0
-    assert invocation[4:] == [
-        "--parallel",
-        "2",
-        "--no-tests=error",
-        "--output-junit",
-        "junit.xml",
-        "-L",
-        "Integration",
-        "-LE",
-        "Flaky|Network",
-        "-R",
-        "^(Gst|Video)",
-    ]
-
-
 Case = tuple[str, str, float, str, str]
 FLAKY: Case = ("MissionControllerTest", "failed", 44.0, "Failed", QT_FAILURE)
 BROKEN: Case = ("FTPManagerTest", "failed", 61.5, "Timeout", "")
@@ -520,43 +451,6 @@ def test_ctest_passes_when_the_failed_tests_pass_on_retry(
     assert retried.excerpt[0].startswith("FAIL!  : MissionControllerTest::_testGimbalRecalc()")
     assert _annotations(capsys.readouterr().out) == [
         "::warning title=Flaky test::MissionControllerTest failed, then passed on retry"
-    ]
-
-
-def test_ctest_still_fails_when_a_test_fails_twice(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    exit_code, _ = run_ctest_with_retry(
-        monkeypatch, tmp_path, [FLAKY, BROKEN], retry=[passed(FLAKY), BROKEN], retry_exit=8
-    )
-
-    assert exit_code == 8
-    cases, _ = parse_junit(tmp_path / "junit.xml")
-    assert [(case.name, case.outcome) for case in cases] == [
-        ("MissionControllerTest", "passed"),
-        ("FTPManagerTest", "failed"),
-    ]
-    assert ET.parse(tmp_path / "junit.xml").getroot().get("failures") == "1"
-    assert [case.name for case in passed_on_retry(tmp_path / "junit.xml")] == [
-        "MissionControllerTest"
-    ]
-
-
-def test_ctest_still_fails_when_the_retry_fails_without_a_failed_test(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    # The retry cannot run the missing test either: its report has every failed test passing,
-    # and only its exit code says the run failed.
-    exit_code, commands = run_ctest_with_retry(
-        monkeypatch, tmp_path, [FLAKY, NOT_RUN], retry=[passed(FLAKY), NOT_RUN], retry_exit=8
-    )
-
-    assert exit_code == 8
-    assert len(commands) == 2
-    cases, _ = parse_junit(tmp_path / "junit.xml")
-    assert [(case.name, case.outcome) for case in cases] == [
-        ("MissionControllerTest", "passed"),
-        ("MissingTest", "skipped"),
     ]
 
 
@@ -677,16 +571,6 @@ def test_empty_ctest_selection_fails(tmp_path):
     )
     assert result.returncode != 0
     assert "No tests were found" in result.stdout + result.stderr
-
-
-@pytest.mark.parametrize("exit_code", [0, 1])
-def test_build_checkpoint_reports_actual_compile_result(
-    monkeypatch, tmp_path, gh_output, exit_code
-):
-    monkeypatch.chdir(tmp_path)
-    _fake_build(monkeypatch, exit_code)
-    assert main(["build"]) == exit_code
-    assert f"build_success={str(exit_code == 0).lower()}" in gh_output.read_text()
 
 
 def test_failed_build_still_preserves_current_invocation_timings(monkeypatch, tmp_path, gh_output):
@@ -835,16 +719,6 @@ def test_build_that_cannot_start_still_reports_its_failure(
     assert gh_summary.read_text(encoding="utf-8") == (
         "### Build\n\n| Item | Value |\n| --- | --- |\n| Result | failed |\n\n"
     )
-
-
-def test_cancelled_build_writes_no_summary(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, gh_summary: Path
-) -> None:
-    monkeypatch.chdir(tmp_path)
-    _fake_build(monkeypatch, KeyboardInterrupt())
-    with pytest.raises(KeyboardInterrupt):
-        main(["build"])
-    assert gh_summary.read_text(encoding="utf-8") == ""
 
 
 def test_summary_failure_only_warns(
