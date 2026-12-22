@@ -39,8 +39,8 @@ after a failure is listed in [`actions/README.md`](../actions/README.md#action-n
   selections fail (`--no-tests=error`).
 - Set the repository variable `CODECOV_TEST_ANALYTICS=true` to upload Linux JUnit results to Codecov
   test analytics (OIDC, informational).
-- **Coverage**: GCC uses atomic counter updates; gcovr tolerates the known GCC negative-counter bug
-  and reports discarded counters.
+- **Coverage**: GCC's counters aren't atomic, for speed; gcovr tolerates the negative ones that threads
+  or a known GCC bug leave, and reports discarded counters.
   - Codecov receives only the Cobertura `coverage.xml`, over OIDC (fork PRs upload tokenless). It
     comments but posts no `codecov/project` or `codecov/patch` check (`.github/codecov.yml`), which
     sometimes stayed "in progress" for good.
