@@ -25,7 +25,8 @@ The backend is split into focused components, by folder:
 
 The includes point one way: `GStreamerVideoBackend` and `SelfTest/`, then `Pipeline/`, then `Source/` and
 `Sink/QGCQVideoSinkController`, then `Runtime/`. `HwBuffers/` and `Sink/gstqgc/` are the static library
-`QGCGStreamer`, which is not a unity build; of the folders above they include one header, `Runtime/GstScoped.h`.
+`QGCGStreamer`, which is not a unity build; from outside they include only the headers `Runtime/GstScoped.h`,
+`Runtime/GstFrameTiming.h` and `../Receiver/Stats/FrameDelays.h`.
 Everything else is compiled into the application, which CI builds in unity batches
 ([CODING_STYLE.md](../../../CODING_STYLE.md#common-pitfalls)).
 
@@ -320,7 +321,7 @@ its `PipelineSession` on each watchdog tick (once a second) through `VideoStream
 class with an injectable clock, turns the cumulative counters into rates, and it adds the session's fields below. The first sample is the rates'
 baseline, so stats are valid from the second one on. The worker hands them to the receiver like its other reports, so
 `statsChanged` is emitted on the GUI thread, and sends invalid stats when its session stops: on a stop, a reconnect or a
-failure. The streaming threads only add to atomic counters, with no lock and no allocation per frame or packet;
+failure. The streaming threads only add to counters, with no allocation and no lock held for longer than that per frame or packet;
 everything else is read on the worker.
 
 | Field | Measured from |
@@ -329,7 +330,7 @@ everything else is read on the worker.
 | `bitrateKbps` | The compressed elementary stream reaching the tee, after the depayloader or demuxer and the parser, counted by the tee's buffer probe, over the same window as `fps`. |
 | `framesDropped`, `droppedFps` | Since the stream started, and per second over the last interval: buffers the display queue leaked (its `overrun`s, counted once the buffer after them comes out marked `DISCONT`, which tells that the queue did leak), delta frames its keyframe gate dropped, and superseded frames. A frame that arrives too late for its time is not among them: the display sink shows it at once (it is decoded and uploaded by then, so dropping it would not help a decoder that fell behind to catch up). |
 | `packetsLost`, `lossPercent`, `jitterMs` | RTSP: the `stats` of every `rtpjitterbuffer` in the source bin, which are `rtspsrc`'s internal ones: `num-lost` since the stream started, `num-lost` against `num-pushed` over the last second, and `avg-jitter`. Lost are also the packets a jitter buffer drops on arrival to stay within its latency (`drop-on-latency`), as after a burst: they are in none of its `stats`, so the source factory has it post a `drop-msg` element message for each (`post-drop-messages`), whose `num-drop-on-latency` `PipelineStatsProbe` adds up from the bus. RTP over UDP: the source bin's `GstRtpPacketProbe` counts the packets `udpsrc` receives (below), in both modes. Its jitter buffer's `num-lost` is not used: when a sender starts over, it counts the sequence numbers the sender skipped, up to its `max-dropout-time` of packets, as lost (`rtpbin`, which `rtspsrc` uses, has a jitter buffer for each sender). The jitter buffer adds the packets it dropped, `num-late` and those dropped on latency, and its `num-pushed` is the packets that got through; without one, in low-latency mode, the jitter is the counter's too. -1 for MPEG-TS, which carries no RTP. |
-| `latencyMs` | The minimum latency of a latency query on the pipeline, as logged when it reaches PLAYING. 0 in low-latency mode, whose display sink doesn't sync, so the frames a decoder's frame threads hold back are not in it. |
+| `latencyMs` | From a frame's arrival to its handover to the `QVideoSink`, averaged since the previous sample: how far the pipeline's clock was past the frames' timestamps at the display sink (`GstQgc::SinkStats::pastTimestamp`), less the same at the tee. RTP is stamped as it arrives, so for RTP the time in the jitter buffer counts too; MPEG-TS counts from the tee, without the demuxer. -1 while no frame is shown. |
 | `decoder`, `hardwareDecoder` | The decoder factory decodebin3 plugged last, and `GStreamer::isHardwareDecoderFactory()`. Empty and false while no decoder is inserted: without a video output, and while a decoder is being replaced. |
 | `gpuPath` | The delivery path most frames took since the previous sample, as `GstHw::toString()` names it: `CPU`, `DMABuf`, `GL`, `D3D11`, `D3D12`, `IOSurface` or `AHWBuf`. Empty for a display sink other than the sink bin. |
 | `codec` | The caps on the tee: `H.264`, `H.265`, `AV1`, `VP8`, `VP9`, `MJPEG`, `MPEG-2`, ... |

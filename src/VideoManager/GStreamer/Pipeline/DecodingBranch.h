@@ -2,6 +2,7 @@
 
 #include <atomic>
 #include <memory>
+#include <optional>
 
 #include <gst/gst.h>
 
@@ -76,6 +77,8 @@ public:
         quint64 gpuFallbacks = 0;
         /// Since the branch was built: decoders replaced by restartDecoder().
         quint64 decoderRestarts = 0;
+        /// GstQgc::SinkStats::pastTimestamp's average since the previous sample; nullopt when no frame arrived.
+        std::optional<double> pastTimestampMs;
     };
 
     /// @p lowLatency: frames are shown as soon as decoded instead of at their presentation time.

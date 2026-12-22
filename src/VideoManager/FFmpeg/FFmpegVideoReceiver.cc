@@ -1,5 +1,6 @@
 #include "FFmpegVideoReceiver.h"
 
+#include <chrono>
 #include <utility>
 
 #include <QtCore/QMetaObject>
@@ -133,6 +134,7 @@ void FFmpegVideoReceiver::closeSession()
         _framesDropped = 0;
     }
     _framesShown = 0;
+    _shownDelays = {};
     _decoderInfo = {};
     _codec.clear();
     _sessionUndecodable = false;
@@ -159,10 +161,12 @@ void FFmpegVideoReceiver::_showFrame()
 {
     QVideoFrame frame;
     quint64 session = 0;
+    std::optional<FFmpegDecodeQueue::TimePoint> arrival;
     {
         const QMutexLocker locker(&_frameMutex);
         frame = std::exchange(_pendingFrame, QVideoFrame());
         session = _pendingFrameSession;
+        arrival = _pendingFrameArrival;
         _frameShowPosted = false;
     }
     QVideoSink* const sink = videoSink();
@@ -171,6 +175,9 @@ void FFmpegVideoReceiver::_showFrame()
     }
     sink->setVideoFrame(frame);
     ++_framesShown;
+    if (arrival) {
+        _shownDelays.note(std::chrono::steady_clock::now() - *arrival);
+    }
     setPictureOriented((frame.rotation() != QtVideo::Rotation::None) || frame.mirrored());
     noteShownFrame(frame);
 }
@@ -196,8 +203,9 @@ void FFmpegVideoReceiver::sampleSession()
     stats.gpuPath = counters.hardwareFrames ? QStringLiteral("GPU") : QStringLiteral("CPU");
     stats.codec = _codec;
     stats.keyframeIntervalMs = counters.keyframeIntervalMs;
+    stats.latencyMs = std::exchange(_shownDelays, {}).averageMs().value_or(-1.0);
     // FFmpeg counts RTP packets, their losses and jitter in its private RTP state only (RTPDemuxContext), so the RTP
-    // fields stay unknown; and there is no jitter buffer whose latency would tell the playout delay.
+    // fields stay unknown.
     VideoStreamStatsMeter::Counters meterCounters;
     meterCounters.framesDisplayed = _framesShown;
     meterCounters.bytesReceived = counters.bytes;
@@ -258,7 +266,7 @@ void FFmpegVideoReceiver::onSessionDecoder(quint64 session, const FFmpegStreamSe
         Qt::QueuedConnection);
 }
 
-void FFmpegVideoReceiver::onSessionFrame(quint64 session, QVideoFrame frame)
+void FFmpegVideoReceiver::onSessionFrame(quint64 session, QVideoFrame frame, std::optional<FFmpegDecodeQueue::TimePoint> arrival)
 {
     // Released after the lock: it may hand its decoder buffer back to a pool.
     QVideoFrame replaced;
@@ -270,6 +278,7 @@ void FFmpegVideoReceiver::onSessionFrame(quint64 session, QVideoFrame frame)
         }
         replaced = std::exchange(_pendingFrame, std::move(frame));
         _pendingFrameSession = session;
+        _pendingFrameArrival = arrival;
         post = !std::exchange(_frameShowPosted, true);
     }
     if (post) {

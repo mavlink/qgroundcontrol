@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <utility>
 
+#include <QtCore/QMutexLocker>
 #include <QtCore/QString>
 
 #include "GStreamerHelpers.h"
@@ -95,9 +96,13 @@ QString PipelineStatsProbe::codecName(const GstCaps* caps)
     return QString::fromUtf8(gst_structure_get_name(structure));
 }
 
-void PipelineStatsProbe::noteBuffer(GstBuffer* buffer)
+void PipelineStatsProbe::noteBuffer(GstBuffer* buffer, std::optional<std::chrono::nanoseconds> pastTimestamp)
 {
     (void) _bytesReceived.fetch_add(gst_buffer_get_size(buffer), std::memory_order_relaxed);
+    if (pastTimestamp) {
+        const QMutexLocker locker(&_teeDelaysMutex);
+        _teeDelays.note(*pastTimestamp);
+    }
     if (GST_BUFFER_FLAG_IS_SET(buffer, GST_BUFFER_FLAG_DELTA_UNIT)) {
         return;
     }
@@ -120,7 +125,8 @@ void PipelineStatsProbe::noteElementMessage(GstMessage* message)
     g_object_set_data(G_OBJECT(jitterBuffer), kDroppedOnLatencyKey, GSIZE_TO_POINTER(total));
 }
 
-void PipelineStatsProbe::sample(GstElement* pipeline, GstElement* source, GstElement* tee, VideoStreamStatsMeter::Counters& counters, VideoStreamStats& stats)
+void PipelineStatsProbe::sample(GstElement* source, GstElement* tee, std::optional<double> displayedPastTimestampMs, VideoStreamStatsMeter::Counters& counters,
+                                VideoStreamStats& stats)
 {
     counters.bytesReceived = _bytesReceived.load(std::memory_order_relaxed);
 
@@ -157,9 +163,18 @@ void PipelineStatsProbe::sample(GstElement* pipeline, GstElement* source, GstEle
 
     stats.keyframeIntervalMs = _keyframes.intervalMs();
 
-    GstClockTime minLatency = 0;
-    GstClockTime maxLatency = 0;
-    stats.latencyMs = queryLatency(pipeline, minLatency, maxLatency) ? static_cast<double>(minLatency) / GST_MSECOND : -1.0;
+    FrameDelays teeDelays;
+    {
+        const QMutexLocker locker(&_teeDelaysMutex);
+        teeDelays = _teeDelays - std::exchange(_teeDelaysAtSample, _teeDelays);
+    }
+    stats.latencyMs = -1.0;
+    if (const std::optional<double> teePastTimestampMs = teeDelays.averageMs(); teePastTimestampMs && displayedPastTimestampMs) {
+        // An RTP packet's timestamp is its arrival, ahead of the jitter buffer. Other timestamps are the sender's, ahead
+        // of the arrival or behind it: those frames count from the tee, as does one that is early for its timestamp.
+        const double arrivedPastTimestampMs = counters.rtp ? std::min(*teePastTimestampMs, 0.0) : *teePastTimestampMs;
+        stats.latencyMs = std::max(*displayedPastTimestampMs - arrivedPastTimestampMs, 0.0);
+    }
 
     const GStreamer::GstPadPtr teeSink = GStreamer::adoptPad(tee ? gst_element_get_static_pad(tee, "sink") : nullptr);
     const GStreamer::GstCapsPtr caps = GStreamer::adoptCaps(teeSink ? gst_pad_get_current_caps(teeSink.get()) : nullptr);

@@ -30,13 +30,16 @@ public:
     {
         FFmpegPointers::Packet packet;
         TimePoint arrival;
+        /// When the packet's frame started to arrive.
+        TimePoint frameStart;
         /// A keyframe that doesn't follow on the packet popped before it: the first, or one after dropped packets. Not
         /// another packet after dropped ones, which needs what the decoder has.
         bool afterGap = false;
     };
 
-    /// Queues a reference to @p packet, which arrived at @p arrival.
-    void push(const AVPacket& packet, TimePoint arrival);
+    /// Queues a reference to @p packet, which arrived at @p arrival; its frame started to at @p frameStart, if that was
+    /// earlier.
+    void push(const AVPacket& packet, TimePoint arrival, std::optional<TimePoint> frameStart = std::nullopt);
     /// The decoder, which opens for the first packet popped, is ready. Packets that wait for that aren't late: the
     /// pictures that follow need them, and the decoder catches up.
     void noteDecoderOpened();

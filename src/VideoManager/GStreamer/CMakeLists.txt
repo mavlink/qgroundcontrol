@@ -93,7 +93,10 @@ target_include_directories(
         ${CMAKE_CURRENT_SOURCE_DIR}/Sink
         ${CMAKE_CURRENT_SOURCE_DIR}/Sink/gstqgc
         ${CMAKE_CURRENT_SOURCE_DIR}/SelfTest
-    PRIVATE ${CMAKE_BINARY_DIR}
+    PRIVATE
+        ${CMAKE_BINARY_DIR}
+        # FrameDelays.h, which needs nothing of the app.
+        ${CMAKE_CURRENT_SOURCE_DIR}/../Receiver/Stats
 )
 
 add_subdirectory(HwBuffers)
@@ -128,6 +131,7 @@ target_sources(
         Runtime/GStreamerLogging.h
         Runtime/GStreamerUdpSrcWorkaround.cc
         Runtime/GStreamerUdpSrcWorkaround.h
+        Runtime/GstFrameTiming.h
         Runtime/GstScoped.h
         # Source: the source bins, from a stream's URI to its parsed stream.
         Source/GstH26xSetup.cc

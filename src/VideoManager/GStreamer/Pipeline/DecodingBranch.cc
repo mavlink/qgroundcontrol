@@ -282,6 +282,7 @@ DecodingBranch::StatsSample DecodingBranch::sampleStats()
         .displayPath = _displayPath,
         .gpuFallbacks = _retiredGpuFallbacks + sinceStart.gpuFallbacks,
         .decoderRestarts = _decoderRestarts,
+        .pastTimestampMs = sinceSample.pastTimestamp.averageMs(),
     };
 }
 

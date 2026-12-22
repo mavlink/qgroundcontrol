@@ -16,6 +16,7 @@
 #include <QtMultimedia/QVideoFrameFormat>
 #include <QtMultimedia/QVideoSink>
 
+#include "GstFrameTiming.h"
 #include "GstQgcFrameDelivery.h"
 #include "GstQgcFrameMap.h"
 #include "GstQgcSinkPolicy.h"
@@ -394,7 +395,7 @@ static GstFlowReturn gst_qgc_q_video_sink_show_frame(GstVideoSink* vsink, GstBuf
         p->counters.noteDropped();
         return GST_FLOW_OK;  // QVideoSink unbound while mapping
     }
-    const quint64 delivered = p->counters.noteDelivered(mapped.gpuPath, delivery.superseded);
+    const quint64 delivered = p->counters.noteDelivered(mapped.gpuPath, delivery.superseded, GStreamer::delayPastTimestamp(GST_ELEMENT(self), GST_BASE_SINK(self)->segment, buf));
     p->path_session.onDelivered(mapped, p->counters);
 
     if (delivered == 1) {

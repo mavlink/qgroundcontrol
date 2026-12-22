@@ -45,7 +45,7 @@ constexpr std::chrono::milliseconds kFFmpegFrameWaitLimit{20};
 /// A longer time between two packets, as after a pause, counts as this in the smoothed one.
 constexpr std::chrono::milliseconds kFFmpegPacketIntervalLimit{100};
 /// More packets than a decoder holds at a time: one it gave no frame for by then gets none.
-constexpr std::size_t kFFmpegSentOrientationLimit = 64;
+constexpr std::size_t kFFmpegSentPacketLimit = 64;
 
 /// The hardware the decoder is tried on, in this order, before software.
 #if defined(Q_OS_ANDROID)
@@ -402,8 +402,13 @@ void FFmpegStreamSession::_onVideoPacket(const AVStream& stream, AVPacket& packe
     _recorder.write(_id, _stream, packet);
     _tellOrientation(*stream.codecpar, packet);
     _hintFrameOrder(*stream.codecpar, packet);
+    const auto arrival = std::chrono::steady_clock::now();
+    const std::optional<FFmpegDecodeQueue::TimePoint> lastArrival = std::exchange(_lastArrival, arrival);
     if (_decodingWanted.load()) {
-        _decodeQueue.push(packet, std::chrono::steady_clock::now());
+        // FFmpeg's parser gives out an H.264 or H.265 frame as the next one starts to arrive: this one started as the last
+        // one came out.
+        const bool parsed = (stream.codecpar->codec_id == AV_CODEC_ID_H264) || (stream.codecpar->codec_id == AV_CODEC_ID_HEVC);
+        _decodeQueue.push(packet, arrival, parsed ? lastArrival : std::nullopt);
     } else {
         _decodeQueue.drop();
     }
@@ -468,9 +473,9 @@ void FFmpegStreamSession::_runDecoder()
             _decodeQueue.noteDecoderOpened();
         } else if (entry->afterGap) {
             avcodec_flush_buffers(_decoder.get());
-            _sentOrientations.clear();
+            _sentPackets.clear();
         }
-        _decode(*entry->packet);
+        _decode(*entry->packet, entry->frameStart);
         if (_hardwareCheck && _hardwareCheck->failed(std::chrono::steady_clock::now())) {
             _giveUpHardwareDecoder(_hardwareCheck->worked());
         }
@@ -487,11 +492,11 @@ void FFmpegStreamSession::_giveUpHardwareDecoder(bool worked)
     _hardwareCheck.reset();
     _decoder.reset();
     _hardwareFramesContext.reset();
-    _sentOrientations.clear();
+    _sentPackets.clear();
     _decodeQueue.skipToKeyframe();
 }
 
-void FFmpegStreamSession::_decode(const AVPacket& packet)
+void FFmpegStreamSession::_decode(const AVPacket& packet, FFmpegDecodeQueue::TimePoint frameStart)
 {
     if (_hardwareCheck) {
         _hardwareCheck->notePacket(std::chrono::steady_clock::now(), (packet.flags & AV_PKT_FLAG_KEY) != 0);
@@ -513,39 +518,40 @@ void FFmpegStreamSession::_decode(const AVPacket& packet)
             _decodeQueue.skipToKeyframe();
         }
     }
+    if (sent >= 0) {
+        _noteSentPacket(packet, frameStart);
+    }
     if (_framesComeLater && (sent >= 0)) {
-        _noteSentOrientation(packet);
         _awaitFrame();
     } else {
         (void) _deliverFrames();
     }
 }
 
-void FFmpegStreamSession::_noteSentOrientation(const AVPacket& packet)
+void FFmpegStreamSession::_noteSentPacket(const AVPacket& packet, FFmpegDecodeQueue::TimePoint frameStart)
 {
-    SentOrientation sent{.timestamp = (packet.pts != AV_NOPTS_VALUE) ? packet.pts : 0};
+    SentPacket sent{.timestamp = (packet.pts != AV_NOPTS_VALUE) ? packet.pts : 0, .frameStart = frameStart};
     std::size_t size = 0;
-    const uint8_t* const matrix = av_packet_get_side_data(&packet, AV_PKT_DATA_DISPLAYMATRIX, &size);
-    if (!matrix || (size < sizeof(sent.matrix))) {
-        return;
+    const uint8_t* const matrix = _framesComeLater ? av_packet_get_side_data(&packet, AV_PKT_DATA_DISPLAYMATRIX, &size) : nullptr;
+    if (matrix && (size >= sizeof(*sent.matrix))) {
+        (void) std::memcpy(sent.matrix.emplace().data(), matrix, sizeof(*sent.matrix));
     }
-    (void) std::memcpy(sent.matrix.data(), matrix, sizeof(sent.matrix));
-    _sentOrientations.push_back(sent);
-    if (_sentOrientations.size() > kFFmpegSentOrientationLimit) {
-        _sentOrientations.pop_front();
+    _sentPackets.push_back(sent);
+    if (_sentPackets.size() > kFFmpegSentPacketLimit) {
+        _sentPackets.pop_front();
     }
 }
 
-void FFmpegStreamSession::_restoreOrientation(AVFrame& frame)
+std::optional<FFmpegStreamSession::SentPacket> FFmpegStreamSession::_takeSentPacket(const AVFrame& frame)
 {
-    const auto sent = std::ranges::find(_sentOrientations, frame.pts, &SentOrientation::timestamp);
-    if (sent == _sentOrientations.end()) {
-        return;
+    const int64_t timestamp = (frame.pts != AV_NOPTS_VALUE) ? frame.pts : 0;
+    const auto sent = std::ranges::find(_sentPackets, timestamp, &SentPacket::timestamp);
+    if (sent == _sentPackets.end()) {
+        return std::nullopt;
     }
-    if (AVFrameSideData* const sideData = av_frame_new_side_data(&frame, AV_FRAME_DATA_DISPLAYMATRIX, sizeof(sent->matrix))) {
-        (void) std::memcpy(sideData->data, sent->matrix.data(), sizeof(sent->matrix));
-    }
-    (void) _sentOrientations.erase(sent);
+    const SentPacket packet = *sent;
+    (void) _sentPackets.erase(sent);
+    return packet;
 }
 
 void FFmpegStreamSession::_awaitFrame()
@@ -684,7 +690,12 @@ int FFmpegStreamSession::_deliverFrames()
         _framesDecoded.fetch_add(1);
         if (frame->format == AV_PIX_FMT_MEDIACODEC) {
             ffmpegKeepDecoder(*frame, _decoder);
-            _restoreOrientation(*frame);
+        }
+        const std::optional<SentPacket> sent = _takeSentPacket(*frame);
+        if (sent && sent->matrix) {
+            if (AVFrameSideData* const sideData = av_frame_new_side_data(frame.get(), AV_FRAME_DATA_DISPLAYMATRIX, sizeof(*sent->matrix))) {
+                (void) std::memcpy(sideData->data, sent->matrix->data(), sizeof(*sent->matrix));
+            }
         }
         FFmpegQtInternals::completeHardwareFrame(*_decoder, *frame, _hardwareFramesContext);
         _hardwareFrames.store(frame->hw_frames_ctx != nullptr);
@@ -695,7 +706,7 @@ int FFmpegStreamSession::_deliverFrames()
             videoFrame.setStartTime(av_rescale_q(timestamp, timeBase, AVRational{1, 1000000}));
         }
         if (videoFrame.isValid()) {
-            _listener.onSessionFrame(_id, std::move(videoFrame));
+            _listener.onSessionFrame(_id, std::move(videoFrame), sent ? std::optional(sent->frameStart) : std::nullopt);
         }
     }
 }

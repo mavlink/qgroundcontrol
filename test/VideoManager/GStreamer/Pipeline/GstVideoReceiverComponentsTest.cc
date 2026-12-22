@@ -1,5 +1,8 @@
 #include "GstVideoReceiverComponentsTest.h"
 
+#include <chrono>
+#include <optional>
+
 #include <gst/app/gstappsrc.h>
 #include <gst/gst.h>
 
@@ -25,6 +28,8 @@
 #include "RecordingBranch.h"
 #include "RecordingSink.h"
 #include "VideoStreamStats.h"
+
+using namespace std::chrono_literals;
 
 namespace {
 
@@ -266,23 +271,23 @@ void GstVideoReceiverComponentsTest::_testStatsProbe()
     GSTTEST_REQUIRE_GSTREAMER();
 
     PipelineStatsProbe probe;
-    const auto note = [&probe](qint64 ptsMs, bool keyframe) {
+    const auto note = [&probe](qint64 ptsMs, bool keyframe, std::optional<std::chrono::milliseconds> pastTimestamp = std::nullopt) {
         GstBuffer* const buffer = gst_buffer_new_allocate(nullptr, 100, nullptr);
         GST_BUFFER_PTS(buffer) = static_cast<GstClockTime>(ptsMs) * GST_MSECOND;
         if (!keyframe) {
             GST_BUFFER_FLAG_SET(buffer, GST_BUFFER_FLAG_DELTA_UNIT);
         }
-        probe.noteBuffer(buffer);
+        probe.noteBuffer(buffer, pastTimestamp);
         gst_buffer_unref(buffer);
     };
-    const auto sample = [&probe]() {
+    const auto sample = [&probe](GstElement* source = nullptr, std::optional<double> displayedPastTimestampMs = std::nullopt) {
         VideoStreamStatsMeter::Counters counters;
         VideoStreamStats stats;
-        probe.sample(nullptr, nullptr, nullptr, counters, stats);
+        probe.sample(source, nullptr, displayedPastTimestampMs, counters, stats);
         return std::pair{counters, stats};
     };
 
-    // Nothing to ask without a pipeline, and nothing measured yet.
+    // Nothing measured yet.
     auto [counters, stats] = sample();
     QCOMPARE(counters.bytesReceived, std::optional<quint64>(0));
     QVERIFY(!counters.rtp);
@@ -297,6 +302,30 @@ void GstVideoReceiverComponentsTest::_testStatsProbe()
     std::tie(counters, stats) = sample();
     QCOMPARE(counters.bytesReceived, std::optional<quint64>(300));
     QCOMPARE(stats.keyframeIntervalMs, 500.0);
+
+    // The latency is from the tee to the display, whatever the timestamps count from: 40 ms for frames that reach the
+    // tee 5 s after theirs, or 700 ms ahead of them. Only the frames since the previous sample count.
+    note(533, false, 5000ms);
+    QCOMPARE(sample(nullptr, 5040.0).second.latencyMs, 40.0);
+    note(566, false, -690ms);
+    note(600, false, -710ms);
+    QCOMPARE(sample(nullptr, -660.0).second.latencyMs, 40.0);
+    // No frame was displayed, or none arrived.
+    note(633, false, 0ms);
+    QCOMPARE(sample().second.latencyMs, -1.0);
+    QCOMPARE(sample(nullptr, 40.0).second.latencyMs, -1.0);
+
+    // RTP is stamped as it arrives, so the time in the jitter buffer counts as well.
+    const GStreamer::GstElementPtr source = GStreamer::makeElement("rtpbin", nullptr);
+    if (!source) {
+        QSKIP("This GStreamer install lacks rtpbin");
+    }
+    GstElement* const jitterBuffer = gst_element_factory_make("rtpjitterbuffer", nullptr);
+    QVERIFY(jitterBuffer && gst_bin_add(GST_BIN(source.get()), jitterBuffer));
+    note(666, false, 30ms);
+    QCOMPARE(sample(source.get(), 100.0).second.latencyMs, 100.0);
+    note(700, false, -10ms);
+    QCOMPARE(sample(source.get(), 90.0).second.latencyMs, 100.0);
 }
 
 void GstVideoReceiverComponentsTest::_testStatsProbeCountsRtpPackets()
@@ -316,7 +345,7 @@ void GstVideoReceiverComponentsTest::_testStatsProbeCountsRtpPackets()
     VideoStreamStats stats;
     const auto sample = [&probe, &source, &stats, kNotCounted]() {
         VideoStreamStatsMeter::Counters counters;
-        probe.sample(nullptr, source.get(), nullptr, counters, stats);
+        probe.sample(source.get(), nullptr, std::nullopt, counters, stats);
         return counters.rtp ? Counted(counters.rtp->packetsReceived, counters.rtp->packetsLost) : kNotCounted;
     };
 

@@ -6,6 +6,7 @@
 target_sources(
     ${CMAKE_PROJECT_NAME}
     PRIVATE
+        FrameDelays.h
         KeyframeIntervalMeter.cc
         KeyframeIntervalMeter.h
         VideoStreamStats.h

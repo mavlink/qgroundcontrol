@@ -20,7 +20,7 @@ bool isKeyframe(const AVPacket& packet)
 
 }  // namespace
 
-void FFmpegDecodeQueue::push(const AVPacket& packet, TimePoint arrival)
+void FFmpegDecodeQueue::push(const AVPacket& packet, TimePoint arrival, std::optional<TimePoint> frameStart)
 {
     {
         const std::lock_guard<std::mutex> lock(_mutex);
@@ -52,7 +52,7 @@ void FFmpegDecodeQueue::push(const AVPacket& packet, TimePoint arrival)
             return;
         }
         const bool afterGap = std::exchange(_awaitingKeyframe, false) && isKeyframe(packet);
-        _entries.push_back(Entry{.packet = std::move(reference), .arrival = arrival, .afterGap = afterGap});
+        _entries.push_back(Entry{.packet = std::move(reference), .arrival = arrival, .frameStart = frameStart.value_or(arrival), .afterGap = afterGap});
         _behind = false;
         _waitingSince.reset();
     }

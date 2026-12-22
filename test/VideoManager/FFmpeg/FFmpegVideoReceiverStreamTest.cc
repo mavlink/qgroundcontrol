@@ -174,6 +174,7 @@ void FFmpegVideoReceiverStreamTest::_testPlaysMockStreams()
     QVERIFY(!stats.decoder.isEmpty());
     QVERIFY(stats.fps > 0);
     QVERIFY(stats.bitrateKbps > 0);
+    QVERIFY2((stats.latencyMs > 0) && (stats.latencyMs < 1000), qPrintable(QString::number(stats.latencyMs)));
     QVERIFY(stats.uptimeMs > 0);
     QVERIFY(!stats.hasRtpStats());
     if (softwareDecoding) {

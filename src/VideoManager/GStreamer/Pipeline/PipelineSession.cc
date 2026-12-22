@@ -1,5 +1,7 @@
 #include "PipelineSession.h"
 
+#include <chrono>
+#include <optional>
 #include <utility>
 
 #include <gst/gst.h>
@@ -8,6 +10,7 @@
 #include <QtCore/QDeadlineTimer>
 
 #include "GStreamerHelpers.h"
+#include "GstFrameTiming.h"
 #include "GstRtspSource.h"
 #include "GstSourceFactory.h"
 #include "GstVideoReceiver.h"
@@ -273,8 +276,10 @@ GstQgc::PathStats PipelineSession::sinkPathStats() const
 
 void PipelineSession::sampleStats(VideoStreamStatsMeter::Counters& counters, VideoStreamStats& stats)
 {
+    std::optional<double> displayedPastTimestampMs;
     if (_decoding) {
         const DecodingBranch::StatsSample display = _decoding->sampleStats();
+        displayedPastTimestampMs = display.pastTimestampMs;
         counters.framesDisplayed = display.framesDisplayed;
         counters.framesDropped = display.framesDropped;
         stats.gpuPath = display.displayPath;
@@ -284,7 +289,7 @@ void PipelineSession::sampleStats(VideoStreamStatsMeter::Counters& counters, Vid
         stats.decoderRestarts = static_cast<qint64>(display.decoderRestarts);
     }
 
-    _statsProbe.sample(_pipeline.get(), _source, _tee, counters, stats);
+    _statsProbe.sample(_source, _tee, displayedPastTimestampMs, counters, stats);
 }
 
 void PipelineSession::snapshot(const QString& tag) const
@@ -576,11 +581,17 @@ void PipelineSession::_onSourcePadAdded(GstElement* source, GstPad* pad, gpointe
     }));
 }
 
-GstPadProbeReturn PipelineSession::_teeProbe(GstPad* /*pad*/, GstPadProbeInfo* info, gpointer data)
+GstPadProbeReturn PipelineSession::_teeProbe(GstPad* pad, GstPadProbeInfo* info, gpointer data)
 {
     auto* const self = static_cast<PipelineSession*>(data);
     if (GstBuffer* const buffer = GST_PAD_PROBE_INFO_BUFFER(info)) {
-        self->_statsProbe.noteBuffer(buffer);
+        std::optional<std::chrono::nanoseconds> pastTimestamp;
+        if (const GStreamer::GstEventPtr segment = GStreamer::adoptEvent(gst_pad_get_sticky_event(pad, GST_EVENT_SEGMENT, 0))) {
+            const GstSegment* timing = nullptr;
+            gst_event_parse_segment(segment.get(), &timing);
+            pastTimestamp = GStreamer::delayPastTimestamp(self->_tee, *timing, buffer);
+        }
+        self->_statsProbe.noteBuffer(buffer, pastTimestamp);
     }
     const quint64 frames = self->_watchdog.noteSourceFrame(StreamWatchdog::now());
     if (frames == 1) {

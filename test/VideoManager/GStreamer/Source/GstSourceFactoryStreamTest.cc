@@ -395,7 +395,7 @@ void GstSourceFactoryStreamTest::_testStatsCountPacketsDroppedOnLatency()
         }
         VideoStreamStatsMeter::Counters counters;
         VideoStreamStats stats;
-        probe.sample(nullptr, source.get(), nullptr, counters, stats);
+        probe.sample(source.get(), nullptr, std::nullopt, counters, stats);
         return counters.rtp ? counters.rtp->packetsLost : 0;
     };
     // A burst, as after a stalled link: the packets of many seconds arrive within the two that the jitter buffer holds

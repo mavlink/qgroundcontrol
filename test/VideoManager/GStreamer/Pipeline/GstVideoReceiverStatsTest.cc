@@ -72,7 +72,9 @@ void GstVideoReceiverStatsTest::_testStatsMeasureStream()
     QVERIFY(!stats.hardwareDecoder);
     // The fixture's receiver displays through the CPU path.
     QCOMPARE(stats.gpuPath, QStringLiteral("CPU"));
-    QVERIFY(stats.latencyMs >= 0);
+    // Shown at once in low-latency mode, else after the jitter buffer's latency; loopback itself takes no time.
+    const double jitterLatencyMs = config.rtpJitterLatencyMs;
+    QVERIFY2(lowLatency ? (stats.latencyMs > 0) : (stats.latencyMs >= jitterLatencyMs), qPrintable(QString::number(stats.latencyMs)));
     QVERIFY(stats.hasRtpStats());
     QVERIFY(stats.lossPercent >= 0);
     QVERIFY(stats.lossPercent <= 100);

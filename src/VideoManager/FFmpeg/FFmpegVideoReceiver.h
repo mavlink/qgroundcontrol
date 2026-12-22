@@ -9,8 +9,10 @@
 #include <QtCore/QString>
 #include <QtMultimedia/QVideoFrame>
 
+#include "FFmpegDecodeQueue.h"
 #include "FFmpegStreamRecorder.h"
 #include "FFmpegStreamSession.h"
+#include "FrameDelays.h"
 #include "RecordingController.h"
 #include "SessionVideoReceiver.h"
 
@@ -80,7 +82,7 @@ private:
     // FFmpegStreamSession::Listener, on the sessions' threads.
     void onSessionStreaming(quint64 session, const QString& codec) override;
     void onSessionDecoder(quint64 session, const FFmpegStreamSession::DecoderInfo& decoder) override;
-    void onSessionFrame(quint64 session, QVideoFrame frame) override;
+    void onSessionFrame(quint64 session, QVideoFrame frame, std::optional<FFmpegDecodeQueue::TimePoint> arrival) override;
     void onSessionDecoderFailed(quint64 session, const QString& message) override;
     void onSessionEnded(quint64 session, const std::optional<FFmpegStreamSession::Failure>& failure) override;
 
@@ -100,6 +102,8 @@ private:
     /// A session waits for those ending.
     bool _openPending = false;
     quint64 _framesShown = 0;
+    /// From arrival to _showFrame(), of the frames shown since the last sample.
+    FrameDelays _shownDelays;
     FFmpegStreamSession::DecoderInfo _decoderInfo;
     QString _codec;
     /// The session's stream can't be decoded: it goes on without a picture.
@@ -111,6 +115,7 @@ private:
     /// The newest frame handed over and not shown yet, of session _pendingFrameSession.
     QVideoFrame _pendingFrame;
     quint64 _pendingFrameSession = 0;
+    std::optional<FFmpegDecodeQueue::TimePoint> _pendingFrameArrival;
     /// A _showFrame() is queued.
     bool _frameShowPosted = false;
     /// Frames replaced by a newer one before they were shown, of the current session.

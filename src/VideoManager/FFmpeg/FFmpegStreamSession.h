@@ -102,8 +102,8 @@ public:
         virtual void onSessionStreaming(quint64 session, const QString& codec) = 0;
         /// A decoder opened for the stream, the first or in place of one that failed. The decoder's thread.
         virtual void onSessionDecoder(quint64 session, const DecoderInfo& decoder) = 0;
-        /// A frame was decoded. The decoder's thread.
-        virtual void onSessionFrame(quint64 session, QVideoFrame frame) = 0;
+        /// A frame was decoded, which started to arrive at @p arrival if that is known. The decoder's thread.
+        virtual void onSessionFrame(quint64 session, QVideoFrame frame, std::optional<FFmpegDecodeQueue::TimePoint> arrival) = 0;
         /// The stream's video can't be decoded; the session goes on without a picture. Once per session. The decoder's
         /// thread.
         virtual void onSessionDecoderFailed(quint64 session, const QString& message) = 0;
@@ -132,11 +132,13 @@ public:
     Counters counters() const;
 
 private:
-    /// The display matrix of a packet.
-    struct SentOrientation
+    struct SentPacket
     {
+        /// 0 without one, as FFmpeg makes it in MediaCodec's frames.
         int64_t timestamp = 0;
-        std::array<int32_t, 9> matrix{};
+        FFmpegDecodeQueue::TimePoint frameStart;
+        /// The display matrix, for a decoder whose frames come without: MediaCodec.
+        std::optional<std::array<int32_t, 9>> matrix{};
     };
 
     static int _interrupt(void* opaque);
@@ -149,7 +151,7 @@ private:
     // The decoder's thread.
     /// Decodes what _onVideoPacket() queues, until _decodeQueue is closed or no decoder opens.
     void _runDecoder();
-    void _decode(const AVPacket& packet);
+    void _decode(const AVPacket& packet, FFmpegDecodeQueue::TimePoint frameStart);
     /// Opens _decoder for _stream, in hardware where it can; the message why not otherwise. @p keyframe: the packet
     /// decoding starts at.
     std::optional<QString> _openDecoder(const AVPacket& keyframe);
@@ -163,10 +165,10 @@ private:
     void _tellOrientation(const AVCodecParameters& parameters, AVPacket& packet);
     /// In low-latency mode, gives an H.264 @p packet H264FrameOrderHint's hint.
     void _hintFrameOrder(const AVCodecParameters& parameters, AVPacket& packet);
-    /// MediaCodec's frames carry nothing of their packets' but the timestamp, which FFmpeg makes 0 where there is none:
-    /// notes the orientation of @p packet, which it took, and gives @p frame that of its packet.
-    void _noteSentOrientation(const AVPacket& packet);
-    void _restoreOrientation(AVFrame& frame);
+    /// Remembers @p packet, which the decoder took, for _takeSentPacket().
+    void _noteSentPacket(const AVPacket& packet, FFmpegDecodeQueue::TimePoint frameStart);
+    /// The packet @p frame was decoded from, by its timestamp: all that MediaCodec's frames carry of their packets.
+    std::optional<SentPacket> _takeSentPacket(const AVFrame& frame);
     /// For a decoder that gives a packet's frame some milliseconds after it took the packet (MediaCodec): hands over
     /// what is ready, or waits for that frame rather than hand it over with the next packet, but never longer than
     /// half the time between packets, so that decoding keeps up with the stream.
@@ -186,6 +188,8 @@ private:
     std::atomic<bool> _hardwareFrames{false};
     /// Noted on the session's thread.
     KeyframeIntervalMeter _keyframes;
+    /// The arrival of the last packet; nullopt before the first. The session's thread.
+    std::optional<FFmpegDecodeQueue::TimePoint> _lastArrival;
     /// Of the packets received: also of those the decoder doesn't get.
     DisplayOrientationTracker _orientation;
     H264FrameOrderHint _frameOrderHint;
@@ -210,8 +214,8 @@ private:
     std::optional<FFmpegHardwareDecoderCheck> _hardwareCheck;
     /// No hardware decoder is tried any more.
     bool _hardwareFailed = false;
-    /// Of the packets such a decoder took and gave no frame for yet.
-    std::deque<SentOrientation> _sentOrientations;
+    /// The packets _decoder took and gave no frame for yet.
+    std::deque<SentPacket> _sentPackets;
     std::chrono::steady_clock::time_point _lastSendTime;
     /// The time between the packets the decoder took, smoothed; zero before the second.
     std::chrono::microseconds _packetInterval{0};
