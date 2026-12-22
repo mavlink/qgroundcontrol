@@ -5,6 +5,7 @@
 #include "AppSettings.h"
 #include "FirmwarePlugin.h"
 #include "GPSManager.h"
+#include "GPSProtocolMath.h"
 #include "MonotonicClock.h"
 #include "MultiVehicleManager.h"
 #include "PositionManager.h"
@@ -119,8 +120,8 @@ void FollowMe::_sendGCSMotionReport()
     GCSMotionReport motionReport{};
     uint8_t estimationCapabilities = 0;
 
-    motionReport.lat_int = static_cast<int>(gcsCoordinate.latitude() * 1e7);
-    motionReport.lon_int = static_cast<int>(gcsCoordinate.longitude() * 1e7);
+    motionReport.lat_int = GPSProtocolMath::degreesToE7(gcsCoordinate.latitude());
+    motionReport.lon_int = GPSProtocolMath::degreesToE7(gcsCoordinate.longitude());
     const auto altitudeMsl = observation->altitudeMslMeters();
     estimationCapabilities |= (1 << POS);
 

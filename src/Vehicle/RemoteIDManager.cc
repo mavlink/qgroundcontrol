@@ -3,6 +3,7 @@
 #include <utility>
 
 #include "GPSManager.h"
+#include "GPSProtocolMath.h"
 #include "MAVLinkLib.h"
 #include "MAVLinkProtocol.h"
 #include "PositionManager.h"
@@ -325,8 +326,8 @@ void RemoteIDManager::_sendSystem()
         mavlink_msg_open_drone_id_system_pack_chan(
             MAVLinkProtocol::instance()->getSystemId(), MAVLinkProtocol::getComponentId(), sharedLink->mavlinkChannel(), &msg, _targetSystem, _targetComponent, _id_or_mac_unknown,
             _settings->locationType()->rawValue().toUInt(), _settings->classificationType()->rawValue().toUInt(),
-            sendPosition ? static_cast<int32_t>(gcsPosition.latitude() * 1.0e7) : MAVLINK_UNKNOWN_LAT,
-            sendPosition ? static_cast<int32_t>(gcsPosition.longitude() * 1.0e7) : MAVLINK_UNKNOWN_LON, AREA_COUNT, AREA_RADIUS, MAVLINK_UNKNOWN_METERS, MAVLINK_UNKNOWN_METERS,
+            sendPosition ? GPSProtocolMath::degreesToE7(gcsPosition.latitude()) : MAVLINK_UNKNOWN_LAT,
+            sendPosition ? GPSProtocolMath::degreesToE7(gcsPosition.longitude()) : MAVLINK_UNKNOWN_LON, AREA_COUNT, AREA_RADIUS, MAVLINK_UNKNOWN_METERS, MAVLINK_UNKNOWN_METERS,
             _settings->categoryEU()->rawValue().toUInt(), _settings->classEU()->rawValue().toUInt(),
             sendPosition && qIsFinite(gcsPosition.altitude()) ? static_cast<float>(gcsPosition.altitude()) : MAVLINK_UNKNOWN_METERS, _timestamp2019());
         _vehicle->sendMessageOnLinkThreadSafe(sharedLink.get(), msg);

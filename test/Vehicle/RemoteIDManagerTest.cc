@@ -225,7 +225,7 @@ void RemoteIDManagerTest::_fixedLocationPolicy_data()
     QTest::addColumn<bool>("sent");
     const QString notForFAA = QStringLiteral("The FAA region requires Live GNSS, not a fixed location");
     const QString notSet = QStringLiteral("The fixed location is not set");
-    QTest::newRow("eu") << false << 47. << 8. << QString() << true;
+    QTest::newRow("eu") << false << 47. << 64.4712010 << QString() << true;
     QTest::newRow("eu-equator") << false << 0. << 8. << QString() << true;
     QTest::newRow("eu-not-set") << false << 0. << 0. << notSet << false;
     // The flag reports the rule, but the position the user entered is still sent.
@@ -264,7 +264,7 @@ void RemoteIDManagerTest::_fixedLocationPolicy()
                                  }
                                  mavlink_open_drone_id_system_t system{};
                                  mavlink_msg_open_drone_id_system_decode(&message, &system);
-                                 return system.operator_latitude == int(latitude * 1e7) && system.operator_longitude == int(longitude * 1e7) &&
+                                 return system.operator_latitude == qRound(latitude * 1e7) && system.operator_longitude == qRound(longitude * 1e7) &&
                                      system.operator_altitude_geo == (sent ? 500.0f : -1000.0f);
                              })(),
                              TestTimeout::mediumMs());

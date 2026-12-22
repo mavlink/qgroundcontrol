@@ -22,8 +22,8 @@ public:
 
     struct GCSMotionReport
     {
-        int lat_int;            // X Position in WGS84 frame in 1e7 * meters
-        int lon_int;            // Y Position in WGS84 frame in 1e7 * meters
+        int lat_int;            // Latitude in 1e-7 degrees
+        int lon_int;            // Longitude in 1e-7 degrees
         double altMetersAMSL;   // Ground station or fallback home altitude above mean sea level, in meters
         double headingDegrees;  // Course over ground in degrees, the last known one while standing still, or NaN
         double vxMetersPerSec;  // X velocity in NED frame in meter / s
