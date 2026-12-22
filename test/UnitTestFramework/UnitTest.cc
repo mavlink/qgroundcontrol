@@ -550,6 +550,10 @@ void UnitTest::init()
     // warns once per process when a test first lays out text.
     ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("^QFontDatabase: Cannot find font directory")));
 
+    // Windows can refuse a precise timer, such as one of the longest interval. Qt then takes a coarse one, and has warned
+    // of it since 6.12.1.
+    ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("^QEventDispatcherWin32Private::registerTimer: Failed to create a precise timer")));
+
     // Headless software-GL (xvfb) gives GStreamer no usable X11/EGL GL context, so the
     // GL bridge disables itself and falls back to software decode — by design in tests.
     ignoreLogMessage("Video.GStreamer.HwBuffers.GstGlBridge", QtWarningMsg, QRegularExpression(QStringLiteral("GL bridge disabled")));
