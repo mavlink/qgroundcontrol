@@ -1,4 +1,4 @@
-# Correction routing: stream selection, MAVLink packing for vehicles, and UDP input and output.
+# Correction routing: stream selection, MAVLink packing for vehicles, UDP input and output, and the NTRIP caster.
 target_sources(
     ${CMAKE_PROJECT_NAME}
     PRIVATE
@@ -8,6 +8,8 @@ target_sources(
         GPSCorrectionManager.h
         GPSCorrectionSelector.cc
         GPSCorrectionSelector.h
+        RTCMCaster.cc
+        RTCMCaster.h
         RTCMLinkLimiter.cc
         RTCMLinkLimiter.h
         RTCMMAVLink.cc

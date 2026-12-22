@@ -35,7 +35,10 @@
                 },
                 {
                     "control": "component",
-                    "component": "NTRIPPasswordField",
+                    "component": "GPSPasswordField",
+                    "properties": {
+                        "password": "QGroundControl.settingsManager.ntripSettings.ntripPassword"
+                    },
                     "enableWhen": "!ntripActive"
                 },
                 {
@@ -114,6 +117,27 @@
                 {
                     "setting": "gpsCorrectionSettings.rtcmUdpOutputPort",
                     "enableWhen": "QGroundControl.settingsManager.gpsCorrectionSettings.rtcmUdpOutputEnabled.rawValue"
+                }
+            ]
+        },
+        {
+            "heading": "NTRIP Caster",
+            "showWhen": "QGroundControl.settingsManager.gpsCorrectionSettings.userVisible",
+            "keywords": ["ntrip caster", "ntrip server", "share corrections", "rtcm", "base station", "password"],
+            "controls": [
+                {
+                    "setting": "gpsCorrectionSettings.rtcmCasterEnabled"
+                },
+                {
+                    "setting": "gpsCorrectionSettings.rtcmCasterPort",
+                    "enableWhen": "QGroundControl.settingsManager.gpsCorrectionSettings.rtcmCasterEnabled.rawValue"
+                },
+                {
+                    "control": "component",
+                    "component": "GPSPasswordField",
+                    "properties": {
+                        "password": "QGroundControl.settingsManager.gpsCorrectionSettings.rtcmCasterPassword"
+                    }
                 }
             ]
         },

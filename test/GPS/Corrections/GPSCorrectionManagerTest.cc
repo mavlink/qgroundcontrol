@@ -3,6 +3,8 @@
 #include <QtCore/QRegularExpression>
 #include <QtNetwork/QNetworkDatagram>
 #include <QtNetwork/QNetworkInterface>
+#include <QtNetwork/QTcpServer>
+#include <QtNetwork/QTcpSocket>
 #include <QtNetwork/QUdpSocket>
 #include <QtTest/QSignalSpy>
 
@@ -490,6 +492,68 @@ void GPSCorrectionManagerTest::_udpInputRetriesUnavailablePort()
     corrections.setConfiguration({.udpInput = {.enabled = false, .port = port}, .udpOutput = {}});
     QCOMPARE(udpInputPort(corrections), 0);
     QCOMPARE(changes.size(), 3);
+}
+
+void GPSCorrectionManagerTest::_casterServesSelectedStream()
+{
+    QTcpServer holder;
+    QVERIFY(holder.listen(QHostAddress::Any, 0));
+    const quint16 port = holder.serverPort();
+    CorrectionFixture fixture;
+    GPSCorrectionManager& corrections = fixture.corrections;
+    QSignalSpy changes(&corrections, &GPSCorrectionManager::casterChanged);
+    const GPSCorrectionManager::Configuration enabled{.udpInput = {}, .udpOutput = {}, .caster = {.enabled = true, .port = port, .password = QStringLiteral("secret")}};
+
+    expectLogMessage("GPS.Corrections.GPSCorrectionManager", QtWarningMsg, QRegularExpression(QStringLiteral("NTRIP caster unavailable:.*%1").arg(port)));
+    corrections.setConfiguration(enabled);
+    verifyExpectedLogMessage();
+    QVERIFY(corrections.casterError().contains(QString::number(port)));
+    QVERIFY(!corrections.casterListening());
+    // Each tick retries; a repeated failure neither warns nor notifies again.
+    QVERIFY(advanceTick(fixture.scheduler));
+    QCOMPARE(changes.size(), 1);
+    holder.close();
+    QVERIFY(advanceTick(fixture.scheduler));
+    QVERIFY(corrections.casterError().isEmpty());
+    QVERIFY(corrections.casterListening());
+    QCOMPARE(changes.size(), 2);
+
+    QTcpSocket client;
+    client.connectToHost(QHostAddress::LocalHost, port);
+    client.write("GET /QGC HTTP/1.0\r\nAuthorization: Basic " + QByteArray("user:secret").toBase64() + "\r\n\r\n");
+    QTRY_COMPARE_WITH_TIMEOUT(corrections.casterClientCount(), 1, TestTimeout::mediumMs());
+    QCOMPARE(changes.size(), 3);
+
+    // Automatic routing prefers the local base, so NTRIP clients get the same stream as vehicles.
+    const auto local = corrections.openSource(GPSCorrectionSettings::LocalReceiver, {});
+    const QByteArray selected = rtcmMessage(1005, 20);
+    local->submit(selected, fixture.scheduler.nowMs());
+    fixture.submit(rtcmMessage(1077, 30));
+    const QByteArray expected = "ICY 200 OK\r\n\r\n" + selected;
+    QTRY_VERIFY_WITH_TIMEOUT(client.bytesAvailable() >= expected.size(), TestTimeout::mediumMs());
+
+    corrections.setConfiguration({});
+    QVERIFY(!corrections.casterListening());
+    QTRY_COMPARE_WITH_TIMEOUT(client.state(), QAbstractSocket::UnconnectedState, TestTimeout::mediumMs());
+    QCOMPARE(client.readAll(), expected);
+
+    corrections.setConfiguration(enabled);
+    QVERIFY(corrections.casterListening());
+    corrections.shutdown();
+    QVERIFY(!corrections.casterListening());
+}
+
+void GPSCorrectionManagerTest::_casterNeedsPassword()
+{
+    GPSCorrectionManager corrections;
+    QSignalSpy changes(&corrections, &GPSCorrectionManager::casterChanged);
+    corrections.setConfiguration({.udpInput = {}, .udpOutput = {}, .caster = {.enabled = true}});
+    QVERIFY(!corrections.casterListening());
+    QVERIFY(corrections.casterError().contains(QStringLiteral("password")));
+    QCOMPARE(changes.size(), 1);
+    corrections.setConfiguration({});
+    QVERIFY(corrections.casterError().isEmpty());
+    QCOMPARE(changes.size(), 2);
 }
 
 void GPSCorrectionManagerTest::_settingsOwnRouting_data()

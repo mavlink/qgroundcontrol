@@ -23,6 +23,7 @@ qt_add_qml_module(
         Controls/GPSFactTextField.qml
         Controls/GPSField.qml
         Controls/GPSNoteLabel.qml
+        Controls/GPSPasswordField.qml
         Controls/GPSWrappingRow.qml
         Corrections/CorrectionsStatus.qml
         Corrections/CorrectionsVehicles.qml
@@ -31,7 +32,6 @@ qt_add_qml_module(
         NTRIP/NTRIPMountpointBrowser.qml
         NTRIP/NTRIPMountpointFilter.qml
         NTRIP/NTRIPMountpointList.qml
-        NTRIP/NTRIPPasswordField.qml
         NTRIP/NTRIPSavedCasters.qml
         Receiver/GcsPositionStatus.qml
         Receiver/GPSBaseEcef.qml

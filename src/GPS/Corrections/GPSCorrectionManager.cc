@@ -75,6 +75,7 @@ GPSCorrectionManager::GPSCorrectionManager(QObject* parent, RuntimeScheduler* sc
     , _selectedRate([scheduler = _scheduler]() { return scheduler->nowUs(); })
     , _lineRate([scheduler = _scheduler]() { return scheduler->nowUs(); }, LINE_RATE_WINDOW)
     , _udpInput(this, _scheduler)
+    , _caster(this, _scheduler)
     , _alerts{.showAlert = alerts.showAlert ? alerts.showAlert : QGC::showCriticalVehicleMessage, .speak = alerts.speak ? alerts.speak : speakCorrectionAlert}
 {
     qCDebug(GPSCorrectionManagerLog) << this;
@@ -83,12 +84,16 @@ GPSCorrectionManager::GPSCorrectionManager(QObject* parent, RuntimeScheduler* sc
             _udpSource->submit(data, receivedAtMs, sender);
         }
     });
+    connect(&_caster, &RTCMCaster::clientCountChanged, this, &GPSCorrectionManager::casterChanged);
     if (auto* const vehicles = MultiVehicleManager::instance()) {
         connect(vehicles, &MultiVehicleManager::activeVehicleChanged, this, &GPSCorrectionManager::_followActiveVehicle);
         _followActiveVehicle(vehicles->activeVehicle());
     }
     _tickTask.scheduleRepeating(std::chrono::seconds(1), [this]() {
         _retryUdpInput();
+        if (!_casterError.isEmpty()) {
+            _startCaster(_configuration->caster);
+        }
         _selectedRate.refresh();
         _lineRate.refresh();
         _refresh(true);
@@ -121,6 +126,9 @@ void GPSCorrectionManager::setConfiguration(const Configuration& configuration)
     const bool inputNotified = inputChanged && (_applyUdpInput() || enabledChanged);
     // The output also depends on the input port, which it must not feed back into.
     const bool outputNotified = (inputChanged || previous->udpOutput != configuration.udpOutput) && _applyUdpOutput();
+    if (!previous || previous->caster != configuration.caster) {
+        _applyCaster(configuration.caster);
+    }
     _refresh();
     if (inputNotified) {
         emit udpInputChanged();
@@ -147,6 +155,38 @@ bool GPSCorrectionManager::_applyUdpOutput()
         }
     }
     return std::exchange(_udpOutputError, error) != error;
+}
+
+void GPSCorrectionManager::_applyCaster(const CasterConfiguration& caster)
+{
+    const bool wasListening = _caster.isListening();
+    const bool hadError = !_casterError.isEmpty();
+    _caster.stop();
+    _casterError.clear();
+    if (caster.enabled) {
+        _startCaster(caster);
+    } else if (wasListening || hadError) {
+        emit casterChanged();
+    }
+}
+
+void GPSCorrectionManager::_startCaster(const CasterConfiguration& caster)
+{
+    QString error;
+    if (caster.password.isEmpty()) {
+        error = tr("Set a password for the NTRIP caster.");
+    } else if (QString reason; !_caster.start(caster.port, caster.password, &reason)) {
+        //: %1 is a TCP port, %2 the system's reason
+        error = tr("The NTRIP caster cannot listen on TCP port %1: %2").arg(caster.port).arg(reason);
+    }
+    // The tick retries every second, so only a new reason is worth a warning.
+    if (std::exchange(_casterError, error) == error && !error.isEmpty()) {
+        return;
+    }
+    if (!error.isEmpty() && !caster.password.isEmpty()) {
+        qCWarning(GPSCorrectionManagerLog) << "NTRIP caster unavailable:" << error;
+    }
+    emit casterChanged();
 }
 
 bool GPSCorrectionManager::_applyUdpInput()
@@ -236,6 +276,7 @@ void GPSCorrectionManager::_submit(GPSCorrectionSettings::CorrectionSource sourc
             emit vehicleBytesSubmittedChanged();
         }
         _forwardToUdpOutput(data);
+        _caster.send(data);
         emit correctionRouted(source, data);
     }
     _scheduleRefresh();
@@ -537,6 +578,7 @@ void GPSCorrectionManager::shutdown()
     _refreshTask.cancel();
     _rtcmMavlink.setOutputProvider({});
     _udpOutput.stop();
+    _caster.stop();
     _udpSource.reset();
     _selector.shutdown();
     _udpInput.stop();

@@ -16,6 +16,7 @@
 #include "DataRateTracker.h"
 #include "GPSCorrectionLossAlert.h"
 #include "GPSCorrectionSelector.h"
+#include "RTCMCaster.h"
 #include "RTCMMAVLink.h"
 #include "RTCMMessageCount.h"
 #include "RTCMStreamContent.h"
@@ -79,8 +80,8 @@ public:
     bool operator==(const RTCMStationStatus&) const = default;
 };
 
-/// Owns the shared MAVLink sequence domain and the UDP correction input and output for all GPS sources. The selected
-/// stream goes to vehicles over MAVLink and to UDP forwarding. Receipt times are on the scheduler's clock; producers
+/// Owns the shared MAVLink sequence domain, the UDP correction input and output, and the NTRIP caster for all GPS
+/// sources. The selected stream goes to vehicles over MAVLink, to UDP forwarding and to the caster's clients. Receipt times are on the scheduler's clock; producers
 /// on worker threads stamp with the steady clock, which the application's QtRuntimeScheduler uses.
 class GPSCorrectionManager : public QObject
 {
@@ -108,6 +109,9 @@ class GPSCorrectionManager : public QObject
     Q_PROPERTY(quint64                 vehicleBytesSubmitted  READ vehicleBytesSubmitted  NOTIFY vehicleBytesSubmittedChanged  FINAL)
     Q_PROPERTY(QString                 udpInputError          READ udpInputError          NOTIFY udpInputChanged               FINAL)
     Q_PROPERTY(QString                 udpOutputError         READ udpOutputError         NOTIFY udpOutputChanged              FINAL)
+    Q_PROPERTY(bool                    casterListening        READ casterListening        NOTIFY casterChanged                 FINAL)
+    Q_PROPERTY(int                     casterClientCount      READ casterClientCount      NOTIFY casterChanged                 FINAL)
+    Q_PROPERTY(QString                 casterError            READ casterError            NOTIFY casterChanged                 FINAL)
     // clang-format on
 
     friend class GPSCorrectionSourceHandle;
@@ -140,6 +144,14 @@ public:
         bool operator==(const UdpOutputConfiguration&) const = default;
     };
 
+    struct CasterConfiguration
+    {
+        bool enabled = false;
+        quint16 port = 0;
+        QString password{};
+        bool operator==(const CasterConfiguration&) const = default;
+    };
+
     /// The correction settings as values; the application's settings binding supplies them.
     struct Configuration
     {
@@ -151,6 +163,8 @@ public:
         UdpInputConfiguration udpInput;
         /// Forwards the selected stream to a UDP peer.
         UdpOutputConfiguration udpOutput;
+        /// Serves the selected stream to NTRIP clients. A port that cannot be opened is retried every second.
+        CasterConfiguration caster{};
         bool operator==(const Configuration&) const = default;
     };
 
@@ -230,6 +244,13 @@ public:
     /// Why the enabled UDP output does not forward; empty while it forwards or is disabled.
     QString udpOutputError() const { return _udpOutputError; }
 
+    bool casterListening() const { return _caster.isListening(); }
+
+    int casterClientCount() const { return _caster.clientCount(); }
+
+    /// Why the enabled caster is not listening; empty while it listens or is disabled.
+    QString casterError() const { return _casterError; }
+
     Q_INVOKABLE static QString sourceName(int source);
 
 signals:
@@ -250,6 +271,7 @@ signals:
     void vehicleBytesSubmittedChanged();
     void udpInputChanged();
     void udpOutputChanged();
+    void casterChanged();
 
 private:
     struct MessageHistory
@@ -271,7 +293,7 @@ private:
     /// See GPSCorrectionSelector::beginSource(); each source calls _endSource() before it is replaced or stops.
     void _beginSource(GPSCorrectionSettings::CorrectionSource source);
     void _endSource(GPSCorrectionSettings::CorrectionSource source, bool interrupted);
-    /// See GPSCorrectionSelector::submit(); a selected frame goes to vehicles and UDP forwarding.
+    /// See GPSCorrectionSelector::submit(); a selected frame goes to vehicles, UDP forwarding and the caster.
     void _submit(GPSCorrectionSettings::CorrectionSource source, const QString& instance, const QByteArray& data, qint64 receivedAtMs);
     void _forwardToUdpOutput(const QByteArray& data);
     void _trackStream(const GPSCorrectionStream& stream);
@@ -282,6 +304,8 @@ private:
     bool _udpInputEnabled() const;
     void _startUdpInput();
     void _retryUdpInput();
+    void _applyCaster(const CasterConfiguration& caster);
+    void _startCaster(const CasterConfiguration& caster);
 
     void _followActiveVehicle(Vehicle* vehicle);
     void _followActiveLink(const LinkConfiguration* config);
@@ -295,7 +319,7 @@ private:
 
     RuntimeScheduler* const _scheduler;
     ScheduledTask _refreshTask;
-    /// Every second: retries the UDP input, completes the rate window and refreshes the state.
+    /// Every second: retries the UDP input and the caster, completes the rate window and refreshes the state.
     ScheduledTask _tickTask;
     GPSCorrectionSelector _selector;
     DataRateTracker _selectedRate;
@@ -306,6 +330,7 @@ private:
     RTCMUdpInput _udpInput;
     std::unique_ptr<GPSCorrectionSourceHandle> _udpSource;
     UdpForwarder _udpOutput{this};
+    RTCMCaster _caster;
     const Alerts _alerts;
     GPSCorrectionLossAlert _lossAlert;
     GPSCorrectionSettings::CorrectionSource _alertSource = GPSCorrectionSettings::HighestPriority;
@@ -329,6 +354,7 @@ private:
     quint64 _selectedBytesPerSecond = 0;
     QString _udpInputError;
     QString _udpOutputError;
+    QString _casterError;
     bool _activeLinkShared = false;
     QMetaObject::Connection _primaryLinkConnection;
     QMetaObject::Connection _linkLatencyConnection;

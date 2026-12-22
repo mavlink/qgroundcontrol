@@ -54,6 +54,9 @@ CorrectionsConfig correctionsFromSettings(GPSCorrectionSettings* settings, FactR
     configuration.udpOutput.enabled = read(settings->rtcmUdpOutputEnabled()).toBool();
     configuration.udpOutput.address = read(settings->rtcmUdpOutputAddress()).toString().trimmed();
     configuration.udpOutput.port = read(settings->rtcmUdpOutputPort()).value<quint16>();
+    configuration.caster.enabled = read(settings->rtcmCasterEnabled()).toBool();
+    configuration.caster.port = read(settings->rtcmCasterPort()).value<quint16>();
+    configuration.caster.password = read(settings->rtcmCasterPassword()).toString();
     return configuration;
 }
 
@@ -164,9 +167,10 @@ PositionConfig positionFromSettings(PositionSettings settings, FactReader& read)
 bool redacted(const Fact* fact)
 {
     static const QSet<QString> names{
-        QString::fromLatin1(NTRIPSettings::ntripSavedCastersName),       QString::fromLatin1(NTRIPSettings::ntripPasswordName),
-        QString::fromLatin1(RTKSettings::fixedBasePositionLatitudeName), QString::fromLatin1(RTKSettings::fixedBasePositionLongitudeName),
-        QString::fromLatin1(RTKSettings::fixedBasePositionAltitudeName), QString::fromLatin1(RTKSettings::fixedBaseAntennaHeightName),
+        QString::fromLatin1(NTRIPSettings::ntripSavedCastersName),          QString::fromLatin1(NTRIPSettings::ntripPasswordName),
+        QString::fromLatin1(RTKSettings::fixedBasePositionLatitudeName),    QString::fromLatin1(RTKSettings::fixedBasePositionLongitudeName),
+        QString::fromLatin1(RTKSettings::fixedBasePositionAltitudeName),    QString::fromLatin1(RTKSettings::fixedBaseAntennaHeightName),
+        QString::fromLatin1(GPSCorrectionSettings::rtcmCasterPasswordName),
     };
     return names.contains(fact->name());
 }

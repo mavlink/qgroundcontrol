@@ -882,6 +882,8 @@ void GPSSettingsBindingsTest::_settingsLogRedactsSecrets_data()
         return QVariant(QStringLiteral(R"([{"name":"Backup","host":"backup.example.com","port":2101,"password":"%1"}])").arg(QLatin1String(password)));
     };
     QTest::newRow("ntrip-saved-casters") << ntrip->ntripSavedCasters() << casters("private-password") << casters("changed-password") << true;
+    QTest::newRow("caster-password") << SettingsManager::instance()->gpsCorrectionSettings()->rtcmCasterPassword() << QVariant(QStringLiteral("private-password"))
+                                     << QVariant(QStringLiteral("changed-password")) << true;
     QTest::newRow("ntrip-mountpoint") << ntrip->ntripMountpoint() << QVariant(QStringLiteral("MOUNT")) << QVariant(QStringLiteral("OTHER")) << false;
     QTest::newRow("base-latitude") << rtk->fixedBasePositionLatitude() << QVariant(12.3456789) << QVariant(12.5678) << true;
     QTest::newRow("base-longitude") << rtk->fixedBasePositionLongitude() << QVariant(98.7654321) << QVariant(98.1234) << true;
@@ -907,6 +909,8 @@ void GPSSettingsBindingsTest::_settingsLogRedactsSecrets()
     GPSSettingsBindings::bindNtrip(SettingsManager::instance()->ntripSettings(), &ntrip);
     GPSReceiver receiver;
     GPSSettingsBindings::bindReceiver(SettingsManager::instance()->rtkSettings(), &receiver);
+    GPSCorrectionManager corrections;
+    GPSSettingsBindings::bindCorrections(SettingsManager::instance()->gpsCorrectionSettings(), &corrections);
     fact->setRawValue(changed);
     const QString changedValue = fact->rawValue().toString();
 

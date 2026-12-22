@@ -29,9 +29,10 @@ QGCGroupBox {
     readonly property bool _baseKnown: root._fresh && root._basePosition.isValid
     readonly property string _udpInputError: root.corrections.udpInputError
     readonly property string _udpOutputError: root.corrections.udpOutputError
+    readonly property string _casterError: root.corrections.casterError
 
     heading: qsTr("Corrections Status")
-    visible: root.showWhenInactive || root._active || root._udpInputError !== "" || root._udpOutputError !== ""
+    visible: root.showWhenInactive || root._active || root._udpInputError !== "" || root._udpOutputError !== "" || root._casterError !== ""
 
     QGCPalette { id: qgcPal }
 
@@ -227,6 +228,21 @@ QGCGroupBox {
         objectName: "correctionsUdpOutputError"
         visible: root._udpOutputError !== ""
         text: root._udpOutputError
+        warning: true
+    }
+
+    GPSWrappingRow {
+        objectName: "correctionsCasterClients"
+        visible: root.corrections.casterListening
+        //: Devices that receive corrections from QGroundControl's own NTRIP caster
+        label: qsTr("NTRIP caster clients")
+        labelText: root.corrections.casterClientCount.toString()
+    }
+
+    GPSNoteLabel {
+        objectName: "correctionsCasterError"
+        visible: root._casterError !== ""
+        text: root._casterError
         warning: true
     }
 }

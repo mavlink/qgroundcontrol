@@ -42,6 +42,8 @@ private slots:
     void _messageRateForLargeBatches();
     void _udpSettingsAndShutdown();
     void _udpInputRetriesUnavailablePort();
+    void _casterServesSelectedStream();
+    void _casterNeedsPassword();
     void _settingsOwnRouting_data();
     void _settingsOwnRouting();
 };

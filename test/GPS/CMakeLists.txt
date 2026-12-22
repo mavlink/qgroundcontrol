@@ -42,6 +42,7 @@ set(_qgc_gps_suites
     Corrections/GPSCorrectionLossAlertTest
     Corrections/GPSCorrectionManagerTest
     Corrections/GPSCorrectionSelectorTest
+    Corrections/RTCMCasterTest
     Corrections/RTCMMAVLinkPacketTest
     Corrections/RTCMMAVLinkTest
     Corrections/RTCMUdpInputTest

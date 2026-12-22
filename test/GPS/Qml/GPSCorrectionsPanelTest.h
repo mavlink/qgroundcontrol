@@ -10,6 +10,7 @@ class GPSCorrectionsPanelTest : public GPSTest::NTRIPTestBase
 
 private slots:
     void _correctionsStatusShowsStreamContent();
+    void _correctionsStatusShowsCaster();
     void _correctionsStatusShowsVehicles();
     void _correctionsStatusShowsSelectedStream();
     void _selectedMessageRates();

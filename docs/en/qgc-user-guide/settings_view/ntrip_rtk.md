@@ -170,6 +170,21 @@ The counters include all valid incoming messages. Changing the filter does not r
 
 If a UDP send fails, **Corrections Status** shows the destination and the system error until a send succeeds or you change the output settings.
 
+## NTRIP caster {#caster}
+
+QGC can share the stream selected for vehicles with other devices, such as a second ground station or a survey rover, so that they use the same base station.
+
+- **Share corrections over NTRIP**—start the caster. It is off by default.
+- **Caster port**—TCP port that clients connect to. The default is 2101.
+- **Caster password**—required. Clients can use any username.
+
+On the other device, enter this computer's IP address and the port, the mountpoint `QGC` and the password, and turn TLS off.
+**Corrections Status** shows how many clients are connected, or why the caster could not start. Your firewall must allow incoming connections to QGC.
+
+Up to eight devices can connect at once. QGC disconnects one that is too slow to keep up.
+The connection is not encrypted, and corrections contain the base station's position. Use the caster only on a network you trust.
+QGC refuses to connect to its own caster. Do not have two ground stations take corrections from each other, which would send the same corrections round in a loop.
+
 ## Correction routing
 
 - **Vehicle correction source**—_Highest priority_ sends one fresh stream to vehicles, preferring the local base station, then NTRIP, then UDP, and switches when the preferred stream stops. Selecting a source category uses only that category, without falling back to another. With _NTRIP_ or _UDP_ selected, vehicles do not get the corrections of a connected base, and the receiver status warns you. When several UDP senders deliver, QGC stays on the first fresh one.
@@ -183,9 +198,9 @@ Vehicles still get current corrections, but less often. For the full rate, use a
 The warning uses the average rate over 10 seconds and the baud rate set for the link. QGC cannot tell when a radio's over-the-air rate is lower, or when a network link is too slow.
 
 QGC broadcasts corrections on each selected link. When you target the active vehicle, **Corrections Status** warns if another vehicle uses that link, even as a backup.
-Use separate links if the vehicles need different corrections. The choice of vehicles does not affect UDP forwarding.
+Use separate links if the vehicles need different corrections. The choice of vehicles does not affect UDP forwarding or the NTRIP caster.
 
-Vehicle links and UDP forwarding use the same selected stream.
+Vehicle links, UDP forwarding and the NTRIP caster use the same selected stream.
 QGroundControl does not send corrections over links marked **High Latency** in [Communication Links](comm_links.md).
 If corrections are arriving but the active vehicle's primary link is marked **High Latency**, **Corrections Status** shows a warning.
-Other vehicles on regular links and UDP forwarding are unaffected. Corrections resume for the active vehicle when it switches to a regular link.
+Other vehicles on regular links, UDP forwarding and the NTRIP caster are unaffected. Corrections resume for the active vehicle when it switches to a regular link.

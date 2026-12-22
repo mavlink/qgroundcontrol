@@ -760,4 +760,35 @@ void GPSCorrectionsPanelTest::_correctionsStatusShowsStreamContent()
     QVERIFY(!warning->property("visible").toBool());
 }
 
+void GPSCorrectionsPanelTest::_correctionsStatusShowsCaster()
+{
+    GPSCorrectionManager corrections;
+    GPSTest::QmlWindowFixture window;
+    GPSTest::QmlEngine engine;
+    std::unique_ptr<QObject> status = engine.create(
+        GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/Corrections/CorrectionsStatus.qml")),
+        {{QStringLiteral("parent"), QVariant::fromValue(window.contentItem())},
+         {QStringLiteral("corrections"), QVariant::fromValue(&corrections)},
+         {QStringLiteral("showWhenInactive"), false}});
+    QVERIFY2(status, qPrintable(engine.lastError()));
+    auto* clients = status->findChild<QObject*>(QStringLiteral("correctionsCasterClients"));
+    auto* error = status->findChild<QObject*>(QStringLiteral("correctionsCasterError"));
+    QVERIFY(clients && error);
+    QVERIFY(!status->property("visible").toBool());
+
+    // A caster that cannot start is shown even without a correction source.
+    corrections.setConfiguration({.udpInput = {}, .udpOutput = {}, .caster = {.enabled = true}});
+    QVERIFY(status->property("visible").toBool());
+    QVERIFY(error->property("visible").toBool());
+    QCOMPARE(error->property("text").toString(), corrections.casterError());
+    QVERIFY(!clients->property("visible").toBool());
+
+    corrections.setConfiguration({.udpInput = {}, .udpOutput = {}, .caster = {.enabled = true, .password = QStringLiteral("secret")}});
+    QVERIFY(corrections.casterListening());
+    const auto source = corrections.openSource(GPSCorrectionSettings::LocalReceiver, {});
+    QTRY_VERIFY_WITH_TIMEOUT(clients->property("visible").toBool(), TestTimeout::mediumMs());
+    QCOMPARE(clients->property("labelText").toString(), QStringLiteral("0"));
+    QVERIFY(!error->property("visible").toBool());
+}
+
 UT_REGISTER_TEST(GPSCorrectionsPanelTest)
