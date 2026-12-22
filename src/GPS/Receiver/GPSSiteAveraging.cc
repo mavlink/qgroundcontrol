@@ -3,9 +3,7 @@
 #include <cmath>
 #include <utility>
 
-#include <QtCore/QtMath>
-
-#include "GPSReceiverReports.h"
+#include "GPSProtocolMath.h"
 #include "QGCLoggingCategory.h"
 #include "RTKBaseSite.h"
 #include "RTKSettings.h"
@@ -14,8 +12,6 @@
 QGC_LOGGING_CATEGORY(GPSSiteAveragingLog, "GPS.Receiver.GPSSiteAveraging")
 
 namespace {
-
-constexpr double METERS_PER_DEGREE = 111320.;
 
 bool measured(float accuracyMeters)
 {
@@ -101,25 +97,22 @@ void GPSSiteAveraging::addReport(const GPSNavigationValues& navigation, quint64 
 
 void GPSSiteAveraging::_addSample(Status& status, const GPSNavigationValues& navigation, quint64 receivedAtUs)
 {
+    const GPSEllipsoidPosition position{navigation.latitudeDegrees, navigation.longitudeDegrees, navigation.altitudeEllipsoidMeters};
     if (!_samples) {
-        _samples =
-            Samples{.latitude = navigation.latitudeDegrees, .longitude = navigation.longitudeDegrees, .altitude = navigation.altitudeEllipsoidMeters, .startedAtUs = receivedAtUs};
+        _samples = Samples{.first = position, .startedAtUs = receivedAtUs};
     }
     Samples& samples = *_samples;
-    const double latitudeOffset = navigation.latitudeDegrees - samples.latitude;
-    const double longitudeOffset = wrappedLongitude(navigation.longitudeDegrees - samples.longitude);
-    const double altitudeOffset = navigation.altitudeEllipsoidMeters - samples.altitude;
-    const double east = longitudeOffset * METERS_PER_DEGREE * std::cos(qDegreesToRadians(samples.latitude));
-    if (std::hypot(latitudeOffset * METERS_PER_DEGREE, east, altitudeOffset) > MAXIMUM_DISTANCE_METERS) {
+    const GPSEllipsoidPosition& first = samples.first;
+    if (GPSProtocolMath::distance(GPSProtocolMath::toEcef(first), GPSProtocolMath::toEcef(position)) > MAXIMUM_DISTANCE_METERS) {
         _samples.reset();
         status = _stopped(true, tr("The position moved while averaging. Keep the antenna still and start again."));
         return;
     }
     samples.latestAtUs = receivedAtUs;
     ++samples.count;
-    samples.latitudeOffsets += latitudeOffset;
-    samples.longitudeOffsets += longitudeOffset;
-    samples.altitudeOffsets += altitudeOffset;
+    samples.latitudeOffsets += position.latitudeDegrees - first.latitudeDegrees;
+    samples.longitudeOffsets += wrappedLongitude(position.longitudeDegrees - first.longitudeDegrees);
+    samples.altitudeOffsets += position.altitudeMeters - first.altitudeMeters;
     samples.accuracies += std::hypot(navigation.horizontalAccuracyMeters, navigation.verticalAccuracyMeters);
 
     const std::chrono::microseconds elapsed(receivedAtUs - samples.startedAtUs);
@@ -129,8 +122,9 @@ void GPSSiteAveraging::_addSample(Status& status, const GPSNavigationValues& nav
     }
     status.state = State::Complete;
     status.elapsedSeconds = durationSeconds();
-    status.position = QGeoCoordinate(samples.latitude + samples.latitudeOffsets / samples.count, wrappedLongitude(samples.longitude + samples.longitudeOffsets / samples.count),
-                                     samples.altitude + samples.altitudeOffsets / samples.count);
+    status.position =
+        QGeoCoordinate(first.latitudeDegrees + samples.latitudeOffsets / samples.count, wrappedLongitude(first.longitudeDegrees + samples.longitudeOffsets / samples.count),
+                       first.altitudeMeters + samples.altitudeOffsets / samples.count);
     status.accuracy = samples.accuracies / samples.count;
     _samples.reset();
 }

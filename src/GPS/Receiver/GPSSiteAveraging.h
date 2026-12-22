@@ -8,7 +8,7 @@
 #include <QtPositioning/QGeoCoordinate>
 #include <QtQmlIntegration/QtQmlIntegration>
 
-struct GPSNavigationValues;
+#include "GPSReceiverReports.h"
 
 /// Averages the RTK fixed position of a receiver that stands still, to save it as a base site. The site is in the
 /// coordinate system of the corrections the receiver takes, and as accurate as their base.
@@ -98,9 +98,7 @@ private:
     /// Sums of the offsets from the first report, which keep the precision that sums of coordinates would lose.
     struct Samples
     {
-        double latitude = 0.;
-        double longitude = 0.;
-        double altitude = 0.;
+        GPSEllipsoidPosition first{};
         quint64 startedAtUs = 0;
         quint64 latestAtUs = 0;
         int count = 0;
