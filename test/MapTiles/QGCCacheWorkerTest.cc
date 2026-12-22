@@ -393,20 +393,20 @@ void QGCCacheWorkerTest::_testRetiredTileSetsAreAnnounced()
     worker.wait(TestTimeout::mediumMs());
 }
 
-void QGCCacheWorkerTest::_testResetDatabase()
+void QGCCacheWorkerTest::_testClearCache()
 {
     QGCCacheWorker worker;
-    worker.setDatabaseFile(tempFilePath("reset.db"));
+    worker.setDatabaseFile(tempFilePath("clear.db"));
     QVERIFY(_startWorker(worker));
 
     auto* tile = new QGCCacheTile(QStringLiteral("r1"), QByteArray("data"), QStringLiteral("png"), kTestProviderType);
     QVERIFY(worker.enqueueTask(new QGCSaveTileTask(tile)));
 
-    auto* resetTask = new QGCResetTask();
-    bool resetDone = false;
-    connect(resetTask, &QGCResetTask::resetCompleted, this, [&]() { resetDone = true; }, Qt::QueuedConnection);
-    QVERIFY(worker.enqueueTask(resetTask));
-    QTRY_VERIFY_WITH_TIMEOUT(resetDone, TestTimeout::mediumMs());
+    auto* clearTask = new QGCClearCacheTask();
+    bool cleared = false;
+    connect(clearTask, &QGCClearCacheTask::cacheCleared, this, [&]() { cleared = true; }, Qt::QueuedConnection);
+    QVERIFY(worker.enqueueTask(clearTask));
+    QTRY_VERIFY_WITH_TIMEOUT(cleared, TestTimeout::mediumMs());
 
     // Verify saved tile is gone
     auto* fetchTask = new QGCFetchTileTask(QStringLiteral("r1"));

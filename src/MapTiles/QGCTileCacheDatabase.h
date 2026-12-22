@@ -50,7 +50,8 @@ public:
     bool deleteTileSet(quint64 id);
     bool renameTileSet(quint64 setID, const QString& newName);
     std::optional<quint64> findTileSetID(const QString& name);
-    bool resetDatabase();
+    /// Deletes the tiles that are in no offline tile set
+    bool deleteCachedTiles();
 
     // Downloads
     QList<QGCTile> getTileDownloadList(quint64 setID, int count);

@@ -207,21 +207,28 @@ void QGCTileCacheDatabaseTest::_testDeleteTileSet()
     QVERIFY(sets[0].defaultSet);
 }
 
-void QGCTileCacheDatabaseTest::_testResetDatabase()
+void QGCTileCacheDatabaseTest::_testDeleteCachedTilesKeepsOfflineSets()
 {
     auto db = _createInitializedDB();
+    quint64 setID = 0;
+    _insertTileSet(db.get(), QStringLiteral("Offline"), setID);
 
-    QVERIFY(db->saveTile(QStringLiteral("h1"), QStringLiteral("png"), QByteArray("d1"), kFixedProviderType, QGCTileCacheDatabase::kInvalidTileSet));
-    QVERIFY(db->findTile(QStringLiteral("h1")).has_value());
+    const QByteArray data(100, 'C');
+    QVERIFY(db->saveTile(QStringLiteral("cached"), QStringLiteral("png"), data, kFixedProviderType, QGCTileCacheDatabase::kInvalidTileSet));
+    QVERIFY(db->saveTile(QStringLiteral("of the set"), QStringLiteral("png"), data, kFixedProviderType, setID));
+    // A tile that a map saved before the set was made of its area is in both
+    QVERIFY(db->saveTile(QStringLiteral("in both"), QStringLiteral("png"), data, kFixedProviderType, QGCTileCacheDatabase::kInvalidTileSet));
+    QVERIFY(db->saveTile(QStringLiteral("in both"), QStringLiteral("png"), data, kFixedProviderType, setID));
 
-    QVERIFY(db->resetDatabase());
-    QVERIFY(db->isValid());
+    QVERIFY(db->deleteCachedTiles());
 
-    QVERIFY(!db->findTile(QStringLiteral("h1")).has_value());
-
-    const auto sets = db->getTileSets();
-    QCOMPARE(sets.size(), 1);
-    QVERIFY(sets[0].defaultSet);
+    QVERIFY(!db->findTile(QStringLiteral("cached")).has_value());
+    QVERIFY(db->findTile(QStringLiteral("of the set")).has_value());
+    QVERIFY(db->findTile(QStringLiteral("in both")).has_value());
+    QCOMPARE(db->computeSetTotals(setID, false, 2, kFixedProviderType).savedTileCount, 2U);
+    QCOMPARE(db->getTileSets().size(), 2);
+    // The cache takes tiles as before
+    QVERIFY(db->saveTile(QStringLiteral("cached later"), QStringLiteral("png"), data, kFixedProviderType, QGCTileCacheDatabase::kInvalidTileSet));
 }
 
 void QGCTileCacheDatabaseTest::_testComputeTotals()
@@ -599,7 +606,7 @@ void QGCTileCacheDatabaseTest::_testOperationsAfterDisconnect()
     verifyExpectedLogMessage();
 
     expectLogMessage(categoryPattern, QtWarningMsg, disconnectedPattern);
-    QVERIFY(!db->resetDatabase());
+    QVERIFY(!db->deleteCachedTiles());
     verifyExpectedLogMessage();
 }
 
@@ -798,12 +805,12 @@ void QGCTileCacheDatabaseTest::_testUpdateDataVersion()
         QVERIFY2(query.value(3).toString().contains(QStringLiteral("idx_tiles_type")), qPrintable(query.value(3).toString()));
     }
 
-    // A reset cache has no tiles, and still knows the version this session saw published: terrain
+    // A cleared cache has no such tiles, and still knows the version this session saw published: terrain
     // downloaded from here on is of that version, not of whichever one the next session finds
-    QVERIFY(db->resetDatabase());
-    QVERIFY(db->saveTile(QStringLiteral("terrain_after_reset"), QStringLiteral("png"), data, terrain, QGCTileCacheDatabase::kInvalidTileSet));
+    QVERIFY(db->deleteCachedTiles());
+    QVERIFY(db->saveTile(QStringLiteral("terrain_after_clear"), QStringLiteral("png"), data, terrain, QGCTileCacheDatabase::kInvalidTileSet));
     QCOMPARE(db->updateDataVersion(terrain, QStringLiteral("1.0.3")), std::optional<bool>(true));
-    QVERIFY(!db->findTile(QStringLiteral("terrain_after_reset")).has_value());
+    QVERIFY(!db->findTile(QStringLiteral("terrain_after_clear")).has_value());
 
     expectLogMessage("MapTiles.QGCMapUrlEngine", QtWarningMsg, QRegularExpression(QStringLiteral("provider not found for type")));
     QVERIFY(!db->updateDataVersion(QStringLiteral("No Such Provider"), QStringLiteral("1.0.0")).has_value());

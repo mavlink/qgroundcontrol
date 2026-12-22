@@ -20,7 +20,7 @@ private slots:
     void _testFetchTileSets();
     void _testCreateAndDeleteTileSet();
     void _testPruneCache();
-    void _testResetDatabase();
+    void _testClearCache();
     void _testUpdateDataVersion();
     void _testRetiredTileSetsAreAnnounced();
     void _testStopWhileProcessing();

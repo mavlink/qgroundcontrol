@@ -18,4 +18,5 @@ private slots:
     void _listedTileSetsKeepTheirObjects();
     void _tileSetsDeletedForTheirDataVersionLeaveTheList();
     void _deletingATileSetStopsItsDownload();
+    void _clearingTheCacheLeavesTileSetsAndTheirDownloads();
 };

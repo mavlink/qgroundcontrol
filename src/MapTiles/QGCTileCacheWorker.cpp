@@ -183,8 +183,8 @@ void QGCCacheWorker::_runTask(QGCMapTask* task)
     case QGCMapTask::TaskType::taskPruneCache:
         _pruneCache(task);
         break;
-    case QGCMapTask::TaskType::taskReset:
-        _resetCacheDatabase(task);
+    case QGCMapTask::TaskType::taskClearCache:
+        _clearCache(task);
         break;
     case QGCMapTask::TaskType::taskExport:
         _exportSets(task);
@@ -406,20 +406,19 @@ void QGCCacheWorker::_renameTileSet(QGCMapTask* mtask)
     }
 }
 
-void QGCCacheWorker::_resetCacheDatabase(QGCMapTask* mtask)
+void QGCCacheWorker::_clearCache(QGCMapTask* mtask)
 {
     if (!_testTask(mtask)) {
         return;
     }
 
-    QGCResetTask* task = static_cast<QGCResetTask*>(mtask);
-    if (!_database->resetDatabase()) {
-        mtask->setError("Error resetting cache database");
+    QGCClearCacheTask* task = static_cast<QGCClearCacheTask*>(mtask);
+    if (!_database->deleteCachedTiles()) {
+        mtask->setError("Error clearing cache database");
         return;
     }
-    _dbValid = _database->isValid();
     _releasePending = true;
-    task->setResetCompleted();
+    task->setCacheCleared();
 }
 
 void QGCCacheWorker::_updateDataVersion(QGCMapTask* mtask)

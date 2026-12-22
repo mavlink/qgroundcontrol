@@ -22,7 +22,7 @@ private slots:
     void _testRenameTileSet();
     void _testFindTileSetID();
     void _testDeleteTileSet();
-    void _testResetDatabase();
+    void _testDeleteCachedTilesKeepsOfflineSets();
     void _testComputeTotals();
     void _testComputeSetTotalsDefault();
     void _testPruneCache();

@@ -282,18 +282,14 @@ void QGCMapEngineManager::deleteTileSet(QGCCachedTileSet* tileSet)
     qCDebug(QGCMapEngineManagerLog) << "Deleting tile set" << tileSet->name();
 
     if (tileSet->defaultSet()) {
-        for (int i = 0; i < _tileSets->count(); i++) {
-            QGCCachedTileSet* const set = qobject_cast<QGCCachedTileSet*>(_tileSets->get(i));
-            if (set) {
-                // The reset deletes every set's row: a download left running would save tiles
-                // into a row that is gone
-                set->stopDownload();
-                set->setDeleting(true);
-            }
-        }
+        // The offline tile sets, and their downloads, are left alone
+        tileSet->setDeleting(true);
 
-        QGCResetTask* task = new QGCResetTask();
-        (void) connect(task, &QGCResetTask::resetCompleted, this, &QGCMapEngineManager::_resetCompleted);
+        QGCClearCacheTask* task = new QGCClearCacheTask();
+        (void) connect(task, &QGCClearCacheTask::cacheCleared, tileSet, [tileSet]() { tileSet->setDeleting(false); });
+        // Brings the listed sets up to date in place: a set that is downloading stays the one that shows it
+        (void) connect(task, &QGCClearCacheTask::cacheCleared, this, &QGCMapEngineManager::loadTileSets);
+        (void) connect(task, &QGCMapTask::error, tileSet, [tileSet]() { tileSet->setDeleting(false); });
         (void) connect(task, &QGCMapTask::error, this, &QGCMapEngineManager::taskError);
         if (!getQGCMapEngine()->addTask(task)) {
             task->deleteLater();
@@ -364,8 +360,8 @@ void QGCMapEngineManager::taskError(QGCMapTask::TaskType type, const QString& er
     case QGCMapTask::TaskType::taskDeleteTileSet:
         task = tr("Delete Tile Set");
         break;
-    case QGCMapTask::TaskType::taskReset:
-        task = tr("Reset Tile Sets");
+    case QGCMapTask::TaskType::taskClearCache:
+        task = tr("Clear Tile Cache");
         break;
     case QGCMapTask::TaskType::taskExport:
         task = tr("Export Tile Sets");

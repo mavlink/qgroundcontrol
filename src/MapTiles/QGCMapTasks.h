@@ -266,20 +266,21 @@ private:
 
 //-----------------------------------------------------------------------------
 
-class QGCResetTask : public QGCMapTask
+/// Deletes the tiles that are in no offline tile set
+class QGCClearCacheTask : public QGCMapTask
 {
     Q_OBJECT
 
 public:
-    explicit QGCResetTask(QObject* parent = nullptr)
-        : QGCMapTask(TaskType::taskReset, parent)
+    explicit QGCClearCacheTask(QObject* parent = nullptr)
+        : QGCMapTask(TaskType::taskClearCache, parent)
     {}
-    ~QGCResetTask() = default;
+    ~QGCClearCacheTask() = default;
 
-    void setResetCompleted() { emit resetCompleted(); }
+    void setCacheCleared() { emit cacheCleared(); }
 
 signals:
-    void resetCompleted();
+    void cacheCleared();
 };
 
 //-----------------------------------------------------------------------------

@@ -103,7 +103,7 @@ After updating, the map can show tiles of a different map type than the one sele
 Terrain elevation is not affected.
 
 To fix this, delete the cache once: in **Application Settings > Maps**, under **Offline Maps**, open **Default Tile Set** and press **Delete**.
-This also deletes the tile sets you created, so download those again afterwards.
+Then delete each tile set you created with V5.1 in the same way, and download it again.
 See [Maps](../settings_view/maps.md#offline-maps) for details. Other platforms are not affected.
 
 ### Import Zipped Tile Sets

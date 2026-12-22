@@ -779,7 +779,7 @@ GeoMapView {
                     return ""
                 }
                 if (_map.tileSet.defaultSet) {
-                    return qsTr("This will delete all tiles INCLUDING the tile sets you have created yourself.\n\nIs this really what you want?")
+                    return qsTr("This will delete all tiles that are not in a tile set you have created yourself.\n\nIs this really what you want?")
                 }
                 return qsTr("Delete %1 and all its tiles.\n\nIs this really what you want?").arg(_map.tileSet.name)
             }

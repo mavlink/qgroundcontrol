@@ -159,8 +159,6 @@ private slots:
 
     void _importLeftOutTiles(quint64 count, const QStringList& setNames);
 
-    void _resetCompleted() { _reloadTileSets(); }
-
     void _tileSetDeleted(quint64 setID);
     void _tileSetFetched(QGCCachedTileSet* tileSets);
     void _tileSetSaved(QGCCachedTileSet* set);

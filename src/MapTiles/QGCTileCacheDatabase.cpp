@@ -591,33 +591,25 @@ std::optional<quint64> QGCTileCacheDatabase::findTileSetID(const QString& name)
     return std::nullopt;
 }
 
-bool QGCTileCacheDatabase::resetDatabase()
+bool QGCTileCacheDatabase::deleteCachedTiles()
 {
     if (!_ensureConnected()) {
         return false;
     }
 
-    _defaultSet = kInvalidTileSet;
-
-    QGCSqlHelper::Transaction txn(_database());
-    if (!txn.ok()) {
-        qCWarning(QGCTileCacheDatabaseLog) << "Failed to start transaction for resetDatabase";
-        return false;
-    }
-    QSqlQuery query(_database());
     // DataVersions stays: tiles downloaded from here on are of the versions it records, and
     // without them the next version check would take those tiles for whatever is published then
-    if (!query.exec("DROP TABLE IF EXISTS TilesDownload") || !query.exec("DROP TABLE IF EXISTS SetTiles") || !query.exec("DROP TABLE IF EXISTS Tiles") ||
-        !query.exec("DROP TABLE IF EXISTS TileSets")) {
-        qCWarning(QGCTileCacheDatabaseLog) << "Failed to drop tables:" << query.lastError().text();
+    QSqlQuery query(_database());
+    if (!query.prepare(QStringLiteral("DELETE FROM Tiles WHERE tileID IN (%1)").arg(kUniqueTilesSubquery))) {
+        qCWarning(QGCTileCacheDatabaseLog) << "Failed to prepare cached tiles delete:" << query.lastError().text();
         return false;
     }
-    if (!txn.commit()) {
-        qCWarning(QGCTileCacheDatabaseLog) << "Failed to commit table drops in resetDatabase";
+    query.addBindValue(_getDefaultTileSet());
+    if (!query.exec()) {
+        qCWarning(QGCTileCacheDatabaseLog) << "Failed to delete cached tiles:" << query.lastError().text();
         return false;
     }
-    _valid = _createDB(_database());
-    return _valid;
+    return true;
 }
 
 QList<QGCTile> QGCTileCacheDatabase::getTileDownloadList(quint64 setID, int count)

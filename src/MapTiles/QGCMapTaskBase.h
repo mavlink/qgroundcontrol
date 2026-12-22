@@ -20,7 +20,7 @@ public:
         taskDeleteTileSet,
         taskRenameTileSet,
         taskPruneCache,
-        taskReset,
+        taskClearCache,
         taskExport,
         taskImport,
         taskUpdateDataVersion

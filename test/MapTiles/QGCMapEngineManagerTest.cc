@@ -431,4 +431,52 @@ void QGCMapEngineManagerTest::_deletingATileSetStopsItsDownload()
     waitForTileCache();
 }
 
+void QGCMapEngineManagerTest::_clearingTheCacheLeavesTileSetsAndTheirDownloads()
+{
+    getQGCMapEngine()->ensureInitialized();
+    QGCCachedTileSet* const created = createTerrainTileSet(36.03);
+    QVERIFY(created);
+    const quint64 setID = created->id();
+    const auto cleanup = qScopeGuard([created]() { deleteTerrainTileSets({created}); });
+
+    QGCMapEngineManager manager;
+    const auto deleteLoaded = qScopeGuard([&manager]() { deleteLoadedTileSets(manager); });
+    manager.loadTileSets();
+    waitForTileCache();
+    QGCCachedTileSet* const listed = listedTileSet(manager, setID);
+    QVERIFY(listed);
+    QGCCachedTileSet* defaultSet = nullptr;
+    for (int i = 0; i < manager.tileSets()->count(); i++) {
+        QGCCachedTileSet* const tileSet = qobject_cast<QGCCachedTileSet*>(manager.tileSets()->get(i));
+        if (tileSet && tileSet->defaultSet()) {
+            defaultSet = tileSet;
+        }
+    }
+    QVERIFY(defaultSet);
+
+    ScriptedTerrainDataMonitor monitor;
+    monitor.succeedCheck();
+    CannedNetworkAccessManager server;
+    server.holdReplies = true;
+    server.body = UnitTestTileGenerator::syntheticTerrariumTileData(1, 1, QGCTerrainElevationProvider::kMaxZoom);
+    listed->setDataMonitor(&monitor);
+    listed->setNetworkManager(&server);
+    listed->createDownloadTask();
+    QTRY_VERIFY_WITH_TIMEOUT(!server.replies.isEmpty(), TestTimeout::mediumMs());
+
+    manager.deleteTileSet(defaultSet);
+    QVERIFY(defaultSet->deleting());
+    QTRY_VERIFY_WITH_TIMEOUT(!defaultSet->deleting(), TestTimeout::mediumMs());
+    waitForTileCache();
+
+    // The page goes on showing the download, which completes
+    QCOMPARE(listedTileSet(manager, setID), listed);
+    QVERIFY(listed->downloading());
+    for (CannedNetworkReply* const reply : std::as_const(server.replies)) {
+        reply->finishNormally();
+    }
+    QTRY_VERIFY_WITH_TIMEOUT(listed->complete(), TestTimeout::mediumMs());
+    waitForTileCache();
+}
+
 UT_REGISTER_TEST(QGCMapEngineManagerTest)
