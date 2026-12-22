@@ -256,7 +256,7 @@ void RTCMMAVLinkVehicleTest::_primaryLinkLatencySwitch()
     QCOMPARE(links->primaryLinkName(), QStringLiteral("Regular"));
 
     GPSTest::QmlEngine engine;
-    auto status = engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/CorrectionsStatus.qml")));
+    auto status = engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/Corrections/CorrectionsStatus.qml")));
     QVERIFY2(status, qPrintable(engine.lastError()));
     auto* warning = status->findChild<QQuickItem*>(QStringLiteral("correctionsHighLatencyWarning"));
     QVERIFY(warning);
@@ -418,7 +418,8 @@ void RTCMMAVLinkVehicleTest::_settingSelectsVehicles()
     QVERIFY(frameReaches(true, false));
 
     GPSTest::QmlEngine engine;
-    auto panel = engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/CorrectionsStatus.qml")), {{QStringLiteral("corrections"), QVariant::fromValue(&corrections)}});
+    auto panel =
+        engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/Corrections/CorrectionsStatus.qml")), {{QStringLiteral("corrections"), QVariant::fromValue(&corrections)}});
     QVERIFY2(panel, qPrintable(engine.lastError()));
     auto* shared = panel->findChild<QQuickItem*>(QStringLiteral("correctionsSharedLinkWarning"));
     auto* unavailable = panel->findChild<QQuickItem*>(QStringLiteral("correctionsNoVehicleOutput"));

@@ -42,7 +42,7 @@ struct EnteredCaster
 /// The Saved Casters group inside @a window; null on failure, with the reason in lastError().
 std::unique_ptr<QObject> createGroup(GPSTest::QmlEngine& engine, const GPSTest::QmlWindowFixture& window)
 {
-    return engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/NTRIPSavedCasters.qml")),
+    return engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/NTRIP/NTRIPSavedCasters.qml")),
                          {{QStringLiteral("parent"), QVariant::fromValue(window.contentItem())}, {QStringLiteral("width"), 600}});
 }
 

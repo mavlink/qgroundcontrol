@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 
 import QGroundControl
+import QGroundControl.GPS
 
 GPSNoteLabel {
     id: root

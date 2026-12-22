@@ -50,7 +50,7 @@ std::unique_ptr<QObject> createReceiverStatus(GPSTest::QmlEngine& engine, GPSRec
     if (width > 0) {
         properties.insert(QStringLiteral("width"), width);
     }
-    return engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/GPSReceiverStatus.qml")), properties);
+    return engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/Receiver/GPSReceiverStatus.qml")), properties);
 }
 
 /// A receiver session that follows the settings; scripted workers stand in for the receiver hardware.
@@ -89,7 +89,7 @@ struct Panel
     [[nodiscard]] bool create()
     {
         item = engine.create(
-            GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/GPSReceiverSettings.qml")),
+            GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/Receiver/GPSReceiverSettings.qml")),
             {{QStringLiteral("receiver"), QVariant::fromValue(&receiver.gps)},
              {QStringLiteral("settings"), QVariant::fromValue(settings.settings)},
              {QStringLiteral("autoConnectFact"), QVariant::fromValue(settings.autoConnect)},
@@ -1935,7 +1935,7 @@ void GPSReceiverSettingsTest::_horizontalAccuracyLabel()
     Fact* const units = SettingsManager::instance()->unitsSettings()->horizontalDistanceUnits();
     saved.setFactValue(units, UnitsSettings::HorizontalDistanceUnitsMeters);
     GPSTest::QmlEngine engine;
-    std::unique_ptr<QObject> panel = engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/GcsPositionStatus.qml")),
+    std::unique_ptr<QObject> panel = engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/Receiver/GcsPositionStatus.qml")),
                                                    {{QStringLiteral("gcsPosition"), QVariant::fromValue(QGeoCoordinate(47.0, 8.0))}, {QStringLiteral("horizontalAccuracy"), 5.1}});
     QVERIFY2(panel, qPrintable(engine.lastError()));
     auto* accuracy = panel->findChild<QObject*>(QStringLiteral("gcsHorizontalAccuracy"));

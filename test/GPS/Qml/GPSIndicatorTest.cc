@@ -719,7 +719,7 @@ void GPSIndicatorTest::_fixedBaseMismatch()
     auto indicator = createIndicator(
         engine, window, {{QStringLiteral("_receiver"), QVariant::fromValue(&harness.receiver)}, {QStringLiteral("_correctionState"), int(GPSCorrectionManager::State::Waiting)}});
     QVERIFY2(indicator, qPrintable(engine.lastError()));
-    auto status = engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/GPSReceiverStatus.qml")),
+    auto status = engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/Receiver/GPSReceiverStatus.qml")),
                                 {{QStringLiteral("receiver"), QVariant::fromValue(&harness.receiver)}, {QStringLiteral("width"), 200}});
     QVERIFY2(status, qPrintable(engine.lastError()));
     auto* label = indicator->findChild<QQuickItem*>(QStringLiteral("gpsCorrectionsLabel"));
@@ -811,7 +811,7 @@ void GPSIndicatorTest::_receiverAntennaWarning()
     facts.setLiveUpdates(true);
     GPSTest::QmlWindowFixture window;
     GPSTest::QmlEngine engine;
-    auto status = engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/GPSReceiverStatus.qml")),
+    auto status = engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/Receiver/GPSReceiverStatus.qml")),
                                 {{QStringLiteral("parent"), QVariant::fromValue(window.contentItem())}, {QStringLiteral("receiver"), QVariant::fromValue(&receiver)}});
     QVERIFY2(status, qPrintable(engine.lastError()));
     std::unique_ptr<QObject> indicator = createIndicator(

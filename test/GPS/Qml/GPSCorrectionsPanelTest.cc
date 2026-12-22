@@ -39,7 +39,7 @@ namespace {
 std::unique_ptr<QObject> createConnectionPanel(GPSTest::QmlEngine& engine, const GPSTest::QmlWindowFixture& window, NTRIPManager& manager, Fact& enabled)
 {
     return engine.create(
-        GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/NTRIPConnectionStatus.qml")),
+        GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/NTRIP/NTRIPConnectionStatus.qml")),
         {{QStringLiteral("parent"), QVariant::fromValue(window.contentItem())},
          {QStringLiteral("visible"), true},
          {QStringLiteral("ntripManager"), QVariant::fromValue(&manager)},
@@ -63,7 +63,7 @@ void GPSCorrectionsPanelTest::_correctionsStatusShowsVehicles()
     QmlObjectListModel vehicles;
     GPSTest::QmlEngine engine;
     std::unique_ptr<QObject> status =
-        engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/CorrectionsStatus.qml")),
+        engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/Corrections/CorrectionsStatus.qml")),
                       {{QStringLiteral("corrections"), QVariant::fromValue(&corrections)}, {QStringLiteral("vehicles"), QVariant::fromValue(&vehicles)}});
     QVERIFY2(status, qPrintable(engine.lastError()));
     auto* panel = qobject_cast<QQuickItem*>(status.get());
@@ -135,7 +135,7 @@ void GPSCorrectionsPanelTest::_correctionsStatusShowsSelectedStream()
     GPSCorrectionManager corrections(nullptr, &scheduler);
     GPSTest::QmlEngine engine;
     std::unique_ptr<QObject> status =
-        engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/CorrectionsStatus.qml")), {{QStringLiteral("corrections"), QVariant::fromValue(&corrections)}});
+        engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/Corrections/CorrectionsStatus.qml")), {{QStringLiteral("corrections"), QVariant::fromValue(&corrections)}});
     QVERIFY2(status, qPrintable(engine.lastError()));
     auto* source = status->findChild<QObject*>(QStringLiteral("correctionsSelectedSource"));
     auto* stream = status->findChild<QObject*>(QStringLiteral("correctionsSelectedStream"));
@@ -172,7 +172,8 @@ void GPSCorrectionsPanelTest::_selectedMessageRates()
     ManualScheduler scheduler;
     GPSCorrectionManager corrections(nullptr, &scheduler);
     GPSTest::QmlEngine engine;
-    auto status = engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/CorrectionsStatus.qml")), {{QStringLiteral("corrections"), QVariant::fromValue(&corrections)}});
+    auto status =
+        engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/Corrections/CorrectionsStatus.qml")), {{QStringLiteral("corrections"), QVariant::fromValue(&corrections)}});
     QVERIFY2(status, qPrintable(engine.lastError()));
     auto* types = status->findChild<QQuickItem*>(QStringLiteral("correctionsMessageTypes"));
     QVERIFY(types);
@@ -223,7 +224,7 @@ void GPSCorrectionsPanelTest::_selectedBaseStation()
     saved.setFactValue(SettingsManager::instance()->unitsSettings()->verticalDistanceUnits(), UnitsSettings::VerticalDistanceUnitsMeters);
     QSignalSpy changes(&corrections, &GPSCorrectionManager::basePositionChanged);
     GPSTest::QmlEngine engine;
-    auto status = engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/CorrectionsStatus.qml")),
+    auto status = engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/Corrections/CorrectionsStatus.qml")),
                                 {{QStringLiteral("corrections"), QVariant::fromValue(&corrections)}, {QStringLiteral("gcsPosition"), QVariant::fromValue(QGeoCoordinate())}});
     QVERIFY2(status, qPrintable(engine.lastError()));
     auto* latitude = status->findChild<QQuickItem*>(QStringLiteral("correctionsBaseLatitude"));
@@ -338,7 +339,7 @@ void GPSCorrectionsPanelTest::_sameEndpointLosesBasePosition()
     ManualScheduler scheduler;
     GPSCorrectionManager corrections(nullptr, &scheduler);
     GPSTest::QmlEngine engine;
-    auto status = engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/CorrectionsStatus.qml")),
+    auto status = engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/Corrections/CorrectionsStatus.qml")),
                                 {{QStringLiteral("corrections"), QVariant::fromValue(&corrections)}, {QStringLiteral("gcsPosition"), QVariant::fromValue(QGeoCoordinate(32, 35))}});
     QVERIFY2(status, qPrintable(engine.lastError()));
     auto* distance = status->findChild<QQuickItem*>(QStringLiteral("correctionsBaseDistance"));
@@ -535,7 +536,7 @@ void GPSCorrectionsPanelTest::_ntripConnectionActionIsIdempotent()
 void GPSCorrectionsPanelTest::_ntripMountpointLockedWhileActive()
 {
     GPSTest::QmlEngine engine;
-    std::unique_ptr<QObject> panel = engine.create(QUrl(QStringLiteral("qrc:/qml/QGroundControl/GPS/NTRIPMountpointBrowser.qml")), {{QStringLiteral("_isActive"), true}});
+    std::unique_ptr<QObject> panel = engine.create(QUrl(QStringLiteral("qrc:/qml/QGroundControl/GPS/NTRIP/NTRIPMountpointBrowser.qml")), {{QStringLiteral("_isActive"), true}});
     QVERIFY2(panel, qPrintable(engine.lastError()));
     auto* list = panel->findChild<QObject*>(QStringLiteral("ntripMountpointList"));
     QVERIFY(list);
@@ -698,7 +699,7 @@ void GPSCorrectionsPanelTest::_ntripMountpointButtonsAligned()
     GPSTest::QmlWindowFixture window(640, 400);
     GPSTest::QmlEngine engine;
     std::unique_ptr<QObject> list = engine.create(
-        QUrl(QStringLiteral("qrc:/qml/QGroundControl/GPS/NTRIPMountpointList.qml")),
+        QUrl(QStringLiteral("qrc:/qml/QGroundControl/GPS/NTRIP/NTRIPMountpointList.qml")),
         {{QStringLiteral("parent"), QVariant::fromValue(window.contentItem())},
          {QStringLiteral("width"), 480},
          {QStringLiteral("height"), 300},
@@ -722,7 +723,7 @@ void GPSCorrectionsPanelTest::_correctionsStatusShowsStreamContent()
     auto& corrections = fixture.corrections;
     GPSTest::QmlEngine engine;
     std::unique_ptr<QObject> status =
-        engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/CorrectionsStatus.qml")), {{QStringLiteral("corrections"), QVariant::fromValue(&corrections)}});
+        engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/Corrections/CorrectionsStatus.qml")), {{QStringLiteral("corrections"), QVariant::fromValue(&corrections)}});
     QVERIFY2(status, qPrintable(engine.lastError()));
     auto* content = status->findChild<QObject*>(QStringLiteral("correctionsStreamContent"));
     auto* warning = status->findChild<QObject*>(QStringLiteral("correctionsStreamWarning"));

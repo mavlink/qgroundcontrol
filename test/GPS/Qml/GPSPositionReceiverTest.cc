@@ -37,7 +37,7 @@ struct Section
     /// Creates the section; false on failure, with the reason in the engine's lastError().
     [[nodiscard]] bool create()
     {
-        item = engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/GPSPositionReceiver.qml")),
+        item = engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/Receiver/GPSPositionReceiver.qml")),
                              {{QStringLiteral("receiver"), QVariant::fromValue(&receiver)}, {QStringLiteral("settings"), QVariant::fromValue(&settings)}});
         return item != nullptr;
     }

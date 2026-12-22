@@ -47,7 +47,7 @@ struct StatusPanel
         }
         harness.workers.current()->ready();
         status = engine.create(
-            sourceQmlUrl(QStringLiteral("GPS/Qml/GPSReceiverStatus.qml")),
+            sourceQmlUrl(QStringLiteral("GPS/Qml/Receiver/GPSReceiverStatus.qml")),
             {{QStringLiteral("parent"), QVariant::fromValue(window.contentItem())},
              {QStringLiteral("receiver"), QVariant::fromValue(&harness.receiver)},
              {QStringLiteral("width"), width},

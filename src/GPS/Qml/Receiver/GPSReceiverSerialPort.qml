@@ -6,6 +6,7 @@ import QtQuick.Layouts
 import QGroundControl
 import QGroundControl.Controls
 import QGroundControl.FactControls
+import QGroundControl.GPS
 
 /// Serial device and baud rate of the GNSS receiver.
 ColumnLayout {

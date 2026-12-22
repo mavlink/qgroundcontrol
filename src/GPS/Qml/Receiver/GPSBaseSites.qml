@@ -6,6 +6,7 @@ import QtQuick.Layouts
 
 import QGroundControl
 import QGroundControl.Controls
+import QGroundControl.GPS
 
 // Saving or deleting a site leaves the connection as it is, so only using one waits for a disconnect.
 ColumnLayout {

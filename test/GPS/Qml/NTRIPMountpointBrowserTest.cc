@@ -37,7 +37,7 @@ QString tableRow(const QString& name, const QString& town, const QGeoCoordinate&
 std::unique_ptr<QObject> createList(GPSTest::QmlEngine& engine, const GPSTest::QmlWindowFixture& window, QAbstractItemModel& model)
 {
     return engine.create(
-        GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/NTRIPMountpointList.qml")),
+        GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/NTRIP/NTRIPMountpointList.qml")),
         {{QStringLiteral("parent"), QVariant::fromValue(window.contentItem())},
          {QStringLiteral("width"), 480},
          {QStringLiteral("height"), 300},
@@ -49,7 +49,7 @@ std::unique_ptr<QObject> createList(GPSTest::QmlEngine& engine, const GPSTest::Q
 std::unique_ptr<QObject> createBrowser(GPSTest::QmlEngine& engine, const GPSTest::QmlWindowFixture& window, NTRIPManager& manager, Fact& enabled, const QGeoCoordinate& gcsPosition)
 {
     return engine.create(
-        GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/NTRIPMountpointBrowser.qml")),
+        GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/NTRIP/NTRIPMountpointBrowser.qml")),
         {{QStringLiteral("parent"), QVariant::fromValue(window.contentItem())},
          {QStringLiteral("width"), 600},
          {QStringLiteral("enabledFact"), QVariant::fromValue(&enabled)},
