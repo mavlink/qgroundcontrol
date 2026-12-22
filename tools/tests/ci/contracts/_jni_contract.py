@@ -8,74 +8,21 @@ from __future__ import annotations
 
 import math
 import re
-from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Mapping
+    from collections.abc import Mapping
 
 _LITERAL_OR_COMMENT = re.compile(r'"(?:\\.|[^"\\\n])*"|/\*.*?\*/|//[^\n]*', re.DOTALL)
-# C++ declares a Java method it calls with the JNI types of what the method returns and of what it
-# takes, as in `JavaMethod<jint, jstring, jlong> open{"open"};`, and a Java field it reads with
-# the field's JNI type, as in `JavaField<jint> vendorId{"vendorId"};`. Qt derives the JNI signature
-# from those types (QtJniTypes::methodSignature), and a call compiles only with arguments of them.
-_CPP_DECLARATION = (
-    r"\b{template}\s*<(?P<types>[^<>;{{}}()]*)>\s*(?P<handle>\w+)\s*"
-    r'\{{\s*"(?P<name>\w+)"\s*\}}'
-)
-CPP_METHOD = re.compile(_CPP_DECLARATION.format(template="JavaMethod"))
-CPP_FIELD = re.compile(_CPP_DECLARATION.format(template="JavaField"))
-# The Java class behind a C++ type of such a declaration: QtJniTypes::QGCUsbSerialPortInfo is the
-# class that Q_DECLARE_JNI_CLASS(QGCUsbSerialPortInfo, "org/.../QGCUsbSerialPortInfo") names.
-_CPP_JNI_CLASS = re.compile(
-    r'\bQ_DECLARE_JNI_CLASS\s*\(\s*(?P<type>\w+)\s*,\s*"(?P<name>[\w/$]+)"\s*\)'
-)
-# A JNI signature that C++ writes by hand after the name of its method. A pair that opens a brace
-# initializer is a JNINativeMethod, {"nativeDevicesChanged", "()V", function}; any other names a
-# Java method C++ calls, as in GetStaticMethodID(javaClass, "open", "(Ljava/lang/String;J)I").
-_CPP_HANDWRITTEN_METHOD = re.compile(
-    r'(?P<native>\{\s*)?"(?P<name>\w+)"\s*,\s*"(?P<signature>\([^"]*)"'
-)
-_JNI_SIGNATURE_LITERAL = re.compile(r'"\([\w/$;\[]*\)[\w/$;\[]+"')
-# C++ registers a function as a native method with Q_JNI_NATIVE_SCOPED_METHOD(function, Scope),
-# under the Java name that Q_DECLARE_JNI_NATIVE_METHOD_IN_CURRENT_SCOPE(function, name) gives it.
-_CPP_NATIVE_REGISTRATION = re.compile(r"\bQ_JNI_NATIVE_(?:SCOPED_)?METHOD\s*\(\s*(?P<function>\w+)")
+# C++ declares each Java method it calls and each field it reads under its own name, as in
+# `JavaMethod<jint, jlong> close{"close"};`.
+_CPP_BINDING = re.compile(r'\bJava(?:Method|Field)\s*<[^<>;]*>\s*(\w+)\s*\{\s*"(\w+)"\s*\}')
+# C++ gives a function the name of a Java native method, and registers the function.
 _CPP_NATIVE_NAME = re.compile(
-    r"\bQ_DECLARE_JNI_NATIVE_METHOD(?:_IN_CURRENT_SCOPE)?\s*\(\s*(?P<function>\w+)\s*"
-    r"(?:,\s*(?P<name>\w+)\s*)?\)"
+    r"\bQ_DECLARE_JNI_NATIVE_METHOD_IN_CURRENT_SCOPE\s*\(\s*(\w+)\s*,\s*(\w+)\s*\)"
 )
-# Qt derives the JNI signature it registers such a function under from the types of the function
-# itself, which is declared like `static void jniDevicesChanged(JNIEnv* env, jclass, jlong token)`:
-# the parameters after the JNI environment and the Java class are those of the Java method.
-_CPP_NATIVE_FUNCTION = re.compile(
-    r"\b(?P<returns>\w+)\s+(?P<name>\w+)\s*\(\s*JNIEnv\s*\*\s*\w*\s*,\s*j(?:class|object)\b\s*\w*"
-    r"\s*(?P<parameters>(?:,[^()]*)?)\)"
-)
-# A JNI type that C++ writes by hand after the name of its field, as in
-# GetFieldID(javaClass, "vendorId", "I").
-_CPP_HANDWRITTEN_FIELD = re.compile(
-    r'"(?P<name>\w+)"\s*,\s*"(?P<type>\[*(?:[ZBCSIJFD]|L[\w/$]+;))"'
-)
-
-_JAVA_PACKAGE = re.compile(r"^\s*package\s+([\w.]+)\s*;", re.MULTILINE)
-_JAVA_IMPORT = re.compile(r"^\s*import\s+([\w.]+)\.(\w+)\s*;", re.MULTILINE)
-_JAVA_TYPE_DECLARATION = re.compile(r"\b(?:class|interface|enum)\s+(\w+)")
-# java.lang, which Java imports implicitly; any other class a source names without declaring or
-# importing it belongs to the source's own package.
-_JAVA_LANG = ("CharSequence", "Class", "Integer", "Long", "Object", "String", "Throwable")
-# Packages start lower case and classes upper case, so `a.b.Outer.Inner` splits without a lookup.
-_JAVA_CLASS = re.compile(
-    r"(?P<package>(?:[a-z_]\w*\.)*)(?P<outer>[A-Z]\w*)(?P<nested>(?:\.[A-Z]\w*)*)"
-)
-# Type arguments and parameters; the character set keeps a match inside one declaration.
-_JAVA_GENERICS = re.compile(r"<[\w\s,.?&\[\]]*>")
-_JAVA_METHOD = re.compile(
-    r"(?P<modifiers>(?:\b(?:public|protected|private|abstract|static|final|synchronized|native"
-    r"|strictfp|default)\s+)+)"
-    r"(?P<returns>[\w.]+(?:\s*\[\s*\])*)\s+(?P<name>\w+)\s*\((?P<parameters>[^)]*)\)"
-)
-# A field C++ can read of any instance, declared like `public final int vendorId;`.
-_JAVA_FIELD = re.compile(r"\bpublic\s+final\s+(?P<type>[\w.]+(?:\s*\[\s*\])*)\s+(?P<name>\w+)\s*;")
+_CPP_NATIVE_REGISTRATION = re.compile(r"\bQ_JNI_NATIVE_SCOPED_METHOD\s*\(\s*(\w+)")
+_JAVA_NATIVE = re.compile(r"\bnative\b[^;(]*\b(\w+)\s*\(")
 # A value Java shares with C++, declared like `static final int NOT_OPEN = -4;` with any modifiers.
 _JAVA_INT_CONSTANT = re.compile(r"\bint\s+(?P<name>[A-Z][A-Z\d_]*)\s*=(?P<value>[^;]*);")
 # Java numbers the constants of one of the library's enums in a method declared like
@@ -117,26 +64,6 @@ _CPP_SWITCH_CASE = re.compile(r"(?P<labels>(?:\bcase\s+[\w:]+\s*)+)return\b(?P<v
 _CPP_CASE_LABEL = re.compile(r"\bcase\s+(?:\w+::)*(\w+)\s*:")
 # A label that the reader of a switch cannot read keeps it from reading the switch at all.
 _SWITCH_LABEL = re.compile(r"\b(?:case|default)\b")
-_JNI_PRIMITIVES = {
-    "void": "V",
-    "boolean": "Z",
-    "byte": "B",
-    "char": "C",
-    "short": "S",
-    "int": "I",
-    "long": "J",
-    "float": "F",
-    "double": "D",
-}
-# The JNI descriptor that Qt gives a C++ type (QtJniTypes::Traits).
-_CPP_JNI_TYPES = {
-    "void": "V",
-    "jstring": "Ljava/lang/String;",
-    "jobject": "Ljava/lang/Object;",
-    "jobjectArray": "[Ljava/lang/Object;",
-    **{f"j{java}": jni for java, jni in _JNI_PRIMITIVES.items() if java != "void"},
-    **{f"j{java}Array": f"[{jni}" for java, jni in _JNI_PRIMITIVES.items() if java != "void"},
-}
 # The constant of the library's UsbSerialPort that means what a value of QSerialPort's enums does.
 _LIBRARY_CONSTANTS = {
     "Data5": "DATABITS_5",
@@ -163,13 +90,6 @@ _CONTROL_LINES = {
 }
 
 
-@dataclass(frozen=True)
-class _JavaMethod:
-    name: str
-    signature: str
-    modifiers: frozenset[str]
-
-
 def _code(source: str, *, strings: bool) -> str:
     """The source without its comments and, unless *strings*, with its string literals emptied."""
 
@@ -181,293 +101,33 @@ def _code(source: str, *, strings: bool) -> str:
     return _LITERAL_OR_COMMENT.sub(replacement, source)
 
 
-def _cpp_jni_type(cpp_type: str, classes: dict[str, str]) -> str:
-    """JNI descriptor that Qt derives from a C++ type such as ``jlong`` or ``jbyteArray``.
+def binding_name_problems(cpp_source: str, java_source: str) -> list[str]:
+    """Describe each JNI binding that is wrong in a way AndroidSerial::selfTest() cannot see.
 
-    *classes* are the Java classes that the source names with Q_DECLARE_JNI_CLASS: a type of
-    one, such as ``QtJniTypes::QGCUsbSerialPortInfo``, is an object of it, and ``[]`` after a
-    type makes an array of it. Raises ValueError for a type that is no JNI type, so that a type
-    this test cannot read fails it.
+    The self-test finds a Java method or field that is missing or has another signature. It does
+    not notice a declaration that binds another Java method of the same signature, or a native
+    method that C++ never registers and the self-test never calls.
     """
-    if cpp_type.endswith("[]"):
-        return f"[{_cpp_jni_type(cpp_type[:-2].strip(), classes)}"
-    namespace, _, name = cpp_type.rpartition("::")
-    if namespace == "QtJniTypes" and name in classes:
-        return f"L{classes[name]};"
-    if cpp_type not in _CPP_JNI_TYPES:
-        raise ValueError(f"unknown C++ type {cpp_type!r}")
-    return _CPP_JNI_TYPES[cpp_type]
-
-
-def _cpp_signature(returns: str, arguments: Iterable[str], classes: dict[str, str]) -> str:
-    """JNI signature that Qt derives from the return and argument types of a method.
-
-    A type _cpp_jni_type() cannot read replaces the signature with ``<unknown C++ type ...>``,
-    which no Java signature equals.
-    """
-    try:
-        descriptors = [_cpp_jni_type(cpp_type, classes) for cpp_type in arguments]
-        return f"({''.join(descriptors)}){_cpp_jni_type(returns, classes)}"
-    except ValueError as error:
-        return f"<{error}>"
-
-
-def cpp_declarations(source: str, declaration: re.Pattern[str]) -> list[tuple[str, str, str]]:
-    """(C++ name, Java name, JNI signature) of each Java method C++ declares with CPP_METHOD.
-
-    With CPP_FIELD for *declaration*, of each Java field instead, whose signature is its JNI
-    type.
-    """
-    source = _code(source, strings=True)
-    classes = {match["type"]: match["name"] for match in _CPP_JNI_CLASS.finditer(source)}
-    declared = []
-    for match in declaration.finditer(source):
-        returns, *arguments = (cpp_type.strip() for cpp_type in match["types"].split(","))
-        signature = _cpp_signature(returns, arguments, classes)
-        if declaration is CPP_FIELD:
-            # A field is declared like a method that takes nothing and returns its type.
-            signature = signature.removeprefix("()")
-        declared.append((match["handle"], match["name"], signature))
-    return declared
-
-
-def cpp_handwritten_methods(source: str, *, native: bool) -> list[tuple[str, str]]:
-    """(name, JNI signature) of the Java methods C++ calls by a signature written by hand.
-
-    With *native*, of the native methods it registers under one instead.
-    """
-    return [
-        (match["name"], match["signature"])
-        for match in _CPP_HANDWRITTEN_METHOD.finditer(_code(source, strings=True))
-        if bool(match["native"]) == native
-    ]
-
-
-def _cpp_native_signature(returns: str, parameters: str) -> str:
-    """JNI signature that Qt derives from the return and parameter types of a native function.
-
-    *parameters* are those after the JNI environment and the Java class, such as
-    ``, jlong token, jbyteArray data``.
-    """
-    declarations = [part.split() for part in parameters.split(",") if part.strip()]
-    types = [next(word for word in words if word != "const") for words in declarations]
-    return _cpp_signature(returns, types, {})
-
-
-def cpp_natives(source: str) -> list[tuple[str, str]]:
-    """(Java name, JNI signature) of each function C++ registers as a native method.
-
-    The name is the one Q_DECLARE_JNI_NATIVE_METHOD gives the function or, as for Qt, the
-    function's own. The signature is the one Qt derives from each declaration of the function; a
-    function this test cannot find gets ``<no C++ function ...>`` instead, which no Java
-    signature equals.
-    """
-    source = _code(source, strings=False)
-    names = {match["function"]: match["name"] for match in _CPP_NATIVE_NAME.finditer(source)}
-    declared: dict[str, set[str]] = {}
-    for match in _CPP_NATIVE_FUNCTION.finditer(source):
-        signature = _cpp_native_signature(match["returns"], match["parameters"])
-        declared.setdefault(match["name"], set()).add(signature)
-    return [
-        (names.get(function) or function, signature)
-        for function in _CPP_NATIVE_REGISTRATION.findall(source)
-        for signature in sorted(
-            declared.get(function, {f"<no C++ function {function}(JNIEnv*, jclass, ...)>"})
-        )
-    ]
-
-
-def _cpp_unnamed_signatures(source: str) -> list[str]:
-    """JNI signature literals that no method name precedes, which nothing can check."""
-    return _JNI_SIGNATURE_LITERAL.findall(
-        _CPP_HANDWRITTEN_METHOD.sub("", _code(source, strings=True))
-    )
-
-
-def _java_classes(source: str) -> tuple[dict[str, str], str]:
-    """Binary names of the classes the source declares, imports or gets from java.lang.
-
-    Also returns the prefix of its own package, whose other classes it names without an import.
-    """
-    classes = {name: f"java/lang/{name}" for name in _JAVA_LANG}
-    classes.update(
-        (name, f"{package}.{name}".replace(".", "/"))
-        for package, name in _JAVA_IMPORT.findall(source)
-    )
-    package = _JAVA_PACKAGE.search(source)
-    prefix = f"{package[1].replace('.', '/')}/" if package else ""
-    declared = _JAVA_TYPE_DECLARATION.findall(source)
-    for name in declared:
-        classes[name] = prefix + (name if name == declared[0] else f"{declared[0]}${name}")
-    return classes, prefix
-
-
-def _jni_type(java_type: str, classes: dict[str, str], package: str) -> str:
-    """JNI descriptor of a Java type such as ``long``, ``byte[]`` or ``QGCUsbSerialResult...``.
-
-    Raises ValueError for anything that is neither a primitive nor a class name, so that a
-    type this test cannot read fails it.
-    """
-    dimensions = java_type.count("[") + java_type.count("...")
-    name = re.sub(r"\[|\]|\.\.\.|\s", "", java_type)
-    if name in _JNI_PRIMITIVES:
-        return "[" * dimensions + _JNI_PRIMITIVES[name]
-    match = _JAVA_CLASS.fullmatch(name)
-    if not match:
-        raise ValueError(f"unknown Java type {name!r}")
-    if match["package"]:
-        outer = match["package"].replace(".", "/") + match["outer"]
-    else:
-        outer = classes.get(match["outer"], package + match["outer"])
-    return "[" * dimensions + f"L{outer}{match['nested'].replace('.', '$')};"
-
-
-def _parameter_type(parameter: str) -> str:
-    """Type of a parameter declaration such as ``final byte[] data``."""
-    words = [word for word in parameter.split() if word != "final" and not word.startswith("@")]
-    return "".join(words[:-1])
-
-
-def java_methods(source: str) -> list[_JavaMethod]:
-    """Every method the Java source declares with a modifier, with its JNI signature.
-
-    A type _jni_type() cannot read replaces the signature with ``<unknown Java type ...>``,
-    which no C++ signature equals.
-    """
-    source = _code(source, strings=False)
-    # Nested type arguments take one pass per level.
-    while (erased := _JAVA_GENERICS.sub("", source)) != source:
-        source = erased
-    classes, package = _java_classes(source)
-    methods = []
-    for match in _JAVA_METHOD.finditer(source):
-        parameters = [part for part in match["parameters"].split(",") if part.strip()]
-        try:
-            arguments = [_jni_type(_parameter_type(part), classes, package) for part in parameters]
-            signature = f"({''.join(arguments)}){_jni_type(match['returns'], classes, package)}"
-        except ValueError as error:
-            signature = f"<{error}>"
-        methods.append(_JavaMethod(match["name"], signature, frozenset(match["modifiers"].split())))
-    return methods
-
-
-def _signatures(methods: Iterable[tuple[str, str]]) -> dict[str, set[str]]:
-    by_name: dict[str, set[str]] = {}
-    for name, signature in methods:
-        by_name.setdefault(name, set()).add(signature)
-    return by_name
-
-
-def _listed(signatures: set[str]) -> str:
-    return ", ".join(sorted(signatures))
-
-
-def _disagreement(name: str, verb: str, cpp: set[str], kind: str, java: set[str]) -> str:
-    declared = f"{kind} {_listed(java)}" if java else f"no {kind} method of that name"
-    return f"{name}: C++ {verb} {_listed(cpp)}, but Java declares {declared}"
-
-
-def _misnamed(declared: Iterable[tuple[str, str, str]], kind: str) -> list[str]:
-    """Describe each declaration that C++ names for another Java method or field than it binds."""
-    return [
-        f"{handle}: C++ declares it for the Java {kind} {name}, so what uses {handle} gets {name}"
-        for handle, name, _ in declared
-        if handle != name
-    ]
-
-
-def binding_problems(cpp_source: str, java_source: str) -> list[str]:
-    """Describe each disagreement between the C++ method declarations and the Java ones."""
-    declared_in_cpp = cpp_declarations(cpp_source, CPP_METHOD)
-    bound = _signatures((name, signature) for _, name, signature in declared_in_cpp)
-    handwritten = cpp_handwritten_methods(cpp_source, native=True)
-    registered = _signatures([*cpp_natives(cpp_source), *handwritten])
-    methods = java_methods(java_source)
-    public_static = _signatures(
-        (method.name, method.signature)
-        for method in methods
-        if {"public", "static"} <= method.modifiers
-    )
-    native = _signatures(
-        (method.name, method.signature) for method in methods if "native" in method.modifiers
-    )
-
-    # Methods this test stopped finding would have nothing to disagree with.
-    problems = [
-        f"C++ has the JNI signature {literal} without a method name before it, so nothing checks it"
-        for literal in _cpp_unnamed_signatures(cpp_source)
-    ]
-    if not bound:
-        problems.append("C++ declares no Java method with its JNI types")
-    if not registered:
-        problems.append("C++ registers no native method")
+    bindings = _CPP_BINDING.findall(_code(cpp_source, strings=True))
+    names = dict(_CPP_NATIVE_NAME.findall(_code(cpp_source, strings=False)))
+    registered = {
+        names.get(function)
+        for function in _CPP_NATIVE_REGISTRATION.findall(_code(cpp_source, strings=False))
+    }
+    natives = _JAVA_NATIVE.findall(_code(java_source, strings=False))
+    # Names this test stopped finding would have nothing to disagree with.
+    problems = []
+    if not bindings:
+        problems.append("C++ declares no Java method or field")
+    if not natives:
+        problems.append("Java declares no native method")
     problems.extend(
-        f"{name}: C++ registers the JNI signature {signature} written by hand, so nothing checks "
-        "it against the parameters of its function"
-        for name, signature in handwritten
+        f"{handle}: C++ binds it to the Java {name}" for handle, name in bindings if handle != name
     )
     problems.extend(
-        f"{name}: C++ binds the JNI signature {signature} written by hand, so nothing checks it "
-        "against the arguments of its calls"
-        for name, signature in cpp_handwritten_methods(cpp_source, native=False)
-    )
-    problems.extend(_misnamed(declared_in_cpp, "method"))
-    declared_natives = len(re.findall(r"\bnative\b", _code(java_source, strings=False)))
-    read_natives = sum("native" in method.modifiers for method in methods)
-    if declared_natives != read_natives:
-        problems.append(
-            f"Java declares {declared_natives} native methods, of which this test can read "
-            f"{read_natives}"
-        )
-    for name, signatures in bound.items():
-        declared = public_static.get(name, set())
-        if not signatures <= declared:
-            problems.append(
-                _disagreement(name, "binds", signatures - declared, "public static", declared)
-            )
-    for name, signatures in registered.items():
-        declared = native.get(name, set())
-        if signatures != declared:
-            problems.append(_disagreement(name, "registers", signatures, "native", declared))
-    problems.extend(
-        f"{name}: Java declares native {_listed(signatures)}, but C++ does not register it, "
-        "so its first call throws UnsatisfiedLinkError"
-        for name, signatures in native.items()
+        f"{name}: Java declares it native, but C++ does not register it"
+        for name in natives
         if name not in registered
-    )
-    return problems
-
-
-def field_problems(cpp_source: str, java_source: str) -> list[str]:
-    """Describe each field C++ reads that the Java class does not declare with that type."""
-    declared_in_cpp = cpp_declarations(cpp_source, CPP_FIELD)
-    read = {name: jni_type for _, name, jni_type in declared_in_cpp}
-    # Fields this test stopped finding would have nothing to disagree with.
-    problems = [
-        f"{match['name']}: C++ reads the JNI type {match['type']} written by hand, so nothing "
-        "checks it against the type its value is read as"
-        for match in _CPP_HANDWRITTEN_FIELD.finditer(_code(cpp_source, strings=True))
-    ]
-    if not read:
-        problems.append("C++ declares no Java field with its JNI type")
-    problems.extend(_misnamed(declared_in_cpp, "field"))
-    java_source = _code(java_source, strings=False)
-    classes, package = _java_classes(java_source)
-    declared = {}
-    for match in _JAVA_FIELD.finditer(java_source):
-        try:
-            declared[match["name"]] = _jni_type(match["type"], classes, package)
-        except ValueError as error:
-            declared[match["name"]] = f"<{error}>"
-    problems.extend(
-        f"{name}: C++ reads {jni_type}, but Java declares "
-        + (
-            f"public final {declared[name]}"
-            if name in declared
-            else "no public final field of that name"
-        )
-        for name, jni_type in read.items()
-        if declared.get(name) != jni_type
     )
     return problems
 
