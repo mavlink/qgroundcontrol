@@ -53,6 +53,10 @@ class VideoStreamController : public QObject
     Q_PROPERTY(QSize                     videoSize         READ videoSize         NOTIFY videoSizeChanged         FINAL)
     Q_PROPERTY(int                       rotation          READ rotation          NOTIFY rotationChanged          FINAL)
     Q_PROPERTY(bool                      mirrored          READ mirrored          NOTIFY mirroredChanged          FINAL)
+    /// How the picture is turned and then mirrored as shown, against how its camera sends it: as its outputs do
+    /// (rotation, mirrored), or as the stream itself says. What a camera tells of its picture goes by the one it sends.
+    Q_PROPERTY(int                       pictureRotation   READ pictureRotation   NOTIFY orientationChanged       FINAL)
+    Q_PROPERTY(bool                      pictureMirrored   READ pictureMirrored   NOTIFY orientationChanged       FINAL)
     Q_PROPERTY(double                    aspectRatio       READ aspectRatio       NOTIFY aspectRatioChanged       FINAL)
     /// Width over height the stream's outputs stretch its picture to (VideoSettings::forcedAspectRatio); 0 for the
     /// video's own, which any stream but the manually configured one keeps.
@@ -186,6 +190,9 @@ public:
     /// Whether the outputs mirror the picture after turning it: the local camera's, as setTransform() said.
     bool mirrored() const { return _mirrored; }
 
+    int pictureRotation() const;
+    bool pictureMirrored() const;
+
     /// Has the local camera's outputs turn its picture clockwise by @p rotation, a multiple of 90 degrees, and then
     /// mirror it when @p mirrored.
     void setTransform(int rotation, bool mirrored);
@@ -217,6 +224,7 @@ signals:
     void videoSizeChanged();
     void rotationChanged();
     void mirroredChanged();
+    void orientationChanged();
     void aspectRatioChanged();
     void forcedAspectRatioChanged();
     void statsChanged();

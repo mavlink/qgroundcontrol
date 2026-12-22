@@ -126,6 +126,8 @@ void VideoStreamController::setReceiver(VideoReceiver* receiver)
     const bool wasRecording = recording();
     const bool wasEncoding = encodesRecordings();
     const int oldRotation = rotation();
+    const int oldPictureRotation = pictureRotation();
+    const bool oldPictureMirrored = pictureMirrored();
     const QSize oldVideoSize = videoSize();
     const VideoStreamStats oldStats = stats();
 
@@ -170,7 +172,8 @@ void VideoStreamController::setReceiver(VideoReceiver* receiver)
             emit videoSizeChanged();
             emit aspectRatioChanged();
         });
-        (void) connect(_receiver, &VideoReceiver::pictureOrientedChanged, this, [this] {
+        (void) connect(_receiver, &VideoReceiver::pictureOrientationChanged, this, [this] {
+            emit orientationChanged();
             if (_rotation != 0) {
                 emit rotationChanged();
                 emit videoSizeChanged();
@@ -205,6 +208,9 @@ void VideoStreamController::setReceiver(VideoReceiver* receiver)
     }
     if (rotation() != oldRotation) {
         emit rotationChanged();
+    }
+    if ((pictureRotation() != oldPictureRotation) || (pictureMirrored() != oldPictureMirrored)) {
+        emit orientationChanged();
     }
     if (videoSize() != oldVideoSize) {
         emit videoSizeChanged();
@@ -247,6 +253,7 @@ void VideoStreamController::_onStreamInfoChanged()
     if (rotation() != previous) {
         qCDebug(VideoStreamControllerLog) << name() << "rotation" << rotation();
         emit rotationChanged();
+        emit orientationChanged();
         emit videoSizeChanged();
     }
     emit aspectRatioChanged();
@@ -259,12 +266,14 @@ void VideoStreamController::setTransform(int rotation, bool mirrored)
     if (rotation != _rotation) {
         _rotation = rotation;
         emit rotationChanged();
+        emit orientationChanged();
         emit videoSizeChanged();
         emit aspectRatioChanged();
     }
     if (mirrored != _mirrored) {
         _mirrored = mirrored;
         emit mirroredChanged();
+        emit orientationChanged();
     }
 }
 
@@ -567,6 +576,16 @@ bool VideoStreamController::recording() const
 int VideoStreamController::rotation() const
 {
     return (_receiver && _receiver->pictureOriented()) ? 0 : _rotation;
+}
+
+int VideoStreamController::pictureRotation() const
+{
+    return (_receiver && _receiver->pictureOriented()) ? static_cast<int>(_receiver->pictureOrientation().rotation) : _rotation;
+}
+
+bool VideoStreamController::pictureMirrored() const
+{
+    return (_receiver && _receiver->pictureOriented()) ? _receiver->pictureOrientation().mirrored : _mirrored;
 }
 
 QSize VideoStreamController::videoSize() const

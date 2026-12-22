@@ -1,150 +1,159 @@
 import QtQuick
 
+// Has the camera track what the user clicks or drags a rectangle around on its video, and marks what it tracks. The
+// camera's positions are fractions of the picture as it sends it, which may be shown turned or mirrored.
 Item {
-    id: rootItem
+    id: root
 
-    required property var  camera
+    required property var camera
+    /// Size of the video fitted to this item, about its centre.
     required property real videoWidth
     required property real videoHeight
+    /// How the picture is turned clockwise, in degrees, and then mirrored as shown (VideoStreamController).
+    required property int pictureRotation
+    required property bool pictureMirrored
 
-    // Drag origin in parent coordinates
-    property real _dragStartX: 0
-    property real _dragStartY: 0
+    // Where a drag began and where it is, in this item's coordinates.
+    property point _dragStart
+    property point _dragCurrent
     property bool _dragging: false
-    property real _dragCurrentX: 0
-    property real _dragCurrentY: 0
 
-    readonly property bool _trackingEnabled: camera && camera.trackingEnabled
-    readonly property bool _canTrackPoint: _trackingEnabled && camera.supportsTrackingPoint
-    readonly property bool _canTrackRect: _trackingEnabled && camera.supportsTrackingRect
+    readonly property bool _trackingEnabled: !!root.camera && root.camera.trackingEnabled
+    readonly property bool _canTrackPoint: root._trackingEnabled && root.camera.supportsTrackingPoint
+    readonly property bool _canTrackRect: root._trackingEnabled && root.camera.supportsTrackingRect
+    readonly property bool _trackingActive: root._trackingEnabled && root.camera.trackingImageIsActive
+    readonly property bool _isPoint: root._trackingActive && root.camera.trackingImageIsPoint
+    readonly property bool _hasPicture: root.videoWidth > 0 && root.videoHeight > 0
+    // Letterbox margins, negative where the view crops the video.
+    readonly property real _marginH: (root.width - root.videoWidth) / 2
+    readonly property real _marginV: (root.height - root.videoHeight) / 2
+    // On screen, the width of the picture as the camera sends it: a tracked point's radius is a fraction of it.
+    readonly property real _cameraPictureWidth: (root.pictureRotation % 180) !== 0 ? root.videoHeight : root.videoWidth
+    // What the camera tracks, in this item's coordinates.
+    readonly property rect _trackedRect: {
+        if (!root._trackingActive) {
+            return Qt.rect(0, 0, 0, 0)
+        }
+        if (root._isPoint) {
+            const center = root._fromCamera(root.camera.trackingImagePoint)
+            const radius = root._cameraPictureWidth * root.camera.trackingImageRadius
+            return Qt.rect(center.x - radius, center.y - radius, radius * 2, radius * 2)
+        }
+        const tracked = root.camera.trackingImageRect
+        return root._rectBetween(root._fromCamera(Qt.point(tracked.x, tracked.y)),
+                                 root._fromCamera(Qt.point(tracked.x + tracked.width, tracked.y + tracked.height)))
+    }
 
     function mouseClicked(mouseX, mouseY) {
-        if (!_canTrackPoint) {
+        if (!root._canTrackPoint || !root._hasPicture) {
             return
         }
-        if (videoWidth <= 0 || videoHeight <= 0) {
+        const point = root._toCamera(Qt.point(mouseX, mouseY))
+        // Beside the picture, on the black bars.
+        if (point.x < 0 || point.x > 1 || point.y < 0 || point.y > 1) {
             return
         }
-        // Click = point tracking
-        var marginH = (width - videoWidth) / 2
-        var marginV = (height - videoHeight) / 2
-        var nx = Math.max(Math.min((mouseX - marginH) / videoWidth, 1.0), 0.0)
-        var ny = Math.max(Math.min((mouseY - marginV) / videoHeight, 1.0), 0.0)
-        var pointRadius = 20
-        camera.startTrackingPoint(Qt.point(nx, ny), Math.min(pointRadius / videoWidth, 1.0))
+        const pointRadius = 20
+        root.camera.startTrackingPoint(point, Math.min(pointRadius / root._cameraPictureWidth, 1.0))
     }
 
     function mouseDragStart(mouseX, mouseY) {
-        if (!_canTrackRect) {
+        if (!root._canTrackRect) {
             return
         }
-        _dragStartX = mouseX
-        _dragStartY = mouseY
-        _dragCurrentX = mouseX
-        _dragCurrentY = mouseY
-        _dragging = true
+        root._dragStart = Qt.point(mouseX, mouseY)
+        root._dragCurrent = root._dragStart
+        root._dragging = true
     }
 
     function mouseDragPositionChanged(mouseX, mouseY) {
-        if (!_dragging) {
-            return
+        if (root._dragging) {
+            root._dragCurrent = Qt.point(mouseX, mouseY)
         }
-        _dragCurrentX = mouseX
-        _dragCurrentY = mouseY
     }
 
     function mouseDragEnd(mouseX, mouseY) {
-        _dragging = false
-
-        if (!_canTrackRect) {
+        const dragged = root._dragging
+        root._dragging = false
+        if (!dragged || !root._canTrackRect || !root._hasPicture) {
             return
         }
-        if (videoWidth <= 0 || videoHeight <= 0) {
-            return
-        }
-
-        // Order coordinates: top-left and bottom-right
-        var x0 = Math.min(_dragStartX, mouseX)
-        var x1 = Math.max(_dragStartX, mouseX)
-        var y0 = Math.min(_dragStartY, mouseY)
-        var y1 = Math.max(_dragStartY, mouseY)
-
-        // Letterbox margins (black bars when aspect ratio doesn't match)
-        var marginH = (width - videoWidth) / 2
-        var marginV = (height - videoHeight) / 2
-
-        // Convert from view coordinates to video-relative coordinates
-        x0 = x0 - marginH
-        x1 = x1 - marginH
-        y0 = y0 - marginV
-        y1 = y1 - marginV
-
-        // Normalize to 0..1
-        x0 = Math.max(Math.min(x0 / videoWidth, 1.0), 0.0)
-        x1 = Math.max(Math.min(x1 / videoWidth, 1.0), 0.0)
-        y0 = Math.max(Math.min(y0 / videoHeight, 1.0), 0.0)
-        y1 = Math.max(Math.min(y1 / videoHeight, 1.0), 0.0)
-
-        var w = x1 - x0
-        var h = y1 - y0
-
+        // The part of the rectangle that is on the picture.
+        const clamped = (point) => Qt.point(Math.max(Math.min(point.x, 1.0), 0.0), Math.max(Math.min(point.y, 1.0), 0.0))
+        const selected = root._rectBetween(clamped(root._toCamera(root._dragStart)),
+                                           clamped(root._toCamera(Qt.point(mouseX, mouseY))))
         // Ignore degenerate rectangles (e.g. mostly-horizontal/vertical drags)
-        if (w < 0.01 || h < 0.01) {
-            _dragStartX = 0
-            _dragStartY = 0
-            return
+        if (selected.width >= 0.01 && selected.height >= 0.01) {
+            root.camera.startTrackingRect(selected)
         }
-
-        // Drag = rectangle tracking
-        camera.startTrackingRect(Qt.rect(x0, y0, w, h))
-
-        _dragStartX = 0
-        _dragStartY = 0
     }
 
-    // --- ROI selection overlay (green rectangle while dragging) ---
+    function _rectBetween(a, b) {
+        return Qt.rect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(a.x - b.x), Math.abs(a.y - b.y))
+    }
+
+    /// Where @p point of this item is in the picture as the camera sends it: within 0 to 1 on the picture.
+    function _toCamera(point) {
+        const shownX = (point.x - root._marginH) / root.videoWidth
+        const x = root.pictureMirrored ? 1 - shownX : shownX
+        const y = (point.y - root._marginV) / root.videoHeight
+        switch (root.pictureRotation) {
+        case 90:
+            return Qt.point(y, 1 - x)
+        case 180:
+            return Qt.point(1 - x, 1 - y)
+        case 270:
+            return Qt.point(1 - y, x)
+        default:
+            return Qt.point(x, y)
+        }
+    }
+
+    /// The reverse of _toCamera().
+    function _fromCamera(point) {
+        let x = point.x
+        let y = point.y
+        switch (root.pictureRotation) {
+        case 90:
+            x = 1 - point.y
+            y = point.x
+            break
+        case 180:
+            x = 1 - point.x
+            y = 1 - point.y
+            break
+        case 270:
+            x = point.y
+            y = 1 - point.x
+            break
+        }
+        return Qt.point(root._marginH + (root.pictureMirrored ? 1 - x : x) * root.videoWidth, root._marginV + y * root.videoHeight)
+    }
+
+    // The rectangle being dragged.
     Rectangle {
-        visible: _dragging
+        readonly property rect _selection: root._rectBetween(root._dragStart, root._dragCurrent)
+
+        visible: root._dragging
         color: Qt.rgba(0.1, 0.85, 0.1, 0.25)
         border.color: "green"
         border.width: 1
-        x: Math.min(_dragStartX, _dragCurrentX)
-        y: Math.min(_dragStartY, _dragCurrentY)
-        width: Math.abs(_dragCurrentX - _dragStartX)
-        height: Math.abs(_dragCurrentY - _dragStartY)
+        x: _selection.x
+        y: _selection.y
+        width: _selection.width
+        height: _selection.height
     }
 
-    // --- Tracking status overlay (red rectangle/circle from camera feedback) ---
-    // Coordinates are normalized to the video frame (0.0–1.0). Convert to screen
-    // pixels by scaling by the displayed video size and offsetting by letterbox margins.
-    readonly property bool _trackingActive: _trackingEnabled && camera.trackingImageIsActive
-    readonly property bool _isPoint: _trackingActive && camera.trackingImageIsPoint
-    readonly property real _marginH: (rootItem.width - videoWidth) / 2
-    readonly property real _marginV: (rootItem.height - videoHeight) / 2
-
     Rectangle {
-        id: trackingStatusOverlay
+        objectName: "cameraTrackingStatus"
         color: "transparent"
         border.color: "red"
         border.width: 5
-        radius: rootItem._isPoint ? width / 2 : 5
-        visible: rootItem._trackingActive
-
-        x: rootItem._trackingActive
-           ? (rootItem._isPoint ? rootItem._marginH + videoWidth  * (camera.trackingImagePoint.x - camera.trackingImageRadius)
-                                : rootItem._marginH + videoWidth  * camera.trackingImageRect.x)
-           : 0
-        y: rootItem._trackingActive
-           ? (rootItem._isPoint ? rootItem._marginV + videoHeight * (camera.trackingImagePoint.y - camera.trackingImageRadius)
-                                : rootItem._marginV + videoHeight * camera.trackingImageRect.y)
-           : 0
-        width: rootItem._trackingActive
-               ? (rootItem._isPoint ? videoWidth * camera.trackingImageRadius * 2
-                                    : videoWidth * camera.trackingImageRect.width)
-               : 0
-        height: rootItem._trackingActive
-                ? (rootItem._isPoint ? width
-                                     : videoHeight * camera.trackingImageRect.height)
-                : 0
+        radius: root._isPoint ? width / 2 : 5
+        visible: root._trackingActive
+        x: root._trackedRect.x
+        y: root._trackedRect.y
+        width: root._trackedRect.width
+        height: root._trackedRect.height
     }
 }

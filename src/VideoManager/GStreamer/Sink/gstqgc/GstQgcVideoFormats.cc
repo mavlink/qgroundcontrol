@@ -90,7 +90,7 @@ QVideoFrameFormat::ColorRange toQtColorRange(GstVideoColorRange range)
     }
 }
 
-void applyOrientationToFrame(QVideoFrame& frame, GstVideoOrientationMethod method)
+std::pair<QtVideo::Rotation, bool> toQtOrientation(GstVideoOrientationMethod method)
 {
     struct Orientation
     {
@@ -113,8 +113,14 @@ void applyOrientationToFrame(QVideoFrame& frame, GstVideoOrientationMethod metho
         }
         known = std::begin(kOrientations);
     }
-    frame.setRotation(known->rotation);
-    frame.setMirrored(known->mirrored);
+    return {known->rotation, known->mirrored};
+}
+
+void applyOrientationToFrame(QVideoFrame& frame, GstVideoOrientationMethod method)
+{
+    const auto [rotation, mirrored] = toQtOrientation(method);
+    frame.setRotation(rotation);
+    frame.setMirrored(mirrored);
 }
 
 void applyOrientationAndTiming(QVideoFrame& frame, GstBuffer* buffer, int streamOrientation)

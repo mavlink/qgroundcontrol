@@ -98,7 +98,8 @@ Tap a tile to make it the main picture:
   aren't connected to again.
 - The USB camera becomes the main picture, and the stream takes the camera's tile. Tap the stream's tile to change them
   back. This choice is saved: the camera is the main picture again the next time _QGroundControl_ starts, and each time
-  it is plugged back in, until you tap the stream's tile or choose another **USB Camera Tile**.
+  it is plugged back in, until you tap the stream's tile or choose another **USB Camera Tile**. Meanwhile, taps, drags
+  and pinches on the video don't move the gimbal or control the vehicle's camera, whose picture it isn't.
 
 A tile says **WAITING FOR VIDEO** until its video arrives and **VIDEO LOST - RECONNECTING** while its stream is lost, as
 the main picture does. The tiles are not shown in the video switcher window. While the video is there, their streams

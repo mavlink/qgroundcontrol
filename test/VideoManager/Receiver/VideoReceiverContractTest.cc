@@ -619,7 +619,7 @@ void VideoReceiverContractTest::_testFollowsDisplayOrientation()
     }
     QVERIFY_TRUE_WAIT(frames >= 12, TestTimeout::mediumMs());
     QCOMPARE(asTold, frames);
-    QCOMPARE(stream.receiver->pictureOriented(), (degrees != 0) || mirrored);
+    QCOMPARE(stream.receiver->pictureOrientation(), (PictureOrientation{rotation, mirrored}));
     QVERIFY_TRUE_WAIT(stream.receiver->videoSize() == ((degrees == 90) ? kContractFrameSize.transposed() : kContractFrameSize), TestTimeout::mediumMs());
 }
 

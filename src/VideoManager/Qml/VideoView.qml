@@ -33,6 +33,9 @@ Item {
     /// tile's.
     property bool interactive: false
 
+    /// Whether the main picture may be the vehicle's, whose camera and gimbal the user then points and zooms on it. Not
+    /// the USB camera that took a stream's place; one that is the video source can be how the vehicle's video arrives.
+    readonly property bool showsVehicleVideo: !(root.videoManager.isUvc && root.videoManager.isStreamSource)
     /// Size of the video fitted to the view: larger than the view where the fit mode crops, smaller where it doesn't.
     readonly property real videoWidth: {
         if (root._ar > 0) {
@@ -111,7 +114,7 @@ Item {
     CameraPinchZoom {
         id:             pinchZoom
         anchors.fill:   parent
-        camera:         root.camera
+        camera:         root.showsVehicleVideo ? root.camera : null
         heldFinger:     Qt.point(mouseArea.mouseX, mouseArea.mouseY)
         heldFingerDown: mouseArea.pressed
 
@@ -321,7 +324,6 @@ Item {
             mouseArea._dragging = false
         }
     }
-}
 
     // Over the mouse area, which would take its taps.
     Rectangle {
@@ -352,3 +354,4 @@ Item {
             onClicked:      root.videoManager.fullScreen = !root.videoManager.fullScreen
         }
     }
+}

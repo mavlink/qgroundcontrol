@@ -12,6 +12,7 @@
 #include <QtQuick/QQuickItem>
 
 #include "GstScoped.h"
+#include "PictureOrientation.h"
 
 class QVideoSink;
 
@@ -58,8 +59,8 @@ public:
 
     /// GstQgc::sinkPictureSize() of the element; invalid without one.
     QSize pictureSize() const;
-    /// GstQgc::sinkStreamOriented() of the element; false without one.
-    bool streamOriented() const;
+    /// GstQgc::sinkStreamOrientation() of the element; none without one.
+    PictureOrientation streamOrientation() const;
 
 private:
     void _releaseElementBinding();

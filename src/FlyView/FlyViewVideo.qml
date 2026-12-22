@@ -15,6 +15,8 @@ Item {
     property Item pipState: videoPipState
     /// The manager whose video the view shows.
     property VideoManager videoManager: QGroundControl.videoManager
+    /// VideoView's camera, which the user has track what they point at.
+    property alias camera: videoStreaming.camera
 
     PipState {
         id:         videoPipState
@@ -41,11 +43,15 @@ Item {
         interactive:        root.pipState.state === root.pipState.fullState
 
         onClicked: (x, y) => {
-            onScreenGimbalController.mouseClicked(x, y)
+            if (videoStreaming.showsVehicleVideo) {
+                onScreenGimbalController.mouseClicked(x, y)
+            }
             cameraTrackingController.mouseClicked(x, y)
         }
         onDragStarted: (x, y) => {
-            onScreenGimbalController.mouseDragStart(x, y)
+            if (videoStreaming.showsVehicleVideo) {
+                onScreenGimbalController.mouseDragStart(x, y)
+            }
             cameraTrackingController.mouseDragStart(x, y)
         }
         onDragMoved: (x, y) => {
@@ -67,9 +73,11 @@ Item {
     OnScreenCameraTrackingController {
         id:                      cameraTrackingController
         anchors.fill:            parent
-        camera:                  videoStreaming.camera
+        camera:                  videoStreaming.showsVehicleVideo ? videoStreaming.camera : null
         videoWidth:              videoStreaming.videoWidth
         videoHeight:             videoStreaming.videoHeight
+        pictureRotation:         root.videoManager.mainSource.pictureRotation
+        pictureMirrored:         root.videoManager.mainSource.pictureMirrored
     }
 
     ProximityRadarVideoView{

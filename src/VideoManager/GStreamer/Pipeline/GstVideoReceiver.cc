@@ -307,7 +307,7 @@ void GstVideoReceiver::_bindVideoSink(QVideoSink* videoSink)
         _frameShown = _frameShown || frame.isValid();
         if (frame.isValid()) {
             // The sink's to tell: a frame can also be flipped for its texture.
-            setPictureOriented(_sinkController && _sinkController->streamOriented());
+            setPictureOrientation(_sinkController ? _sinkController->streamOrientation() : PictureOrientation{});
         }
         setVideoSize(sizeOf(frame));
     });

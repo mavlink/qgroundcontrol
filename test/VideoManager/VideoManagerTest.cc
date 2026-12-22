@@ -1021,6 +1021,7 @@ void VideoManagerTest::_testAdvertisedRotationTurnsVideo()
     QCOMPARE(rotationSpy.count(), (rotation == 0) ? 0 : 1);
     // The output turns the frames, on top of any rotation of their own.
     QCOMPARE(output->property("orientation").toInt(), rotation);
+    QCOMPARE(stream->pictureRotation(), rotation);
 
     // Until frames arrive, the advertised resolution (1280 × 720) gives the ratio of the video as shown.
     const bool sideways = (rotation % 180) != 0;
@@ -1039,11 +1040,17 @@ void VideoManagerTest::_testAdvertisedRotationTurnsVideo()
     QCOMPARE(VideoTestHelpers::redCorner(QImage(shot)), std::optional<Qt::Corner>(static_cast<Qt::Corner>(redCorner)));
 
     // A stream that says itself how it is turned has turned frames, and isn't turned again.
-    _primary->setPictureOriented(true);
+    QSignalSpy orientationSpy(stream, &VideoStreamController::orientationChanged);
+    _primary->setPictureOrientation({.rotation = QtVideo::Rotation::Clockwise270, .mirrored = true});
     QCOMPARE(stream->rotation(), 0);
+    QCOMPARE(stream->pictureRotation(), 270);
+    QVERIFY(stream->pictureMirrored());
+    QCOMPARE(orientationSpy.count(), 1);
     QCOMPARE(output->property("orientation").toInt(), 0);
     QCOMPARE(stream->videoSize(), QSize(64, 48));
-    _primary->setPictureOriented(false);
+    _primary->setPictureOrientation({});
+    QCOMPARE(stream->pictureRotation(), rotation);
+    QVERIFY(!stream->pictureMirrored());
     QCOMPARE(output->property("orientation").toInt(), rotation);
 
     // Without the camera's stream the video is upright again.
