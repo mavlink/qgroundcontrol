@@ -33,7 +33,7 @@ Qt installs its own Serial Port headers as well, whose classes differ in size fr
 | --- | --- | --- |
 | The port and both backends, built for a Linux host | `test/Android/Serial` | `ctest --test-dir build -R AndroidSerialPort` |
 | The Java side | `android/src/test/java/org/mavlink/qgroundcontrol/serial` | `./gradlew testDebugUnitTest` in the `android-build` directory of an Android build |
-| That C++ and Java declare the same JNI calls | `tools/tests/ci/contracts/test_android_serial_jni_contract.py` | `just test-python` |
+| That C++ and Java share the same codes and constants | `tools/tests/ci/contracts/test_android_serial_jni_contract.py` | `just test-python` |
 | That C++ and Java reach each other in the packaged app | `AndroidSerial::selfTest()` | QGC's boot test (`--simple-boot-test`), which CI runs in an emulator |
 
 The host tests compile this directory under test-only names, beside Qt's own `QSerialPort`. Only the Java side

@@ -23,7 +23,6 @@ on:
       - 'deploy/**'
       - 'android/build.gradle'
       - 'android/src/org/mavlink/qgroundcontrol/serial/QGCUsbSerialManager.java'
-      - 'android/src/org/mavlink/qgroundcontrol/serial/QGCUsbSerialPortInfo.java'
       - 'android/src/org/mavlink/qgroundcontrol/serial/QGCUsbSerialPortName.java'
       - 'android/src/org/mavlink/qgroundcontrol/serial/QGCUsbSerialReader.java'
       - 'android/src/org/mavlink/qgroundcontrol/serial/QGCUsbSerialResourceError.java'
@@ -106,7 +105,6 @@ jobs:
             deploy
             android/build.gradle
             android/src/org/mavlink/qgroundcontrol/serial/QGCUsbSerialManager.java
-            android/src/org/mavlink/qgroundcontrol/serial/QGCUsbSerialPortInfo.java
             android/src/org/mavlink/qgroundcontrol/serial/QGCUsbSerialPortName.java
             android/src/org/mavlink/qgroundcontrol/serial/QGCUsbSerialReader.java
             android/src/org/mavlink/qgroundcontrol/serial/QGCUsbSerialResourceError.java

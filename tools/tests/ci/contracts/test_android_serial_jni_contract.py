@@ -1,13 +1,16 @@
-"""AndroidSerial's C++ and the Java it calls agree on the names JNI binds and the values they share.
+"""AndroidSerial's C++ and the Java it calls agree on the values they share.
 
-Both sides build with a mismatch. For a method or field, C++ only logs "Java method not found",
-"Java field not found" or "Failed to register native methods for" at runtime. A result code or
-resource error reason that Java numbers differently reaches C++ as another one, a result code
-outside the range C++ checks reaches it as a plain failure, and C++ truncates a read that is
-larger than the payload it accepts. A flow control or control line that the two sides number
-differently reaches the other side as another one, C++ takes a stable port name for a device node
-unless it starts as C++ expects, and a number for data bits, stop bits or parity that is not the
-USB serial library's sets the port up as something else.
+Both sides build with a mismatch. A result code or resource error reason that Java numbers
+differently reaches C++ as another one, a result code outside the range C++ checks reaches it as
+a plain failure, and C++ truncates a read that is larger than the payload it accepts. A flow
+control or control line that the two sides number differently reaches the other side as another
+one, C++ takes a stable port name for a device node unless it starts as C++ expects, and a number
+for data bits, stop bits or parity that is not the USB serial library's sets the port up as
+something else.
+
+That Java has each method and field C++ binds, with its JNI signature, is for
+AndroidSerial::selfTest() to check, which QGC's boot test runs. Only what it cannot see of the
+bindings is checked here.
 """
 
 from __future__ import annotations
@@ -19,21 +22,14 @@ import pytest
 
 from ..._helpers import REPO_ROOT
 from ._jni_contract import (
-    CPP_FIELD,
-    CPP_METHOD,
-    binding_problems,
+    binding_name_problems,
     control_line_problems,
     cpp_array,
-    cpp_declarations,
     cpp_enumerators,
-    cpp_handwritten_methods,
-    cpp_natives,
     cpp_switch_values,
-    field_problems,
     flow_control_problems,
     java_int_constants,
     java_library_constants,
-    java_methods,
     java_switch_codes,
     read_buffer_problems,
     result_range_problems,
@@ -53,7 +49,6 @@ CPP_PORT_HEADER = "src/Android/Serial/AndroidSerialPort.h"
 CPP_PORT_INFO_SOURCE = "src/Android/Serial/AndroidSerialPortInfo.cc"
 JAVA_SOURCE = "android/src/org/mavlink/qgroundcontrol/serial/QGCUsbSerialManager.java"
 READER_SOURCE = "android/src/org/mavlink/qgroundcontrol/serial/QGCUsbSerialReader.java"
-PORT_INFO_SOURCE = "android/src/org/mavlink/qgroundcontrol/serial/QGCUsbSerialPortInfo.java"
 PORT_NAME_SOURCE = "android/src/org/mavlink/qgroundcontrol/serial/QGCUsbSerialPortName.java"
 RESOURCE_ERROR_SOURCE = (
     "android/src/org/mavlink/qgroundcontrol/serial/QGCUsbSerialResourceError.java"
@@ -75,8 +70,7 @@ def _resource_error_reasons(cpp_header: str, java_source: str) -> list[str]:
 @pytest.mark.parametrize(
     ("checker", "files"),
     [
-        pytest.param(binding_problems, (CPP_SOURCE, JAVA_SOURCE), id="jni-methods"),
-        pytest.param(field_problems, (CPP_SOURCE, PORT_INFO_SOURCE), id="port-info-fields"),
+        pytest.param(binding_name_problems, (CPP_SOURCE, JAVA_SOURCE), id="jni-names"),
         pytest.param(_result_codes, (CPP_HEADER, RESULT_SOURCE), id="result-codes"),
         pytest.param(result_range_problems, (CPP_SOURCE, CPP_HEADER), id="result-range"),
         pytest.param(
@@ -104,426 +98,54 @@ def test_cpp_and_java_agree(checker: Callable[..., list[str]], files: tuple[str,
     assert not problems, f"{', '.join(files)} disagree:\n" + "\n".join(problems)
 
 
-_SERIAL = "Lorg/mavlink/qgroundcontrol/serial/"
-# Declarations wrap as clang-format and the Java sources wrap them.
-_CPP = textwrap.dedent("""\
-    Q_DECLARE_JNI_CLASS(QGCUsbSerialPortInfo,
-                        "org/mavlink/qgroundcontrol/serial/QGCUsbSerialPortInfo")
-
-    template <typename Ret, typename... Args>
-    struct JavaMethod : JavaBinding<jmethodID>
-    {
-        static constexpr auto kSignature = QtJniTypes::methodSignature<Ret, Args...>();
-    };
-
-    struct JniMethodCache
-    {
-        JavaMethod<QtJniTypes::QGCUsbSerialPortInfo[]> availablePorts{"availablePorts"};
-        JavaMethod<jint, jstring, jlong> open{"open"};
-        JavaMethod<jbyteArray, jint, jint, jint> read{"read"};
-        // JavaMethod<void> removed{"removed"};
-        JavaMethod<jint, jint>
-            getDataTerminalReadySupport{"getDataTerminalReadySupport"};
-    };
-
+_CPP_BINDINGS = textwrap.dedent("""\
+    JavaMethod<jboolean, jstring> hasPermission{"hasPermission"};
+    // JavaMethod<void> removed{"stale"};
+    JavaMethod<QtJniTypes::QGCUsbSerialPortInfo[]>
+        availablePorts{"availablePorts"};
+    JavaField<jint> vendorId{"vendorId"};
     static bool callJavaBool(const JavaMethod<jboolean, jlong>& method, PortHandle handle);
-
-    static jboolean jniDeviceNewData(JNIEnv* env, jclass javaClass, jlong token, jbyteArray data);
-    // static void jniRemoved(JNIEnv* env, jclass javaClass);
-    static void jniDeviceResourceError(JNIEnv* env, jclass javaClass, jlong token, jint reason,
-                                       jstring detail);
-    Q_DECLARE_JNI_NATIVE_METHOD_IN_CURRENT_SCOPE(jniDeviceNewData, nativeDeviceNewData)
-    Q_DECLARE_JNI_NATIVE_METHOD_IN_CURRENT_SCOPE(jniDeviceResourceError,
-                                                 nativeDeviceResourceError)
-
-    void setNativeMethods()
-    {
-        const JNINativeMethod javaMethods[]{
-            Q_JNI_NATIVE_SCOPED_METHOD(jniDeviceNewData, AndroidSerial),
-            // Q_JNI_NATIVE_SCOPED_METHOD(jniRemoved, AndroidSerial),
-            Q_JNI_NATIVE_SCOPED_METHOD(jniDeviceResourceError, AndroidSerial),
-        };
-    }
-
-    static jboolean jniDeviceNewData(JNIEnv* env, jclass, jlong token, jbyteArray data)
-    {
-        return deliverNewData(token, data);
-    }
-
-    static void jniDeviceResourceError(JNIEnv*, jclass, jlong token, jint reason, jstring detail)
-    {
-    }
+    Q_DECLARE_JNI_NATIVE_METHOD_IN_CURRENT_SCOPE(jniNewData, nativeNewData)
+    Q_DECLARE_JNI_NATIVE_METHOD_IN_CURRENT_SCOPE(jniDevicesChanged,
+                                                 nativeDevicesChanged)
+    const JNINativeMethod javaMethods[]{
+        Q_JNI_NATIVE_SCOPED_METHOD(jniNewData, AndroidSerial),
+        Q_JNI_NATIVE_SCOPED_METHOD(jniDevicesChanged, AndroidSerial),
+    };
     """)
-_JAVA = textwrap.dedent("""\
-    package org.mavlink.qgroundcontrol.serial;
-
-    import android.content.Context;
-
-    public final class QGCUsbSerialManager {
-        private static native boolean nativeDeviceNewData(long token, byte[] data);
-        private static native void nativeDeviceResourceError(long token, int reason, String detail);
-
-        /** Not bound from C++, unlike {@code public static int stale(int portId)}. */
-        public static void initialize(final Context context) {}
-
-        public static QGCUsbSerialPortInfo[] availablePorts() {
-            return sDevices.availablePorts();
-        }
-
-        public static int open(final String deviceName, final long token) {
-            return findPort(deviceName, token);
-        }
-
-        public static byte[] read(final int portId, final int length,
-                                  final int timeoutMs) {
-            return NO_DATA;
-        }
-
-        public static int getDataTerminalReadySupport(final int portId) {
-            return 1;
-        }
-    }
+_JAVA_NATIVES = textwrap.dedent("""\
+    private static native boolean nativeNewData(long token, byte[] data);
+    // private static native void nativeRemoved();
+    private static native void nativeDevicesChanged();
     """)
-
-
-def test_agreeing_sources_have_no_problems() -> None:
-    assert cpp_declarations(_CPP, CPP_METHOD) == [
-        (
-            "availablePorts",
-            "availablePorts",
-            "()[Lorg/mavlink/qgroundcontrol/serial/QGCUsbSerialPortInfo;",
-        ),
-        ("open", "open", "(Ljava/lang/String;J)I"),
-        ("read", "read", "(III)[B"),
-        ("getDataTerminalReadySupport", "getDataTerminalReadySupport", "(I)I"),
-    ]
-    assert cpp_handwritten_methods(_CPP, native=False) == []
-    assert cpp_handwritten_methods(_CPP, native=True) == []
-    assert cpp_natives(_CPP) == [
-        ("nativeDeviceNewData", "(J[B)Z"),
-        ("nativeDeviceResourceError", "(JILjava/lang/String;)V"),
-    ]
-    assert binding_problems(_CPP, _JAVA) == []
 
 
 @pytest.mark.parametrize(
-    ("cpp", "java", "problem"),
+    ("cpp", "java", "problems"),
     [
+        pytest.param(_CPP_BINDINGS, _JAVA_NATIVES, [], id="agreeing"),
         pytest.param(
-            _CPP.replace("<jint, jstring, jlong> open", "<jint, jstring, jint> open"),
-            _JAVA,
-            "open: C++ binds (Ljava/lang/String;I)I, but Java declares public static "
-            "(Ljava/lang/String;J)I",
-            id="mismatched-argument-type",
+            _CPP_BINDINGS.replace('{"hasPermission"}', '{"requestPermission"}'),
+            _JAVA_NATIVES,
+            ["hasPermission: C++ binds it to the Java requestPermission"],
+            id="bound-to-another-method",
         ),
         pytest.param(
-            _CPP.replace("<jint, jstring, jlong> open", "<jint, QString, qint64> open"),
-            _JAVA,
-            "open: C++ binds <unknown C++ type 'QString'>, but Java declares public static "
-            "(Ljava/lang/String;J)I",
-            id="unknown-cpp-type-of-a-method",
-        ),
-        pytest.param(
-            _CPP.replace(
-                "Q_DECLARE_JNI_CLASS(QGCUsbSerialPortInfo,", "Q_DECLARE_JNI_CLASS(PortInfo,"
-            ),
-            _JAVA,
-            "availablePorts: C++ binds <unknown C++ type 'QtJniTypes::QGCUsbSerialPortInfo'>, but "
-            f"Java declares public static ()[{_SERIAL}QGCUsbSerialPortInfo;",
-            id="undeclared-class",
-        ),
-        pytest.param(
-            _CPP.replace('open{"open"}', 'close{"open"}'),
-            _JAVA,
-            "close: C++ declares it for the Java method open, so what uses close gets open",
-            id="declaration-named-for-another-method",
-        ),
-        pytest.param(
-            _CPP
-            + 'const MethodDef defs[] = {{&s_methods.open, "open", "(Ljava/lang/String;J)I"}};\n',
-            _JAVA,
-            "open: C++ binds the JNI signature (Ljava/lang/String;J)I written by hand, so nothing "
-            "checks it against the arguments of its calls",
-            id="handwritten-method-signature",
-        ),
-        pytest.param(
-            _CPP,
-            _JAVA.replace("public static byte[] read(", "public static byte[] readBytes("),
-            "read: C++ binds (III)[B, but Java declares no public static method of that name",
-            id="missing-java-method",
-        ),
-        pytest.param(
-            _CPP,
-            _JAVA.replace("public static byte[] read(", "static byte[] read("),
-            "read: C++ binds (III)[B, but Java declares no public static method of that name",
-            id="java-method-not-public",
-        ),
-        pytest.param(
-            _CPP.replace("Q_JNI_NATIVE_SCOPED_METHOD(jniDeviceNewData, AndroidSerial),", "", 1),
-            _JAVA,
-            "nativeDeviceNewData: Java declares native (J[B)Z, but C++ does not register it, so "
-            "its first call throws UnsatisfiedLinkError",
+            _CPP_BINDINGS.replace("Q_JNI_NATIVE_SCOPED_METHOD(jniNewData, AndroidSerial),", ""),
+            _JAVA_NATIVES,
+            ["nativeNewData: Java declares it native, but C++ does not register it"],
             id="unregistered-native",
         ),
         pytest.param(
-            _CPP.replace("jlong token, jbyteArray data", "jlong token, jstring data"),
-            _JAVA,
-            "nativeDeviceNewData: C++ registers (JLjava/lang/String;)Z, but Java declares native "
-            "(J[B)Z",
-            id="mismatched-native-parameter",
-        ),
-        pytest.param(
-            _CPP.replace(
-                "jlong token, jbyteArray data", "jlong token, jbyteArray data, jint length", 1
-            ),
-            _JAVA,
-            "nativeDeviceNewData: C++ registers (J[B)Z, (J[BI)Z, but Java declares native (J[B)Z",
-            id="native-declarations-differ",
-        ),
-        pytest.param(
-            _CPP.replace("jstring detail", "QString detail"),
-            _JAVA,
-            "nativeDeviceResourceError: C++ registers <unknown C++ type 'QString'>, but Java "
-            "declares native (JILjava/lang/String;)V",
-            id="unknown-cpp-type",
-        ),
-        pytest.param(
-            _CPP.replace("static jboolean jniDeviceNewData(", "static jboolean jniNewData("),
-            _JAVA,
-            "nativeDeviceNewData: C++ registers <no C++ function jniDeviceNewData(JNIEnv*, jclass, "
-            "...)>, but Java declares native (J[B)Z",
-            id="native-function-not-found",
-        ),
-        pytest.param(
-            _CPP.replace(
-                "Q_JNI_NATIVE_SCOPED_METHOD(jniDeviceNewData, AndroidSerial),",
-                '{"nativeDeviceNewData", "(J[B)Z", reinterpret_cast<void*>(jniDeviceNewData)},',
-                1,
-            ),
-            _JAVA,
-            "nativeDeviceNewData: C++ registers the JNI signature (J[B)Z written by hand, so "
-            "nothing checks it against the parameters of its function",
-            id="handwritten-native-signature",
-        ),
-        pytest.param(
-            _CPP,
-            _JAVA.replace(
-                "final int portId, final int length,", "final uint portId, final int length,"
-            ),
-            "read: C++ binds (III)[B, but Java declares public static <unknown Java type 'uint'>",
-            id="unknown-java-type",
-        ),
-        pytest.param(
-            _CPP,
-            _JAVA.replace(
-                "{\n", "{\n    private static native @Keep void nativeDevicesChanged();\n", 1
-            ),
-            "Java declares 3 native methods, of which this test can read 2",
-            id="unreadable-native",
+            "",
+            "",
+            ["C++ declares no Java method or field", "Java declares no native method"],
+            id="nothing-found",
         ),
     ],
 )
-def test_reports_each_disagreement(cpp: str, java: str, problem: str) -> None:
-    assert binding_problems(cpp, java) == [problem]
-
-
-def test_reports_methods_it_cannot_find_in_cpp() -> None:
-    java = "public final class QGCUsbSerialManager {}"
-    assert binding_problems("void setNativeMethods() {}", java) == [
-        "C++ declares no Java method with its JNI types",
-        "C++ registers no native method",
-    ]
-    # A function that no macro gives a Java name is registered under its own, as by Qt.
-    unnamed_native = _CPP.replace(
-        "Q_DECLARE_JNI_NATIVE_METHOD_IN_CURRENT_SCOPE(jniDeviceNewData, nativeDeviceNewData)",
-        "Q_DECLARE_JNI_NATIVE_METHOD_IN_CURRENT_SCOPE(jniDeviceNewData)",
-    )
-    assert binding_problems(unnamed_native, _JAVA) == [
-        "jniDeviceNewData: C++ registers (J[B)Z, but Java declares no native method of that name",
-        "nativeDeviceNewData: Java declares native (J[B)Z, but C++ does not register it, so its "
-        "first call throws UnsatisfiedLinkError",
-    ]
-    unnamed = _CPP + 'static constexpr const char* kOpenSignature = "(Ljava/lang/String;J)I";\n'
-    assert binding_problems(unnamed, _JAVA) == [
-        'C++ has the JNI signature "(Ljava/lang/String;J)I" without a method name before it, '
-        "so nothing checks it"
-    ]
-
-
-_JAVA_CLASS_HEAD = textwrap.dedent("""\
-    package org.mavlink.qgroundcontrol.serial;
-
-    import android.content.Context;
-    import com.hoho.android.usbserial.driver.UsbSerialPort;
-    import java.util.List;
-    import java.util.Map;
-
-    public final class QGCUsbSerialManager {
-        interface NativeCallbacks {}
-    """)
-
-
-@pytest.mark.parametrize(
-    ("declaration", "signature"),
-    [
-        ("static int[][] f(String... a)", "([Ljava/lang/String;)[[I"),
-        (
-            "static <T> List<T> f(Map<String, List<T>> a, java.nio.ByteBuffer b)",
-            "(Ljava/util/Map;Ljava/nio/ByteBuffer;)Ljava/util/List;",
-        ),
-        (
-            "public static synchronized Context f(@NonNull final Context a)",
-            "(Landroid/content/Context;)Landroid/content/Context;",
-        ),
-        (
-            "static void f(NativeCallbacks a, QGCUsbSerialDevices.UsbHost b)",
-            f"({_SERIAL}QGCUsbSerialManager$NativeCallbacks;{_SERIAL}QGCUsbSerialDevices$UsbHost;)V",
-        ),
-        (
-            "static UsbSerialPort.ControlLine f()",
-            "()Lcom/hoho/android/usbserial/driver/UsbSerialPort$ControlLine;",
-        ),
-    ],
-)
-def test_derives_jni_signatures_from_java_declarations(declaration: str, signature: str) -> None:
-    (method,) = java_methods(_JAVA_CLASS_HEAD + declaration)
-    assert (method.name, method.signature) == ("f", signature)
-
-
-def test_derives_jni_signatures_from_cpp_native_functions() -> None:
-    source = textwrap.dedent("""\
-        static jboolean f(JNIEnv *env, jobject thiz, const jstring a,
-            jintArray b);
-        const JNINativeMethod methods[]{Q_JNI_NATIVE_SCOPED_METHOD(f, AndroidSerial)};
-        """)
-    assert cpp_natives(source) == [("f", "(Ljava/lang/String;[I)Z")]
-
-
-@pytest.mark.parametrize(
-    ("declaration", "signature"),
-    [
-        (
-            'JavaMethod<jbyteArray, jlong, jintArray,\n           jboolean, jstring>\n    f{"f"};',
-            "(J[IZLjava/lang/String;)[B",
-        ),
-        (
-            'JavaMethod<QtJniTypes::Info[], QtJniTypes::Info, jint[]> f{"f"};',
-            f"({_SERIAL}Info;[I)[{_SERIAL}Info;",
-        ),
-        ('JavaMethod<jobjectArray, jobject> f{"f"};', "(Ljava/lang/Object;)[Ljava/lang/Object;"),
-        # Qt takes a declared class only by its QtJniTypes name.
-        ('JavaMethod<Info> f{"f"};', "<unknown C++ type 'Info'>"),
-    ],
-)
-def test_derives_jni_signatures_from_cpp_method_declarations(
-    declaration: str, signature: str
-) -> None:
-    jni_class = 'Q_DECLARE_JNI_CLASS(Info, "org/mavlink/qgroundcontrol/serial/Info")\n'
-    assert cpp_declarations(jni_class + declaration, CPP_METHOD) == [("f", "f", signature)]
-
-
-_CPP_FIELDS = textwrap.dedent("""\
-    template <typename T>
-    struct JavaField : JavaBinding<jfieldID>
-    {
-        static constexpr auto kSignature = QtJniTypes::fieldSignature<T>();
-    };
-
-    struct JniPortInfoFields
-    {
-        JavaField<jstring> name{"name"};
-        // JavaField<jint> removed{"removed"};
-        JavaField<jstring>
-            manufacturerName{"manufacturerName"};
-        JavaField<jint> vendorId{"vendorId"};
-    };
-
-    static quint16 usbIdField(JNIEnv* env, jobject object, const JavaField<jint>& field);
-    """)
-_JAVA_FIELDS = textwrap.dedent("""\
-    package org.mavlink.qgroundcontrol.serial;
-
-    public final class QGCUsbSerialPortInfo {
-        /** C++ reads it, unlike {@code public final int stale;}. */
-        public final String name;
-        public final String manufacturerName;
-        public final int vendorId;
-        public final int[] unread;
-
-        QGCUsbSerialPortInfo(final String name) {}
-    }
-    """)
-
-
-def test_agreeing_sources_have_no_field_problems() -> None:
-    assert cpp_declarations(_CPP_FIELDS, CPP_FIELD) == [
-        ("name", "name", "Ljava/lang/String;"),
-        ("manufacturerName", "manufacturerName", "Ljava/lang/String;"),
-        ("vendorId", "vendorId", "I"),
-    ]
-    assert field_problems(_CPP_FIELDS, _JAVA_FIELDS) == []
-
-
-@pytest.mark.parametrize(
-    ("cpp", "java", "problem"),
-    [
-        pytest.param(
-            _CPP_FIELDS,
-            _JAVA_FIELDS.replace("String name;", "String portName;"),
-            "name: C++ reads Ljava/lang/String;, but Java declares no public final field of that "
-            "name",
-            id="missing-java-field",
-        ),
-        pytest.param(
-            _CPP_FIELDS,
-            _JAVA_FIELDS.replace("public final int vendorId;", "public final long vendorId;"),
-            "vendorId: C++ reads I, but Java declares public final J",
-            id="mismatched-type",
-        ),
-        pytest.param(
-            _CPP_FIELDS,
-            _JAVA_FIELDS.replace(
-                "public final int vendorId;", "public static final int vendorId = 0;"
-            ),
-            "vendorId: C++ reads I, but Java declares no public final field of that name",
-            id="static-java-field",
-        ),
-        pytest.param(
-            _CPP_FIELDS,
-            _JAVA_FIELDS.replace("public final int vendorId;", "public final uint vendorId;"),
-            "vendorId: C++ reads I, but Java declares public final <unknown Java type 'uint'>",
-            id="unknown-java-type",
-        ),
-        pytest.param(
-            _CPP_FIELDS.replace("JavaField<jint> vendorId", "JavaField<quint16> vendorId"),
-            _JAVA_FIELDS,
-            "vendorId: C++ reads <unknown C++ type 'quint16'>, but Java declares public final I",
-            id="unknown-cpp-type",
-        ),
-        pytest.param(
-            _CPP_FIELDS.replace('name{"name"}', 'stableName{"name"}'),
-            _JAVA_FIELDS,
-            "stableName: C++ declares it for the Java field name, so what uses stableName gets "
-            "name",
-            id="declaration-named-for-another-field",
-        ),
-        pytest.param(
-            _CPP_FIELDS + 'env->GetFieldID(portInfoClass, "vendorId", "I");\n',
-            _JAVA_FIELDS,
-            "vendorId: C++ reads the JNI type I written by hand, so nothing checks it against the "
-            "type its value is read as",
-            id="handwritten-field-type",
-        ),
-        pytest.param(
-            "static void cachePortInfoFieldIds(QJniEnvironment& env) {}",
-            _JAVA_FIELDS,
-            "C++ declares no Java field with its JNI type",
-            id="no-cpp-fields",
-        ),
-    ],
-)
-def test_reports_each_field_disagreement(cpp: str, java: str, problem: str) -> None:
-    assert field_problems(cpp, java) == [problem]
+def test_reports_each_binding_name_problem(cpp: str, java: str, problems: list[str]) -> None:
+    assert binding_name_problems(cpp, java) == problems
 
 
 _CPP_RESULTS = textwrap.dedent("""\
