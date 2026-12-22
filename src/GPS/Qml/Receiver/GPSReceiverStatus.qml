@@ -50,6 +50,16 @@ QGCGroupBox {
         text: root.receiver.errorMessage
     }
 
+    QGCButton {
+        objectName: "gpsReturnToPassive"
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+        wrapMode: Text.Wrap
+        visible: root.receiver === QGroundControl.gpsManager.receiver && QGroundControl.gpsManager.baseStartFailed
+        text: qsTr("Return to Passive")
+        onClicked: QGroundControl.gpsManager.returnToPassive()
+    }
+
     GPSNoteLabel {
         objectName: "gpsUnstableConnection"
         visible: root.receiver.diagnostics.unstable
@@ -182,6 +192,16 @@ QGCGroupBox {
     Connections {
         target: root.facts.currentAccuracy
         function onRawValueChanged() { surveySave.invalidateConfirmation() }
+    }
+
+    GPSSiteAverager {
+        objectName: "gpsSiteAverager"
+        averaging: root.receiver.siteAveraging
+        showCoordinates: !root.collapseSurveyPosition
+        // The position receiver is never configured, and UDP cannot configure one.
+        canStartBase: root.receiver === QGroundControl.gpsManager.receiver && root.receiver.effectiveConnectionType !== RTKSettings.Udp
+        visible: root._connected && needed
+        onStartBaseRequested: (site) => QGroundControl.gpsManager.startBaseAtSite(site)
     }
 
     FactRow {

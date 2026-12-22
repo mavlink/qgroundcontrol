@@ -22,6 +22,7 @@ private slots:
     void _distinctReceiverEndpoints_data();
     void _distinctReceiverEndpoints();
     void _discoveryLeavesPositionReceiverDevice();
+    void _startBaseAtSite();
     void _vehicleGpsTracking();
     void _vehicleEstimateTracking();
     void _groundStationGgaAltitude_data();

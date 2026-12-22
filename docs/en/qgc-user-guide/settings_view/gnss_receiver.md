@@ -219,6 +219,7 @@ You can keep up to 50 sites with names of up to 64 characters.
 
 - After a survey, enter a new **Site name** and select **Save Survey Position**.
   Leave the name blank to update the fixed position without saving a site.
+- To save an exact position measured with RTK corrections, see [Measuring a base site with RTK](#measure_site).
 - To save coordinates you entered, select **Fixed position**, enter a name, and select **Save Site**.
 - To overwrite a saved site from either screen, enter its name, select **Replace Site** and confirm.
   If the position or the saved sites change while you decide, QGroundControl asks again.
@@ -228,6 +229,30 @@ You can keep up to 50 sites with names of up to 64 characters.
   If the values differ, disconnect the receiver and select **Use Site** to apply them for the next connection.
 - To remove a site, select **Delete Site** and confirm.
   Removing a site keeps the current fixed position and any active connection.
+
+#### Measuring a base site with RTK {#measure_site}
+
+A survey can be off by a meter or more, and that error carries over to the vehicle's absolute position.
+If RTK corrections are available, such as from an [NTRIP](ntrip_rtk.md) service, use them to measure where the base antenna stands:
+
+1. Place the antenna where the base will be. It must not move afterwards.
+2. Connect the receiver with the [Passive](#passive) role and turn on **Send corrections to this receiver**. A [position receiver](#position_receiver) also works.
+   For NTRIP without a vehicle, turn off **Connect only with a vehicle**.
+3. Wait until **Receiver Fix** shows _3D RTK GPS Lock (fixed)_, then select **Average position for a base site**.
+   Averaging takes one minute. It stops if the RTK fix is lost or the position moves by more than 25 cm.
+4. Enter a **Site name** and select **Save Site**. This does not change the current fixed position.
+5. Select **Start base at this site**. _QGroundControl_ makes the site the fixed position, changes the receiver's role to _Configured base_ and reconnects.
+   If the receiver cannot be set up as a base, select **Return to Passive** to read its position again.
+   To start the base later or with another receiver, select the _Configured base_ role and **Fixed position**, choose the site, select **Use Site** and connect.
+   Do the same after averaging with the position receiver, or over UDP, which cannot configure a base: connect that receiver over serial or TCP.
+
+The receiver must report its accuracy in meters and its ellipsoid height. An NMEA receiver needs GST output for that.
+
+::: warning
+The site is in the coordinate system of the corrections, and is only as accurate as the base that sent them.
+A national NTRIP service often uses a regional system, which can differ from WGS84 by a meter or two.
+RTK between this base and its vehicles is not affected, but waypoints and maps from another coordinate system will be offset by that difference.
+:::
 
 #### Checking a fixed position
 

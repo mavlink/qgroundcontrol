@@ -24,6 +24,7 @@ class GPSReceiverConnectionPolicy;
 class GPSReceiverFactGroup;
 class GPSReceiverMemory;
 class GPSReceiverSession;
+class GPSSiteAveraging;
 class GPSSourceHealth;
 class PositionManager;
 class RuntimeScheduler;
@@ -54,9 +55,11 @@ class GPSReceiver : public QObject, private GPSReceiverConnector
     QML_ELEMENT
     QML_UNCREATABLE("Managed by GPSManager")
     Q_MOC_INCLUDE("GPSReceiverFactGroup.h")
+    Q_MOC_INCLUDE("GPSSiteAveraging.h")
 
     // clang-format off
     Q_PROPERTY(GPSReceiverFactGroup* facts           READ facts           CONSTANT FINAL)
+    Q_PROPERTY(GPSSiteAveraging*     siteAveraging   READ siteAveraging   CONSTANT FINAL)
     Q_PROPERTY(QList<int>            serialBaudRates READ serialBaudRates CONSTANT FINAL)
     Q_PROPERTY(bool                  serialSupported READ serialSupported CONSTANT FINAL)
 
@@ -148,6 +151,9 @@ public:
     Q_INVOKABLE bool replaceSurvey() { return _connectConfigured(GPSSurveyAction::Replace); }
     /// Disconnects and pauses automatic connection until the user connects again.
     Q_INVOKABLE void disconnectReceiver();
+    /// Disconnects, then connects as configured by then, once the old worker has released its port. Connecting or
+    /// disconnecting before that cancels it.
+    void restart();
     /// Runs tick() every POLL_INTERVAL until shutdown(), skipping ticks while @a suspended returns true.
     void startConnectionPolling(std::function<bool()> suspended = {});
     /// One step of automatic connection: connections due, reconnections, and USB discovery.
@@ -158,6 +164,8 @@ public:
 
     /// The receiver's reported state; with no receiver, every Fact is at its metadata default.
     GPSReceiverFactGroup* facts() const { return _facts; }
+
+    GPSSiteAveraging* siteAveraging() const { return _siteAveraging; }
 
     bool hasReceiver() const override;
     /// Disconnect also cancels pending retries for saved and automatically discovered receivers.
@@ -339,10 +347,12 @@ private:
     uint64_t _outputOverflowUs = 0;
     std::unique_ptr<GPSReceiverConnectionPolicy> _connection;
     GPSReceiverFactGroup* _facts = nullptr;
+    GPSSiteAveraging* const _siteAveraging;
     WorkerFactory _workerFactory;
     quint64 _configurationRevision = 0;
     Notified _notified;
     bool _destroying = false;
+    bool _restartPending = false;
     bool _shuttingDown = false;
     QString _surveyEndpoint;
     bool _persistentChangesAllowed = false;

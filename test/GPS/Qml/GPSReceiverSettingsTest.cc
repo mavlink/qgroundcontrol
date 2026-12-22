@@ -19,6 +19,7 @@
 #include "GPSReceiver.h"
 #include "GPSReceiverFactGroup.h"
 #include "GPSSettingsBindings.h"
+#include "GPSSiteAveraging.h"
 #include "ManualScheduler.h"
 #include "Qml/Support/GPSPanelFixtures.h"
 #include "RTCM/Support/RTCMTestFrames.h"
@@ -1265,6 +1266,87 @@ void GPSReceiverSettingsTest::_surveyDecision()
     QVERIFY(!discard->isVisible());
     QVERIFY(connect->isVisible());
     protect();
+}
+
+void GPSReceiverSettingsTest::_siteAveraging()
+{
+    RTKSettingsFixture settings(kPassiveManufacturer);
+    RTKSettings* const rtk = settings.settings;
+    ManualScheduler scheduler;
+    ScriptedGPSReceiver harness(&scheduler);
+    GPSReceiver& receiver = harness.receiver;
+    QVERIFY(connectOverTcp(receiver, receiverConfiguration(kPassiveManufacturer)));
+    harness.workers.current()->ready();
+    GPSTest::QmlEngine engine;
+    auto status = createReceiverStatus(engine, &receiver);
+    QVERIFY2(status, qPrintable(engine.lastError()));
+    const auto find = [&status](const char* name) { return status->findChild<QQuickItem*>(QString::fromLatin1(name)); };
+    auto* const start = find("gpsSiteAveragingStart");
+    auto* const cancel = find("gpsSiteAveragingCancel");
+    auto* const progress = find("gpsSiteAveragingProgress");
+    auto* const message = find("gpsSiteAveragingStatus");
+    auto* const problem = find("gpsSiteAveragingProblem");
+    auto* const latitude = find("gpsSiteLatitude");
+    auto* const name = find("gpsSiteName");
+    auto* const notice = find("gpsSiteNotice");
+    auto* const save = find("gpsSiteSave");
+    QVERIFY(start && cancel && progress && message && problem && latitude && name && notice && save);
+    const auto report = [&](GPSFixQuality quality) {
+        auto fix = fixReport(quality, 47, 8);
+        fix.navigation.altitudeEllipsoidMeters = 500;
+        fix.navigation.horizontalAccuracyMeters = 0.03f;
+        fix.navigation.verticalAccuracyMeters = 0.04f;
+        harness.workers.current()->position(fix);
+    };
+
+    // Only an RTK fixed position offers averaging, and losing it says why averaging stopped.
+    report(GPSFixQuality::RTKFloat);
+    QVERIFY(!start->isVisible());
+    report(GPSFixQuality::RTKFixed);
+    QVERIFY(start->isVisible());
+    QVERIFY(QMetaObject::invokeMethod(start, "click"));
+    QVERIFY(!start->isVisible() && cancel->isVisible() && progress->isVisible());
+    report(GPSFixQuality::RTKFloat);
+    QVERIFY(problem->isVisible() && !cancel->isVisible() && !start->isVisible());
+
+    report(GPSFixQuality::RTKFixed);
+    QVERIFY(QMetaObject::invokeMethod(start, "click"));
+    QVERIFY(!problem->isVisible());
+    for (int second = 0; second <= GPSSiteAveraging::durationSeconds(); ++second) {
+        report(GPSFixQuality::RTKFixed);
+        QCOMPARE(progress->isVisible(), second < GPSSiteAveraging::durationSeconds());
+        QVERIFY(scheduler.advanceBy(std::chrono::seconds(1)));
+    }
+    QVERIFY(latitude->isVisible() && name->isVisible() && save->isVisible());
+    QVERIFY(cancel->isVisible() && !start->isVisible());
+    QVERIFY(!save->isEnabled());
+
+    QVERIFY(fillBaseSites(*rtk));
+    QVERIFY(name->setProperty("text", QStringLiteral("North field")));
+    QVERIFY(notice->isVisible() && !save->isEnabled());
+    QVERIFY(rtk->removeBaseSite(QStringLiteral("Site 0")));
+    QVERIFY(!notice->isVisible());
+    QVERIFY(QMetaObject::invokeMethod(save, "click"));
+    QCOMPARE(rtk->baseSites().last().name, QStringLiteral("North field"));
+    QCOMPARE(rtk->baseSites().last().altitude, 500.0);
+    QVERIFY(message->property("text").toString().contains(QStringLiteral("North field")));
+    QVERIFY(!name->isVisible() && !save->isVisible() && !cancel->isVisible());
+    QVERIFY(start->isVisible());
+
+    // Only the main receiver can become a base, and only while the site is still saved.
+    auto* const averager = find("gpsSiteAverager");
+    auto* const startBase = find("gpsSiteStartBase");
+    QVERIFY(averager && startBase && !startBase->isVisible());
+    QVERIFY(message->property("text").toString().contains(QStringLiteral("Fixed position")));
+    QVERIFY(averager->setProperty("canStartBase", true));
+    QVERIFY(startBase->isVisible());
+    QVERIFY(!message->property("text").toString().contains(QStringLiteral("Fixed position")));
+    QVERIFY(rtk->removeBaseSite(QStringLiteral("North field")));
+    QVERIFY(!startBase->isVisible());
+
+    // The toolbar drawer keeps coordinates private.
+    QVERIFY(status->setProperty("collapseSurveyPosition", true));
+    QVERIFY(!latitude->isVisible());
 }
 
 void GPSReceiverSettingsTest::_errorShownWithStatus()

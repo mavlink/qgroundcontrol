@@ -19,6 +19,7 @@
 #include "GPSReceiverMessages.h"
 #include "GPSReceiverSerialPorts.h"
 #include "GPSReceiverSession.h"
+#include "GPSSiteAveraging.h"
 #include "GPSSourceHealth.h"
 #include "PositionManager.h"
 #include "QGCLoggingCategory.h"
@@ -115,6 +116,7 @@ GPSReceiver::GPSReceiver(QObject* parent, RuntimeScheduler* scheduler, const Dep
     , _outputOverflowTask(_scheduler, this)
     , _pollTask(_scheduler, this)
     , _serial(new GPSReceiverSerialPorts(dependencies.serialPorts, this))
+    , _siteAveraging(new GPSSiteAveraging(this))
 {
     qCDebug(GPSReceiverLog) << this;
     // A silent receiver stays connected, so its last solution must not remain on display.
@@ -295,6 +297,7 @@ void GPSReceiver::_resetStatus()
 {
     _outputOverflowUs = 0;
     _clearOutputOverflowWarning();
+    _siteAveraging->reset();
     _facts->_reset();
 }
 
@@ -306,6 +309,7 @@ void GPSReceiver::_clearOutputOverflowWarning()
 
 void GPSReceiver::_clearStaleSolution()
 {
+    _siteAveraging->interrupt();
     _facts->_clearSolution();
     _positionHealth->updateSatellites({});
     _emitChanges();
@@ -656,6 +660,25 @@ bool GPSReceiver::connectReceiver()
     return _connectConfigured(GPSSurveyAction::Protect);
 }
 
+void GPSReceiver::restart()
+{
+    const QPointer<GPSReceiverWorker> worker = _session ? _session->worker() : QPointer<GPSReceiverWorker>();
+    disconnectReceiver();
+    if (!worker) {
+        (void) connectReceiver();
+        return;
+    }
+    _restartPending = true;
+    connect(
+        worker, &QObject::destroyed, this,
+        [this]() {
+            if (_restartPending) {
+                (void) connectReceiver();
+            }
+        },
+        Qt::QueuedConnection);
+}
+
 void GPSReceiver::clearConnectionHistory()
 {
     _history = {};
@@ -699,6 +722,7 @@ void GPSReceiver::retryNow()
 
 bool GPSReceiver::_connectConfigured(GPSSurveyAction action)
 {
+    _restartPending = false;
     if (_destroying || _shuttingDown) {
         return false;
     }
@@ -736,6 +760,7 @@ void GPSReceiver::disconnectReceiver()
     if (_destroying) {
         return;
     }
+    _restartPending = false;
     _setPersistentChangesAllowed(false);
     _surveyEndpoint.clear();
     _connection->disconnectConfigured();
@@ -930,6 +955,7 @@ void GPSReceiver::shutdown()
         return;
     }
     const QScopedValueRollback shuttingDown(_shuttingDown, true);
+    _restartPending = false;
     _pollTask.cancel();
     _connection->reset();
     endConnection(false);
@@ -987,6 +1013,9 @@ void GPSReceiver::_onPositionUpdated(const GPSPositionReport& report)
     _facts->_setSolution(report.navigation.fixType, report.integrity);
     if (session && session == _session) {
         _positionHealth->updateObservation(session->observation(report, _scheduler->nowUs()));
+    }
+    if (session && session == _session) {
+        _siteAveraging->addReport(report.navigation, report.navigation.timestampUs ? report.navigation.timestampUs : _scheduler->nowUs());
     }
     _emitChanges();
 }

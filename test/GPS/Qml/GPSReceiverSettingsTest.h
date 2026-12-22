@@ -37,6 +37,7 @@ private slots:
     void _saveIdenticalSurvey();
     void _surveySaveOwnership();
     void _surveyDecision();
+    void _siteAveraging();
     void _errorShownWithStatus();
     void _connectionDetails();
     void _copyConnectionDetails();

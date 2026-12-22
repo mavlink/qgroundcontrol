@@ -645,6 +645,74 @@ void GPSManagerTest::_discoveryLeavesPositionReceiverDevice()
 #endif
 }
 
+void GPSManagerTest::_startBaseAtSite()
+{
+    DualReceivers pair;
+    auto* const rtk = SettingsManager::instance()->rtkSettings();
+    for (Fact* const fact : {rtk->savedBaseSites(), rtk->fixedBasePositionLatitude(), rtk->fixedBasePositionLongitude(), rtk->fixedBasePositionAltitude(),
+                             rtk->fixedBasePositionAccuracy(), rtk->fixedBaseAntennaHeight()}) {
+        pair.saved.setFactValue(fact, fact->rawDefaultValue());
+    }
+    rtk->receiverRole()->setRawValue(RTKSettings::Passive);
+    const QString site = QStringLiteral("Field");
+    QVERIFY(rtk->saveBaseSite({.name = site, .latitude = kBase, .longitude = 8, .altitude = 500, .accuracy = 0.05}));
+    QVERIFY(pair.scheduler.advanceBy(GPSReceiver::POLL_INTERVAL));
+    QCOMPARE(pair.baseWorkers.count(), 1);
+    QCOMPARE(pair.baseWorkers.current()->type(), GPSType::passive);
+    pair.baseWorkers.current()->ready();
+
+    // Without the site or a way to configure the receiver, everything stays as it was.
+    QVERIFY(!pair.manager.startBaseAtSite(QStringLiteral("Other")));
+    rtk->connectionType()->setRawValue(RTKSettings::Udp);
+    QVERIFY(!pair.manager.startBaseAtSite(site));
+    rtk->connectionType()->setRawValue(RTKSettings::Tcp);
+    QCOMPARE(rtk->receiverRole()->rawValue().toInt(), static_cast<int>(RTKSettings::Passive));
+    QCOMPARE(rtk->fixedBasePosition().latitude, 0.0);
+    QVERIFY(pair.manager.receiver()->hasReceiver());
+
+    // The base starts once the passive session has released its connection.
+    QVERIFY(pair.manager.startBaseAtSite(site));
+    QCOMPARE(rtk->receiverRole()->rawValue().toInt(), static_cast<int>(RTKSettings::ConfiguredBase));
+    QVERIFY(!pair.manager.receiver()->hasReceiver());
+    pair.baseWorkers.finishRetired();
+    QTRY_COMPARE(pair.baseWorkers.count(), 2);
+    QCOMPARE(pair.baseWorkers.current()->type(), GPSType::ublox);
+    const auto* const fixed = std::get_if<GPSBaseStationConfig::Fixed>(&pair.baseWorkers.current()->capturedConfig().base.mode);
+    QVERIFY(fixed);
+    QCOMPARE(fixed->position.latitudeDegrees, kBase);
+    QCOMPARE(fixed->position.altitudeMeters, 500.0);
+
+    // Disconnecting before then cancels the start.
+    pair.baseWorkers.current()->ready();
+    QVERIFY(!pair.manager.baseStartFailed());
+    QVERIFY(pair.manager.startBaseAtSite(site));
+    pair.manager.receiver()->disconnectReceiver();
+    pair.baseWorkers.finishRetired();
+    QCoreApplication::processEvents();
+    QCOMPARE(pair.baseWorkers.count(), 2);
+
+    // A receiver that cannot be a base goes back to being passive.
+    rtk->receiverRole()->setRawValue(RTKSettings::Passive);
+    QVERIFY(pair.manager.receiver()->connectReceiver());
+    pair.baseWorkers.current()->ready();
+    QSignalSpy failures(&pair.manager, &GPSManager::baseStartFailedChanged);
+    QVERIFY(pair.manager.startBaseAtSite(site));
+    pair.baseWorkers.finishRetired();
+    QTRY_COMPARE(pair.baseWorkers.count(), 4);
+    QVERIFY(!pair.manager.baseStartFailed());
+    expectLogMessage("GPS.Receiver.GPSReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("detection failed")));
+    pair.baseWorkers.current()->fail(GPSConnectionError::DetectionFailed);
+    verifyExpectedLogMessage();
+    QVERIFY(pair.manager.baseStartFailed());
+    pair.baseWorkers.finishRetired();
+    pair.manager.returnToPassive();
+    QCOMPARE(rtk->receiverRole()->rawValue().toInt(), static_cast<int>(RTKSettings::Passive));
+    QVERIFY(!pair.manager.baseStartFailed());
+    QTRY_COMPARE(pair.baseWorkers.count(), 5);
+    QCOMPARE(pair.baseWorkers.current()->type(), GPSType::passive);
+    QCOMPARE(failures.size(), 2);
+}
+
 void GPSManagerTest::_vehicleGpsTracking()
 {
     ManualScheduler scheduler;
