@@ -70,20 +70,6 @@ qt_add_resources(
         ${_manualTestPlans}
 )
 
-# TODO: Enable QML module for mission manager tests
-# qt_add_library(MissionManagerTestModule STATIC)
-#
-# qt_add_qml_module(MissionManagerTestModule
-#     URI QGroundControl.Test.MissionManager
-#     VERSION 1.0
-#     RESOURCE_PREFIX /unittest
-#     QML_FILES
-#         MissionCommandTreeEditorTestWindow.qml
-#     NO_PLUGIN
-# )
-#
-# target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE MissionManagerTestModule)
-
 add_qgc_test_suites(
     CameraCalcTest
     CameraSectionTest
