@@ -17,5 +17,6 @@ private slots:
     void _scenePositionShiftsOnReanchor();
     void _delegate3DLifecycle();
     void _delegate3DWaitsForContainer();
+    void _delegate3DWaitsForItemParts();
     void _node3DVisibilityTracksItem();
 };

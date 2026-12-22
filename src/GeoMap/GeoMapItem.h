@@ -108,7 +108,7 @@ public:
     void setDelegate3D(QQmlComponent* delegate3D);
 
     /// The instantiated delegate3D node (null while there is no delegate,
-    /// scene or content3D container)
+    /// scene or content3D container, or the item is still loading)
     QObject* node3D() const { return _node3D; }
 
     /// Whether the delegate3D node crossfades with 2D content during the
@@ -142,6 +142,9 @@ signals:
     void crossfade3DChanged();
     void node3DOpacityChanged();
     void contentOpacity2DChanged();
+
+protected:
+    void componentComplete() override;
 
 private slots:
     void _updatePosition();
