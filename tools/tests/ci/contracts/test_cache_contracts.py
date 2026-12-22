@@ -10,6 +10,7 @@ from ci.cache import gh_cache_cleanup
 from ci.cache.build_cache_artifact import CACHE_ROOTS, is_snapshot_name
 from ci.cache.cache_plan import CacheInputs, plan_caches
 from ci.cache.ccache_helper import SavePlan
+from ci.planning.android_matrix import build_matrix
 from ci.runner.build_setup import SetupInputs, plan_setup
 from common.build_config import load_build_config
 
@@ -217,6 +218,33 @@ def test_macos_legs_share_the_gstreamer_sdk_cache_the_release_leg_saves(plan) ->
     ]
     assert sorted(outputs["gst_mode"] for outputs in planned) == ["restore", "save"]
     assert len({outputs["gst_key"] for outputs in planned}) == 1
+
+
+def test_android_legs_of_other_abis_keep_their_own_gstreamer_sdk_cache(plan) -> None:
+    # Configure extracts only the leg's ABIs. The Linux legs run on one host, so with a shared key
+    # the emulator leg restored the arm64 tree and downloaded its own on every run.
+    (setup,) = (
+        step
+        for step in load_workflow("android.yml")["jobs"]["build"]["steps"]
+        if local_action(step) == "build-setup"
+    )
+    assert setup["with"]["cache-key-suffix"] == "${{ matrix.host }}"
+
+    def keys(is_pr):
+        return {
+            leg["host"]: plan(
+                host=leg.get("qt_host") or leg["host"],
+                target="android",
+                build_type="Release",
+                key_suffix=leg["host"],
+            ).outputs["gst_key"]
+            for leg in build_matrix(is_pr)
+        }
+
+    master, pull_request = keys(False), keys(True)
+    assert len(set(master.values())) == len(master)
+    # A pull request builds fewer ABIs than master and restores master's copy.
+    assert pull_request.items() <= master.items()
 
 
 def test_runs_on_cache_setup_runs_for_every_event_and_fork() -> None:

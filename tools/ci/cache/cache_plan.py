@@ -395,8 +395,10 @@ def plan_caches(inputs: CacheInputs, workspace: Path) -> CachePlan:
         or _same(target, "ios")
     ):
         outputs["gst_mode"] = dependency_mode
+        # Each Android leg extracts only its own ABIs' trees, so legs cannot share a copy.
+        sdk_leg = key_suffix if _same(target, "android") else ""
         outputs["gst_key"] = (
-            f"gst-sdk-v1-{host}-{target}-{compute_gstreamer_fingerprint(root)}"
+            f"gst-sdk-v1-{host}-{target}{sdk_leg}-{compute_gstreamer_fingerprint(root)}"
             f"-{inputs.gst_files_hash}"
         )
 

@@ -119,7 +119,8 @@ return to ccache.
 - **GStreamer SDKs** have separate immutable caches (macOS, Windows, Android, iOS; desktop Linux
   uses the system GStreamer). Keys cover the `gstreamer` section of `build-config.json` (except the
   plugin allowlist), `cmake/GStreamer/Packages.cmake`, `Acquire.cmake`, and `acquire/`. They hold
-  extracted trees without the downloaded archives. The macOS Release leg saves and the Debug leg
+  extracted trees without the downloaded archives. Each Android leg has its own copy, because it
+  extracts only its ABIs. The macOS Release leg saves and the Debug leg
   restores
   (`test_cache_contracts.py::test_macos_legs_share_the_gstreamer_sdk_cache_the_release_leg_saves`).
 
