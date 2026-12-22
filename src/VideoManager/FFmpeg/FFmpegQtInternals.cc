@@ -32,9 +32,10 @@ static_assert(QT_VERSION == QT_VERSION_CHECK(6, 12, 1),
 
 namespace {
 
-/// Has @p videoFrame turned and mirrored as @p matrix, an FFmpeg display matrix, says. Not with Qt's
-/// qVideoTransformationFromMatrix(), whose angle is for a frame mirrored before it is turned: Qt shows a QVideoFrame
-/// turned clockwise and then mirrored, which differs for a quarter turn.
+/// Has @p videoFrame turned and mirrored as @p matrix, an FFmpeg display matrix, says.
+/// Qt defect, seen in Qt 6.12.1: the angle of qVideoTransformationFromMatrix()
+/// (qtmultimedia/src/multimedia/qmultimediautils.cpp) is for a frame mirrored before it is turned. Qt shows a
+/// QVideoFrame turned clockwise and then mirrored, which differs for a quarter turn, so the angle is worked out here.
 void applyDisplayMatrix(QVideoFrame& videoFrame, const std::array<int32_t, 9>& matrix)
 {
     // The matrix takes (x, y), y pointing down, to (x * [0] + y * [3], x * [1] + y * [4]).

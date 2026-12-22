@@ -356,24 +356,27 @@ packets lost in between. The jitter is the interarrival jitter of appendix A.8 f
 `KeyframeIntervalMeterTest` the keyframe interval, `RtpPacketCounterTest` the packet counter,
 `GstVideoReceiverComponentsTest` its probe, `GstVideoReceiverStatsTest` the stats of real streams.
 
-### Qt defects worked around
+### Qt defects
 
-The video code works around three defects and one missing option in Qt Multimedia, as found in Qt 6.12.1. Qt
-locations are relative to `qtmultimedia/src/`, QGC locations to this directory. The comment at each workaround names
-the defect.
+The video code works around four defects and one missing option in Qt Multimedia, and has no workaround for two more, as
+found in Qt 6.12.1. Qt locations are relative to `qtmultimedia/src/`, QGC locations to this directory. A comment at
+each QGC location names the defect.
 
 | Qt problem | Qt location | QGC workaround | Remove when |
 | --- | --- | --- | --- |
 | A `VideoOutput` never emits `windowChanged` and its `Window.window` goes stale, because `QQuickVideoOutput::itemChange()` never calls `QQuickItem::itemChange()`. | `multimediaquick/qquickvideooutput.cpp` | `../Qml/VideoStreamOutput.qml` follows its parent's window and registers again after it moved to another one. `QGCQVideoSinkController::followWindowVisibility()` (`Sink/QGCQVideoSinkController.cc`) takes the output's window at each registration. | The minimum Qt's `VideoOutput` emits `windowChanged`. The controller then connects to it, and the QML needs no second registration. |
 | The V4L2 camera focuses at infinity by setting the largest `V4L2_CID_FOCUS_ABSOLUTE`, which V4L2 defines as the nearest, and sets `V4L2_CID_AUTO_EXPOSURE_BIAS`, an index into a menu, to thousandths of an EV. | `QV4L2Camera::setFocusMode()` and `setExposureCompensation()` in `plugins/multimedia/ffmpeg/qv4l2camera.cpp` | `kExposureAndFocusControls` in `../UVC/UVCCameraController.cc` turns the exposure and focus controls off on Linux. | The minimum Qt sets both as V4L2 defines them. Qt 6.12.1 only corrected the ranges it reads. |
 | The DMABuf fourcc table names `Format_BGRA8888`, `Format_BGRA8888_Premultiplied` and `Format_BGRX8888` as `ABGR8888`, which is the bytes R,G,B,A. Qt renders these formats without swapping channels, so red and blue are exchanged. Their bytes B,G,R,A are `ARGB8888`. | `dmaBufFourccFromPixelFormat()` in `multimedia/video/qmultimedia_drm_support_p.h` | `GstQtDmaBufImport::planeFourccs()` (`HwBuffers/dmabuf/GstQtDmaBufImport.cc`) names these three formats itself. | The minimum Qt's table gives them `ARGB8888`. `planeFourccs()` then only copies that table. |
+| The angle Qt reads from a display matrix that both mirrors and turns by a quarter is for a picture mirrored first, but Qt shows a frame turned first, so the picture is upside down. | `qVideoTransformationFromMatrix()` in `multimedia/qmultimediautils.cpp` | `applyDisplayMatrix()` in `../FFmpeg/FFmpegQtInternals.cc` works out the angle itself. | The minimum Qt's angle is for a picture turned first. `applyDisplayMatrix()` can then use Qt's function. |
+| On `EGL_BAD_PARAMETER`, the check for a DMABuf modifier the display doesn't support returns whether it does. A supported one is then unrecoverable, and an unsupported one is not. Found by reading the source, not reproduced. | `dmaModifierIsNotSupportedByDisplay()` in `multimedia/video/qdmabuftextureimporter.cpp` | None: `ImportResult::unrecoverable` (`HwBuffers/dmabuf/GstQtDmaBufImport.h`) is as Qt says. It turns the path off for one stream layout only, and 30 failures in a row do the same for the others. | The minimum Qt's check is right. Only the comment changes. |
+| On Android, a camera recording takes several times the bit rate its quality asks for: the encoder is opened with a time base of one frame, but gets its frames' times in the muxer's. | `VideoFrameEncoder` in `plugins/multimedia/ffmpeg/recordingengine/qffmpegvideoframeencoder.cpp` | None: no setting of the recorder corrects the times (`../QtMultimedia/QtVideoRecorder.cc`). | The minimum Qt's encoder gets both in one time base. Only the comment goes. |
 | A `QMediaPlayer`'s RTSP transport can only be chosen with the `QT_FFMPEG_RTSP_TRANSPORT` environment variable, which is process-wide and read on a worker thread while the source loads. `QPlaybackOptions` has no transport. | `loadMedia()` in `plugins/multimedia/ffmpeg/playbackengine/qffmpegmediadataholder.cpp` | `setRtspTransport()` in `../QtMultimedia/QtMultimediaVideoReceiver.cc` sets the variable before an open that needs another transport than it names, so receivers that open at the same time can get each other's transport. | `QPlaybackOptions` carries the transport. The receiver then sets it there. |
 
 This project has reported none of these to Qt. As of November 2026:
 
 - QTBUG-117074 (open) asks for a way to choose the RTSP transport. QTBUG-147533 (closed) added the environment variable
   in Qt 6.12.
-- A search of Qt's bug tracker found no report of the `VideoOutput` or the DMABuf defect.
+- A search of Qt's bug tracker found no report of the `VideoOutput` or the DMABuf fourcc defect.
 
 ## Build Configuration
 

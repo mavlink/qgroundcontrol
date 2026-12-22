@@ -64,7 +64,9 @@ struct ImportResult
 {
     QVideoFrameTexturesUPtr textures;
     /// The driver rejected the import in a way no later frame can avoid, as Qt judges it: EGL_BAD_MATCH (QTBUG-112312),
-    /// or EGL_BAD_PARAMETER for a plane without a modifier or with one the display does list (Qt 6.12.1).
+    /// or EGL_BAD_PARAMETER for a plane without a modifier or with one the display does list. The latter is a
+    /// Qt defect, seen in Qt 6.12.1: dmaModifierIsNotSupportedByDisplay()
+    /// (qtmultimedia/src/multimedia/video/qdmabuftextureimporter.cpp) returns whether the modifier is supported.
     bool unrecoverable = false;
 };
 
