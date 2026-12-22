@@ -96,18 +96,7 @@ QGCApplication::QGCApplication(int& argc, char* argv[], const QGCCommandLinePars
     // Set application information
     QString applicationName;
     if (QGC::runningUnitTests() || _simpleBootTest) {
-        // We don't want unit tests to use the same QSettings space as the normal app. So we tweak the app
-        // name. Also we want to run unit tests with clean settings every time.
-        // Include test name or PID to prevent settings file conflicts when tests run in parallel
-        if (!cli.unitTests.isEmpty()) {
-            applicationName = QStringLiteral("%1_unittest_%2").arg(QGC_APP_NAME, cli.unitTests.first());
-            if (cli.unitTestShardIndex > 0) {
-                // Shards of one test also run in parallel
-                applicationName += QStringLiteral("_%1").arg(cli.unitTestShardIndex);
-            }
-        } else {
-            applicationName = QStringLiteral("%1_unittest_%2").arg(QGC_APP_NAME).arg(QCoreApplication::applicationPid());
-        }
+        applicationName = testRunName(cli.unitTests.value(0));
     } else {
 #ifdef QGC_DAILY_BUILD
         // This gives daily builds their own separate settings space. Allowing you to use daily and stable builds
@@ -700,6 +689,13 @@ bool QGCApplication::event(QEvent* e)
 QGCImageProvider* QGCApplication::qgcImageProvider()
 {
     return dynamic_cast<QGCImageProvider*>(_qmlAppEngine->imageProvider(_qgcImageProviderId));
+}
+
+QString QGCApplication::testRunName(const QString& suite)
+{
+    // The process ID keeps apart copies of a suite that run at once, such as its shards or those of another checkout
+    const QString name = QStringLiteral("%1_unittest_").arg(QGC_APP_NAME);
+    return (suite.isEmpty() ? name : (name + suite + QLatin1Char('_'))) + QString::number(QCoreApplication::applicationPid());
 }
 
 void QGCApplication::removeTestRunData()

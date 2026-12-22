@@ -127,8 +127,7 @@ int runLightweightTests(int& argc, char* argv[], const QGCCommandLineParser::Com
     QCoreApplication app(argc, argv);
     QCoreApplication::setOrganizationName(QGC_ORG_NAME);
     QCoreApplication::setOrganizationDomain(QGC_ORG_DOMAIN);
-    // UnitTest::init clears QSettings on every row. Never share that store with another shard.
-    QCoreApplication::setApplicationName(QStringLiteral("%1_unittest_%2_%3").arg(QGC_APP_NAME, args.unitTests.first()).arg(QCoreApplication::applicationPid()));
+    QCoreApplication::setApplicationName(QGCApplication::testRunName(args.unitTests.first()));
     QSettings::setDefaultFormat(QSettings::IniFormat);
 
     QGCLoggingCategoryManager::init();

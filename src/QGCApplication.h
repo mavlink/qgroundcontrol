@@ -79,6 +79,10 @@ public:
     static QString cachedParameterMetaDataFile();
     static QString cachedAirframeMetaDataFile();
 
+    /// The application name of a test run. Settings and caches are stored under it, so the run neither uses the regular
+    /// application's nor shares them with another test process.
+    static QString testRunName(const QString& suite);
+
     /// Removes the settings, configuration and cache of a test run, which the application name sets apart
     static void removeTestRunData();
 
