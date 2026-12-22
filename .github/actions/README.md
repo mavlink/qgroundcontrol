@@ -22,7 +22,7 @@ merge commit (zizmor's `self-repository` audit is disabled).
 | `build-action` | Build a JavaScript action from source when no release ships `dist/` (kept intentionally; no current callers) |
 | `build-setup` | Runner preparation, Python, CMake, Ninja, caches, toolchains, SDKs, and Qt for a platform build |
 | `cache` | Plan and restore compiler, moc, CPM, and GStreamer SDK caches; install ccache and mold |
-| `cmake-build` | Build, save caches, upload Ninja reports, annotate errors; `objects-under` builds only the objects of sources under given directories |
+| `cmake-build` | Build, save caches, upload Ninja reports, annotate errors |
 | `cmake-configure` | Configure from a required preset, with AppImageLint off; needs `qt-cmake` unless `use-qt-cmake: false` |
 | `debug-runner` | Actor-only SSH session for failed manual runs (caller gates it and sets a step timeout) |
 | `deploy-docs` | Deploy built docs to an external GitHub Pages repository |

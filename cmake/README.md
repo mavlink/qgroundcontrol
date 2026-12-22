@@ -138,8 +138,8 @@ Vulkan Qt Quick and GLMemory on Linux, GLMemory on Android, IOSurface on Apple p
 together on Windows. `QGC_GST_ENABLE_AHARDWAREBUFFER` (Android, OFF by default) adds the AHardwareBuffer path: no
 sink bin can reach it at runtime, and no GStreamer SDK has the header it is written against ("Opt-in AHardwareBuffer
 path" in the [GStreamer README](../src/VideoManager/GStreamer/README.md#hwbuffers--gpu-paths)). A path whose
-GStreamer pieces configure doesn't find is left out, and a build with none shows video through the CPU only. CI
-compiles the GStreamer module once more with the paths off.
+GStreamer pieces configure doesn't find is left out, and a build with none shows video through the CPU only, as
+`Linux-custom` does.
 
 ## Presets
 
@@ -184,7 +184,7 @@ need, and unity builds of QGC targets (`QGC_UNITY_BUILD=ON`). CI builds with the
 - `Linux-sanitizers` — Debug with tests, ASan + UBSan and `QGC_TEST_DETECT_LEAKS=ON`, in `build/Linux-sanitizers`;
   its test preset also excludes `NoSanitizer`. `cmake --workflow --preset Linux-sanitizers` reproduces CI's
   sanitizer job.
-- `Linux-custom` — Debug build of `custom-example/`; its test preset runs the `Unit` tests without `StockUI`.
+- `Linux-custom` — Debug build of `custom-example/` without the video GPU paths; its test preset runs the `Unit` tests without `StockUI`.
 - `iOS-simulator` — x86_64 simulator Debug build without tests.
 
 `macOS-ci-debug` and `Windows-ci-debug` are the unity Debug builds whose tests CI runs on those platforms.
