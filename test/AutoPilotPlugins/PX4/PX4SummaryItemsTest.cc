@@ -5,7 +5,6 @@
 #include "AutoPilotPlugin.h"
 #include "Fact.h"
 #include "ParameterManager.h"
-#include "QGCApplication.h"
 #include "RAIIFixtures.h"
 #include "SettingsManager.h"
 #include "UnitsSettings.h"
@@ -107,22 +106,7 @@ void PX4SummaryItemsTest::_summaryItems()
             QTRY_VERIFY_WITH_TIMEOUT(parameterManager->parameterExists(ParameterManager::defaultComponentId, it.key()), TestTimeout::mediumMs());
         }
         Fact* const fact = parameterManager->getParameter(ParameterManager::defaultComponentId, it.key());
-        if (fact->rawValue() == it.value()) {
-            continue;
-        }
-        // The test ends with no write in flight, which would fail once the link is gone
-        QSignalSpy ackSpy(fact, &Fact::vehicleUpdated);
-        QVERIFY(ackSpy.isValid());
-        const bool rebootNotice = fact->vehicleRebootRequired();
-        if (rebootNotice) {
-            qgcApp()->resetRebootMessageDebounce();
-            expectAppMessage(QRegularExpression(QStringLiteral("Vehicle reboot required for changes to take effect")));
-        }
-        fact->setRawValue(it.value());
-        QVERIFY(ackSpy.wait(TestTimeout::mediumMs()));
-        if (rebootNotice) {
-            verifyExpectedLogMessage();
-        }
+        QVERIFY_NO_FAILURE(setVehicleParameter(fact, it.value()));
     }
 
     for (const auto& [component, expected] : expectedItems.asKeyValueRange()) {
@@ -152,12 +136,8 @@ void PX4SummaryItemsTest::_summaryItemsChangedWithParameter()
     QVERIFY(changedSpy.isValid());
 
     Fact* const distance = vehicle()->parameterManager()->getParameter(ParameterManager::defaultComponentId, QStringLiteral("CP_DIST"));
-    QSignalSpy ackSpy(distance, &Fact::vehicleUpdated);
-    QVERIFY(ackSpy.isValid());
-    distance->setRawValue(7);
-
+    QVERIFY_NO_FAILURE(setVehicleParameter(distance, 7));
     QCOMPARE(changedSpy.count(), 1);
-    QVERIFY(ackSpy.wait(TestTimeout::mediumMs()));
 }
 
 // PX4 only streams the parameters of the batteries it uses, so battery parameters can arrive after the first download
@@ -189,19 +169,7 @@ void PX4SummaryItemsTest::_requiresSetupChangedWithParameter()
 
     ParameterManager* const parameterManager = vehicle()->parameterManager();
     Fact* const rcInputMode = parameterManager->getParameter(ParameterManager::defaultComponentId, QStringLiteral("COM_RC_IN_MODE"));
-    QSignalSpy ackSpy(rcInputMode, &Fact::vehicleUpdated);
-    QVERIFY(ackSpy.isValid());
-    const bool rebootNotice = rcInputMode->vehicleRebootRequired();
-    if (rebootNotice) {
-        qgcApp()->resetRebootMessageDebounce();
-        expectAppMessage(QRegularExpression(QStringLiteral("Vehicle reboot required for changes to take effect")));
-    }
-    rcInputMode->setRawValue(0);
-
+    QVERIFY_NO_FAILURE(setVehicleParameter(rcInputMode, 0));
     QCOMPARE(changedSpy.count(), 1);
     QVERIFY(radio->requiresSetup());
-    QVERIFY(ackSpy.wait(TestTimeout::mediumMs()));
-    if (rebootNotice) {
-        verifyExpectedLogMessage();
-    }
 }
