@@ -49,9 +49,19 @@ constexpr int kStampSquare = 32;
 constexpr int kStampLeft = 128;
 constexpr int kStampTop = 32;
 constexpr int kSettleFrames = 30;
-constexpr int kMeasuredFrames = 300;
-/// The first start meets the sender's first keyframe; the others wait for the next one, up to the second between two.
-constexpr int kStarts = 6;
+
+struct DelayPlan
+{
+    /// The first start meets the sender's first keyframe; the others wait for the next one, up to the second between two.
+    int starts = 0;
+    int measuredFrames = 0;
+};
+
+/// A short check by default; the full measurement where its results are asked for.
+DelayPlan delayPlan()
+{
+    return qEnvironmentVariableIsEmpty("QGC_DELAY_RESULTS") ? DelayPlan{.starts = 2, .measuredFrames = 30} : DelayPlan{.starts = 6, .measuredFrames = 300};
+}
 
 /// Microseconds on the steady clock since the test began: the sender's and the receivers' clock.
 qint64 delayNowUs()
@@ -358,6 +368,7 @@ void VideoReceiverDelayTest::_testDelay()
         }
     }
 
+    const DelayPlan plan = delayPlan();
     const quint16 port = VideoTestHelpers::freeUdpPort();
     DelaySender sender;
     QVERIFY(sender.start(port));
@@ -374,7 +385,7 @@ void VideoReceiverDelayTest::_testDelay()
     QString decoder;
     QString pixelFormat;
     int unreadable = 0;
-    for (int start = 0; start < kStarts; ++start) {
+    for (int start = 0; start < plan.starts; ++start) {
         DelayRun run(delayBackend, lowLatency, port, window);
         const qint64 startedUs = delayNowUs();
         run.receiver->setActive(true);
@@ -394,13 +405,13 @@ void VideoReceiverDelayTest::_testDelay()
             }
             startDelayMs.append(percentile(firstSecond, 0.5));
         }
-        if (start < (kStarts - 1)) {
+        if (start < (plan.starts - 1)) {
             continue;
         }
 
-        QVERIFY(UnitTest::waitForCondition([&run] { return run.frames.count() >= (kSettleFrames + kMeasuredFrames); }, TestTimeout::longDuration(), u"measured frames"));
+        QVERIFY(UnitTest::waitForCondition([&run, &plan] { return run.frames.count() >= (kSettleFrames + plan.measuredFrames); }, TestTimeout::longDuration(), u"measured frames"));
         const std::lock_guard<std::mutex> lock(run.frames.mutex);
-        for (int i = kSettleFrames; i < (kSettleFrames + kMeasuredFrames); ++i) {
+        for (int i = kSettleFrames; i < (kSettleFrames + plan.measuredFrames); ++i) {
             const DelaySamples::Sample& sample = run.frames.samples.at(static_cast<size_t>(i));
             givenMs.push_back((sample.givenUs - sample.sentUs) / 1000.0);
             readMs.push_back((sample.readUs - sample.sentUs) / 1000.0);
@@ -437,9 +448,9 @@ void VideoReceiverDelayTest::_testDelay()
     }
 
     // The checks a machine's speed doesn't decide: every frame read, and no time from before it was sent.
-    QCOMPARE(givenMs.size(), size_t(kMeasuredFrames));
+    QCOMPARE(givenMs.size(), size_t(plan.measuredFrames));
     QVERIFY2(*std::min_element(givenMs.begin(), givenMs.end()) > 0, "a frame was given to the sink before it was sent");
-    QVERIFY2(unreadable <= (kSettleFrames + kMeasuredFrames) / 20, qPrintable(QString::number(unreadable)));
+    QVERIFY2(unreadable <= (kSettleFrames + plan.measuredFrames) / 20, qPrintable(QString::number(unreadable)));
 }
 
-UT_REGISTER_TEST(VideoReceiverDelayTest, TestLabel::Integration)
+UT_REGISTER_TEST(VideoReceiverDelayTest, TestLabel::Integration, TestLabel::Slow)
