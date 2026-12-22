@@ -258,10 +258,6 @@ jobs:
       PUBLISH_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       # Only whether credentials exist; without any the upload step warns and uploads nothing.
       HAS_AWS_CREDENTIALS: ${{ secrets.AWS_ROLE_ARN != '' || (secrets.AWS_ACCESS_KEY_ID != '' && secrets.AWS_SECRET_ACCESS_KEY != '') }}
-      # The upload reads published.json from its public URL. To read it with the role instead,
-      # add `PUBLISH_RECORD_READ: credentialed` here and to s3-latest, once the role has
-      # s3:GetObject on the published.json objects and s3:ListBucket on the bucket
-      # (platforms.md#aws-setup).
     steps:
       - name: Harden Runner
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
