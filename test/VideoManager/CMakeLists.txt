@@ -75,7 +75,11 @@ if(_qgc_ffmpeg_video_built)
             FFmpeg::avcodec
             FFmpeg::avutil
     )
-    add_qgc_test_suites(FFmpeg/FFmpegDecodeQueueTest LABELS Unit)
+    add_qgc_test_suites(
+        FFmpeg/FFmpegDecodeQueueTest
+        FFmpeg/FFmpegHardwareDecoderCheckTest
+        LABELS Unit
+    )
 endif()
 
 # The experimental FFmpeg receiver's streams are sent by GStreamer too.

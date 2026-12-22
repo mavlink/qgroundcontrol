@@ -471,13 +471,31 @@ void FFmpegStreamSession::_runDecoder()
             _sentOrientations.clear();
         }
         _decode(*entry->packet);
+        if (_hardwareCheck && _hardwareCheck->failed(std::chrono::steady_clock::now())) {
+            _giveUpHardwareDecoder(_hardwareCheck->worked());
+        }
     }
     _decoder.reset();
     _hardwareFramesContext.reset();
 }
 
+void FFmpegStreamSession::_giveUpHardwareDecoder(bool worked)
+{
+    _hardwareFailed = !worked;
+    qCWarning(FFmpegVideoReceiverLog) << "The hardware decoder" << _decoder->codec->name << "gives no pictures of" << _settings.redactedUri << ":"
+                                      << (worked ? "opening it again" : "decoding in software");
+    _hardwareCheck.reset();
+    _decoder.reset();
+    _hardwareFramesContext.reset();
+    _sentOrientations.clear();
+    _decodeQueue.skipToKeyframe();
+}
+
 void FFmpegStreamSession::_decode(const AVPacket& packet)
 {
+    if (_hardwareCheck) {
+        _hardwareCheck->notePacket(std::chrono::steady_clock::now(), (packet.flags & AV_PKT_FLAG_KEY) != 0);
+    }
     int sent = avcodec_send_packet(_decoder.get(), &packet);
     // A decoder that gives its frames when they are ready takes no packet while it is full of them.
     for (int attempt = 1; (sent == AVERROR(EAGAIN)) && (attempt < kFFmpegSendAttempts) && !_stopRequested.load(); ++attempt) {
@@ -487,6 +505,9 @@ void FFmpegStreamSession::_decode(const AVPacket& packet)
     }
     if (sent < 0) {
         qCDebug(FFmpegVideoReceiverLog) << "Decoder refused a packet:" << ffmpegErrorString(sent);
+        if (_hardwareCheck && (sent != AVERROR_INVALIDDATA)) {
+            _hardwareCheck->noteError();
+        }
         if (sent == AVERROR(EAGAIN)) {
             // Without this packet the pictures that follow are damaged, up to the next keyframe.
             _decodeQueue.skipToKeyframe();
@@ -608,7 +629,8 @@ std::optional<QString> FFmpegStreamSession::_openDecoder(const AVPacket& keyfram
     };
 
     DecoderInfo info;
-    if (_settings.hardwareDecoding) {
+    _framesComeLater = false;
+    if (_settings.hardwareDecoding && !_hardwareFailed) {
         for (const AVHWDeviceType device : kFFmpegHardwareDevices) {
             const AVCodec* const codec = ffmpegHardwareDevicePresent(device) ? ffmpegDecoderOn(received.codec_id, device) : nullptr;
             if (!codec) {
@@ -623,6 +645,7 @@ std::optional<QString> FFmpegStreamSession::_openDecoder(const AVPacket& keyfram
                 info.name += QStringLiteral(" (%1)").arg(ffmpegHardwareName(device));
             }
             info.hardware = true;
+            _hardwareCheck.emplace();
             _framesComeLater = (device == AV_HWDEVICE_TYPE_MEDIACODEC);
             break;
         }
@@ -647,10 +670,17 @@ int FFmpegStreamSession::_deliverFrames()
     int delivered = 0;
     while (true) {
         FFmpegPointers::Frame frame(av_frame_alloc());
-        if (!frame || (avcodec_receive_frame(_decoder.get(), frame.get()) < 0)) {
+        const int received = frame ? avcodec_receive_frame(_decoder.get(), frame.get()) : AVERROR(ENOMEM);
+        if (received < 0) {
+            if (_hardwareCheck && (received != AVERROR(EAGAIN)) && (received != AVERROR_EOF) && (received != AVERROR_INVALIDDATA)) {
+                _hardwareCheck->noteError();
+            }
             return delivered;
         }
         ++delivered;
+        if (_hardwareCheck) {
+            _hardwareCheck->notePicture();
+        }
         _framesDecoded.fetch_add(1);
         if (frame->format == AV_PIX_FMT_MEDIACODEC) {
             ffmpegKeepDecoder(*frame, _decoder);

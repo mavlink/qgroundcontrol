@@ -17,6 +17,7 @@
 
 #include "DisplayOrientation.h"
 #include "FFmpegDecodeQueue.h"
+#include "FFmpegHardwareDecoderCheck.h"
 #include "FFmpegPointers.h"
 #include "FFmpegStreamRecorder.h"
 #include "H264FrameOrderHint.h"
@@ -99,7 +100,7 @@ public:
         virtual ~Listener() = default;
         /// The first video packet arrived, of a stream of @p codec: "H.264", "H.265", ...
         virtual void onSessionStreaming(quint64 session, const QString& codec) = 0;
-        /// A decoder opened for the stream. The decoder's thread.
+        /// A decoder opened for the stream, the first or in place of one that failed. The decoder's thread.
         virtual void onSessionDecoder(quint64 session, const DecoderInfo& decoder) = 0;
         /// A frame was decoded. The decoder's thread.
         virtual void onSessionFrame(quint64 session, QVideoFrame frame) = 0;
@@ -152,6 +153,9 @@ private:
     /// Opens _decoder for _stream, in hardware where it can; the message why not otherwise. @p keyframe: the packet
     /// decoding starts at.
     std::optional<QString> _openDecoder(const AVPacket& keyframe);
+    /// Closes _decoder, a hardware one that gives no pictures. The next keyframe opens another: in software, unless this
+    /// one had @p worked.
+    void _giveUpHardwareDecoder(bool worked);
     /// Hands over the frames the decoder has ready; how many.
     int _deliverFrames();
     /// Gives @p packet the display orientation its stream (H.264, H.265) has by then, which the decoder hands on to the
@@ -202,6 +206,10 @@ private:
     FFmpegPointers::Buffer _hardwareFramesContext;
     /// _decoder gives its frames when they are ready, not as it takes their packets.
     bool _framesComeLater = false;
+    /// Of _decoder; nullopt for one that decodes in software.
+    std::optional<FFmpegHardwareDecoderCheck> _hardwareCheck;
+    /// No hardware decoder is tried any more.
+    bool _hardwareFailed = false;
     /// Of the packets such a decoder took and gave no frame for yet.
     std::deque<SentOrientation> _sentOrientations;
     std::chrono::steady_clock::time_point _lastSendTime;

@@ -246,9 +246,14 @@ void FFmpegVideoReceiver::onSessionDecoder(quint64 session, const FFmpegStreamSe
     QMetaObject::invokeMethod(
         this,
         [this, session, decoder] {
-            if (_isCurrent(session)) {
-                _decoderInfo = decoder;
+            if (!_isCurrent(session)) {
+                return;
             }
+            if (!_decoderInfo.name.isEmpty()) {
+                // In place of one that failed: its first picture has a first one's time to arrive.
+                _watchdog.startSinkClock(StreamWatchdog::now());
+            }
+            _decoderInfo = decoder;
         },
         Qt::QueuedConnection);
 }

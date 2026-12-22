@@ -51,6 +51,7 @@ decoder threads and the RTP jitter latency for it as for GStreamer, in a build w
   blocking open or read through FFmpeg's interrupt callback.
 - `FFmpegDecodeQueue`: the packets between the two, so that a slow decoder doesn't hold up the reading and the
   recording. A decoder more than a second behind skips to a keyframe, or goes on without one after two seconds.
+- `FFmpegHardwareDecoderCheck`: notices a hardware decoder that opened and gives no pictures.
 - `FFmpegStreamRecorder`: a recording, on a thread of its own: the packets the sessions hand it, copied into
   Matroska, MP4 or MOV.
 - `FFmpegQtInternals`: the only file that uses Qt's FFmpeg plugin implementation (below).
@@ -68,9 +69,10 @@ decoder threads and the RTP jitter latency for it as for GStreamer, in a build w
   also sets the decoder's `low_delay` flag and tells MediaCodec that no frame is reordered, where an H.264 stream
   leaves it open (`H264FrameOrderHint`). More than one software decoder thread decodes on frame threads.
 - Decodes on VA-API, then NVDEC, and on Android on MediaCodec, where the decoder and the device open, and in software
-  otherwise. A forced software decoder or CPU video path (`DisplayConfig::gpuZeroCopy` off) decodes in software. Frames
-  in GPU memory stay there: Qt's texture converter shows them, or maps them into memory where it has none for the
-  platform.
+  otherwise. A hardware decoder that then gives no pictures for a second is opened again if it had worked, and
+  replaced by software until the next connection if not. A forced software decoder or CPU video path
+  (`DisplayConfig::gpuZeroCopy` off) decodes in software. Frames in GPU memory stay there: Qt's texture converter
+  shows them, or maps them into memory where it has none for the platform.
 - MediaCodec: FFmpeg's `h264_mediacodec` and `hevc_mediacodec` decoders, which render to a Surface that Qt's
   `QFFmpeg::getFormat()` gives them, and whose frames Qt shows as an external texture. They are opened with the
   picture's size and parameter sets, taken from the keyframe decoding starts at
@@ -93,7 +95,7 @@ decoder threads and the RTP jitter latency for it as for GStreamer, in a build w
 - RTP statistics: FFmpeg counts lost packets and jitter only in its private RTP state, so `packetsLost`, `lossPercent`
   and `jitterMs` stay -1. No RTP retransmission (RTCP NACK), no jitter buffer beyond FFmpeg's reordering wait.
 - The decoder priority's hardware choices: only a forced software decoder is followed.
-- `videoConversionElement`, GPU path fallback counters, decoder restarts after a stall: GStreamer's only.
+- `videoConversionElement`, GPU path fallback and decoder restart counters: GStreamer's only.
 - Platforms other than Linux and Android; NVDEC is untried. Audio.
 - Fast software decoding on Android: Qt builds its FFmpeg for Android without assembler code.
 

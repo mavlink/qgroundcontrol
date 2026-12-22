@@ -223,6 +223,8 @@ target_sources(
     PRIVATE
         FFmpegDecodeQueue.cc
         FFmpegDecodeQueue.h
+        FFmpegHardwareDecoderCheck.cc
+        FFmpegHardwareDecoderCheck.h
         FFmpegError.h
         FFmpegPointers.cc
         FFmpegPointers.h
