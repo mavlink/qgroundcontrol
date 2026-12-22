@@ -16,6 +16,7 @@ target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 add_qgc_test_suites(
     Receiver/KeyframeIntervalMeterTest
+    Receiver/RecordingControllerTest
     Receiver/RecordingPlanTest
     QtMultimedia/SharedVideoFrameTest
     Receiver/StreamCertificateCheckTest

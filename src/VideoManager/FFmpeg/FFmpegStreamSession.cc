@@ -12,11 +12,13 @@
 #include <QtCore/QJniEnvironment>
 #endif
 
+#include "FFmpegError.h"
 #include "FFmpegQtInternals.h"
 #include "FFmpegVideoReceiver.h"
 #include "QGCLoggingCategory.h"
 #include "StreamWatchdog.h"
 #include "UdpReceiveBuffer.h"
+#include "VideoDecoderOptions.h"
 
 extern "C" {
 #include <libavcodec/avcodec.h>
@@ -24,7 +26,6 @@ extern "C" {
 #include <libavutil/buffer.h>
 #include <libavutil/dict.h>
 #include <libavutil/display.h>
-#include <libavutil/error.h>
 #include <libavutil/hwcontext.h>
 #include <libavutil/mathematics.h>
 #include <libavutil/mem.h>
@@ -35,8 +36,6 @@ extern "C" {
 
 namespace {
 
-/// Frame threads the software decoder takes at most, as the GStreamer receiver's libav decoders do.
-constexpr int kFFmpegMaxFrameThreads = 4;
 constexpr int kFFmpegSdpBufferBytes = 4096;
 
 /// How often a packet the decoder doesn't take yet is offered again, a millisecond apart.
@@ -57,13 +56,6 @@ constexpr AVHWDeviceType kFFmpegHardwareDevices[] = {AV_HWDEVICE_TYPE_VAAPI, AV_
 // Untried elsewhere: software decoding only.
 constexpr AVHWDeviceType kFFmpegHardwareDevices[] = {AV_HWDEVICE_TYPE_NONE};
 #endif
-
-QString ffmpegErrorString(int code)
-{
-    char buffer[AV_ERROR_MAX_STRING_SIZE] = {};
-    (void) av_strerror(code, buffer, sizeof(buffer));
-    return QString::fromUtf8(buffer);
-}
 
 QString ffmpegHardwareName(AVHWDeviceType type)
 {
@@ -554,7 +546,7 @@ std::optional<QString> FFmpegStreamSession::_openDecoder(const AVPacket& keyfram
         } else if (_settings.softwareDecoderThreads > 1) {
             // Each frame thread holds a frame back.
             context->thread_type = FF_THREAD_FRAME;
-            context->thread_count = std::min(_settings.softwareDecoderThreads, kFFmpegMaxFrameThreads);
+            context->thread_count = std::min(_settings.softwareDecoderThreads, kMaxDecoderFrameThreads);
         } else {
             context->thread_type = FF_THREAD_SLICE;
             context->thread_count = 0;

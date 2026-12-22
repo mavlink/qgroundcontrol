@@ -242,12 +242,9 @@ void QtMultimediaVideoReceiver::_onVideoFrame(const QVideoFrame& frame)
     if (!_player || !frame.isValid()) {
         return;
     }
-    (void) _watchdog.noteSinkFrame(StreamWatchdog::now());
     ++_frames;
     _gpuFrames = (frame.handleType() != QVideoFrame::NoHandle);
-    setVideoSize(presentedSize(frame));
-    _supervisor->sessionStreaming();
-    setDecoding(true);
+    noteShownFrame(frame);
     _recordFrame(frame);
 }
 

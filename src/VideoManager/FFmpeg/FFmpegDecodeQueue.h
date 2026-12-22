@@ -25,8 +25,6 @@ public:
     using TimePoint = std::chrono::steady_clock::time_point;
 
     static constexpr std::chrono::milliseconds kMaxDelay{1000};
-    /// As long as GStreamer's keyframe gate waits (DecodingBranch).
-    static constexpr std::chrono::milliseconds kMaxKeyframeWait{2000};
 
     struct Entry
     {

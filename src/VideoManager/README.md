@@ -28,9 +28,10 @@ the guide to the GStreamer backend.
   and `VideoTelemetryOverlay`, the telemetry text shown over the video.
 - `Receiver/`: the receiver contract and what its implementations share: `VideoReceiver`, `VideoBackend` and the
   run of its initialization (`VideoBackendInit`), the reconnect policy (`StreamSupervisor`), the watchdog that tells
-  when a stream has stalled (`StreamWatchdog`), the files of a recording (`RecordingPlan`), screenshots, stream
-  statistics, and the URI schemes with what FFmpeg opens for each (`VideoStreamUri`). `SessionVideoReceiver` is the
-  base class of the Qt Multimedia and FFmpeg receivers: when a session starts, fails, reconnects and stops. No
+  when a stream has stalled (`StreamWatchdog`), the files of a recording (`RecordingPlan`,
+  `RecordingController`), screenshots, stream statistics, and the URI schemes with what FFmpeg opens for each
+  (`VideoStreamUri`). `SessionVideoReceiver` is the base class of the Qt Multimedia and FFmpeg receivers: when a
+  session starts, fails, reconnects and stops. No
   receiver that plays anything is here: those are in the next four folders.
 - `GStreamer/`: the GStreamer backend, whose folders [its README](GStreamer/README.md#source-code-architecture)
   lists.
@@ -151,13 +152,13 @@ the GStreamer and FFmpeg receivers.
    recording that runs, while less than `VideoRecordingService::kFreeSpaceFloor` (256 MiB) is free on the volume of the
    video save directory: it looks at a start and every 10 s while recording, and a start short of space first waits
    for the storage limit's pruning, which runs on the thread pool. Free space that isn't known stops nothing.
-2. GStreamer: `GstReceiverWorker` follows a `Receiver/RecordingPlan`, which names the parts a recording continues in,
-   and `GStreamer/Pipeline/RecordingBranch` writes each file (parser, muxer, file sink): in Matroska, as `<base>.mkv`,
-   when the format asked for can't hold the stream's codec.
+2. GStreamer: `GstReceiverWorker` follows a `Receiver/RecordingController`, whose `RecordingPlan` names the parts a
+   recording continues in, and `GStreamer/Pipeline/RecordingBranch` writes each file (parser, muxer, file sink): in
+   Matroska, as `<base>.mkv`, when the format asked for can't hold the stream's codec.
 3. Qt Multimedia and the USB camera: `QtMultimedia/QtVideoRecorder` encodes the stream's decoded frames, or the
    camera's capture session. A start they refuse, their recorder being in use, comes back as `recordingFinished()`
    with the reason.
-4. FFmpeg: `FFmpeg/FFmpegVideoReceiver` follows a `Receiver/RecordingPlan` too, and `FFmpeg/FFmpegStreamRecorder`
+4. FFmpeg: `FFmpeg/FFmpegVideoReceiver` follows a `Receiver/RecordingController` too, and `FFmpeg/FFmpegStreamRecorder`
    copies the stream's packets into each file with libavformat's muxers, on a thread of its own.
 5. `recordingStarted(file)` starts `Recording/SubtitleWriter` for that file, and `recordingFinished()` stops it.
 6. `src/AnalyzeView/VideoRecordings` plays the recordings with their subtitles.

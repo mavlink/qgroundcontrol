@@ -5,6 +5,7 @@
 
 #include "FFmpegVideoReceiver.h"
 #include "QGCLoggingCategory.h"
+#include "VideoDecoderOptions.h"
 
 extern "C" {
 #include <libavcodec/packet.h>

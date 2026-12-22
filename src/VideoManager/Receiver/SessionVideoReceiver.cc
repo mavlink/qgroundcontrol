@@ -145,6 +145,14 @@ void SessionVideoReceiver::_stopSession()
     setStats(_statsSampler.stats());
 }
 
+void SessionVideoReceiver::noteShownFrame(const QVideoFrame& frame)
+{
+    (void) _watchdog.noteSinkFrame(StreamWatchdog::now());
+    setVideoSize(presentedSize(frame));
+    _supervisor->sessionStreaming();
+    setDecoding(true);
+}
+
 QString SessionVideoReceiver::redactedUri() const
 {
     return QGCNetworkHelper::redactedUrlForLogging(config().uri);

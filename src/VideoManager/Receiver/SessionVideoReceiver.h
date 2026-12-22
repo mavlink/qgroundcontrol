@@ -29,7 +29,7 @@
 ///   that certificate is saved, the server is asked for it before the session, which would fail without it.
 /// - Once a second while a session runs, the watchdog is asked, and then the backend for its stats (sampleSession()).
 ///
-/// The watchdog's sink frames are the pictures at the output, which the backend notes (_watchdog.noteSinkFrame()): one
+/// The watchdog's sink frames are the pictures at the output, which the backend notes (noteShownFrame()): one
 /// is due within the config's timeout while pictureDue(), 5 s more for a session's first. Its source frames are the
 /// stream's packets, for a backend that notes them: without one for the timeout the stream has stalled, and a server
 /// has 5 s more for its first.
@@ -85,6 +85,8 @@ protected:
     /// The session failed for @p reason: reconnects with backoff, or stops and reports it; a @p permanent failure
     /// always stops. One still awaiting its sender starts anew instead.
     void fail(const QString& reason, bool permanent = false);
+    /// @p frame, of the current session, is at the output: the stream plays, and is decoded.
+    void noteShownFrame(const QVideoFrame& frame);
     /// The URI without its credentials, for logs and messages.
     QString redactedUri() const;
 

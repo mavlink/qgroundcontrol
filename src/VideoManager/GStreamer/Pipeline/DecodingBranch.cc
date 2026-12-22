@@ -18,19 +18,13 @@
 #include "PipelineStatsProbe.h"
 #include "StreamSupervisor.h"
 #include "StreamWatchdog.h"
+#include "VideoDecoderOptions.h"
 #include "gstqgc/GstQgcSinkBin.h"
 #include "gstqgc/gstqgcqvideosink.h"
 
 namespace {
 
 constexpr guint kDisplayQueueMaxBuffers = 2;
-// How long the keyframe gate waits for a keyframe: time for one that was asked for to arrive, and most streams' own
-// keyframe interval. A stream without keyframes (intra refresh), or one whose sender takes no requests, would
-// otherwise freeze for good, or for a whole GOP, after a dropped frame.
-constexpr qint64 kMaxGateMs = 2000;
-
-// The most frames a software decoder is asked to decode at once: the setting's range. Each delays the picture.
-constexpr int kMaxFrameThreads = 4;
 
 /// decodebin3's "select-stream": only video is decoded, so that no audio decoder is built. decodebin3 asks on the
 /// streaming thread that brings the stream. A SELECT_STREAMS event can't be sent from there: sending it takes the
@@ -76,7 +70,7 @@ int decodeOnFrameThreads(GstElement* decoder, int threads)
     if ((threads <= 1) || !g_object_class_find_property(decoderClass, "thread-type") || !g_object_class_find_property(decoderClass, "max-threads")) {
         return 0;
     }
-    threads = std::min(threads, kMaxFrameThreads);
+    threads = std::min(threads, kMaxDecoderFrameThreads);
     gst_util_set_object_arg(G_OBJECT(decoder), "thread-type", "frame");
     g_object_set(decoder, "max-threads", threads, nullptr);
     return threads;
@@ -492,7 +486,7 @@ GstPadProbeReturn DecodingBranch::_gateProbe(GstPad* /*pad*/, GstPadProbeInfo* i
     }
     if (buffer && GST_BUFFER_FLAG_IS_SET(buffer, GST_BUFFER_FLAG_DELTA_UNIT)) {
         const qint64 now = StreamWatchdog::now();
-        if ((now - self->_gateClosedAtMs.load(std::memory_order_relaxed)) < kMaxGateMs) {
+        if ((now - self->_gateClosedAtMs.load(std::memory_order_relaxed)) < kMaxKeyframeWait.count()) {
             (void) self->_framesDropped.fetch_add(1, std::memory_order_relaxed);
             // The gate's time is not the decoder's: with the shortest stream timeout the decoder counts as stalled
             // after as long as the gate may stay closed.
@@ -501,12 +495,12 @@ GstPadProbeReturn DecodingBranch::_gateProbe(GstPad* /*pad*/, GstPadProbeInfo* i
         }
         // Told once at a level that shows: the same holds for every later request to this stream's sender.
         if (!self->_gateTimeoutWarned.exchange(true, std::memory_order_relaxed)) {
-            qCWarning(GstVideoReceiverLog) << "No keyframe within" << kMaxGateMs
+            qCWarning(GstVideoReceiverLog) << "No keyframe within" << kMaxKeyframeWait.count()
                                            << "ms of the request that followed a dropped frame: the picture goes on "
                                               "without one. The stream's sender may not take keyframe requests."
                                            << self->_context.redactedUri;
         } else {
-            qCDebug(GstVideoReceiverLog) << "No keyframe within" << kMaxGateMs << "ms of the request" << self->_context.redactedUri;
+            qCDebug(GstVideoReceiverLog) << "No keyframe within" << kMaxKeyframeWait.count() << "ms of the request" << self->_context.redactedUri;
         }
     }
     self->_gateClosed.store(false, std::memory_order_relaxed);

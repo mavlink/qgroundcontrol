@@ -9,7 +9,7 @@
 #include "GstReceiverTimings.h"
 #include "PipelineDotDumper.h"
 #include "PipelineSession.h"
-#include "RecordingPlan.h"
+#include "RecordingController.h"
 #include "StreamSupervisor.h"
 #include "StreamWatchdog.h"
 #include "VideoReceiver.h"
@@ -107,9 +107,7 @@ private:
 
     Request _requested;
     Status _status;
-    /// The recording asked for, until it stops or fails; after a reconnect, and once a part has recorded for long
-    /// enough, it continues in the next part.
-    std::optional<RecordingPlan> _recording;
+    RecordingController _recording;
 
     PipelineSession* _session = nullptr;
     /// errorOccurred() told that the stream can't be decoded: not told again by the sessions that follow, until one

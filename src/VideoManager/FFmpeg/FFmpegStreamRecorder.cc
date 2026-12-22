@@ -6,6 +6,7 @@
 
 #include <QtCore/QFile>
 
+#include "FFmpegError.h"
 #include "FFmpegVideoReceiver.h"
 #include "QGCLoggingCategory.h"
 
@@ -14,19 +15,11 @@ extern "C" {
 #include <libavcodec/bsf.h>
 #include <libavformat/avformat.h>
 #include <libavutil/dict.h>
-#include <libavutil/error.h>
 #include <libavutil/mathematics.h>
 #include <libavutil/mem.h>
 }
 
 namespace {
-
-QString ffmpegRecorderError(int code)
-{
-    char buffer[AV_ERROR_MAX_STRING_SIZE] = {};
-    (void) av_strerror(code, buffer, sizeof(buffer));
-    return QString::fromUtf8(buffer);
-}
 
 const char* ffmpegMuxerName(VideoReceiver::FileFormat format)
 {
@@ -241,7 +234,7 @@ void FFmpegStreamRecorder::_writeQueued(Queued& queued)
     const int result = av_write_frame(_output.get(), &packet);
     if (result < 0) {
         _targetRefused = true;
-        _close(ffmpegRecorderError(result));
+        _close(ffmpegErrorString(result));
         return;
     }
     _lastDts = outDts;
@@ -266,7 +259,7 @@ bool FFmpegStreamRecorder::_open(const Target& target, const Stream& stream, con
     const int allocated = avformat_alloc_output_context2(&context, nullptr, ffmpegMuxerName(target.format), path.constData());
     FFmpegPointers::Output output(context);
     if ((allocated < 0) || !output) {
-        return refuse(ffmpegRecorderError(allocated));
+        return refuse(ffmpegErrorString(allocated));
     }
     if ((target.format != VideoReceiver::FileFormat::Mkv) && (avformat_query_codec(output->oformat, stream.parameters->codec_id, FF_COMPLIANCE_NORMAL) != 1)) {
         _targetRefused = true;
@@ -276,7 +269,7 @@ bool FFmpegStreamRecorder::_open(const Target& target, const Stream& stream, con
 
     AVStream* const outStream = avformat_new_stream(output.get(), nullptr);
     if (!outStream || (avcodec_parameters_copy(outStream->codecpar, stream.parameters.get()) < 0)) {
-        return refuse(ffmpegRecorderError(AVERROR(ENOMEM)));
+        return refuse(ffmpegErrorString(AVERROR(ENOMEM)));
     }
     outStream->codecpar->codec_tag = 0;
     completeParameters(*outStream->codecpar, keyframe);
@@ -285,7 +278,7 @@ bool FFmpegStreamRecorder::_open(const Target& target, const Stream& stream, con
 
     int result = avio_open(&output->pb, path.constData(), AVIO_FLAG_WRITE);
     if (result < 0) {
-        return refuse(ffmpegRecorderError(result));
+        return refuse(ffmpegErrorString(result));
     }
     AVDictionary* options = nullptr;
     if (target.format != VideoReceiver::FileFormat::Mkv) {
@@ -295,7 +288,7 @@ bool FFmpegStreamRecorder::_open(const Target& target, const Stream& stream, con
     av_dict_free(&options);
     if (result < 0) {
         (void) avio_closep(&output->pb);
-        return refuse(ffmpegRecorderError(result), true);
+        return refuse(ffmpegErrorString(result), true);
     }
 
     _output = std::move(output);
@@ -317,10 +310,10 @@ void FFmpegStreamRecorder::_close(const QString& error)
     QString closeError = error;
     const int result = av_write_trailer(_output.get());
     if ((result < 0) && closeError.isEmpty()) {
-        closeError = ffmpegRecorderError(result);
+        closeError = ffmpegErrorString(result);
     }
     if (avio_closep(&_output->pb) < 0 && closeError.isEmpty()) {
-        closeError = ffmpegRecorderError(AVERROR(EIO));
+        closeError = ffmpegErrorString(AVERROR(EIO));
     }
     _output.reset();
     const QString file = std::exchange(_openFile, QString());

@@ -60,24 +60,23 @@ void FFmpegVideoReceiver::onVideoOutputChanged()
 void FFmpegVideoReceiver::beginRecording(const QString& file, FileFormat format, [[maybe_unused]] const RecordingEncoding& encoding)
 {
     qCDebug(FFmpegVideoReceiverLog) << name() << "recording to" << file;
-    _recording.emplace(file, format);
+    _recording.start(file, format);
     setRecording(true);
     _updateRecorder();
 }
 
 void FFmpegVideoReceiver::_updateRecorder()
 {
-    if (_recording) {
-        _recorder->record(_recording->currentFile(), _recording->format(), _session ? _session->id() : 0);
+    if (const RecordingPlan* const plan = _recording.plan()) {
+        _recorder->record(plan->currentFile(), plan->format(), _session ? _session->id() : 0);
     }
 }
 
 void FFmpegVideoReceiver::endRecording()
 {
-    if (!_recording) {
+    if (!_recording.end()) {
         return;
     }
-    _recording.reset();
     _recorder->stop();
     setRecording(false);
 }
@@ -124,10 +123,8 @@ void FFmpegVideoReceiver::closeSession()
         _session->requestStop();
         _endingSessions.push_back(std::move(_session));
         // The part finishes with its session; the next session records to the next part, if this one got any.
-        if (_recording) {
-            _recording->nextPart();
-            _updateRecorder();
-        }
+        _recording.onSessionEnded();
+        _updateRecorder();
     }
     QVideoFrame dropped;
     {
@@ -163,10 +160,8 @@ void FFmpegVideoReceiver::_showFrame()
     }
     sink->setVideoFrame(frame);
     ++_framesShown;
-    (void) _watchdog.noteSinkFrame(StreamWatchdog::now());
     setPictureOriented((frame.rotation() != QtVideo::Rotation::None) || frame.mirrored());
-    setVideoSize(presentedSize(frame));
-    setDecoding(true);
+    noteShownFrame(frame);
 }
 
 void FFmpegVideoReceiver::sampleSession()
@@ -175,9 +170,7 @@ void FFmpegVideoReceiver::sampleSession()
     if (counters.packets == 0) {
         return;
     }
-    if (_recording && _recording->partDue()) {
-        _recording->nextPart();
-        qCDebug(FFmpegVideoReceiverLog) << name() << "recording continues in" << _recording->currentFile();
+    if (_recording.continueWhenPartDue()) {
         _updateRecorder();
     }
     // Rates from before the stream arrived would only measure the connection's setup.
@@ -201,7 +194,7 @@ void FFmpegVideoReceiver::sampleSession()
         const QMutexLocker locker(&_frameMutex);
         meterCounters.framesDropped = _framesDropped + counters.framesSkipped;
     }
-    if (_statsSampler.sample(meterCounters, stats, _recording ? &*_recording : nullptr)) {
+    if (_statsSampler.sample(meterCounters, stats, _recording.plan())) {
         setStats(_statsSampler.stats());
     }
 }
@@ -295,9 +288,7 @@ void FFmpegVideoReceiver::onRecordingFileOpened(const QString& file)
     QMetaObject::invokeMethod(
         this,
         [this, file] {
-            if (_recording) {
-                (void) _recording->onFileOpened(file);
-            }
+            _recording.onFileOpened(file);
             emit recordingStarted(file);
         },
         Qt::QueuedConnection);
@@ -308,12 +299,10 @@ void FFmpegVideoReceiver::onRecordingFileClosed(const QString& file, const QStri
     QMetaObject::invokeMethod(
         this,
         [this, file, error] {
-            if (_recording) {
-                _recording->onFileClosed(file);
-                // A file that failed as it was written ends the recording, as one that can't be opened does.
-                if (!error.isEmpty() && (file == _recording->currentFile())) {
-                    endRecording();
-                }
+            _recording.onFileClosed(file);
+            // A file that failed as it was written ends the recording, as one that can't be opened does.
+            if (!error.isEmpty() && _recording.recordsTo(file)) {
+                endRecording();
             }
             emit recordingFinished(file, error);
         },
@@ -325,12 +314,9 @@ void FFmpegVideoReceiver::onRecordingNeedsFormat(const QString& file, FileFormat
     QMetaObject::invokeMethod(
         this,
         [this, file, format] {
-            if (!_recording || (file != _recording->currentFile())) {
-                return;
+            if (_recording.onNeedsFormat(file, format)) {
+                _updateRecorder();
             }
-            _recording->setFormat(format);
-            qCDebug(FFmpegVideoReceiverLog) << name() << "recording to" << _recording->currentFile() << "instead of" << file;
-            _updateRecorder();
         },
         Qt::QueuedConnection);
 }
@@ -340,7 +326,7 @@ void FFmpegVideoReceiver::onRecordingFailed(const QString& file, const QString& 
     QMetaObject::invokeMethod(
         this,
         [this, file, error] {
-            if (_recording && (file == _recording->currentFile())) {
+            if (_recording.recordsTo(file)) {
                 endRecording();
             }
             emit errorOccurred(tr("Video recording failed: %1").arg(error));

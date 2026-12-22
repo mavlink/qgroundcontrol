@@ -11,7 +11,7 @@
 
 #include "FFmpegStreamRecorder.h"
 #include "FFmpegStreamSession.h"
-#include "RecordingPlan.h"
+#include "RecordingController.h"
 #include "SessionVideoReceiver.h"
 
 /// Also logs the receiver's FFmpegStreamSession.
@@ -32,7 +32,7 @@ Q_DECLARE_LOGGING_CATEGORY(FFmpegVideoReceiverLog)
 /// can't be bound twice.
 ///
 /// Records the stream as it arrives, without decoding it (FFmpegStreamRecorder), also with no output: from the next
-/// keyframe, and after a reconnect, and after each hour, in the next part its RecordingPlan names.
+/// keyframe, and after a reconnect, and after each hour, in the next part (RecordingController).
 ///
 /// Threading: everything here runs on the GUI thread, which also sets each frame on the output's QVideoSink. The
 /// sessions' and the recorder's threads reach it only through queued calls, and the frame they hand over under
@@ -91,8 +91,7 @@ private:
 
     /// Destroyed after the sessions, which hand it their packets.
     std::unique_ptr<FFmpegStreamRecorder> _recorder;
-    /// The recording asked for, until it stops or fails.
-    std::optional<RecordingPlan> _recording;
+    RecordingController _recording{FFmpegVideoReceiverLog};
     std::unique_ptr<FFmpegStreamSession> _session;
     /// Asked to stop, and not ended yet.
     std::vector<std::unique_ptr<FFmpegStreamSession>> _endingSessions;

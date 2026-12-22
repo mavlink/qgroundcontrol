@@ -12,6 +12,8 @@ target_sources(
         H26xNal.h
         KeyframeIntervalMeter.cc
         KeyframeIntervalMeter.h
+        RecordingController.cc
+        RecordingController.h
         RecordingPlan.cc
         RecordingPlan.h
         SessionVideoReceiver.cc

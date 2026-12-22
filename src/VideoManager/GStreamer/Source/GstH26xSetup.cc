@@ -2,25 +2,11 @@
 
 #include "GStreamerHelpers.h"
 #include "GstScoped.h"
+#include "H26xNal.h"
 
 namespace GStreamer::SourceFactory {
 
 namespace {
-
-// NAL unit types (ITU-T H.264 and H.265, table 7-1). Slices are the types up to the last one named here.
-constexpr guint kH264NalSliceFirst = 1;
-constexpr guint kH264NalSlicePartitionA = 2;
-constexpr guint kH264NalSliceIdr = 5;
-constexpr guint kH264NalSei = 6;
-constexpr guint kH264NalSps = 7;
-constexpr guint kH264NalPps = 8;
-constexpr guint kH264NalDelimiter = 9;
-constexpr guint kH265NalSliceLast = 31;
-constexpr guint kH265NalVps = 32;
-constexpr guint kH265NalSps = 33;
-constexpr guint kH265NalPps = 34;
-constexpr guint kH265NalDelimiter = 35;
-constexpr guint kH265NalPrefixSei = 39;
 
 bool isH26xRtpDepayloader(const char* factoryName)
 {
@@ -51,19 +37,11 @@ NalSummary summarizeNals(GstBuffer* buffer, bool h265)
         if ((data[i] != 0) || (data[i + 1] != 0) || (data[i + 2] != 1)) {
             continue;
         }
-        const guint8 header = data[i + 3];
-        if (h265) {
-            const guint nalType = (header >> 1) & 0x3FU;
-            summary.vps |= (nalType == kH265NalVps);
-            summary.sps |= (nalType == kH265NalSps);
-            summary.pps |= (nalType == kH265NalPps);
-            summary.slice |= (nalType <= kH265NalSliceLast);
-        } else {
-            const guint nalType = header & 0x1FU;
-            summary.sps |= (nalType == kH264NalSps);
-            summary.pps |= (nalType == kH264NalPps);
-            summary.slice |= ((nalType >= kH264NalSliceFirst) && (nalType <= kH264NalSliceIdr));
-        }
+        const guint type = H26xNal::typeOf(data[i + 3], h265);
+        summary.vps |= h265 && (type == H26xNal::kH265Vps);
+        summary.sps |= (type == (h265 ? H26xNal::kH265Sps : H26xNal::kH264Sps));
+        summary.pps |= (type == (h265 ? H26xNal::kH265Pps : H26xNal::kH264Pps));
+        summary.slice |= H26xNal::isSlice(type, h265);
         i += 2;
     }
     gst_buffer_unmap(buffer, &map);
@@ -168,23 +146,21 @@ bool startsAccessUnit(GstBuffer* buffer, bool h265)
     if ((i < 2) || ((i + 1 + headerSize) >= size) || (head[i] != 1)) {
         return false;
     }
-    const guint8 header = head[i + 1];
+    const guint nalType = H26xNal::typeOf(head[i + 1], h265);
     // first_mb_in_slice is 0, or first_slice_segment_in_pic_flag is set: both read as a leading 1 bit.
     const bool firstSliceOfPicture = (head[i + 1 + headerSize] & 0x80U) != 0;
     // What may precede a picture's first slice in its access unit (H.264 7.4.1.2.3, H.265 7.4.2.4.4).
     if (h265) {
-        const guint nalType = (header >> 1) & 0x3FU;
-        if (nalType <= kH265NalSliceLast) {
+        if (H26xNal::isSlice(nalType, true)) {
             return firstSliceOfPicture;
         }
-        return ((nalType >= kH265NalVps) && (nalType <= kH265NalDelimiter)) || (nalType == kH265NalPrefixSei) || ((nalType >= 41) && (nalType <= 44)) ||
+        return ((nalType >= H26xNal::kH265Vps) && (nalType <= H26xNal::kH265Delimiter)) || (nalType == H26xNal::kH265PrefixSei) || ((nalType >= 41) && (nalType <= 44)) ||
             ((nalType >= 48) && (nalType <= 55));
     }
-    const guint nalType = header & 0x1FU;
-    if ((nalType == kH264NalSliceFirst) || (nalType == kH264NalSlicePartitionA) || (nalType == kH264NalSliceIdr)) {
+    if ((nalType == H26xNal::kH264SliceFirst) || (nalType == H26xNal::kH264SlicePartitionA) || (nalType == H26xNal::kH264SliceIdr)) {
         return firstSliceOfPicture;
     }
-    return ((nalType >= kH264NalSei) && (nalType <= kH264NalDelimiter)) || ((nalType >= 14) && (nalType <= 18));
+    return ((nalType >= H26xNal::kH264Sei) && (nalType <= H26xNal::kH264Delimiter)) || ((nalType >= 14) && (nalType <= 18));
 }
 
 void configureH26xParser(GstElement* element)
