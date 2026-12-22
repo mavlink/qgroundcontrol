@@ -192,7 +192,8 @@ private:
     std::optional<FFmpegDecodeQueue::TimePoint> _lastArrival;
     /// Of the packets received: also of those the decoder doesn't get.
     DisplayOrientationTracker _orientation;
-    H264FrameOrderHint _frameOrderHint;
+    /// For MediaCodec: FFmpeg's own decoders don't heed the frame buffers.
+    H264FrameOrderHint _frameOrderHint{H264FrameOrderHint::FrameBuffers::Fewest};
     /// A packet got the hint: the parameter sets the decoder is opened with take it too.
     std::atomic<bool> _frameOrderHinted{false};
 

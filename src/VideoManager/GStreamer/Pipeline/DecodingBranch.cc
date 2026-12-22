@@ -27,6 +27,13 @@ namespace {
 
 constexpr guint kDisplayQueueMaxBuffers = 2;
 
+/// For the hardware decoders of the platform.
+#if defined(Q_OS_ANDROID) || defined(Q_OS_APPLE)
+constexpr auto kHintedFrameBuffers = H264FrameOrderHint::FrameBuffers::Fewest;
+#else
+constexpr auto kHintedFrameBuffers = H264FrameOrderHint::FrameBuffers::OneSpare;
+#endif
+
 /// decodebin3's "select-stream": only video is decoded, so that no audio decoder is built. decodebin3 asks on the
 /// streaming thread that brings the stream. A SELECT_STREAMS event can't be sent from there: sending it takes the
 /// decoder's state lock, which a state change holds while it waits for that thread to stop.
@@ -145,7 +152,7 @@ bool DecodingBranch::build()
     // Ahead of the gate and the valve: a message that arrives while they are closed holds for the frames after it.
     GStreamer::tagDisplayOrientation(queueSrc.get());
     if (_lowLatency) {
-        GStreamer::hintFrameOrder(queueSrc.get());
+        GStreamer::hintFrameOrder(queueSrc.get(), kHintedFrameBuffers);
     }
     (void) _keyframeGate.add(queueSrc.get(), GST_PAD_PROBE_TYPE_BUFFER, _gateProbe, this);
     return true;

@@ -12,6 +12,7 @@ namespace {
 // Profiles whose parameter set tells the chroma format, bit depths and scaling lists.
 constexpr std::array<quint32, 13> kH264HighProfiles{44, 83, 86, 100, 110, 118, 122, 128, 134, 135, 138, 139, 244};
 constexpr quint32 kH264ExtendedSar = 255;
+constexpr quint32 kH264MaxFrameBuffers = 16;
 
 /// Reads the bits of a NAL unit's payload.
 class H264BitReader
@@ -174,9 +175,9 @@ void skipH264VuiToRestriction(H264BitReader& reader)
     (void) reader.flag();  // pic_struct_present_flag
 }
 
-/// The sequence parameter set @p payload (a NAL unit past its header) with the hint; nullopt when it tells the order
-/// itself, or can't be read.
-std::optional<QByteArray> hintedH264Sps(QByteArrayView payload)
+/// The sequence parameter set @p payload (a NAL unit past its header) with the hint; nullopt when it needs none, tells of
+/// reordered frames, or can't be read.
+std::optional<QByteArray> hintedH264Sps(QByteArrayView payload, H264FrameOrderHint::FrameBuffers buffers)
 {
     const QByteArray bytes = H26xNal::withoutEmulationPrevention(payload);
     H264BitReader reader(bytes);
@@ -222,12 +223,25 @@ std::optional<QByteArray> hintedH264Sps(QByteArrayView payload)
         }
     }
 
+    const bool oneSpare = (buffers == H264FrameOrderHint::FrameBuffers::OneSpare);
+    const quint32 frameBuffers = std::min(std::max(referenceFrames, 1U) + (oneSpare ? 1U : 0U), kH264MaxFrameBuffers);
     qsizetype end = reader.position();
     const bool vui = reader.flag();
+    bool restricted = false;
     if (vui) {
         skipH264VuiToRestriction(reader);
         end = reader.position();
-        if (reader.flag()) {
+        restricted = reader.flag();
+    }
+    if (restricted) {
+        (void) reader.flag();
+        for (int limit = 0; limit < 4; ++limit) {
+            (void) reader.number();
+        }
+        const bool reordered = reader.number() > 0;
+        end = reader.position();
+        const quint32 told = reader.number();
+        if (reordered || (oneSpare ? (told >= frameBuffers) : (told <= frameBuffers))) {
             return std::nullopt;
         }
     }
@@ -239,14 +253,18 @@ std::optional<QByteArray> hintedH264Sps(QByteArrayView payload)
     if (!vui) {
         writer.bits(0b1'0000'0000, 9);  // A VUI with none of its other parts
     }
-    writer.bits(0b11, 2);               // The restriction, whose motion vectors may point outside the picture
-    writer.number(0);                   // No limit on a picture's bytes, nor on a macroblock's bits
-    writer.number(0);
-    writer.number(15);                  // The longest motion vectors
-    writer.number(15);
-    writer.number(0);                   // max_num_reorder_frames
-    writer.number(std::max(referenceFrames, 1U));
-    writer.bits(1, 1);                  // The end; the rest of the byte is zeros
+    if (!restricted) {
+        // The restriction: motion vectors may point outside the picture, and be the longest; no limit on a picture's bytes,
+        // nor on a macroblock's bits; and last max_num_reorder_frames.
+        writer.bits(0b11, 2);
+        writer.number(0);
+        writer.number(0);
+        writer.number(15);
+        writer.number(15);
+        writer.number(0);
+    }
+    writer.number(frameBuffers);  // max_dec_frame_buffering
+    writer.bits(1, 1);            // The end; the rest of the byte is zeros
     return writer.bytes();
 }
 
@@ -277,10 +295,10 @@ QByteArray H264FrameOrderHint::follow(QByteArrayView unit)
         }
         start = unit.indexOf(H26xNal::kStartCode, start + H26xNal::kStartCode.size());
     }
-    return _reordered ? QByteArray() : give(unit);
+    return _reordered ? QByteArray() : give(unit, _buffers);
 }
 
-QByteArray H264FrameOrderHint::give(QByteArrayView unit)
+QByteArray H264FrameOrderHint::give(QByteArrayView unit, FrameBuffers buffers)
 {
     QByteArray hinted;
     qsizetype copied = 0;
@@ -301,7 +319,7 @@ QByteArray H264FrameOrderHint::give(QByteArrayView unit)
         }
         const qsizetype payload = header + 1;
         const qsizetype end = (start < 0) ? unit.size() : start;
-        const std::optional<QByteArray> sps = hintedH264Sps(unit.sliced(payload, end - payload));
+        const std::optional<QByteArray> sps = hintedH264Sps(unit.sliced(payload, end - payload), buffers);
         if (!sps) {
             continue;
         }

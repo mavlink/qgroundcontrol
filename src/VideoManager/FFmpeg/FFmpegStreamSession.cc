@@ -60,7 +60,7 @@ constexpr AVHWDeviceType kFFmpegHardwareDevices[] = {AV_HWDEVICE_TYPE_NONE};
 /// Gives the parameter sets in @p parameters, those a session description told, the hint the packets' got.
 void ffmpegHintFrameOrder(AVCodecParameters& parameters)
 {
-    const QByteArray hinted = H264FrameOrderHint::give(QByteArrayView(parameters.extradata, parameters.extradata_size));
+    const QByteArray hinted = H264FrameOrderHint::give(QByteArrayView(parameters.extradata, parameters.extradata_size), H264FrameOrderHint::FrameBuffers::Fewest);
     auto* const extradata = hinted.isEmpty() ? nullptr : static_cast<uint8_t*>(av_mallocz(static_cast<size_t>(hinted.size()) + AV_INPUT_BUFFER_PADDING_SIZE));
     if (!extradata) {
         return;

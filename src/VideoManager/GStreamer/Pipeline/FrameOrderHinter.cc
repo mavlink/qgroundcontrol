@@ -1,7 +1,6 @@
 #include "FrameOrderHinter.h"
 
 #include "GstScoped.h"
-#include "H264FrameOrderHint.h"
 
 namespace {
 
@@ -35,9 +34,9 @@ GstPadProbeReturn hintAccessUnit(GstPad* pad, GstPadProbeInfo* info, gpointer da
 
 namespace GStreamer {
 
-void hintFrameOrder(GstPad* pad)
+void hintFrameOrder(GstPad* pad, H264FrameOrderHint::FrameBuffers buffers)
 {
-    (void) gst_pad_add_probe(pad, GST_PAD_PROBE_TYPE_BUFFER, hintAccessUnit, new H264FrameOrderHint, [](gpointer data) { delete static_cast<H264FrameOrderHint*>(data); });
+    (void) gst_pad_add_probe(pad, GST_PAD_PROBE_TYPE_BUFFER, hintAccessUnit, new H264FrameOrderHint(buffers), [](gpointer data) { delete static_cast<H264FrameOrderHint*>(data); });
 }
 
 }  // namespace GStreamer

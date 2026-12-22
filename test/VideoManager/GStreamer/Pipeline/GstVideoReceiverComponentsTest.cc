@@ -496,7 +496,7 @@ void GstVideoReceiverComponentsTest::_testHintsFrameOrder()
     const GStreamer::GstCapsPtr streamCaps = GStreamer::adoptCaps(gst_caps_from_string(qPrintable(caps)));
     gst_app_src_set_caps(GST_APP_SRC(source.get()), streamCaps.get());
     const GStreamer::GstPadPtr sourcePad = GStreamer::adoptPad(gst_element_get_static_pad(source.get(), "src"));
-    GStreamer::hintFrameOrder(sourcePad.get());
+    GStreamer::hintFrameOrder(sourcePad.get(), H264FrameOrderHint::FrameBuffers::OneSpare);
 
     const auto contentOf = [](GstBuffer* buffer) {
         QByteArray bytes(static_cast<qsizetype>(gst_buffer_get_size(buffer)), Qt::Uninitialized);
@@ -507,7 +507,7 @@ void GstVideoReceiverComponentsTest::_testHintsFrameOrder()
         "000000016764001face4014016e4"
         "00000165888400");
     const QByteArray hintedUnit = QByteArray::fromHex(
-        "000000016764001face4014016e80784021240"
+        "000000016764001face4014016e807840212c0"
         "00000165888400");
     // Kept, as the pipeline's recording branch does.
     GstBuffer* const shared = gst_buffer_new_memdup(unit.constData(), static_cast<gsize>(unit.size()));
