@@ -95,6 +95,24 @@ Thread 2 (Thread 0x707e (LWP 89226) "QtTest Watchdog"):
 #1  0x00007c05 in std::thread::run () at /usr/include/thread:5
 === End of stack trace ===
 """
+MACOS_FUNCTION_TIMEOUT = """QFATAL : ATest::_test() Test function timed out
+=== Stack trace ===
+Call graph:
+    10 Thread_79283   DispatchQueue_1: com.apple.main-thread  (serial)
+    + 10 start  (in dyld) + 3240  [0x7ff802f561d8]
+    +   10 QTest::qRun()  (in QtTest) + 2154  [0x119ca67aa]
+    +     10 ???  (in QtTest)  load address 0x119c8b000 + 0x1870a  [0x119ca370a]
+    +       10 ATest::qt_static_metacall(QObject*, int, void**)  (in QGroundControl) + 296  [0x10f]  moc_ATest.cpp:17
+    +         10 ATest::_test()  (in QGroundControl) + 2252  [0x10fb6129c]  ATest.cc:7
+    +           9 (anonymous namespace)::load(QString const&) const  (in QGroundControl) + 9  [0x10f]  Vehicle.cc:112
+    +           ! 9 QTest::qWait(std::chrono::duration<long long, std::ratio<1l, 1000l>>)  (in QtCore) + 241  [0x11e]
+    +           !   9 nanosleep  (in libsystem_c.dylib) + 199  [0x7ff8031db0d8]
+    +           1 Vehicle::other()  (in QGroundControl) + 9  [0x10f]  Vehicle.cc:9
+    10 Thread_79796: Worker
+    + 10 Worker::run()  (in QGroundControl) + 15  [0x7ff80333781b]  Worker.cc:133
+
+=== End of stack trace ===
+"""
 TIMEOUT_OUTPUT = """PASS   : FTPManagerTest::initTestCase()
 QDEBUG : FTPManagerTest::_testLsList() Waiting for burst read
 QDEBUG : FTPManagerTest::_testLsList() Waiting for burst read
@@ -162,8 +180,18 @@ def test_failure_excerpt_prefers_test_reports_over_output_tail() -> None:
                 "   ATest::_test at ../test/ATest.cc:7",
             ],
         ),
+        (
+            MACOS_FUNCTION_TIMEOUT,
+            "QFATAL : ATest::_test() Test function timed out",
+            [
+                "   nanosleep",
+                "   QTest::qWait",
+                "   (anonymous namespace)::load at Vehicle.cc:112",
+                "   ATest::_test at ATest.cc:7",
+            ],
+        ),
     ],
-    ids=["gdb", "lldb", "windows", "function timeout"],
+    ids=["gdb", "lldb", "windows", "function timeout", "macOS function timeout"],
 )
 def test_failure_excerpt_ends_with_the_stack_of_the_failed_thread(
     output: str, first: str, frames: list[str]

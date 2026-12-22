@@ -141,7 +141,8 @@ add_qgc_test_suites(MyUITest LABELS Integration Vehicle SHARDS 3)
 A suite's labels are the `LABELS` it has in CMake: its kind (`Unit` or `Integration`), its area and any label below.
 
 The CTest timeout is 180s for `Slow`, else 120s for `Integration`, else 60s for `Unit`, else 90s. Sanitizer and coverage
-builds raise these to 540, 360, 180 and 270s. A test function that takes half of that aborts and prints every thread's stack.
+builds raise these to 540, 360, 180 and 270s. A test function that takes 5s more than half of
+that aborts and prints the stacks (Windows: only its name).
 
 Labels with effects beyond filtering by area:
 

@@ -409,14 +409,23 @@ static void testCaptureHandler(QtMsgType type, const QMessageLogContext& context
     // Capture for unit‑test introspection
     LogManager::captureIfEnabled(type, context, msg);
 
+#ifdef Q_OS_MACOS
+    if (type == QtFatalMsg) {
+        // Every thread's, so before QTest's handler fails the test, which ends the wait the main thread may be in
+        printFatalStack();
+    }
+#endif
+
     // Chain to QTest's handler for normal test output
     const QtMessageHandler handler = s_qtestHandler.load(std::memory_order_acquire);
     if (handler && !isOffscreenNoise(msg)) {
         handler(type, context, msg);
     }
+#ifndef Q_OS_MACOS
     if (type == QtFatalMsg) {
         printFatalStack();
     }
+#endif
 }
 
 void UnitTest::initTestCase()

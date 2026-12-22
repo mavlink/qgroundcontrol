@@ -25,6 +25,25 @@ void printFatalStack()
     (void) crashHandler(&pointers);
 }
 
+#elif defined(Q_OS_MACOS)
+
+#include <cstdio>
+#include <cstdlib>
+#include <unistd.h>
+
+#include <QtCore/QByteArray>
+
+void printFatalStack()
+{
+    // Without the list of loaded libraries, which is longer than the stacks
+    const QByteArray command = "/usr/bin/sample " + QByteArray::number(getpid()) + " 1 100 -mayDie -file /dev/stdout 2>/dev/null | sed -n '/^Call graph:/,/^$/p'";
+    (void) std::puts("=== Stack trace ===");
+    (void) std::fflush(stdout);
+    (void) std::system(command.constData());
+    (void) std::puts("=== End of stack trace ===");
+    (void) std::fflush(stdout);
+}
+
 #else
 
 void printFatalStack() {}

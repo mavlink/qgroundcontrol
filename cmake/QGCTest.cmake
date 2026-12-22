@@ -265,10 +265,10 @@ function(add_qgc_test test_name)
         list(PREPEND _base_test_env "QT_QPA_PLATFORM=offscreen" "QT_QUICK_BACKEND=software" "LIBGL_ALWAYS_SOFTWARE=1")
     endif()
 
-    # Qt Test prints every thread's stack and aborts when a test function runs this long, which must come before CTest
-    # kills the suite without a trace.
+    # Qt Test aborts when a test function runs this long, and the stacks are printed. That must come before CTest kills
+    # the suite without a trace, but after a wait of TestTimeout::longMs(), a minute on CI, has reported its failure.
     if(_timeout GREATER 0)
-        math(EXPR _function_timeout_ms "${_timeout} * 1000 / 2")
+        math(EXPR _function_timeout_ms "${_timeout} * 1000 / 2 + 5000")
         list(APPEND _base_test_env "QTEST_FUNCTION_TIMEOUT=${_function_timeout_ms}")
     endif()
 
