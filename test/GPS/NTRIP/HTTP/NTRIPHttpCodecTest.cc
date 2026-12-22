@@ -82,10 +82,10 @@ void NTRIPHttpCodecTest::_buildRequest()
     QCOMPARE(config.credentialsInClearWarning().isEmpty(), encoded.isEmpty() || useTls);
     QCOMPARE(request.bytes,
              "GET /MixedCase_1 HTTP/1.1\r\n"
-             "Host: caster.example.com:2101\r\n"
-             "Ntrip-Version: Ntrip/2.0\r\n"
              "User-Agent: NTRIP " +
-                 QGCNetworkHelper::defaultUserAgent().toLatin1() + "\r\n" + authorization + "\r\n");
+                 QGCNetworkHelper::defaultUserAgent().toLatin1() + "\r\n" + authorization +
+                 "Host: caster.example.com:2101\r\n"
+                 "Ntrip-Version: Ntrip/2.0\r\n\r\n");
 }
 
 void NTRIPHttpCodecTest::_buildRequestAuthority_data()
