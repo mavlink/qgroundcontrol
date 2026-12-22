@@ -1,6 +1,5 @@
 #include "QGCCacheWorkerTest.h"
 
-#include <QtCore/QTemporaryDir>
 #include <QtPositioning/QGeoCoordinate>
 #include <QtSql/QSqlQuery>
 #include <QtTest/QSignalSpy>
@@ -43,9 +42,8 @@ bool QGCCacheWorkerTest::_startWorker(QGCCacheWorker& worker, int timeoutMs)
 
 void QGCCacheWorkerTest::_testStartAndStop()
 {
-    QTemporaryDir tempDir;
     QGCCacheWorker worker;
-    worker.setDatabaseFile(tempDir.filePath("start_stop.db"));
+    worker.setDatabaseFile(tempFilePath("start_stop.db"));
     QVERIFY(!worker.isRunning());
 
     QVERIFY(_startWorker(worker));
@@ -58,9 +56,8 @@ void QGCCacheWorkerTest::_testStartAndStop()
 
 void QGCCacheWorkerTest::_testEnqueueBeforeInit()
 {
-    QTemporaryDir tempDir;
     QGCCacheWorker worker;
-    worker.setDatabaseFile(tempDir.filePath("pre_init.db"));
+    worker.setDatabaseFile(tempFilePath("pre_init.db"));
 
     auto* task = new QGCFetchTileTask(QStringLiteral("hash"));
     bool errorReceived = false;
@@ -71,9 +68,8 @@ void QGCCacheWorkerTest::_testEnqueueBeforeInit()
 
 void QGCCacheWorkerTest::_testUpdateTotalsOnInit()
 {
-    QTemporaryDir tempDir;
     QGCCacheWorker worker;
-    worker.setDatabaseFile(tempDir.filePath("totals.db"));
+    worker.setDatabaseFile(tempFilePath("totals.db"));
 
     quint32 totalTiles = UINT32_MAX;
     quint64 totalSize = UINT64_MAX;
@@ -98,9 +94,8 @@ void QGCCacheWorkerTest::_testUpdateTotalsOnInit()
 
 void QGCCacheWorkerTest::_testSaveAndFetchTile()
 {
-    QTemporaryDir tempDir;
     QGCCacheWorker worker;
-    worker.setDatabaseFile(tempDir.filePath("save_fetch.db"));
+    worker.setDatabaseFile(tempFilePath("save_fetch.db"));
     QVERIFY(_startWorker(worker));
 
     auto* tile = new QGCCacheTile(QStringLiteral("h1"), QByteArray("tile_data"), QStringLiteral("png"), kTestProviderType);
@@ -129,9 +124,8 @@ void QGCCacheWorkerTest::_testSaveAndFetchTile()
 
 void QGCCacheWorkerTest::_testFetchTileNotFound()
 {
-    QTemporaryDir tempDir;
     QGCCacheWorker worker;
-    worker.setDatabaseFile(tempDir.filePath("not_found.db"));
+    worker.setDatabaseFile(tempFilePath("not_found.db"));
     QVERIFY(_startWorker(worker));
 
     auto* fetchTask = new QGCFetchTileTask(QStringLiteral("nonexistent"));
@@ -152,9 +146,8 @@ void QGCCacheWorkerTest::_testFetchTileNotFound()
 
 void QGCCacheWorkerTest::_testFetchMapTileMissServesFakeTile()
 {
-    QTemporaryDir tempDir;
     QGCCacheWorker worker;
-    worker.setDatabaseFile(tempDir.filePath("map_miss_fake.db"));
+    worker.setDatabaseFile(tempFilePath("map_miss_fake.db"));
     QVERIFY(_startWorker(worker));
 
     // Cache miss on a valid map provider hash: under unit tests the worker must
@@ -184,9 +177,8 @@ void QGCCacheWorkerTest::_testFetchMapTileMissServesFakeTile()
 
 void QGCCacheWorkerTest::_testFetchElevationTileMissServesSyntheticTerrain()
 {
-    QTemporaryDir tempDir;
     QGCCacheWorker worker;
-    worker.setDatabaseFile(tempDir.filePath("elev_miss.db"));
+    worker.setDatabaseFile(tempFilePath("elev_miss.db"));
     QVERIFY(_startWorker(worker));
 
     // An elevation tile cache miss serves a synthetic terrain tile built from the
@@ -241,9 +233,8 @@ void QGCCacheWorkerTest::_testFetchElevationTileMissServesSyntheticTerrain()
 
 void QGCCacheWorkerTest::_testFetchTileSets()
 {
-    QTemporaryDir tempDir;
     QGCCacheWorker worker;
-    worker.setDatabaseFile(tempDir.filePath("tile_sets.db"));
+    worker.setDatabaseFile(tempFilePath("tile_sets.db"));
     QVERIFY(_startWorker(worker));
 
     // Wait for updateTotals after the fetch task completes to know all sets were emitted
@@ -269,9 +260,8 @@ void QGCCacheWorkerTest::_testFetchTileSets()
 
 void QGCCacheWorkerTest::_testCreateAndDeleteTileSet()
 {
-    QTemporaryDir tempDir;
     QGCCacheWorker worker;
-    worker.setDatabaseFile(tempDir.filePath("create_delete.db"));
+    worker.setDatabaseFile(tempFilePath("create_delete.db"));
     QVERIFY(_startWorker(worker));
 
     auto* tileSet = new QGCCachedTileSet(QStringLiteral("Test Set"));
@@ -315,9 +305,8 @@ void QGCCacheWorkerTest::_testCreateAndDeleteTileSet()
 
 void QGCCacheWorkerTest::_testPruneCache()
 {
-    QTemporaryDir tempDir;
     QGCCacheWorker worker;
-    worker.setDatabaseFile(tempDir.filePath("prune.db"));
+    worker.setDatabaseFile(tempFilePath("prune.db"));
     QVERIFY(_startWorker(worker));
 
     for (int i = 0; i < 10; i++) {
@@ -346,9 +335,8 @@ void QGCCacheWorkerTest::_testPruneCache()
 
 void QGCCacheWorkerTest::_testUpdateDataVersion()
 {
-    QTemporaryDir tempDir;
     QGCCacheWorker worker;
-    worker.setDatabaseFile(tempDir.filePath("data_version.db"));
+    worker.setDatabaseFile(tempFilePath("data_version.db"));
     QVERIFY(_startWorker(worker));
 
     const QString terrain = QStringLiteral("QGC Terrain");
@@ -378,8 +366,7 @@ void QGCCacheWorkerTest::_testUpdateDataVersion()
 
 void QGCCacheWorkerTest::_testRetiredTileSetsAreAnnounced()
 {
-    QTemporaryDir tempDir;
-    const QString path = tempDir.filePath("retired.db");
+    const QString path = tempFilePath("retired.db");
     const QString setName = QStringLiteral("Field Elevation");
     {
         // A cache from a build that still had the provider
@@ -408,9 +395,8 @@ void QGCCacheWorkerTest::_testRetiredTileSetsAreAnnounced()
 
 void QGCCacheWorkerTest::_testResetDatabase()
 {
-    QTemporaryDir tempDir;
     QGCCacheWorker worker;
-    worker.setDatabaseFile(tempDir.filePath("reset.db"));
+    worker.setDatabaseFile(tempFilePath("reset.db"));
     QVERIFY(_startWorker(worker));
 
     auto* tile = new QGCCacheTile(QStringLiteral("r1"), QByteArray("data"), QStringLiteral("png"), kTestProviderType);
@@ -437,9 +423,8 @@ void QGCCacheWorkerTest::_testResetDatabase()
 
 void QGCCacheWorkerTest::_testStopWhileProcessing()
 {
-    QTemporaryDir tempDir;
     QGCCacheWorker worker;
-    worker.setDatabaseFile(tempDir.filePath("stop_busy.db"));
+    worker.setDatabaseFile(tempFilePath("stop_busy.db"));
     QVERIFY(_startWorker(worker));
 
     for (int i = 0; i < 100; i++) {
@@ -454,9 +439,7 @@ void QGCCacheWorkerTest::_testStopWhileProcessing()
 
 void QGCCacheWorkerTest::_testMapEngineCloseStopsWorkerAndRefusesInit()
 {
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-    const QString databasePath = tempDir.filePath(QStringLiteral("engine.db"));
+    const QString databasePath = tempFilePath(QStringLiteral("engine.db"));
 
     QGCMapEngine engine;
     engine.init(databasePath);

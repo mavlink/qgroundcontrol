@@ -4,7 +4,6 @@
 #include <QtCore/QFile>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QScopeGuard>
-#include <QtCore/QTemporaryDir>
 #include <QtTest/QSignalSpy>
 
 #include "ElevationMapProvider.h"
@@ -86,7 +85,6 @@ void deleteLoadedTileSets(QGCMapEngineManager& manager)
 
 void QGCMapEngineManagerTest::_importArchiveRejectsInvalidInput()
 {
-    QTemporaryDir tempDir;
     QGCMapEngineManager manager;
 
     QVERIFY(!manager.importArchive(QString()));
@@ -95,7 +93,7 @@ void QGCMapEngineManagerTest::_importArchiveRejectsInvalidInput()
     QVERIFY(!manager.importArchive(QStringLiteral("/nonexistent/archive.zip")));
     QVERIFY(manager.errorMessage().contains(QStringLiteral("Archive file not found")));
 
-    const QString plainFile = tempDir.filePath(QStringLiteral("qgc_map_manager_plain.txt"));
+    const QString plainFile = tempFilePath(QStringLiteral("qgc_map_manager_plain.txt"));
     QFile file(plainFile);
     QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
     file.write("not an archive");
@@ -130,8 +128,7 @@ void QGCMapEngineManagerTest::_importArchiveRejectsWhenAlreadyImporting()
 
 void QGCMapEngineManagerTest::_importTellsTheUserOfTerrainItLeftOut()
 {
-    QTemporaryDir tempDir;
-    const QString importPath = tempDir.filePath(QStringLiteral("other.db"));
+    const QString importPath = tempFilePath(QStringLiteral("other.db"));
     {
         // Another cache's terrain, of a data version its file does not record
         QGCTileCacheDatabase other(importPath);

@@ -15,6 +15,7 @@
 
 #include "AppSettings.h"
 #include "Fact.h"
+#include "FileFixtures.h"
 #include "Fixtures/TestFixtures.h"
 #include "MockLink.h"
 #include "MultiVehicleManager.h"
@@ -88,81 +89,30 @@ void TestFixturesTest::_testCoordWaypointPath()
 }
 
 // ============================================================================
-// TempFile/TempDir Fixtures Tests
+// Temporary Folder Tests
 // ============================================================================
-void TestFixturesTest::_testTempFileFixture()
+void TestFixturesTest::_testTempFolder_data()
 {
-    QString filePath;
-    {
-        TempFileFixture tempFile;
-        QVERIFY(tempFile.isValid());
-        filePath = tempFile.path();
-        QVERIFY(!filePath.isEmpty());
-        QVERIFY(QFile::exists(filePath));
-        // Write and read back
-        const QByteArray testData = "Hello, World!";
-        QVERIFY(tempFile.write(testData));
-        QCOMPARE(tempFile.readAll(), testData);
+    // The folder of the first row must be gone in the second
+    QTest::addColumn<bool>("first");
+    QTest::newRow("first") << true;
+    QTest::newRow("second") << false;
+}
+
+void TestFixturesTest::_testTempFolder()
+{
+    static QString firstFolder;
+    QFETCH(bool, first);
+    const QString path = writeTempFile(QStringLiteral("subdir/test.txt"), "File content");
+    QCOMPARE(path, tempFilePath(QStringLiteral("subdir/test.txt")));
+    QVERIFY(path.startsWith(tempDirPath()));
+    QCOMPARE(TestFixtures::readFile(path), QByteArray("File content"));
+    if (first) {
+        firstFolder = tempDirPath();
+    } else {
+        QVERIFY(!firstFolder.isEmpty() && (firstFolder != tempDirPath()));
+        QVERIFY(!QFile::exists(firstFolder));
     }
-    // File should be deleted after fixture goes out of scope
-    QVERIFY(!QFile::exists(filePath));
-}
-
-void TestFixturesTest::_testTempFileFixtureWithTemplate()
-{
-    TempFileFixture tempFile("testfile_XXXXXX.txt");
-    QVERIFY(tempFile.isValid());
-    const QString path = tempFile.path();
-    QVERIFY(path.contains("testfile_"));
-    QVERIFY(path.endsWith(".txt"));
-    // Write QString content
-    QVERIFY(tempFile.write(QString("Test content")));
-    QCOMPARE(tempFile.readAll(), QByteArray("Test content"));
-}
-
-void TestFixturesTest::_testTempJsonFileFixture()
-{
-    TempJsonFileFixture tempJson;
-    QVERIFY(tempJson.isValid());
-    QVERIFY(tempJson.path().endsWith(".json"));
-
-    const QJsonObject object = {{QStringLiteral("name"), QStringLiteral("qgc")}, {QStringLiteral("value"), 42}};
-    QVERIFY(tempJson.writeJson(object));
-
-    QJsonParseError error{};
-    const QJsonDocument parsed = tempJson.readJson(&error);
-    QCOMPARE(error.error, QJsonParseError::NoError);
-    QCOMPARE(parsed.object().value(QStringLiteral("name")).toString(), QStringLiteral("qgc"));
-    QCOMPARE(parsed.object().value(QStringLiteral("value")).toInt(), 42);
-}
-
-void TestFixturesTest::_testTempDirFixture()
-{
-    QString dirPath;
-    {
-        TempDirFixture tempDir;
-        QVERIFY(tempDir.isValid());
-        dirPath = tempDir.path();
-        QVERIFY(!dirPath.isEmpty());
-        QVERIFY(QDir(dirPath).exists());
-    }
-    // Directory should be deleted after fixture goes out of scope
-    QVERIFY(!QDir(dirPath).exists());
-}
-
-void TestFixturesTest::_testTempDirFixtureCreateFile()
-{
-    TempDirFixture tempDir;
-    QVERIFY(tempDir.isValid());
-    // Create a file in the temp directory
-    const QByteArray content = "File content";
-    const QString filePath = tempDir.createFile("subdir/test.txt", content);
-    QVERIFY(!filePath.isEmpty());
-    QVERIFY(QFile::exists(filePath));
-    // Verify content
-    QFile file(filePath);
-    QVERIFY(file.open(QIODevice::ReadOnly));
-    QCOMPARE(file.readAll(), content);
 }
 
 void TestFixturesTest::_testNetworkReplyFixture()

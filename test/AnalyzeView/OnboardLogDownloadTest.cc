@@ -2,7 +2,6 @@
 
 #include <QtCore/QDir>
 #include <QtCore/QFileInfo>
-#include <QtCore/QTemporaryDir>
 #include <QtCore/QTimeZone>
 #include <QtCore/QTimer>
 
@@ -98,11 +97,9 @@ void OnboardLogDownloadTest::_downloadTest()
     QCOMPARE(model->count(), 1);
     model->value<QGCOnboardLogEntry*>(0)->setSelected(true);
 
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-    QVERIFY(downloadAndWaitForComplete(controller, multiSpy, tempDir.path()));
+    QVERIFY(downloadAndWaitForComplete(controller, multiSpy, tempDirPath()));
 
-    const QString downloadFile = QDir(tempDir.path()).filePath("log_0_UnknownDate.ulg");
+    const QString downloadFile = tempFilePath("log_0_UnknownDate.ulg");
     QVERIFY(UnitTest::fileCompare(downloadFile, _mockLink->logDownloadFile()));
     QCOMPARE(model->value<QGCOnboardLogEntry*>(0)->status(), QStringLiteral("Downloaded"));
 }
@@ -143,9 +140,7 @@ void OnboardLogDownloadTest::_cancelDownloadTest()
 
     // download() synchronously creates the local file and requests the first chunk,
     // so canceling immediately exercises the cancel-while-downloading path.
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-    controller->download(tempDir.path());
+    controller->download(tempDirPath());
     QVERIFY(controller->_getDownloadingLogs());
     controller->cancel();
 
@@ -154,7 +149,7 @@ void OnboardLogDownloadTest::_cancelDownloadTest()
     QCOMPARE(controller->selectedCount(), 0);
 
     // The partially downloaded file must have been removed
-    QVERIFY(!QFile::exists(QDir(tempDir.path()).filePath("log_0_UnknownDate.ulg")));
+    QVERIFY(!QFile::exists(tempFilePath("log_0_UnknownDate.ulg")));
 }
 
 void OnboardLogDownloadTest::_refreshDuringDownloadTest()
@@ -171,10 +166,8 @@ void OnboardLogDownloadTest::_refreshDuringDownloadTest()
     QCOMPARE(model->count(), 1);
     model->value<QGCOnboardLogEntry*>(0)->setSelected(true);
 
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
     multiSpy->clearAllSignals();
-    controller->download(tempDir.path());
+    controller->download(tempDirPath());
     QVERIFY(controller->_getDownloadingLogs());
 
     controller->refresh();
@@ -189,7 +182,7 @@ void OnboardLogDownloadTest::_refreshDuringDownloadTest()
     }
     QVERIFY(!controller->_getDownloadingLogs());
 
-    const QString downloadFile = QDir(tempDir.path()).filePath("log_0_UnknownDate.ulg");
+    const QString downloadFile = tempFilePath("log_0_UnknownDate.ulg");
     QVERIFY(UnitTest::fileCompare(downloadFile, _mockLink->logDownloadFile()));
     QCOMPARE(model->value<QGCOnboardLogEntry*>(0)->status(), QStringLiteral("Downloaded"));
 }
@@ -205,9 +198,7 @@ void OnboardLogDownloadTest::_vehicleDisconnectDuringDownloadTest()
     QCOMPARE(model->count(), 1);
     model->value<QGCOnboardLogEntry*>(0)->setSelected(true);
 
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-    controller->download(tempDir.path());
+    controller->download(tempDirPath());
     QVERIFY(controller->_getDownloadingLogs());
 
     // The active vehicle going away mid-download must tear down all download
@@ -221,7 +212,7 @@ void OnboardLogDownloadTest::_vehicleDisconnectDuringDownloadTest()
     QCOMPARE(model->count(), 0);
 
     // The partially downloaded file must have been removed
-    QVERIFY(!QFile::exists(QDir(tempDir.path()).filePath("log_0_UnknownDate.ulg")));
+    QVERIFY(!QFile::exists(tempFilePath("log_0_UnknownDate.ulg")));
 }
 
 void OnboardLogDownloadTest::_eraseAllTest()
@@ -258,10 +249,8 @@ void OnboardLogDownloadTest::_armedBlocksActionsTest()
     QVERIFY(!controller->_getRequestingList());
     QCOMPARE(model->count(), 1);
 
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
     expectLogMessage("AnalyzeView.OnboardLogController", QtWarningMsg, QRegularExpression(QStringLiteral("vehicle is armed")));
-    controller->download(tempDir.path());
+    controller->download(tempDirPath());
     verifyExpectedLogMessage();
     QVERIFY(!controller->_getDownloadingLogs());
 
@@ -294,16 +283,14 @@ void OnboardLogDownloadTest::_armDuringDownloadCancelsTest()
     QGCOnboardLogEntry* const entry = model->value<QGCOnboardLogEntry*>(0);
     entry->setSelected(true);
 
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-    controller->download(tempDir.path());
+    controller->download(tempDirPath());
     QVERIFY(controller->_getDownloadingLogs());
 
     // MockLink can finish the download before a real arm round-trips, so drive the armed handler directly
     controller->_vehicleArmedChanged(true);
     QVERIFY(!controller->_getDownloadingLogs());
     QCOMPARE(entry->status(), QStringLiteral("Canceled"));
-    QVERIFY(!QFile::exists(QDir(tempDir.path()).filePath("log_0_UnknownDate.ulg")));
+    QVERIFY(!QFile::exists(tempFilePath("log_0_UnknownDate.ulg")));
 }
 
 void OnboardLogDownloadTest::_armDuringListCancelsTest()
@@ -388,14 +375,11 @@ void OnboardLogFtpDownloadTest::_ftpListAndDownloadTest()
     QCOMPARE(firstLog->time(), QDateTime::fromSecsSinceEpoch(1700000000, QTimeZone::UTC));
     QCOMPARE(secondLog->time(), QDateTime::fromSecsSinceEpoch(1700086400, QTimeZone::UTC));
 
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-
     firstLog->setSelected(true);
-    QVERIFY(downloadAndWaitForComplete(controller, multiSpy, tempDir.path()));
+    QVERIFY(downloadAndWaitForComplete(controller, multiSpy, tempDirPath()));
 
     // FTP downloads are saved under the remote log file name
-    const QString downloadFile = QDir(tempDir.path()).filePath(QStringLiteral("log_1.ulg"));
+    const QString downloadFile = tempFilePath(QStringLiteral("log_1.ulg"));
     QVERIFY(QFile::exists(downloadFile));
     QCOMPARE(firstLog->status(), QStringLiteral("Downloaded"));
 
@@ -495,15 +479,13 @@ void OnboardLogFtpDownloadTest::_ftpListNoTimeFallbackTest()
 
     // Message downloads of the advertised logs must serve the matching per-id contents
     secondLog->setSelected(true);
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-    QVERIFY(downloadAndWaitForComplete(controller, multiSpy, tempDir.path()));
+    QVERIFY(downloadAndWaitForComplete(controller, multiSpy, tempDirPath()));
     QCOMPARE(secondLog->status(), QStringLiteral("Downloaded"));
 
     // Filename embeds the local-time formatted log date so locate it by directory scan
-    const QStringList downloadedFiles = QDir(tempDir.path()).entryList(QDir::Files);
+    const QStringList downloadedFiles = QDir(tempDirPath()).entryList(QDir::Files);
     QCOMPARE(downloadedFiles.count(), 1);
-    QFile file(QDir(tempDir.path()).filePath(downloadedFiles.first()));
+    QFile file(tempFilePath(downloadedFiles.first()));
     QVERIFY(file.open(QIODevice::ReadOnly));
     QCOMPARE(file.readAll(), _mockLink->mockLinkFTP()->logFileContents(QStringLiteral("log_2.ulg")));
 }
@@ -541,13 +523,11 @@ void OnboardLogFtpDownloadTest::_messagesZeroByteLogTest()
     }
     QVERIFY(zeroByteEntry);
 
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-    const QDir downloadDir(tempDir.path());
+    const QDir downloadDir(tempDirPath());
 
     // Only the 0 byte log selected: the whole download cycle completes synchronously inside download()
     zeroByteEntry->setSelected(true);
-    QVERIFY(downloadAndWaitForComplete(controller, multiSpy, tempDir.path()));
+    QVERIFY(downloadAndWaitForComplete(controller, multiSpy, tempDirPath()));
     QCOMPARE(zeroByteEntry->status(), QStringLiteral("Downloaded"));
     QCOMPARE(controller->selectedCount(), 0);
     const QStringList zeroByteFiles = downloadDir.entryList({QStringLiteral("log_%1_*").arg(zeroByteEntry->id())}, QDir::Files);
@@ -557,7 +537,7 @@ void OnboardLogFtpDownloadTest::_messagesZeroByteLogTest()
 
     // 0 byte log in the middle of a multi-select must not stall the rest of the queue
     controller->selectAll(true);
-    QVERIFY(downloadAndWaitForComplete(controller, multiSpy, tempDir.path()));
+    QVERIFY(downloadAndWaitForComplete(controller, multiSpy, tempDirPath()));
 
     QCOMPARE(controller->selectedCount(), 0);
 
@@ -648,18 +628,15 @@ void OnboardLogFtpDownloadTest::_ftpMultiDownloadAndDedupTest()
     QmlObjectListModel* const model = controller->_getModel();
     QCOMPARE(model->count(), 3);
 
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-
     // Pre-existing file with the same name as a remote log must not be overwritten
     const QByteArray junk = QByteArrayLiteral("do not overwrite");
-    QFile junkFile(QDir(tempDir.path()).filePath(QStringLiteral("log_1.ulg")));
+    QFile junkFile(tempFilePath(QStringLiteral("log_1.ulg")));
     QVERIFY(junkFile.open(QIODevice::WriteOnly));
     QCOMPARE(junkFile.write(junk), junk.size());
     junkFile.close();
 
     controller->selectAll(true);
-    QVERIFY(downloadAndWaitForComplete(controller, multiSpy, tempDir.path()));
+    QVERIFY(downloadAndWaitForComplete(controller, multiSpy, tempDirPath()));
 
     // All selected logs downloaded sequentially, selection cleared
     QCOMPARE(controller->selectedCount(), 0);
@@ -674,7 +651,7 @@ void OnboardLogFtpDownloadTest::_ftpMultiDownloadAndDedupTest()
         {QStringLiteral("log_3.ulg"), QStringLiteral("log_3.ulg")},
     };
     for (auto it = expectedFiles.constBegin(); it != expectedFiles.constEnd(); ++it) {
-        QFile file(QDir(tempDir.path()).filePath(it.value()));
+        QFile file(tempFilePath(it.value()));
         QVERIFY2(file.open(QIODevice::ReadOnly), qPrintable(it.value()));
         QCOMPARE(file.readAll(), _mockLink->mockLinkFTP()->logFileContents(it.key()));
     }
@@ -702,10 +679,8 @@ void OnboardLogFtpDownloadTest::_ftpDownloadErrorDisablesFtpTest()
     _mockLink->mockLinkFTP()->setErrorMode(MockLinkFTP::errModeNakResponse);
     expectLogMessage("AnalyzeView.OnboardLogController", QtWarningMsg, QRegularExpression(QStringLiteral("ftp: download error")));
 
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
     model->value<QGCOnboardLogEntry*>(0)->setSelected(true);
-    QVERIFY(downloadAndWaitForComplete(controller, multiSpy, tempDir.path()));
+    QVERIFY(downloadAndWaitForComplete(controller, multiSpy, tempDirPath()));
     verifyExpectedLogMessage();
 
     QCOMPARE(model->value<QGCOnboardLogEntry*>(0)->status(), QStringLiteral("Error"));
@@ -765,9 +740,7 @@ void OnboardLogFtpDownloadTest::_ftpCancelDownloadTest()
     QGCOnboardLogEntry* const entry = model->value<QGCOnboardLogEntry*>(0);
     entry->setSelected(true);
 
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-    controller->download(tempDir.path());
+    controller->download(tempDirPath());
     QVERIFY(controller->_getDownloadingLogs());
     controller->cancel();
 
@@ -790,10 +763,8 @@ void OnboardLogFtpDownloadTest::_ftpRefreshDuringDownloadTest()
     QGCOnboardLogEntry* const entry = model->value<QGCOnboardLogEntry*>(0);
     entry->setSelected(true);
 
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
     multiSpy->clearAllSignals();
-    controller->download(tempDir.path());
+    controller->download(tempDirPath());
     QVERIFY(controller->_getDownloadingLogs());
 
     // Re-entering the Onboard Logs page triggers a refresh(). While a download is in
@@ -812,7 +783,7 @@ void OnboardLogFtpDownloadTest::_ftpRefreshDuringDownloadTest()
     }
     QVERIFY(!controller->_getDownloadingLogs());
 
-    const QString downloadFile = QDir(tempDir.path()).filePath(QStringLiteral("log_big.ulg"));
+    const QString downloadFile = tempFilePath(QStringLiteral("log_big.ulg"));
     QVERIFY(QFile::exists(downloadFile));
     QCOMPARE(entry->status(), QStringLiteral("Downloaded"));
 }

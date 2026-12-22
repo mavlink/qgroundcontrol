@@ -1,11 +1,15 @@
 #include "UnitTestBase.h"
 
 #include <QtCore/QCoreApplication>
+#include <QtCore/QDir>
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QEvent>
+#include <QtCore/QFile>
+#include <QtCore/QFileInfo>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QScopeGuard>
 #include <QtCore/QSet>
+#include <QtCore/QTemporaryDir>
 #include <QtTest/QSignalSpy>
 
 #include "QGCLoggingCategory.h"
@@ -308,6 +312,7 @@ void UnitTestBase::cleanup()
     // The scope guard guarantees capture is disabled on every exit path, including
     // the early returns taken by the QFAIL macros below.
     const auto captureGuard = qScopeGuard([this] { stopLogCapture(); });
+    const auto tempDirGuard = qScopeGuard([this] { _tempDir.reset(); });
 
     // Drain queued events and flush DeferredDelete across several passes to
     // prevent cross-test contamination; a single qWait(0) pass is insufficient.
@@ -355,6 +360,33 @@ void UnitTestBase::cleanup()
     if (!strictDetails.isEmpty()) {
         QFAIL(qPrintable(QStringLiteral("Unexpected log messages (strict mode):\n%1").arg(strictDetails)));
     }
+}
+
+QString UnitTestBase::tempDirPath()
+{
+    if (!_tempDir) {
+        _tempDir = std::make_unique<QTemporaryDir>();
+        if (!_tempDir->isValid()) {
+            QTest::qFail(qPrintable(QStringLiteral("Cannot create a temporary folder: %1").arg(_tempDir->errorString())), __FILE__, __LINE__);
+        }
+    }
+    return _tempDir->path();
+}
+
+QString UnitTestBase::tempFilePath(const QString& name)
+{
+    return QDir(tempDirPath()).filePath(name);
+}
+
+QString UnitTestBase::writeTempFile(const QString& name, const QByteArray& data)
+{
+    const QString path = tempFilePath(name);
+    QFile file(path);
+    if (!QDir().mkpath(QFileInfo(path).path()) || !file.open(QIODevice::WriteOnly) || (file.write(data) != data.size()) || !file.flush()) {
+        QTest::qFail(qPrintable(QStringLiteral("Cannot write %1: %2").arg(path, file.errorString())), __FILE__, __LINE__);
+        return {};
+    }
+    return path;
 }
 
 void UnitTestBase::dumpFailureContextIfTestFailed(QStringView reason)

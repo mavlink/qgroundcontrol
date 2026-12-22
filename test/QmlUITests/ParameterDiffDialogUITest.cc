@@ -98,11 +98,9 @@ void ParameterDiffDialogUITest::_testDiffDialogCases()
                         // Case: all parameters already match the vehicle (MP format)
                         // -------------------------------------------------------------------------
                         {
-                            TestFixtures::TempFileFixture tempFile(QStringLiteral("test_XXXXXX.param"));
-                            QVERIFY(tempFile.isValid());
-                            QVERIFY(tempFile.write(QByteArray(kMPParamsNoDiff)));
+                            const QString path = writeTempFile(QStringLiteral("test.param"), kMPParamsNoDiff);
 
-                            QVERIFY_NO_FAILURE(_openDiffDialogForFile(tempFile.path()));
+                            QVERIFY_NO_FAILURE(_openDiffDialogForFile(path));
 
                             if (!_labelTextContains(QStringLiteral("diffSummaryLabel"), QStringLiteral("1 already matches the Vehicle"))) {
                                 return;
@@ -117,12 +115,10 @@ void ParameterDiffDialogUITest::_testDiffDialogCases()
                         // Case: invalid file value — shown as a disabled row, never sent
                         // -------------------------------------------------------------------------
                         {
-                            TestFixtures::TempFileFixture tempFile(QStringLiteral("test_XXXXXX.params"));
-                            QVERIFY(tempFile.isValid());
-                            QVERIFY(tempFile.write(QByteArray(kQGCParamsInvalidValue)));
+                            const QString path = writeTempFile(QStringLiteral("test.params"), kQGCParamsInvalidValue);
 
                             expectLogMessage("QMLControls.ParameterEditorController", QtWarningMsg, QRegularExpression(QStringLiteral("invalid file value.*SYS_AUTOSTART")));
-                            _openDiffDialogForFile(tempFile.path());
+                            _openDiffDialogForFile(path);
                             QVERIFY_NO_FAILURE(verifyExpectedLogMessage());
 
                             if (!_labelTextContains(QStringLiteral("diffSummaryLabel"), QStringLiteral("1 has an invalid value and will not be sent"))) {
@@ -142,11 +138,9 @@ void ParameterDiffDialogUITest::_testDiffDialogCases()
                         // Case: parameter not on vehicle, MP format — cannot be sent
                         // -------------------------------------------------------------------------
                         {
-                            TestFixtures::TempFileFixture tempFile(QStringLiteral("test_XXXXXX.param"));
-                            QVERIFY(tempFile.isValid());
-                            QVERIFY(tempFile.write(QByteArray(kMPParamsMissingParam)));
+                            const QString path = writeTempFile(QStringLiteral("test.param"), kMPParamsMissingParam);
 
-                            QVERIFY_NO_FAILURE(_openDiffDialogForFile(tempFile.path()));
+                            QVERIFY_NO_FAILURE(_openDiffDialogForFile(path));
 
                             if (!_labelTextContains(QStringLiteral("diffSummaryLabel"), QStringLiteral("1 not found on the Vehicle and cannot be sent"))) {
                                 return;
@@ -165,11 +159,9 @@ void ParameterDiffDialogUITest::_testDiffDialogCases()
                         // Case: parameter not on vehicle, QGC format — sent as new to vehicle
                         // -------------------------------------------------------------------------
                         {
-                            TestFixtures::TempFileFixture tempFile(QStringLiteral("test_XXXXXX.params"));
-                            QVERIFY(tempFile.isValid());
-                            QVERIFY(tempFile.write(QByteArray(kQGCParamsUnknownParam)));
+                            const QString path = writeTempFile(QStringLiteral("test.params"), kQGCParamsUnknownParam);
 
-                            QVERIFY_NO_FAILURE(_openDiffDialogForFile(tempFile.path()));
+                            QVERIFY_NO_FAILURE(_openDiffDialogForFile(path));
 
                             if (!_labelTextContains(QStringLiteral("diffSummaryLabel"), QStringLiteral("1 will be changed (including 1 not currently on the Vehicle)"))) {
                                 return;
@@ -222,11 +214,9 @@ void ParameterDiffDialogUITest::_testDiffDialogCases()
                         // checked subset of params is sent
                         // -------------------------------------------------------------------------
                         {
-                            TestFixtures::TempFileFixture tempFile(QStringLiteral("test_XXXXXX.params"));
-                            QVERIFY(tempFile.isValid());
-                            QVERIFY(tempFile.write(QByteArray(kQGCParamsTwoDiffs)));
+                            const QString path = writeTempFile(QStringLiteral("test.params"), kQGCParamsTwoDiffs);
 
-                            QVERIFY_NO_FAILURE(_openDiffDialogForFile(tempFile.path()));
+                            QVERIFY_NO_FAILURE(_openDiffDialogForFile(path));
 
                             // Both rows start checked
                             verifyChecked(QStringLiteral("diffRowCheckbox_SYS_AUTOSTART"), true, QStringLiteral("checkbox case: initial"));
@@ -265,11 +255,9 @@ void ParameterDiffDialogUITest::_testDiffDialogCases()
                         // Case: real difference (QGC format) — accept sends the change to the vehicle
                         // -------------------------------------------------------------------------
                         {
-                            TestFixtures::TempFileFixture tempFile(QStringLiteral("test_XXXXXX.params"));
-                            QVERIFY(tempFile.isValid());
-                            QVERIFY(tempFile.write(QByteArray(kQGCParamsWithDiff)));
+                            const QString path = writeTempFile(QStringLiteral("test.params"), kQGCParamsWithDiff);
 
-                            QVERIFY_NO_FAILURE(_openDiffDialogForFile(tempFile.path()));
+                            QVERIFY_NO_FAILURE(_openDiffDialogForFile(path));
 
                             if (!_labelTextContains(QStringLiteral("diffSummaryLabel"), QStringLiteral("1 will be changed"))) {
                                 return;

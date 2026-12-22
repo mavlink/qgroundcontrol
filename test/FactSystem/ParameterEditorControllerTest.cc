@@ -98,12 +98,10 @@ static void verifyDiffInvariant(ParameterEditorController& controller)
 
 void ParameterEditorControllerTest::_buildDiffQGCFormat()
 {
-    TestFixtures::TempFileFixture tempFile(QStringLiteral("test_XXXXXX.params"));
-    QVERIFY(tempFile.isValid());
-    QVERIFY(tempFile.write(QByteArray(kQGCParamsWithDiff)));
+    const QString path = writeTempFile(QStringLiteral("test.params"), kQGCParamsWithDiff);
 
     ParameterEditorController controller;
-    const bool result = controller.buildDiffFromFile(tempFile.path());
+    const bool result = controller.buildDiffFromFile(path);
 
     QVERIFY(result);
     QCOMPARE(controller.diffList()->count(), 1);
@@ -127,12 +125,10 @@ void ParameterEditorControllerTest::_buildDiffQGCFormat()
 
 void ParameterEditorControllerTest::_buildDiffMPFormat()
 {
-    TestFixtures::TempFileFixture tempFile(QStringLiteral("test_XXXXXX.param"));
-    QVERIFY(tempFile.isValid());
-    QVERIFY(tempFile.write(QByteArray(kMPParamsWithDiff)));
+    const QString path = writeTempFile(QStringLiteral("test.param"), kMPParamsWithDiff);
 
     ParameterEditorController controller;
-    const bool result = controller.buildDiffFromFile(tempFile.path());
+    const bool result = controller.buildDiffFromFile(path);
 
     QVERIFY(result);
     QCOMPARE(controller.diffList()->count(), 1);
@@ -145,12 +141,10 @@ void ParameterEditorControllerTest::_buildDiffMPFormat()
 
 void ParameterEditorControllerTest::_buildDiffNoDifferencesQGC()
 {
-    TestFixtures::TempFileFixture tempFile(QStringLiteral("test_XXXXXX.params"));
-    QVERIFY(tempFile.isValid());
-    QVERIFY(tempFile.write(QByteArray(kQGCParamsNoDiff)));
+    const QString path = writeTempFile(QStringLiteral("test.params"), kQGCParamsNoDiff);
 
     ParameterEditorController controller;
-    const bool result = controller.buildDiffFromFile(tempFile.path());
+    const bool result = controller.buildDiffFromFile(path);
 
     QVERIFY(result);
     QCOMPARE(controller.diffList()->count(), 0);
@@ -161,12 +155,10 @@ void ParameterEditorControllerTest::_buildDiffNoDifferencesQGC()
 
 void ParameterEditorControllerTest::_buildDiffNoDifferencesMP()
 {
-    TestFixtures::TempFileFixture tempFile(QStringLiteral("test_XXXXXX.param"));
-    QVERIFY(tempFile.isValid());
-    QVERIFY(tempFile.write(QByteArray(kMPParamsNoDiff)));
+    const QString path = writeTempFile(QStringLiteral("test.param"), kMPParamsNoDiff);
 
     ParameterEditorController controller;
-    const bool result = controller.buildDiffFromFile(tempFile.path());
+    const bool result = controller.buildDiffFromFile(path);
 
     QVERIFY(result);
     QCOMPARE(controller.diffList()->count(), 0);
@@ -177,13 +169,11 @@ void ParameterEditorControllerTest::_buildDiffNoDifferencesMP()
 
 void ParameterEditorControllerTest::_buildDiffBadFormat()
 {
-    TestFixtures::TempFileFixture tempFile(QStringLiteral("test_XXXXXX.txt"));
-    QVERIFY(tempFile.isValid());
-    QVERIFY(tempFile.write(QByteArray(kBadFormatParams)));
+    const QString path = writeTempFile(QStringLiteral("test.txt"), kBadFormatParams);
 
     ParameterEditorController controller;
     expectAppMessage(QRegularExpression("No valid parameters found"));
-    const bool result = controller.buildDiffFromFile(tempFile.path());
+    const bool result = controller.buildDiffFromFile(path);
     verifyExpectedLogMessage();
 
     QVERIFY(!result);
@@ -193,12 +183,10 @@ void ParameterEditorControllerTest::_buildDiffBadFormat()
 
 void ParameterEditorControllerTest::_buildDiffMissingOnVehicle()
 {
-    TestFixtures::TempFileFixture tempFile(QStringLiteral("test_XXXXXX.params"));
-    QVERIFY(tempFile.isValid());
-    QVERIFY(tempFile.write(QByteArray(kQGCParamsUnknownParam)));
+    const QString path = writeTempFile(QStringLiteral("test.params"), kQGCParamsUnknownParam);
 
     ParameterEditorController controller;
-    const bool result = controller.buildDiffFromFile(tempFile.path());
+    const bool result = controller.buildDiffFromFile(path);
 
     QVERIFY(result);
     QCOMPARE(controller.diffList()->count(), 1);
@@ -218,12 +206,10 @@ void ParameterEditorControllerTest::_buildDiffMissingOnVehicle()
 
 void ParameterEditorControllerTest::_buildDiffMPMissingParam()
 {
-    TestFixtures::TempFileFixture tempFile(QStringLiteral("test_XXXXXX.param"));
-    QVERIFY(tempFile.isValid());
-    QVERIFY(tempFile.write(QByteArray(kMPParamsMissingParam)));
+    const QString path = writeTempFile(QStringLiteral("test.param"), kMPParamsMissingParam);
 
     ParameterEditorController controller;
-    const bool result = controller.buildDiffFromFile(tempFile.path());
+    const bool result = controller.buildDiffFromFile(path);
 
     QVERIFY(result);
     // Unknown MP param becomes a disabled cannot-send row in the diff list
@@ -242,12 +228,10 @@ void ParameterEditorControllerTest::_buildDiffMPMissingParam()
 
 void ParameterEditorControllerTest::_buildDiffMixedMP()
 {
-    TestFixtures::TempFileFixture tempFile(QStringLiteral("test_XXXXXX.param"));
-    QVERIFY(tempFile.isValid());
-    QVERIFY(tempFile.write(QByteArray(kMPParamsMixed)));
+    const QString path = writeTempFile(QStringLiteral("test.param"), kMPParamsMixed);
 
     ParameterEditorController controller;
-    const bool result = controller.buildDiffFromFile(tempFile.path());
+    const bool result = controller.buildDiffFromFile(path);
 
     QVERIFY(result);
     QCOMPARE(controller.property("diffParsedCount").toInt(), 3);
@@ -270,12 +254,10 @@ void ParameterEditorControllerTest::_buildDiffMixedMP()
 
 void ParameterEditorControllerTest::_clearDiffResetsState()
 {
-    TestFixtures::TempFileFixture tempFile(QStringLiteral("test_XXXXXX.param"));
-    QVERIFY(tempFile.isValid());
-    QVERIFY(tempFile.write(QByteArray(kMPParamsMixed)));
+    const QString path = writeTempFile(QStringLiteral("test.param"), kMPParamsMixed);
 
     ParameterEditorController controller;
-    QVERIFY(controller.buildDiffFromFile(tempFile.path()));
+    QVERIFY(controller.buildDiffFromFile(path));
     QCOMPARE(controller.property("diffParsedCount").toInt(), 3);
 
     QSignalSpy parsedSpy(&controller, &ParameterEditorController::diffParsedCountChanged);
@@ -311,9 +293,7 @@ void ParameterEditorControllerTest::_clearDiffResetsState()
 
 void ParameterEditorControllerTest::_diffSignalsEmitOnlyOnChange()
 {
-    TestFixtures::TempFileFixture tempFile(QStringLiteral("test_XXXXXX.param"));
-    QVERIFY(tempFile.isValid());
-    QVERIFY(tempFile.write(QByteArray(kMPParamsMixed)));
+    const QString path = writeTempFile(QStringLiteral("test.param"), kMPParamsMixed);
 
     ParameterEditorController controller;
 
@@ -327,7 +307,7 @@ void ParameterEditorControllerTest::_diffSignalsEmitOnlyOnChange()
     QSignalSpy otherVehicleSpy(&controller, &ParameterEditorController::diffOtherVehicleChanged);
     QSignalSpy multipleComponentsSpy(&controller, &ParameterEditorController::diffMultipleComponentsChanged);
 
-    QVERIFY(controller.buildDiffFromFile(tempFile.path()));
+    QVERIFY(controller.buildDiffFromFile(path));
 
     // Mixed MP file: parsed 0→3, unchanged 0→1, sendable 0→1, missing []→[NO_SUCH_PARAM].
     // Each changed property emits exactly once with the final value.
@@ -350,12 +330,10 @@ void ParameterEditorControllerTest::_diffSignalsEmitOnlyOnChange()
 
 void ParameterEditorControllerTest::_sendDiffUnknownParamStopsAfterWriteFailure()
 {
-    TestFixtures::TempFileFixture tempFile(QStringLiteral("test_XXXXXX.params"));
-    QVERIFY(tempFile.isValid());
-    QVERIFY(tempFile.write(QByteArray(kQGCParamsUnknownParam)));
+    const QString path = writeTempFile(QStringLiteral("test.params"), kQGCParamsUnknownParam);
 
     ParameterEditorController controller;
-    QVERIFY(controller.buildDiffFromFile(tempFile.path()));
+    QVERIFY(controller.buildDiffFromFile(path));
     QCOMPARE(controller.diffList()->count(), 1);
 
     ParameterManager* const paramMgr = parameterManager();
@@ -387,12 +365,10 @@ void ParameterEditorControllerTest::_sendDiffUnknownParamStopsAfterWriteFailure(
 
 void ParameterEditorControllerTest::_buildDiffWholeNumberFloatForIntParam()
 {
-    TestFixtures::TempFileFixture tempFile(QStringLiteral("test_XXXXXX.params"));
-    QVERIFY(tempFile.isValid());
-    QVERIFY(tempFile.write(QByteArray(kQGCParamsWholeNumberFloats)));
+    const QString path = writeTempFile(QStringLiteral("test.params"), kQGCParamsWholeNumberFloats);
 
     ParameterEditorController controller;
-    QVERIFY(controller.buildDiffFromFile(tempFile.path()));
+    QVERIFY(controller.buildDiffFromFile(path));
 
     QCOMPARE(controller.property("diffParsedCount").toInt(), 3);
     QCOMPARE(controller.property("diffUnchangedCount").toInt(), 1);
@@ -417,9 +393,7 @@ void ParameterEditorControllerTest::_buildDiffWholeNumberFloatForIntParam()
 
 void ParameterEditorControllerTest::_buildDiffInvalidFileValues()
 {
-    TestFixtures::TempFileFixture tempFile(QStringLiteral("test_XXXXXX.params"));
-    QVERIFY(tempFile.isValid());
-    QVERIFY(tempFile.write(QByteArray(kQGCParamsInvalidValues)));
+    const QString path = writeTempFile(QStringLiteral("test.params"), kQGCParamsInvalidValues);
 
     const QStringList invalidNames = {
         QStringLiteral("SYS_AUTOSTART"), QStringLiteral("COM_FLTMODE1"), QStringLiteral("COM_FLTMODE2"), QStringLiteral("COM_DL_LOSS_T"), QStringLiteral("NO_SUCH_PARAM"),
@@ -444,7 +418,7 @@ void ParameterEditorControllerTest::_buildDiffInvalidFileValues()
     for (const QString& name : invalidNames) {
         expectLogMessage("QMLControls.ParameterEditorController", QtWarningMsg, QRegularExpression(QStringLiteral("invalid file value.*%1").arg(name)));
     }
-    QVERIFY(controller.buildDiffFromFile(tempFile.path()));
+    QVERIFY(controller.buildDiffFromFile(path));
     for (qsizetype i = 0; i < invalidNames.count(); i++) {
         verifyExpectedLogMessage();
     }
@@ -563,12 +537,10 @@ void ParameterEditorControllerTest::_buildDiffFileValueConversion()
             expectLogMessage("QMLControls.ParameterEditorController", QtWarningMsg, QRegularExpression(QStringLiteral("invalid file value.*NO_SUCH_%1\\b").arg(i)));
         }
     }
-    TestFixtures::TempFileFixture tempFile(QStringLiteral("test_XXXXXX.params"));
-    QVERIFY(tempFile.isValid());
-    QVERIFY(tempFile.write(fileContents.toUtf8()));
+    const QString path = writeTempFile(QStringLiteral("test.params"), fileContents.toUtf8());
 
     ParameterEditorController controller;
-    QVERIFY(controller.buildDiffFromFile(tempFile.path()));
+    QVERIFY(controller.buildDiffFromFile(path));
 
     QCOMPARE(controller.diffList()->count(), conversions.count());
     for (qsizetype i = 0; i < conversions.count(); i++) {

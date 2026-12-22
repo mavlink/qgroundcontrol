@@ -1,7 +1,6 @@
 #include "MissionControllerTest.h"
 
 #include <QtCore/QRegularExpression>
-#include <QtCore/QTemporaryDir>
 #include <QtMath>
 #include <QtTest/QSignalSpy>
 
@@ -565,9 +564,7 @@ void MissionControllerTest::_testLoadPlanRoundTripComplexItems()
     QCOMPARE(_missionController->visualItems()->count(), 3);
 
     // Save to a temporary file, reload, and verify the types survive the round-trip
-    QTemporaryDir tmpDir;
-    QVERIFY(tmpDir.isValid());
-    const QString planPath = QStringLiteral("%1/test.%2").arg(tmpDir.path(), _masterController->fileExtension());
+    const QString planPath = QStringLiteral("%1/test.%2").arg(tempDirPath(), _masterController->fileExtension());
     QVERIFY(_masterController->saveToFile(planPath));
 
     _missionController->removeAll();

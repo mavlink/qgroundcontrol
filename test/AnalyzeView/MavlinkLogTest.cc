@@ -5,7 +5,6 @@
 #include <QtCore/QFileInfo>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QScopeGuard>
-#include <QtCore/QTemporaryDir>
 #include <QtCore/QtEndian>
 #include <QtTest/QSignalSpy>
 
@@ -193,13 +192,8 @@ void MavlinkLogTest::_replayArmedStateNotInherited_test()
         uint8_t buffer[MAVLINK_MAX_PACKET_LEN]{};
         (void) tlog.append(reinterpret_cast<const char*>(buffer), mavlink_msg_to_send_buffer(buffer, &message));
     }
-    QTemporaryDir replayDir;
-    QVERIFY(replayDir.isValid());
-    const QString replayLogPath = replayDir.filePath(QStringLiteral("replay.tlog"));
-    QFile replayLog(replayLogPath);
-    QVERIFY(replayLog.open(QIODevice::WriteOnly));
-    QCOMPARE(replayLog.write(tlog), tlog.size());
-    replayLog.close();
+    const QString replayLogPath = tempFilePath(QStringLiteral("replay.tlog"));
+    QVERIFY(TestFixtures::writeFile(replayLogPath, tlog));
 
     auto* const replayConfig = new LogReplayConfiguration(QStringLiteral("MavlinkLogTestReplay"));
     replayConfig->setLogFilename(replayLogPath);

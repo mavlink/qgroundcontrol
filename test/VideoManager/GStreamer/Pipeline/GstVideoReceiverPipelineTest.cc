@@ -10,7 +10,6 @@
 
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QRegularExpression>
-#include <QtCore/QTemporaryDir>
 #include <QtGui/QImage>
 #include <QtMultimedia/QVideoSink>
 #include <QtNetwork/QHostAddress>
@@ -907,10 +906,8 @@ void GstVideoReceiverPipelineTest::_testDecoderInsertionFailureKeepsStream()
 
 void GstVideoReceiverPipelineTest::_testScreenshotSavesDisplayedFrame()
 {
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
     Receiver stream;
-    const QString path = tempDir.filePath(QStringLiteral("screenshot.png"));
+    const QString path = tempFilePath(QStringLiteral("screenshot.png"));
 
     expectLogMessage("Video.VideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^No video output to take a screenshot from")));
     QVERIFY(!stream.receiver->takeScreenshot(path));
@@ -1011,13 +1008,11 @@ void GstVideoReceiverPipelineTest::_testSilentFlowErrorStaysInItsBranch()
 {
     QFETCH(bool, recorder);
 
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
     Receiver stream;
     QVERIFY(stream.startStreaming());
     QVERIFY(stream.display());
     if (recorder) {
-        QVERIFY(stream.record(tempDir.filePath(QStringLiteral("flow-error.mp4"))));
+        QVERIFY(stream.record(tempFilePath(QStringLiteral("flow-error.mp4"))));
     }
     const GStreamer::GstElementPtr pipeline = stream.pipeline();
     const qsizetype decodingChanges = stream.decodingSpy.count();

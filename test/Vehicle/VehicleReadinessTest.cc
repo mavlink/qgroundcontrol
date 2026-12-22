@@ -4,7 +4,6 @@
 
 #include <QtCore/QRegularExpression>
 #include <QtCore/QScopeGuard>
-#include <QtCore/QTemporaryDir>
 #include <QtTest/QSignalSpy>
 
 #include "APMFirmwarePlugin.h"
@@ -216,9 +215,7 @@ void VehicleReadinessPX4Test::_testCurrentModeIntentionRefreshesReadiness()
     QVERIFY(firmwarePlugin->setFlightMode(vehicle->missionFlightMode(), &baseMode, &missionCustomMode));
     const uint32_t heartbeatCustomMode = vehicle->effectiveCustomMode();
 
-    QTemporaryDir metadataDir;
-    QVERIFY(metadataDir.isValid());
-    const QString metadataFile = writeMetadata(metadataDir.path(), heartbeatCustomMode, takeoffCustomMode, missionCustomMode);
+    const QString metadataFile = writeMetadata(tempDirPath(), heartbeatCustomMode, takeoffCustomMode, missionCustomMode);
     QVERIFY(!metadataFile.isEmpty());
     vehicle->setEventsMetadata(MAV_COMP_ID_AUTOPILOT1, metadataFile);
 
@@ -260,9 +257,7 @@ void VehicleReadinessPX4Test::_testUnmappedModeMakesReadinessUnknown()
     QVERIFY(firmwarePlugin->setFlightMode(vehicle->missionFlightMode(), &baseMode, &missionCustomMode));
     const uint32_t heartbeatCustomMode = vehicle->effectiveCustomMode();
 
-    QTemporaryDir metadataDir;
-    QVERIFY(metadataDir.isValid());
-    const QString metadataFile = writeMetadata(metadataDir.path(), heartbeatCustomMode, takeoffCustomMode, missionCustomMode);
+    const QString metadataFile = writeMetadata(tempDirPath(), heartbeatCustomMode, takeoffCustomMode, missionCustomMode);
     QVERIFY(!metadataFile.isEmpty());
     vehicle->setEventsMetadata(MAV_COMP_ID_AUTOPILOT1, metadataFile);
 
@@ -296,9 +291,7 @@ void VehicleReadinessPX4Test::_testMissingHealthReportFallsBack()
     VehicleReadiness* const readiness = vehicle->readiness();
     QVERIFY(readiness);
 
-    QTemporaryDir metadataDir;
-    QVERIFY(metadataDir.isValid());
-    const QString metadataFile = writeMetadata(metadataDir.path(), vehicle->effectiveCustomMode(), 1, 2);
+    const QString metadataFile = writeMetadata(tempDirPath(), vehicle->effectiveCustomMode(), 1, 2);
     QVERIFY(!metadataFile.isEmpty());
     vehicle->setEventsMetadata(MAV_COMP_ID_AUTOPILOT1, metadataFile);
 
@@ -445,9 +438,7 @@ void VehicleReadinessPX4Test::_testHealthReportReadiness()
     const uint32_t currentCustomMode = vehicle->effectiveCustomMode();
     QVERIFY((currentCustomMode != takeoffCustomMode) && (currentCustomMode != missionCustomMode));
 
-    QTemporaryDir metadataDir;
-    QVERIFY(metadataDir.isValid());
-    const QString metadataFile = writeMetadata(metadataDir.path(), currentCustomMode, takeoffCustomMode, missionCustomMode);
+    const QString metadataFile = writeMetadata(tempDirPath(), currentCustomMode, takeoffCustomMode, missionCustomMode);
     QVERIFY(!metadataFile.isEmpty());
     vehicle->setEventsMetadata(MAV_COMP_ID_AUTOPILOT1, metadataFile);
     QVERIFY(vehicle->healthAndArmingChecksSupported(MAV_COMP_ID_AUTOPILOT1));
@@ -554,9 +545,7 @@ void VehicleReadinessAPMTest::_testHealthReportUsesArduPilotActionModes()
     // The fixture's takeoff and mission groups stand in for Guided and Auto
     constexpr int guidedModeGroup = TakeoffModeGroup;
     constexpr int autoModeGroup = MissionModeGroup;
-    QTemporaryDir metadataDir;
-    QVERIFY(metadataDir.isValid());
-    const QString metadataFile = writeMetadata(metadataDir.path(), currentCustomMode, guidedCustomMode, autoCustomMode);
+    const QString metadataFile = writeMetadata(tempDirPath(), currentCustomMode, guidedCustomMode, autoCustomMode);
     QVERIFY(!metadataFile.isEmpty());
     vehicle->setEventsMetadata(MAV_COMP_ID_AUTOPILOT1, metadataFile);
 

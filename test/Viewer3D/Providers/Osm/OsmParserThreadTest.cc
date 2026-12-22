@@ -1,21 +1,15 @@
 #include "OsmParserThreadTest.h"
 
 #include <QtCore/QFile>
-#include <QtCore/QTemporaryDir>
-#include <QtCore/QTemporaryFile>
 #include <QtTest/QSignalSpy>
 
+#include "FileFixtures.h"
 #include "OsmParserThread.h"
 
 void OsmParserThreadTest::_testParseValidOsmFile()
 {
-    QTemporaryDir tempDir;
     OsmParserThread thread;
     QSignalSpy spy(&thread, &OsmParserThread::fileParsed);
-
-    QTemporaryFile tmpFile;
-    tmpFile.setFileTemplate(tempDir.filePath(QStringLiteral("test_XXXXXX.osm")));
-    QVERIFY(tmpFile.open());
 
     const QByteArray osmXml =
         "<?xml version='1.0' encoding='UTF-8'?>\n"
@@ -36,12 +30,8 @@ void OsmParserThreadTest::_testParseValidOsmFile()
         "  </way>\n"
         "</osm>\n";
 
-    tmpFile.write(osmXml);
-    tmpFile.flush();
-    tmpFile.close();
-
     // Call parseOsmFile directly on the thread object to avoid needing a running event loop
-    thread._parseOsmFile(tmpFile.fileName());
+    thread._parseOsmFile(writeTempFile(QStringLiteral("valid.osm"), osmXml));
 
     QCOMPARE(spy.count(), 1);
     QVERIFY(spy.first().at(0).toBool());
@@ -65,16 +55,10 @@ void OsmParserThreadTest::_testParseInvalidFile()
 
 void OsmParserThreadTest::_testParseEmptyFile()
 {
-    QTemporaryDir tempDir;
     OsmParserThread thread;
     QSignalSpy spy(&thread, &OsmParserThread::fileParsed);
 
-    QTemporaryFile tmpFile;
-    tmpFile.setFileTemplate(tempDir.filePath(QStringLiteral("test_empty_XXXXXX.osm")));
-    QVERIFY(tmpFile.open());
-    tmpFile.close();
-
-    thread._parseOsmFile(tmpFile.fileName());
+    thread._parseOsmFile(writeTempFile(QStringLiteral("empty.osm"), {}));
 
     // Empty file: should emit fileParsed(false) since decodeFile returns false
     QCOMPARE(spy.count(), 1);
@@ -115,29 +99,9 @@ void OsmParserThreadTest::_testBuildingTypeBoundingBox()
     QCOMPARE_FUZZY(building.bb_min.y(), 1e6f, 1.0f);
 }
 
-static QString _writeResourceToTempFile(const QString& tempDirectoryPath, const QString& resourcePath, const QString& templateName)
-{
-    QFile resFile(resourcePath);
-    if (!resFile.open(QIODevice::ReadOnly)) {
-        return {};
-    }
-    const QByteArray data = resFile.readAll();
-    resFile.close();
-
-    QTemporaryFile tmpFile(QDir(tempDirectoryPath).filePath(templateName));
-    tmpFile.setAutoRemove(false);
-    if (!tmpFile.open()) {
-        return {};
-    }
-    tmpFile.write(data);
-    tmpFile.flush();
-    return tmpFile.fileName();
-}
-
 void OsmParserThreadTest::_testParseMultipleBuildings()
 {
-    QTemporaryDir tempDir;
-    const QString absolutePath = _writeResourceToTempFile(tempDir.path(), QStringLiteral(":/unittest/test_buildings.osm"), QStringLiteral("multi_XXXXXX.osm"));
+    const QString absolutePath = writeTempFile(QStringLiteral("multi.osm"), TestFixtures::readFile(QStringLiteral(":/unittest/test_buildings.osm")));
     QVERIFY(!absolutePath.isEmpty());
     OsmParserThread thread;
     QSignalSpy spy(&thread, &OsmParserThread::fileParsed);
@@ -173,8 +137,7 @@ void OsmParserThreadTest::_testParseMultipleBuildings()
 
 void OsmParserThreadTest::_testParseMultipolygonRelation()
 {
-    QTemporaryDir tempDir;
-    const QString absolutePath = _writeResourceToTempFile(tempDir.path(), QStringLiteral(":/unittest/test_buildings.osm"), QStringLiteral("mpoly_XXXXXX.osm"));
+    const QString absolutePath = writeTempFile(QStringLiteral("mpoly.osm"), TestFixtures::readFile(QStringLiteral(":/unittest/test_buildings.osm")));
     QVERIFY(!absolutePath.isEmpty());
     OsmParserThread thread;
     QSignalSpy spy(&thread, &OsmParserThread::fileParsed);
@@ -206,8 +169,7 @@ void OsmParserThreadTest::_testParseMultipolygonRelation()
 
 void OsmParserThreadTest::_benchmarkParseOsmFile()
 {
-    QTemporaryDir tempDir;
-    const QString absolutePath = _writeResourceToTempFile(tempDir.path(), QStringLiteral(":/unittest/map_sim_small.osm"), QStringLiteral("bench_XXXXXX.osm"));
+    const QString absolutePath = writeTempFile(QStringLiteral("bench.osm"), TestFixtures::readFile(QStringLiteral(":/unittest/map_sim_small.osm")));
     QVERIFY(!absolutePath.isEmpty());
     QBENCHMARK
     {

@@ -113,17 +113,16 @@ void GPSRecordingTransportTest::_fileErrorKeepsLink_data()
 void GPSRecordingTransportTest::_fileErrorKeepsLink()
 {
     QFETCH(QString, failure);
-    TestFixtures::TempDirFixture directory;
     GPSRecordingTransport::Files files;
     if (failure == QStringLiteral("unwritable-directory")) {
         // A regular file where the recording folder should be.
-        const QString blocker = directory.createFile(QStringLiteral("GPS"), "not a folder");
+        const QString blocker = writeTempFile(QStringLiteral("GPS"), "not a folder");
         files = {blocker + QStringLiteral("/rx.ubx"), blocker + QStringLiteral("/tx.bin")};
     } else {
         if (!QFileInfo::exists(QStringLiteral("/dev/full"))) {
             QSKIP("Needs /dev/full to fail file writes");
         }
-        files = {QStringLiteral("/dev/full"), QDir(directory.path()).filePath(QStringLiteral("tx.bin"))};
+        files = {QStringLiteral("/dev/full"), tempFilePath(QStringLiteral("tx.bin"))};
     }
     // More than QFile's write buffer, so a failing device reports the error during the session.
     const QByteArray input = bytePattern(64 * 1024, 5);
@@ -143,8 +142,7 @@ void GPSRecordingTransportTest::_fileErrorKeepsLink()
 
 void GPSRecordingTransportTest::_filesStopAtSizeCap()
 {
-    TestFixtures::TempDirFixture directory;
-    const auto files = GPSRecordingTransport::sessionFiles(directory.path(), GPSType::passive, QDateTime(QDate(2026, 1, 2), QTime(3, 4, 5)));
+    const auto files = GPSRecordingTransport::sessionFiles(tempDirPath(), GPSType::passive, QDateTime(QDate(2026, 1, 2), QTime(3, 4, 5)));
     const QByteArray input = bytePattern(250, 1);
     const QByteArray command = bytePattern(60, 2);
     {

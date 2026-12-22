@@ -4,7 +4,6 @@
 
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
-#include <QtCore/QTemporaryDir>
 #include <QtTest/QSignalSpy>
 
 #include "SerialLink.h"
@@ -149,9 +148,7 @@ void SerialWorkerTest::_linkRetargetedWhileOpen()
     QVERIFY(firstTerminal.isValid() && secondTerminal.isValid());
     const QString first = firstTerminal.slavePath();
     const QString second = secondTerminal.slavePath();
-    QTemporaryDir dir;
-    QVERIFY(dir.isValid());
-    const QString alias = dir.filePath(QStringLiteral("pixhawk"));
+    const QString alias = tempFilePath(QStringLiteral("pixhawk"));
     QVERIFY(QFile::link(first, alias));
 
     const SerialPortManager::Port firstPort{first, QFileInfo(first).fileName(), QGCSerialPortInfo::BoardTypeUnknown, QString()};

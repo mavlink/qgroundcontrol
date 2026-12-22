@@ -4,7 +4,6 @@
 #include <QtCore/QFile>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QStandardPaths>
-#include <QtCore/QTemporaryDir>
 #include <QtTest/QSignalSpy>
 #include <QtTest/QTest>
 
@@ -49,17 +48,15 @@ void FTPManagerTest::_testDownloadLocalNameIsBasename()
     FTPManager* ftpManager = _vehicle->ftpManager();
     QSignalSpy spyDownloadComplete(ftpManager, &FTPManager::downloadComplete);
 
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-    const QDir root(tempDir.path());
+    const QDir root(tempDirPath());
 
     if (expectedName.isEmpty()) {
         expectLogMessage("Vehicle.FTPManager", QtWarningMsg, QRegularExpression("does not name a file"));
-        QVERIFY(!ftpManager->download(MAV_COMP_ID_AUTOPILOT1, uri, tempDir.path(), fileName));
+        QVERIFY(!ftpManager->download(MAV_COMP_ID_AUTOPILOT1, uri, tempDirPath(), fileName));
         verifyExpectedLogMessage();
         QCOMPARE(spyDownloadComplete.count(), 0);
     } else {
-        QVERIFY(ftpManager->download(MAV_COMP_ID_AUTOPILOT1, uri, tempDir.path(), fileName));
+        QVERIFY(ftpManager->download(MAV_COMP_ID_AUTOPILOT1, uri, tempDirPath(), fileName));
         QVERIFY_SIGNAL_WAIT(spyDownloadComplete, TestTimeout::longMs());
         QCOMPARE(spyDownloadComplete.count(), 1);
 
@@ -80,9 +77,7 @@ void FTPManagerTest::_testDownloadRejectsMissingDestination()
     FTPManager* ftpManager = _vehicle->ftpManager();
     QSignalSpy spyDownloadComplete(ftpManager, &FTPManager::downloadComplete);
 
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-    const QString missingDir = QDir(tempDir.path()).filePath(QStringLiteral("does-not-exist"));
+    const QString missingDir = tempFilePath(QStringLiteral("does-not-exist"));
 
     const QList<QPair<QString, QString>> refusedDestinations = {
         {QString(), QStringLiteral("Destination directory is not set")},
@@ -152,10 +147,8 @@ void FTPManagerTest::_testDownloadUri()
     QVERIFY(_vehicle);
     _mockLink->mockLinkFTP()->setResponseDelayMs(responseDelayMs);
     FTPManager* ftpManager = _vehicle->ftpManager();
-    QTemporaryDir destination;
-    QVERIFY(destination.isValid());
     QSignalSpy spyDownloadComplete(ftpManager, &FTPManager::downloadComplete);
-    QVERIFY(ftpManager->download(fromCompId, uri, destination.path()));
+    QVERIFY(ftpManager->download(fromCompId, uri, tempDirPath()));
     QVERIFY_SIGNAL_WAIT(spyDownloadComplete, TestTimeout::longMs());
     QCOMPARE(spyDownloadComplete.count(), 1);
     const QList<QVariant> arguments = spyDownloadComplete.takeFirst();
@@ -760,12 +753,9 @@ void FTPManagerTest::_testUpload()
     for (int i = 0; i < payloadSize; ++i) {
         payload[i] = static_cast<char>((i % 251) + 1);
     }
-    QTemporaryFile tempFile;
-    QVERIFY(tempFile.open());
-    QCOMPARE(tempFile.write(payload), static_cast<qint64>(payload.size()));
-    tempFile.close();
+    const QString localPath = writeTempFile(QStringLiteral("upload.bin"), payload);
     QSignalSpy spyUploadComplete(ftpManager, &FTPManager::uploadComplete);
-    QVERIFY(ftpManager->upload(MAV_COMP_ID_AUTOPILOT1, remotePath, tempFile.fileName()));
+    QVERIFY(ftpManager->upload(MAV_COMP_ID_AUTOPILOT1, remotePath, localPath));
     QVERIFY_SIGNAL_WAIT(spyUploadComplete, TestTimeout::longMs());
     QCOMPARE(spyUploadComplete.count(), 1);
     QList<QVariant> arguments = spyUploadComplete.takeFirst();

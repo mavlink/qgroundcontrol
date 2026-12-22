@@ -5,7 +5,6 @@
 #include <QtCore/QPointer>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QSize>
-#include <QtCore/QTemporaryDir>
 #include <QtCore/QVariant>
 #include <QtCore/QVariantList>
 #include <QtCore/QtNumeric>
@@ -743,9 +742,7 @@ void PlanPanelUITest::_testOpenedPlanShowsMissionTab()
     QVERIFY_NO_FAILURE(_buildMission(1));
     PlanMasterController* const masterController = _planMasterController();
     QVERIFY(masterController);
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-    const QString planFile = tempDir.filePath(QStringLiteral("PlanPanelUITest.plan"));
+    const QString planFile = tempFilePath(QStringLiteral("PlanPanelUITest.plan"));
     QVERIFY(masterController->saveToFile(planFile));
 
     masterController->removeAll();
@@ -779,9 +776,7 @@ void PlanPanelUITest::_testOpenedPlanFitsTheFreeMapArea()
              "Mission items were not inserted");
     PlanMasterController* const masterController = _planMasterController();
     QVERIFY(masterController);
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-    const QString planFile = tempDir.filePath(QStringLiteral("PlanPanelUITest.plan"));
+    const QString planFile = tempFilePath(QStringLiteral("PlanPanelUITest.plan"));
     QVERIFY(masterController->saveToFile(planFile));
 
     // Opened from the Plan tab, where the map has no mission status over its bottom edge: it comes with the Mission

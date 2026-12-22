@@ -3,7 +3,6 @@
 #include <QtCore/QFile>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QScopeGuard>
-#include <QtCore/QTemporaryDir>
 #include <QtGui/QImage>
 #include <QtGui/QTransform>
 #include <QtMultimedia/QVideoFrame>
@@ -49,9 +48,7 @@ void VideoScreenshotTest::init()
 
 void VideoScreenshotTest::_testJpegCarriesExif()
 {
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-    const QString file = tempDir.filePath(QStringLiteral("shot.jpg"));
+    const QString file = tempFilePath(QStringLiteral("shot.jpg"));
 
     VideoScreenshot::Exif exif;
     exif.taken = QDateTime(QDate(2026, 10, 24), QTime(10, 15, 30));
@@ -72,9 +69,7 @@ void VideoScreenshotTest::_testJpegCarriesExif()
 
 void VideoScreenshotTest::_testPositionWithoutAltitude()
 {
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-    const QString file = tempDir.filePath(QStringLiteral("shot.jpeg"));
+    const QString file = tempFilePath(QStringLiteral("shot.jpeg"));
 
     VideoScreenshot::Exif exif;
     exif.position = QGeoCoordinate(-33.8688, 151.2093);
@@ -151,9 +146,7 @@ void VideoScreenshotTest::_testStretchedLosesNoPixel()
 
 void VideoScreenshotTest::_testNoExifWithoutValues()
 {
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-    const QString file = tempDir.filePath(QStringLiteral("shot.jpg"));
+    const QString file = tempFilePath(QStringLiteral("shot.jpg"));
 
     QVERIFY(VideoScreenshot::save(testFrame(), file));
     QCOMPARE(QImage(file).size(), QSize(64, 48));
@@ -162,9 +155,7 @@ void VideoScreenshotTest::_testNoExifWithoutValues()
 
 void VideoScreenshotTest::_testOtherFormatsWithoutExif()
 {
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-    const QString file = tempDir.filePath(QStringLiteral("shot.png"));
+    const QString file = tempFilePath(QStringLiteral("shot.png"));
 
     VideoScreenshot::Exif exif;
     exif.taken = QDateTime::currentDateTime();

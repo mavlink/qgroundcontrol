@@ -4,9 +4,9 @@
 #include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QRegularExpression>
-#include <QtCore/QTemporaryDir>
 #include <QtCore/QUrl>
 
+#include "FileFixtures.h"
 #include "QGCCompression.h"
 #include "QGCFileHelper.h"
 
@@ -15,32 +15,26 @@
 // ============================================================================
 void QGCFileHelperTest::_testExistsRegularFile()
 {
-    QTemporaryDir tempDir;
     // Create a test file
-    const QString filePath = tempDir.filePath("testfile.txt");
-    QFile file(filePath);
-    QVERIFY(file.open(QIODevice::WriteOnly));
-    file.write("test content");
-    file.close();
+    const QString filePath = tempFilePath("testfile.txt");
+    QVERIFY(TestFixtures::writeFile(filePath, QByteArrayLiteral("test content")));
     QVERIFY(QGCFileHelper::exists(filePath));
 }
 
 void QGCFileHelperTest::_testExistsDirectory()
 {
-    QTemporaryDir tempDir;
     // The temp directory should exist
-    QVERIFY(QGCFileHelper::exists(tempDir.path()));
+    QVERIFY(QGCFileHelper::exists(tempDirPath()));
     // Create a subdirectory
-    const QString subDir = tempDir.filePath("subdir");
+    const QString subDir = tempFilePath("subdir");
     QVERIFY(QDir().mkdir(subDir));
     QVERIFY(QGCFileHelper::exists(subDir));
 }
 
 void QGCFileHelperTest::_testExistsNonExistent()
 {
-    QTemporaryDir tempDir;
     QVERIFY(!QGCFileHelper::exists("/nonexistent/path/that/does/not/exist"));
-    QVERIFY(!QGCFileHelper::exists(tempDir.filePath("nonexistent.txt")));
+    QVERIFY(!QGCFileHelper::exists(tempFilePath("nonexistent.txt")));
 }
 
 void QGCFileHelperTest::_testExistsQtResource()
@@ -58,16 +52,14 @@ void QGCFileHelperTest::_testExistsQtResource()
 // ============================================================================
 void QGCFileHelperTest::_testEnsureDirectoryExistsAlreadyExists()
 {
-    QTemporaryDir tempDir;
     // Temp directory already exists
-    QVERIFY(QGCFileHelper::ensureDirectoryExists(tempDir.path()));
-    QVERIFY(QDir(tempDir.path()).exists());
+    QVERIFY(QGCFileHelper::ensureDirectoryExists(tempDirPath()));
+    QVERIFY(QDir(tempDirPath()).exists());
 }
 
 void QGCFileHelperTest::_testEnsureDirectoryExistsCreate()
 {
-    QTemporaryDir tempDir;
-    const QString newDir = tempDir.filePath("newdir");
+    const QString newDir = tempFilePath("newdir");
     QVERIFY(!QDir(newDir).exists());
     QVERIFY(QGCFileHelper::ensureDirectoryExists(newDir));
     QVERIFY(QDir(newDir).exists());
@@ -75,8 +67,7 @@ void QGCFileHelperTest::_testEnsureDirectoryExistsCreate()
 
 void QGCFileHelperTest::_testEnsureDirectoryExistsNested()
 {
-    QTemporaryDir tempDir;
-    const QString nestedDir = tempDir.filePath("level1/level2/level3");
+    const QString nestedDir = tempFilePath("level1/level2/level3");
     QVERIFY(!QDir(nestedDir).exists());
     QVERIFY(QGCFileHelper::ensureDirectoryExists(nestedDir));
     QVERIFY(QDir(nestedDir).exists());
@@ -87,18 +78,16 @@ void QGCFileHelperTest::_testEnsureDirectoryExistsNested()
 // ============================================================================
 void QGCFileHelperTest::_testEnsureParentExistsAlreadyExists()
 {
-    QTemporaryDir tempDir;
     // Parent of a file in temp dir already exists
-    const QString filePath = tempDir.filePath("somefile.txt");
+    const QString filePath = tempFilePath("somefile.txt");
     QVERIFY(QGCFileHelper::ensureParentExists(filePath));
-    QVERIFY(QDir(tempDir.path()).exists());
+    QVERIFY(QDir(tempDirPath()).exists());
 }
 
 void QGCFileHelperTest::_testEnsureParentExistsCreate()
 {
-    QTemporaryDir tempDir;
-    const QString filePath = tempDir.filePath("newparent/somefile.txt");
-    const QString parentDir = tempDir.filePath("newparent");
+    const QString filePath = tempFilePath("newparent/somefile.txt");
+    const QString parentDir = tempFilePath("newparent");
     QVERIFY(!QDir(parentDir).exists());
     QVERIFY(QGCFileHelper::ensureParentExists(filePath));
     QVERIFY(QDir(parentDir).exists());
@@ -106,9 +95,8 @@ void QGCFileHelperTest::_testEnsureParentExistsCreate()
 
 void QGCFileHelperTest::_testEnsureParentExistsNested()
 {
-    QTemporaryDir tempDir;
-    const QString filePath = tempDir.filePath("a/b/c/somefile.txt");
-    const QString parentDir = tempDir.filePath("a/b/c");
+    const QString filePath = tempFilePath("a/b/c/somefile.txt");
+    const QString parentDir = tempFilePath("a/b/c");
     QVERIFY(!QDir(parentDir).exists());
     QVERIFY(QGCFileHelper::ensureParentExists(filePath));
     QVERIFY(QDir(parentDir).exists());
@@ -137,20 +125,18 @@ void QGCFileHelperTest::_testOptimalBufferSizeWithinBounds()
 
 void QGCFileHelperTest::_testOptimalBufferSizeCached()
 {
-    QTemporaryDir tempDir;
     // Multiple calls should return the same value (cached)
     const size_t first = QGCFileHelper::optimalBufferSize();
     const size_t second = QGCFileHelper::optimalBufferSize();
-    const size_t third = QGCFileHelper::optimalBufferSize(tempDir.path());
+    const size_t third = QGCFileHelper::optimalBufferSize(tempDirPath());
     QCOMPARE(first, second);
     QCOMPARE(second, third);
 }
 
 void QGCFileHelperTest::_testOptimalBufferSizeWithPath()
 {
-    QTemporaryDir tempDir;
     // With path argument, should still return valid size within bounds
-    const size_t size = QGCFileHelper::optimalBufferSize(tempDir.path());
+    const size_t size = QGCFileHelper::optimalBufferSize(tempDirPath());
     QVERIFY(size >= QGCFileHelper::kBufferSizeMin);
     QVERIFY(size <= QGCFileHelper::kBufferSizeMax);
 }
@@ -160,8 +146,7 @@ void QGCFileHelperTest::_testOptimalBufferSizeWithPath()
 // ============================================================================
 void QGCFileHelperTest::_testAtomicWriteBasic()
 {
-    QTemporaryDir tempDir;
-    const QString filePath = tempDir.filePath("atomic_basic.txt");
+    const QString filePath = tempFilePath("atomic_basic.txt");
     const QByteArray data = "Hello, atomic write!";
     QVERIFY(!QFile::exists(filePath));
     QVERIFY(QGCFileHelper::atomicWrite(filePath, data));
@@ -174,8 +159,7 @@ void QGCFileHelperTest::_testAtomicWriteBasic()
 
 void QGCFileHelperTest::_testAtomicWriteOverwrite()
 {
-    QTemporaryDir tempDir;
-    const QString filePath = tempDir.filePath("atomic_overwrite.txt");
+    const QString filePath = tempFilePath("atomic_overwrite.txt");
     const QByteArray originalData = "Original content";
     const QByteArray newData = "New content after overwrite";
     // Write original
@@ -192,8 +176,7 @@ void QGCFileHelperTest::_testAtomicWriteOverwrite()
 
 void QGCFileHelperTest::_testAtomicWriteCreatesParent()
 {
-    QTemporaryDir tempDir;
-    const QString filePath = tempDir.filePath("nested/dirs/atomic.txt");
+    const QString filePath = tempFilePath("nested/dirs/atomic.txt");
     const QByteArray data = "Data in nested directory";
     QVERIFY(!QFile::exists(filePath));
     QVERIFY(QGCFileHelper::atomicWrite(filePath, data));
@@ -212,8 +195,7 @@ void QGCFileHelperTest::_testAtomicWriteEmptyPath()
 
 void QGCFileHelperTest::_testAtomicWriteEmptyData()
 {
-    QTemporaryDir tempDir;
-    const QString filePath = tempDir.filePath("atomic_empty.txt");
+    const QString filePath = tempFilePath("atomic_empty.txt");
     // Empty data should succeed and create empty file
     QVERIFY(QGCFileHelper::atomicWrite(filePath, QByteArray()));
     QVERIFY(QFile::exists(filePath));
@@ -245,12 +227,11 @@ void QGCFileHelperTest::_testReadCompressedFileMaxBytes()
 // ============================================================================
 void QGCFileHelperTest::_testAvailableDiskSpaceBasic()
 {
-    QTemporaryDir tempDir;
     // Should return positive value for valid path
-    const qint64 available = QGCFileHelper::availableDiskSpace(tempDir.path());
+    const qint64 available = QGCFileHelper::availableDiskSpace(tempDirPath());
     QVERIFY(available > 0);
     // Should work for file path too (uses parent directory)
-    const QString filePath = tempDir.filePath("testfile.txt");
+    const QString filePath = tempFilePath("testfile.txt");
     const qint64 available2 = QGCFileHelper::availableDiskSpace(filePath);
     QVERIFY(available2 > 0);
 }
@@ -263,37 +244,34 @@ void QGCFileHelperTest::_testAvailableDiskSpaceEmptyPath()
 
 void QGCFileHelperTest::_testHasSufficientDiskSpaceBasic()
 {
-    QTemporaryDir tempDir;
     // Should have space for 1 byte
-    QVERIFY(QGCFileHelper::hasSufficientDiskSpace(tempDir.path(), 1));
+    QVERIFY(QGCFileHelper::hasSufficientDiskSpace(tempDirPath(), 1));
     // Should have space for 1KB
-    QVERIFY(QGCFileHelper::hasSufficientDiskSpace(tempDir.path(), 1024));
+    QVERIFY(QGCFileHelper::hasSufficientDiskSpace(tempDirPath(), 1024));
     // Should probably not have space for 1 exabyte (10^18 bytes)
     expectLogMessage("Utilities.QGCFileHelper", QtWarningMsg, QRegularExpression("Insufficient disk space"));
-    QVERIFY(!QGCFileHelper::hasSufficientDiskSpace(tempDir.path(), 1000000000000000000LL));
+    QVERIFY(!QGCFileHelper::hasSufficientDiskSpace(tempDirPath(), 1000000000000000000LL));
     verifyExpectedLogMessage();
 }
 
 void QGCFileHelperTest::_testHasSufficientDiskSpaceZeroBytes()
 {
-    QTemporaryDir tempDir;
     // Zero bytes should always succeed
-    QVERIFY(QGCFileHelper::hasSufficientDiskSpace(tempDir.path(), 0));
+    QVERIFY(QGCFileHelper::hasSufficientDiskSpace(tempDirPath(), 0));
     // Negative bytes should also succeed (treated as unknown/nothing to check)
-    QVERIFY(QGCFileHelper::hasSufficientDiskSpace(tempDir.path(), -1));
+    QVERIFY(QGCFileHelper::hasSufficientDiskSpace(tempDirPath(), -1));
 }
 
 void QGCFileHelperTest::_testHasSufficientDiskSpaceWithMargin()
 {
-    QTemporaryDir tempDir;
     // Get available space
-    const qint64 available = QGCFileHelper::availableDiskSpace(tempDir.path());
+    const qint64 available = QGCFileHelper::availableDiskSpace(tempDirPath());
     QVERIFY(available > 0);
     // Should have space for half the available (with 10% margin)
-    QVERIFY(QGCFileHelper::hasSufficientDiskSpace(tempDir.path(), available / 2, 1.1));
+    QVERIFY(QGCFileHelper::hasSufficientDiskSpace(tempDirPath(), available / 2, 1.1));
     // Should not have space for 2x available
     expectLogMessage("Utilities.QGCFileHelper", QtWarningMsg, QRegularExpression("Insufficient disk space"));
-    QVERIFY(!QGCFileHelper::hasSufficientDiskSpace(tempDir.path(), available * 2, 1.0));
+    QVERIFY(!QGCFileHelper::hasSufficientDiskSpace(tempDirPath(), available * 2, 1.0));
     verifyExpectedLogMessage();
 }
 
@@ -337,7 +315,6 @@ void QGCFileHelperTest::_testToLocalPathQrcUrls()
 
 void QGCFileHelperTest::_testToLocalPathCompressionInterop()
 {
-    QTemporaryDir tempDir;
     const QString archivePath = QGCFileHelper::toLocalPath(QUrl(QStringLiteral("qrc:/unittest/manifest.json.zip")));
     QCOMPARE(archivePath, QStringLiteral(":/unittest/manifest.json.zip"));
     QCOMPARE(QGCCompression::detectFormat(archivePath), QGCCompression::Format::ZIP);
@@ -346,14 +323,14 @@ void QGCFileHelperTest::_testToLocalPathCompressionInterop()
     const QStringList entries = QGCCompression::listArchive(archivePath);
     QVERIFY(entries.contains(QStringLiteral("manifest.json")));
 
-    const QString extractDir = tempDir.filePath("from_url_extract");
+    const QString extractDir = tempFilePath("from_url_extract");
     QVERIFY(QGCCompression::extractArchive(archivePath, extractDir));
     QVERIFY(QFile::exists(extractDir + QStringLiteral("/manifest.json")));
 
     const QString gzipPath = QGCFileHelper::toLocalPath(QUrl(QStringLiteral("qrc:/unittest/manifest.json.gz")));
     QCOMPARE(gzipPath, QStringLiteral(":/unittest/manifest.json.gz"));
 
-    const QString decompressedPath = tempDir.filePath("from_url_manifest.json");
+    const QString decompressedPath = tempFilePath("from_url_manifest.json");
     QVERIFY(QGCCompression::decompressFile(gzipPath, decompressedPath));
     QVERIFY(QFile::exists(decompressedPath));
 }
@@ -405,9 +382,8 @@ void QGCFileHelperTest::_testComputeHash()
 
 void QGCFileHelperTest::_testComputeFileHash()
 {
-    QTemporaryDir tempDir;
     // Create a test file
-    const QString filePath = tempDir.filePath("hashtest.txt");
+    const QString filePath = tempFilePath("hashtest.txt");
     QFile file(filePath);
     QVERIFY(file.open(QIODevice::WriteOnly));
     file.write("hello");
@@ -457,9 +433,8 @@ void QGCFileHelperTest::_testComputeDecompressedFileHash()
 
 void QGCFileHelperTest::_testVerifyFileHash()
 {
-    QTemporaryDir tempDir;
     // Create a test file
-    const QString filePath = tempDir.filePath("verifytest.txt");
+    const QString filePath = tempFilePath("verifytest.txt");
     QFile file(filePath);
     QVERIFY(file.open(QIODevice::WriteOnly));
     file.write("hello");
@@ -559,9 +534,8 @@ void QGCFileHelperTest::_testCreateTempFileWithTemplate()
 
 void QGCFileHelperTest::_testCreateTempCopy()
 {
-    QTemporaryDir tempDir;
     // Create source file
-    const QString sourcePath = tempDir.filePath("source.txt");
+    const QString sourcePath = tempFilePath("source.txt");
     const QByteArray sourceData = "Source file content";
     QFile source(sourcePath);
     QVERIFY(source.open(QIODevice::WriteOnly));
@@ -591,8 +565,7 @@ void QGCFileHelperTest::_testCreateTempCopy()
 
 void QGCFileHelperTest::_testReplaceFileFromTemp()
 {
-    QTemporaryDir tempDir;
-    const QString targetPath = tempDir.filePath("target.txt");
+    const QString targetPath = tempFilePath("target.txt");
     const QByteArray newContent = "New file content";
     // Create temp file with new content
     auto temp = QGCFileHelper::createTempFile(newContent);
@@ -616,9 +589,8 @@ void QGCFileHelperTest::_testReplaceFileFromTemp()
 
 void QGCFileHelperTest::_testReplaceFileFromTempWithBackup()
 {
-    QTemporaryDir tempDir;
-    const QString targetPath = tempDir.filePath("targetWithBackup.txt");
-    const QString backupPath = tempDir.filePath("targetWithBackup.txt.bak");
+    const QString targetPath = tempFilePath("targetWithBackup.txt");
+    const QString backupPath = tempFilePath("targetWithBackup.txt.bak");
     const QByteArray originalContent = "Original content";
     const QByteArray newContent = "New content";
     // Create original target
@@ -643,22 +615,15 @@ void QGCFileHelperTest::_testReplaceFileFromTempWithBackup()
 
 void QGCFileHelperTest::_testCopyDirectoryRecursively()
 {
-    QTemporaryDir tempDir;
-    const QString sourceDir = tempDir.filePath("copy_src");
+    const QString sourceDir = tempFilePath("copy_src");
     const QString nestedDir = sourceDir + "/nested";
-    const QString destDir = tempDir.filePath("copy_dst");
+    const QString destDir = tempFilePath("copy_dst");
 
     QVERIFY(QDir().mkpath(nestedDir));
 
-    QFile file1(sourceDir + "/root.txt");
-    QVERIFY(file1.open(QIODevice::WriteOnly));
-    file1.write("root");
-    file1.close();
+    QVERIFY(TestFixtures::writeFile(sourceDir + "/root.txt", QByteArrayLiteral("root")));
 
-    QFile file2(nestedDir + "/child.txt");
-    QVERIFY(file2.open(QIODevice::WriteOnly));
-    file2.write("child");
-    file2.close();
+    QVERIFY(TestFixtures::writeFile(nestedDir + "/child.txt", QByteArrayLiteral("child")));
 
     QVERIFY(QGCFileHelper::copyDirectoryRecursively(sourceDir, destDir));
     QVERIFY(QFile::exists(destDir + "/root.txt"));
@@ -667,14 +632,10 @@ void QGCFileHelperTest::_testCopyDirectoryRecursively()
 
 void QGCFileHelperTest::_testMoveFileOrCopyFile()
 {
-    QTemporaryDir tempDir;
-    const QString sourcePath = tempDir.filePath("move_source.txt");
-    const QString destPath = tempDir.filePath("move_dest.txt");
+    const QString sourcePath = tempFilePath("move_source.txt");
+    const QString destPath = tempFilePath("move_dest.txt");
 
-    QFile source(sourcePath);
-    QVERIFY(source.open(QIODevice::WriteOnly));
-    source.write("move-me");
-    source.close();
+    QVERIFY(TestFixtures::writeFile(sourcePath, QByteArrayLiteral("move-me")));
 
     QVERIFY(QGCFileHelper::moveFileOrCopy(sourcePath, destPath));
     QVERIFY(!QFile::exists(sourcePath));
@@ -683,15 +644,11 @@ void QGCFileHelperTest::_testMoveFileOrCopyFile()
 
 void QGCFileHelperTest::_testMoveFileOrCopyDirectory()
 {
-    QTemporaryDir tempDir;
-    const QString sourceDir = tempDir.filePath("move_dir_src");
-    const QString destDir = tempDir.filePath("move_dir_dst");
+    const QString sourceDir = tempFilePath("move_dir_src");
+    const QString destDir = tempFilePath("move_dir_dst");
     QVERIFY(QDir().mkpath(sourceDir));
 
-    QFile sourceFile(sourceDir + "/data.txt");
-    QVERIFY(sourceFile.open(QIODevice::WriteOnly));
-    sourceFile.write("dir-data");
-    sourceFile.close();
+    QVERIFY(TestFixtures::writeFile(sourceDir + "/data.txt", QByteArrayLiteral("dir-data")));
 
     QVERIFY(QGCFileHelper::moveFileOrCopy(sourceDir, destDir));
     QVERIFY(!QFile::exists(sourceDir));
@@ -700,9 +657,8 @@ void QGCFileHelperTest::_testMoveFileOrCopyDirectory()
 
 void QGCFileHelperTest::_testReplaceFileFromTempInvalidArgs()
 {
-    QTemporaryDir tempDir;
     expectLogMessage("Utilities.QGCFileHelper", QtWarningMsg, QRegularExpression("replaceFileFromTemp: temp file is null or not open"));
-    QVERIFY(!QGCFileHelper::replaceFileFromTemp(nullptr, tempDir.filePath("out.txt")));
+    QVERIFY(!QGCFileHelper::replaceFileFromTemp(nullptr, tempFilePath("out.txt")));
     verifyExpectedLogMessage();
 
     auto temp = QGCFileHelper::createTempFile(QByteArrayLiteral("data"));

@@ -4,7 +4,6 @@
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
 #include <QtCore/QScopeGuard>
-#include <QtCore/QTemporaryDir>
 #include <QtTest/QTest>
 
 #include "AndroidSerialAccess.h"
@@ -39,9 +38,7 @@ void AndroidSerialPortInfoTest::init()
 
 void AndroidSerialPortInfoTest::_posixPortsAreListedAndDescribedBySysfs()
 {
-    QTemporaryDir root;
-    QVERIFY(root.isValid());
-    const QDir dir(root.path());
+    const QDir dir(tempDirPath());
 
     for (const char* node : {"dev/ttyUSB0", "dev/ttyS1", "dev/ttyS2", "dev/ttyACM3", "dev/ttyMT1", "dev/tty0"}) {
         QVERIFY(writeTreeFile(dir, QString::fromLatin1(node)));
@@ -96,9 +93,7 @@ void AndroidSerialPortInfoTest::_posixPortsAreListedAndDescribedBySysfs()
 void AndroidSerialPortInfoTest::_posixSettingAddsToTheUsbPorts()
 {
     // A device with one serial port of its own. The machine that runs the test may have none that it may open.
-    QTemporaryDir root;
-    QVERIFY(root.isValid());
-    const QDir dir(root.path());
+    const QDir dir(tempDirPath());
     QVERIFY(dir.mkpath(QStringLiteral("dev")));
     QVERIFY(QFile(dir.filePath(QStringLiteral("dev/ttyS1"))).open(QIODevice::WriteOnly));
     const auto listedNames = [&dir] {
@@ -123,9 +118,7 @@ void AndroidSerialPortInfoTest::_posixSettingAddsToTheUsbPorts()
 
 void AndroidSerialPortInfoTest::_nodeOfAUsbDeviceThatJavaListsIsLeftOut()
 {
-    QTemporaryDir root;
-    QVERIFY(root.isValid());
-    const QDir dir(root.path());
+    const QDir dir(tempDirPath());
     // A serial node of a USB device that the kernel drives, on bus 1.
     const auto addUsbNode = [&dir](int deviceNumber, const QString& interface, const QString& name) {
         const QString usbDevice = QStringLiteral("sys/devices/usb1/1-%1/").arg(deviceNumber);

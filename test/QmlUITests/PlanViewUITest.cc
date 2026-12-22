@@ -1,7 +1,6 @@
 #include "PlanViewUITest.h"
 
 #include <QtCore/QFile>
-#include <QtCore/QTemporaryDir>
 #include <QtPositioning/QGeoCoordinate>
 #include <QtQuick/QQuickItem>
 #include <QtQuick/QQuickWindow>
@@ -402,9 +401,7 @@ void PlanViewUITest::_testPlanViewStates()
     // 1.5 Save to disk via file dialog shim. First arm a rejection (user
     //     cancels the dialog): nothing is written, plan stays dirty.
     // ------------------------------------------------------------------
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-    const QString planFile = tempDir.filePath(QStringLiteral("PlanViewUITest.plan"));
+    const QString planFile = tempFilePath(QStringLiteral("PlanViewUITest.plan"));
 
     QGCFileDialogController::setTestRejectNext();
     QVERIFY2(clickButton(saveBtn), "Failed to click Save button (cancelled save)");
@@ -716,9 +713,7 @@ void PlanViewUITest::_testSaveAsMenu()
     // ------------------------------------------------------------------
     // 2.3 Cancelled Save as...: nothing written, plan stays dirty
     // ------------------------------------------------------------------
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-    const QString planFile = tempDir.filePath(QStringLiteral("PlanViewUITestSaveAs.plan"));
+    const QString planFile = tempFilePath(QStringLiteral("PlanViewUITestSaveAs.plan"));
 
     QVERIFY2(clickButton(hamburgerBtn), "Failed to click hamburger button (cancelled save as)");
     QVERIFY2(findVisibleItem(_rootItem, saveAsBtn), "2.3: Save as... did not appear in drop panel");

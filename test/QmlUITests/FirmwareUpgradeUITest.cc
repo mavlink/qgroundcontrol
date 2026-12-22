@@ -4,7 +4,6 @@
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 #include <QtCore/QPointer>
-#include <QtCore/QTemporaryDir>
 #include <QtQuick/QQuickItem>
 #include <QtQuick/QQuickWindow>
 #include <QtTest/QTest>
@@ -344,8 +343,6 @@ void FirmwareUpgradeUITest::_releaseNotesFollowVersion()
 
 void FirmwareUpgradeUITest::_rejectedFileCanBeReplaced()
 {
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
     const QByteArray image(64, 'x');
     const QJsonObject json{
         {"board_id", kFmuV6XBoardId + 1},
@@ -353,7 +350,7 @@ void FirmwareUpgradeUITest::_rejectedFileCanBeReplaced()
         // Without the size which qCompress puts in front
         {"image", QString::fromLatin1(qCompress(image).mid(4).toBase64())},
     };
-    QFile file(tempDir.filePath(QStringLiteral("other.px4")));
+    QFile file(tempFilePath(QStringLiteral("other.px4")));
     QVERIFY(file.open(QIODevice::WriteOnly));
     file.write(QJsonDocument(json).toJson());
     file.close();
@@ -528,8 +525,7 @@ void FirmwareUpgradeUITest::_otherFileVersionIsShown()
         // Without the size which qCompress puts in front
         {"image", QString::fromLatin1(qCompress(image).mid(4).toBase64())},
     };
-    QTemporaryDir tempDir;
-    QFile file(tempDir.filePath(QStringLiteral("test.px4")));
+    QFile file(tempFilePath(QStringLiteral("test.px4")));
     QVERIFY(file.open(QIODevice::WriteOnly));
     file.write(QJsonDocument(json).toJson());
     file.close();

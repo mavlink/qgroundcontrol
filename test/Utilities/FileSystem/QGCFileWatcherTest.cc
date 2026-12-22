@@ -3,9 +3,9 @@
 #include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
-#include <QtCore/QTemporaryDir>
 #include <QtTest/QSignalSpy>
 
+#include "FileFixtures.h"
 #include "QGCFileWatcher.h"
 
 namespace {
@@ -37,13 +37,9 @@ bool _pathsEquivalent(const QString& lhs, const QString& rhs)
 // ============================================================================
 void QGCFileWatcherTest::_testWatchFile()
 {
-    QTemporaryDir tempDir;
     // Create test file
-    const QString filePath = tempDir.filePath("watchme.txt");
-    QFile file(filePath);
-    QVERIFY(file.open(QIODevice::WriteOnly));
-    file.write("initial content");
-    file.close();
+    const QString filePath = tempFilePath("watchme.txt");
+    QVERIFY(TestFixtures::writeFile(filePath, QByteArrayLiteral("initial content")));
     QGCFileWatcher watcher;
     QVERIFY(watcher.watchFile(filePath, nullptr));
     QVERIFY(watcher.isWatchingFile(filePath));
@@ -52,9 +48,8 @@ void QGCFileWatcherTest::_testWatchFile()
 
 void QGCFileWatcherTest::_testWatchFileWithCallback()
 {
-    QTemporaryDir tempDir;
     // Create test file
-    const QString filePath = tempDir.filePath("callback.txt");
+    const QString filePath = tempFilePath("callback.txt");
     QFile file(filePath);
     QVERIFY(file.open(QIODevice::WriteOnly));
     file.write("initial content");
@@ -69,10 +64,7 @@ void QGCFileWatcherTest::_testWatchFileWithCallback()
         callbackCalled = true;
     }));
     // Modify the file
-    QFile modifyFile(filePath);
-    QVERIFY(modifyFile.open(QIODevice::WriteOnly));
-    modifyFile.write("modified content");
-    modifyFile.close();
+    QVERIFY(TestFixtures::writeFile(filePath, QByteArrayLiteral("modified content")));
 
     if (!UnitTest::waitForSignal(fileChangedSpy, TestTimeout::longMs(), QStringLiteral("fileChanged"))) {
         QSKIP("File change notifications were not delivered in this environment");
@@ -85,13 +77,9 @@ void QGCFileWatcherTest::_testWatchFileWithCallback()
 
 void QGCFileWatcherTest::_testUnwatchFile()
 {
-    QTemporaryDir tempDir;
     // Create test file
-    const QString filePath = tempDir.filePath("unwatch.txt");
-    QFile file(filePath);
-    QVERIFY(file.open(QIODevice::WriteOnly));
-    file.write("content");
-    file.close();
+    const QString filePath = tempFilePath("unwatch.txt");
+    QVERIFY(TestFixtures::writeFile(filePath, QByteArrayLiteral("content")));
     QGCFileWatcher watcher;
     QVERIFY(watcher.watchFile(filePath, nullptr));
     QVERIFY(watcher.isWatchingFile(filePath));
@@ -102,15 +90,11 @@ void QGCFileWatcherTest::_testUnwatchFile()
 
 void QGCFileWatcherTest::_testWatchedFiles()
 {
-    QTemporaryDir tempDir;
     // Create test files
-    const QString file1 = tempDir.filePath("file1.txt");
-    const QString file2 = tempDir.filePath("file2.txt");
+    const QString file1 = tempFilePath("file1.txt");
+    const QString file2 = tempFilePath("file2.txt");
     for (const QString& path : {file1, file2}) {
-        QFile file(path);
-        QVERIFY(file.open(QIODevice::WriteOnly));
-        file.write("content");
-        file.close();
+        QVERIFY(TestFixtures::writeFile(path, QByteArrayLiteral("content")));
     }
     QGCFileWatcher watcher;
     QVERIFY(watcher.watchFile(file1, nullptr));
@@ -126,51 +110,44 @@ void QGCFileWatcherTest::_testWatchedFiles()
 // ============================================================================
 void QGCFileWatcherTest::_testWatchDirectory()
 {
-    QTemporaryDir tempDir;
     QGCFileWatcher watcher;
-    QVERIFY(watcher.watchDirectory(tempDir.path(), nullptr));
-    QVERIFY(watcher.isWatchingDirectory(tempDir.path()));
+    QVERIFY(watcher.watchDirectory(tempDirPath(), nullptr));
+    QVERIFY(watcher.isWatchingDirectory(tempDirPath()));
     QCOMPARE(watcher.watchedDirectories().size(), 1);
 }
 
 void QGCFileWatcherTest::_testWatchDirectoryWithCallback()
 {
-    QTemporaryDir tempDir;
     QGCFileWatcher watcher;
     watcher.setDebounceDelay(0);
     QSignalSpy directoryChangedSpy(&watcher, &QGCFileWatcher::directoryChanged);
     QString changedPath;
-    QVERIFY(watcher.watchDirectory(tempDir.path(), [&](const QString& path) { changedPath = path; }));
+    QVERIFY(watcher.watchDirectory(tempDirPath(), [&](const QString& path) { changedPath = path; }));
     // Create a file in the directory
-    const QString newFile = tempDir.filePath("newfile.txt");
-    QFile file(newFile);
-    QVERIFY(file.open(QIODevice::WriteOnly));
-    file.write("content");
-    file.close();
+    const QString newFile = tempFilePath("newfile.txt");
+    QVERIFY(TestFixtures::writeFile(newFile, QByteArrayLiteral("content")));
 
     if (!UnitTest::waitForSignal(directoryChangedSpy, TestTimeout::longMs(), QStringLiteral("directoryChanged"))) {
         QSKIP("Directory change notifications were not delivered in this environment");
     }
-    QVERIFY2(_pathsEquivalent(changedPath, tempDir.path()), qPrintable(QStringLiteral("Path mismatch: actual=%1 expected=%2").arg(changedPath, tempDir.path())));
+    QVERIFY2(_pathsEquivalent(changedPath, tempDirPath()), qPrintable(QStringLiteral("Path mismatch: actual=%1 expected=%2").arg(changedPath, tempDirPath())));
 }
 
 void QGCFileWatcherTest::_testUnwatchDirectory()
 {
-    QTemporaryDir tempDir;
     QGCFileWatcher watcher;
-    QVERIFY(watcher.watchDirectory(tempDir.path(), nullptr));
-    QVERIFY(watcher.isWatchingDirectory(tempDir.path()));
-    QVERIFY(watcher.unwatchDirectory(tempDir.path()));
-    QVERIFY(!watcher.isWatchingDirectory(tempDir.path()));
+    QVERIFY(watcher.watchDirectory(tempDirPath(), nullptr));
+    QVERIFY(watcher.isWatchingDirectory(tempDirPath()));
+    QVERIFY(watcher.unwatchDirectory(tempDirPath()));
+    QVERIFY(!watcher.isWatchingDirectory(tempDirPath()));
     QVERIFY(watcher.watchedDirectories().isEmpty());
 }
 
 void QGCFileWatcherTest::_testWatchedDirectories()
 {
-    QTemporaryDir tempDir;
     // Create subdirectories
-    const QString dir1 = tempDir.filePath("subdir1");
-    const QString dir2 = tempDir.filePath("subdir2");
+    const QString dir1 = tempFilePath("subdir1");
+    const QString dir2 = tempFilePath("subdir2");
     QVERIFY(QDir().mkdir(dir1));
     QVERIFY(QDir().mkdir(dir2));
     QGCFileWatcher watcher;
@@ -185,15 +162,11 @@ void QGCFileWatcherTest::_testWatchedDirectories()
 // ============================================================================
 void QGCFileWatcherTest::_testWatchMultipleFiles()
 {
-    QTemporaryDir tempDir;
     // Create multiple files
     QStringList files;
     for (int i = 0; i < 3; i++) {
-        const QString path = tempDir.filePath(QString("multi%1.txt").arg(i));
-        QFile file(path);
-        QVERIFY(file.open(QIODevice::WriteOnly));
-        file.write("content");
-        file.close();
+        const QString path = tempFilePath(QString("multi%1.txt").arg(i));
+        QVERIFY(TestFixtures::writeFile(path, QByteArrayLiteral("content")));
         files.append(path);
     }
     QGCFileWatcher watcher;
@@ -204,11 +177,10 @@ void QGCFileWatcherTest::_testWatchMultipleFiles()
 
 void QGCFileWatcherTest::_testWatchMultipleDirectories()
 {
-    QTemporaryDir tempDir;
     // Create multiple directories
     QStringList dirs;
     for (int i = 0; i < 3; i++) {
-        const QString path = tempDir.filePath(QString("dir%1").arg(i));
+        const QString path = tempFilePath(QString("dir%1").arg(i));
         QVERIFY(QDir().mkdir(path));
         dirs.append(path);
     }
@@ -220,14 +192,10 @@ void QGCFileWatcherTest::_testWatchMultipleDirectories()
 
 void QGCFileWatcherTest::_testClear()
 {
-    QTemporaryDir tempDir;
     // Create files and directories to watch
-    const QString file1 = tempDir.filePath("clear_file.txt");
-    QFile f(file1);
-    QVERIFY(f.open(QIODevice::WriteOnly));
-    f.write("content");
-    f.close();
-    const QString dir1 = tempDir.filePath("clear_dir");
+    const QString file1 = tempFilePath("clear_file.txt");
+    QVERIFY(TestFixtures::writeFile(file1, QByteArrayLiteral("content")));
+    const QString dir1 = tempFilePath("clear_dir");
     QVERIFY(QDir().mkdir(dir1));
     QGCFileWatcher watcher;
     QVERIFY(watcher.watchFile(file1, nullptr));
@@ -263,8 +231,7 @@ void QGCFileWatcherTest::_testDebounceDelay()
 // ============================================================================
 void QGCFileWatcherTest::_testWatchFilePersistent()
 {
-    QTemporaryDir tempDir;
-    const QString filePath = tempDir.filePath("persistent.txt");
+    const QString filePath = tempFilePath("persistent.txt");
     QFile file(filePath);
     QVERIFY(file.open(QIODevice::WriteOnly));
     file.write("content");
@@ -285,10 +252,7 @@ void QGCFileWatcherTest::_testWatchFilePersistent()
     // Delete and recreate file; persistent watcher should re-add and notify.
     QVERIFY(QFile::remove(filePath));
     QVERIFY_TRUE_WAIT(!watcher.isWatchingFile(filePath), TestTimeout::shortMs());
-    QFile recreated(filePath);
-    QVERIFY(recreated.open(QIODevice::WriteOnly));
-    recreated.write("recreated");
-    recreated.close();
+    QVERIFY(TestFixtures::writeFile(filePath, QByteArrayLiteral("recreated")));
 
     if (!UnitTest::waitForCondition(
             [&watcher, &filePath]() { return watcher.isWatchingFile(filePath); }, TestTimeout::longMs(), QStringLiteral("persistent file watch restored"))) {

@@ -6,7 +6,6 @@
 #include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QRegularExpression>
-#include <QtCore/QTemporaryDir>
 
 #include "MultiSignalSpy.h"
 #include "QGCMapPolyline.h"
@@ -162,13 +161,12 @@ QString QGCMapPolylineTest::_copyRes(const QString& dirPath, const QString& name
 
 void QGCMapPolylineTest::_testShapeLoad()
 {
-    QTemporaryDir tempDir;
-    (void) _copyRes(tempDir.path(), "pline.dbf");
-    (void) _copyRes(tempDir.path(), "pline.shx");
-    (void) _copyRes(tempDir.path(), "pline.prj");
-    const QString shpFile = _copyRes(tempDir.path(), "pline.shp");
+    (void) _copyRes(tempDirPath(), "pline.dbf");
+    (void) _copyRes(tempDirPath(), "pline.shx");
+    (void) _copyRes(tempDirPath(), "pline.prj");
+    const QString shpFile = _copyRes(tempDirPath(), "pline.shp");
     QVERIFY(_mapPolyline->loadKMLOrSHPFile(shpFile));
-    const QString kmlFile = _copyRes(tempDir.path(), "polyline.kml");
+    const QString kmlFile = _copyRes(tempDirPath(), "polyline.kml");
     QVERIFY(_mapPolyline->loadKMLOrSHPFile(kmlFile));
 }
 

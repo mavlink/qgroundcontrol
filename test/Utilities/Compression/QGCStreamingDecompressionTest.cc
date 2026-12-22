@@ -5,9 +5,9 @@
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 #include <QtCore/QRegularExpression>
-#include <QtCore/QTemporaryDir>
 #include <QtCore/QTextStream>
 
+#include "FileFixtures.h"
 #include "QGCArchiveFile.h"
 #include "QGCDecompressDevice.h"
 #include "UnitTest.h"
@@ -17,17 +17,13 @@
 // ============================================================================
 void QGCStreamingDecompressionTest::_testDecompressDeviceFromFile()
 {
-    QTemporaryDir tempDir;
     // Copy resource to temp file for testing
     QFile resource(":/unittest/manifest.json.gz");
     QVERIFY(resource.open(QIODevice::ReadOnly));
     const QByteArray compressedData = resource.readAll();
     resource.close();
-    const QString tempFile = tempDir.filePath("test.json.gz");
-    QFile outFile(tempFile);
-    QVERIFY(outFile.open(QIODevice::WriteOnly));
-    outFile.write(compressedData);
-    outFile.close();
+    const QString tempFile = tempFilePath("test.json.gz");
+    QVERIFY(TestFixtures::writeFile(tempFile, compressedData));
     // Test decompression from file
     QGCDecompressDevice device(tempFile);
     QVERIFY(device.open(QIODevice::ReadOnly));
