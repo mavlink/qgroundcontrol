@@ -9,6 +9,7 @@
 #include <span>
 
 #include <QtCore/QSize>
+#include <QtCore/QString>
 #include <QtMultimedia/QVideoFrameFormat>
 #include <private/qhwvideobuffer_p.h>
 
@@ -41,6 +42,9 @@ struct PlaneFourccs
 };
 
 PlaneFourccs planeFourccs(QVideoFrameFormat::PixelFormat pixelFormat);
+
+/// @p modifier for the log, as Qt describes it: its value, vendor and tiling.
+QString describeModifier(quint64 modifier);
 
 /// EGLDisplay of @p rhi's GL context when that context is EGL and can bind EGLImages, else EGL_NO_DISPLAY. Makes the
 /// context current. Render thread, GL QRhi only.

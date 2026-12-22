@@ -268,7 +268,6 @@ std::optional<FFmpegStreamSession::Failure> FFmpegStreamSession::_receive()
     const VideoStreamUri::FFmpegSource& source = _settings.source;
     using VideoStreamUri::Transport;
     const bool rtp = (source.transport == Transport::Rtsp) || (source.transport == Transport::RtpUdpH264) || (source.transport == Transport::RtpUdpH265);
-    const int64_t networkTimeoutUs = std::chrono::duration_cast<std::chrono::microseconds>(_settings.networkTimeout).count();
 
     FFmpegOptions options;
     options.set("fflags", "nobuffer");
@@ -277,13 +276,16 @@ std::optional<FFmpegStreamSession::Failure> FFmpegStreamSession::_receive()
         // How long a packet that arrives out of order is waited for, as GStreamer's RTP jitter buffer would.
         options.set("max_delay", _settings.lowLatency ? int64_t{0} : int64_t{_settings.rtpJitterLatencyMs} * 1000);
     }
-    if (source.transport == Transport::Rtsp) {
-        options.set("timeout", networkTimeoutUs);
-        if (source.rtspOverTcp) {
-            options.set("rtsp_transport", "tcp");
+    if (source.rtspOverTcp) {
+        options.set("rtsp_transport", "tcp");
+    }
+    if (source.takesNetworkTimeout()) {
+        options.set("timeout", std::chrono::duration_cast<std::chrono::microseconds>(_settings.networkTimeout).count());
+    }
+    if (!source.transport || (source.url.scheme() == QLatin1String("rtsps"))) {
+        if (const QByteArray caBundle = FFmpegQtInternals::caBundleFile(); !caBundle.isEmpty()) {
+            options.set("ca_file", caBundle.constData());
         }
-    } else if (!source.transport || (source.transport == Transport::MpegTsTcp)) {
-        options.set("timeout", networkTimeoutUs);
     }
 
     // Declared before the input, which reads them until it is closed.

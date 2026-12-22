@@ -62,6 +62,11 @@ std::optional<AddressError> addressError(Transport transport, const QUrl& url)
     return std::nullopt;
 }
 
+bool FFmpegSource::takesNetworkTimeout() const
+{
+    return transport ? !listens(*transport) : !url.scheme().startsWith(QLatin1String("rtmp"), Qt::CaseInsensitive);
+}
+
 std::optional<FFmpegSource> ffmpegSource(const QString& uri)
 {
     const QUrl url(uri);

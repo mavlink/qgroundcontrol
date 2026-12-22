@@ -3,9 +3,12 @@
 #if defined(QGC_HAS_GST_DMABUF_GPU_PATH)
 
 // Qt 6.12 private API (exported as Qt_6_PRIVATE_API): DmaBufEglContext, importDmaBufTextures,
-// dmaBufFourccFromPixelFormat and createTexturesFromHandles. Re-check every call here when raising the Qt minimum.
+// dmaBufFourccFromPixelFormat, DRMModifier's debug output and createTexturesFromHandles. Re-check every call here when
+// raising the Qt minimum.
 
 #include <algorithm>
+
+#include <QtCore/QDebug>
 
 #include <EGL/eglext.h>
 #include <GLES2/gl2.h>
@@ -47,6 +50,11 @@ PlaneFourccs planeFourccs(QVideoFrameFormat::PixelFormat pixelFormat)
         out.fourcc[std::size_t(i)] = static_cast<quint32>(formats[i]);
     }
     return out;
+}
+
+QString describeModifier(quint64 modifier)
+{
+    return QDebug::toString(static_cast<QtMultimediaPrivate::DRMModifier>(modifier));
 }
 
 EGLDisplay importDisplay(QRhi& rhi)

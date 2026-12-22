@@ -6,6 +6,9 @@
 #include <QtFFmpegMediaPluginImpl/private/qffmpeghwaccel_p.h>
 #include <QtFFmpegMediaPluginImpl/private/qffmpegvideobuffer_p.h>
 #include <QtMultimedia/private/qvideoframe_p.h>
+#ifdef Q_OS_ANDROID
+#include <QtFFmpegMediaPluginImpl/private/qandroidcacertificates_p.h>
+#endif
 
 extern "C" {
 #include <libavcodec/avcodec.h>
@@ -16,7 +19,8 @@ extern "C" {
 // Qt's FFmpeg plugin implementation is internal to Qt. Before moving to another Qt release, read again what this file
 // calls in that release's qtmultimedia/src/plugins/multimedia/ffmpeg: QFFmpegVideoBuffer, QFFmpeg::getFormat() and
 // QFFmpeg::VideoRenderer::renderInternal(), which this file follows (on Android with
-// QFFmpeg::HWAccel::createFramesContext()), and QVideoFramePrivate::createFrame().
+// QFFmpeg::HWAccel::createFramesContext()), QVideoFramePrivate::createFrame(), and on Android
+// QFFmpeg::androidFFmpegCaBundlePath().
 static_assert(QT_VERSION == QT_VERSION_CHECK(6, 12, 1),
               "The FFmpeg receiver's use of Qt's FFmpeg plugin implementation was validated with Qt 6.12.1 only; "
               "check it against this Qt version as src/VideoManager/FFmpeg/FFmpegQtInternals.cc describes");
@@ -71,6 +75,15 @@ QVideoFrame videoFrame(FFmpegPointers::Frame frame, bool squarePixels)
     format.setColorRange(buffer->colorRange());
     format.setMaxLuminance(buffer->maxNits());
     return QVideoFramePrivate::createFrame(std::move(buffer), format);
+}
+
+QByteArray caBundleFile()
+{
+#ifdef Q_OS_ANDROID
+    return QFFmpeg::androidFFmpegCaBundlePath().toUtf8();
+#else
+    return {};
+#endif
 }
 
 }  // namespace FFmpegQtInternals

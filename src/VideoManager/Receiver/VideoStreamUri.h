@@ -59,6 +59,10 @@ struct FFmpegSource
 
     /// An SDP names the streams, this one's or the RTSP server's: FFmpeg needn't read the stream to find them.
     bool streamsDescribed() const { return !sdp.isEmpty() || (transport == Transport::Rtsp); }
+
+    /// FFmpeg's "timeout" option bounds the network waits of a connection to @c url. Not for a port that is listened
+    /// on, nor for RTMP, where the option has FFmpeg wait for a connection rather than make one.
+    bool takesNetworkTimeout() const;
 };
 
 /// What FFmpeg opens for @p uri, one of VideoStreamResolver's: rtsp(s):// and tcp:// as they are, rtspt:// as rtsp://

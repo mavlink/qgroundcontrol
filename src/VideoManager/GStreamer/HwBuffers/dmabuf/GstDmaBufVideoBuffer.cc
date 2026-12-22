@@ -543,7 +543,7 @@ bool GstDmaBufVideoBuffer::validatePlaneHandles() const
 QAbstractVideoBuffer::MapData GstDmaBufVideoBuffer::map(QVideoFrame::MapMode mode)
 {
     if (isTiled()) {
-        QGC_HW_WARN_ONCE(GstDmaBufLog, "tiled DMABuf frame has no CPU layout (modifier" << Qt::hex << _drmModifier << ") — frame not shown");
+        QGC_HW_WARN_ONCE(GstDmaBufLog, "tiled DMABuf frame has no CPU layout (" << qUtf8Printable(GstQtDmaBufImport::describeModifier(_drmModifier)) << ") — frame not shown");
         return {};
     }
     return GstHwVideoBuffer::map(mode);
@@ -643,7 +643,7 @@ QVideoFrameTexturesUPtr GstDmaBufVideoBuffer::importGl(QRhi& rhi, GstBuffer* buf
         return {};
     }
     if (QGC_HW_ONCE()) {
-        qCDebug(GstDmaBufLog) << "First DMABuf import: size=" << _format.frameSize() << "format=" << pixelFormat << "modifier=" << Qt::hex << modifier;
+        qCDebug(GstDmaBufLog) << "First DMABuf import: size=" << _format.frameSize() << "format=" << pixelFormat << qUtf8Printable(GstQtDmaBufImport::describeModifier(modifier));
     }
     return std::move(imported.textures);
 }

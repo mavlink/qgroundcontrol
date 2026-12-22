@@ -99,12 +99,13 @@ whose API is internal to Qt and may change in any release, and `Qt6::MultimediaP
 `QFFmpegVideoBuffer`, which turns a decoded `AVFrame`, a hardware one included, into a `QVideoFrame`;
 `QFFmpeg::getFormat()`, the decoder's format choice that Qt's texture converters need; and
 `QVideoFramePrivate::createFrame()`. On Android it also gives MediaCodec's frames a hardware frames context as Qt's
-player does, with FFmpeg's own functions. It compiles with Qt 6.12.1 only (`static_assert`). The application then
+player does, with FFmpeg's own functions, and takes the system's CA certificates for `rtsps://` from Qt's
+`QFFmpeg::androidFFmpegCaBundlePath()`. It compiles with Qt 6.12.1 only (`static_assert`). The application then
 holds a second copy of the plugin's code beside the plugin itself; its symbols are not exported.
 
 A new Qt version therefore needs the receiver looked at again before it builds: `QGC_FFMPEG_TAG` and its hash follow
 the FFmpeg release of the kit (configure fails when they don't match its libraries), and the `static_assert` follows
-once the three Qt-internal calls are checked against the new Qt. Until then, set `QGC_ENABLE_FFMPEG_VIDEO` to `OFF`.
+once the Qt-internal calls are checked against the new Qt. Until then, set `QGC_ENABLE_FFMPEG_VIDEO` to `OFF`.
 
 ## Tests
 

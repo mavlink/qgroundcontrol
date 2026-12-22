@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QtCore/QByteArray>
 #include <QtMultimedia/QVideoFrame>
 
 #include "FFmpegPointers.h"
@@ -8,7 +9,7 @@
 /// Qt6::FFmpegMediaPluginImplPrivate: Qt-internal, with no compatibility promise between Qt releases, and validated
 /// with Qt 6.12.1 only (FFmpegQtInternals.cc refuses to compile with another). No other file of the receiver uses it.
 ///
-/// Threading: call from any thread; Qt's own player calls both from its decoding and rendering threads.
+/// Threading: call from any thread; Qt's own player calls these from its loading, decoding and rendering threads.
 namespace FFmpegQtInternals {
 
 /// Has @p context choose its decoded frames' format as Qt's player does: where it has a hardware device, a format of
@@ -25,5 +26,10 @@ void completeHardwareFrame(const AVCodecContext& decoder, AVFrame& frame, FFmpeg
 /// converter shows it where it can, and maps it into memory otherwise. @p squarePixels: presented at its pixel aspect
 /// ratio, scaled to square pixels; otherwise at its size in pixels. Invalid for a null frame.
 QVideoFrame videoFrame(FFmpegPointers::Frame frame, bool squarePixels);
+
+/// Android: the file of the system's CA certificates that Qt's player gives FFmpeg, which verifies a TLS server's
+/// certificate and finds none there by itself. Empty when Qt can't write it, and elsewhere, where FFmpeg does find
+/// them.
+QByteArray caBundleFile();
 
 }  // namespace FFmpegQtInternals
