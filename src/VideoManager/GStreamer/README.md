@@ -45,6 +45,7 @@ The components, in the order of their folders: `Pipeline/`, `Source/`, `Sink/`, 
 | `GstBusPump` | The session's bus: a sync handler for what can't wait, the other messages popped on the worker, and a detach after which nothing reaches the session. |
 | `DecodingBranch` | Display branch behind the tee: inserts `decodebin3` once the source streams and a video sink waits for it, replaces a decoder that fails or stalls, gives up one that keeps failing, and drops frames rather than hold up the tee. |
 | `OrientationTagger` | Tags the stream on its way to the decoder with the display orientation its H.264/H.265 frames tell. |
+| `FrameOrderHinter` | In low-latency mode, tells the decoder that an H.264 stream's frames come in display order, where the stream leaves it open (`H264FrameOrderHint`): Android's and macOS's decoders hold frames back otherwise. |
 | `RecordingBranch` | Recording branch behind the tee: a `parser ! muxer ! filesink` bin for each file (`RecordingSink`), started at a keyframe, continued in parts, synced to the disk, and ended rather than stall the display. |
 | `RecordingSink` | `GStreamer::RecordingSink::create()`, the bin that writes one recording file, with its parser and muxer: MP4 and MOV stay playable after a crash up to the last header update, and Matroska is synced to the disk as often. `containerFor()` names the container that holds a stream's codec. |
 | `TeeBranchHead` | The `tee ! queue ! valve` head both branches start with, which also turns a push that fails behind it into its branch's own `ERROR`. |

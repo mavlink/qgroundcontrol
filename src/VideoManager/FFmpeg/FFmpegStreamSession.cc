@@ -57,6 +57,20 @@ constexpr AVHWDeviceType kFFmpegHardwareDevices[] = {AV_HWDEVICE_TYPE_VAAPI, AV_
 constexpr AVHWDeviceType kFFmpegHardwareDevices[] = {AV_HWDEVICE_TYPE_NONE};
 #endif
 
+/// Gives the parameter sets in @p parameters, those a session description told, the hint the packets' got.
+void ffmpegHintFrameOrder(AVCodecParameters& parameters)
+{
+    const QByteArray hinted = H264FrameOrderHint::give(QByteArrayView(parameters.extradata, parameters.extradata_size));
+    auto* const extradata = hinted.isEmpty() ? nullptr : static_cast<uint8_t*>(av_mallocz(static_cast<size_t>(hinted.size()) + AV_INPUT_BUFFER_PADDING_SIZE));
+    if (!extradata) {
+        return;
+    }
+    (void) std::memcpy(extradata, hinted.constData(), static_cast<size_t>(hinted.size()));
+    av_freep(&parameters.extradata);
+    parameters.extradata = extradata;
+    parameters.extradata_size = static_cast<int>(hinted.size());
+}
+
 QString ffmpegHardwareName(AVHWDeviceType type)
 {
     switch (type) {
@@ -387,6 +401,7 @@ void FFmpegStreamSession::_onVideoPacket(const AVStream& stream, AVPacket& packe
     }
     _recorder.write(_id, _stream, packet);
     _tellOrientation(*stream.codecpar, packet);
+    _hintFrameOrder(*stream.codecpar, packet);
     if (_decodingWanted.load()) {
         _decodeQueue.push(packet, std::chrono::steady_clock::now());
     } else {
@@ -414,6 +429,30 @@ void FFmpegStreamSession::_tellOrientation(const AVCodecParameters& parameters, 
         av_display_rotation_set(matrix, orientation->mirrored ? -clockwise : clockwise);
         av_display_matrix_flip(matrix, orientation->mirrored ? 1 : 0, 0);
     }
+}
+
+void FFmpegStreamSession::_hintFrameOrder(const AVCodecParameters& parameters, AVPacket& packet)
+{
+    // A configuration record, which starts with 1, goes with length-prefixed packets rather than a byte-stream.
+    const bool byteStream = (parameters.extradata_size <= 0) || (parameters.extradata[0] != 1);
+    if (!_settings.lowLatency || (parameters.codec_id != AV_CODEC_ID_H264) || !byteStream) {
+        return;
+    }
+    const QByteArray hinted = _frameOrderHint.follow(QByteArrayView(packet.data, packet.size));
+    if (hinted.isEmpty()) {
+        return;
+    }
+    // In a buffer of its own: the recorder has a reference to the packet's.
+    AVBufferRef* const buffer = av_buffer_allocz(static_cast<size_t>(hinted.size()) + AV_INPUT_BUFFER_PADDING_SIZE);
+    if (!buffer) {
+        return;
+    }
+    (void) std::memcpy(buffer->data, hinted.constData(), static_cast<size_t>(hinted.size()));
+    av_buffer_unref(&packet.buf);
+    packet.buf = buffer;
+    packet.data = buffer->data;
+    packet.size = static_cast<int>(hinted.size());
+    _frameOrderHinted.store(true);
 }
 
 void FFmpegStreamSession::_runDecoder()
@@ -520,6 +559,9 @@ std::optional<QString> FFmpegStreamSession::_openDecoder(const AVPacket& keyfram
                 return {};
             }
             FFmpegStreamRecorder::completeParameters(*completed, keyframe);
+            if (_frameOrderHinted.load()) {
+                ffmpegHintFrameOrder(*completed);
+            }
             parameters = completed.get();
         }
         FFmpegPointers::CodecContext context(avcodec_alloc_context3(codec));

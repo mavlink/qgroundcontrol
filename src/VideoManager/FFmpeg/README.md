@@ -65,7 +65,8 @@ decoder threads and the RTP jitter latency for it as for GStreamer, in a build w
   the decoder takes the picture's parameters from the stream), slice threads, and each frame shown as soon as it is
   decoded, with no clock; a frame the GUI thread hasn't shown when the next one arrives is dropped. RTP packets out
   of order are waited for the RTP jitter latency setting (FFmpeg's `max_delay`), not at all in Low Latency Mode, which
-  also sets the decoder's `low_delay` flag. More than one software decoder thread decodes on frame threads.
+  also sets the decoder's `low_delay` flag and tells MediaCodec that no frame is reordered, where an H.264 stream
+  leaves it open (`H264FrameOrderHint`). More than one software decoder thread decodes on frame threads.
 - Decodes on VA-API, then NVDEC, and on Android on MediaCodec, where the decoder and the device open, and in software
   otherwise. A forced software decoder or CPU video path (`DisplayConfig::gpuZeroCopy` off) decodes in software. Frames
   in GPU memory stay there: Qt's texture converter shows them, or maps them into memory where it has none for the

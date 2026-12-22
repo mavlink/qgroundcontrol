@@ -146,6 +146,8 @@ target_sources(
         Pipeline/BranchContext.h
         Pipeline/DecodingBranch.cc
         Pipeline/DecodingBranch.h
+        Pipeline/FrameOrderHinter.cc
+        Pipeline/FrameOrderHinter.h
         Pipeline/GstBusPump.cc
         Pipeline/GstBusPump.h
         Pipeline/GstReceiverRequest.h

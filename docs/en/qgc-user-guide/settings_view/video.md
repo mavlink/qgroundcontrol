@@ -89,7 +89,8 @@ Connection settings vary by source type:
   vehicle's camera is asked to stop sending its video meanwhile, so the stream takes none of the link's bandwidth.
   The stream starts again when the vehicle arms, when this setting is turned off, or when video is started again with
   **Restart Video**, which lasts until the vehicle next arms or disarms.
-- **Low Latency Mode** — minimize video decode latency at the cost of some smoothness
+- **Low Latency Mode** — minimize video decode latency at the cost of some smoothness. Leave it off if the camera
+  sends B-frames: until the stream's next keyframe, its first pictures may be shown out of order
 - **RTP jitter latency** — how long RTSP and UDP h.264/h.265 streams hold packets before showing them (default: 80 ms).
   A lower value shortens the video delay; a higher one leaves more time to reorder packets and to recover lost ones by
   retransmission, which values below about 40 ms prevent. An MPEG-TS stream over UDP is delayed by this value too,

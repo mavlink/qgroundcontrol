@@ -14,6 +14,7 @@
 #include <QtMultimedia/QVideoFrameFormat>
 
 #include "BranchContext.h"
+#include "FrameOrderHinter.h"
 #include "GStreamerTestHelpers.h"
 #include "GstBusPump.h"
 #include "GstRtpPacketProbe.h"
@@ -444,6 +445,63 @@ void GstVideoReceiverComponentsTest::_testTagsDisplayOrientation()
     const QString failure = pipeline.runToEos();
     QVERIFY2(failure.isEmpty(), qPrintable(failure));
     QCOMPARE(pushed, tags);
+}
+
+void GstVideoReceiverComponentsTest::_testHintsFrameOrder_data()
+{
+    QTest::addColumn<QString>("caps");
+    QTest::addColumn<bool>("hinted");
+
+    QTest::newRow("h264") << QStringLiteral("video/x-h264,stream-format=byte-stream,alignment=au") << true;
+    QTest::newRow("length-prefixed") << QStringLiteral("video/x-h264,stream-format=avc,alignment=au,codec_data=(buffer)01640014ffe0") << false;
+    QTest::newRow("h265") << QStringLiteral("video/x-h265,stream-format=byte-stream,alignment=au") << false;
+}
+
+void GstVideoReceiverComponentsTest::_testHintsFrameOrder()
+{
+    QFETCH(QString, caps);
+    QFETCH(bool, hinted);
+
+    GSTTEST_REQUIRE_GSTREAMER();
+
+    GstTest::TestPipeline pipeline;
+    QVERIFY2(pipeline.launch(QStringLiteral("appsrc name=src format=time ! fakesink name=sink sync=false enable-last-sample=true")), qPrintable(pipeline.error()));
+    const GStreamer::GstElementPtr source = pipeline.element("src");
+    const GStreamer::GstCapsPtr streamCaps = GStreamer::adoptCaps(gst_caps_from_string(qPrintable(caps)));
+    gst_app_src_set_caps(GST_APP_SRC(source.get()), streamCaps.get());
+    const GStreamer::GstPadPtr sourcePad = GStreamer::adoptPad(gst_element_get_static_pad(source.get(), "src"));
+    GStreamer::hintFrameOrder(sourcePad.get());
+
+    const auto contentOf = [](GstBuffer* buffer) {
+        QByteArray bytes(static_cast<qsizetype>(gst_buffer_get_size(buffer)), Qt::Uninitialized);
+        (void) gst_buffer_extract(buffer, 0, bytes.data(), static_cast<gsize>(bytes.size()));
+        return bytes;
+    };
+    const QByteArray unit = QByteArray::fromHex(
+        "000000016764001face4014016e4"
+        "00000165888400");
+    const QByteArray hintedUnit = QByteArray::fromHex(
+        "000000016764001face4014016e80784021240"
+        "00000165888400");
+    // Kept, as the pipeline's recording branch does.
+    GstBuffer* const shared = gst_buffer_new_memdup(unit.constData(), static_cast<gsize>(unit.size()));
+    const auto dropShared = qScopeGuard([shared] { gst_buffer_unref(shared); });
+    GST_BUFFER_PTS(shared) = GST_SECOND;
+
+    QVERIFY(pipeline.play());
+    QCOMPARE(gst_app_src_push_buffer(GST_APP_SRC(source.get()), gst_buffer_ref(shared)), GST_FLOW_OK);
+    QCOMPARE(gst_app_src_end_of_stream(GST_APP_SRC(source.get())), GST_FLOW_OK);
+    const QString failure = pipeline.runToEos();
+    QVERIFY2(failure.isEmpty(), qPrintable(failure));
+
+    GstSample* sample = nullptr;
+    g_object_get(pipeline.element("sink").get(), "last-sample", &sample, nullptr);
+    QVERIFY(sample);
+    const auto dropSample = qScopeGuard([sample] { gst_sample_unref(sample); });
+    GstBuffer* const buffer = gst_sample_get_buffer(sample);
+    QCOMPARE(contentOf(buffer).toHex(), (hinted ? hintedUnit : unit).toHex());
+    QCOMPARE(GST_BUFFER_PTS(buffer), GST_BUFFER_PTS(shared));
+    QCOMPARE(contentOf(shared).toHex(), unit.toHex());
 }
 
 void GstVideoReceiverComponentsTest::_testRecordingContainerHoldsCodec_data()

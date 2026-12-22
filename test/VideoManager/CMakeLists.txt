@@ -19,6 +19,7 @@ add_qgc_test_suites(
     Receiver/Recording/RecordingControllerTest
     Receiver/Recording/RecordingPlanTest
     QtMultimedia/SharedVideoFrameTest
+    Receiver/Stream/H264FrameOrderHintTest
     Receiver/Stream/StreamCertificateCheckTest
     Receiver/StreamSupervisorTest
     Receiver/StreamWatchdogTest

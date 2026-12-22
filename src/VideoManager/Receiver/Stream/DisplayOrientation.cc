@@ -9,14 +9,12 @@ namespace {
 // SEI payload type (H.264 and H.265, annex D).
 constexpr int kSeiDisplayOrientation = 47;
 
-constexpr QByteArrayView kStartCode("\0\0\1", 3);
-
 /// Takes the next NAL unit off @p unit; empty at its end. One of a byte-stream reaches to the end of @p unit.
 QByteArrayView takeNal(QByteArrayView& unit, int lengthSize)
 {
     if (lengthSize == 0) {
-        const qsizetype start = unit.indexOf(kStartCode);
-        unit = (start < 0) ? QByteArrayView() : unit.sliced(start + kStartCode.size());
+        const qsizetype start = unit.indexOf(H26xNal::kStartCode);
+        unit = (start < 0) ? QByteArrayView() : unit.sliced(start + H26xNal::kStartCode.size());
         return unit;
     }
     if (unit.size() < lengthSize) {
@@ -61,12 +59,7 @@ std::optional<DisplayOrientation> readOrientation(QByteArrayView payload)
 /// What the display orientation message among the SEI @p messages (a NAL unit past its header) tells; nullopt without.
 std::optional<DisplayOrientation> findOrientation(QByteArrayView messages)
 {
-    // Without the bytes that keep start codes out of the payload.
-    QByteArray bytes = messages.toByteArray();
-    for (qsizetype i = 0; (i = bytes.indexOf(QByteArrayView("\0\0\3", 3), i)) >= 0; i += 2) {
-        (void) bytes.remove(i + 2, 1);
-    }
-
+    const QByteArray bytes = H26xNal::withoutEmulationPrevention(messages);
     QByteArrayView rest(bytes);
     // A type or size: 255 for each leading 0xFF byte, plus the byte after them.
     const auto takeNumber = [&rest]() {
@@ -119,7 +112,7 @@ AccessUnitStart readAccessUnitStart(QByteArrayView unit, const H26xLayout& layou
         }
         if (type == (layout.h265 ? H26xNal::kH265PrefixSei : H26xNal::kH264Sei)) {
             QByteArrayView messages = nal.sliced(headerSize);
-            if (const qsizetype end = (layout.lengthSize == 0) ? messages.indexOf(kStartCode) : -1; end >= 0) {
+            if (const qsizetype end = (layout.lengthSize == 0) ? messages.indexOf(H26xNal::kStartCode) : -1; end >= 0) {
                 messages = messages.first(end);
             }
             if (const std::optional<DisplayOrientation> orientation = findOrientation(messages)) {

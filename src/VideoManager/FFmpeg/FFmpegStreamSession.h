@@ -19,6 +19,7 @@
 #include "FFmpegDecodeQueue.h"
 #include "FFmpegPointers.h"
 #include "FFmpegStreamRecorder.h"
+#include "H264FrameOrderHint.h"
 #include "KeyframeIntervalMeter.h"
 #include "VideoStreamUri.h"
 
@@ -156,6 +157,8 @@ private:
     /// Gives @p packet the display orientation its stream (H.264, H.265) has by then, which the decoder hands on to the
     /// packet's frame. FFmpeg gives it by itself only to the frame that carries it, and doesn't tell when it is cancelled.
     void _tellOrientation(const AVCodecParameters& parameters, AVPacket& packet);
+    /// In low-latency mode, gives an H.264 @p packet H264FrameOrderHint's hint.
+    void _hintFrameOrder(const AVCodecParameters& parameters, AVPacket& packet);
     /// MediaCodec's frames carry nothing of their packets' but the timestamp, which FFmpeg makes 0 where there is none:
     /// notes the orientation of @p packet, which it took, and gives @p frame that of its packet.
     void _noteSentOrientation(const AVPacket& packet);
@@ -181,6 +184,9 @@ private:
     KeyframeIntervalMeter _keyframes;
     /// Of the packets received: also of those the decoder doesn't get.
     DisplayOrientationTracker _orientation;
+    H264FrameOrderHint _frameOrderHint;
+    /// A packet got the hint: the parameter sets the decoder is opened with take it too.
+    std::atomic<bool> _frameOrderHinted{false};
 
     /// The video stream, as the recorder and the decoder take it, as the demuxer may change its own while it reads.
     /// Set by the session's thread with the first packet, before it starts the decoder's.

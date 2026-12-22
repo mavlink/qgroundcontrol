@@ -1,5 +1,7 @@
 #pragma once
 
+#include <QtCore/QByteArray>
+#include <QtCore/QByteArrayView>
 #include <QtCore/QtTypes>
 
 /// NAL unit types (ITU-T H.264 and H.265, table 7-1).
@@ -33,6 +35,35 @@ constexpr quint32 typeOf(quint8 header, bool h265)
 constexpr bool isSlice(quint32 type, bool h265)
 {
     return h265 ? (type <= kH265SliceLast) : ((type >= kH264SliceFirst) && (type <= kH264SliceIdr));
+}
+
+/// Ahead of each NAL unit of a byte-stream.
+inline constexpr QByteArrayView kStartCode("\0\0\1", 3);
+
+/// @p payload without the bytes that keep start codes out of it.
+inline QByteArray withoutEmulationPrevention(QByteArrayView payload)
+{
+    QByteArray bytes = payload.toByteArray();
+    for (qsizetype i = 0; (i = bytes.indexOf(QByteArrayView("\0\0\3", 3), i)) >= 0; i += 2) {
+        (void) bytes.remove(i + 2, 1);
+    }
+    return bytes;
+}
+
+/// @p bytes with them.
+inline QByteArray withEmulationPrevention(QByteArrayView bytes)
+{
+    QByteArray payload;
+    int zeros = 0;
+    for (const char byte : bytes) {
+        if ((zeros == 2) && (static_cast<quint8>(byte) <= 3)) {
+            (void) payload.append('\3');
+            zeros = 0;
+        }
+        (void) payload.append(byte);
+        zeros = (byte == '\0') ? (zeros + 1) : 0;
+    }
+    return payload;
 }
 
 }  // namespace H26xNal

@@ -8,6 +8,7 @@
 
 #include <QtCore/QCoreApplication>
 
+#include "FrameOrderHinter.h"
 #include "GStreamerDecoderRanks.h"
 #include "GStreamerHelpers.h"
 #include "GStreamerLibavWorkaround.h"
@@ -143,6 +144,9 @@ bool DecodingBranch::build()
     const GStreamer::GstPadPtr queueSrc = GStreamer::adoptPad(gst_element_get_static_pad(queue, "src"));
     // Ahead of the gate and the valve: a message that arrives while they are closed holds for the frames after it.
     GStreamer::tagDisplayOrientation(queueSrc.get());
+    if (_lowLatency) {
+        GStreamer::hintFrameOrder(queueSrc.get());
+    }
     (void) _keyframeGate.add(queueSrc.get(), GST_PAD_PROBE_TYPE_BUFFER, _gateProbe, this);
     return true;
 }

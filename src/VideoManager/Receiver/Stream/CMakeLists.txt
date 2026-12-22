@@ -8,6 +8,8 @@ target_sources(
     PRIVATE
         DisplayOrientation.cc
         DisplayOrientation.h
+        H264FrameOrderHint.cc
+        H264FrameOrderHint.h
         H26xNal.h
         StreamCertificateCheck.cc
         StreamCertificateCheck.h
