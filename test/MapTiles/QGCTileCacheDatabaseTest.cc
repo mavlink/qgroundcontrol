@@ -271,6 +271,83 @@ void QGCTileCacheDatabaseTest::_testPruneCache()
     QVERIFY(!db->findTile(QStringLiteral("pr2")).has_value());
 }
 
+void QGCTileCacheDatabaseTest::_setTileDate(QGCTileCacheDatabase* db, const QString& hash, qint64 date)
+{
+    QSqlQuery query(db->database());
+    QVERIFY(query.prepare(QStringLiteral("UPDATE Tiles SET date = ? WHERE hash = ?")));
+    query.addBindValue(date);
+    query.addBindValue(hash);
+    QVERIFY(query.exec());
+    QCOMPARE(query.numRowsAffected(), 1);
+}
+
+void QGCTileCacheDatabaseTest::_testPruneCacheKeepsTilesUsedLately()
+{
+    auto db = _createInitializedDB();
+
+    const QByteArray data(100, 'U');
+    const qint64 now = QDateTime::currentSecsSinceEpoch();
+    constexpr qint64 kDay = 24 * 60 * 60;
+    const QString used = QStringLiteral("saved first, used today");
+    const QString second = QStringLiteral("saved second");
+    const QString third = QStringLiteral("saved third");
+    int daysAgo = 30;
+    for (const QString& hash : {used, second, third}) {
+        QVERIFY(db->saveTile(hash, QStringLiteral("png"), data, kFixedProviderType, QGCTileCacheDatabase::kInvalidTileSet));
+        _setTileDate(db.get(), hash, now - (daysAgo * kDay));
+        daysAgo -= 10;
+    }
+    db->markTileUsed(used);
+
+    QVERIFY(db->pruneCache(data.size()));
+    QVERIFY(!db->findTile(second).has_value());
+    QVERIFY(db->findTile(third).has_value());
+    QVERIFY(db->pruneCache(data.size()));
+    QVERIFY(!db->findTile(third).has_value());
+    QVERIFY(db->findTile(used).has_value());
+}
+
+void QGCTileCacheDatabaseTest::_testMarkTileUsedWritesOnlyWhatAPruneNeeds_data()
+{
+    QTest::addColumn<bool>("inOfflineSet");
+    QTest::addColumn<int>("hoursAgo");
+    QTest::addColumn<bool>("written");
+
+    // A map reads its tiles again and again, and each write writes the image of the tile too
+    QTest::newRow("marked within the day") << false << 1 << false;
+    QTest::newRow("marked days ago") << false << 48 << true;
+    QTest::newRow("in an offline set, which is not pruned") << true << 48 << false;
+}
+
+void QGCTileCacheDatabaseTest::_testMarkTileUsedWritesOnlyWhatAPruneNeeds()
+{
+    QFETCH(bool, inOfflineSet);
+    QFETCH(int, hoursAgo);
+    QFETCH(bool, written);
+
+    auto db = _createInitializedDB();
+    quint64 setID = QGCTileCacheDatabase::kInvalidTileSet;
+    if (inOfflineSet) {
+        _insertTileSet(db.get(), QStringLiteral("Offline"), setID);
+    }
+    const QString hash = QStringLiteral("used");
+    QVERIFY(db->saveTile(hash, QStringLiteral("png"), QByteArray(100, 'U'), kFixedProviderType, setID));
+    const qint64 now = QDateTime::currentSecsSinceEpoch();
+    const qint64 date = now - (hoursAgo * 60 * 60);
+    _setTileDate(db.get(), hash, date);
+
+    db->markTileUsed(hash);
+
+    QSqlQuery query(db->database());
+    QVERIFY(query.exec(QStringLiteral("SELECT date FROM Tiles")));
+    QVERIFY(query.next());
+    if (written) {
+        QCOMPARE_GE(query.value(0).toLongLong(), now);
+    } else {
+        QCOMPARE(query.value(0).toLongLong(), date);
+    }
+}
+
 void QGCTileCacheDatabaseTest::_testUpdateTileDownloadState()
 {
     auto db = _createInitializedDB();

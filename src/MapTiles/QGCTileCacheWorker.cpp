@@ -240,6 +240,8 @@ void QGCCacheWorker::_getTile(QGCMapTask* mtask)
     auto tile = _database->getTile(task->hash());
     if (tile) {
         task->setTileFetched(tile.release());
+        // After the map has its tile, which need not wait for the write
+        _database->markTileUsed(task->hash());
         return;
     }
 

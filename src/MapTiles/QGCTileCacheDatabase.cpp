@@ -278,6 +278,30 @@ std::unique_ptr<QGCCacheTile> QGCTileCacheDatabase::getTile(const QString& hash)
     return nullptr;
 }
 
+void QGCTileCacheDatabase::markTileUsed(const QString& hash)
+{
+    if (!_ensureConnected()) {
+        return;
+    }
+
+    // Only pruneCache() reads the date, and only of tiles in no offline set. The others are left alone, as SQLite
+    // writes the image of a tile again along with its date.
+    const qint64 now = QDateTime::currentSecsSinceEpoch();
+    QSqlQuery query(_database());
+    if (query.prepare(QStringLiteral("UPDATE Tiles SET date = ? WHERE hash = ? AND date < ? AND NOT EXISTS "
+                                     "(SELECT 1 FROM SetTiles S WHERE S.tileID = Tiles.tileID AND S.setID != ?)"))) {
+        query.addBindValue(now);
+        query.addBindValue(hash);
+        query.addBindValue(now - kUseDateGranularitySecs);
+        query.addBindValue(_getDefaultTileSet());
+        if (query.exec()) {
+            return;
+        }
+    }
+    // A cache that cannot be written still serves its tiles
+    qCDebug(QGCTileCacheDatabaseLog) << "Tile not marked as used:" << hash << query.lastError().text();
+}
+
 std::optional<quint64> QGCTileCacheDatabase::findTile(const QString& hash)
 {
     if (!_ensureConnected()) {

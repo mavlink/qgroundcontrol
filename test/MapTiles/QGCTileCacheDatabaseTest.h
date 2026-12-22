@@ -26,6 +26,9 @@ private slots:
     void _testComputeTotals();
     void _testComputeSetTotalsDefault();
     void _testPruneCache();
+    void _testPruneCacheKeepsTilesUsedLately();
+    void _testMarkTileUsedWritesOnlyWhatAPruneNeeds_data();
+    void _testMarkTileUsedWritesOnlyWhatAPruneNeeds();
     void _testUpdateTileDownloadState();
     void _testExportImportReplace();
     void _testGetTileDownloadList();
@@ -71,5 +74,6 @@ private:
     std::unique_ptr<QGCTileCacheDatabase> _createInitializedDB();
     void _insertTileSet(QGCTileCacheDatabase* db, const QString& name, quint64& outSetID);
     void _insertDownloadRecord(QGCTileCacheDatabase* db, quint64 setID, const QString& hash, int state = 0);
+    void _setTileDate(QGCTileCacheDatabase* db, const QString& hash, qint64 date);
     void _linkTileToSet(QGCTileCacheDatabase* db, quint64 tileID, quint64 setID);
 };

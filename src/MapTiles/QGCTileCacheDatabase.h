@@ -39,6 +39,8 @@ public:
     // Tiles
     bool saveTile(const QString& hash, const QString& format, const QByteArray& img, const QString& type, quint64 tileSet);
     std::unique_ptr<QGCCacheTile> getTile(const QString& hash);
+    /// Records that a map used the tile, once a day at most: pruneCache() deletes the tiles unused for longest
+    void markTileUsed(const QString& hash);
     std::optional<quint64> findTile(const QString& hash);
 
     // Tile Sets
@@ -56,6 +58,7 @@ public:
     bool updateAllTileDownloadStates(quint64 setID, int state);
 
     // Cache
+    /// Deletes @a amount bytes of the tiles in no offline tile set, those unused for longest first
     bool pruneCache(quint64 amount);
     /// Shrinks the file by up to @a maxPages of the pages that deleted tiles left unused. A file from before this was
     /// possible is rebuilt at once instead, if more than half of it is unused.
@@ -136,6 +139,7 @@ private:
     bool _failed = false;
     QStringList _retiredTileSetsDeleted;
     static constexpr int kPruneBatchSize = 128;
+    static constexpr qint64 kUseDateGranularitySecs = 24 * 60 * 60;
     static constexpr int kIncrementalAutoVacuum = 2;  ///< value of PRAGMA auto_vacuum
     static constexpr const char* kUniqueTilesSubquery =
         "SELECT A.tileID FROM SetTiles A JOIN SetTiles B ON A.tileID = B.tileID "

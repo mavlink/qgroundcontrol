@@ -243,6 +243,8 @@ void QGCMapEngine::_updateTotals(quint32 totaltiles, quint64 totalsize, quint32 
         const quint64 amountToPrune = defaultsize - maxSize;
         QGCPruneCacheTask* task = new QGCPruneCacheTask(amountToPrune);
         (void) connect(task, &QGCPruneCacheTask::pruned, this, &QGCMapEngine::_pruned);
+        // A prune that failed must not keep later ones from starting
+        (void) connect(task, &QGCMapTask::error, this, &QGCMapEngine::_pruned);
         if (!addTask(task)) {
             task->deleteLater();
             m_pruning = false;
