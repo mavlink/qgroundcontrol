@@ -493,6 +493,27 @@ if(TEST_CASE MATCHES "^helpers-")
                 message(FATAL_ERROR "rcc pass-1 object library keeps ${_property}=${_value}")
             endif()
         endforeach()
+    elseif(TEST_CASE STREQUAL "helpers-cache-program-lookup")
+        if(CMAKE_HOST_WIN32)
+            return()
+        endif()
+        # The cached program is gone, and PATH has none, but the tools environment does.
+        set(_venv "${CMAKE_CURRENT_BINARY_DIR}/venv")
+        file(WRITE "${_venv}/bin/ccache" "#!/bin/sh\n")
+        # cmake-lint: disable=E1126
+        file(CHMOD "${_venv}/bin/ccache" PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE)
+        set(ENV{QGC_PYTHON_ENV} "${_venv}")
+        foreach(_search IN ITEMS PACKAGE_ROOT_PATH CMAKE_PATH CMAKE_ENVIRONMENT_PATH SYSTEM_ENVIRONMENT_PATH CMAKE_SYSTEM_PATH)
+            set(CMAKE_FIND_USE_${_search} OFF)
+        endforeach()
+        set(QGC_CACHE_PROGRAM
+            "${CMAKE_CURRENT_BINARY_DIR}/removed/ccache"
+            CACHE FILEPATH "" FORCE
+        )
+        qgc_config_caching()
+        if(NOT QGC_CACHE_PROGRAM STREQUAL "${_venv}/bin/ccache")
+            message(FATAL_ERROR "Expected the tools environment's ccache, got '${QGC_CACHE_PROGRAM}'")
+        endif()
     elseif(TEST_CASE STREQUAL "helpers-ccache-pch")
         if(CMAKE_HOST_WIN32)
             return()

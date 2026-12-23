@@ -1,8 +1,8 @@
 name: Install Dependencies
 description: >-
-  Install platform build dependencies: apt packages on Linux, Homebrew packages on macOS, and MSVC
-  with NSIS on Windows. CMake, Ninja, ccache, and mold come from build-setup, and the GStreamer SDK
-  of macOS and Windows from CMake, which downloads it at configure time.
+  Install platform build dependencies: apt packages on Linux, and MSVC with NSIS on Windows. macOS
+  needs none. CMake, Ninja, ccache, and mold come from build-setup, and the GStreamer SDK of macOS
+  and Windows from CMake, which downloads it at configure time.
 
 inputs:
   msvc-arm64:
@@ -25,8 +25,8 @@ runs:
       if: runner.os == 'Windows'
       uses: ./.github/actions/setup-python
 
-    # The helper makes three attempts (20 minutes each on Windows, 10 on macOS) and kills a hung
-    # attempt's whole process tree.
+    # The helper makes three attempts (20 minutes each) and kills a hung attempt's whole
+    # process tree.
     - name: Install MSVC and NSIS (Windows)
       if: runner.os == 'Windows'
       shell: bash
@@ -74,8 +74,3 @@ runs:
       with:
         path: ~/.cache/qgc-apt-archives
         key: ${{ steps.apt-plan.outputs.key }}
-
-    - name: Install Homebrew packages (macOS)
-      if: runner.os == 'macOS'
-      shell: bash
-      run: python3 "${GITHUB_WORKSPACE}/tools/ci/runner/install_dependencies_helper.py" macos

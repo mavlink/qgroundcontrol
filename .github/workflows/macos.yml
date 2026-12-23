@@ -100,9 +100,6 @@ jobs:
           qt-arch: clang_64
           build-type: ${{ matrix.build_type }}
 
-      - name: Install Dependencies
-        uses: ./.github/actions/install-dependencies
-
       - name: CMake configure
         uses: ./.github/actions/cmake-configure
         with:

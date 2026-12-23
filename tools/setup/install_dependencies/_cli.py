@@ -16,7 +16,7 @@ PLATFORM_LABELS: dict[str, str] = {
     "debian": "Debian/Ubuntu (apt-get)",
     "fedora": "Fedora/RHEL (dnf)",
     "arch": "Arch Linux (pacman)",
-    "macos": "macOS (Homebrew)",
+    "macos": "macOS (downloads)",
     "windows": "Windows (installers)",
 }
 _BUILD_TOOLS_NOTE = "Also syncs tools/pyproject.toml's locked `build` group (CMake, Ninja, just)."
@@ -28,7 +28,7 @@ def _list_notes(platform: str) -> list[str]:
     if platform in ("fedora", "arch"):
         return [_BUILD_TOOLS_NOTE]
     if platform == "macos":
-        return []
+        return [f"No packages: installs the pinned ccache into tools/.venv. {_BUILD_TOOLS_NOTE}"]
     return [
         "No packages: installs Visual Studio Build Tools (--msvc), NSIS (--nsis) and the Vulkan SDK"
         " (--vulkan) on request"
@@ -40,9 +40,6 @@ def print_packages(platform: str, category: str | None = None) -> None:
     if not PACKAGE_TABLES.get(platform):
         _c.log_error(f"--print-packages not supported for {platform}")
         sys.exit(1)
-    if platform == "macos" and category:
-        _c.log_warn(f"--category {category} ignored for macos (no categorized package list)")
-        category = None
     print(" ".join(get_packages(platform, category)))
 
 

@@ -384,16 +384,6 @@ ARCH_PACKAGES: dict[str, list[str]] = {
     ],
 }
 
-MACOS_PACKAGES: list[str] = [
-    "cmake",
-    "ninja",
-    "ccache",
-    "git",
-    "pkgconf",
-    "create-dmg",
-    "nasm",
-]
-
 # In the default set, but not needed to build and test QGC: AppImage packaging, debugging, Android's x86
 # OpenSSL (nasm), and what CI, the Docker images and the VMs use. The "build" category leaves them out.
 NOT_NEEDED_TO_BUILD = frozenset(
@@ -418,12 +408,12 @@ NOT_NEEDED_TO_BUILD = frozenset(
     }
 )
 
-# --platform's packages by category; macOS has one uncategorized Homebrew list, Windows none.
+# --platform's packages by category; macOS and Windows have none.
 PACKAGE_TABLES: dict[str, dict[str, list[str]]] = {
     "debian": DEBIAN_PACKAGES,
     "fedora": FEDORA_PACKAGES,
     "arch": ARCH_PACKAGES,
-    "macos": {"homebrew": MACOS_PACKAGES},
+    "macos": {},
     "windows": {},
 }
 
@@ -485,7 +475,6 @@ __all__ = [
     "ARCH_PACKAGES",
     "DEBIAN_PACKAGES",
     "FEDORA_PACKAGES",
-    "MACOS_PACKAGES",
     "NOT_NEEDED_TO_BUILD",
     "OPTIONAL_DEBIAN_PACKAGES",
     "PACKAGE_NAME_RE",

@@ -17,13 +17,11 @@ from setup.install_dependencies._common import (
     download_file,
     get_apt_install_command,
     get_apt_update_command,
-    get_brew_install_command,
     run_apt_install_with_retry,
 )
 from setup.install_dependencies._debian import drop_unavailable_optional
 from setup.install_dependencies._packages import (
     DEBIAN_PACKAGES,
-    MACOS_PACKAGES,
     NOT_NEEDED_TO_BUILD,
     PACKAGE_TABLES,
     debian_jdk_package,
@@ -49,10 +47,6 @@ def test_debian_packages_not_empty() -> None:
 def test_debian_packages_no_duplicates_within_category() -> None:
     for category, pkgs in DEBIAN_PACKAGES.items():
         assert len(pkgs) == len(set(pkgs)), f"Duplicates in category '{category}'"
-
-
-def test_macos_packages_not_empty() -> None:
-    assert MACOS_PACKAGES
 
 
 def test_get_debian_packages_android_is_core_plus_the_build_config_jdk() -> None:
@@ -254,39 +248,28 @@ def test_install_debian_desktop_sets_enable_universe_and_build_tools(category) -
     assert (universe.called, build_tools.called) == (desktop, desktop)
 
 
-def test_get_macos_packages() -> None:
-    pkgs = get_packages("macos")
-    assert "cmake" in pkgs
-    assert "ninja" in pkgs
-    assert "ccache" in pkgs
-    # Homebrew's mold links only ELF, and CMake picks no alternative linker on Apple platforms.
-    assert "mold" not in pkgs
-
-
-def test_install_macos_installs_the_requested_homebrew_packages() -> None:
+@pytest.mark.parametrize("ccache_error", [None, RuntimeError("bad checksum")])
+def test_install_macos_puts_ccache_beside_the_build_tools(
+    ccache_error, tmp_path, monkeypatch
+) -> None:
+    monkeypatch.setenv("QGC_PYTHON_ENV", str(tmp_path))
     with (
-        patch.object(_macos._c, "has_command", return_value=True),
-        patch.object(_macos._c, "is_ci", return_value=True),
-        patch.object(_macos._c, "run_command", return_value=False),
-        patch.object(_macos._c, "get_brew_install_command", return_value=["brew"]) as brew,
+        patch.object(_macos._c, "install_build_tools", return_value=True) as build_tools,
+        patch("setup.install_ccache.install", side_effect=ccache_error) as ccache,
     ):
-        assert _macos.install_macos(packages=["nasm"]) is False
+        assert _macos.install_macos() is (ccache_error is None)
+    build_tools.assert_called_once_with(False)
+    ccache.assert_called_once_with(tmp_path)
 
-    brew.assert_called_once_with(["nasm"])
 
-
-def test_install_macos_installs_only_homebrew_packages() -> None:
+def test_install_macos_dry_run_downloads_nothing() -> None:
     with (
-        patch.object(_macos._c, "has_command", return_value=True),
-        patch.object(_macos._c, "is_ci", return_value=True),
-        patch.object(_macos._c, "get_brew_install_command", return_value=["brew", "install"]),
-        patch.object(_macos._c, "download_file") as download,
-        patch.object(_macos._c, "run_command", return_value=True) as run_command,
+        patch.object(_macos._c, "install_build_tools", return_value=True) as build_tools,
+        patch("setup.install_ccache.install") as ccache,
     ):
-        assert _macos.install_macos() is True
-
-    download.assert_not_called()
-    assert [entry.args[0] for entry in run_command.call_args_list] == [["brew", "install"]]
+        assert _macos.install_macos(dry_run=True) is True
+    build_tools.assert_called_once_with(True)
+    ccache.assert_not_called()
 
 
 def test_get_fedora_packages_categories() -> None:
@@ -321,15 +304,16 @@ def test_list_without_platform_covers_them_all(capsys) -> None:
     assert _cli.PLATFORM_LABELS.keys() == PACKAGE_TABLES.keys()
 
 
-@pytest.mark.parametrize("platform", ["fedora", "arch", "macos"])
+@pytest.mark.parametrize("platform", ["fedora", "arch"])
 def test_print_packages_uses_the_platform_table(platform: str, capsys) -> None:
     _cli.print_packages(platform)
     assert capsys.readouterr().out.split() == get_packages(platform)
 
 
-def test_print_packages_rejects_windows(capsys) -> None:
+@pytest.mark.parametrize("platform", ["macos", "windows"])
+def test_print_packages_rejects_platforms_without_packages(platform: str) -> None:
     with pytest.raises(SystemExit):
-        _cli.print_packages("windows")
+        _cli.print_packages(platform)
 
 
 _OS_RELEASE = "setup.install_dependencies._common._os_release_ids"
@@ -473,44 +457,6 @@ def test_install_build_tools_puts_the_environment_first_on_path(
     assert install_common.os.environ["PATH"] == f"{scripts}{install_common.os.pathsep}/usr/bin"
     assert github_path.called is ci
     assert (f"activate it with . {scripts}/activate" in capsys.readouterr().out) is not ci
-
-
-def test_get_brew_install_command_all_installed_returns_noop() -> None:
-    with patch(
-        "setup.install_dependencies._common.subprocess.run",
-        return_value=completed("pkgconf\nninja\n"),
-    ):
-        cmd = get_brew_install_command(["pkgconf", "ninja"])
-    assert cmd == ["true"]
-
-
-def test_get_brew_install_command_empty_input_returns_noop() -> None:
-    cmd = get_brew_install_command([])
-    assert cmd == ["true"]
-
-
-def test_get_brew_install_command_brew_list_failure_passes_all() -> None:
-    # brew list failure (e.g. brew not yet on PATH) shouldn't suppress installs.
-    with patch(
-        "setup.install_dependencies._common.subprocess.run",
-        return_value=completed(returncode=1),
-    ):
-        cmd = get_brew_install_command(["pkgconf", "ninja"])
-    assert cmd == ["brew", "install", "--quiet", "pkgconf", "ninja"]
-
-
-def test_homebrew_bootstrap_downloads_with_retries_and_runs_non_interactively() -> None:
-    def download(url: str, dest: Path, *args: object, **kwargs: object) -> bool:
-        dest.write_bytes(b"echo brew")
-        return True
-
-    with (
-        patch.object(_macos._c, "download_file", side_effect=download) as dl,
-        patch.object(_macos.subprocess, "run", return_value=completed()) as run,
-    ):
-        assert _macos._install_homebrew() is True
-    assert dl.call_args.args[0] == _macos.HOMEBREW_INSTALL_URL
-    run.assert_called_once_with(["/bin/bash"], input=b"echo brew")
 
 
 def test_install_windows_nsis_dry_run() -> None:

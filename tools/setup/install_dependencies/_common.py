@@ -222,34 +222,6 @@ def install_build_tools(dry_run: bool = False) -> bool:
     return True
 
 
-def _brew_installed_formulae() -> set[str]:
-    """Return the set of currently installed Homebrew formulae names."""
-    result = subprocess.run(
-        ["brew", "list", "--formula", "-1"],
-        capture_output=True,
-        text=True,
-    )
-    if result.returncode != 0:
-        return set()
-    return {line.strip() for line in result.stdout.splitlines() if line.strip()}
-
-
-def get_brew_install_command(packages: list[str]) -> list[str]:
-    """Build brew install command, filtering out packages already installed.
-
-    `brew install <already-installed>` emits a noisy "already installed and
-    up-to-date" warning per package. Pre-filtering with `brew list` is
-    cheaper than parsing the warnings and keeps CI logs clean.
-    """
-    if not packages:
-        return ["true"]  # nothing to do; keep run_command happy
-    installed = _brew_installed_formulae()
-    missing = [p for p in packages if p not in installed]
-    if not missing:
-        return ["true"]
-    return ["brew", "install", "--quiet", *missing]
-
-
 def check_apt_package_available(package: str) -> bool:
     """Check if an apt package has an installation candidate (not merely referenced)."""
     result = subprocess.run(
@@ -368,7 +340,6 @@ __all__ = [
     "download_file",
     "get_apt_install_command",
     "get_apt_update_command",
-    "get_brew_install_command",
     "get_build_config_value",
     "get_dnf_install_command",
     "has_command",

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """
-Install the ccache release that .github/build-config.json pins (`tools.ccache`) on Linux, as CI's
-runners use it, after verifying the release archive's SHA-256. The devcontainer image installs it
-to /usr/local/bin, ahead of the distribution's older ccache on PATH.
+Install the ccache release that .github/build-config.json pins (`tools.ccache`) on Linux or macOS, as
+CI's runners use it, after verifying the release archive's SHA-256. The devcontainer image installs
+it to /usr/local/bin, ahead of the distribution's older ccache on PATH; install_dependencies puts it
+in tools/.venv on macOS.
 
 Usage:
     install_ccache.py [--prefix /usr/local]
@@ -23,18 +24,20 @@ import _bootstrap as _bootstrap
 from common.build_config import pinned_release
 from common.logging import log_error, log_ok
 from common.net import fetch_release_member
-from common.platform import host_arch, is_linux
+from common.platform import host_arch, is_linux, is_macos
 
 
 def install(prefix: Path) -> Path:
     """Install the pinned ccache as <prefix>/bin/ccache and return its path."""
     ccache = pinned_release("ccache")
-    stem = f"ccache-{ccache.version}-linux-{host_arch()}-glibc"
+    platform = "darwin" if is_macos() else f"linux-{host_arch()}-glibc"
+    extension = "tar.gz" if is_macos() else "tar.xz"
+    stem = f"ccache-{ccache.version}-{platform}"
     destination = prefix / "bin" / "ccache"
     with tempfile.TemporaryDirectory() as staging:
         source = fetch_release_member(
-            f"{ccache.url}/{stem}.tar.xz",
-            ccache.sha256[f"linux-{host_arch()}-glibc"],
+            f"{ccache.url}/{stem}.{extension}",
+            ccache.sha256[platform],
             f"{stem}/ccache",
             Path(staging),
         )
@@ -57,8 +60,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--prefix", type=Path, default=Path("/usr/local"))
     args = parser.parse_args(argv)
-    if not is_linux():
-        log_error("install_ccache.py installs the Linux release only")
+    if not (is_linux() or is_macos()):
+        log_error("install_ccache.py installs the Linux and macOS releases only")
         return 1
     try:
         destination = install(args.prefix)

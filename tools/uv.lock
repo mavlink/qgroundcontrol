@@ -1467,6 +1467,19 @@ wheels = [
 ]
 
 [[package]]
+name = "pkgconf"
+version = "3.0.7.post0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "colorama", marker = "os_name == 'nt'" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/d1/fe/95bf0093f0f1bf02ca9aa935c73a8757863cdfdcd8f7d750d83e10d8d154/pkgconf-3.0.7.post0.tar.gz", hash = "sha256:26db22dbba85a818604ff49260c98748af9ded2d145eb6688dbc6ace055a1668", size = 293578, upload-time = "2026-09-22T02:51:34.002Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/df/ea/3d7f83f95f53190d1b9abb9f67b5dfdc3ece092110a0bc1fc60115dcfad9/pkgconf-3.0.7.post0-py3-none-macosx_10_9_x86_64.whl", hash = "sha256:3a688f02e12602b4a2be79d9a54ed598d5c44fc2fe042a7501aae53054e4688d", size = 65321, upload-time = "2026-09-22T02:51:14.861Z" },
+    { url = "https://files.pythonhosted.org/packages/bf/67/fcd20a9e78fd6bba952e982a86e98e0240a95a216143eab389cbef045d43/pkgconf-3.0.7.post0-py3-none-macosx_11_0_arm64.whl", hash = "sha256:47cbf6889d84297b9a4e1741ae016daa4e198f3ec8bab7ce74554cc50b77cce4", size = 63377, upload-time = "2026-09-22T02:51:16.091Z" },
+]
+
+[[package]]
 name = "platformdirs"
 version = "4.14.10"
 source = { registry = "https://pypi.org/simple" }
@@ -1967,6 +1980,7 @@ build = [
     { name = "meson" },
     { name = "ninja" },
     { name = "packaging" },
+    { name = "pkgconf", marker = "sys_platform == 'darwin'" },
     { name = "pre-commit" },
     { name = "prek" },
     { name = "pyyaml" },
@@ -1979,6 +1993,7 @@ coverage = [
     { name = "jinja2" },
     { name = "lxml" },
     { name = "packaging" },
+    { name = "pkgconf", marker = "sys_platform == 'darwin'" },
 ]
 dev = [
     { name = "aqtinstall" },
@@ -1996,6 +2011,7 @@ dev = [
     { name = "meson" },
     { name = "ninja" },
     { name = "packaging" },
+    { name = "pkgconf", marker = "sys_platform == 'darwin'" },
     { name = "pre-commit" },
     { name = "prek" },
     { name = "pymavlink" },
@@ -2019,6 +2035,7 @@ lint = [
     { name = "jsonschema" },
     { name = "lxml" },
     { name = "packaging" },
+    { name = "pkgconf", marker = "sys_platform == 'darwin'" },
     { name = "pyright" },
     { name = "ruff" },
 ]
@@ -2034,6 +2051,7 @@ qt = [
     { name = "jinja2" },
     { name = "lxml" },
     { name = "packaging" },
+    { name = "pkgconf", marker = "sys_platform == 'darwin'" },
 ]
 release = [
     { name = "git-cliff" },
@@ -2044,6 +2062,7 @@ scripts = [
     { name = "jinja2" },
     { name = "lxml" },
     { name = "packaging" },
+    { name = "pkgconf", marker = "sys_platform == 'darwin'" },
 ]
 simulation = [
     { name = "pymavlink" },
@@ -2063,6 +2082,7 @@ test = [
     { name = "jsonschema" },
     { name = "lxml" },
     { name = "packaging" },
+    { name = "pkgconf", marker = "sys_platform == 'darwin'" },
     { name = "pytest" },
     { name = "pytest-randomly" },
     { name = "pytest-subprocess" },
@@ -2085,6 +2105,7 @@ build = [
     { name = "meson" },
     { name = "ninja" },
     { name = "packaging", specifier = ">=24" },
+    { name = "pkgconf", marker = "sys_platform == 'darwin'", specifier = ">=3.0" },
     { name = "pre-commit" },
     { name = "prek", specifier = "==0.6.1" },
     { name = "pyyaml", specifier = ">=6" },
@@ -2097,6 +2118,7 @@ coverage = [
     { name = "jinja2", specifier = ">=3.1" },
     { name = "lxml", specifier = ">=5" },
     { name = "packaging", specifier = ">=24" },
+    { name = "pkgconf", marker = "sys_platform == 'darwin'", specifier = ">=3.0" },
 ]
 dev = [
     { name = "aqtinstall", git = "https://github.com/miurahr/aqtinstall?rev=6f0f842da47c744cdc814cd94da9828d934d7bf0" },
@@ -2115,6 +2137,7 @@ dev = [
     { name = "meson" },
     { name = "ninja" },
     { name = "packaging", specifier = ">=24" },
+    { name = "pkgconf", marker = "sys_platform == 'darwin'", specifier = ">=3.0" },
     { name = "pre-commit" },
     { name = "prek", specifier = "==0.6.1" },
     { name = "pymavlink" },
@@ -2138,6 +2161,7 @@ lint = [
     { name = "jsonschema", specifier = ">=4.23" },
     { name = "lxml", specifier = ">=5" },
     { name = "packaging", specifier = ">=24" },
+    { name = "pkgconf", marker = "sys_platform == 'darwin'", specifier = ">=3.0" },
     { name = "pyright", specifier = "==1.1.414" },
     { name = "ruff", specifier = "==0.17.7" },
 ]
@@ -2153,6 +2177,7 @@ qt = [
     { name = "jinja2", specifier = ">=3.1" },
     { name = "lxml", specifier = ">=5" },
     { name = "packaging", specifier = ">=24" },
+    { name = "pkgconf", marker = "sys_platform == 'darwin'", specifier = ">=3.0" },
 ]
 release = [{ name = "git-cliff", specifier = "==2.14.2" }]
 scripts = [
@@ -2161,6 +2186,7 @@ scripts = [
     { name = "jinja2", specifier = ">=3.1" },
     { name = "lxml", specifier = ">=5" },
     { name = "packaging", specifier = ">=24" },
+    { name = "pkgconf", marker = "sys_platform == 'darwin'", specifier = ">=3.0" },
 ]
 simulation = [{ name = "pymavlink" }]
 terrain = [
@@ -2178,6 +2204,7 @@ test = [
     { name = "jsonschema", specifier = ">=4.23" },
     { name = "lxml", specifier = ">=5" },
     { name = "packaging", specifier = ">=24" },
+    { name = "pkgconf", marker = "sys_platform == 'darwin'", specifier = ">=3.0" },
     { name = "pytest" },
     { name = "pytest-randomly", specifier = ">=5.0" },
     { name = "pytest-subprocess", specifier = ">=1.6" },

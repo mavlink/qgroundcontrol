@@ -46,7 +46,7 @@ endfunction()
 # Configures compiler caching using ccache or sccache if available
 # ----------------------------------------------------------------------------
 function(qgc_config_caching)
-    # cmake-lint: disable=R0915,E1126
+    # cmake-lint: disable=R0912,R0915,E1126
     # Reject unusable cache executables found on PATH.
     function(_qgc_verify_cache_tool _ok _path)
         execute_process(
@@ -62,12 +62,24 @@ function(qgc_config_caching)
         endif()
     endfunction()
 
+    # A rebuilt tools/.venv no longer has the ccache that the cache entry names.
+    if(QGC_CACHE_PROGRAM
+       AND IS_ABSOLUTE "${QGC_CACHE_PROGRAM}"
+       AND NOT EXISTS "${QGC_CACHE_PROGRAM}"
+    )
+        unset(QGC_CACHE_PROGRAM CACHE)
+    endif()
     # Allow presets to prefer a specific backend via QGC_CACHE_BACKEND
     if(QGC_CACHE_BACKEND)
         find_program(QGC_CACHE_PROGRAM NAMES "${QGC_CACHE_BACKEND}" VALIDATOR _qgc_verify_cache_tool)
     endif()
     if(NOT QGC_CACHE_PROGRAM)
-        find_program(QGC_CACHE_PROGRAM NAMES ccache sccache VALIDATOR _qgc_verify_cache_tool)
+        # install_dependencies puts ccache in the tools environment on macOS.
+        find_program(
+            QGC_CACHE_PROGRAM
+            NAMES ccache sccache
+            PATHS "$ENV{QGC_PYTHON_ENV}/bin" "${CMAKE_SOURCE_DIR}/tools/.venv/bin" VALIDATOR _qgc_verify_cache_tool
+        )
     endif()
 
     if(QGC_CACHE_PROGRAM)

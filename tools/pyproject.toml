@@ -12,6 +12,8 @@ scripts = [
   # fastcrc ships no Windows ARM64 wheel, and mavgen falls back to pure-Python CRCs without it.
   "fastcrc>=0.3; platform_machine != 'ARM64'",
   "jinja2>=3.1",
+  # CMake reads the GStreamer SDK with it on macOS, which has no pkg-config of its own.
+  "pkgconf>=3.0; sys_platform == 'darwin'",
 ]
 precommit = [
   # prek runs .pre-commit-config.yaml; pre-commit stays as a fallback runner for one release.
