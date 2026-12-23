@@ -55,7 +55,7 @@ See [test/README.md](../../test/README.md#running-tests) for how tests run and
   [GStreamer self-test](../../src/VideoManager/GStreamer/README.md#boot-self-test) and, on Android,
   the USB serial self-test.
 - Sanitizer options come from CTest (`cmake/QGCTest.cmake`) and override the shell environment.
-  `Linux-sanitizers` excludes `NoSanitizer`. ThreadSanitizer runs only on a Code Analysis dispatch.
+  `Linux-sanitizers` excludes `NoSanitizer`. ThreadSanitizer runs in [Code Analysis](#code-analysis).
 - Manual Linux coverage dispatches also run the `Network|Flaky` tests, which can fail the job.
 - Reproduce a Linux lane with `cmake --workflow --preset Linux-sanitizers` (or `Linux-coverage`).
 - Windows (not the cross build), macOS and Linux arm64 Release run the portable utility tests
@@ -178,6 +178,8 @@ from `just deps` fails there. It uses no caches, as on a first setup.
   everything. Header changes include dependents via `clang-scan-deps`.
 - Compiler analysis builds only `qgc-analysis-headers`; it does not compile or link QGC.
   `qmllint` and ThreadSanitizer do full builds. ASan and UBSan run in `linux.yml`.
+- ThreadSanitizer runs on `master` pushes, where failed tests are advisory (job summary, annotations
+  and the `tsan-output` artifact), and on a dispatch, which fails.
 - clang-tidy is a PyPI wheel pinned by version and SHA-256 in `build-config.json`
   (`analysis.clang_tidy_*`). Clazy and `clang-scan-deps` follow `llvm_version`.
 - Warnings are advisory; errors, missing tools, invalid databases, and timeouts fail the job.

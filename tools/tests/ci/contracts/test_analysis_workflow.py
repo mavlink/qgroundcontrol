@@ -65,7 +65,6 @@ AUTOGEN_TARGET = ["-DCMAKE_AUTOGEN_ORIGIN_DEPENDS=OFF", "-DCMAKE_GLOBAL_AUTOGEN_
             {"event": "pull_request"},
             [*ANALYSIS_CONFIGURE, *AUTOGEN_TARGET, "-DQGC_UNITY_BUILD=OFF"],
         ),
-        ({"event": "push"}, [*ANALYSIS_CONFIGURE, *AUTOGEN_TARGET, "-DQGC_UNITY_BUILD=OFF"]),
         ({"tool": "clazy"}, [*ANALYSIS_CONFIGURE, *AUTOGEN_TARGET, "-DQGC_UNITY_BUILD=OFF"]),
         ({"tool": "clang-tidy"}, [*ANALYSIS_CONFIGURE, *AUTOGEN_TARGET, "-DQGC_UNITY_BUILD=OFF"]),
         ({"tool": "iwyu"}, [*ANALYSIS_CONFIGURE, *AUTOGEN_TARGET, "-DQGC_UNITY_BUILD=OFF"]),
@@ -83,6 +82,25 @@ def test_every_family_gets_its_configure_arguments(leg, expected):
         assert all(arg.split() == [arg] for arg in args)
 
 
+def test_a_master_push_scans_everything_once_and_runs_an_advisory_thread_sanitizer():
+    scan, tsan = build_matrix("push", REPO_ROOT, "", llvm_version=LLVM_VERSION)
+    assert scan["configure_args"] == [
+        *ANALYSIS_CONFIGURE,
+        *AUTOGEN_TARGET,
+        "-DQGC_UNITY_BUILD=OFF",
+    ]
+    args = _parse(scan)
+    assert (args.tools, args.all, args.shard_count) == (["clang-tidy", "clazy"], True, 1)
+    assert args.cache_dir == Path(RESULT_CACHE_DIR)
+    assert [tsan] == build_matrix(
+        "workflow_dispatch", REPO_ROOT, "", llvm_version=LLVM_VERSION, tool="tsan"
+    )
+    # Its known reports do not turn master red, but a run someone asked for fails on them.
+    (run,) = (step for step in JOB["steps"] if step.get("name") == "Run Sanitizer Tests")
+    assert run["continue-on-error"] == "${{ github.event_name == 'push' }}"
+    assert run["with"]["report-name"]
+
+
 def _parse(leg: dict):
     return analyze.parse_args(["--build-dir", "build", *leg["analyze_args"]])
 
@@ -94,7 +112,6 @@ def _parse(leg: dict):
             {"event": "pull_request"},
             {"tools": ["clang-tidy", "clazy"], "all": True, "path": [], "shard_count": 4},
         ),
-        ({"event": "push"}, {"tools": ["clang-tidy", "clazy"], "all": True, "shard_count": 1}),
         (
             {"tool": "clang-tidy", "path": "src/Vehicle/", "analyze_all": False},
             {"tools": ["clang-tidy"], "all": False, "path": ["src/Vehicle/"]},

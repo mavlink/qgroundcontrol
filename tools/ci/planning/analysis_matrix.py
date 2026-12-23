@@ -38,7 +38,7 @@ from common.git import pr_diff_refs
 Leg = dict[str, str | int | list[str]]
 
 COMPILER_TOOLS = ["clang-tidy", "clazy"]
-# Manual dispatch choices and the workflow step family each one runs.
+# Manual dispatch choices and the workflow step family each one runs. Master pushes run tsan too.
 DISPATCH_FAMILIES = {
     "clazy": "compiler",
     "clang-tidy": "compiler",
@@ -285,7 +285,7 @@ def build_matrix(
     analyze_all: bool = True,
     profile_checks: bool = False,
 ) -> list[Leg]:
-    """Return one leg per manual tool, one full job for master pushes, or the PR's shards."""
+    """Return one leg per manual tool, a master push's full scan and ThreadSanitizer legs, or the PR's shards."""
     if event == "workflow_dispatch":
         return [
             dispatch_leg(
@@ -297,8 +297,8 @@ def build_matrix(
             )
         ]
     if event == "push":
-        # A single job saves one complete result cache for pull requests to restore.
-        return compiler_legs(1, "all", llvm_version)
+        # A single scan saves one complete result cache for pull requests to restore.
+        return [*compiler_legs(1, "all", llvm_version), dispatch_leg("tsan", llvm_version)]
     return compiler_legs(*pull_request_plan(root, base, head), llvm_version)
 
 

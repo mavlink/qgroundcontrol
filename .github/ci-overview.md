@@ -72,7 +72,7 @@ manual = `workflow_dispatch`, all = those five; "(paths)" = path filter. Package
 | `publish.yml` | Completion of Linux, Windows, MacOS, or Android; manual | Publish a commit's packages once all four built it | `daily` prerelease on `master`; S3 `builds/<ref>/`; `latest/`, release files on tags |
 | `pre-commit.yml` | PR, MG, push | Required, and advisory WIP and optional, pre-commit checks on changed files | — |
 | `ci-scripts.yml` | PR and push (paths), manual | Python tests on Linux; `windows`-marked tests on Windows | — |
-| `analysis.yml` | PR and `master` push (paths), manual | clang-tidy and Clazy; manual IWYU, qmllint, ThreadSanitizer | — |
+| `analysis.yml` | PR and `master` push (paths), manual | clang-tidy and Clazy; ThreadSanitizer on `master`; manual IWYU, qmllint | — |
 | `codeql.yml` | PR, MG, push, manual | CodeQL for Actions, Java/Kotlin, Python | Code scanning |
 | `clusterfuzzlite.yml` | PR (paths) | MAVLink parser fuzzing | — |
 | `dependency-review.yml` | PR | Fail on new dependencies with high or critical advisories, and on changed tool pins whose digests are not the published ones | — |

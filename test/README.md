@@ -286,16 +286,17 @@ raised timeouts; flags are in [tools/README.md](../tools/README.md#coverage_repo
 CTest sets the enabled sanitizers' `*SAN_OPTIONS` (`halt_on_error=1` plus the generated suppression files) on every test,
 replacing any in your shell; run the test binary directly to try other options.
 
-ThreadSanitizer can't be combined with ASan, and CI runs it only from a manual Analysis workflow dispatch:
+ThreadSanitizer can't be combined with ASan. CI runs it on `master` pushes, as advisory, and from a manual Code Analysis
+dispatch:
 
 ```bash
 cmake --preset Linux-debug -B build-tsan -DQGC_ENABLE_TSAN=ON
 cmake --build build-tsan && ctest --test-dir build-tsan -L "Unit|Integration" -LE "Flaky|Network|NoSanitizer"
 ```
 
-Expect many reports, hundreds for a GStreamer class: Qt, GLib and GStreamer aren't built with TSan, so it misses their
-futex-based locks (`QMutex`, `GMutex`) and cross-thread handoffs. That makes no single report false; before suppressing
-one, check that what orders its two accesses is something TSan can't see.
+Qt, GLib and GStreamer aren't built with TSan, so the tests ignore those libraries' own accesses, and TSan misses their
+futex-based locks (`GMutex`, `QWaitCondition`) and cross-thread handoffs. Expect false reports in the GStreamer classes;
+before suppressing one, check that what orders its two accesses is something TSan can't see.
 
 ## Debugging Test Failures
 
