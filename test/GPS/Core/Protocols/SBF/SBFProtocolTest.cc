@@ -437,8 +437,13 @@ void integrityStatus(GPSTestClock& clock)
     for (const auto& report : sbf.reports<GPSIntegrityReport>()) {
         antennas.emplace_back(report.antenna.state, report.outputOverflowUs != 0);
     }
-    const decltype(antennas) expectedAntennas{{Antenna::Ok, false}, {Antenna::Short, false}, {Antenna::Unknown, true}};
+    // The third status also reports lost output, which is expected just after connecting.
+    const decltype(antennas) expectedAntennas{{Antenna::Ok, false}, {Antenna::Short, false}, {Antenna::Unknown, false}};
     QVERIFY(antennas == expectedAntennas);
+    sbf.events.clear();
+    clock.advanceBy(6000000);
+    (void) sbf->consume(*receiverStatus);
+    QVERIFY(sbf.reports<GPSIntegrityReport>().back().outputOverflowUs != 0);
 
     // A block that ends before its bands says nothing.
     sbf.events.clear();

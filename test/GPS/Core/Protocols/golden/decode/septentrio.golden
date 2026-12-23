@@ -30,7 +30,7 @@ file fixtures/synthetic-invalid-time.sbf bytes=288
 file fixtures/synthetic-receiver-status.sbf bytes=96
     integrity receipt=1 jamming=unknown/0 spoofing=unknown/0 antenna=ok/1 output-overflow=0
     integrity receipt=1 jamming=unknown/0 spoofing=unknown/0 antenna=short/1 output-overflow=0
-    integrity receipt=1 jamming=unknown/0 spoofing=unknown/0 antenna=unknown/1 output-overflow=1
+    integrity receipt=1 jamming=unknown/0 spoofing=unknown/0 antenna=unknown/1 output-overflow=0
 file fixtures/synthetic-rf-status.sbf bytes=152
     integrity receipt=1 jamming=ok/1 spoofing=none/1 antenna=unknown/0 output-overflow=0
     integrity receipt=1 jamming=warning/1 spoofing=none/1 antenna=unknown/0 output-overflow=0

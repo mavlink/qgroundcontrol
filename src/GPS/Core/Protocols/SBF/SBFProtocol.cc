@@ -22,6 +22,7 @@
 #include "GPSStreamDemux.h"
 #include "GPSSurveyClock.h"
 #include "GPSTime.h"
+#include "MonotonicClock.h"
 #include "NMEASentence.h"
 #include "QGCLoggingCategory.h"
 #include "SBF/SBFBlocks.h"
@@ -34,6 +35,8 @@ namespace {
 
 constexpr double DNU = 100000.0;
 constexpr qsizetype DESCRIPTOR_SIZE = 4;
+/// A receiver left streaming while nothing read its output reports the loss for a second or two after that resumes.
+constexpr std::chrono::seconds CONGESTION_GRACE{5};
 
 GPSPositionReport::FixType fixType(uint8_t modeType)
 {
@@ -171,6 +174,8 @@ private:
     /// The latest usable heading, whose accuracy follows in a block of its own.
     std::optional<Heading> _heading;
     GPSIntegrityReport _integrity{};
+    /// When the first ReceiverStatus arrived.
+    std::optional<uint64_t> _statusSinceUs;
     GPSNMEAStream _nmea{GPSNMEAStream::Navigation::ReceiverSpecific};
 };
 
@@ -183,6 +188,7 @@ bool Protocol::configure(GPSCommandChannel& channel, GPSConfig config, unsigned&
     _lastEpoch.reset();
     _heading.reset();
     _integrity = {};
+    _statusSinceUs.reset();
     _nmea.reset(channel.stream());
     channel.stream().setEnabled(GPSFrameKind::RTCM3, false);
     channel.stream().setEnabled(GPSFrameKind::NMEASentence, false);
@@ -272,7 +278,10 @@ GPSReceiveUpdates Protocol::_decodeReceiverStatus(const GPSFrame& frame, GPSDeco
     const auto status = Wire::decode<SBF::ReceiverStatus>(frame.bytes);
     const uint64_t now = context.nowUs();
     _integrity.antenna = {.timestampUs = now, .state = status.antennaOvercurrent() ? Antenna::Short : status.antennaPowered() ? Antenna::Ok : Antenna::Unknown};
-    if (status.outputCongested()) {
+    if (!_statusSinceUs) {
+        _statusSinceUs = now;
+    }
+    if (status.outputCongested() && !MonotonicClock::withinAge(*_statusSinceUs, now, CONGESTION_GRACE)) {
         _integrity.outputOverflowUs = now;
     }
     context.publishIntegrity(_integrity);
