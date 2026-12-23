@@ -4,7 +4,7 @@
 
 #include <QtCore/QJsonObject>
 #include <QtCore/QString>
-#include <QtQmlIntegration/QtQmlIntegration>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 /// A WGS84 position in degrees with ellipsoid height and accuracy in meters.
 struct RTKBaseSite

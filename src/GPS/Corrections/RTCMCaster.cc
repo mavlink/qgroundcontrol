@@ -37,7 +37,8 @@ CasterRequest parseCasterRequest(const QByteArray& header)
     CasterRequest result;
     result.valid = true;
     result.mountpoint = request.at(1).sliced(1);
-    for (const QByteArray& line : lines.sliced(1)) {
+    const QList<QByteArray> fields = lines.sliced(1);
+    for (const QByteArray& line : fields) {
         const qsizetype colon = line.indexOf(':');
         if (colon < 0) {
             continue;
@@ -122,7 +123,8 @@ void RTCMCaster::stop()
     _timeoutTask.cancel();
     const bool hadClients = clientCount() > 0;
     const auto clients = std::exchange(_clients, {});
-    for (QTcpSocket* const socket : clients.keys()) {
+    for (auto client = clients.cbegin(); client != clients.cend(); ++client) {
+        QTcpSocket* const socket = client.key();
         (void) disconnect(socket, nullptr, this, nullptr);
         socket->abort();
         socket->deleteLater();

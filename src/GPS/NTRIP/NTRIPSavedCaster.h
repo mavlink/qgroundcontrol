@@ -4,7 +4,7 @@
 
 #include <QtCore/QJsonObject>
 #include <QtCore/QString>
-#include <QtQmlIntegration/QtQmlIntegration>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 struct NTRIPConnectionConfig;
 

@@ -35,6 +35,12 @@ QGCLoggingCategory::QGCLoggingCategory(const QString& category)
     }
 }
 
+bool QGCLoggingCategory::add(const char* category)
+{
+    const QGCLoggingCategory registration(QString::fromUtf8(category));
+    return true;
+}
+
 QStringList qgcObserveLoggingCategories(QObject* context, std::function<void(const QString&)> observer)
 {
     auto& state = registry();

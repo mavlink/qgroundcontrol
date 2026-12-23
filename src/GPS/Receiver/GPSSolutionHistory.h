@@ -7,7 +7,7 @@
 #include <QtCore/QList>
 #include <QtCore/QObject>
 #include <QtGui/QPolygonF>
-#include <QtQmlIntegration/QtQmlIntegration>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "GPSReceiverReports.h"
 

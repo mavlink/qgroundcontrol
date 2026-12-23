@@ -36,7 +36,8 @@ bool GPSReceiverSerialPorts::supported()
 QList<int> GPSReceiverSerialPorts::baudRates()
 {
     QList<int> rates;
-    for (const QString& text : SerialPortManager::supportedBaudRates()) {
+    const QStringList supported = SerialPortManager::supportedBaudRates();
+    for (const QString& text : supported) {
         const uint32_t rate = text.toUInt();
         if (gpsValidExplicitBaudRate(rate) && !rates.contains(static_cast<int>(rate))) {
             rates.append(static_cast<int>(rate));
@@ -133,7 +134,7 @@ QString GPSReceiverSerialPorts::persistentName(const QString& device) const
     if (!_ports) {
         return device;
     }
-    const QString persistent = _ports->persistentName(device);
+    QString persistent = _ports->persistentName(device);
     if (persistent != location(device)) {
         return persistent;
     }
@@ -227,7 +228,8 @@ QStringList GPSReceiverSerialPorts::rtkReceiverPorts(const QString& pending, con
         return receivers;
     }
     QSet<QString> seenDevices;
-    for (const auto& port : _ports->availablePorts()) {
+    const auto ports = _ports->availablePorts();
+    for (const auto& port : ports) {
         if (port.boardType != QGCSerialPortInfo::BoardTypeRTKGPS || port.bootloader || excluded(port.systemLocation)) {
             continue;
         }

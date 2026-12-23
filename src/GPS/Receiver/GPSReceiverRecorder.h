@@ -4,7 +4,7 @@
 #include <QtCore/QFile>
 #include <QtCore/QObject>
 #include <QtCore/QString>
-#include <QtQmlIntegration/QtQmlIntegration>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 /// Records what a receiver sends, unchanged, so that a problem can be reproduced and other GNSS tools can read it.
 /// It starts only when asked to, as the data tells where the receiver is, and continues when the receiver reconnects.

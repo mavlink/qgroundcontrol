@@ -58,9 +58,9 @@ GPSManager::GPSManager(QObject* parent, RuntimeScheduler* scheduler, SerialPortM
     qCDebug(GPSManagerLog) << this;
     _receiver->setOtherReceiver(_positionReceiver);
     _positionReceiver->setOtherReceiver(_receiver);
-    for (const auto signal : {&GPSReceiver::receiverChanged, &GPSReceiver::errorMessageChanged, &GPSReceiver::configurationChanged}) {
-        connect(_receiver, signal, this, &GPSManager::_updateBaseStart);
-    }
+    connect(_receiver, &GPSReceiver::receiverChanged, this, &GPSManager::_updateBaseStart);
+    connect(_receiver, &GPSReceiver::errorMessageChanged, this, &GPSManager::_updateBaseStart);
+    connect(_receiver, &GPSReceiver::configurationChanged, this, &GPSManager::_updateBaseStart);
     for (GPSReceiver* const receiver : {_receiver, _positionReceiver}) {
         connect(receiver, &GPSReceiver::receiverChanged, this, &GPSManager::_updateNtripReceiver);
     }
