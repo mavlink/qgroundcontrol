@@ -178,6 +178,24 @@ void OfflineMapSetInfoUITest::_setInfoResumeDownloadCompletes()
     stopUI();
 }
 
+void OfflineMapSetInfoUITest::_setOfAMapThatForbidsDownloadsCanOnlyBeDeleted()
+{
+    SeededTileSet spec;
+    spec.name = uniqueSetName(QStringLiteral("UITest Forbidden"));
+    spec.mapType = QStringLiteral("Street Map");
+    spec.savedTileCount = 0;
+    QVERIFY(seedTileSet(spec) != 0);
+
+    QVERIFY_NO_FAILURE(startUI());
+    QVERIFY(openSettingsPage(QStringLiteral("Maps")));
+    QVERIFY(openSetInfo(spec.name));
+
+    QVERIFY(verifyEnabled(QStringLiteral("offlineMapEditor_deleteButton"), true, QStringLiteral("no tile will come")));
+    QVERIFY(verifyVisibility(QStringLiteral("offlineMapEditor_resumeButton"), false, QStringLiteral("download not allowed")));
+
+    stopUI();
+}
+
 void OfflineMapSetInfoUITest::_defaultSetInfo()
 {
     QVERIFY_NO_FAILURE(startUI());

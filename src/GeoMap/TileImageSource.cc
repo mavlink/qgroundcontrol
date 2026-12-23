@@ -44,6 +44,12 @@ bool isBingEmptyTile(int mapId, const QByteArray& data)
     return provider && provider->isBingProvider();
 }
 
+bool isRefusal(int mapId, const QByteArray& data)
+{
+    const SharedMapProvider provider = UrlFactory::getMapProviderFromMapId(mapId);
+    return provider && provider->isRefusalImage(data);
+}
+
 }  // namespace
 
 TileImageSource::TileImageSource(const QString& mapType, QObject* parent, QNetworkAccessManager* networkManager)
@@ -263,6 +269,11 @@ void TileImageSource::_startNetworkFetch(const TileMath::TileKey& key)
             _showCoarserTile(key, waiters);
             return;
         }
+        if (isRefusal(_mapId, data)) {
+            _warnFailure(key, QStringLiteral("the server refused the request with a picture"));
+            failAll(true);
+            return;
+        }
         if (data.isEmpty()) {
             _warnFailure(key, QStringLiteral("network fetch returned empty body"));
             failAll(false);
@@ -308,8 +319,8 @@ void TileImageSource::_showCoarserTile(const TileMath::TileKey& key, const QList
 void TileImageSource::_deliver(const TileMath::TileKey& key, const QByteArray& data)
 {
     QImage image;
-    if (isBingEmptyTile(_mapId, data) || !image.loadFromData(data)) {
-        // An unusable cached body (placeholder or corrupt) is a miss, not a
+    if (isBingEmptyTile(_mapId, data) || isRefusal(_mapId, data) || !image.loadFromData(data)) {
+        // An unusable cached body (placeholder, refusal or corrupt) is a miss, not a
         // failure: failing here would re-read the same bytes on every paced
         // retry, blocking the network fallback until cache eviction
         qCDebug(GeoMapTileImageSourceLog) << "tile" << key << "cached entry unusable, fetching from network";

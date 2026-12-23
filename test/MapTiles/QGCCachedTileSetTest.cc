@@ -328,6 +328,19 @@ void QGCCachedTileSetTest::_testPendingTileIsRequestedFromItsOwnProvider()
     QCOMPARE(QGCCachedTileSet::downloadRequest(tile).url(), UrlFactory::getTileURL(terrain, 1308, 2865, 13));
 }
 
+void QGCCachedTileSetTest::_testSetOfAMapThatForbidsDownloadsStartsNone()
+{
+    // As earlier versions left them, with tiles still to download
+    QGCCachedTileSet tileSet(QStringLiteral("test"));
+    tileSet.setType(QStringLiteral("Street Map"));
+    tileSet.setTotalTileCount(1);
+
+    expectLogMessage("MapTiles.QGCCachedTileSet", QtWarningMsg, QRegularExpression(QStringLiteral("must not be downloaded")));
+    tileSet.resumeDownloadTask();
+    verifyExpectedLogMessage();
+    QVERIFY(!tileSet.downloading());
+}
+
 void QGCCachedTileSetTest::_testDownloadWaitsForTheDataVersionCheck_data()
 {
     QTest::addColumn<QString>("type");

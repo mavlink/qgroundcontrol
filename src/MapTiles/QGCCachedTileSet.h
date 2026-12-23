@@ -29,6 +29,7 @@ class QGCCachedTileSet : public QObject
     Q_PROPERTY(QDateTime creationDate   READ creationDate   CONSTANT)
     Q_PROPERTY(bool      defaultSet     READ defaultSet     CONSTANT)
     Q_PROPERTY(bool      elevation      READ elevation      CONSTANT)
+    Q_PROPERTY(bool      downloadable   READ downloadable   CONSTANT)
     Q_PROPERTY(quint64   id             READ id             CONSTANT)
 
     Q_PROPERTY(QString name               READ name                                 NOTIFY nameChanged)
@@ -104,6 +105,8 @@ public:
 
     /// True if the set holds terrain elevation tiles, which are not pictures a map can show
     bool elevation() const;
+    /// False if the provider of the map does not allow offline tile sets. Earlier versions made such sets
+    bool downloadable() const;
     bool deleting() const { return _deleting; }
     bool downloading() const { return _downloading; }
     quint32 errorCount() const { return _errorCount; }

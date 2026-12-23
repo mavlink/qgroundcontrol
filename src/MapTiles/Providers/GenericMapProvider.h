@@ -111,17 +111,24 @@ private:
     const QString _mapUrl = QStringLiteral("https://api.tiles.openaip.net/api/data/openaip/%1/%2/%3.png");
 };
 
+/// The tile usage policy (https://operations.osmfoundation.org/policies/tiles/) asks for HTTPS and for the name of the
+/// application. A request that poses as a browser, or as one of openstreetmap.org, gets a picture of a refusal. The
+/// policy forbids downloading tiles for offline use, and blocks applications that do.
 class OpenStreetMapProvider : public MapProvider
 {
 public:
     OpenStreetMapProvider()
-        : MapProvider(QStringLiteral("Street Map"), QStringLiteral("https://www.openstreetmap.org"), QStringLiteral("png"), QGC_AVERAGE_TILE_SIZE, MapProvider::StreetMap)
+        : MapProvider(QStringLiteral("Street Map"), QString(), QStringLiteral("png"), QGC_AVERAGE_TILE_SIZE, MapProvider::StreetMap)
     {}
+
+    const char* userAgent() const final { return "QGroundControl"; }
+    bool allowsOfflineDownload() const final { return false; }
+    bool isRefusalImage(QByteArrayView image) const final;
 
 private:
     QString _getURL(int x, int y, int zoom) const final;
 
-    const QString _mapUrl = QStringLiteral("http://tile.openstreetmap.org/%1/%2/%3.png");
+    const QString _mapUrl = QStringLiteral("https://tile.openstreetmap.org/%1/%2/%3.png");
 };
 
 class StatkartMapProvider : public MapProvider
@@ -180,7 +187,7 @@ public:
 private:
     QString _getURL(int x, int y, int zoom) const final;
 
-    const QString _mapUrl = QStringLiteral("http://map.eniro.com/geowebcache/service/tms1.0.0/map/%1/%2/%3.%4");
+    const QString _mapUrl = QStringLiteral("https://map.eniro.com/geowebcache/service/tms1.0.0/map/%1/%2/%3.%4");
 };
 
 class MapQuestMapProvider : public MapProvider

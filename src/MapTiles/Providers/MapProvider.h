@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QtCore/QByteArray>
+#include <QtCore/QByteArrayView>
 #include <QtCore/QString>
 #include <QtCore/QUrl>
 
@@ -62,6 +63,9 @@ public:
     /// False for a map all of whose tiles are in the tile cache: a tile that is not there does not exist
     virtual bool hasServer() const { return true; }
 
+    /// False for a map whose tiles must not be downloaded ahead of being looked at, for an offline tile set
+    virtual bool allowsOfflineDownload() const { return hasServer(); }
+
     /// Finest zoom the provider has imagery for. Above it the server answers with a
     /// placeholder instead of an error (TianDiTu returns the same fixed image for every
     /// level past 18), so tiles must be shown from this level rather than requested.
@@ -75,11 +79,21 @@ public:
     /// A provider whose server rejects that default overrides this.
     virtual const char* userAgent() const { return nullptr; }
 
+    /// True for a picture that the server sends in place of a tile, with the HTTP status of one, when it refuses the
+    /// request. It must not be saved as a tile, and one that was saved must be fetched again.
+    virtual bool isRefusalImage(QByteArrayView image) const
+    {
+        Q_UNUSED(image);
+        return false;
+    }
+
     virtual QGCTileSet getTileCount(int zoom, double topleftLon, double topleftLat, double bottomRightLon, double bottomRightLat) const;
 
 protected:
     QString _tileXYToQuadKey(int tileX, int tileY, int levelOfDetail) const;
     int _getServerNum(int x, int y, int max) const;
+    /// Whether @a image is the one of that size and SHA-256 (in lower case hex). The size spares hashing other images.
+    static bool _isImage(QByteArrayView image, qsizetype size, QByteArrayView sha256);
 
     /// The language that a request names for the labels of its tile: the one QGroundControl is in, as "de-DE"
     static QString _labelLanguage();

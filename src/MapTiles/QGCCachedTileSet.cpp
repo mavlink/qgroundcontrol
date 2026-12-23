@@ -46,8 +46,19 @@ bool QGCCachedTileSet::elevation() const
     return UrlFactory::getElevationProviderTypes().contains(_type);
 }
 
+bool QGCCachedTileSet::downloadable() const
+{
+    const SharedMapProvider provider = UrlFactory::getMapProviderFromProviderType(_type);
+    return provider && provider->allowsOfflineDownload();
+}
+
 void QGCCachedTileSet::createDownloadTask()
 {
+    if (!downloadable()) {
+        qCWarning(QGCCachedTileSetLog) << "Tiles of this map must not be downloaded for offline use:" << _type;
+        return;
+    }
+
     if (_cancelPending) {
         setDownloading(false);
         return;
@@ -378,6 +389,12 @@ void QGCCachedTileSet::tileDownloaded(const QString& hash, QByteArray image)
     const SharedMapProvider mapProvider = UrlFactory::getMapProviderFromProviderType(type);
     if (!mapProvider) {
         qCWarning(QGCCachedTileSetLog) << "Invalid map provider for type:" << type;
+        _tileUnusable(hash);
+        return;
+    }
+
+    if (mapProvider->isRefusalImage(image)) {
+        qCWarning(QGCCachedTileSetLog) << "The server refused the request for tile" << hash;
         _tileUnusable(hash);
         return;
     }

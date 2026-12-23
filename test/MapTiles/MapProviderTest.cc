@@ -13,6 +13,7 @@
 #include "Fact.h"
 #include "GenericMapProvider.h"
 #include "MapProvider.h"
+#include "QGCMapEngineManager.h"
 #include "QGCMapUrlEngine.h"
 #include "QGCTileSet.h"
 #include "SettingsManager.h"
@@ -291,22 +292,87 @@ void MapProviderTest::_testTianDiTuMaximumZoom()
     QVERIFY(other.getTileCount(19, 119.3, 29.2, 119.5, 29.0).tileCount > 0);
 }
 
-// --- TianDiTu User-Agent ---
+// --- Offline tile sets ---
 
-void MapProviderTest::_testTianDiTuUserAgent()
+void MapProviderTest::_testOfflineTileSetsAreOfMapsThatAllowThem()
 {
-    // The server answers 403 to a browser User-Agent, which is what every other provider gets,
-    // so TianDiTu has to identify as the application
-    TianDiTuSatelliteProvider satellite;
-    QVERIFY(satellite.userAgent() != nullptr);
-    QVERIFY(!QByteArray(satellite.userAgent()).contains("Mozilla"));
+    QStringList downloadable = UrlFactory::getProviderTypes();
+    // The policy of its servers forbids it
+    QVERIFY(downloadable.removeOne(QStringLiteral("Street Map")));
+    // Has no server
+    QVERIFY(downloadable.removeOne(QStringLiteral("MBTiles Imported")));
+    QCOMPARE(QGCMapEngineManager::mapList(), downloadable);
+}
 
-    TianDiTuRoadProvider road;
-    QVERIFY(road.userAgent() != nullptr);
+// --- Tile requests ---
 
-    // Other providers keep the shared default
-    TestableMapProvider other;
-    QVERIFY(other.userAgent() == nullptr);
+void MapProviderTest::_testRequestIdentity_data()
+{
+    QTest::addColumn<QString>("providerType");
+    QTest::addColumn<bool>("namesApplication");
+    QTest::addColumn<bool>("hasReferer");
+
+    // Refuses a request that poses as a browser, or as one of its own web site
+    QTest::newRow("OpenStreetMap") << QStringLiteral("Street Map") << true << false;
+    // Answers 403 to a browser
+    QTest::newRow("TianDiTu") << QStringLiteral("TianDiTu Satellite") << true << true;
+    QTest::newRow("Bing") << QStringLiteral("Bing Road") << false << true;
+}
+
+void MapProviderTest::_testRequestIdentity()
+{
+    QFETCH(QString, providerType);
+    QFETCH(bool, namesApplication);
+    QFETCH(bool, hasReferer);
+
+    const QNetworkRequest request = UrlFactory::getNetworkRequest(UrlFactory::getMapIdFromProviderType(providerType), 53, 23, 6);
+    QCOMPARE(request.header(QNetworkRequest::UserAgentHeader).toString() == QStringLiteral("QGroundControl"), namesApplication);
+    QCOMPARE(request.hasRawHeader("Referer"), hasReferer);
+}
+
+void MapProviderTest::_testTileUrlScheme_data()
+{
+    QTest::addColumn<QString>("providerType");
+    QTest::addColumn<QString>("scheme");
+
+    // A request tells where the user looks and often holds a token, so it goes over HTTPS. The exceptions:
+    const QStringList plainHttp = {
+        // The names of its servers no longer resolve
+        QStringLiteral("MapQuest Map"),
+        QStringLiteral("MapQuest Sat"),
+        // Not known to serve tiles over HTTPS, which takes a key to find out
+        QStringLiteral("VWorld Street Map"),
+        QStringLiteral("VWorld Satellite Map"),
+    };
+    for (const SharedMapProvider& provider : UrlFactory::getProviders()) {
+        const QString type = provider->getMapName();
+        // The URL of this one is the user's
+        if (provider->hasServer() && (type != QStringLiteral("CustomURL Custom"))) {
+            QTest::newRow(qPrintable(type)) << type << (plainHttp.contains(type) ? QStringLiteral("http") : QStringLiteral("https"));
+        }
+    }
+}
+
+void MapProviderTest::_testTileUrlScheme()
+{
+    QFETCH(QString, providerType);
+    QFETCH(QString, scheme);
+
+    // These have no URL without a token
+    AppSettings* const appSettings = SettingsManager::instance()->appSettings();
+    appSettings->mapboxToken()->setRawValue(QStringLiteral("token"));
+    appSettings->tiandituToken()->setRawValue(QStringLiteral("token"));
+
+    // A tile in Korea: VWorld has a URL for no other
+    QCOMPARE(UrlFactory::getTileURL(providerType, 873, 396, 10).scheme(), scheme);
+}
+
+void MapProviderTest::_testTileIsNoRefusalImage()
+{
+    // A refusal is told by its content: a tile of the same size is a tile
+    for (const qsizetype refusalSize : {6672, 6725}) {
+        QVERIFY(!OpenStreetMapProvider().isRefusalImage(QByteArray(refusalSize, 'x')));
+    }
 }
 
 UT_REGISTER_TEST(MapProviderTest)

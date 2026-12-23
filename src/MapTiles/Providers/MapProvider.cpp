@@ -2,6 +2,7 @@
 
 #include <cmath>
 
+#include <QtCore/QCryptographicHash>
 #include <QtCore/QLocale>
 #include <QtCore/QUrl>
 #include <QtCore/QtMath>
@@ -101,6 +102,11 @@ QString MapProvider::_tileXYToQuadKey(int tileX, int tileY, int levelOfDetail) c
 int MapProvider::_getServerNum(int x, int y, int max) const
 {
     return (x + 2 * y) % max;
+}
+
+bool MapProvider::_isImage(QByteArrayView image, qsizetype size, QByteArrayView sha256)
+{
+    return (image.size() == size) && (QCryptographicHash::hash(image, QCryptographicHash::Sha256).toHex() == sha256);
 }
 
 int MapProvider::long2tileX(double lon, int z) const

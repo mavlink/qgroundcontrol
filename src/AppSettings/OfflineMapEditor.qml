@@ -180,7 +180,7 @@ GeoMapView {
             color: Qt.rgba(qgcPal.window.r, qgcPal.window.g, qgcPal.window.b, 0.85)
             radius: ScreenTools.defaultFontPixelWidth * 0.5
 
-            property bool _extraButton: !_map._defaultSet && _map.tileSet && !_map.tileSet.complete
+            property bool _extraButton: !_map._defaultSet && _map.tileSet && !_map.tileSet.complete && _map.tileSet.downloadable
 
             property real _labelWidth: ScreenTools.defaultFontPixelWidth * 10
             property real _valueWidth: ScreenTools.defaultFontPixelWidth * 14
@@ -279,14 +279,14 @@ GeoMapView {
                     QGCButton {
                         objectName: "offlineMapEditor_resumeButton"
                         text: qsTr("Resume Download")
-                        visible: _map.tileSet && !_map._defaultSet && !_map.tileSet.complete && !_map.tileSet.downloading
+                        visible: _map.tileSet && infoView._extraButton && !_map.tileSet.downloading
                         width: ScreenTools.defaultFontPixelWidth * 16
                         onClicked: _map.tileSet.resumeDownloadTask()
                     }
                     QGCButton {
                         objectName: "offlineMapEditor_cancelDownloadButton"
                         text: qsTr("Cancel Download")
-                        visible: _map.tileSet && !_map._defaultSet && !_map.tileSet.complete && _map.tileSet.downloading
+                        visible: _map.tileSet && infoView._extraButton && _map.tileSet.downloading
                         width: ScreenTools.defaultFontPixelWidth * 16
                         onClicked: _map.tileSet.cancelDownloadTask()
                     }
@@ -295,7 +295,8 @@ GeoMapView {
                         text: qsTr("Delete")
                         width: ScreenTools.defaultFontPixelWidth * (infoView._extraButton ? 6 : 10)
                         onClicked: deleteConfirmationDialogFactory.open()
-                        enabled: _map.tileSet && _map.tileSet.savedTileSize > 0
+                        // A set that cannot be downloaded may never get a tile
+                        enabled: _map.tileSet && (_map.tileSet.savedTileSize > 0 || (!_map._defaultSet && !_map.tileSet.downloadable))
                     }
                     QGCButton {
                         objectName: "offlineMapEditor_infoOkButton"
@@ -533,7 +534,7 @@ GeoMapView {
                                 Component.onCompleted: {
                                     let index = mapCombo.find(_map.mapType)
                                     if (index === -1) {
-                                        // The map of imported tiles, which has none to download
+                                        // Its provider does not allow it, or it is the map of imported tiles, which has none to download
                                         index = 0
                                         _map.mapType = textAt(index)
                                     }

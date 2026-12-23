@@ -603,7 +603,7 @@ QStringList QGCMapEngineManager::mapList()
 {
     QStringList types;
     for (const SharedMapProvider& provider : UrlFactory::getProviders()) {
-        if (provider->hasServer()) {
+        if (provider->allowsOfflineDownload()) {
             types.append(provider->getMapName());
         }
     }

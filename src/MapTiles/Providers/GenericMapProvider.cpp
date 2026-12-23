@@ -36,6 +36,13 @@ QString OpenAIPMapProvider::_getURL(int x, int y, int zoom) const
     return url;
 }
 
+bool OpenStreetMapProvider::isRefusalImage(QByteArrayView image) const
+{
+    // "418 Access blocked" and "403 Access blocked"
+    return _isImage(image, 6672, "ed65ab236c17a3d866bd5e097c7a79b433b8bba2d590c8e5d3ff1649437c7ff1") ||
+        _isImage(image, 6725, "109722facb0459991ce2c9983b3ae40232e84be7273aaa454071b50049e3d88b");
+}
+
 QString OpenStreetMapProvider::_getURL(int x, int y, int zoom) const
 {
     return _mapUrl.arg(zoom).arg(x).arg(y);
