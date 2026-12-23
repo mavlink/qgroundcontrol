@@ -41,6 +41,15 @@ runs:
         INPUT_EXTRA_ARGS: -DQGC_RUN_APPIMAGELINT=OFF ${{ inputs.extra-args }}
         INPUT_USE_QT_CMAKE: ${{ inputs.use-qt-cmake }}
 
+    # Only a pull request plans a key; other events save the results with the compiler cache.
+    - name: Save configure-check results
+      if: steps.configure.outputs.check_results_saved == 'true' && env.QGC_CHECK_RESULTS_KEY != ''
+      continue-on-error: true
+      uses: actions/cache/save@v6
+      with:
+        path: .cache/ccache/qgc-configure-checks
+        key: ${{ env.QGC_CHECK_RESULTS_KEY }}
+
     # CMake 4 records its try_compile and find_* results in CMakeConfigureLog.yaml, not
     # CMakeOutput.log and CMakeError.log.
     - name: Upload configure logs

@@ -874,6 +874,25 @@ def test_configure_check_reuse(line: str, expected: str) -> None:
     assert configure_checks(f"{line}\n") == expected
 
 
+@pytest.mark.parametrize(
+    ("line", "saved"),
+    [
+        ("-- QGC: Saved 576 configure-check results to /c/x.cmake", "true"),
+        ("-- QGC: Reused 576 configure-check results from /c/x.cmake", "false"),
+    ],
+)
+def test_configure_reports_whether_it_saved_check_results(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, gh_output: Path, line: str, saved: str
+) -> None:
+    def fake_configure(_config: CMakeConfig, *, log_file: Path) -> int:
+        log_file.write_text(f"{line}\n", encoding="utf-8")
+        return 0
+
+    monkeypatch.setattr("ci.compile.cmake_helper.configure", fake_configure)
+    assert main(["configure", "--preset", "Linux", "--build-dir", str(tmp_path)]) == 0
+    assert read_github_file(gh_output)["check_results_saved"] == saved
+
+
 def test_configure_that_raises_still_reports_its_failure_and_logs_artifact(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,

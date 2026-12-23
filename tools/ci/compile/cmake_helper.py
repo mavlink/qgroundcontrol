@@ -455,6 +455,8 @@ def cmd_configure(args: argparse.Namespace) -> int:
     else:
         print(f"Configure failed after {duration}s", flush=True)
         error = report_configure_failure(output, exit_code, build_dir)
+    saved_checks = any(match["saved"] for match in _CHECK_RESULTS.finditer(output))
+    write_github_output({"check_results_saved": str(saved_checks).lower()})
     write_configure_summary(
         build_dir, args.preset, "passed" if exit_code == 0 else "failed", duration, output, error
     )

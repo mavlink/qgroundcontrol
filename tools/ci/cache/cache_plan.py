@@ -55,6 +55,7 @@ CPM_KEY_PREFIX = "cpm-sources-v3"
 # Configure-check results ride inside the ccache directory, which every leg already restores and
 # saves; ccache's cleanup only manages its own hashed subdirectories.
 CHECK_RESULT_CACHE_SUBDIR = "qgc-configure-checks"
+CHECK_RESULT_KEY_PREFIX = "configure-checks-v1"
 # Pull requests skip saving a compiler or moc cache their build missed fewer times than this:
 # each save uploads the whole archive. Other events always save.
 PR_SAVE_MIN_MISSES = "20"
@@ -368,12 +369,20 @@ def plan_caches(inputs: CacheInputs, workspace: Path) -> CachePlan:
     root = workspace.resolve()
     environment.update(prepare_cpm_cache(CPM_MODULES, workspace))
     fingerprint = compute_cpm_fingerprint(root)
+    outputs["check_results_key"] = outputs["check_results_restore_keys"] = ""
     if tool == "ccache" and not uncached:
         environment.update(
             check_result_cache_environment(
                 environment["CCACHE_DIR"], fingerprint, inputs.runner_image
             )
         )
+        # A pull request often saves no compiler cache, so one that changes the fingerprint would
+        # repeat the checks on every push. Its results are a few KB, so it saves them on their own.
+        if inputs.event == "pull_request" and _same(save, "true"):
+            check_results_leg = f"{CHECK_RESULT_KEY_PREFIX}-{host}-{target}-{moccache_leg}-{scope}-"
+            outputs["check_results_key"] = f"{check_results_leg}{generation}"
+            outputs["check_results_restore_keys"] = check_results_leg
+    environment["QGC_CHECK_RESULTS_KEY"] = outputs["check_results_key"]
     cpm_base = f"{CPM_KEY_PREFIX}-{host}-{target}{key_suffix}"
     outputs["cpm_mode"] = dependency_mode
     # PRs and branches restore an identical default-branch snapshot instead of saving a copy.

@@ -75,6 +75,7 @@ def test_pull_request_keys_match_the_previous_action(workspace) -> None:
     ccache = "ccache-linux-linux_gcc_64-Release"
     moc = "moccache-linux-linux_gcc_64"
     cpm = "cpm-sources-v3-linux-linux_gcc_64"
+    checks = "configure-checks-v1-linux-linux_gcc_64-Release-pr-42-"
 
     assert result.outputs == {
         "ccache_key": f"{ccache}-pr-42-{CCACHE_HASH}-7-1",
@@ -98,6 +99,8 @@ def test_pull_request_keys_match_the_previous_action(workspace) -> None:
             ]
         ),
         "gst_mode": "",
+        "check_results_key": f"{checks}7-1",
+        "check_results_restore_keys": checks,
         "cpm_mode": "restore",
         "cpm_shared_probe": "true",
         "cpm_key": f"{cpm}-pr-42-{fingerprint}",
@@ -129,6 +132,7 @@ def test_pull_request_keys_match_the_previous_action(workspace) -> None:
         "QGC_COMPILER_CACHE_TOOL": "ccache",
         "QGC_CHECK_RESULT_CACHE_DIR": f"{workspace.as_posix()}/.cache/ccache/qgc-configure-checks",
         "QGC_CHECK_RESULT_CACHE_SALT": f"cpm={fingerprint},image=",
+        "QGC_CHECK_RESULTS_KEY": f"{checks}7-1",
     }
     assert (workspace / ".cache/ccache").is_dir()
     assert cpm_cache.is_dir()
@@ -455,6 +459,21 @@ def test_sccache_pilot_replaces_the_ccache_archive(workspace, tmp_path) -> None:
         "SCCACHE_S3_RW_MODE": "READ_WRITE",
     }.items() <= result.env.items()
     assert ccache.env["QGC_COMPILER_CACHE_TOOL"] == "ccache"
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {},
+        {"event": "merge_group"},
+        {"event": "pull_request", "save_cache": "false"},
+        {"event": "pull_request", "compiler_cache": "sccache", "sccache_bucket": "bucket"},
+    ],
+)
+def test_only_a_saving_pull_request_keeps_check_results_on_their_own(workspace, changes) -> None:
+    result = plan(workspace, **changes)
+    assert result.outputs["check_results_key"] == ""
+    assert result.env["QGC_CHECK_RESULTS_KEY"] == ""
 
 
 @pytest.mark.parametrize(

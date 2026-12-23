@@ -53,6 +53,14 @@ def test_cache_action_reads_only_plan_outputs_the_planner_writes(plan) -> None:
     assert referenced <= plan().outputs.keys()
 
 
+def test_configure_check_results_are_saved_and_restored_where_cmake_keeps_them(plan) -> None:
+    steps = [*get_steps(load_action("cache")), *get_steps(load_action("cmake-configure"))]
+    paths = [step["with"]["path"] for step in steps if "configure-check" in step.get("name", "")]
+    assert len(paths) == 2
+    directory = plan().env["QGC_CHECK_RESULT_CACHE_DIR"]
+    assert all(directory.endswith(f"/{path}") for path in paths)
+
+
 @pytest.mark.parametrize("suffix", ["", "device", "simulator", "custom-debug"])
 def test_pr_keys_restore_matching_master_matrix_cache(plan, suffix) -> None:
     def keys(scope, build_type="Debug", variant="portable-tests", key_suffix=suffix, config="a"):

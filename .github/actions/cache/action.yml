@@ -106,6 +106,16 @@ runs:
         key: ${{ steps.plan.outputs.ccache_key }}
         restore-keys: ${{ steps.plan.outputs.ccache_restore_keys }}
 
+    # Adds what this pull request's earlier runs measured to the results in the compiler cache.
+    - name: Restore configure-check results
+      if: steps.plan.outputs.check_results_key != ''
+      continue-on-error: true
+      uses: actions/cache/restore@v6
+      with:
+        path: .cache/ccache/qgc-configure-checks
+        key: ${{ steps.plan.outputs.check_results_key }}
+        restore-keys: ${{ steps.plan.outputs.check_results_restore_keys }}
+
     # moccache entries are content-addressed and basedir-normalized, so they
     # are safe to share across build types and branches; keys exist only for
     # platform scoping, implementation versioning, and eviction.

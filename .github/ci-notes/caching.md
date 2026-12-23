@@ -31,7 +31,7 @@ Who saves (with the default `save-cache: auto`):
 
 | Run | GitHub storage | S3 |
 | --- | --- | --- |
-| Pull request | No compiler, moc, CPM, or GStreamer SDK saves; restores the default branch's | Saves to its PR scope, forks included |
+| Pull request | No compiler, moc, CPM, or GStreamer SDK saves, only configure-check results; restores the default branch's | Saves to its PR scope, forks included |
 | Merge queue | No saves (the ref is deleted, so nothing could restore them) | No saves |
 | Other events | Saves | Saves |
 
@@ -61,6 +61,8 @@ Who saves (with the default `save-cache: auto`):
   `qgc-configure-checks/` (`cmake/modules/CheckResultCache.cmake`). They are salted with the CPM
   fingerprint, runner image, installed system packages, and include paths, because probes of
   system headers can change without a toolchain or flag change. sccache pilot legs rerun the checks.
+  - A pull request also saves them on their own (`configure-checks-v1-*`, a few KB): most save no
+    compiler cache, so one that edits a dependency, preset, or pin reran every check on each push.
 
 ## Release Tags
 
