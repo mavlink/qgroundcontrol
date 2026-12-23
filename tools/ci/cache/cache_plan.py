@@ -53,7 +53,7 @@ CPM_KEY_PREFIX = "cpm-sources-v3"
 # saves; ccache's cleanup only manages its own hashed subdirectories.
 CHECK_RESULT_CACHE_SUBDIR = "qgc-configure-checks"
 CHECK_RESULT_KEY_PREFIX = "configure-checks-v1"
-# Apple's, Android's and MSVC's linkers keep their link-time optimization cache there too.
+# Apple's and Android's linkers keep their ThinLTO cache there too.
 LTO_CACHE_SUBDIR = "qgc-lto"
 # Pull requests skip saving a compiler or moc cache their build missed fewer times than this:
 # each save uploads the whole archive. Other events always save.
@@ -326,11 +326,9 @@ def plan_caches(inputs: CacheInputs, workspace: Path) -> CachePlan:
     outputs["check_results_key"] = outputs["check_results_restore_keys"] = ""
     environment["QGC_CHECK_RESULTS_KEY"] = ""
     if not uncached:
-        # Only these builds have such a cache (qgc_enable_lto_cache in cmake/Helpers.cmake).
-        caches_lto = (
-            _same(host, "mac") or "android" in target.lower() or target.lower().startswith("win")
-        )
-        if caches_lto and _same(build_type, "Release"):
+        # Only these builds link with ThinLTO (qgc_enable_lto_cache in cmake/Helpers.cmake).
+        thin_lto = _same(host, "mac") or "android" in target.lower()
+        if thin_lto and _same(build_type, "Release"):
             environment["QGC_LTO_CACHE_DIR"] = f"{environment['CCACHE_DIR']}/{LTO_CACHE_SUBDIR}"
         environment.update(
             check_result_cache_environment(

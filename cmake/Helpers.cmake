@@ -337,20 +337,15 @@ endfunction()
 
 # ----------------------------------------------------------------------------
 # qgc_enable_lto_cache
-# Lets Apple's, Android's and MSVC's linkers reuse the code they generated in an
-# earlier IPO link for modules (MSVC: functions) that did not change. ThinLTO's
-# output is identical to an uncached link's, and its linkers remove entries unused
-# for a week. MSVC keeps one .iobj/.ipdb pair per binary, which each link replaces.
+# Lets Apple's and Android's linkers reuse the code they generated for modules
+# that did not change since an earlier IPO link. The output is identical to an
+# uncached link's. The linker itself removes entries unused for a week.
 # ----------------------------------------------------------------------------
 function(qgc_enable_lto_cache)
-    set(_file "")
     if(APPLE)
-        set(_option "LINKER:-cache_path_lto,")
+        set(_option "-cache_path_lto,")
     elseif(ANDROID)
-        set(_option "LINKER:--thinlto-cache-dir=")
-    elseif(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
-        set(_option "/LTCGOUT:")
-        set(_file "/$<TARGET_PROPERTY:NAME>.iobj")
+        set(_option "--thinlto-cache-dir=")
     else()
         return()
     endif()
@@ -360,21 +355,12 @@ function(qgc_enable_lto_cache)
 
     set(QGC_LTO_CACHE_DIR
         "${CMAKE_BINARY_DIR}/lto-cache"
-        CACHE PATH "Directory for the linker's link-time optimization cache (Apple, Android and MSVC)"
+        CACHE PATH "Directory for the linker's ThinLTO cache (Apple and Android)"
     )
     # Apple's linker creates only the last directory of the path.
     file(MAKE_DIRECTORY "${QGC_LTO_CACHE_DIR}")
-    add_link_options("$<$<CONFIG:Release>:${_option}${QGC_LTO_CACHE_DIR}${_file}>")
-    if(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
-        # Not a link option: CMake puts its own IPO options last, and the linker obeys the last /LTCG.
-        foreach(_lang IN ITEMS C CXX)
-            set(CMAKE_${_lang}_LINK_OPTIONS_IPO
-                "/INCREMENTAL:NO" "/LTCG:INCREMENTAL"
-                PARENT_SCOPE
-            )
-        endforeach()
-    endif()
-    message(STATUS "QGC: LTO cache: ${QGC_LTO_CACHE_DIR}")
+    add_link_options("$<$<CONFIG:Release>:LINKER:${_option}${QGC_LTO_CACHE_DIR}>")
+    message(STATUS "QGC: ThinLTO cache: ${QGC_LTO_CACHE_DIR}")
 endfunction()
 
 # ----------------------------------------------------------------------------

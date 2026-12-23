@@ -94,6 +94,7 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
     # LTO is handled by qgc_enable_ipo() above
 elseif(MSVC)
     # MSVC-specific optimizations
+    add_link_options("$<$<CONFIG:Release>:/LTCG:INCREMENTAL>")
     # /Z7 not /Zi — /Zi's absolute PDB paths break ccache hashing (ccache#1040); the linker writes the PDB.
     set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "Embedded")
     # Release PDB beside the exe symbolizes CI crash dumps; installs exclude it. /DEBUG would
