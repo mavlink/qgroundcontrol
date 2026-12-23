@@ -81,8 +81,6 @@ def _uv_asset(_version: str, key: str) -> str:
 # The names must be those the installers download: ccache_helper.py, install_anchore_tool.py,
 # validate_runner_configs.py, install_android.py, CreateAppImage.cmake,
 # AndroidOpenSSL.cmake and PythonVenv.cmake.
-# appimagelint is missing because its only release is rebuilt in place, so its reviewed digest is
-# meant to differ from the published one after a rebuild.
 PINS = {
     "ccache": Pin("tools.ccache", _ccache_asset),
     "mold": Pin("tools.mold", lambda version, key: f"mold-{version}-{key}-linux.tar.gz"),

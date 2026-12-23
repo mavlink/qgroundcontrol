@@ -23,7 +23,7 @@ merge commit (zizmor's `self-repository` audit is disabled).
 | `build-setup` | Runner preparation, Python, CMake, Ninja, caches, toolchains, SDKs, and Qt for a platform build |
 | `cache` | Plan and restore compiler, moc, CPM, and GStreamer SDK caches; install ccache and mold |
 | `cmake-build` | Build, save caches, upload Ninja reports, annotate errors |
-| `cmake-configure` | Configure from a required preset, with AppImageLint off; needs `qt-cmake` unless `use-qt-cmake: false` |
+| `cmake-configure` | Configure from a required preset; needs `qt-cmake` unless `use-qt-cmake: false` |
 | `debug-runner` | Actor-only SSH session for failed manual runs (caller gates it and sets a step timeout) |
 | `deploy-docs` | Deploy built docs to an external GitHub Pages repository |
 | `disk-watch` | Report the job's disk use and warn when nearly full (`build-setup` and `docker` run it first) |

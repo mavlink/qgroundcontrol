@@ -429,8 +429,7 @@
       "description": "AppImage tools that cmake/install/CreateAppImage.cmake downloads and verifies when it packages the Linux build: <repository>'s <tool>-<processor>.AppImage asset of the release tagged <tag>",
       "required": [
         "linuxdeploy",
-        "appimagetool",
-        "appimagelint"
+        "appimagetool"
       ],
       "additionalProperties": false,
       "properties": {
@@ -498,37 +497,6 @@
                   "$ref": "#/definitions/sha256"
                 },
                 "aarch64": {
-                  "$ref": "#/definitions/sha256"
-                }
-              }
-            }
-          }
-        },
-        "appimagelint": {
-          "type": "object",
-          "description": "appimagelint build that QGC_RUN_APPIMAGELINT runs on the AppImage. Upstream publishes only the rolling 'continuous' release (x86_64), rebuilt in place, so the digest pins one build and packaging skips the lint with a warning once upstream replaces it",
-          "required": [
-            "repository",
-            "tag",
-            "sha256"
-          ],
-          "additionalProperties": false,
-          "properties": {
-            "repository": {
-              "$ref": "#/definitions/github_repository"
-            },
-            "tag": {
-              "$ref": "#/definitions/release_tag"
-            },
-            "sha256": {
-              "type": "object",
-              "description": "SHA-256 of the reviewed AppImage build; update it after reviewing a rebuilt release",
-              "required": [
-                "x86_64"
-              ],
-              "additionalProperties": false,
-              "properties": {
-                "x86_64": {
                   "$ref": "#/definitions/sha256"
                 }
               }

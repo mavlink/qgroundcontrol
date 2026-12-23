@@ -192,13 +192,6 @@
         "x86_64": "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0",
         "aarch64": "f0837e7448a0c1e4e650a93bb3e85802546e60654ef287576f46c71c126a9158"
       }
-    },
-    "appimagelint": {
-      "repository": "TheAssassin/appimagelint",
-      "tag": "continuous",
-      "sha256": {
-        "x86_64": "61dc4ec2d5697249644bb559ac917bd60196bc2eebb9752582f976f717ab7869"
-      }
     }
   },
   "analysis": {

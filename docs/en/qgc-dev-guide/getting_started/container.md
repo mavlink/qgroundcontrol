@@ -35,7 +35,7 @@ uv run --frozen --project tools python deploy/docker/run_docker.py run qgc-ubunt
 ```
 
 The script runs the container as your user, with no extra privileges, and mounts the source and build directories.
-The build packages the AppImage without FUSE and skips the AppImageLint compatibility check, which only runs when you package QGC outside a container.
+The build packages the AppImage without FUSE.
 Environment variables adjust the run:
 
 | Variable      | Purpose                                                     |

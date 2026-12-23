@@ -105,8 +105,6 @@ loading the whole SDK hung or crashed QGC.
 - The `appimage-distros` job boots the x86_64 AppImage in Ubuntu 24.04 and Debian 13 containers
   (the oldest its glibc 2.38 allows) with no GStreamer, Qt, or GSettings schemas installed, so the
   AppImage must bring its own.
-- AppImageLint is off in CI, Docker, and VM builds: it only warns, and an unreachable Launchpad
-  cost minutes.
 - The coverage leg runs `just translations --check`, which fails on `tr()` calls `lupdate` cannot
   extract (no `Q_OBJECT` or `Q_DECLARE_TR_FUNCTIONS`, outside a class, or through an object).
 - `custom-plugin` job: a separate Debug build of `custom-example` (different global definitions),

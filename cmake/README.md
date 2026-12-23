@@ -43,20 +43,15 @@ are pinned at their call. Besides Qt, the Android toolchain and GStreamer, it pi
 
 - `android.openssl_version` and `android.openssl_sha256`: the OpenSSL release `modules/AndroidOpenSSL.cmake` builds
   from source for the APK.
-- `appimage.linuxdeploy`, `appimage.appimagetool` and `appimage.appimagelint`: the release tag and per-processor
-  SHA-256 of each tool `install/CreateAppImage.cmake` downloads. appimagelint publishes only a `continuous` release
-  that is rebuilt in place, so its digest pins one reviewed build: once upstream replaces it, a build that runs the
-  lint warns, skips it and names the new digest to review and pin. The lint (`QGC_RUN_APPIMAGELINT`, default `ON`
-  except on Fedora and Arch) runs only in local packaging: CI's `cmake-configure` action and the Docker and VM builds
-  (`deploy/docker/entrypoint.py`, `deploy/multipass/build_in_vm.py`) pass `-DQGC_RUN_APPIMAGELINT=OFF`, so no CI job
-  downloads or checks appimagelint.
+- `appimage.linuxdeploy` and `appimage.appimagetool`: the release tag and per-processor SHA-256 of each tool
+  `install/CreateAppImage.cmake` downloads.
 
 ArduPilot's parameter metadata has no releases, so `src/FirmwarePlugin/APM/CMakeLists.txt` pins a commit of its `main`
 branch. `qgc_git_sparse_checkout()` (`modules/GitSparseCheckout.cmake`) fetches that commit alone and checks out only
 the parameter definitions, into a directory of the CPM source cache named for the commit.
 
-Renovate proposes updates for all of these; which wait for approval, which need digests added by hand, and which are
-not updated (appimagelint) is described in the [dependency notes](../.github/ci-notes/dependencies.md#renovate), and
+Renovate proposes updates for all of these; which wait for approval and which need digests added by hand is described in
+the [dependency notes](../.github/ci-notes/dependencies.md#renovate), and
 adding a C++ dependency in the [CI overview](../.github/ci-overview.md#add-a-c-dependency). CI keys its CPM source
 cache on every CMake file that declares a dependency and on `modules/GitSparseCheckout.cmake`
 ([caching notes](../.github/ci-notes/caching.md#cpm-and-gstreamer-sdk-caches)).

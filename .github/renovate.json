@@ -78,7 +78,7 @@
       "extractVersionTemplate": "^openssl-(?<version>\\d+\\.\\d+\\.\\d+)$"
     },
     {
-      "description": "AppImage packaging tools in build-config.json's appimage section (linuxdeploy, appimagetool, appimagelint), tracked by their GitHub release tags",
+      "description": "AppImage packaging tools in build-config.json's appimage section (linuxdeploy, appimagetool), tracked by their GitHub release tags",
       "customType": "regex",
       "managerFilePatterns": [
         "/^\\.github/build-config\\.json$/"
@@ -246,13 +246,6 @@
         "linuxdeploy/linuxdeploy"
       ],
       "versioning": "regex:^(?<major>1)-alpha-(?<minor>\\d{8})-(?<patch>\\d+)$"
-    },
-    {
-      "description": "appimagelint publishes only its rolling continuous release, which has no version to follow; build-config.json pins that build's digest instead",
-      "matchPackageNames": [
-        "TheAssassin/appimagelint"
-      ],
-      "enabled": false
     },
     {
       "description": "Each Ubuntu builder variant is named for its release, so its base image takes digest updates only. The regex manager lacks the dockerfile manager's Ubuntu versioning and would offer 22.10 as a minor update of 22.04",
