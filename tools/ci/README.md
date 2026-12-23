@@ -131,16 +131,17 @@ Build-results comments and reviews, job summaries, size and coverage reports, an
 | Script | Purpose | Used by |
 | --- | --- | --- |
 | `reporting/analysis_review.py` | Post a pull request's Code Analysis findings on its changed lines as one inline review. | `build-results.yml` |
-| `reporting/collect_build_status.py` | Collect the latest platform, pre-commit, Code Analysis, and other workflow status for a head SHA. | `build-results.yml` |
+| `reporting/collect_build_status.py` | Collect the latest platform, pre-commit, Code Analysis, and other workflow status for a head SHA. | `build-results.yml`, `reporting/rerun_transient.py` |
 | `reporting/download_artifacts.py` | Download build artifacts from completed platform workflow runs. | `build-results.yml` |
 | `reporting/generate_build_results_comment.py` | Generate the Build Results PR comment. | `build-results.yml` |
 | `reporting/gh_pr_size_label.py` | Apply the size/* label for a pull request's changed lines. | `pr-checks.yml` |
 | `reporting/junit_report.py` | Summarize CTest JUnit results in the job summary and annotate failed and slow tests. | `actions/run-unit-tests`, `reporting/generate_build_results_comment.py` |
 | `reporting/report_context.py` | Resolve a completed pull_request build's PR, and publish its build-results comment. | `build-results.yml`, `reporting/analysis_review.py` |
+| `reporting/rerun_transient.py` | Rerun a master push build's failed jobs once when all of them failed for a transient reason. | `rerun-transient.yml` |
 | `reporting/setup_summary.py` | Write the job summary's Setup section for build-setup. | `actions/build-setup` |
 | `reporting/size_analysis.py` | Analyze binary size using bloaty and standard tools. | `linux.yml` |
 | `reporting/verify_coverage_thresholds.py` | Verify a gcovr JSON coverage summary meets line and branch coverage thresholds. | `linux.yml` |
-| `reporting/workflow_runs.py` | Shared helpers for selecting and grouping GitHub workflow runs. | `reporting/analysis_review.py`, `reporting/collect_build_status.py`, `reporting/download_artifacts.py`, `reporting/generate_build_results_comment.py`, `reporting/report_context.py` |
+| `reporting/workflow_runs.py` | Shared helpers for selecting and grouping GitHub workflow runs. | `reporting/analysis_review.py`, `reporting/collect_build_status.py`, `reporting/download_artifacts.py`, `reporting/generate_build_results_comment.py`, `reporting/report_context.py`, `reporting/rerun_transient.py` |
 
 ### `runner/`
 

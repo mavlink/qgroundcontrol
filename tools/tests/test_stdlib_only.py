@@ -40,6 +40,7 @@ PRE_SETUP_PYTHON_SCRIPTS: tuple[str, ...] = (
     "tools/ci/reporting/download_artifacts.py",
     "tools/ci/reporting/gh_pr_size_label.py",
     "tools/ci/reporting/report_context.py",
+    "tools/ci/reporting/rerun_transient.py",
     "tools/ci/runner/apt_install_retry.py",
     "tools/ci/runner/enable_kvm.py",
     "tools/ci/runner/install_multipass.py",

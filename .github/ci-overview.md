@@ -87,6 +87,7 @@ manual = `workflow_dispatch`, all = those five; "(paths)" = path filter. Package
 | `runner-images.yml` | Weekly, manual | Build, test, and promote the RunsOn AMI | AMI |
 | `cache-cleanup.yml` | Every six hours, PR closed, manual | Delete superseded GitHub caches and compiler-cache snapshot artifacts | — |
 | `build-profile.yml` | manual | CMake build profiling | — |
+| `rerun-transient.yml` | Completion of a `master` platform, Docker, Dev Container or VM build | [Rerun jobs once](ci-notes/runners.md#automatic-reruns) after a known transient failure | — |
 | `scorecard.yml` | `master` push, manual | OpenSSF Scorecard | Code scanning |
 | `stale.yml` | Daily, manual | Label and close stale issues | — |
 | `welcome.yml` | First issue or PR opened | Welcome comment | — |
