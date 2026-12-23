@@ -6,6 +6,7 @@
 #include <QtCore/QMultiHash>
 #include <QtCore/QObject>
 #include <QtCore/QQueue>
+#include <QtCore/QSet>
 
 #include "VehicleTypes.h"
 
@@ -33,7 +34,8 @@ public:
     /// Sends MAV_CMD_SET_MESSAGE_INTERVAL to update the rate for the given message id,
     /// then requests MESSAGE_INTERVAL on ack to confirm the new rate.
     /// Requests to a component are sent one at a time, so that each ack can be attributed. A new
-    /// request replaces one for the same message which hasn't been sent yet.
+    /// request replaces one for the same message which hasn't been sent yet. An unanswered request is
+    /// sent again, unless a newer one for the same message is waiting or the link has a high latency.
     /// Does nothing for a rate the component has already refused (MAV_RESULT_DENIED or
     /// MAV_RESULT_UNSUPPORTED), so callers can repeat requests without re-asking for
     /// messages the vehicle can't send. Set retryRefused for a request the user made, which
@@ -55,6 +57,7 @@ private:
         uint16_t msgId;
         int32_t rate;
         bool retryRefused;
+        int tries = 0;
     };
 
     static void _requestMessageIntervalResultHandler(void* resultHandlerData, MAV_RESULT result, RequestMessageResultHandlerFailureCode_t failureCode,
@@ -64,6 +67,9 @@ private:
     void _requestMessageInterval(uint8_t compId, uint16_t msgId, bool rateChanged);
     void _sendQueuedMessageIntervalRequest(uint8_t compId);
     void _sendQueuedMessageRate(uint8_t compId);
+    int _maxSetRateTries() const;
+    /// Index of the request for msgId behind the head, which is in flight, or -1
+    static qsizetype _unsentIndex(const QQueue<SetRateRequest>& queue, uint16_t msgId);
     bool _messageRateRefused(uint8_t compId, uint16_t msgId, int32_t rate) const;
 
     Vehicle* _vehicle = nullptr;
@@ -75,4 +81,5 @@ private:
     QHash<uint8_t, QQueue<uint16_t>> _intervalRequestQueues;  ///< Per component; the head is in flight
     QMultiHash<MavCompMsgId, int32_t> _refusedSetRates;       ///< SET_MESSAGE_INTERVAL requests which were refused
     QHash<uint8_t, QQueue<SetRateRequest>> _setRateQueues;    ///< Per component; the head is in flight
+    QSet<uint8_t> _lateSetRateAcks;                           ///< Components whose acks may be late ones for an earlier request, until their queue is empty
 };

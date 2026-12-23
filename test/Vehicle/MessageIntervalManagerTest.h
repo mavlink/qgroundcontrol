@@ -31,16 +31,21 @@ private slots:
     void _refusalAfterLostAckNotRemembered();
     void _duplicatedRefusalNotRemembered();
     void _queueContinuesAfterLostAck();
+    void _notSentAgainOnHighLatencyLink();
     void _repeatedRequestsCoalesced();
     void _componentsQueuedSeparately();
     void _ardupilotRefusedRatesNotRequestedOnReinit();
     void _pidTuningRates_data();
     void _pidTuningRates();
-    void _pidTuningContinuesAfterLostAck();
+    void _pidTuningRatesDespiteLostRequest();
 
 private:
     /// Calls setMessageRate() and waits for its SET_MESSAGE_INTERVAL to be acked
     void _setMessageRate(Vehicle* vehicle, uint16_t msgId, int32_t rate = 1);
+
+    /// Expects count tries of a SET_MESSAGE_INTERVAL to go unanswered. Finish with _verifyUnanswered().
+    void _expectUnanswered(const QString& messageName, int count);
+    void _verifyUnanswered(int count);
 
     /// Waits for no SET_MESSAGE_INTERVAL to be pending, then clears MockLink's command counts
     void _waitIdle(Vehicle* vehicle);
