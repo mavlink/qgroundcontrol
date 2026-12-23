@@ -60,6 +60,7 @@ target_sources(
         UBX/UBXPlan.h
         UBX/UBXProtocol.h
         UBX/UBXReceiverController.h
+        Unicore/UnicoreHeading.h
         Unicore/UnicorePlan.cc
         Unicore/UnicorePlan.h
         Unicore/UnicoreProtocol.cc

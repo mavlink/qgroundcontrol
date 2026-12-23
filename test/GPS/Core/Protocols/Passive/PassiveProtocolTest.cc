@@ -16,6 +16,7 @@
 #include "Protocols/Support/GPSProtocolTestBase.h"
 #include "Protocols/Support/ReceiverBench.h"
 #include "Protocols/Support/SBFReceiverModel.h"
+#include "Protocols/Support/UnicoreReceiverModel.h"
 
 using namespace std::chrono_literals;
 using namespace GPSTest;
@@ -505,6 +506,23 @@ void heading(GPSTestClock& clock)
         }
         QVERIFY(receiver.reports<GPSDecodedPosition>().empty());
         QCOMPARE(receiver.writes, 0);
+    }
+
+    // Unicore's own log, of a baseline with fixed ambiguities, a float one and none.
+    Receiver unicore(clock);
+    const auto logged = [&unicore](const char* solution) {
+        unicore.events.clear();
+        unicore.feed(unicoreNative("UNIHEADINGA", std::string(solution) + ",2.7889,296.7233,-25.7710,0.0000,0.1127,0.1812,\"999\",49,37,37,0,3,00,1,51"));
+        return unicore.reports<GPSHeadingReport>();
+    };
+    const auto fixed = logged("SOL_COMPUTED,L1_INT");
+    QCOMPARE(fixed.size(), 1);
+    QCOMPARE(fixed[0].degrees, 296.7233);
+    QCOMPARE(fixed[0].accuracyDegrees, 0.1127);
+    QCOMPARE(unicore.inputs(), std::vector<GPSType>{GPSType::passive});
+    for (const char* solution : {"SOL_COMPUTED,NARROW_FLOAT", "INSUFFICIENT_OBS,NONE", "INSUFFICIENT_OBS,L1_INT"}) {
+        const auto lost = logged(solution);
+        QVERIFY2(lost.size() == 1 && std::isnan(lost[0].degrees), solution);
     }
 
     // A malformed sentence says nothing about the heading.

@@ -373,6 +373,7 @@ For a dual-antenna receiver, turn on its heading output with the manufacturer's 
 Connect it as a [passive](#passive) or [position](#position_receiver) receiver. It can report the heading as:
 
 - NMEA **HDT** or **THS**.
+- Unicore **UNIHEADINGA**, with fixed ambiguities.
 - u-blox **UBX-NAV-RELPOSNED**, from a receiver in moving base mode with an RTK fixed solution. An ordinary RTK rover reports the direction from its base station instead, which is ignored.
 - Septentrio SBF **AttEuler**, with fixed ambiguities. Add **AttCovEuler** to have inaccurate headings ignored.
 

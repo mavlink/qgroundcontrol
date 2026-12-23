@@ -3,6 +3,7 @@
 #include <chrono>
 #include <memory>
 #include <optional>
+#include <string_view>
 #include <utility>
 #include <variant>
 
@@ -15,18 +16,29 @@
 #include "NMEASentence.h"
 #include "QGCLoggingCategory.h"
 #include "SBF/SBFBlocks.h"
+#include "Unicore/UnicoreHeading.h"
 
 QGC_LOGGING_CATEGORY(PassiveProtocolLog, "GPS.Protocols.Passive")
 
 namespace {
 
-/// Standard NMEA, decoded as the ASCII families decode it.
+/// Standard NMEA, decoded as the ASCII families decode it, and the heading log Unicore receivers send among it.
 class NMEAProtocol final : public GPSFamilyProtocol
 {
 public:
     bool configure(GPSCommandChannel&, GPSConfig, unsigned&) override { return false; }
 
-    GPSReceiveUpdates onFrame(const GPSFrame& frame, GPSDecodeContext& context) override { return _stream.onFrame(frame, context); }
+    GPSReceiveUpdates onFrame(const GPSFrame& frame, GPSDecodeContext& context) override
+    {
+        return _stream.onFrame(frame, context, [&context](std::string_view line) {
+            const auto heading = Unicore::heading(line);
+            if (!heading) {
+                return GPSReceiveUpdates{};
+            }
+            context.publishHeading(heading->degrees, heading->accuracyDegrees);
+            return GPSReceiveUpdates(GPSReceiveUpdate::Activity);
+        });
+    }
 
     void flush(GPSDecodeContext& context) override { _stream.flush(context); }
 
@@ -43,9 +55,9 @@ const GPSReceiverFamily NMEA_FAMILY{
     .create = &gpsCreateProtocol<NMEAProtocol>,
 };
 
-bool standardSentence(const GPSFrame& frame)
+bool nmeaLine(const GPSFrame& frame)
 {
-    return NMEA::isStandardSentence(frame.text());
+    return NMEA::isStandardSentence(frame.text()) || Unicore::heading(frame.text());
 }
 
 bool checkedBlock(const GPSFrame& frame)
@@ -64,7 +76,7 @@ struct PassiveInput
 
 /// The protocols passive input recognises. Standard NMEA comes first: its stream paces receive().
 constexpr std::array INPUTS{
-    PassiveInput{&NMEA_FAMILY, GPSFrameKind::ASCIILine, &standardSentence},
+    PassiveInput{&NMEA_FAMILY, GPSFrameKind::ASCIILine, &nmeaLine},
     PassiveInput{&UBX::FAMILY, GPSFrameKind::UBX},
     PassiveInput{&SBF::FAMILY, GPSFrameKind::SBF, &checkedBlock},
 };
