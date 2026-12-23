@@ -431,16 +431,7 @@ bool QGCMapEngineManager::importSets(const QString& path)
     }
 
     setImportAction(ImportAction::ActionImporting);
-
-    QGCImportTileTask* task = _newImportTask(path);
-    (void) connect(task, &QGCImportTileTask::actionCompleted, this, &QGCMapEngineManager::_actionCompleted);
-    (void) connect(task, &QGCImportTileTask::actionProgress, this, &QGCMapEngineManager::_actionProgressHandler);
-    if (!getQGCMapEngine()->addTask(task)) {
-        task->deleteLater();
-        return false;
-    }
-
-    return true;
+    return _startImport(path);
 }
 
 bool QGCMapEngineManager::exportSets(const QString& path)
@@ -482,22 +473,44 @@ bool QGCMapEngineManager::exportSets(const QString& path)
 
     QGCExportTileTask* task = new QGCExportTileTask(records, path);
     (void) connect(task, &QGCExportTileTask::actionCompleted, this, &QGCMapEngineManager::_actionCompleted);
-    (void) connect(task, &QGCExportTileTask::actionProgress, this, &QGCMapEngineManager::_actionProgressHandler);
-    (void) connect(task, &QGCMapTask::error, this, &QGCMapEngineManager::taskError);
-    if (!getQGCMapEngine()->addTask(task)) {
-        task->deleteLater();
-        return false;
-    }
-
-    return true;
+    (void) connect(task, &QGCExportTileTask::actionProgress, this, &QGCMapEngineManager::setActionProgress);
+    return _startAction(task);
 }
 
-QGCImportTileTask* QGCMapEngineManager::_newImportTask(const QString& path)
+bool QGCMapEngineManager::_startImport(const QString& path, const std::shared_ptr<QTemporaryDir>& extractionDir)
 {
     QGCImportTileTask* const task = new QGCImportTileTask(path, _importReplace);
     (void) connect(task, &QGCImportTileTask::tilesLeftOut, this, &QGCMapEngineManager::_importLeftOutTiles);
-    (void) connect(task, &QGCMapTask::error, this, &QGCMapEngineManager::taskError);
-    return task;
+    (void) connect(task, &QGCImportTileTask::actionCompleted, this, &QGCMapEngineManager::_actionCompleted);
+    if (extractionDir) {
+        // The extraction was the first half
+        (void) connect(task, &QGCImportTileTask::actionProgress, this, [this](int percentage) { setActionProgress(50 + (percentage / 2)); });
+        // Holds the directory for as long as the task exists
+        (void) connect(task, &QObject::destroyed, task, [extractionDir]() {});
+    } else {
+        (void) connect(task, &QGCImportTileTask::actionProgress, this, &QGCMapEngineManager::setActionProgress);
+    }
+    return _startAction(task);
+}
+
+bool QGCMapEngineManager::_startAction(QGCMapTask* task)
+{
+    (void) connect(task, &QGCMapTask::error, this, &QGCMapEngineManager::_actionFailed);
+    if (getQGCMapEngine()->addTask(task)) {
+        return true;
+    }
+    task->deleteLater();
+    // Unless the task has already reported why
+    if (_importAction != ImportAction::ActionDone) {
+        _endActionWithError(tr("The map cache is not available"));
+    }
+    return false;
+}
+
+void QGCMapEngineManager::_endActionWithError(const QString& message)
+{
+    setErrorMessage(message);
+    setImportAction(ImportAction::ActionDone);
 }
 
 void QGCMapEngineManager::_importLeftOutTiles(quint64 count, const QStringList& setNames)
@@ -525,6 +538,12 @@ void QGCMapEngineManager::_actionCompleted()
     if (oldState == ImportAction::ActionImporting) {
         _reloadTileSets();
     }
+}
+
+void QGCMapEngineManager::_actionFailed(QGCMapTask::TaskType type, const QString& error)
+{
+    taskError(type, error);
+    setImportAction(ImportAction::ActionDone);
 }
 
 QString QGCMapEngineManager::getUniqueName() const
@@ -581,19 +600,18 @@ bool QGCMapEngineManager::importArchive(const QString& archivePath)
         return false;
     }
 
-    const QString tempPath = QDir::temp().filePath(QStringLiteral("qgc_tiles_") + QString::number(QDateTime::currentMSecsSinceEpoch()));
-    if (!QDir().mkpath(tempPath)) {
+    // Owned by the extraction and then by the import task, so that it is removed however they end
+    const auto extractionDir = std::make_shared<QTemporaryDir>(QDir::temp().filePath(QStringLiteral("qgc_tiles_XXXXXX")));
+    if (!extractionDir->isValid()) {
         setErrorMessage(tr("Could not create temporary directory"));
         return false;
     }
 
-    _extractionOutputDir = tempPath;
-
     setImportAction(ImportAction::ActionImporting);
     setActionProgress(0);
 
-    const CompressionJob* const job =
-        CompressionJob::startExtraction(this, archivePath, tempPath, {}, [this](const Compression::Outcome& outcome) { _handleExtractionFinished(outcome); });
+    const CompressionJob* const job = CompressionJob::startExtraction(
+        this, archivePath, extractionDir->path(), {}, [this, extractionDir](const Compression::Outcome& outcome) { _handleExtractionFinished(outcome, extractionDir); });
     connect(job, &CompressionJob::progressChanged, this, &QGCMapEngineManager::_handleExtractionProgress);
     return true;
 }
@@ -603,44 +621,24 @@ void QGCMapEngineManager::_handleExtractionProgress(qreal progress)
     setActionProgress(static_cast<int>(progress * 50.0));
 }
 
-void QGCMapEngineManager::_handleExtractionFinished(const Compression::Outcome& outcome)
+void QGCMapEngineManager::_handleExtractionFinished(const Compression::Outcome& outcome, const std::shared_ptr<QTemporaryDir>& extractionDir)
 {
     if (!outcome) {
-        setErrorMessage(outcome.description());
-        setImportAction(ImportAction::ActionDone);
-        QDir(_extractionOutputDir).removeRecursively();
-        _extractionOutputDir.clear();
+        _endActionWithError(outcome.description());
         return;
     }
 
     QString dbPath;
-    QDirIterator it(_extractionOutputDir, {QStringLiteral("*.db"), QStringLiteral("*.sqlite")}, QDir::Files, QDirIterator::Subdirectories);
+    QDirIterator it(extractionDir->path(), {QStringLiteral("*.db"), QStringLiteral("*.sqlite")}, QDir::Files, QDirIterator::Subdirectories);
     if (it.hasNext()) {
         dbPath = it.next();
     }
 
     if (dbPath.isEmpty()) {
-        setErrorMessage(tr("No tile database found in archive"));
-        setImportAction(ImportAction::ActionDone);
-        QDir(_extractionOutputDir).removeRecursively();
-        _extractionOutputDir.clear();
+        _endActionWithError(tr("No tile database found in archive"));
         return;
     }
 
     qCDebug(QGCMapEngineManagerLog) << "Found tile database:" << dbPath;
-
-    QGCImportTileTask* task = _newImportTask(dbPath);
-    (void) connect(task, &QGCImportTileTask::actionCompleted, this, [this]() {
-        _actionCompleted();
-        QDir(_extractionOutputDir).removeRecursively();
-        _extractionOutputDir.clear();
-    });
-    (void) connect(task, &QGCImportTileTask::actionProgress, this, [this](int percentage) { setActionProgress(50 + (percentage / 2)); });
-    if (!getQGCMapEngine()->addTask(task)) {
-        task->deleteLater();
-        setErrorMessage(tr("Failed to start import task"));
-        setImportAction(ImportAction::ActionDone);
-        QDir(_extractionOutputDir).removeRecursively();
-        _extractionOutputDir.clear();
-    }
+    (void) _startImport(dbPath, extractionDir);
 }

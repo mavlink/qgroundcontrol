@@ -1,5 +1,7 @@
 #pragma once
 
+#include <memory>
+
 #include <QtQmlIntegration/QtQmlIntegration>
 
 #include "QGCMapTaskBase.h"
@@ -13,6 +15,7 @@ struct Outcome;
 
 }
 class QNetworkAccessManager;
+class QTemporaryDir;
 class QmlObjectListModel;
 
 class QGCMapEngineManager : public QObject
@@ -151,8 +154,8 @@ public slots:
 
 private slots:
     void _actionCompleted();
-
-    void _actionProgressHandler(int percentage) { setActionProgress(percentage); }
+    /// An import or export ended with an error
+    void _actionFailed(QGCMapTask::TaskType type, const QString& error);
 
     void _importLeftOutTiles(quint64 count, const QStringList& setNames);
 
@@ -163,7 +166,6 @@ private slots:
     void _tileSetSaved(QGCCachedTileSet* set);
     void _updateTotals(quint32 totaltiles, quint64 totalsize, quint32 defaulttiles, quint64 defaultsize);
     void _handleExtractionProgress(qreal progress);
-    void _handleExtractionFinished(const Compression::Outcome& outcome);
 
 private:
     /// @param anew true to list new objects for every set, as when the cache was replaced or reset
@@ -171,8 +173,13 @@ private:
     /// Loads every tile set anew: for when their ids no longer stand for the same sets
     void _reloadTileSets();
     QGCCachedTileSet* _listedTileSet(quint64 setID) const;
-    /// An import of a tile cache file, connected as every import is. Not queued yet.
-    QGCImportTileTask* _newImportTask(const QString& path);
+    void _handleExtractionFinished(const Compression::Outcome& outcome, const std::shared_ptr<QTemporaryDir>& extractionDir);
+    /// Queues the import of a tile cache file
+    /// @param extractionDir Directory that the file was extracted into, removed once the import has ended
+    bool _startImport(const QString& path, const std::shared_ptr<QTemporaryDir>& extractionDir = {});
+    /// Queues the task of an import or export. The action ends with an error if it cannot be queued, or fails
+    bool _startAction(QGCMapTask* task);
+    void _endActionWithError(const QString& message);
 
     QmlObjectListModel* _tileSets = nullptr;
     QGCTileSet _imageSet;
@@ -189,7 +196,6 @@ private:
     QString _errorMessage;
     bool _fetchElevation = true;
     bool _importReplace = false;
-    QString _extractionOutputDir;
     QNetworkAccessManager* _tileSetNetworkManager = nullptr;  ///< Test seam, see setTileSetNetworkManagerForTest
 
     static constexpr const char* kQmlOfflineMapKeyName = "QGCOfflineMap";
