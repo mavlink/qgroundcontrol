@@ -111,10 +111,9 @@ Each build job that creates a distributable package runs `artifact-report` right
   (`gstreamer_plugin_policy.gpl_denylist` in `.github/build-config.json`), or, in APK, App Bundle,
   and IPA (static GStreamer), a binary with x264 or x265 linked in. A package it cannot list also
   fails.
-- **Known issue**: the Linux AppImages ship GPL `libx264` and `libx265`. Ubuntu's `libavcodec`,
-  which the bundled `libgstlibav.so` loads, links them, outside the directories the CMake install
-  check covers. Until fixed, `linux.yml` sets `gpl-findings: warn` (`KNOWN_GPL_ISSUES` in
-  `artifact_report.py`). Every other package keeps `fail`.
+- An AppImage built with Ubuntu's GStreamer fails it: `libgstlibav.so` loads Ubuntu's `libavcodec`,
+  which links `libx264` and `libx265`, outside the directories the CMake install check covers.
+  `linux.yml` therefore builds GStreamer, whose FFmpeg has no GPL parts.
 
 ## GitHub Pages Site
 
