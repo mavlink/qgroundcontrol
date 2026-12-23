@@ -24,6 +24,7 @@ from common.gh_actions import gh_api_json
 from common.io import write_json
 from common.logging import log_error, log_ok
 from common.net import download_file, fetch_bytes
+from setup.install_android import jdk_asset
 from setup.install_uv import required_version
 
 if TYPE_CHECKING:
@@ -78,8 +79,8 @@ def _uv_asset(_version: str, key: str) -> str:
 
 
 # The names must be those the installers download: ccache_helper.py, install_anchore_tool.py,
-# validate_runner_configs.py, build_profile.py, CreateAppImage.cmake, AndroidOpenSSL.cmake and
-# PythonVenv.cmake.
+# validate_runner_configs.py, build_profile.py, install_android.py, CreateAppImage.cmake,
+# AndroidOpenSSL.cmake and PythonVenv.cmake.
 # appimagelint is missing because its only release is rebuilt in place, so its reviewed digest is
 # meant to differ from the published one after a rebuild.
 PINS = {
@@ -99,6 +100,7 @@ PINS = {
     "clang_build_analyzer": Pin(
         "tools.clang_build_analyzer", lambda _version, _key: "ClangBuildAnalyzer-linux"
     ),
+    "jdk": Pin("tools.jdk", jdk_asset, tag="{version}", version_field="tag"),
     # tools/pyproject.toml's required-version is the version.
     "uv": Pin("tools.uv", _uv_asset, tag="{version}", version_field=""),
     "linuxdeploy": Pin(
@@ -221,7 +223,8 @@ def update(name: str, version: str, config: dict[str, Any]) -> None:
 
 
 def _version(value: str) -> str:
-    if not re.fullmatch(r"[0-9][0-9A-Za-z.-]*", value):
+    # The JDK's version is its tag, such as jdk-21.0.13.1+2.
+    if not re.fullmatch(r"(jdk-)?[0-9][0-9A-Za-z.+-]*", value):
         raise argparse.ArgumentTypeError(f"{value!r} is not a version (write it without a 'v')")
     return value
 

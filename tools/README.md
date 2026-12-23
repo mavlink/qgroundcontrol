@@ -74,22 +74,24 @@ cores), and `QT_DIR` override the build recipes.
 
 ### Setup
 
-| Recipe           | Description                                                              |
-| ---------------- | ------------------------------------------------------------------------ |
-| `just deps`      | Install what building needs on this host (uses sudo on Linux)            |
-| `just qt [ARGS]` | Install the configured Qt into `~/Qt` unless found; `--dry-run` previews |
-| `just vscode`    | Install missing VS Code workspace files from tracked templates           |
+| Recipe                    | Description                                                               |
+| ------------------------- | ------------------------------------------------------------------------- |
+| `just deps`               | Install what building needs on this host (uses sudo on Linux)             |
+| `just qt [ARGS]`          | Install the configured Qt into `~/Qt` unless found; `--dry-run` previews  |
+| `just android-deps [ABI]` | Install the pinned Android SDK, NDK, JDK and Qt kit (Linux x86_64, macOS) |
+| `just vscode`             | Install missing VS Code workspace files from tracked templates            |
 
 ### Build
 
-| Recipe              | Description                                                   |
-| ------------------- | ------------------------------------------------------------- |
-| `just configure`    | Configure with the `default*` CMake preset for the build type |
-| `just build`        | Incremental build                                             |
-| `just release`      | Configure and build Release (testing disabled)                |
-| `just clean [ARGS]` | Clean the build directory ([clean.py](#cleanpy) flags)        |
-| `just rebuild`      | `clean` + `configure` + `build`                               |
-| `just setup`        | `deps` + `qt` + `configure` + `build`                         |
+| Recipe              | Description                                                    |
+| ------------------- | -------------------------------------------------------------- |
+| `just configure`    | Configure with the `default*` CMake preset for the build type  |
+| `just build`        | Incremental build                                              |
+| `just release`      | Configure and build Release (testing disabled)                 |
+| `just android`      | Configure and build the APK with what `android-deps` installed |
+| `just clean [ARGS]` | Clean the build directory ([clean.py](#cleanpy) flags)         |
+| `just rebuild`      | `clean` + `configure` + `build`                                |
+| `just setup`        | `deps` + `qt` + `configure` + `build`                          |
 
 ### Quality
 

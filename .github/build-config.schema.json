@@ -25,7 +25,7 @@
     "release_tag": {
       "type": "string",
       "description": "Release tag exactly as the repository names it",
-      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]*$"
     },
     "sha256": {
       "type": "string",
@@ -99,8 +99,21 @@
           "description": "Android command-line tools version"
         },
         "cmdline_tools_sha256": {
-          "$ref": "#/definitions/sha256",
-          "description": "SHA256 of commandlinetools-linux-<cmdline_tools>_latest.zip; update it together with cmdline_tools"
+          "type": "object",
+          "description": "SHA256 of each host's commandlinetools-<host>-<cmdline_tools>_latest.zip; update them together with cmdline_tools",
+          "required": [
+            "linux",
+            "mac"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "linux": {
+              "$ref": "#/definitions/sha256"
+            },
+            "mac": {
+              "$ref": "#/definitions/sha256"
+            }
+          }
         },
         "ndk_version": {
           "type": "string",
@@ -592,6 +605,7 @@
         "roc",
         "clang_build_analyzer",
         "uv",
+        "jdk",
         "bloaty"
       ],
       "additionalProperties": false,
@@ -959,6 +973,45 @@
                   "$ref": "#/definitions/sha256"
                 },
                 "windows-aarch64": {
+                  "$ref": "#/definitions/sha256"
+                },
+                "darwin-x86_64": {
+                  "$ref": "#/definitions/sha256"
+                },
+                "darwin-aarch64": {
+                  "$ref": "#/definitions/sha256"
+                }
+              }
+            }
+          }
+        },
+        "jdk": {
+          "type": "object",
+          "description": "Temurin JDK that tools/setup/install_android.py installs for Gradle; its major version is android.java_version",
+          "required": [
+            "repository",
+            "tag",
+            "sha256"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "repository": {
+              "$ref": "#/definitions/github_repository"
+            },
+            "tag": {
+              "$ref": "#/definitions/release_tag"
+            },
+            "sha256": {
+              "type": "object",
+              "description": "SHA-256 of the archive for each host of the Android NDK; update together with tag",
+              "required": [
+                "linux-x86_64",
+                "darwin-x86_64",
+                "darwin-aarch64"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "linux-x86_64": {
                   "$ref": "#/definitions/sha256"
                 },
                 "darwin-x86_64": {

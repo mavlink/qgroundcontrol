@@ -153,8 +153,7 @@ Run the dependency script from the root of the cloned repository (`cd qgroundcon
 Useful options: `--dry-run` shows what would be installed, `--list` lists the packages by category, and on Linux `--category <name>` installs one category (`build`, `core`, `qt`, `gstreamer`, `sdl`, `audio` or `misc`; on Debian/Ubuntu also `android`, which is `core` plus the JDK for Gradle).
 
 ::: tip
-Android dependencies are best set up by following the Qt documentation: read [Qt 6 for Android](https://doc.qt.io/qt-6/android.html) carefully, then continue with [Getting Started with Qt 6 for Android](https://doc.qt.io/qt-6/android-getting-started.html).
-See [Android and iOS](#android-and-ios) below for the QGC-specific settings.
+On Linux (x86_64) and macOS, `just android-deps` installs what Android builds need; see [Android and iOS](#android-and-ios) below.
 :::
 
 #### OS-Specific Functionality
@@ -270,8 +269,17 @@ To develop inside a container instead, see [VS Code Dev Container](../getting_st
 
 #### Android and iOS
 
-- **Android:** Install Qt for Android together with the matching desktop Qt (the _host_ Qt), plus the Android SDK, NDK and JDK versions listed under `android` in `build-config.json`.
-  On Debian/Ubuntu, `uv run --frozen --project tools python tools/setup/install_dependencies --category android` installs the build tools and the matching OpenJDK.
+- **Android:** On Linux (x86_64) and macOS, two commands install the pinned tools and build the APK:
+
+  ```sh
+  just android-deps   # Android SDK, NDK and JDK into .cache/android (about 3 GB), and Qt for arm64-v8a
+  just android        # Configure and build in build/Android-debug
+  ```
+
+  `just android-deps` asks you to accept Google's SDK licenses, and takes another ABI as its argument (`armeabi-v7a` or `x86_64`).
+  To use these tools with other commands, load their environment first: `. .cache/android/env.sh`.
+
+  On Windows, or to use your own tools, install Qt for Android together with the matching desktop Qt (the _host_ Qt), plus the Android SDK, NDK and JDK versions listed under `android` in `build-config.json`; see [Getting Started with Qt 6 for Android](https://doc.qt.io/qt-6/android-getting-started.html).
   On macOS, building for the x86 ABIs also needs `nasm`, for OpenSSL.
   The `Android` and `Android-debug` presets read `QT_TARGET_ROOT_DIR` (Qt for Android), `QT_HOST_PATH` (desktop Qt), `ANDROID_NDK` and `ANDROID_MIN_SDK` from the environment.
   The build produces an APK; `cmake --build <build-dir> --target aab` also builds an Android App Bundle.

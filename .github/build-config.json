@@ -10,7 +10,10 @@
     "min_sdk": "28",
     "build_tools": "36.0.0",
     "cmdline_tools": "14742923",
-    "cmdline_tools_sha256": "04453066b540409d975c676d781da1477479dde3761310f1a7eb92a1dfb15af7",
+    "cmdline_tools_sha256": {
+      "linux": "04453066b540409d975c676d781da1477479dde3761310f1a7eb92a1dfb15af7",
+      "mac": "ed304c5ede3718541e4f978e4ae870a4d853db74af6c16d920588d48523b9dee"
+    },
     "ndk_version": "r27c",
     "ndk_full_version": "27.2.12479018",
     "java_version": "21",
@@ -295,6 +298,15 @@
         "windows-aarch64": "3992b7145b046670430ef0b7797c6df30072f934c944cc3cd0ef67630eef2055",
         "darwin-x86_64": "75e3ab5a3697d6dcc63c1a164d22e1737b7f3d14f81ee0a139eae6727f95def5",
         "darwin-aarch64": "fd5de59c5e2bb987ee79ecfc4176973a0ad0befa8a8833e2dbf09a17678a6c21"
+      }
+    },
+    "jdk": {
+      "repository": "adoptium/temurin21-binaries",
+      "tag": "jdk-21.0.13.1+2",
+      "sha256": {
+        "linux-x86_64": "bb8a93f9ae6e7a693b2b721e85dbeff26ae1a77447985a8d7afcdd9c7cf6222e",
+        "darwin-x86_64": "1b5eff1741bb83d32e2e19aade71452bb42e40f047c01d3e178d438304c9a26d",
+        "darwin-aarch64": "48067f2b7c958ed104a9d8a5749be7d25220b0a356b4d2d1bcfaab3e16ad0b14"
       }
     },
     "bloaty": {

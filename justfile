@@ -28,6 +28,7 @@ qt_dir_display := if qt_dir == "" { env_var_or_default("QT_ROOT_DIR", "auto-dete
 build_type := env_var_or_default("BUILD_TYPE", "Debug")
 build_dir := "build"
 build_preset := if build_type == "Debug" { "default" } else if build_type == "Release" { "default-release" } else if build_type == "RelWithDebInfo" { "default-relwithdebinfo" } else { "default-minsizerel" }
+android_preset := if build_type == "Release" { "Android" } else { "Android-debug" }
 # Use all cores by default; override with JOBS=N.
 jobs := env_var_or_default("JOBS", num_cpus())
 # A test that keeps a CPU busy takes two CTest slots, the others one.
@@ -50,6 +51,11 @@ deps:
 qt *ARGS:
     {{ build_tool }} python ./tools/setup/install_qt.py local {{ qt_root_arg }} {{ ARGS }}
 
+# Install the pinned Android SDK, NDK and JDK into .cache/android, and Qt for one ABI beside the desktop Qt
+[unix]
+android-deps ABI="arm64-v8a": qt
+    {{ build_tool }} python ./tools/setup/install_android.py --abi {{ ABI }} {{ qt_root_arg }}
+
 # Install VS Code workspace defaults without overwriting local settings
 vscode:
     {{ python }} ./tools/setup/setup_vscode.py
@@ -70,6 +76,12 @@ build:
 release:
     {{ build_tool }} python ./tools/configure.py --preset default-release {{ qt_root_arg }}
     {{ build_tool }} cmake --build --preset default-release --parallel {{ jobs }}
+
+# Configure and build the APK with what android-deps installed (BUILD_TYPE=Release for a Release build)
+[unix]
+android:
+    . .cache/android/env.sh && {{ build_tool }} cmake --preset {{ android_preset }}
+    . .cache/android/env.sh && {{ build_tool }} cmake --build --preset {{ android_preset }} --parallel {{ jobs }}
 
 # Clean build directory (forwards to tools/clean.py; pass --cache, --all, --dry-run)
 clean *ARGS:
