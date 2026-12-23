@@ -61,6 +61,7 @@ qgc_config_clang_tidy()
 
 qgc_enable_pie()
 qgc_enable_ipo()
+qgc_enable_lto_cache()
 
 # ----------------------------------------------------------------------------
 # Compiler & Linker Optimizations

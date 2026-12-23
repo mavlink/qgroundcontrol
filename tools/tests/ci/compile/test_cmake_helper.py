@@ -100,6 +100,7 @@ def _clear_action_inputs(monkeypatch: pytest.MonkeyPatch) -> None:
         *BUILD_INPUTS,
         *CTEST_INPUTS,
         "QGC_CACHE_PROGRAM",
+        "QGC_LTO_CACHE_DIR",
         "QGC_CHECK_RESULT_CACHE_DIR",
         "QGC_CHECK_RESULT_CACHE_SALT",
     ]:
@@ -150,13 +151,17 @@ def test_configure_requires_a_preset(
     assert "::error::configure needs a CMake preset" in capsys.readouterr().out
 
 
-@pytest.mark.parametrize("cache_program", ["", "/installed tools/bin/ccache"])
+@pytest.mark.parametrize(
+    ("cache_program", "lto_cache"),
+    [("", ""), ("/installed tools/bin/ccache", ""), ("", "/work/.cache/ccache/qgc-lto")],
+)
 def test_configure_reads_action_inputs_and_appends_ci_cache_arguments(
-    monkeypatch: pytest.MonkeyPatch, venv_python: Path, cache_program: str
+    monkeypatch: pytest.MonkeyPatch, venv_python: Path, cache_program: str, lto_cache: str
 ) -> None:
     for name, value in {**CONFIGURE_INPUTS, **STABLE_REF}.items():
         monkeypatch.setenv(name, value)
     monkeypatch.setenv("QGC_CACHE_PROGRAM", cache_program)
+    monkeypatch.setenv("QGC_LTO_CACHE_DIR", lto_cache)
 
     config = _run_configure(monkeypatch, venv_python)
 
@@ -167,6 +172,8 @@ def test_configure_reads_action_inputs_and_appends_ci_cache_arguments(
     expected = ["-DA=1", "-DB=2", f"-DPython3_EXECUTABLE={venv_python}"]
     if cache_program:
         expected.append(f"-DQGC_CACHE_PROGRAM:FILEPATH={cache_program}")
+    if lto_cache:
+        expected.append(f"-DQGC_LTO_CACHE_DIR:PATH={lto_cache}")
     assert config.extra_args == expected
 
 

@@ -23,6 +23,7 @@ import re
 import shutil
 import sys
 import tempfile
+import time
 from pathlib import Path
 from typing import NamedTuple
 
@@ -242,6 +243,25 @@ def evict_unused_objects(age: str) -> None:
     print(f"Evicted ccache objects unused for {age}:\n{result.stdout.strip()}")
 
 
+def evict_unused_lto(cache_dir: Path, max_age_seconds: float) -> int:
+    """Remove the ThinLTO entries last used more than max_age_seconds ago; return how many.
+
+    The linker marks an entry it reuses by access time alone, which archives do not keep and
+    which its own weekly cleanup reads, so the kept entries get it as their modification time.
+    """
+    oldest = time.time() - max_age_seconds
+    removed = 0
+    for entry in cache_dir.glob("llvmcache-*"):
+        stat = entry.stat()
+        last_use = max(stat.st_atime, stat.st_mtime)
+        if last_use < oldest:
+            entry.unlink()
+            removed += 1
+        else:
+            os.utime(entry, (last_use, last_use))
+    return removed
+
+
 class SavePlan(NamedTuple):
     artifact_path: str
     ccache_key: str
@@ -316,6 +336,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Docker build report with the container's ccache stats",
     )
     plan.add_argument("--moccache-dir", type=Path, default=workspace / ".cache" / "moccache")
+    plan.add_argument(
+        "--lto-cache-dir",
+        type=Path,
+        default=env_default("QGC_LTO_CACHE_DIR") or None,
+        help="ThinLTO cache whose unused entries to drop before a save",
+    )
     plan.add_argument("--workspace", type=Path, default=workspace)
     plan.add_argument("--ccache-key", default=env_default("QGC_CCACHE_KEY"))
     plan.add_argument("--moccache-key", default=env_default("QGC_MOCCACHE_KEY"))
@@ -352,6 +378,9 @@ def main(argv: list[str] | None = None) -> int:
         # A Docker build evicts in its container, which has the ccache that wrote the objects.
         if decisions[0] and args.docker_report is None:
             evict_unused_objects(args.evict_older_than)
+            if args.lto_cache_dir:
+                removed = evict_unused_lto(args.lto_cache_dir, UNUSED_ENTRY_SECONDS)
+                print(f"Evicted {removed} unused ThinLTO cache entries")
         if decisions[1]:
             removed = evict_unused(args.moccache_dir, UNUSED_ENTRY_SECONDS)
             print(f"Evicted {removed} unused moc cache entries")

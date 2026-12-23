@@ -453,6 +453,24 @@ class TestSavePlan:
         assert (moccache / "aa/unused").exists() is not evicts
         assert (moccache / "bb/used").exists()
 
+    @pytest.mark.parametrize(("event", "saved"), [("push", True), ("pull_request", False)])
+    def test_only_a_saved_lto_cache_drops_unused_entries_and_keeps_the_last_use(
+        self, workspace, monkeypatch, event, saved
+    ):
+        cache = workspace / ".cache/ccache/qgc-lto"
+        cache.mkdir()
+        now = int(time.time())
+        week = 7 * 24 * 60 * 60
+        # The linker marks a reused entry by its access time alone.
+        for name, accessed in (("llvmcache-unused", now - week), ("llvmcache-used", now - 60)):
+            (cache / name).write_text("")
+            os.utime(cache / name, (accessed, now - week))
+        monkeypatch.setenv("GITHUB_EVENT_NAME", event)
+        monkeypatch.setenv("QGC_LTO_CACHE_DIR", str(cache))
+        self._plan(ccache={"cache_miss": 6})
+        assert (cache / "llvmcache-unused").exists() is not saved
+        assert (cache / "llvmcache-used").stat().st_mtime == (now - 60 if saved else now - week)
+
     def test_failed_eviction_only_warns(self, workspace, monkeypatch, gh_output, capsys):
         monkeypatch.setenv("GITHUB_EVENT_NAME", "push")
         monkeypatch.setenv("QGC_CCACHE_EVICT_OLDER_THAN", "3d")

@@ -446,6 +446,8 @@ def cmd_configure(args: argparse.Namespace) -> int:
         )
     if cache_program := os.environ.get("QGC_CACHE_PROGRAM"):
         extra_args.append(f"-DQGC_CACHE_PROGRAM:FILEPATH={cache_program}")
+    if lto_cache := os.environ.get("QGC_LTO_CACHE_DIR"):
+        extra_args.append(f"-DQGC_LTO_CACHE_DIR:PATH={lto_cache}")
     # The cache action points this into the restored compiler cache (CheckResultCache.cmake).
     extra_args += planned_check_result_cache_args()
 
