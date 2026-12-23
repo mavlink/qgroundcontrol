@@ -49,15 +49,17 @@ settings, publishing, and signing. The [CI overview](../ci-overview.md) has the 
 See [test/README.md](../../test/README.md#running-tests) for how tests run and
 [reporting.md](reporting.md#test-results-and-coverage) for results. Per platform:
 
-- `test-phase` runs Unit and Integration for Linux Debug (coverage and sanitizers), macOS Debug, and
+- `test-phase` runs Unit and Integration for Linux Debug (coverage, ASan + UBSan, TSan), macOS Debug, and
   Windows Debug.
 - Every platform package runs `QGroundControl --simple-boot-test`, which includes the
   [GStreamer self-test](../../src/VideoManager/GStreamer/README.md#boot-self-test) and, on Android,
   the USB serial self-test.
 - Sanitizer options come from CTest (`cmake/QGCTest.cmake`) and override the shell environment.
-  `Linux-sanitizers` excludes `NoSanitizer`. ThreadSanitizer runs in [Code Analysis](#code-analysis).
+  `Linux-sanitizers` and `Linux-tsan` exclude `NoSanitizer`, and `Linux-tsan` also `NoThreadSanitizer`.
+  They are separate builds: ThreadSanitizer can't be combined with ASan.
 - Manual Linux coverage dispatches also run the `Network|Flaky` tests, which can fail the job.
-- Reproduce a Linux lane with `cmake --workflow --preset Linux-sanitizers` (or `Linux-coverage`).
+- Reproduce a Linux lane with `cmake --workflow --preset Linux-sanitizers` (or `Linux-tsan`,
+  `Linux-coverage`).
 - Windows (not the cross build), macOS and Linux arm64 Release run the portable utility tests
   (`QGC_BUILD_PORTABLE_TESTS=ON`, label `Portable`).
 - `windows.yml`'s `debug-tests` job is the only coverage of `cmake/GStreamer`'s Windows script
@@ -80,7 +82,8 @@ loading the whole SDK hung or crashed QGC.
 - "Apple refuses to notarize for this account": the account holder must accept the current developer
   agreement at <https://developer.apple.com/account>, or the app-specific password was revoked.
 - The bundle audit (`macho_bundle_audit.py`) requires every library to resolve inside the bundle or
-  to `/usr/lib` or `/System`; Homebrew, framework, or build-machine paths fail it.
+  to `/usr/lib` or `/System`; Homebrew, framework, or build-machine paths fail it. So does a file
+  built for a newer macOS than the bundle's `LSMinimumSystemVersion`.
 
 ### iOS
 
@@ -103,8 +106,10 @@ loading the whole SDK hung or crashed QGC.
 - The `appimage-distros` job boots the x86_64 AppImage in Ubuntu 24.04 and Debian 13 containers
   (the oldest its glibc 2.38 allows) with no GStreamer, Qt, or GSettings schemas installed, so the
   AppImage must bring its own.
-- AppImageLint is off in CI, Docker, and VM builds: it only warns, and an unreachable Launchpad
-  cost minutes.
+- Both architectures' AppImages, and the custom build's, also fail when a bundled file needs a library
+  that is neither bundled nor on every desktop, or a newer glibc, libstdc++ or libgcc than Ubuntu
+  24.04 has (`appimage_abi_audit.py`). A boot misses libraries that load on demand, and no container
+  boots the aarch64 AppImage.
 - The coverage leg runs `just translations --check`, which fails on `tr()` calls `lupdate` cannot
   extract (no `Q_OBJECT` or `Q_DECLARE_TR_FUNCTIONS`, outside a class, or through an object).
 - `custom-plugin` job: a separate Debug build of `custom-example` (different global definitions),
@@ -145,7 +150,8 @@ loading the whole SDK hung or crashed QGC.
 `devcontainer.yml` builds the `devcontainer` target natively for amd64 and arm64, smoke-tests it,
 and opens it through `devcontainer.json`. Only upstream pushes publish `ghcr.io/mavlink/qgc-dev`:
 `latest` from `master`, and `vX.Y.Z` from a [release tag](#release-tags) on a `Stable*` branch.
-`.devcontainer/devcontainer.json` reuses the published layers as a build cache.
+`.devcontainer/devcontainer.json` reuses the published layers as a build cache. Pull requests scan
+the image only when they change `scan-image`, `install_anchore_tool.py`, or the Grype or Syft pin.
 
 ## Quick Start
 
@@ -155,8 +161,10 @@ from `just deps` fails there. It uses no caches, as on a first setup.
 ## VM Builds
 
 - `vm-builds.yml` builds in Multipass and Vagrant VMs on the `linux-x64-vm-builder` pool when VM
-  provisioning inputs change. RunsOn reads `.github/runs-on.yml` from the default branch, so a PR
-  cannot test a change to it.
+  provisioning inputs change. A PR builds them only for changes to `deploy/multipass/`,
+  `deploy/vagrant/`, or their CI setup; shared setup scripts, presets, and pins build them after
+  the merge, and [Quick Start](#quick-start) tries those on the PR. RunsOn reads
+  `.github/runs-on.yml` from the default branch, so a PR cannot test a change to it.
 - **Multipass** must run as root (snap confinement), which also means sources and the AppImage pass
   through root's home. The job is `continue-on-error` but still shows a failed check, so a snap
   store outage is allowed (`--allow-store-outage`) and skips the build.
@@ -173,13 +181,13 @@ from `just deps` fails there. It uses no caches, as on a first setup.
 ## Code Analysis
 
 - `analysis.yml` runs on PRs and `master` pushes over one path list (no schedule). A dispatch runs
-  one of `clazy`, `clang-tidy`, `iwyu`, `qmllint`, or `tsan`.
+  one of `clazy`, `clang-tidy`, `iwyu`, or `qmllint`.
 - PRs get up to four shards, one per 50 estimated compilation units; configuration changes scan
   everything. Header changes include dependents via `clang-scan-deps`.
 - Compiler analysis builds only `qgc-analysis-headers`; it does not compile or link QGC.
-  `qmllint` and ThreadSanitizer do full builds. ASan and UBSan run in `linux.yml`.
-- ThreadSanitizer runs on `master` pushes, where failed tests are advisory (job summary, annotations
-  and the `tsan-output` artifact), and on a dispatch, which fails.
+  A dispatched `qmllint` does a full build; on PRs it runs after the build of the coverage leg in
+  `linux.yml`, on the changed QML files. The sanitizers run in `linux.yml` too.
+- cppcheck is a job of its own on PRs: it needs no build and scans `src/` in seconds.
 - clang-tidy is a PyPI wheel pinned by version and SHA-256 in `build-config.json`
   (`analysis.clang_tidy_*`). Clazy and `clang-scan-deps` follow `llvm_version`.
 - Warnings are advisory; errors, missing tools, invalid databases, and timeouts fail the job.

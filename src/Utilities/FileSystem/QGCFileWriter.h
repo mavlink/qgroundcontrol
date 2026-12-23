@@ -5,10 +5,11 @@
 
 #include <QtCore/QByteArray>
 #include <QtCore/QList>
-#include <QtCore/QMutex>
 #include <QtCore/QObject>
 #include <QtCore/QString>
 #include <QtCore/QWaitCondition>
+
+#include "QGCMutex.h"
 
 class QThread;
 
@@ -35,6 +36,7 @@ public:
 
     void write(const QByteArray& data);
     void writeDeferred(FormatFunc formatter);
+    /// Waits until everything queued so far was processed; false on a timeout or when the worker ended before that.
     bool flush(int timeoutMs = 5000);
     void close();
     void clearError();
@@ -48,7 +50,7 @@ signals:
 
 private:
     void _workerLoop();
-    void _startLocked();
+    void _startLocked() QGC_REQUIRES(_mutex);
     void _stop();
 
     struct WorkItem
@@ -57,20 +59,21 @@ private:
         FormatFunc formatter;
     };
 
-    mutable QMutex _mutex;
+    mutable QGCMutex _mutex;
     QWaitCondition _condition;
-    QList<WorkItem> _queue;
+    QList<WorkItem> _queue QGC_GUARDED_BY(_mutex);
 
-    QString _filePath;
-    QString _lastError;
+    QString _filePath QGC_GUARDED_BY(_mutex);
+    QString _lastError QGC_GUARDED_BY(_mutex);
 
-    QThread* _thread = nullptr;
+    QThread* _thread QGC_GUARDED_BY(_mutex) = nullptr;
+    quint64 _itemsQueued QGC_GUARDED_BY(_mutex) = 0;
+    quint64 _itemsProcessed QGC_GUARDED_BY(_mutex) = 0;
+    bool _workerEnded QGC_GUARDED_BY(_mutex) = false;
     std::atomic<bool> _isOpen{false};
     std::atomic<bool> _hasError{false};
     std::atomic<bool> _quit{false};
     std::atomic<qint64> _fileSize{0};
     std::atomic<qint64> _pendingBytes{0};
-    std::atomic<quint64> _flushSeq{0};
-    std::atomic<quint64> _writeSeq{0};
     qint64 _maxPendingBytes = 50LL * 1024 * 1024;
 };

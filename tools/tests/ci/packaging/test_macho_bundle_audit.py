@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import plistlib
 import subprocess
 from typing import TYPE_CHECKING
 
@@ -32,13 +33,14 @@ def otool_output(
     rpaths: tuple[str, ...] = (),
     install_name: str = "",
     archs: tuple[str, ...] = ("x86_64", "arm64"),
+    minimums: tuple[str, ...] = ("10.13", "14.4"),
 ) -> str:
     """Return ``otool -l -arch all`` output for a universal file with these load commands."""
     commands = [("LC_ID_DYLIB", "name", install_name)] if install_name else []
     commands += [("LC_LOAD_DYLIB", "name", name) for name in dylibs]
     commands += [("LC_RPATH", "path", rpath) for rpath in rpaths]
     text = []
-    for arch in archs:
+    for arch, minimum in zip(archs, minimums, strict=True):
         text += [
             f"{path} (architecture {arch}):",
             "Mach header",
@@ -53,7 +55,18 @@ def otool_output(
                 f"         {field} {value} (offset {24 if field == 'name' else 12})",
             ]
             if field == "name":
-                text += ["   time stamp 2 Wed Dec 31 19:00:02 1969", "      current version 1.0.0"]
+                text += ["   time stamp 2 Wed Dec 31 19:00:02 1969", "      current version 99.0.0"]
+        # An x86_64 dylib for macOS 10.13 has the older command.
+        if arch == "x86_64":
+            text += ["      cmd LC_VERSION_MIN_MACOSX", f"  version {minimum}", "      sdk 26.5"]
+        else:
+            text += [
+                "      cmd LC_BUILD_VERSION",
+                " platform 1",
+                "      sdk 26.2",
+                f"    minos {minimum}",
+            ]
+        text += ["      cmd LC_SOURCE_VERSION", "  cmdsize 16", "  version 1300.0"]
     return "\n".join(text) + "\n"
 
 
@@ -74,6 +87,7 @@ def test_parses_libraries_and_rpaths_once_across_architectures():
         executable=False,
         dylibs=("@rpath/libz.dylib", "/usr/lib/libc++.1.dylib"),
         rpaths=("@loader_path/../Frameworks",),
+        minimum_macos="14.4",
     )
     assert parse_load_commands(otool_output("QGroundControl", filetype=2)).executable
 
@@ -116,10 +130,16 @@ class FakeTools:
         dylibs: tuple[str, ...] = (),
         rpaths: tuple[str, ...] = (),
         install_name: str = "",
+        minimums: tuple[str, ...] = ("10.13", "14.4"),
     ) -> None:
         path = _write(self.bundle / relative, MH_MAGIC_64)
         self.outputs[str(path)] = otool_output(
-            str(path), filetype=filetype, dylibs=dylibs, rpaths=rpaths, install_name=install_name
+            str(path),
+            filetype=filetype,
+            dylibs=dylibs,
+            rpaths=rpaths,
+            install_name=install_name,
+            minimums=minimums,
         )
 
     def __call__(self, cmd: list[str]) -> subprocess.CompletedProcess[str]:
@@ -184,7 +204,9 @@ def tools(tmp_path, monkeypatch) -> FakeTools:
         ),
         rpaths=("@loader_path/../../lib",),
     )
-    _write(fake.bundle / "Contents" / "Info.plist", b"<plist/>")
+    _write(
+        fake.bundle / "Contents" / "Info.plist", plistlib.dumps({"LSMinimumSystemVersion": "14.4"})
+    )
     return fake
 
 
@@ -198,7 +220,8 @@ def test_a_bundle_whose_libraries_all_resolve_passes(tools, capsys, gh_summary):
     assert summary.startswith("### Bundle audit\n\n| Item | Value |")
     assert "| Result | passed |" in summary
     assert "| Mach-O files | 7 |" in summary
-    assert "| Unresolved libraries | 0 |" in summary
+    assert "| Oldest macOS | 14.4 |" in summary
+    assert "| Library problems | 0 |" in summary
 
 
 def test_reports_each_library_that_does_not_load_from_the_bundle_or_macos(
@@ -238,11 +261,31 @@ def test_reports_each_library_that_does_not_load_from_the_bundle_or_macos(
         "Contents/PlugIns/sqldrivers/libqsqlmimer.dylib -> /usr/local/lib/libmimerapi.dylib: absolute path outside the bundle and macOS",
     ]
     out = capsys.readouterr().out
-    assert "::error title=Bundle audit::8 libraries in QGroundControl.app don't load" in out
+    assert "::error title=Bundle audit::QGroundControl.app has 8 library problems: " in out
     summary = gh_summary.read_text(encoding="utf-8")
     assert "| Result | failed |" in summary
-    assert "| Unresolved libraries | 8 |" in summary
+    assert "| Library problems | 8 |" in summary
     assert "libmimerapi.dylib" in summary
+
+
+def test_a_file_for_a_newer_macos_than_the_bundle_promises_fails(tools):
+    tools.add("Contents/Frameworks/libold.dylib", minimums=("14.4.0", "14"))
+    tools.add("Contents/Frameworks/libnew.dylib", minimums=("15.0", "14.4"))
+    _, problems = audit_load_commands(tools.bundle)
+    assert problems == ["Contents/Frameworks/libnew.dylib: needs macOS 15.0, not 14.4"]
+
+
+def test_unknown_macos_versions_fail(tools):
+    _write(tools.bundle / "Contents" / "Info.plist", b"<plist/>")
+    tools.outputs = {
+        path: text.replace("minos", "other").replace("LC_VERSION_MIN_MACOSX", "LC_OTHER")
+        for path, text in tools.outputs.items()
+    }
+    _, problems = audit_load_commands(tools.bundle)
+    assert problems == [
+        "Contents/Info.plist: no LSMinimumSystemVersion",
+        "no Mach-O file states the macOS it requires",
+    ]
 
 
 @pytest.mark.parametrize(

@@ -1348,11 +1348,11 @@ def _check_totals(warnings: list[AnalysisWarning], limit: int) -> str:
 
 def render_analysis(report: Report, limits: Limits) -> str:
     run = report.analysis_run
-    if not run:
+    tools = report.analysis
+    # qmllint runs in the Linux workflow, so its results can come without a Code Analysis run.
+    if not run and not tools:
         return ""
     state = _state(run)
-    url = str(run.get("url", ""))
-    tools = report.analysis
     changed_tools = [tool for tool in tools if tool.changed is not None]
     changed = sorted(
         (warning for tool in changed_tools for warning in tool.changed or ()),
@@ -1400,16 +1400,19 @@ def render_analysis(report: Report, limits: Limits) -> str:
             else "Warnings are advisory."
         )
         parts.append(f"{table}\n\n{note}")
-    elif state in _PENDING:
+    if state in _PENDING:
         parts.append(
             "Still running when this comment was updated; findings appear once it completes."
         )
-    else:
+    elif not tools:
         parts.append("No analysis results were downloaded.")
-    parts.append(
-        f"{_link('Code Analysis run', url)} (diagnostics are in each job's summary and log)."
-    )
-    title = f"Code Analysis: {STATE_LABELS.get(state, state)}"
+    title = "Code Analysis"
+    if run:
+        url = str(run.get("url", ""))
+        parts.append(
+            f"{_link('Code Analysis run', url)} (diagnostics are in each job's summary and log)."
+        )
+        title += f": {STATE_LABELS.get(state, state)}"
     if changed_tools:
         title += (
             f", {_plural(len(changed), 'warning')} on changed lines"

@@ -9,6 +9,7 @@ add_qgc_test_suites(
     QGCArchiveWatcherTest
     QGCFileHelperTest
     QGCFileWatcherTest
+    QGCFileWriterTest
     LABELS Unit Utilities
 )
 add_qgc_test_suites(QGCCachedFileDownloadTest LABELS Integration Network Utilities)

@@ -59,7 +59,9 @@ add_qgc_test_suites(Telemetry/VideoTelemetryOverlayTest LABELS Integration Vehic
 # whichever backend the receiver is.
 if(QGC_ENABLE_GST_VIDEOSTREAMING)
     add_subdirectory(GStreamer)
-    add_qgc_test_suites(QtMultimedia/QtMultimediaVideoReceiverStreamTest LABELS Integration)
+    # NoThreadSanitizer, here and below: FFmpeg cancels its udp-rx thread, which TSan reports as "finished with ignores
+    # enabled" and offers no suppression for.
+    add_qgc_test_suites(QtMultimedia/QtMultimediaVideoReceiverStreamTest LABELS Integration NoThreadSanitizer)
     add_qgc_test_suites(Receiver/VideoReceiverContractTest LABELS Integration SHARDS 3)
 endif()
 
@@ -78,6 +80,6 @@ if(_qgc_ffmpeg_video_built AND QGC_ENABLE_GST_VIDEOSTREAMING)
     if(QGC_ENABLE_ASAN)
         set(_ffmpeg_receiver_env_mod ENV_MODIFICATION "LSAN_OPTIONS=set:suppressions=${CMAKE_BINARY_DIR}/asan_suppressions_own_ffmpeg.txt")
     endif()
-    add_qgc_test_suites(FFmpeg/FFmpegVideoReceiverStreamTest LABELS Integration SHARDS 3 ${_ffmpeg_receiver_env_mod})
+    add_qgc_test_suites(FFmpeg/FFmpegVideoReceiverStreamTest LABELS Integration NoThreadSanitizer SHARDS 3 ${_ffmpeg_receiver_env_mod})
     add_qgc_test_suites(FFmpeg/VideoReceiverDelayTest LABELS Integration Slow)
 endif()

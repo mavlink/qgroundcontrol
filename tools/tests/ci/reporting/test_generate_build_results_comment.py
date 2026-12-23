@@ -6,6 +6,7 @@ with --snapshot-update after an intended layout change.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import re
 from datetime import UTC, datetime
@@ -1059,6 +1060,37 @@ def test_analysis_without_changed_lines_says_so(tmp_path: Path) -> None:
     comment = generate_comment(env, tmp_path, now_utc=NOW)
     assert "| no warnings on changed lines |" in comment
     assert "No warnings on lines this pull request changed." in comment
+
+
+def test_qmllint_results_show_without_and_before_a_code_analysis_run(tmp_path: Path) -> None:
+    env = write_scenario(tmp_path, "all-passed")
+    for path in tmp_path.glob("analysis-artifacts/**/*.json"):
+        path.unlink()
+    found = {"src/FlyView/FlyView.qml": [[12, 9, "warning", "missing-property"]]}
+    write_files(
+        tmp_path,
+        {
+            "analysis-artifacts/qmllint-output/qmllint-timings.json": _timings(
+                "qmllint", 2, list(found)
+            ),
+            "analysis-artifacts/qmllint-output/qmllint-diagnostics.json": _diagnostics(
+                "qmllint", found, found
+            ),
+        },
+    )
+    collected = mod.collect_report(env, tmp_path, NOW)
+    limits = mod.LIMIT_STEPS[0]
+
+    alone = mod.render_analysis(dataclasses.replace(collected, analysis_run=None), limits)
+    assert "Code Analysis, 1 warning on changed lines" in alone
+    assert "`missing-property` (qmllint)" in alone
+    assert "Code Analysis run" not in alone
+
+    pending = mod.render_analysis(
+        dataclasses.replace(collected, analysis_run={"state": "running"}), limits
+    )
+    assert "`missing-property` (qmllint)" in pending
+    assert "Still running" in pending
 
 
 def test_analysis_from_older_artifacts_shows_only_totals(tmp_path: Path) -> None:

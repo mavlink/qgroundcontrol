@@ -23,7 +23,7 @@ merge commit (zizmor's `self-repository` audit is disabled).
 | `build-setup` | Runner preparation, Python, CMake, Ninja, caches, toolchains, SDKs, and Qt for a platform build |
 | `cache` | Plan and restore compiler, moc, CPM, and GStreamer SDK caches; install ccache and mold |
 | `cmake-build` | Build, save caches, upload Ninja reports, annotate errors |
-| `cmake-configure` | Configure from a required preset, with AppImageLint off; needs `qt-cmake` unless `use-qt-cmake: false` |
+| `cmake-configure` | Configure from a required preset; needs `qt-cmake` unless `use-qt-cmake: false` |
 | `debug-runner` | Actor-only SSH session for failed manual runs (caller gates it and sets a step timeout) |
 | `deploy-docs` | Deploy built docs to an external GitHub Pages repository |
 | `disk-watch` | Report the job's disk use and warn when nearly full (`build-setup` and `docker` run it first) |
@@ -33,10 +33,10 @@ merge commit (zizmor's `self-repository` audit is disabled).
 | `qt-install` | Reuse or install the pinned Qt (QGC's installer or aqtinstall via `QGC_QT_INSTALLER`), with caching |
 | `run-unit-tests` | Run CTest, summarize and upload results, Codecov test analytics |
 | `save-build-cache` | Save compiler and moc caches once per job |
-| `scan-image` | Upload the Grype findings for a container image (and write its SBOM) or for an existing SBOM to code scanning |
+| `scan-image` | Upload the Grype findings for a container image (and write its SBOM) or for an existing SBOM to code scanning; a pull request only checks that the scan works |
 | `setup-python` | Set up uv and sync `tools/uv.lock` groups into `tools/.venv` |
 | `test-phase` | Unit then Integration suites through `run-unit-tests` |
-| `verify-executable` | Boot-test a binary, AppImage, DMG (bundle audited first), or Windows executable |
+| `verify-executable` | Boot-test a binary, AppImage (its libraries audited first), DMG (bundle audited first), or Windows executable |
 
 ## External Action Reference Policy
 

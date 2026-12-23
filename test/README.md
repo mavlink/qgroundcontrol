@@ -146,15 +146,16 @@ that aborts and prints the stacks (Windows: only its name).
 
 Labels with effects beyond filtering by area:
 
-| Label         | Meaning                                                                                  |
-| ------------- | ---------------------------------------------------------------------------------------- |
-| `Network`     | Needs network; excluded from PR runs, run by manual Linux coverage runs                  |
-| `Flaky`       | [Fails despite CI's retry](#ci-retries-and-the-flaky-label); excluded like `Network`     |
-| `NoSanitizer` | Incompatible with ASan/UBSan; excluded by sanitizer CI and the `Linux-sanitizers` preset |
-| `StockUI`     | Asserts stock UI that custom builds replace; excluded from Custom Build tests            |
-| `GPU`         | Uses the host's GPU when it has one; skips without one                                   |
-| `GPS`         | Put on every test under `test/GPS`                                                       |
-| `Fuzz`        | Fuzz harness smoke runs on fixed inputs, without libFuzzer                               |
+| Label               | Meaning                                                                                          |
+| ------------------- | ------------------------------------------------------------------------------------------------ |
+| `Network`           | Needs network; excluded from PR runs, run by manual Linux coverage runs                          |
+| `Flaky`             | [Fails despite CI's retry](#ci-retries-and-the-flaky-label); excluded like `Network`             |
+| `NoSanitizer`       | Incompatible with ASan/UBSan; excluded by sanitizer CI and the `Linux-sanitizers` preset         |
+| `NoThreadSanitizer` | Fails under TSan for a reason given where it is registered; excluded by the `Linux-tsan` preset  |
+| `StockUI`           | Asserts stock UI that custom builds replace; excluded from Custom Build tests                    |
+| `GPU`               | Uses the host's GPU when it has one; skips without one                                           |
+| `GPS`               | Put on every test under `test/GPS`                                                               |
+| `Fuzz`              | Fuzz harness smoke runs on fixed inputs, without libFuzzer                                       |
 
 ### Waiting
 
@@ -286,17 +287,14 @@ raised timeouts; flags are in [tools/README.md](../tools/README.md#coverage_repo
 CTest sets the enabled sanitizers' `*SAN_OPTIONS` (`halt_on_error=1` plus the generated suppression files) on every test,
 replacing any in your shell; run the test binary directly to try other options.
 
-ThreadSanitizer can't be combined with ASan. CI runs it on `master` pushes, as advisory, and from a manual Code Analysis
-dispatch:
-
-```bash
-cmake --preset Linux-debug -B build-tsan -DQGC_ENABLE_TSAN=ON
-cmake --build build-tsan && ctest --test-dir build-tsan -L "Unit|Integration" -LE "Flaky|Network|NoSanitizer"
-```
+ThreadSanitizer can't be combined with ASan, so it has its own preset and CI job: `cmake --workflow --preset Linux-tsan`.
+It doesn't check code started with `QThread::create()`: the thread's function runs inside a `libstdc++` call that the
+options above ignore.
 
 Qt, GLib and GStreamer aren't built with TSan, so the tests ignore those libraries' own accesses, and TSan misses their
-futex-based locks (`GMutex`, `QWaitCondition`) and cross-thread handoffs. Expect false reports in the GStreamer classes;
-before suppressing one, check that what orders its two accesses is something TSan can't see.
+futex-based locks and cross-thread handoffs. `QtWaitConditionForTsan.cc` and `GLibLocksForTsan.cc` show it the locks
+that `QWaitCondition` and GStreamer take. Before suppressing a report (`cmake/modules/Sanitizers.cmake`), check that
+what orders its two accesses is something TSan can't see.
 
 ## Debugging Test Failures
 

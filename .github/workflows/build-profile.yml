@@ -28,7 +28,7 @@ permissions:
 
 jobs:
   profile:
-    name: Clang -ftime-trace + ClangBuildAnalyzer
+    name: Clang -ftime-trace
     runs-on: ubuntu-24.04
     timeout-minutes: 90
 
@@ -36,9 +36,10 @@ jobs:
       run:
         shell: bash
 
+    # Clang 18, Ubuntu 24.04's default, charges header times to the wrong header.
     env:
-      CC: clang
-      CXX: clang++
+      CC: clang-20
+      CXX: clang++-20
 
     steps:
       - name: Harden Runner
@@ -64,13 +65,7 @@ jobs:
       - name: Install Dependencies
         uses: ./.github/actions/install-dependencies
         with:
-          extra-packages: clang
-
-      # The SHA-256-verified release pinned in build-config.json's tools.clang_build_analyzer.
-      - name: Install ClangBuildAnalyzer
-        run: |
-          python3 "${GITHUB_WORKSPACE}/tools/build_profile.py" \
-            --install-clang-build-analyzer "${RUNNER_TEMP}/ClangBuildAnalyzer"
+          extra-packages: clang-20
 
       - name: Configure
         uses: ./.github/actions/cmake-configure
@@ -78,26 +73,11 @@ jobs:
           preset: ${{ inputs.build_type == 'Debug' && 'Linux-debug' || inputs.build_type == 'RelWithDebInfo' && 'Linux-relwithdebinfo' || 'Linux' }}
           extra-args: -DQGC_TIME_TRACE=ON -DQGC_USE_CACHE=OFF
 
-      - name: Start ClangBuildAnalyzer capture
-        working-directory: ${{ runner.temp }}/build
-        run: |
-          "${RUNNER_TEMP}/ClangBuildAnalyzer" --start .
-
       - name: Build
         uses: ./.github/actions/cmake-build
 
-      - name: Stop ClangBuildAnalyzer capture
-        working-directory: ${{ runner.temp }}/build
-        run: |
-          "${RUNNER_TEMP}/ClangBuildAnalyzer" --stop . qgc-trace.bin
-
-      - name: Analyze ClangBuildAnalyzer capture
-        working-directory: ${{ runner.temp }}/build
-        run: |
-          "${RUNNER_TEMP}/ClangBuildAnalyzer" --analyze qgc-trace.bin > qgc-trace-report.txt
-
-      # Also writes the job summary: build type, commit, compiler, and both reports collapsed.
-      - name: Run tools/build_profile.py (ninja + per-TU)
+      # Also writes the job summary: build type, commit, compiler, and the report collapsed.
+      - name: Report build hotspots
         working-directory: ${{ runner.temp }}/build
         env:
           LIMIT: ${{ inputs.limit }}
@@ -106,10 +86,9 @@ jobs:
           python3 "${GITHUB_WORKSPACE}/tools/build_profile.py" \
             --build-dir . \
             --limit "$LIMIT" \
-            --json-out qgc-tu-report.json \
+            --json-out qgc-build-profile.json \
             --step-summary \
-            --extra-report "Headers, templates, and functions (ClangBuildAnalyzer)=qgc-trace-report.txt" \
-            > qgc-tu-report.txt
+            > qgc-build-profile.txt
 
       - name: Upload profile artifacts
         if: always()
@@ -117,10 +96,8 @@ jobs:
         with:
           name: build-profile-${{ inputs.build_type }}
           path: |
-            ${{ runner.temp }}/build/qgc-trace.bin
-            ${{ runner.temp }}/build/qgc-trace-report.txt
-            ${{ runner.temp }}/build/qgc-tu-report.txt
-            ${{ runner.temp }}/build/qgc-tu-report.json
+            ${{ runner.temp }}/build/qgc-build-profile.txt
+            ${{ runner.temp }}/build/qgc-build-profile.json
             ${{ runner.temp }}/build/.ninja_log
           if-no-files-found: ignore
           retention-days: 90

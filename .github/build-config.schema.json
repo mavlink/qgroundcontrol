@@ -429,8 +429,7 @@
       "description": "AppImage tools that cmake/install/CreateAppImage.cmake downloads and verifies when it packages the Linux build: <repository>'s <tool>-<processor>.AppImage asset of the release tagged <tag>",
       "required": [
         "linuxdeploy",
-        "appimagetool",
-        "appimagelint"
+        "appimagetool"
       ],
       "additionalProperties": false,
       "properties": {
@@ -503,37 +502,6 @@
               }
             }
           }
-        },
-        "appimagelint": {
-          "type": "object",
-          "description": "appimagelint build that QGC_RUN_APPIMAGELINT runs on the AppImage. Upstream publishes only the rolling 'continuous' release (x86_64), rebuilt in place, so the digest pins one build and packaging skips the lint with a warning once upstream replaces it",
-          "required": [
-            "repository",
-            "tag",
-            "sha256"
-          ],
-          "additionalProperties": false,
-          "properties": {
-            "repository": {
-              "$ref": "#/definitions/github_repository"
-            },
-            "tag": {
-              "$ref": "#/definitions/release_tag"
-            },
-            "sha256": {
-              "type": "object",
-              "description": "SHA-256 of the reviewed AppImage build; update it after reviewing a rebuilt release",
-              "required": [
-                "x86_64"
-              ],
-              "additionalProperties": false,
-              "properties": {
-                "x86_64": {
-                  "$ref": "#/definitions/sha256"
-                }
-              }
-            }
-          }
         }
       }
     },
@@ -595,10 +563,8 @@
         "syft",
         "packer",
         "roc",
-        "clang_build_analyzer",
         "uv",
-        "jdk",
-        "bloaty"
+        "jdk"
       ],
       "additionalProperties": false,
       "properties": {
@@ -899,37 +865,6 @@
             }
           }
         },
-        "clang_build_analyzer": {
-          "type": "object",
-          "description": "ClangBuildAnalyzer release that build_profile.py installs for build-profile.yml",
-          "required": [
-            "repository",
-            "version",
-            "sha256"
-          ],
-          "additionalProperties": false,
-          "properties": {
-            "repository": {
-              "$ref": "#/definitions/github_repository"
-            },
-            "version": {
-              "$ref": "#/definitions/release_version"
-            },
-            "sha256": {
-              "type": "object",
-              "description": "SHA-256 of the ClangBuildAnalyzer-linux (x86_64) release binary, which ships no digests; update together with version",
-              "required": [
-                "linux-x86_64"
-              ],
-              "additionalProperties": false,
-              "properties": {
-                "linux-x86_64": {
-                  "$ref": "#/definitions/sha256"
-                }
-              }
-            }
-          }
-        },
         "uv": {
           "type": "object",
           "description": "uv release that cmake/modules/PythonVenv.cmake downloads when the host has none; tools/pyproject.toml's required-version names it",
@@ -1013,20 +948,6 @@
                   "$ref": "#/definitions/sha256"
                 }
               }
-            }
-          }
-        },
-        "bloaty": {
-          "type": "object",
-          "description": "Bloaty commit that size_analysis.py builds from source",
-          "required": [
-            "revision"
-          ],
-          "additionalProperties": false,
-          "properties": {
-            "revision": {
-              "type": "string",
-              "pattern": "^[a-f0-9]{40}$"
             }
           }
         }

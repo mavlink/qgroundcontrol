@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import pytest
+from ci.planning.analysis_matrix import COMPILER_TOOLS
 from ci.reporting import (
     analysis_review,
     collect_build_status,
@@ -106,6 +107,31 @@ def test_comment_steps_query_the_triggering_pr_build_unless_they_name_another_co
         assert args.runs_cache == str(trigger / "workflow-runs-cache.json")
 
 
+def test_comment_downloads_every_analysis_output(trigger: Path) -> None:
+    (download,) = (
+        args
+        for args in _downloads("post-pr-comment")
+        if args.output_dir == Path("analysis-artifacts")
+    )
+    prefixes = tuple(download.artifact_prefixes.split(","))
+    for workflow, job in (
+        ("analysis.yml", "analyze"),
+        ("analysis.yml", "cppcheck"),
+        ("linux.yml", "debug-validation"),
+    ):
+        definition = load_workflow(workflow)
+        assert definition["name"] in download.workflows
+        (name,) = (
+            step["with"]["name"]
+            for step in definition["jobs"][job]["steps"]
+            if "actions/upload-artifact" in step.get("uses", "")
+            and "-diagnostics.json" in step["with"]["path"]
+        )
+        # The planned job's name comes from the tools it runs together.
+        name = name.replace("${{ join(matrix.tools, '-') }}", "-".join(COMPILER_TOOLS))
+        assert name.startswith(prefixes), name
+
+
 def test_comment_reads_what_the_earlier_steps_write(trigger: Path) -> None:
     paths = {key: Path(value) for key, value in generate_build_results_comment.INPUT_PATHS.items()}
     (collect,) = _script_args("post-pr-comment", "collect_build_status.py")
@@ -162,12 +188,19 @@ def test_inline_analysis_review_runs_apart_from_the_comment_on_the_same_reports(
     assert gate in " ".join(review["if"].split())
     assert (REPO_ROOT / analysis_review.ANALYSIS_WORKFLOW).is_file()
 
-    # It reviews the reports the comment reads, downloaded the same way to the script's default
-    # directory but only from the run that triggered it, whose link and conclusion it reports.
+    # It reviews Code Analysis's compiler reports, downloaded as the comment does to the script's
+    # default directory but only from the run that triggered it, whose link and conclusion it reports.
     (download,) = _downloads("analysis-review")
     assert download.output_dir == analysis_review.DEFAULT_ANALYSIS_DIR
     (comment_download,) = (
         args for args in _downloads("post-pr-comment") if args.output_dir == download.output_dir
     )
     assert not comment_download.only_triggering_run
-    assert vars(download) == {**vars(comment_download), "only_triggering_run": True}
+    assert download.workflows in comment_download.workflows.split(",")
+    assert download.artifact_prefixes in comment_download.artifact_prefixes.split(",")
+    assert vars(download) == {
+        **vars(comment_download),
+        "only_triggering_run": True,
+        "workflows": download.workflows,
+        "artifact_prefixes": download.artifact_prefixes,
+    }

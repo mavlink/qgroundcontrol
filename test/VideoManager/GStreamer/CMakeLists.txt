@@ -15,6 +15,14 @@ target_sources(
         Sink/gstqgc/GstQgcTestSupport.h
 )
 
+if(QGC_ENABLE_TSAN AND LINUX)
+    target_sources(
+        QGCUnitTests
+        PRIVATE
+            GLibLocksForTsan.cc
+    )
+endif()
+
 # Sink/ makes "gstqgc/GstQgcTestSupport.h" resolve the way the sources include the sink's headers
 # ("gstqgc/GstQgcSinkPolicy.h"). The tests look into the GPU paths, whose folders only the GStreamer library has on its
 # include path.

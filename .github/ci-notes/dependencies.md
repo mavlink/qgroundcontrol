@@ -102,8 +102,7 @@ and what it would not cover.
 
 ### Not updated by Renovate
 
-- appimagelint (only a rolling `continuous` release, so one reviewed build is pinned by digest) and
-  the aqtinstall git pin.
+- The aqtinstall git pin.
 - Other `build-config.json` values (Qt, Android SDK and NDK, Xcode, GStreamer, analysis toolchain):
   bump by hand. `just check-deps` and `just check-gstreamer` report newer releases;
   `just update-gstreamer <version>` writes a GStreamer version and checksums.

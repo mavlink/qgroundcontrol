@@ -83,9 +83,10 @@ Locate, validate, and boot-test packaged build outputs.
 
 | Script | Purpose | Used by |
 | --- | --- | --- |
+| `packaging/appimage_abi_audit.py` | Check that an AppImage runs on the oldest distribution it supports, without running it there. | `packaging/verify_executable.py` |
 | `packaging/appimage_container_boot.py` | Boot-test an AppImage in a clean container of a distribution it supports. | `linux.yml` |
 | `packaging/artifact_link.py` | Link an uploaded workflow artifact from the job summary. | `android.yml`, `ios.yml`, `actions/android-emulator-test`, `actions/cmake-build`, `actions/cmake-configure`, `actions/run-unit-tests`, `actions/verify-executable` |
-| `packaging/artifact_report.py` | Report a package's contents against master's artifact and check it for GPL-licensed GStreamer. | `actions/artifact-report` |
+| `packaging/artifact_report.py` | Report a package's contents against master's artifact and check it for GPL-licensed GStreamer. | `actions/artifact-report`, `packaging/appimage_abi_audit.py` |
 | `packaging/check_notarization.py` | Fail early when Apple refuses to notarize for the signing account. | `macos.yml` |
 | `packaging/find_artifact.py` | Find exactly one build artifact by glob pattern and emit its path. | `android.yml`, `docker.yml` |
 | `packaging/macho_bundle_audit.py` | Audit a macOS app bundle's code signature and the libraries its Mach-O files load. | `packaging/verify_executable.py` |
@@ -140,7 +141,7 @@ Build-results comments and reviews, job summaries, size and coverage reports, an
 | `reporting/report_context.py` | Resolve a completed pull_request build's PR, and publish its build-results comment. | `build-results.yml`, `reporting/analysis_review.py` |
 | `reporting/rerun_transient.py` | Rerun a master push build's failed jobs once when all of them failed for a transient reason. | `rerun-transient.yml` |
 | `reporting/setup_summary.py` | Write the job summary's Setup section for build-setup. | `actions/build-setup` |
-| `reporting/size_analysis.py` | Analyze binary size using bloaty and standard tools. | `linux.yml` |
+| `reporting/size_analysis.py` | Analyze binary size using binutils. | `linux.yml` |
 | `reporting/verify_coverage_thresholds.py` | Verify a gcovr JSON coverage summary meets line and branch coverage thresholds. | `linux.yml` |
 | `reporting/workflow_runs.py` | Shared helpers for selecting and grouping GitHub workflow runs. | `reporting/analysis_review.py`, `reporting/collect_build_status.py`, `reporting/download_artifacts.py`, `reporting/generate_build_results_comment.py`, `reporting/report_context.py`, `reporting/rerun_transient.py` |
 
@@ -167,7 +168,7 @@ Dependency SBOM generation and vulnerability-scanner installation.
 | Script | Purpose | Used by |
 | --- | --- | --- |
 | `security/generate_cpm_sbom.py` | Generate a CycloneDX or SPDX SBOM from a CMake build directory's CPM package metadata. | `docker.yml`, `publish/attest_helper.py` |
-| `security/install_anchore_tool.py` | Install a pinned, verified Grype or Syft where Anchore's scan and SBOM actions look for it. | `actions/attest-and-upload`, `actions/scan-image` |
+| `security/install_anchore_tool.py` | Install a pinned, verified Grype or Syft where Anchore's scan and SBOM actions look for it. | `devcontainer.yml`, `actions/attest-and-upload`, `actions/scan-image` |
 
 <!-- ci-script-index:end -->
 

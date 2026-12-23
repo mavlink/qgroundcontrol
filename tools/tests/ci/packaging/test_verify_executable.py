@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import plistlib
 import shutil
 import signal
 import subprocess
@@ -503,6 +504,9 @@ class FakeDmgTools:
                 macos = self.mount_point / "QGroundControl.app" / "Contents" / "MacOS"
                 macos.mkdir(parents=True)
                 (macos / "QGroundControl").write_text("binary")
+                (macos.parent / "Info.plist").write_bytes(
+                    plistlib.dumps({"LSMinimumSystemVersion": "14.4"})
+                )
             return subprocess.CompletedProcess(cmd, self.attach_rc, stdout="", stderr="no image")
         if cmd[:2] == ["hdiutil", "detach"]:
             rc = self.detach_rcs.pop(0)
@@ -645,6 +649,17 @@ def _run_main(monkeypatch, tmp_path, result, *args):
     binary.write_text("binary")
     monkeypatch.setattr(verify_executable, "_verify", lambda *_: result)
     return verify_executable.main(["--binary-path", str(binary), *args])
+
+
+@pytest.mark.parametrize(
+    ("exe_type", "audited", "expected"),
+    [("appimage", True, 0), ("appimage", False, 1), ("binary", False, 0)],
+)
+def test_appimage_with_unsupported_library_versions_fails(
+    monkeypatch, tmp_path, exe_type, audited, expected
+):
+    monkeypatch.setattr(verify_executable, "audit_appimage", lambda _package: audited)
+    assert _run_main(monkeypatch, tmp_path, (0, "booted\n"), "--type", exe_type) == expected
 
 
 def test_failure_summary_names_the_crash_and_shows_the_end_of_the_output(

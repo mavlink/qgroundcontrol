@@ -602,7 +602,6 @@ void PositionManagerTest::_scopedSourceRestoresSelection()
     PositionManager service(nullptr, &scheduler);
     PositionSource device;
     GPSSourceHealth receiver(nullptr, &scheduler);
-    using Receiver = PositionManager::Receiver;
     service.setConfiguration({.receiver = Receiver::Position});
     {
         const GPSTest::ScopedPositionSource internal(service, device);

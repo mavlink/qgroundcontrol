@@ -3,12 +3,13 @@
 #include <memory>
 
 #include <QtCore/QElapsedTimer>
-#include <QtCore/QMutex>
 #include <QtCore/QQueue>
 #include <QtCore/QString>
 #include <QtCore/QStringList>
 #include <QtCore/QThread>
 #include <QtCore/QWaitCondition>
+
+#include "QGCMutex.h"
 
 #ifdef QGC_UNITTEST_BUILD
 #include <functional>
@@ -81,8 +82,8 @@ private:
     void _emitTotals();
 
     std::unique_ptr<QGCTileCacheDatabase> _database;
-    QMutex _taskQueueMutex;
-    QQueue<QGCMapTask*> _taskQueue;
+    QGCMutex _taskQueueMutex;
+    QQueue<QGCMapTask*> _taskQueue QGC_GUARDED_BY(_taskQueueMutex);
     QWaitCondition _waitc;
     QString _databasePath;
     QElapsedTimer _updateTimer;

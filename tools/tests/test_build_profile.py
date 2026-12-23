@@ -3,17 +3,20 @@
 from __future__ import annotations
 
 import json
-import os
+import subprocess
 from pathlib import Path
 
 import build_profile as build_profile_cli
 import pytest
-from common.build_config import load_build_config
+import qgc_tools.build_profile as profile
 from qgc_tools.build_profile import (
     BuildEdge,
     TimeTrace,
+    TraceSummary,
+    build_json,
     build_report,
     classify_output,
+    demangle,
     find_time_traces,
     parse_ninja_log,
     parse_time_trace,
@@ -92,6 +95,95 @@ def test_parse_time_trace_reads_compile_duration_and_expensive_events(tmp_path: 
     )
 
 
+def _write_trace(path: Path, events: list[dict]) -> None:
+    path.write_text(json.dumps({"traceEvents": events}), encoding="utf-8")
+
+
+def _timed(name: str, start: int, duration: int, detail: str = "") -> list[dict]:
+    return [{"ph": "X", "name": name, "ts": start, "dur": duration, "args": {"detail": detail}}]
+
+
+def _begin_end(name: str, start: int, duration: int, detail: str = "") -> list[dict]:
+    return [
+        {"ph": "b", "name": name, "ts": start, "id": 0, "args": {"detail": detail}},
+        {"ph": "e", "name": name, "ts": start + duration, "id": 0},
+    ]
+
+
+@pytest.mark.parametrize("newer_clang", [False, True])
+def test_find_time_traces_sums_headers_by_includer(tmp_path: Path, newer_clang: bool) -> None:
+    for source in ("a", "b"):
+        if newer_clang:
+            outer, inner = (
+                _begin_end("Source", 0, 9000, "o.h"),
+                _begin_end("Source", 100, 4000, "i.h"),
+            )
+            headers = [outer[0], *inner, outer[1]]
+        else:
+            headers = [*_timed("Source", 100, 4000, "i.h"), *_timed("Source", 0, 9000, "o.h")]
+        # A second header after o.h, and o.h including itself through i.h.
+        headers += _timed("Source", 9000, 1000, "i.h") + _timed("Source", 200, 500, "o.h")
+        _write_trace(tmp_path / f"{source}.json", headers)
+
+    summary = find_time_traces(tmp_path)
+
+    outer, inner = summary.slowest("headers", 5)
+    assert (outer.name, outer.total_ms, outer.count) == ("o.h", 18.0, 2)
+    assert not outer.included_by
+    assert (inner.name, inner.total_ms, inner.count) == ("i.h", 10.0, 4)
+    assert inner.included_by == {"o.h": 2}
+
+
+def test_reports_sum_templates_functions_and_phases(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for source, element in (("a", "int"), ("b", "std::pair<int, int>")):
+        _write_trace(
+            tmp_path / f"{source}.json",
+            [
+                *_timed("Frontend", 0, 2_000_000),
+                *_timed("Backend", 0, 500_000),
+                *_timed("Total Frontend", 0, 2_000_000),
+                *_timed("InstantiateClass", 0, 3000, f"QList<{element}>::iterator"),
+                *_timed("InstantiateFunction", 0, 1000, "f<int>"),
+                *_timed("OptFunction", 0, 7000, "_Z1gv"),
+            ],
+        )
+    monkeypatch.setattr(profile, "demangle", lambda names: dict.fromkeys(names, "g()"))
+
+    traces = find_time_traces(tmp_path)
+    report = build_report(summarize_ninja_log([], limit=5), traces, limit=5)
+    payload = build_json(summarize_ninja_log([], limit=5), traces, limit=5)
+
+    assert "- Parsing (frontend): 4.00s\n- Code generation (backend): 1.00s" in report
+    assert "- 0.01s (2x, avg 7.0 ms): `g()`" in report
+    assert payload["compile_time"] == {"frontend_ms": 4000.0, "backend_ms": 1000.0}
+    hotspots = payload["hotspots"]
+    assert len(hotspots["templates"]) == 3
+    assert hotspots["template_families"] == [
+        {"name": "QList<$>::iterator", "total_ms": 6.0, "count": 2},
+        {"name": "f<$>", "total_ms": 2.0, "count": 2},
+    ]
+    assert hotspots["functions"] == [{"name": "g()", "total_ms": 14.0, "count": 2}]
+
+
+def test_demangle_keeps_symbols_without_a_working_demangler(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(profile.shutil, "which", lambda _name: None)
+    assert demangle(["_Z1gv"]) == {"_Z1gv": "_Z1gv"}
+
+    monkeypatch.setattr(profile.shutil, "which", lambda name: name)
+    for returncode, stdout, expected in (
+        (0, "g()\n", "g()"),
+        (1, "g()\n", "_Z1gv"),
+        (0, "", "_Z1gv"),
+    ):
+        completed = subprocess.CompletedProcess([], returncode, stdout, "")
+        monkeypatch.setattr(profile, "run_captured", lambda *_a, _r=completed, **_k: _r)
+        assert demangle(["_Z1gv"]) == {"_Z1gv": expected}
+
+
 def test_find_time_traces_ignores_non_trace_json(tmp_path: Path) -> None:
     (tmp_path / "compile_commands.json").write_text("[]", encoding="utf-8")
     trace = tmp_path / "main.json"
@@ -100,7 +192,7 @@ def test_find_time_traces_ignores_non_trace_json(tmp_path: Path) -> None:
         encoding="utf-8",
     )
 
-    traces = find_time_traces(tmp_path)
+    traces = find_time_traces(tmp_path).traces
 
     assert [item.path for item in traces] == [trace]
 
@@ -117,7 +209,7 @@ def test_build_report_includes_all_sections() -> None:
         path=Path("build/main.json"), total_ms=250.0, top_events=[("Source: QtCore/QObject", 90.0)]
     )
 
-    report = build_report(summary, [trace], limit=5)
+    report = build_report(summary, TraceSummary(traces=[trace]), limit=5)
 
     assert "Slowest Ninja Edges" in report
     assert "Generated Step Hotspots" in report
@@ -136,7 +228,7 @@ def test_command_with_many_outputs_is_counted_once():
     ]
     summary = summarize_ninja_log(edges, limit=15)
     assert len(summary.edges) == 2
-    assert "Link and Archive Hotspots" in build_report(summary, [], limit=15)
+    assert "Link and Archive Hotspots" in build_report(summary, TraceSummary(), limit=15)
 
 
 def test_snapshot_does_not_recount_previous_build_or_noop(tmp_path):
@@ -201,7 +293,7 @@ def test_cli_json_out_writes_both_reports_from_one_trace_scan(
     (tmp_path / ".ninja_log").write_text("# ninja log v5\n0\t40\t0\ta.o\th\n", encoding="utf-8")
     scans: list[Path] = []
     monkeypatch.setattr(
-        build_profile_cli, "find_time_traces", lambda root: scans.append(root) or []
+        build_profile_cli, "find_time_traces", lambda root: scans.append(root) or TraceSummary()
     )
     json_out = tmp_path / "report.json"
 
@@ -212,13 +304,13 @@ def test_cli_json_out_writes_both_reports_from_one_trace_scan(
     assert scans == [tmp_path.resolve()]
 
 
-def test_cli_rejects_json_options_with_snapshot(tmp_path: Path) -> None:
-    for option in (["--json"], ["--json-out", str(tmp_path / "r.json")]):
+def test_cli_rejects_report_options_with_snapshot(tmp_path: Path) -> None:
+    for option in (["--json"], ["--json-out", str(tmp_path / "r.json")], ["--step-summary"]):
         with pytest.raises(SystemExit):
             build_profile_cli.parse_args(["--output-dir", str(tmp_path), *option])
 
 
-def test_cli_step_summary_collapses_the_report_and_extra_reports(
+def test_cli_step_summary_collapses_the_report(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
     monkeypatch: pytest.MonkeyPatch,
@@ -229,8 +321,6 @@ def test_cli_step_summary_collapses_the_report_and_extra_reports(
         "CMAKE_BUILD_TYPE:STRING=Release\nCMAKE_CXX_COMPILER:FILEPATH=/usr/bin/clang++\n",
         encoding="utf-8",
     )
-    trace_report = tmp_path / "trace.txt"
-    trace_report.write_text("**** Expensive headers:\n```\nQObject\n", encoding="utf-8")
     monkeypatch.setenv("GITHUB_SHA", "0123abc")
     compilers: list[str] = []
     monkeypatch.setattr(
@@ -239,8 +329,7 @@ def test_cli_step_summary_collapses_the_report_and_extra_reports(
         lambda compiler: compilers.append(compiler) or "Ubuntu clang version 14.0.0",
     )
 
-    argv = ["-B", str(tmp_path), "--step-summary", "--extra-report", f"Headers={trace_report}"]
-    assert build_profile_cli.main(argv) == 0
+    assert build_profile_cli.main(["-B", str(tmp_path), "--step-summary"]) == 0
 
     report = capsys.readouterr().out
     summary = gh_summary.read_text(encoding="utf-8")
@@ -250,65 +339,10 @@ def test_cli_step_summary_collapses_the_report_and_extra_reports(
     assert "| Compiler | `Ubuntu clang version 14.0.0` |" in summary
     assert compilers == ["/usr/bin/clang++"]
     assert (
-        "<details><summary>Ninja and per-TU hotspots (tools/build_profile.py)</summary>\n\n```\n"
+        "<details><summary>Build hotspots (tools/build_profile.py)</summary>\n\n```\n"
         + report.rstrip()
         + "\n```\n\n</details>"
     ) in summary
-    # The fence outgrows the report's own backtick runs.
-    assert (
-        "<details><summary>Headers</summary>\n\n````\n**** Expensive headers:\n```\nQObject\n````"
-    ) in summary
-
-
-@pytest.mark.parametrize(
-    "argv",
-    [
-        ["--extra-report", "Title=file.txt"],
-        ["--step-summary", "--extra-report", "file.txt"],
-        ["--step-summary", "--extra-report", "=file.txt"],
-        ["--step-summary", "--output-dir", "out"],
-    ],
-)
-def test_cli_rejects_invalid_summary_options(argv: list[str]) -> None:
-    with pytest.raises(SystemExit):
-        build_profile_cli.parse_args(argv)
-
-
-def test_install_clang_build_analyzer_downloads_the_pinned_binary(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    pin = load_build_config()["tools"]["clang_build_analyzer"]
-    downloads: list[tuple[str, Path, str | None]] = []
-
-    def fake_download(url: str, dest: Path, *, expected_sha256: str | None = None) -> None:
-        downloads.append((url, dest, expected_sha256))
-        dest.write_bytes(b"\x7fELF")
-
-    monkeypatch.setattr(build_profile_cli, "download_file", fake_download)
-    monkeypatch.setattr(build_profile_cli, "is_linux", lambda: True)
-    monkeypatch.setattr(build_profile_cli, "host_arch", lambda: "x86_64")
-    binary = tmp_path / "bin" / "ClangBuildAnalyzer"
-
-    assert build_profile_cli.main(["--install-clang-build-analyzer", str(binary)]) == 0
-
-    assert downloads == [
-        (
-            f"https://github.com/aras-p/ClangBuildAnalyzer/releases/download/v{pin['version']}/"
-            "ClangBuildAnalyzer-linux",
-            binary,
-            pin["sha256"]["linux-x86_64"],
-        )
-    ]
-    assert os.access(binary, os.X_OK)
-
-
-def test_install_clang_build_analyzer_needs_linux_x86_64(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(build_profile_cli, "is_linux", lambda: True)
-    monkeypatch.setattr(build_profile_cli, "host_arch", lambda: "aarch64")
-    with pytest.raises(SystemExit):
-        build_profile_cli.parse_args(["--install-clang-build-analyzer", str(tmp_path / "cba")])
 
 
 def test_build_profile_workflow_summarizes_through_the_cli() -> None:
@@ -317,15 +351,4 @@ def test_build_profile_workflow_summarizes_through_the_cli() -> None:
     assert "GITHUB_STEP_SUMMARY" not in runs
     assert "curl " not in runs
     assert "/tmp/" not in runs
-    install = get_step(steps, "Install ClangBuildAnalyzer")["run"]
-    assert "--install-clang-build-analyzer" in install
-    profile = get_step(steps, "Run tools/build_profile.py (ninja + per-TU)")["run"]
-    assert "--step-summary" in profile
-    assert (
-        '--extra-report "Headers, templates, and functions (ClangBuildAnalyzer)='
-        'qgc-trace-report.txt"' in profile
-    )
-    names = [step.get("name") for step in steps]
-    assert names.index("Analyze ClangBuildAnalyzer capture") < names.index(
-        "Run tools/build_profile.py (ninja + per-TU)"
-    )
+    assert "--step-summary" in get_step(steps, "Report build hotspots")["run"]

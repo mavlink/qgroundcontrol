@@ -38,13 +38,12 @@ from common.git import pr_diff_refs
 Leg = dict[str, str | int | list[str]]
 
 COMPILER_TOOLS = ["clang-tidy", "clazy"]
-# Manual dispatch choices and the workflow step family each one runs. Master pushes run tsan too.
+# Manual dispatch choices and the workflow step family each one runs.
 DISPATCH_FAMILIES = {
     "clazy": "compiler",
     "clang-tidy": "compiler",
     "qmllint": "qml",
     "iwyu": "iwyu",
-    "tsan": "tsan",
 }
 RESULT_CACHE_DIR = ".cache/analysis-results"
 SOURCE_SUFFIXES = frozenset({".c", ".cc", ".cpp", ".cxx"})
@@ -68,6 +67,7 @@ FULL_SCAN_INPUTS = (
     "tools/analyzers/clazy.py",
     "tools/analyzers/compiler.py",
     "tools/analyzers/dependencies.py",
+    "tools/analyzers/reporting.py",
     "tools/analyzers/result_cache.py",
     "tools/common/analysis_diagnostics.py",
     "tools/setup/build_clazy.py",
@@ -181,9 +181,7 @@ def scope(analyze_all: bool, path: str) -> tuple[str, list[str]]:
 
 
 def analysis_packages(family: str, llvm_version: str) -> str:
-    """Return the extra apt packages for a family; tsan builds with the default toolchain."""
-    if family == "tsan":
-        return ""
+    """Return the extra apt packages for a family."""
     # The runner image already ships these; listing them keeps other images working.
     packages = [f"clang-{llvm_version}", f"clang-tools-{llvm_version}"]
     if family == "iwyu":
@@ -192,13 +190,11 @@ def analysis_packages(family: str, llvm_version: str) -> str:
 
 
 def configure_args(family: str, llvm_version: str) -> list[str]:
-    """Return the Linux-debug configure arguments for a family; tsan keeps the default compiler.
+    """Return the Linux-debug configure arguments for a family.
 
     Compiler analysis builds only generated headers (IWYU also autogen), so it skips PCH,
     unity batches, and autogen's inherited link dependencies; qmllint keeps the full build.
     """
-    if family == "tsan":
-        return ["-DQGC_ENABLE_COVERAGE=OFF", "-DQGC_ENABLE_TSAN=ON"]
     args = [
         "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
         "-DQGC_BUILD_TESTING=OFF",
@@ -285,7 +281,7 @@ def build_matrix(
     analyze_all: bool = True,
     profile_checks: bool = False,
 ) -> list[Leg]:
-    """Return one leg per manual tool, a master push's full scan and ThreadSanitizer legs, or the PR's shards."""
+    """Return one leg per manual tool, a master push's full scan, or the PR's shards."""
     if event == "workflow_dispatch":
         return [
             dispatch_leg(
@@ -298,7 +294,7 @@ def build_matrix(
         ]
     if event == "push":
         # A single scan saves one complete result cache for pull requests to restore.
-        return [*compiler_legs(1, "all", llvm_version), dispatch_leg("tsan", llvm_version)]
+        return compiler_legs(1, "all", llvm_version)
     return compiler_legs(*pull_request_plan(root, base, head), llvm_version)
 
 
