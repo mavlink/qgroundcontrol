@@ -327,6 +327,12 @@ if(TEST_CASE STREQUAL "download-timeout-zero")
     return()
 endif()
 
+if(TEST_CASE STREQUAL "print-summary-ipo")
+    set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE ON)
+    include("${QGC_MODULE_DIR}/PrintSummary.cmake")
+    return()
+endif()
+
 if(TEST_CASE MATCHES "^helpers-")
     include("${QGC_MODULE_DIR}/Helpers.cmake")
     include("${QGC_MODULE_DIR}/Launchers.cmake")

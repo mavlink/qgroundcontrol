@@ -42,6 +42,9 @@ qgc_add_cmake_contract_test(QGCTestShards qgc-test-shards)
 qgc_add_cmake_contract_test(QGCTestProcessors qgc-test-processors)
 qgc_add_cmake_contract_test(QGCTestSuites qgc-test-suites)
 
+qgc_add_cmake_contract_test(PrintSummaryIpo print-summary-ipo)
+set_tests_properties(CMake.PrintSummaryIpo PROPERTIES PASS_REGULAR_EXPRESSION "IPO/LTO: +ON \\(Release\\)")
+
 # Coverage and sanitizers need GCC or Clang
 if(NOT MSVC)
     qgc_add_cmake_contract_test(CoverageProjectTargets coverage-project-targets)
