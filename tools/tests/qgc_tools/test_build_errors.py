@@ -399,8 +399,10 @@ def test_compiler_warnings_are_distinct_and_leave_out_errors_and_notes() -> None
         /src/Joystick.h:41:9: warning: unused variable 'x' [-Wunused-variable]
         /src/Vehicle.cc:12: warning: "FOO" redefined
         ld: warning: libfoo.a has no symbols
+        C:\\src\\Fact.cc:5:2: warning: unused parameter
     """)
     assert [(w.location, w.message) for w in compiler_warnings(log)] == [
         ("/src/Joystick.h:41:9", "unused variable 'x' [-Wunused-variable]"),
         ("/src/Vehicle.cc:12", '"FOO" redefined'),
+        ("C:\\src\\Fact.cc:5:2", "unused parameter"),
     ]

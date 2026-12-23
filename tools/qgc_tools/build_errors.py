@@ -45,7 +45,8 @@ _COMPILER = re.compile(
 )
 # GCC and Clang.
 _COMPILER_WARNING = re.compile(
-    r"^(?P<file>[^:\s][^:]*?):(?P<line>\d+):(?:(?P<col>\d+):)? warning: (?P<message>.+)$"
+    r"^(?P<file>(?:[A-Za-z]:)?[^:\s][^:]*?):(?P<line>\d+):(?:(?P<col>\d+):)?"
+    r" warning: (?P<message>.+)$"
 )
 # MSVC and clang-cl: path(line[,col]): [fatal ]error [C1234]: message.
 _MSVC = re.compile(
