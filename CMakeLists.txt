@@ -326,27 +326,6 @@ qgc_config_rcc_launcher()
 
 qt_standard_project_setup(REQUIRES ${QGC_QT_MINIMUM_VERSION} SUPPORTS_UP_TO ${QGC_QT_MAXIMUM_VERSION} I18N_SOURCE_LANGUAGE en)
 
-# ----------------------------------------------------------------------------
-# Qt Policies (Enable modern Qt6 behaviors)
-# ----------------------------------------------------------------------------
-qt_policy(
-    SET
-    QTP0001
-    NEW # Modern resource handling
-    SET
-    QTP0002
-    NEW # New behavior for QML module URI
-    SET
-    QTP0003
-    NEW # Better QML type registration
-    SET
-    QTP0004
-    NEW # Improved translation handling
-    SET
-    QTP0005
-    NEW # Enhanced deployment handling
-)
-
 if(QT_QML_NO_CACHEGEN)
     add_compile_definitions(QT_QML_NO_CACHEGEN)
 endif()
