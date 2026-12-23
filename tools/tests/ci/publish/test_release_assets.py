@@ -569,7 +569,7 @@ def test_an_appimage_s_update_file_goes_to_the_release_beside_its_package(
 
     assert releases.names(draft) == sorted([*ASSETS, *update_files])
     assert releases.log[0] == "upload 14"
-    assert f"| Update files | `{update_files[0]}`, `{update_files[1]}` |" in (
+    assert f"| Companion files | `{update_files[0]}`, `{update_files[1]}` |" in (
         gh_summary.read_text(encoding="utf-8")
     )
     held = {asset["name"]: asset["digest"] for asset in releases.assets.values()}

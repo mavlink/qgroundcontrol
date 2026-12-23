@@ -34,9 +34,10 @@ and nothing is wrong with publishing: ``fetch`` says which package is missing an
 ``publish=false``. The same from a run that passed fails the set, as does a run that passed and
 lists no package artifact at all, because GitHub deletes artifacts when they expire.
 
-A marker can also list companion files (``companion_names``: an AppImage's ``.zsync``), which
-only the tag's GitHub Release gets. Each must be in the artifact, match the SHA-256 the marker
-gives, have the build's attestation like the package, and describe the verified package.
+A marker can also list companion files (``companion_names``: an AppImage's ``.zsync``, a Windows
+installer's debug symbols), which only the tag's GitHub Release gets. Each must be in the
+artifact, match the SHA-256 the marker gives, and have the build's attestation like the package.
+A ``.zsync`` must also describe the verified package, and a symbols archive hold only the PDB.
 """
 
 from __future__ import annotations
@@ -76,6 +77,8 @@ from qgc_tools.build_artifacts import (
     ARTIFACT_RETENTION_DAYS,
     BUILD_METADATA_SCHEMA_VERSION,
     BUILD_METADATA_SUFFIX,
+    SYMBOLS_MEMBER,
+    SYMBOLS_SUFFIX,
     companion_names,
     is_distributable_artifact,
     is_publishable_name,
@@ -92,7 +95,9 @@ PROVENANCE_PREDICATE = "https://slsa.dev/provenance/v1"
 MAX_FILE_BYTES = 2 * 1024**3
 MAX_METADATA_BYTES = 1024**2
 # A .zsync holds a few bytes for every block of its package: 350 kB for a 200 MB AppImage.
-MAX_COMPANION_BYTES = 64 * 1024**2
+MAX_ZSYNC_BYTES = 64 * 1024**2
+# A Debug build's PDB zips to 160 MB; a Release build's has the same types and fewer lines.
+MAX_SYMBOLS_BYTES = 1024**3
 # Its header is a dozen short lines, which a blank line ends.
 ZSYNC_HEADER_BYTES = 4096
 # The conclusions of a workflow run from which a ref of each kind is published. A branch's
@@ -642,6 +647,17 @@ def zsync_problem(zsync: Path, package: Path) -> str | None:
     return None
 
 
+def symbols_problem(symbols: Path) -> str | None:
+    """Return why *symbols* is not the archive of an executable's PDB, or None when it is."""
+    if not zipfile.is_zipfile(symbols):
+        return "is not a zip archive"
+    with zipfile.ZipFile(symbols) as archive:
+        members = archive.namelist()
+    if members != [SYMBOLS_MEMBER]:
+        return f"holds {', '.join(members) or 'nothing'}, where only {SYMBOLS_MEMBER} belongs"
+    return None
+
+
 def verify_companion(
     path: Path, digest: str, package: Path, *, repo: str, ref: str, commit: str, run: SourceRun
 ) -> Companion:
@@ -649,7 +665,8 @@ def verify_companion(
     if sha256_file(path) != digest:
         raise PublishSetError(f"{path.name} is not the file its package's build metadata lists")
     verify_attestation(path, repo=repo, ref=ref, commit=commit, run=run)
-    if problem := zsync_problem(path, package):
+    symbols = path.name.endswith(SYMBOLS_SUFFIX)
+    if problem := symbols_problem(path) if symbols else zsync_problem(path, package):
         raise PublishSetError(f"{path.name} {problem}")
     return Companion(path.name, digest, path.stat().st_size)
 
@@ -713,7 +730,9 @@ def fetch_run(
                             f"the publish marker of {name} lists {companion}, which the "
                             "artifact lacks"
                         )
-                    _extract(archive, companion, out / companion, limit=MAX_COMPANION_BYTES)
+                    symbols = companion.endswith(SYMBOLS_SUFFIX)
+                    limit = MAX_SYMBOLS_BYTES if symbols else MAX_ZSYNC_BYTES
+                    _extract(archive, companion, out / companion, limit=limit)
             if verify_sha256_sidecar(package) != digest:
                 raise PublishSetError(f"{name} is not the file its build metadata describes")
             verify_attestation(package, repo=repo, ref=ref, commit=commit, run=run)

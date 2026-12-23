@@ -26,6 +26,8 @@ __all__ = [
     "BUILD_METADATA_SUFFIX",
     "PUBLISHED_BUILDS",
     "RETIRED_BUILD_NAMES",
+    "SYMBOLS_MEMBER",
+    "SYMBOLS_SUFFIX",
     "PublishedBuild",
     "companion_names",
     "is_distributable_artifact",
@@ -47,6 +49,10 @@ BUILDS_URL = "https://d176tv9ibo4jno.cloudfront.net/builds"
 # name, its workflow, and every package name that workflow marks.
 BUILD_METADATA_SUFFIX = ".build.json"
 BUILD_METADATA_SCHEMA_VERSION = 2
+
+# `<installer>-symbols.zip` holds the PDB under the name that the executable refers to it by.
+SYMBOLS_SUFFIX = "-symbols.zip"
+SYMBOLS_MEMBER = "QGroundControl.pdb"
 
 # How long attest-and-upload keeps the artifact of a build that is not a pull request's. GitHub
 # then deletes it, and the run no longer lists it.
@@ -105,12 +111,17 @@ def companion_names(package: str) -> tuple[str, ...]:
     """Return the names of the companion files that the package called *package* may have.
 
     A companion is published beside its package on a GitHub Release and nowhere else. It is
-    not a package: no workflow's list of packages names it. The only one is the ``.zsync`` of
-    an AppImage that embeds update information, which an updater downloads from the release
-    that the information names.
+    not a package: no workflow's list of packages names it. An AppImage that embeds update
+    information has a ``.zsync``, which an updater downloads from the release that the
+    information names. A Windows installer has its executable's debug symbols, which read the
+    crash dumps users send in.
     """
-    if is_public_name(package) and package.endswith(".AppImage"):
+    if not is_public_name(package):
+        return ()
+    if package.endswith(".AppImage"):
         return (f"{package}.zsync",)
+    if package.endswith(".exe"):
+        return (f"{package.removesuffix('.exe')}{SYMBOLS_SUFFIX}",)
     return ()
 
 

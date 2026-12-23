@@ -92,6 +92,9 @@ loading the whole SDK hung or crashed QGC.
 
 ### Windows
 
+- Debug symbols: `master` and `Stable*` runs keep the Release PDB for 90 days as
+  `symbols-<installer>`; a release tag's goes to its GitHub Release. A crash dump needs the PDB of
+  the same build.
 - Installer verification is `deploy/windows/verify-installer.ps1`. `pe_dependency_audit.py` fails
   on a DLL that is neither shipped nor in System32 (the MSVC runtime must be in `bin/`).
 
@@ -329,8 +332,9 @@ anonymously from the bucket's public URL (not CloudFront, which can be stale).
 
 #### GitHub Release assets
 
-`release_assets.py` attaches packages, `.sha256` files, and AppImage `.zsync` files to the tag's
-draft release, which the README's download buttons and the AppImage updater use.
+`release_assets.py` attaches packages, `.sha256` files, AppImage `.zsync` files, and the Windows
+installers' debug symbols to the tag's draft release, which the README's download buttons and the
+AppImage updater use.
 
 - A **published** release is only checked: the job fails if a file is missing or differs. Fix it
   with `force_release`. An immutable release cannot be fixed; the files are in `builds/<tag>/`.
