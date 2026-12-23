@@ -85,7 +85,7 @@ enforces the lists.
 - At most 10 comments per PR over all reviews
   (`tools/tests/ci/reporting/test_analysis_review.py::test_a_pull_request_gets_ten_finding_comments_over_all_its_reviews`);
   errors are posted past that, at most 25 per review and 2 compile errors per file.
-- Other warnings (`performance-*`, Clazy, and `bugprone-unchecked-optional-access`, which often
+- Other warnings (`performance-*`, Clazy, cppcheck, qmllint, and `bugprone-unchecked-optional-access`, which often
   misses that a value was checked) appear only in the comment.
 - Files the merge with the base branch changed are skipped, since line numbers can differ.
 - It runs in its own concurrency group so a queued comment job cannot cancel it, and only warns on

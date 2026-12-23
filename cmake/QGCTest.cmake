@@ -271,6 +271,7 @@ endfunction()
 #   Flaky       - Tests with intermittent failures (excluded from CI)
 #   Network     - Tests requiring network access (excluded from CI)
 #   NoSanitizer - Tests incompatible with ASan/UBSan (excluded from sanitizer CI)
+#   NoThreadSanitizer - Tests that fail under ThreadSanitizer (excluded from ThreadSanitizer CI)
 #
 # Example:
 #   add_qgc_test(ParameterManagerTest LABELS Integration Vehicle SHARDS 3)

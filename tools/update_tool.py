@@ -79,10 +79,8 @@ def _uv_asset(_version: str, key: str) -> str:
 
 
 # The names must be those the installers download: ccache_helper.py, install_anchore_tool.py,
-# validate_runner_configs.py, build_profile.py, install_android.py, CreateAppImage.cmake,
+# validate_runner_configs.py, install_android.py, CreateAppImage.cmake,
 # AndroidOpenSSL.cmake and PythonVenv.cmake.
-# appimagelint is missing because its only release is rebuilt in place, so its reviewed digest is
-# meant to differ from the published one after a rebuild.
 PINS = {
     "ccache": Pin("tools.ccache", _ccache_asset),
     "mold": Pin("tools.mold", lambda version, key: f"mold-{version}-{key}-linux.tar.gz"),
@@ -97,9 +95,6 @@ PINS = {
         checksums_url="https://releases.hashicorp.com/packer/{version}/packer_{version}_SHA256SUMS",
     ),
     "roc": Pin("tools.roc", _go_asset("roc_v{version}", windows=".exe", other="")),
-    "clang_build_analyzer": Pin(
-        "tools.clang_build_analyzer", lambda _version, _key: "ClangBuildAnalyzer-linux"
-    ),
     "jdk": Pin("tools.jdk", jdk_asset, tag="{version}", version_field="tag"),
     # tools/pyproject.toml's required-version is the version.
     "uv": Pin("tools.uv", _uv_asset, tag="{version}", version_field=""),

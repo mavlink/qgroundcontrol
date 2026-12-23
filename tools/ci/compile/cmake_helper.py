@@ -6,7 +6,9 @@ Subcommands:
     build       Run cmake --build with CI-friendly output and timing, teeing it to a log, then
                 write the job summary's Build section: result, duration, toolchain, compiler and
                 moc cache hit rates, the slowest build steps and, after a failure, the failed
-                targets and first errors, which also become error annotations
+                targets and first errors, which also become error annotations. With
+                --annotate-warnings, compiler warnings on lines that the pull request changed
+                become warning annotations
     configure   Run the shared configure library with CI defaults, teeing CMake's output to the
                 build directory, then write the job summary's Configure section: result,
                 duration, preset, generator, configure-check reuse and, after a failure, the
@@ -28,7 +30,7 @@ import sys
 import tempfile
 import time
 import xml.etree.ElementTree as ET
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -39,7 +41,6 @@ from common.cmake import read_cache_dict
 from common.file_traversal import find_repo_root
 from common.format import format_count, format_duration, format_ratio
 from common.gh_actions import (
-    append_github_env,
     env_default,
     env_flag,
     gh_error,
@@ -47,6 +48,7 @@ from common.gh_actions import (
     write_github_output,
     write_step_summary,
 )
+from common.git import pull_request_changes
 from common.markdown import (
     code_block,
     code_span,
@@ -63,6 +65,7 @@ from qgc_tools.build_errors import (
     BuildFailure,
     Diagnostic,
     cmake_errors,
+    compiler_warnings,
     parse_build_failure,
     repo_path,
 )
@@ -82,6 +85,8 @@ if TYPE_CHECKING:
 BUILD_LOG = "build-output.log"
 CONFIGURE_LOG = "cmake-configure.log"
 CONFIGURE_TAIL_LINES = 40
+# GitHub shows at most this many warnings of one step.
+MAX_WARNING_ANNOTATIONS = 10
 # In four weeks of CI no flaky run had more than two failed tests; more are a broken build or runner.
 MAX_RETRIED_TESTS = 5
 # A sanitizer finding stays a failure even if the test would pass the next time.
@@ -120,6 +125,7 @@ class BuildRun:
     # Compiler-cache statistics before the build, so the summary shows only this build's share.
     cache_baseline: dict[str, Any] | None = None
     failure: BuildFailure | None = None
+    warnings: list[Diagnostic] = field(default_factory=list)
 
 
 def cmd_build(args: argparse.Namespace) -> int:
@@ -149,8 +155,6 @@ def _build(args: argparse.Namespace, run: BuildRun) -> int:
         cmd.append("--parallel")
 
     output_file = args.output_file or os.path.join(os.environ.get("RUNNER_TEMP", "."), BUILD_LOG)
-    if args.reviewdog:
-        append_github_env({"REVIEWDOG_LOG": output_file})
 
     print(f"Running: {' '.join(cmd)}", flush=True)
     previous = None
@@ -178,6 +182,8 @@ def _build(args: argparse.Namespace, run: BuildRun) -> int:
             gh_warning(f"Cannot write Ninja build timings: {error}")
 
     write_github_output({"build_success": str(exit_code == 0).lower()})
+    if args.annotate_warnings:
+        run.warnings = report_changed_line_warnings(Path(output_file))
     if exit_code == 0:
         print(f"Build completed in {duration}s", flush=True)
     else:
@@ -219,6 +225,38 @@ def report_build_failure(log: Path, seconds: int) -> BuildFailure:
     if not failure.errors:
         gh_error(f"Build failed after {seconds}s; no error recognized in {log}")
     return failure
+
+
+def report_changed_line_warnings(log: Path) -> list[Diagnostic]:
+    """Annotate the build's warnings on lines the pull request changed; return them for the summary."""
+    if not os.environ.get("PR_HEAD_SHA"):
+        return []
+    warnings = [
+        replace(warning, file=file)
+        for warning in compiler_warnings(_read_log(log))
+        if (file := repo_path(warning.file, bases=(Path.cwd(), REPO_ROOT), repo_root=REPO_ROOT))
+    ]
+    changes = pull_request_changes({warning.file for warning in warnings}, cwd=REPO_ROOT)
+    if changes is None:
+        gh_warning("Cannot find the pull request's changed lines; its warnings are not annotated")
+        return []
+
+    def on_changed_line(warning: Diagnostic) -> bool:
+        if warning.file not in changes:
+            return False
+        ranges = changes[warning.file]
+        return ranges is None or any(first <= (warning.line or 0) <= last for first, last in ranges)
+
+    found = [warning for warning in warnings if on_changed_line(warning)]
+    for warning in found[:MAX_WARNING_ANNOTATIONS]:
+        gh_warning(
+            warning.message,
+            title=warning.title,
+            file=warning.file,
+            line=warning.line,
+            col=warning.col,
+        )
+    return found
 
 
 _COMPILER_SETTING = re.compile(r'^set\(CMAKE_CXX_COMPILER_(ID|VERSION) "([^"]*)"\)', re.MULTILINE)
@@ -387,6 +425,14 @@ def write_build_summary(build_dir: Path, target: str, result: str, run: BuildRun
                 (
                     "Failed targets / first errors",
                     failure_details(run.failure, (build_dir, REPO_ROOT)),
+                ),
+                (
+                    "Compiler warnings on changed lines",
+                    code_block(
+                        "\n".join(f"{item.location}: {item.message}" for item in run.warnings)
+                    )
+                    if run.warnings
+                    else "",
                 ),
                 *timings,
                 ("moc cache events", moc_events),
@@ -707,7 +753,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     p_build.add_argument("--parallel", action="store_true", default=env_flag("INPUT_PARALLEL"))
     p_build.add_argument("--output-file", default=env_default("INPUT_OUTPUT_FILE"))
-    p_build.add_argument("--reviewdog", action="store_true", default=env_flag("INPUT_REVIEWDOG"))
+    p_build.add_argument(
+        "--annotate-warnings",
+        action="store_true",
+        default=env_flag("INPUT_ANNOTATE_WARNINGS"),
+        help="Annotate compiler warnings on lines the pull request changed (PR_HEAD_SHA)",
+    )
 
     p_conf = sub.add_parser("configure")
     p_conf.add_argument("--build-dir", default=env_default("INPUT_BUILD_DIR", "build"))

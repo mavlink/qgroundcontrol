@@ -62,6 +62,11 @@ ANALYZERS: dict[str, Tool] = {
         "Qt-specific static analyzer (requires compile_commands.json)",
         compiler=True,
     ),
+    "cppcheck": Tool(
+        "analyzers.cppcheck",
+        "CppcheckAnalyzer",
+        "Bugs that clang-tidy misses (needs no build)",
+    ),
     "qmllint": Tool("analyzers.qmllint", "QmlLintAnalyzer", "QML file linter"),
     "qmlformat": Tool(
         "analyzers.qmlformat",
@@ -276,7 +281,9 @@ Examples:
     )
 
     parser.add_argument(
-        "--qml-build", action="store_true", help="Use generated QML imports and enforce type errors"
+        "--qml-build",
+        action="store_true",
+        help="Check QML against the types of the build in --build-dir",
     )
 
     parser.add_argument(

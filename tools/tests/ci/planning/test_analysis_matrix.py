@@ -91,7 +91,6 @@ def _plan(matrix: list[dict]) -> tuple[int, str | None]:
         ("clang-tidy", "compiler", f"clang-{LLVM_VERSION} clang-tools-{LLVM_VERSION}"),
         ("qmllint", "qml", f"clang-{LLVM_VERSION} clang-tools-{LLVM_VERSION}"),
         ("iwyu", "iwyu", f"clang-{LLVM_VERSION} clang-tools-{LLVM_VERSION} iwyu"),
-        ("tsan", "tsan", ""),
     ],
 )
 def test_dispatch_runs_only_the_selected_tool(

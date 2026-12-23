@@ -279,6 +279,12 @@ leak:PX4AirframeLoader::loadAirframeMetaData
 race:QObject::
 race:QMetaObject::
 race:std::__1::
+# Qt's event queue comes between building a posted functor on one thread and deleting it on the receiver's.
+race:~QCallableObject
+# GLib's thread pool comes between filling in the pending event and the pool thread that sends it.
+race:GStreamer::sendEventAsync
+# The last pool thread destroys the kernel, after a count of the running ones that the Qt library keeps.
+race:~MappedEachKernel
 "
     )
 

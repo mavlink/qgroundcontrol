@@ -44,7 +44,7 @@ reports its unexpanded name) or path-filtered workflows (they report nothing whe
 | Doxygen API Docs | `tools/configs/Doxyfile` | `doxygen tools/configs/Doxyfile` |
 | Dev Container | Image inputs, except lock-only changes | — |
 | Quick Start | What `just setup` runs: `justfile`, `tools/setup/`, presets, locked tools | [platforms.md](ci-notes/platforms.md#quick-start) |
-| VM Builds | `deploy/multipass/`, `deploy/vagrant/`, their installers, presets | [platforms.md](ci-notes/platforms.md#vm-builds) |
+| VM Builds | `deploy/multipass/`, `deploy/vagrant/`, their CI setup | [platforms.md](ci-notes/platforms.md#vm-builds) |
 | ClusterFuzzLite | `.clusterfuzzlite/`, `test/Fuzz/` | — |
 | Build Results | After a `pull_request` workflow above completes, except Dependency Review, Check Links, and Docs, whose status the next one refreshes | — |
 | Welcome, Cache Cleanup | A first pull request opened; a pull request closed | — |
@@ -72,7 +72,7 @@ manual = `workflow_dispatch`, all = those five; "(paths)" = path filter. Package
 | `publish.yml` | Completion of Linux, Windows, MacOS, or Android; manual | Publish a commit's packages once all four built it | `daily` prerelease on `master`; S3 `builds/<ref>/`; `latest/`, release files on tags |
 | `pre-commit.yml` | PR, MG, push | Required, and advisory WIP and optional, pre-commit checks on changed files | — |
 | `ci-scripts.yml` | PR and push (paths), manual | Python tests on Linux; `windows`-marked tests on Windows | — |
-| `analysis.yml` | PR and `master` push (paths), manual | clang-tidy and Clazy; ThreadSanitizer on `master`; manual IWYU, qmllint | — |
+| `analysis.yml` | PR and `master` push (paths), manual | clang-tidy and Clazy; manual IWYU, qmllint | — |
 | `codeql.yml` | PR, MG, push, manual | CodeQL for Actions, Java/Kotlin, Python | Code scanning |
 | `clusterfuzzlite.yml` | PR (paths) | MAVLink parser fuzzing | — |
 | `dependency-review.yml` | PR | Fail on new dependencies with high or critical advisories, and on changed tool pins whose digests are not the published ones | — |
@@ -142,8 +142,8 @@ Rules CI relies on, each with the test that fails when it breaks. Tests are in
    `just test-python -n 0 --randomly-seed=N`.
 6. **Unit or integration test**: `just configure && just build`, then
    `ctest --test-dir build -R <name> --output-on-failure`; `just test` runs CI's selection.
-7. **Sanitizers** (needs `QT_ROOT_DIR`): `cmake --workflow --preset Linux-sanitizers`, then
-   `ctest --preset Linux-sanitizers -R <name>`. **Coverage**: `just coverage`.
+7. **Sanitizers** (needs `QT_ROOT_DIR`): `cmake --workflow --preset Linux-sanitizers` (`Linux-tsan` for
+   ThreadSanitizer), then `ctest --preset <preset> -R <name>`. **Coverage**: `just coverage`.
 8. A redefinition error in an untouched file is a unity-build collision
    ([platforms.md](ci-notes/platforms.md#compiler-settings)).
 9. To inspect a failed runner, dispatch the workflow with `debug_runner`

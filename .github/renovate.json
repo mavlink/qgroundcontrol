@@ -53,7 +53,7 @@
       "datasourceTemplate": "pypi"
     },
     {
-      "description": "Prebuilt CI tools in build-config.json's tools section (ccache, mold, sccache, Grype, Syft, Packer, RunsOn CLI, ClangBuildAnalyzer), tracked by their GitHub releases",
+      "description": "Prebuilt CI tools in build-config.json's tools section (ccache, mold, sccache, Grype, Syft, Packer, RunsOn CLI), tracked by their GitHub releases",
       "customType": "regex",
       "managerFilePatterns": [
         "/^\\.github/build-config\\.json$/"
@@ -78,7 +78,7 @@
       "extractVersionTemplate": "^openssl-(?<version>\\d+\\.\\d+\\.\\d+)$"
     },
     {
-      "description": "AppImage packaging tools in build-config.json's appimage section (linuxdeploy, appimagetool, appimagelint), tracked by their GitHub release tags",
+      "description": "AppImage packaging tools in build-config.json's appimage section (linuxdeploy, appimagetool), tracked by their GitHub release tags",
       "customType": "regex",
       "managerFilePatterns": [
         "/^\\.github/build-config\\.json$/"
@@ -199,7 +199,6 @@
         "anchore/syft",
         "hashicorp/packer",
         "runs-on/cli",
-        "aras-p/ClangBuildAnalyzer",
         "adoptium/temurin21-binaries"
       ],
       "groupName": null,
@@ -247,13 +246,6 @@
         "linuxdeploy/linuxdeploy"
       ],
       "versioning": "regex:^(?<major>1)-alpha-(?<minor>\\d{8})-(?<patch>\\d+)$"
-    },
-    {
-      "description": "appimagelint publishes only its rolling continuous release, which has no version to follow; build-config.json pins that build's digest instead",
-      "matchPackageNames": [
-        "TheAssassin/appimagelint"
-      ],
-      "enabled": false
     },
     {
       "description": "Each Ubuntu builder variant is named for its release, so its base image takes digest updates only. The regex manager lacks the dockerfile manager's Ubuntu versioning and would offer 22.10 as a minor update of 22.04",

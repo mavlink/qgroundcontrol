@@ -49,13 +49,10 @@ if(NOT DEFINED QGC_BUILD_CONFIG_CONTENT)
     file(READ "${CMAKE_CURRENT_LIST_DIR}/../../.github/build-config.json" QGC_BUILD_CONFIG_CONTENT)
 endif()
 
-# Usage: download_tool(var tool [ROLLING])
+# Usage: download_tool(var tool)
 # Sets <var>_PATH to the <tool>-<processor>.AppImage of the release that .github/build-config.json pins at
-# appimage.<tool>, verified against the SHA-256 pinned there for this processor. ROLLING marks a release that
-# upstream rebuilds in place: <var>_PATH is "" when this processor has no pinned digest or the download no longer
-# matches it, so a build nobody reviewed never runs.
+# appimage.<tool>, verified against the SHA-256 pinned there for this processor.
 function(download_tool var tool)
-    cmake_parse_arguments(PARSE_ARGV 2 dt "ROLLING" "" "")
     qgc_config_read(_repository appimage ${tool} repository)
     qgc_config_read(_tag appimage ${tool} tag)
     qgc_config_read(_sha256 OPTIONAL appimage ${tool} sha256 ${CMAKE_SYSTEM_PROCESSOR})
@@ -76,38 +73,24 @@ function(download_tool var tool)
         LOG_TAG
         "QGC"
     )
-    set(_dest "")
     if(_sha256)
         list(APPEND args EXPECTED_HASH "SHA256=${_sha256}")
-        if(dt_ROLLING)
-            list(APPEND args ALLOW_FAILURE)
-        endif()
-        qgc_resilient_download(${args})
-    elseif(NOT dt_ROLLING)
+    else()
         message(WARNING "QGC: .github/build-config.json pins no SHA-256 for ${tool} on ${CMAKE_SYSTEM_PROCESSOR} " "(appimage.${tool}.sha256); downloading it unverified")
-        qgc_resilient_download(${args})
     endif()
-    if(_dest)
-        file(
-            CHMOD
-            "${_dest}"
-            FILE_PERMISSIONS
-            OWNER_READ
-            OWNER_WRITE
-            OWNER_EXECUTE
-            GROUP_READ
-            GROUP_EXECUTE
-            WORLD_READ
-            WORLD_EXECUTE
-        )
-    elseif(_sha256)
-        message(
-            WARNING
-                "QGC: ${tool} is unavailable or no longer matches appimage.${tool}.sha256.${CMAKE_SYSTEM_PROCESSOR} "
-                "in .github/build-config.json. https://github.com/${_repository} rebuilds its '${_tag}' release in "
-                "place: if a SHA256 mismatch is reported above, review the new build and pin the digest it reports."
-        )
-    endif()
+    qgc_resilient_download(${args})
+    file(
+        CHMOD
+        "${_dest}"
+        FILE_PERMISSIONS
+        OWNER_READ
+        OWNER_WRITE
+        OWNER_EXECUTE
+        GROUP_READ
+        GROUP_EXECUTE
+        WORLD_READ
+        WORLD_EXECUTE
+    )
     # Dynamic output name is part of the helper's public contract.
     set(${var}_PATH
         "${_dest}"
@@ -123,11 +106,6 @@ message(STATUS "QGC: Downloading AppImage build tools...")
 
 download_tool(LINUXDEPLOY linuxdeploy)
 download_tool(APPIMAGETOOL appimagetool)
-
-# Skipped when QGC_RUN_APPIMAGELINT is OFF (Fedora/Arch, where the compat report is noise).
-if(QGC_RUN_APPIMAGELINT)
-    download_tool(APPIMAGELINT appimagelint ROLLING)
-endif()
 
 # ============================================================================
 # Bundle Runtime Dependencies
@@ -213,32 +191,3 @@ if(QGC_APPIMAGE_UPDATE_INFORMATION AND NOT EXISTS "${APPIMAGE_PATH}.zsync")
 endif()
 
 message(STATUS "QGC: AppImage created successfully: ${APPIMAGE_PATH}")
-
-# ============================================================================
-# Validation & Linting
-# ============================================================================
-
-if(NOT QGC_RUN_APPIMAGELINT)
-    message(STATUS "QGC: AppImageLint disabled (QGC_RUN_APPIMAGELINT=OFF), skipping validation")
-elseif(EXISTS "${APPIMAGELINT_PATH}")
-    message(STATUS "QGC: Running AppImage linter...")
-    set(APPIMAGELINT_REPORT_PATH "${QGC_APPIMAGE_BUILD_DIR}/appimagelint-report.json")
-    file(REMOVE "${APPIMAGELINT_REPORT_PATH}")
-    # Packaging tools use extract-and-run in containers, but appimagelint's
-    # helper runtime must mount the target AppImage through FUSE, which the
-    # unprivileged build containers lack. Inheriting this variable makes that
-    # helper extract and exit.
-    execute_process(
-        COMMAND "${CMAKE_COMMAND}" -E env --unset=APPIMAGE_EXTRACT_AND_RUN "${APPIMAGELINT_PATH}" --json-report "${APPIMAGELINT_REPORT_PATH}" "${APPIMAGE_PATH}"
-        RESULT_VARIABLE LINT_RESULT COMMAND_ECHO STDOUT
-    )
-    if(NOT LINT_RESULT EQUAL 0)
-        message(WARNING "QGC: AppImageLint failed to complete - see output above")
-    elseif(NOT EXISTS "${APPIMAGELINT_REPORT_PATH}")
-        message(WARNING "QGC: AppImageLint completed without producing its JSON report")
-    else()
-        message(STATUS "QGC: AppImageLint completed; review findings above and in ${APPIMAGELINT_REPORT_PATH}")
-    endif()
-else()
-    message(STATUS "QGC: AppImageLint not available, skipping validation")
-endif()

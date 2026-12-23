@@ -352,7 +352,8 @@ def _imported_tools_modules(script: Path) -> set[Path]:
 
 def test_nothing_a_platform_build_runs_is_marked_as_not_a_build_input() -> None:
     pending: list[Path] = []
-    for reference in _platform_build_references() - {"tools/.venv"}:
+    # A build only adds qmllint's warnings with analyze.py, whose own tests cover a change to it.
+    for reference in _platform_build_references() - {"tools/.venv", "tools/analyze.py"}:
         path = REPO_ROOT / reference
         pending += path.rglob("*.py") if path.is_dir() else [path] if path.is_file() else []
     files: set[Path] = set()

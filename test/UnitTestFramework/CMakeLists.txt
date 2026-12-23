@@ -18,6 +18,21 @@ target_sources(
         ${CMAKE_CURRENT_SOURCE_DIR}/UnitTestTileGenerator.h
 )
 
+if(QGC_ENABLE_TSAN AND LINUX)
+    target_sources(
+        QGCUnitTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/QtWaitConditionForTsan.cc
+    )
+    # The mangled names of QWaitCondition::wait(QMutex*, QDeadlineTimer) and wait(QMutex*, unsigned long)
+    target_link_options(
+        ${CMAKE_PROJECT_NAME}
+        PRIVATE
+            "LINKER:--wrap=_ZN14QWaitCondition4waitEP6QMutex14QDeadlineTimer"
+            "LINKER:--wrap=_ZN14QWaitCondition4waitEP6QMutexm"
+    )
+endif()
+
 set_source_files_properties(
     "${CMAKE_CURRENT_SOURCE_DIR}/AllocationTracker.cc"
     TARGET_DIRECTORY

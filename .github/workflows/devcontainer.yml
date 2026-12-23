@@ -10,11 +10,12 @@ on:
     branches: [master]
     # GitHub skips path filters for tag pushes, so every release tag starts a run.
     tags: ['v[0-9]+.[0-9]+.[0-9]+']
-    # Every file the Dockerfile copies into the base, linux, and devcontainer* stages;
-    # tools/tests/ci/contracts/test_devcontainer_workflow.py keeps the list complete.
+    # Every file the Dockerfile copies into the base, linux, and devcontainer* stages, and what
+    # scans the image; tools/tests/ci/contracts/test_devcontainer_workflow.py keeps the list complete.
     paths:
       - '.devcontainer/**'
       - '.dockerignore'
+      - '.github/actions/scan-image/**'
       - '.github/build-config.json'
       - '.github/workflows/devcontainer.yml'
       - 'deploy/docker/Dockerfile'
@@ -25,6 +26,7 @@ on:
       - 'deploy/docker/smoke_devcontainer.py'
       - 'tools/.python-version'
       - 'tools/_bootstrap.py'
+      - 'tools/ci/security/install_anchore_tool.py'
       - 'tools/common/**'
       - 'tools/pyproject.toml'
       - 'tools/qgc_tools/**'
@@ -46,6 +48,7 @@ on:
     paths:
       - '.devcontainer/**'
       - '.dockerignore'
+      - '.github/actions/scan-image/**'
       - '.github/build-config.json'
       - '.github/workflows/devcontainer.yml'
       - 'deploy/docker/Dockerfile'
@@ -56,6 +59,7 @@ on:
       - 'deploy/docker/smoke_devcontainer.py'
       - 'tools/.python-version'
       - 'tools/_bootstrap.py'
+      - 'tools/ci/security/install_anchore_tool.py'
       - 'tools/common/**'
       - 'tools/qgc_tools/**'
       - 'tools/setup/build_clazy.py'
@@ -164,9 +168,11 @@ jobs:
         with:
           show_costs: summary
 
+      # Depth 2 includes a pull request merge commit's first parent, the base branch.
       - name: Checkout
         uses: actions/checkout@v7
         with:
+          fetch-depth: 2
           persist-credentials: false
 
       - name: Free Disk Space
@@ -180,6 +186,20 @@ jobs:
             ${{ github.event_name == 'push' && github.repository == 'mavlink/qgroundcontrol' &&
             (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v')) }}
         run: echo "publish=${PUBLISH}" >> "$GITHUB_OUTPUT"
+
+      # Pull requests skip the scan unless they change it: a broken scan would otherwise first show
+      # on master, where it stops the image from being published.
+      - name: Decide scanning
+        id: scan
+        run: |
+          pins() { jq -S '.tools | [.grype, .syft]'; }
+          scan=true
+          if [[ "${GITHUB_EVENT_NAME}" == pull_request ]] &&
+            git diff --quiet HEAD^1 HEAD -- .github/actions/scan-image tools/ci/security/install_anchore_tool.py &&
+            [[ "$(git show HEAD^1:.github/build-config.json | pins)" == "$(pins < .github/build-config.json)" ]]; then
+            scan=false
+          fi
+          echo "scan=${scan}" >> "$GITHUB_OUTPUT"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -222,9 +242,8 @@ jobs:
           push: never
           runCmd: qtpaths --qt-version && test -f .vscode/settings.json
 
-      # Pushes and manual runs inventory and scan the image; pull requests skip it.
       - name: Scan image
-        if: github.event_name != 'pull_request'
+        if: steps.scan.outputs.scan == 'true'
         uses: ./.github/actions/scan-image
         with:
           image: qgc-dev:ci

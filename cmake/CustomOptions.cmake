@@ -257,21 +257,15 @@ set(QGC_IOS_TARGETED_DEVICE_FAMILY
 # explicitly via -D (see deploy/docker/entrypoint.sh), which overrides the cache.
 include(LinuxDistro)
 
-# Fedora/Arch glibc exceeds the AppImage floor (appimagelint noise there); native
-# package generator follows the distro (DEB/RPM via CPack, Arch via makepkg).
-set(_qgc_appimagelint_default ON)
+# The native package generator follows the distro (DEB/RPM via CPack, Arch via makepkg).
 set(_qgc_cpack_default "")
 if(QGC_LINUX_DISTRO_FAMILY STREQUAL "debian")
     set(_qgc_cpack_default "DEB")
 elseif(QGC_LINUX_DISTRO_FAMILY STREQUAL "rhel")
-    set(_qgc_appimagelint_default OFF)
     set(_qgc_cpack_default "RPM")
-elseif(QGC_LINUX_DISTRO_FAMILY STREQUAL "arch")
-    set(_qgc_appimagelint_default OFF)
 endif()
 
 option(QGC_CREATE_APPIMAGE "Create AppImage package after build" ON)
-option(QGC_RUN_APPIMAGELINT "Run the appimagelint distro-compatibility check after AppImage creation" ${_qgc_appimagelint_default})
 set(QGC_APPIMAGE_ICON_256_PATH
     "${CMAKE_SOURCE_DIR}/deploy/linux/QGroundControl_256.png"
     CACHE FILEPATH "AppImage 256x256 icon path"

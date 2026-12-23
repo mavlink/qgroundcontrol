@@ -882,7 +882,7 @@ void GstHwBuffersDmaBufTest::_testDmaBufVulkanRetiredBufferNeedsNoLaterFrame()
     StandInVulkanDevice& device = s_standInVulkanDevice;
     device.restart();
     // Lets the buffer's waiter go when the test fails before the GPU is done.
-    const auto gpuGuard = qScopeGuard([&device] { device.finishGpuWork(); });
+    const auto gpuGuard = qScopeGuard([] { s_standInVulkanDevice.finishGpuWork(); });
     GstBuffer* const buffer = gst_buffer_new();
     const auto bufferGuard = qScopeGuard([buffer] { gst_buffer_unref(buffer); });
     const auto bufferRefs = [buffer] { return GST_MINI_OBJECT_REFCOUNT_VALUE(buffer); };
@@ -894,7 +894,7 @@ void GstHwBuffersDmaBufTest::_testDmaBufVulkanRetiredBufferNeedsNoLaterFrame()
     if (rhiDestroyedFirst) {
         // The teardown waits for the GPU, which finishes meanwhile.
         std::thread gpu;
-        rhi->addCleanupCallback([&gpu, &device](QRhi*) { gpu = std::thread([&device] { device.finishGpuWork(); }); });
+        rhi->addCleanupCallback([&gpu](QRhi*) { gpu = std::thread([] { s_standInVulkanDevice.finishGpuWork(); }); });
         rhi.reset();
         gpu.join();
         QCOMPARE(bufferRefs(), 1);

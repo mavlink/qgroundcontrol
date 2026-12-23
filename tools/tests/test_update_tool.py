@@ -183,7 +183,7 @@ def test_uv_takes_its_version_from_pyproject(config: Path, releases) -> None:
     assert updated["sha256"]["linux-x86_64"] == _digest("uv-x86_64-unknown-linux-gnu.tar.gz")
 
 
-@pytest.mark.parametrize("argv", [[], ["mold", "--check"], ["mold", "v9.8.7"], ["appimagelint"]])
+@pytest.mark.parametrize("argv", [[], ["mold", "--check"], ["mold", "v9.8.7"], ["unknown"]])
 def test_bad_arguments(argv: list[str]) -> None:
     with pytest.raises(SystemExit):
         update_tool.main(argv)

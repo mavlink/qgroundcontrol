@@ -84,8 +84,6 @@ SHELL ["/bin/bash", "-lc"]
 # Debian; fedora = dnf; arch = pacman). Non-Ubuntu distros set it via build args.
 FROM base AS linux
 ARG DEP_PLATFORM=debian
-# Persist for entrypoint.sh: Fedora/Arch builds skip the appimagelint compat check.
-ENV QGC_DEP_PLATFORM=${DEP_PLATFORM}
 # aqt serves arm64 desktop Qt under host linux_arm64, not linux.
 RUN case "$(uname -m)" in \
         x86_64) qt_host=linux; qt_arch=linux_gcc_64; qt_dir=gcc_64 ;; \

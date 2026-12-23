@@ -150,7 +150,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           python3 tools/ci/reporting/download_artifacts.py --include-failed --allow-missing \
-            --workflows "Code Analysis" --artifact-prefixes clang-tidy-clazy-output \
+            --workflows "Code Analysis,Linux" \
+            --artifact-prefixes clang-tidy-clazy-output,cppcheck-output,qmllint-output \
             --output-dir analysis-artifacts
 
       # The base commit's own push builds supply the sizes, coverage, and test names the comment

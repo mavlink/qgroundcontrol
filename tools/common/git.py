@@ -8,14 +8,16 @@ and changed line ranges, plus a generic ``run_git`` wrapper backed by
 
 from __future__ import annotations
 
+import os
 import re
+import subprocess
 import sys
 from typing import TYPE_CHECKING
 
 from .proc import run_captured
 
 if TYPE_CHECKING:
-    import subprocess
+    from collections.abc import Collection
     from pathlib import Path
 
 __all__ = [
@@ -25,6 +27,7 @@ __all__ = [
     "get_default_branch_ref",
     "merge_checkout_parent",
     "pr_diff_refs",
+    "pull_request_changes",
     "run_git",
 ]
 
@@ -153,3 +156,33 @@ def changed_ranges(
         if count:
             ranges.append((start, start + count - 1))
     return ranges
+
+
+def pull_request_changes(
+    files: Collection[str], *, cwd: Path | None = None
+) -> dict[str, list[tuple[int, int]] | None] | None:
+    """Map each of *files* that the pull request changed to its changed line ranges.
+
+    A None range list means the whole file is new. Returns None outside a pull request
+    (PR_HEAD_SHA unset) or without a usable diff base.
+    """
+    head = os.environ.get("PR_HEAD_SHA")
+    if not head:
+        return None
+    refs = pr_diff_refs(os.environ.get("PR_BASE_SHA"), head, cwd=cwd)
+    if refs is None:
+        return None
+    try:
+        base = diff_base(*refs, cwd=cwd)
+        if base is None:
+            return None
+        names = run_git(
+            "diff", "--name-only", "--no-renames", base, cwd=cwd, check=True
+        ).stdout.splitlines()
+        return {
+            name: changed_ranges(name, base, cwd=cwd)
+            for name in sorted(set(files).intersection(names))
+        }
+    except subprocess.CalledProcessError as exc:
+        print(f"Cannot diff {refs[0]}..{refs[1]}; changed lines are not reported: {exc}")
+        return None
