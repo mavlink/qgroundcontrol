@@ -211,6 +211,39 @@ void OfflineMapSetInfoUITest::_defaultSetInfo()
     stopUI();
 }
 
+void OfflineMapSetInfoUITest::_errorOpensOneDialogOverTheEditor()
+{
+    QVERIFY_NO_FAILURE(startUI());
+    QVERIFY(openSettingsPage(QStringLiteral("Maps")));
+    QVERIFY(openSetInfo(QStringLiteral("Default Tile Set")));
+
+    // The settings page stays under the editor, and it is the one that reports errors
+    QGCMapEngineManager::instance()->setErrorMessage(QStringLiteral("Error of this test"));
+    QVERIFY(waitForDialog(QStringLiteral("Error Message")));
+    QVERIFY(rejectDialog());
+    QTRY_VERIFY_WITH_TIMEOUT(!dialogVisible(QStringLiteral("Error Message")), TestTimeout::shortMs());
+    QVERIFY(clickButton(QStringLiteral("offlineMapEditor_infoCloseButton")));
+
+    stopUI();
+}
+
+void OfflineMapSetInfoUITest::_setCannotBeEditedDuringImport()
+{
+    QVERIFY_NO_FAILURE(startUI());
+    QVERIFY(openSettingsPage(QStringLiteral("Maps")));
+    const QQuickItem* const row = findVisibleItemScrolled(QStringLiteral("offlineMaps_setRow_Default Tile Set"), QStringLiteral("settingsPageFlickable"));
+    QVERIFY(row);
+    QVERIFY(row->isEnabled());
+
+    QGCMapEngineManager* const manager = QGCMapEngineManager::instance();
+    manager->setImportAction(QGCMapEngineManager::ImportAction::ActionImporting);
+    QVERIFY(!row->isEnabled());
+    manager->setImportAction(QGCMapEngineManager::ImportAction::ActionDone);
+    QVERIFY(row->isEnabled());
+
+    stopUI();
+}
+
 void OfflineMapSetInfoUITest::_elevationSetKeepsImagery()
 {
     SeededTileSet spec;

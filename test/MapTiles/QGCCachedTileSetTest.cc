@@ -475,28 +475,46 @@ void QGCCachedTileSetTest::_testCancelBeforeTheTileListArrivesEndsTheDownload()
     // The tile cache has yet to answer with the list, and no reply is outstanding to end the
     // download: left as downloading, the set would never offer to resume
     tileSet.cancelDownloadTask();
-    QTRY_VERIFY_WITH_TIMEOUT(!tileSet.downloading(), TestTimeout::mediumMs());
+    QVERIFY(!tileSet.downloading());
 }
 
-void QGCCachedTileSetTest::_testStopDownloadAbortsOutstandingReplies()
+void QGCCachedTileSetTest::_testResumedDownloadAsksForEachTileOnce()
+{
+    CannedNetworkAccessManager server;
+    server.body = kSavedTileBody;
+    const OneTileSet tileSet(QStringLiteral("Resumed"));
+    QVERIFY(tileSet);
+    tileSet->setNetworkManager(&server);
+
+    // The list of the cancelled download is still to arrive, and the resumed one gets the same tile
+    tileSet->createDownloadTask();
+    tileSet->cancelDownloadTask();
+    tileSet->resumeDownloadTask();
+    QVERIFY(tileSet->downloading());
+    QTRY_VERIFY_WITH_TIMEOUT(!tileSet->downloading(), TestTimeout::mediumMs());
+    QCOMPARE(server.requestCount, 1);
+    QCOMPARE(tileSet->savedTileCount(), 1U);
+    QVERIFY(tileSet->complete());
+}
+
+void QGCCachedTileSetTest::_testCancelAbortsOutstandingReplies()
 {
     CannedNetworkAccessManager server;
     server.holdReplies = true;
     server.body = kSavedTileBody;
-    const OneTileSet tileSet(QStringLiteral("Stopped"));
+    const OneTileSet tileSet(QStringLiteral("Aborted"));
     QVERIFY(tileSet);
     tileSet->setNetworkManager(&server);
     tileSet->createDownloadTask();
     QTRY_VERIFY_WITH_TIMEOUT(server.requestCount >= 1, TestTimeout::mediumMs());
     QVERIFY(tileSet->downloading());
 
-    // As before the row of a set about to be deleted is dropped
     const QPointer<CannedNetworkReply> reply(server.replies.at(0));
-    tileSet->stopDownload();
+    tileSet->cancelDownloadTask();
     QVERIFY(!tileSet->downloading());
 
     // The reply answers all the same, as one that was already on its way would: its tile is not
-    // saved, which the cache would do after the row is gone, and nothing counts as an error
+    // saved, as the set may be about to be deleted, and nothing counts as an error
     QVERIFY(!reply.isNull());
     reply->finishNormally();
     QCOMPARE(tileSet->savedTileCount(), static_cast<quint32>(0));

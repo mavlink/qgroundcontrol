@@ -351,7 +351,7 @@ void QGCMapEngineManager::deleteTileSet(QGCCachedTileSet* tileSet)
     } else {
         // Stopped before the deletion is queued: a reply that answered in between would save its
         // tile into the set's row after that is gone
-        tileSet->stopDownload();
+        tileSet->cancelDownloadTask();
         tileSet->setDeleting(true);
 
         QGCDeleteTileSetTask* task = new QGCDeleteTileSetTask(tileSet->id());

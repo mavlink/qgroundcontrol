@@ -59,11 +59,6 @@ void QGCCachedTileSet::createDownloadTask()
         return;
     }
 
-    if (_cancelPending) {
-        setDownloading(false);
-        return;
-    }
-
     if (!_downloading) {
         setErrorCount(0);
         setDownloading(true);
@@ -75,7 +70,14 @@ void QGCCachedTileSet::createDownloadTask()
     }
 
     QGCGetTileDownloadListTask* task = new QGCGetTileDownloadListTask(_id, kTileBatchSize);
-    (void) connect(task, &QGCGetTileDownloadListTask::tileListFetched, this, &QGCCachedTileSet::_tileListFetched);
+    (void) connect(task, &QGCGetTileDownloadListTask::tileListFetched, this, [this, cancelledBefore = _cancelledDownloads](const QQueue<QGCTile*>& tiles) {
+        if (_cancelledDownloads != cancelledBefore) {
+            // A resumed download is given these tiles again
+            qDeleteAll(tiles);
+            return;
+        }
+        _tileListFetched(tiles);
+    });
     if (_manager) {
         (void) connect(task, &QGCMapTask::error, _manager, &QGCMapEngineManager::taskError);
     }
@@ -83,10 +85,10 @@ void QGCCachedTileSet::createDownloadTask()
         task->deleteLater();
     }
 
+    _batchRequested = true;
+
     emit totalTileCountChanged();
     emit totalTilesSizeChanged();
-
-    _batchRequested = true;
 }
 
 bool QGCCachedTileSet::_awaitDataVersionCheck()
@@ -100,15 +102,15 @@ bool QGCCachedTileSet::_awaitDataVersionCheck()
         return false;
     }
 
-    monitor->whenVersionChecked(this, [this](bool versionChecked) {
+    monitor->whenVersionChecked(this, [this, cancelledBefore = _cancelledDownloads](bool versionChecked) {
+        if (_cancelledDownloads != cancelledBefore) {
+            return;
+        }
         if (versionChecked) {
             createDownloadTask();
             return;
         }
         setDownloading(false);
-        if (_cancelPending) {
-            return;
-        }
         QGC::showAppMessage(tr("The download of \"%1\" did not start: QGroundControl could not check the version of its terrain "
                                "data, which needs an internet connection. Resume the download once connected.")
                                 .arg(_name),
@@ -119,8 +121,11 @@ bool QGCCachedTileSet::_awaitDataVersionCheck()
 
 void QGCCachedTileSet::resumeDownloadTask()
 {
-    _cancelPending = false;
+    if (_downloading) {
+        return;
+    }
 
+    // Also the tiles that a cancelled download was given, which the tile cache takes for being downloaded
     QGCUpdateTileDownloadStateTask* task = new QGCUpdateTileDownloadStateTask(_id, QGCTile::StatePending, "*");
     if (!getQGCMapEngine()->addTask(task)) {
         task->deleteLater();
@@ -131,15 +136,8 @@ void QGCCachedTileSet::resumeDownloadTask()
 
 void QGCCachedTileSet::cancelDownloadTask()
 {
-    _cancelPending = true;
-    if (_waitingForServer) {
-        stopDownload();
-    }
-}
-
-void QGCCachedTileSet::stopDownload()
-{
-    _cancelPending = true;
+    _cancelledDownloads++;
+    _batchRequested = false;
 
     qDeleteAll(_tilesToDownload);
     _tilesToDownload.clear();
@@ -165,13 +163,6 @@ void QGCCachedTileSet::stopDownload()
 void QGCCachedTileSet::_tileListFetched(const QQueue<QGCTile*>& tiles)
 {
     _batchRequested = false;
-    if (_cancelPending) {
-        // Such as a batch that was in flight when stopDownload dropped the queue
-        qDeleteAll(tiles);
-        // Ends a download its user cancelled: with no reply outstanding nothing else would
-        _prepareDownload();
-        return;
-    }
     if (tiles.size() < kTileBatchSize) {
         _noMoreTiles = true;
     }
@@ -220,6 +211,11 @@ QNetworkRequest QGCCachedTileSet::downloadRequest(const QGCTile& tile)
 
 void QGCCachedTileSet::_prepareDownload()
 {
+    // Cancelled by a receiver of a signal that the caller emitted
+    if (!_downloading) {
+        return;
+    }
+
     if (_tilesToDownload.isEmpty()) {
         if (_noMoreTiles) {
             // Not while replies are still to come: the set takes what it has saved for its total
@@ -263,9 +259,6 @@ bool QGCCachedTileSet::_waitForServer()
             _prepareDownload();
             return true;
         });
-        if (_waitingForServer && _cancelPending) {
-            stopDownload();
-        }
     }
     return _waitingForServer;
 }
@@ -301,7 +294,7 @@ void QGCCachedTileSet::_requestNextTile()
 bool QGCCachedTileSet::_requestAgain(const QString& hash, bool serverAskedToWait, bool failsForGood)
 {
     const QGCTile tile = _requestedTiles.take(hash);
-    if (_cancelPending || tile.hash.isEmpty()) {
+    if (tile.hash.isEmpty()) {
         return false;
     }
     if (serverAskedToWait) {

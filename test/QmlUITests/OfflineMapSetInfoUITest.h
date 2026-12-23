@@ -17,5 +17,7 @@ private slots:
     void _setInfoResumeDownloadCompletes();
     void _setOfAMapThatForbidsDownloadsCanOnlyBeDeleted();
     void _defaultSetInfo();
+    void _errorOpensOneDialogOverTheEditor();
+    void _setCannotBeEditedDuringImport();
     void _elevationSetKeepsImagery();
 };

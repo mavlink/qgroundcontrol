@@ -20,6 +20,7 @@ RowLayout {
         objectName:         "offlineMapInfo_name"
         Layout.fillWidth:   true
         text:               tileSet.name
+        elide:              Text.ElideRight
     }
 
     QGCLabel {

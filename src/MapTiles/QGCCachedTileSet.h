@@ -67,11 +67,9 @@ public:
 
     Q_INVOKABLE void createDownloadTask();
     Q_INVOKABLE void resumeDownloadTask();
+    /// Stops the download at once: pending tiles are dropped and the outstanding replies aborted
+    /// unanswered, which are no errors of the set. Nothing is saved from then on.
     Q_INVOKABLE void cancelDownloadTask();
-
-    /// Stops the download at once, for a set about to be deleted: pending tiles are dropped and the
-    /// outstanding replies aborted unanswered, so nothing is saved once the set's row is gone.
-    void stopDownload();
 
     const QString& name() const { return _name; }
     const QString& mapTypeStr() const { return _mapTypeStr; }
@@ -269,7 +267,7 @@ private:
     bool _noMoreTiles = false;
     bool _batchRequested = false;
     bool _selected = false;
-    bool _cancelPending = false;
+    int _cancelledDownloads = 0;  ///< tells an answer that a cancelled download asked for from one of this download
     bool _waitingForServer = false;
     QDateTime _creationDate;
 

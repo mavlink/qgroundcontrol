@@ -38,7 +38,8 @@ Item {
 
                 OfflineMapInfo {
                     tileSet:    object
-                    enabled:    !object.deleting
+                    // An import replaces the listed sets when it ends, which would leave an open editor without its set
+                    enabled:    !object.deleting && !_currentlyImportOrExporting
                     onClicked:  offlineMapEditorComponent.createObject(mainWindow.contentItem, { tileSet: object }).showInfo()
                 }
             }

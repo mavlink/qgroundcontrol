@@ -55,11 +55,6 @@ GeoMapView {
         handleChanges()
     }
 
-    Connections {
-        target: QGroundControl.mapEngineManager
-        function onErrorMessageChanged() { errorDialogFactory.open() }
-    }
-
     function handleChanges() {
         if (isMapInteractive && _addNewSetViewObject) {
             const xr = Math.round(_map.width) - 1  // Must be within boundaries of visible map
@@ -746,22 +741,6 @@ GeoMapView {
         map: _map
         showMission: false
         visible: _map._addNewSetViewObject
-    }
-
-    QGCPopupDialogFactory {
-        id: errorDialogFactory
-
-        dialogComponent: errorDialogComponent
-    }
-
-    Component {
-        id: errorDialogComponent
-
-        QGCSimpleMessageDialog {
-            title: qsTr("Error Message")
-            text: QGroundControl.mapEngineManager.errorMessage
-            buttons: Dialog.Close
-        }
     }
 
     QGCPopupDialogFactory {
