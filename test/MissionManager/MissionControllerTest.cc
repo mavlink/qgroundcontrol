@@ -384,6 +384,63 @@ void MissionControllerTest::_testDoJumpProfileSeries()
     profile.updateSeries(&terrainSeries, &flightSeries, &missingSeries, &collisionSeries);
     // R = 2 flies (2R + 1) = 5 legs of the straight-through leg distance
     QCOMPARE(flightSeries.at(flightSeries.count() - 1).x(), 5.0 * straightThrough);
+
+    // Markers: one pin per pass of every flown item. The walk visits the home item once and
+    // wp1/wp2 three times each, so the looped waypoints get a pin at every repeat.
+    VisualMissionItem* item1 = _missionController->visualItems()->value<VisualMissionItem*>(1);
+    VisualMissionItem* item2 = _missionController->visualItems()->value<VisualMissionItem*>(2);
+    QVERIFY(item1 && item2);
+    QCOMPARE(profile.chartPins().count(), 7);  // Home plus one pin per pass of wp1 and wp2
+
+    QList<double> wp1Distances;
+    QList<double> wp2Distances;
+    for (const QVariant& pin : profile.chartPins()) {
+        const QVariantMap pinMap = pin.toMap();
+        VisualMissionItem* pinItem = qvariant_cast<VisualMissionItem*>(pinMap.value(QStringLiteral("item")));
+        if (pinItem == item1) {
+            wp1Distances.append(pinMap.value(QStringLiteral("distance")).toDouble());
+        } else if (pinItem == item2) {
+            wp2Distances.append(pinMap.value(QStringLiteral("distance")).toDouble());
+        }
+    }
+
+    // wp1 sits at the origin (no home leg) and repeats every two legs, wp2 one leg further on
+    QCOMPARE(wp1Distances.count(), 3);
+    QCOMPARE(wp2Distances.count(), 3);
+    QCOMPARE_FUZZY(wp1Distances.at(0), 0.0, kCoordToleranceMeters);
+    QCOMPARE_FUZZY(wp1Distances.at(1), 2.0 * straightThrough, kCoordToleranceMeters);
+    QCOMPARE_FUZZY(wp1Distances.at(2), 4.0 * straightThrough, kCoordToleranceMeters);
+    QCOMPARE_FUZZY(wp2Distances.at(0), straightThrough, kCoordToleranceMeters);
+    QCOMPARE_FUZZY(wp2Distances.at(1), 3.0 * straightThrough, kCoordToleranceMeters);
+    QCOMPARE_FUZZY(wp2Distances.at(2), 5.0 * straightThrough, kCoordToleranceMeters);
+
+    // Terrain: the synthesized jump-leg segment samples terrain like a flown leg. Tile fetches
+    // are environment dependent, so wait for the flown leg's terrain first; with the tile
+    // cached, the jump-leg queries complete synchronously on the next updateSeries.
+    FlightPathSegment* cachedSegment = item1->simpleFlightPathSegment();
+    QVERIFY(cachedSegment);
+    QSignalSpy terrainSpy(cachedSegment, &FlightPathSegment::amslTerrainHeightsChanged);
+    const bool terrainAvailable =
+        !cachedSegment->amslTerrainHeights().isEmpty() || terrainSpy.wait(TestTimeout::mediumMs());
+    profile.updateSeries(&terrainSeries, &flightSeries, &missingSeries, &collisionSeries);
+
+    if (terrainAvailable) {
+        // The terrain line runs through every repeat, including the wp2 -> wp1 jumps, and the
+        // jump legs are no longer flagged as missing terrain
+        QCOMPARE(missingSeries.count(), 0);
+        int jumpLegTerrainPoints = 0;
+        for (int i = 0; i < terrainSeries.count(); i++) {
+            const double x = terrainSeries.at(i).x();
+            if ((x > straightThrough && x < 2.0 * straightThrough) ||
+                (x > 3.0 * straightThrough && x < 4.0 * straightThrough)) {
+                jumpLegTerrainPoints++;
+            }
+        }
+        QVERIFY(jumpLegTerrainPoints >= 2);
+    } else {
+        // No terrain access: the jump legs fall back to the missing-terrain band like flown legs
+        QVERIFY(missingSeries.count() > 0);
+    }
 }
 
 void MissionControllerTest::_testMissionReposition()
