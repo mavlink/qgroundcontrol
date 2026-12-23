@@ -651,6 +651,8 @@ private:
 
     int _sendHomePositionDelayCount = 10;             ///< No home position for 4 seconds
     int _sendGPSPositionDelayCount = 100;             ///< No gps lock for 5 seconds
+    uint64_t _gpsRawIntTimeTick = 0;                  ///< Stands in for GPS_RAW_INT's timestamp
+    uint32_t _globalPositionIntTimeTick = 0;          ///< Stands in for GLOBAL_POSITION_INT's timestamp
 
     int _currentParamRequestListComponentIndex = -1;  ///< Current component index for param request list workflow, -1 for no request in progress
     int _currentParamRequestListParamIndex = -1;      ///< Current parameter index for param request list workflow

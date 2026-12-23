@@ -137,15 +137,25 @@ def scoped_save_policy(requested: str, save: str, event: str, backend: str) -> s
     """Pull requests on GitHub storage and merge queues restore the default branch's caches.
 
     This covers the compiler, moc, CPM and GStreamer SDK caches. A pull request's own copies
-    cost upload time and, for CPM, evicted shared entries from GitHub's size-limited cache;
-    S3 backends keep saving per-PR copies. A merge-queue ref is deleted after its run, so
-    nothing could restore what it saved on either backend.
+    would evict shared entries from GitHub's size-limited cache, so there it keeps its compiler
+    and moc caches only as a snapshot (saves_snapshot_only); S3 backends keep saving per-PR
+    copies. A merge-queue ref is deleted after its run, so nothing could restore what it saved
+    on either backend.
     """
     if requested != "auto" or save != "true":
         return save
     if event == "merge_group" or (event == "pull_request" and backend != "s3"):
         return "false"
     return save
+
+
+def saves_snapshot_only(requested: str, save: str, event: str, backend: str) -> bool:
+    """Whether a pull request keeps its compiler and moc caches as a workflow artifact alone.
+
+    Artifacts are outside GitHub's cache quota. Without one, a pull request that changes compile
+    flags or a common header compiles from scratch on every push.
+    """
+    return requested == "auto" and save == "true" and event == "pull_request" and backend != "s3"
 
 
 def builds_release(ref_type: str, ref_name: str) -> bool:
@@ -414,16 +424,25 @@ def plan_caches(inputs: CacheInputs, workspace: Path) -> CachePlan:
             f"-{inputs.gst_files_hash}"
         )
 
+    snapshots = (
+        tool == "ccache"
+        and not uncached
+        and inputs.backend != "s3"
+        and inputs.event in ARTIFACT_EVENTS
+    )
+    snapshot_only = snapshots and saves_snapshot_only(
+        inputs.save_cache, save, inputs.event, inputs.backend
+    )
+    if uncached:
+        saves_build_cache = "false"
+    else:
+        saves_build_cache = "true" if snapshot_only else scoped_save
+
     # Snapshot names leave out the config hashes in the dependency-cache keys: artifacts are
     # found by exact name, and ccache and moccache entries are content-addressed.
     environment.update(
         {
-            "QGC_BUILD_CACHE_ARTIFACT": str(
-                tool == "ccache"
-                and not uncached
-                and inputs.backend != "s3"
-                and inputs.event in ARTIFACT_EVENTS
-            ).lower(),
+            "QGC_BUILD_CACHE_ARTIFACT": str(snapshots).lower(),
             "QGC_BUILD_CACHE_ARTIFACT_NAME": artifact_name(
                 f"{ccache_leg}-{scope}", f"{moccache_base}-{scope}-{moccache_leg}"
             ),
@@ -431,9 +450,10 @@ def plan_caches(inputs: CacheInputs, workspace: Path) -> CachePlan:
                 f"{ccache_leg}-shared", f"{moccache_base}-shared-{moccache_leg}"
             ),
             "MOCCACHE_STATS": "1",
-            "QGC_SAVE_BUILD_CACHE": "false" if uncached else scoped_save,
-            "QGC_CCACHE_KEY": outputs["ccache_key"],
-            "QGC_MOCCACHE_KEY": outputs["moccache_key"],
+            "QGC_SAVE_BUILD_CACHE": saves_build_cache,
+            # Without a key, a failed snapshot upload does not fall back to the dependency cache.
+            "QGC_CCACHE_KEY": "" if snapshot_only else outputs["ccache_key"],
+            "QGC_MOCCACHE_KEY": "" if snapshot_only else outputs["moccache_key"],
             "QGC_PR_CACHE_SAVE_MIN_MISSES": PR_SAVE_MIN_MISSES,
         }
     )

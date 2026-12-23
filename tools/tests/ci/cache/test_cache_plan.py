@@ -125,9 +125,10 @@ def test_pull_request_keys_match_the_previous_action(workspace) -> None:
             f"{ccache}-shared", f"{moc}-shared-Release"
         ),
         "MOCCACHE_STATS": "1",
-        "QGC_SAVE_BUILD_CACHE": "false",
-        "QGC_CCACHE_KEY": f"{ccache}-pr-42-{CCACHE_HASH}-7-1",
-        "QGC_MOCCACHE_KEY": f"{moc}-pr-42-Release-{MOC_HASH}-7-1",
+        # Saved as a snapshot, never in GitHub's size-limited cache.
+        "QGC_SAVE_BUILD_CACHE": "true",
+        "QGC_CCACHE_KEY": "",
+        "QGC_MOCCACHE_KEY": "",
         "QGC_PR_CACHE_SAVE_MIN_MISSES": "20",
         "QGC_COMPILER_CACHE_TOOL": "ccache",
         "QGC_CHECK_RESULT_CACHE_DIR": f"{workspace.as_posix()}/.cache/ccache/qgc-configure-checks",
@@ -338,6 +339,30 @@ def test_artifact_snapshots_follow_backend_and_event(workspace, backend, event, 
     assert env["QGC_BUILD_CACHE_ARTIFACT"] == enabled
 
 
+@pytest.mark.parametrize(
+    ("changes", "save", "fallback"),
+    [
+        ({"backend": "github"}, "true", False),
+        ({"backend": "github", "save_cache": "false"}, "false", True),
+        # An explicit request keeps the dependency-cache fallback, and S3 has no size limit.
+        ({"backend": "github", "save_cache": "true"}, "true", True),
+        ({"backend": "s3"}, "true", True),
+        ({"backend": "github", "event": "pull_request_target"}, "false", True),
+        ({"backend": "github", "event": "merge_group"}, "false", True),
+    ],
+)
+def test_a_github_pr_saves_only_a_snapshot(workspace, changes, save, fallback) -> None:
+    result = plan(workspace, **{"event": "pull_request", "pr_number": "42", **changes})
+
+    assert result.env["QGC_SAVE_BUILD_CACHE"] == save
+    for name in ("ccache_key", "moccache_key"):
+        assert result.outputs[name]  # Still restored.
+        assert result.env[f"QGC_{name.upper()}"] == (result.outputs[name] if fallback else "")
+    if not fallback:
+        # The dependency caches stay restore-only.
+        assert result.outputs["cpm_mode"] == "restore"
+
+
 SCCACHE = {"compiler_cache": "sccache", "sccache_bucket": "runs-on-cache"}
 RELEASE_TAG = {"ref_type": "tag", "ref_name": "v5.1.5"}
 COMPILER_AND_MOC_KEYS = (
@@ -417,7 +442,7 @@ def test_release_tag_discards_cache_directories_left_in_the_workspace(workspace)
                 "ref_name": "42/merge",
                 "pr_number": "42",
             },
-            "false",
+            "true",
         ),
     ],
 )
@@ -429,7 +454,6 @@ def test_other_refs_keep_their_compiler_and_moc_caches(workspace, changes, save)
     assert all(result.outputs[name] for name in COMPILER_AND_MOC_KEYS)
     assert result.env["QGC_BUILD_CACHE_ARTIFACT"] == "true"
     assert result.env["QGC_SAVE_BUILD_CACHE"] == save
-    assert result.env["QGC_CCACHE_KEY"] == result.outputs["ccache_key"]
     assert not {"CCACHE_DISABLE", "MOCCACHE_DISABLE"} & result.env.keys()
     assert "QGC_CHECK_RESULT_CACHE_DIR" in result.env
 

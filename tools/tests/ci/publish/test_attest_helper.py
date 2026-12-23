@@ -144,7 +144,8 @@ def test_an_appimage_s_update_file_is_attested_uploaded_and_listed_in_its_marker
         # Only the package's own update file, from the package's directory, with content.
         ("QGroundControl-aarch64.AppImage.zsync", b"x", "is not a file that is published beside"),
         ("QGroundControl-x86_64.AppImage.sha256", b"x", "is not a file that is published beside"),
-        ("notes.txt", b"x", "only an AppImage has one, its <file>.zsync"),
+        ("notes.txt", b"x", "only an AppImage has one, its <file>.zsync, and a Windows installer"),
+        ("QGroundControl-installer-AMD64-symbols.zip", b"x", "is not a file that is published"),
         ("other/QGroundControl-x86_64.AppImage.zsync", b"x", "is not beside"),
         ("QGroundControl-x86_64.AppImage.zsync", b"", "is missing or empty"),
         ("QGroundControl-x86_64.AppImage.zsync", None, "is missing or empty"),
@@ -175,7 +176,7 @@ def test_a_companion_that_is_not_the_package_s_update_file_fails_the_build(
     assert not source.with_name(f"{source.name}.build.json").exists()
 
 
-def test_only_an_appimage_has_a_companion_file(
+def test_a_disk_image_has_no_companion_file(
     build: Path, gh_output: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
 ) -> None:
     monkeypatch.setenv("GITHUB_WORKFLOW", "MacOS")

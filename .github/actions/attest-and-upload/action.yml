@@ -38,8 +38,8 @@ inputs:
   companion-path:
     description: >-
       A file that goes beside the package on its GitHub Release and nowhere else: the `.zsync` of
-      an AppImage that embeds update information, `<artifact-name>.zsync` in the package's
-      directory. It is attested and uploaded with the package and listed in the publish marker,
+      an AppImage that embeds update information, `<artifact-name>.zsync`, or the debug symbols of
+      a Windows installer, `<package-name>-symbols.zip`, in the package's directory. It is attested and uploaded with the package and listed in the publish marker,
       so the Publish Builds workflow requires it. Empty when there is none
     required: false
     default: ''

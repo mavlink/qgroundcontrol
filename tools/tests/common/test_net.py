@@ -40,6 +40,7 @@ def test_read_url_text_decodes_response() -> None:
         assert read_url_text("https://example.test/value", timeout=7) == "hello\n"
     request = urlopen.call_args.args[0]
     assert request.full_url == "https://example.test/value"
+    assert "urllib" not in request.get_header("User-agent")
     assert urlopen.call_args.kwargs["timeout"] == 7
 
 

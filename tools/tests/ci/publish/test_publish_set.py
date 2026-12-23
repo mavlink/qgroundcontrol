@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import shutil
 import zipfile
@@ -1478,6 +1479,57 @@ def test_an_update_file_offers_one_download_and_has_a_header(tmp_path: Path) -> 
     for content in (b"", b"zsync: 0.6.2\nFilename: x", b"\xff\xfe\n\n", b"\n\n" + twice):
         zsync.write_bytes(content)
         assert zsync_problem(zsync, package) == "has no zsync header"
+
+
+INSTALLER = "QGroundControl-installer-AMD64.exe"
+SYMBOLS = "QGroundControl-installer-AMD64-symbols.zip"
+
+
+def _symbols_archive(*members: str) -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        for member in members:
+            archive.writestr(member, b"debug symbols")
+    return buffer.getvalue()
+
+
+def _add_symbols(runs: Runs, content: bytes) -> None:
+    """Build the installer again as a release tag does: with its debug symbols."""
+    symbols = {SYMBOLS: content}
+    marker = _marker(WINDOWS, INSTALLER, companions=symbols)
+    artifact = INSTALLER.removesuffix(".exe")
+    runs.replace(WINDOWS, artifact, {"publish": marker}, companions=symbols)
+
+
+def test_an_installer_s_debug_symbols_are_kept_for_the_github_release(
+    runs: Runs, tmp_path: Path
+) -> None:
+    _add_symbols(runs, content := _symbols_archive("QGroundControl.pdb"))
+
+    _fetch(tmp_path)
+
+    loaded = load_set(tmp_path / "set", ref=REF, commit=COMMIT)
+    assert (tmp_path / "set" / SYMBOLS).read_bytes() == content
+    assert SYMBOLS in [name for _, name in loaded.release_files()]
+    assert SYMBOLS not in [name for _, name in loaded.files()]
+
+
+@pytest.mark.parametrize(
+    ("content", "problem"),
+    [
+        (b"MZ", "is not a zip archive"),
+        (_symbols_archive(), "holds nothing, where only QGroundControl.pdb belongs"),
+        (_symbols_archive("QGroundControl.pdb", "setup.exe"), "holds QGroundControl.pdb, setup"),
+        (_symbols_archive("../QGroundControl.pdb"), "where only QGroundControl.pdb belongs"),
+    ],
+)
+def test_a_symbols_archive_with_anything_but_the_pdb_is_refused(
+    runs: Runs, tmp_path: Path, content: bytes, problem: str
+) -> None:
+    _add_symbols(runs, content)
+
+    with pytest.raises(PublishSetError, match=f"{SYMBOLS} .*{problem}"):
+        _fetch(tmp_path)
 
 
 @pytest.mark.parametrize(

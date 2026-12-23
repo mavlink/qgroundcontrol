@@ -294,11 +294,21 @@ elseif(MACOS)
     find_program(CREATE_DMG_PROGRAM create-dmg)
     if(NOT CREATE_DMG_PROGRAM)
         message(STATUS "QGC: Fetching create-dmg tool via CPM")
+        include(CPMPatchCache)
+        set(_create_dmg_patch "${CMAKE_CURRENT_LIST_DIR}/create-dmg-wait-for-volume.patch")
+        qgc_cpm_patch_cache_key(
+            _create_dmg_cache_key
+            GIT_REPOSITORY "https://github.com/create-dmg/create-dmg.git"
+            GIT_TAG v1.2.3
+            PATCHES "${_create_dmg_patch}"
+        )
         CPMAddPackage(
             NAME create-dmg
             GITHUB_REPOSITORY create-dmg/create-dmg
             GIT_TAG v1.2.3
+            CUSTOM_CACHE_KEY "${_create_dmg_cache_key}"
             DOWNLOAD_ONLY YES
+            PATCHES "${_create_dmg_patch}"
         )
         set(CREATE_DMG_PROGRAM "${create-dmg_SOURCE_DIR}/create-dmg")
     endif()

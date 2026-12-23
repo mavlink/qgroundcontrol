@@ -12,6 +12,7 @@ on:
       - Docker
       - Dev Container
       - VM Builds
+      - Quick Start
     types: [completed]
     # Never a release tag: its builds upload to the stores, so they must not run twice.
     branches: [master]
