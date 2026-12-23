@@ -3,12 +3,14 @@
 #include <algorithm>
 #include <chrono>
 #include <memory>
+#include <utility>
 
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QFile>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QUrl>
 #include <QtMultimedia/QVideoSink>
+#include <QtNetwork/QNetworkDatagram>
 #include <QtNetwork/QTcpServer>
 #include <QtNetwork/QUdpSocket>
 #include <QtQml/QQmlEngine>
@@ -21,6 +23,7 @@
 #include "GStreamerTestHelpers.h"
 #include "MockVideoStreamServer.h"
 #include "SettingsManager.h"
+#include "UdpReceiveBuffer.h"
 #include "VideoBackend.h"
 #include "VideoSettings.h"
 #include "VideoStreamStats.h"
@@ -189,6 +192,53 @@ void FFmpegVideoReceiverStreamTest::_testPlaysMockStreams()
     QCOMPARE(stream.receiver->state(), VideoReceiver::State::Stopped);
     QVERIFY(!stream.receiver->decoding());
     QVERIFY(!stream.receiver->stats().valid);
+}
+
+void FFmpegVideoReceiverStreamTest::_testLowLatencyTakesSwappedPackets()
+{
+    using StreamType = MockVideoStreamServer::StreamType;
+    if (!MockVideoStreamServer::isStreamTypeAvailable(StreamType::RtpUdpH264)) {
+        QSKIP("This GStreamer install lacks an H.264 encoder");
+    }
+
+    // Sends the stream on, with the first two of the packets that arrive together the other way round.
+    const quint16 port = freeUdpPort();
+    int swaps = 0;
+    QUdpSocket relay;
+    QVERIFY(relay.bind(QHostAddress::LocalHost));
+    // It loses none itself while the receiver's window opens.
+    relay.setSocketOption(QAbstractSocket::ReceiveBufferSizeSocketOption, udpReceiveBufferSize());
+    (void) connect(&relay, &QUdpSocket::readyRead, &relay, [&relay, &swaps, port] {
+        QList<QByteArray> packets;
+        while (relay.hasPendingDatagrams()) {
+            packets.append(relay.receiveDatagram().data());
+        }
+        if (packets.size() > 1) {
+            packets.swapItemsAt(0, 1);
+            ++swaps;
+        }
+        for (const QByteArray& packet : std::as_const(packets)) {
+            (void) relay.writeDatagram(packet, QHostAddress::LocalHost, port);
+        }
+    });
+
+    MockVideoStreamServer server;
+    QVERIFY(server.start(StreamType::RtpUdpH264, QStringLiteral("127.0.0.1"), relay.localPort()));
+    FFmpegReceiverUnderTest stream(QStringLiteral("udp://127.0.0.1:%1").arg(port));
+    VideoReceiver::Config config = stream.receiver->config();
+    config.lowLatency = true;
+    stream.receiver->setConfig(config);
+    sampleOften(*stream.receiver);
+    stream.receiver->setActive(true);
+    QVERIFY(stream.waitForDisplay());
+
+    const int swapsBefore = swaps;
+    QTRY_VERIFY_WITH_TIMEOUT(swaps >= (swapsBefore + 10), TestTimeout::longMs());
+    QVERIFY(stream.receiver->stats().hasRtpStats());
+    // Each swap would lose one. A busy machine may lose a packet of its own.
+    const qint64 lost = stream.receiver->stats().packetsLost;
+    QVERIFY2(lost < (swaps / 4), qPrintable(QStringLiteral("%1 lost in %2 swaps").arg(lost).arg(swaps)));
+    QVERIFY(stream.errorSpy.isEmpty());
 }
 
 void FFmpegVideoReceiverStreamTest::_testStopWhileConnectingIsPrompt_data()

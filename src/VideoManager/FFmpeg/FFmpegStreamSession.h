@@ -35,9 +35,9 @@ class StreamWatchdog;
 /// records this session, and while the receiver displays to the decoder's thread. That one decodes them with
 /// libavcodec, a hardware decoder first, and hands over each frame as soon as it is decoded (a MediaCodec decoder's
 /// when it is ready, see _awaitFrame()). Nothing waits for a clock, and packets queue only while the decoder is busy
-/// (FFmpegDecodeQueue): FFmpeg's input buffering is off, the RTP reordering waits the config's jitter latency (none in
-/// low-latency mode), and the decoder gives out each frame as it can (slice threads; frame threads only when the
-/// config asks for more than one).
+/// (FFmpegDecodeQueue): FFmpeg's input buffering is off, the RTP reordering waits the config's jitter latency (in
+/// low-latency mode kFFmpegLowLatencyReorderWait at most, and not at all for RTSP), and the decoder gives out each
+/// frame as it can (slice threads; frame threads only when the config asks for more than one).
 ///
 /// Threading: the receiver constructs, starts, steers (setDecoding(), requestStop()) and destroys it on its own thread.
 /// The session's thread and the decoder's, which it starts and waits for, call the Listener. A stop request interrupts

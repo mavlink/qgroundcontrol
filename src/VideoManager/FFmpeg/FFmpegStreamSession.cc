@@ -40,6 +40,9 @@ namespace {
 
 /// How long a wait for a packet lasts at most before a stop request is looked for, as FFmpeg's own do.
 constexpr std::chrono::milliseconds kFFmpegReceiveWait{100};
+/// How long a missing RTP packet over UDP is waited for in low-latency mode: less than a frame's time, which a link that
+/// changes the order of packets seldom exceeds. Only a stream that lost a packet is delayed by it.
+constexpr std::chrono::milliseconds kFFmpegLowLatencyReorderWait{20};
 /// The largest UDP datagram.
 constexpr qsizetype kFFmpegDatagramBytes = 65536;
 
@@ -392,7 +395,8 @@ std::optional<FFmpegStreamSession::Failure> FFmpegStreamSession::_receiveRtp()
     }
     socket.setSocketOption(QAbstractSocket::ReceiveBufferSizeSocketOption, udpReceiveBufferSize());
 
-    RtpFrameAssembler frames(h265, std::chrono::milliseconds(_settings.lowLatency ? 0 : _settings.rtpJitterLatencyMs));
+    const std::chrono::milliseconds jitterLatency(_settings.rtpJitterLatencyMs);
+    RtpFrameAssembler frames(h265, _settings.lowLatency ? std::min(jitterLatency, kFFmpegLowLatencyReorderWait) : jitterLatency);
     QByteArray datagram(kFFmpegDatagramBytes, Qt::Uninitialized);
     const auto handOver = [&] {
         _rtpPacketsReceived.store(frames.packetsReceived());
