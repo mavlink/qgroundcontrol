@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import re
 import shutil
 from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from common.format import format_count, format_duration
+from common.format import format_count, format_duration, format_list
 from common.io import read_json, write_json
 from common.markdown import code_span, md_table
 from common.proc import run_captured
@@ -50,6 +51,8 @@ class NinjaSummary:
     slowest_edges: list[BuildEdge]
     generated_edges: list[BuildEdge]
     rebuilt_outputs: list[RebuiltOutput]
+    # The files a slow output was compiled from, for CMake's unity units.
+    unity_sources: dict[str, list[str]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -59,6 +62,7 @@ class TimeTrace:
     path: Path
     total_ms: float
     top_events: list[tuple[str, float]]
+    unity_sources: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -102,6 +106,21 @@ class TraceSummary:
         return sorted(self.hotspots[kind].values(), key=lambda item: item.total_ms, reverse=True)[
             :limit
         ]
+
+
+def read_unity_sources(artifact: Path) -> list[str]:
+    """Name the files in the CMake unity unit that *artifact*, its object or time trace, came from."""
+    if not artifact.name.startswith("unity_"):
+        return []
+    try:
+        unit = artifact.with_suffix("").read_text(encoding="utf-8")
+    except (OSError, ValueError):
+        return []
+    return [Path(name).name for name in re.findall(r'^#include "(.+)"$', unit, re.MULTILINE)]
+
+
+def _unity_suffix(sources: list[str]) -> str:
+    return f" ({format_list(sources)})" if sources else ""
 
 
 def parse_ninja_log(path: Path) -> list[BuildEdge]:
@@ -166,8 +185,10 @@ def classify_output(output: str) -> str:
     return "other"
 
 
-def summarize_ninja_log(edges: list[BuildEdge], *, limit: int) -> NinjaSummary:
-    """Build a sorted summary from Ninja log edges."""
+def summarize_ninja_log(
+    edges: list[BuildEdge], *, limit: int, build_dir: Path | None = None
+) -> NinjaSummary:
+    """Build a sorted summary from Ninja log edges; *build_dir* names the files in unity units."""
     # Ninja logs every output of a command, including absolute/relative aliases.
     # Count each execution once; otherwise large autogen rules dominate totals.
     commands: dict[tuple[int, int, str], BuildEdge] = {}
@@ -205,6 +226,11 @@ def summarize_ninja_log(edges: list[BuildEdge], *, limit: int) -> NinjaSummary:
         slowest_edges=slowest,
         generated_edges=generated,
         rebuilt_outputs=rebuilt[:limit],
+        unity_sources={
+            edge.output: sources
+            for edge in (*slowest, *generated)
+            if build_dir and (sources := read_unity_sources(build_dir / edge.output))
+        },
     )
 
 
@@ -267,7 +293,12 @@ def _summarize_trace(
         detail_events.append((label, event["dur"] / 1000.0))
 
     detail_events.sort(key=lambda item: item[1], reverse=True)
-    return TimeTrace(path=path, total_ms=total_us / 1000.0, top_events=detail_events[:event_limit])
+    return TimeTrace(
+        path=path,
+        total_ms=total_us / 1000.0,
+        top_events=detail_events[:event_limit],
+        unity_sources=read_unity_sources(path),
+    )
 
 
 def template_family(name: str) -> str:
@@ -362,14 +393,14 @@ def build_report(summary: NinjaSummary, trace_summary: TraceSummary, *, limit: i
         "",
     ]
 
-    lines.extend(_edge_section("Slowest Ninja Edges", summary.slowest_edges))
-    lines.extend(_edge_section("Generated Step Hotspots", summary.generated_edges))
+    lines.extend(_edge_section("Slowest Ninja Edges", summary.slowest_edges, summary))
+    lines.extend(_edge_section("Generated Step Hotspots", summary.generated_edges, summary))
     links = sorted(
         (edge for edge in summary.edges if classify_output(edge.output) == "link/archive"),
         key=lambda edge: edge.duration_ms,
         reverse=True,
     )
-    lines.extend(_edge_section("Link and Archive Hotspots", links[:limit]))
+    lines.extend(_edge_section("Link and Archive Hotspots", links[:limit], summary))
     lines.extend(
         [
             "## Task Time by Category",
@@ -397,7 +428,8 @@ def build_report(summary: NinjaSummary, trace_summary: TraceSummary, *, limit: i
     lines.extend(["## Slowest Time Traces"])
     if trace_summary.traces:
         for trace in trace_summary.traces[:limit]:
-            lines.append(f"- {format_ms(trace.total_ms)}: `{trace.path}`")
+            files = _unity_suffix(trace.unity_sources)
+            lines.append(f"- {format_ms(trace.total_ms)}: `{trace.path}`{files}")
             for label, duration_ms in trace.top_events[:3]:
                 lines.append(f"  - {format_ms(duration_ms)}: {label}")
     else:
@@ -442,14 +474,15 @@ def _hotspot_sections(trace_summary: TraceSummary, *, limit: int) -> list[str]:
     return lines
 
 
-def _edge_section(title: str, edges: list[BuildEdge]) -> list[str]:
+def _edge_section(title: str, edges: list[BuildEdge], summary: NinjaSummary) -> list[str]:
     lines = [f"## {title}"]
     if not edges:
         lines.append("- No matching Ninja edges.")
     else:
         for edge in edges:
             category = classify_output(edge.output)
-            lines.append(f"- {format_ms(edge.duration_ms)} [{category}]: `{edge.output}`")
+            files = _unity_suffix(summary.unity_sources.get(edge.output, []))
+            lines.append(f"- {format_ms(edge.duration_ms)} [{category}]: `{edge.output}`{files}")
     lines.append("")
     return lines
 
@@ -481,12 +514,14 @@ def build_json(summary: NinjaSummary, trace_summary: TraceSummary, *, limit: int
         "edge_count": len(summary.edges),
         "categories": category_totals(summary.edges),
         "link_edges": [
-            _edge_to_json(edge)
+            _edge_to_json(edge, summary)
             for edge in sorted(summary.edges, key=lambda edge: edge.duration_ms, reverse=True)
             if classify_output(edge.output) == "link/archive"
         ][:limit],
-        "slowest_edges": [_edge_to_json(edge) for edge in summary.slowest_edges[:limit]],
-        "generated_edges": [_edge_to_json(edge) for edge in summary.generated_edges[:limit]],
+        "slowest_edges": [_edge_to_json(edge, summary) for edge in summary.slowest_edges[:limit]],
+        "generated_edges": [
+            _edge_to_json(edge, summary) for edge in summary.generated_edges[:limit]
+        ],
         "rebuilt_outputs": [
             {
                 "output": item.output,
@@ -499,6 +534,7 @@ def build_json(summary: NinjaSummary, trace_summary: TraceSummary, *, limit: int
         "time_traces": [
             {
                 "path": str(trace.path),
+                "unity_sources": trace.unity_sources,
                 "total_ms": trace.total_ms,
                 "top_events": [
                     {"label": label, "duration_ms": duration_ms}
@@ -515,9 +551,10 @@ def build_json(summary: NinjaSummary, trace_summary: TraceSummary, *, limit: int
     }
 
 
-def _edge_to_json(edge: BuildEdge) -> dict[str, Any]:
+def _edge_to_json(edge: BuildEdge, summary: NinjaSummary) -> dict[str, Any]:
     return {
         "output": edge.output,
+        "unity_sources": summary.unity_sources.get(edge.output, []),
         "duration_ms": edge.duration_ms,
         "start_ms": edge.start_ms,
         "end_ms": edge.end_ms,
@@ -554,7 +591,7 @@ def write_snapshot(
             # Ninja may compact its accumulated log before starting a build.
             old = set(previous)
             edges = [edge for edge in edges if edge not in old]
-    summary = summarize_ninja_log(edges, limit=limit)
+    summary = summarize_ninja_log(edges, limit=limit, build_dir=build_dir)
     report = build_report(summary, TraceSummary(), limit=limit)
     payload = build_json(summary, TraceSummary(), limit=limit)
     payload["wall_seconds"] = wall_seconds
@@ -582,7 +619,10 @@ def snapshot_summary(
         ["Output", "Kind", "Time"],
         [
             [
-                code_span(str(edge.get("output", ""))[-100:]),
+                code_span(
+                    format_list(edge.get("unity_sources") or [])
+                    or str(edge.get("output", ""))[-100:]
+                ),
                 str(edge.get("category", "")),
                 format_duration(int(edge.get("duration_ms", 0)) / 1000),
             ]

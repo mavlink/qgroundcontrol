@@ -137,7 +137,17 @@ def _profile(frontend_s: float, headers: dict[str, tuple[float, int]]) -> str:
                     "path": "/home/runner/work/_temp/build/src/GeoMap/CMakeFiles/GeoMapModule.dir/"
                     "GeoScene.cc.json",
                     "total_ms": 26_700.4,
-                }
+                    "unity_sources": [],
+                },
+                {
+                    "path": "/home/runner/work/_temp/build/src/Toolbar/CMakeFiles/ToolbarModule.dir/"
+                    "Unity/unity_qmlcache_0_cxx.cxx.json",
+                    "total_ms": 19_200.0,
+                    "unity_sources": [
+                        "ToolbarModule_BatteryIndicator_qml.cpp",
+                        "ToolbarModule_EscIndicator_qml.cpp",
+                    ],
+                },
             ],
             "hotspots": {
                 "headers": [

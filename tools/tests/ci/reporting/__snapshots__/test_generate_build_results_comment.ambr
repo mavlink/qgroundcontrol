@@ -100,6 +100,7 @@
   | Slowest file | Time |
   | --- | ---: |
   | `src/GeoMap/GeoScene.cc` | 27s |
+  | `ToolbarModule_BatteryIndicator_qml.cpp, ToolbarModule_EscIndicator_qml.cpp` | 19s |
   
   A Clang Release build without a compiler cache. Times are added up over parallel compiles, and a header's time includes the headers it reads. Compared with base `aaaaaaa`; runners differ, so treat a change of a few percent as noise.
   
@@ -270,6 +271,7 @@
   | Slowest file | Time |
   | --- | ---: |
   | `src/GeoMap/GeoScene.cc` | 27s |
+  | `ToolbarModule_BatteryIndicator_qml.cpp, ToolbarModule_EscIndicator_qml.cpp` | 19s |
   
   A Clang Release build without a compiler cache. Times are added up over parallel compiles, and a header's time includes the headers it reads. Compared with base `aaaaaaa`; runners differ, so treat a change of a few percent as noise.
   
@@ -380,6 +382,7 @@
   | Slowest file | Time |
   | --- | ---: |
   | `src/GeoMap/GeoScene.cc` | 27s |
+  | `ToolbarModule_BatteryIndicator_qml.cpp, ToolbarModule_EscIndicator_qml.cpp` | 19s |
   
   A Clang Release build without a compiler cache. Times are added up over parallel compiles, and a header's time includes the headers it reads. Base `aaaaaaa` has no profile to compare with.
   
@@ -716,6 +719,7 @@
   | Slowest file | Time |
   | --- | ---: |
   | `src/GeoMap/GeoScene.cc` | 27s |
+  | `ToolbarModule_BatteryIndicator_qml.cpp, ToolbarModule_EscIndicator_qml.cpp` | 19s |
   
   A Clang Release build without a compiler cache. Times are added up over parallel compiles, and a header's time includes the headers it reads. Compared with base `aaaaaaa`; runners differ, so treat a change of a few percent as noise.
   

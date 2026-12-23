@@ -43,6 +43,7 @@ from common.format import (
     format_bytes,
     format_count,
     format_duration,
+    format_list,
     format_percent,
 )
 from common.gh_actions import parse_github_timestamp, write_step_summary
@@ -602,6 +603,11 @@ def _profile_name(path: object) -> str:
     return clip(re.sub(r"(^|/)CMakeFiles/[^/]+\.dir/", r"\1", name))
 
 
+def _unity_name(sources: Any) -> str:
+    """Name a unity unit by the files in it, since its own name only counts it."""
+    return format_list([clip(name) for name in sources]) if isinstance(sources, list) else ""
+
+
 def _profile_items(items: Any) -> list[dict[str, Any]]:
     return [item for item in items if isinstance(item, dict)] if isinstance(items, list) else []
 
@@ -617,7 +623,10 @@ def load_profile(path: Path) -> BuildProfile | None:
             frontend=float(times["frontend_ms"]) / 1000,
             backend=float(times["backend_ms"]) / 1000,
             files=tuple(
-                (_profile_name(item["path"]), float(item["total_ms"]) / 1000)
+                (
+                    _unity_name(item.get("unity_sources")) or _profile_name(item["path"]),
+                    float(item["total_ms"]) / 1000,
+                )
                 for item in _profile_items(data.get("time_traces"))
             ),
             headers=tuple(

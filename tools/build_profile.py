@@ -119,7 +119,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     edges = parse_ninja_log(ninja_log)
-    summary = summarize_ninja_log(edges, limit=limit)
+    summary = summarize_ninja_log(edges, limit=limit, build_dir=build_dir)
     traces = find_time_traces(trace_dir)
 
     payload = build_json(summary, traces, limit=limit)
