@@ -4,6 +4,7 @@ target_sources(
     QGCConcurrency
     INTERFACE
         AutoSuspendGuard.h
+        QGCMutex.h
 )
 
 target_include_directories(QGCConcurrency INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})

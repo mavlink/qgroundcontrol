@@ -16,12 +16,6 @@ if TYPE_CHECKING:
 
 INPUT_NAME = re.compile(r"INPUT_[A-Z0-9_]+")
 CMAKE_HELPER = "tools/ci/compile/cmake_helper.py"
-# What may continue after a failed CTest run, as (label, step name), or (label, None) for a job
-# that continues on error as a whole. ThreadSanitizer cannot see the locks of the libraries built
-# without it, so its reports on master pushes are advisory; a dispatched run fails on them.
-MAY_IGNORE_CTEST_FAILURE: frozenset[tuple[str, str | None]] = frozenset(
-    {("analysis.yml:analyze", "Run Sanitizer Tests")}
-)
 
 
 def _script_calls(step: dict[str, Any]) -> list[tuple[str, list[str]]]:
@@ -166,7 +160,7 @@ def test_no_step_or_job_continues_after_a_failed_ctest_run() -> None:
         label == "actions/run-unit-tests" and any(map(_runs_ctest, steps))
         for label, _, steps in groups
     )
-    assert _ignored_ctest_failures(groups) == MAY_IGNORE_CTEST_FAILURE
+    assert not _ignored_ctest_failures(groups)
 
 
 def test_the_ctest_sweep_sees_a_step_and_a_job_that_continue_on_error() -> None:

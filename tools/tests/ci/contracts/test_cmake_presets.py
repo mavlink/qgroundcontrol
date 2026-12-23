@@ -9,7 +9,7 @@ import shutil
 import subprocess
 from typing import TYPE_CHECKING, Any
 
-from ..._helpers import REPO_ROOT, get_steps, load_workflow
+from ..._helpers import REPO_ROOT, load_workflow
 from .._workflows import local_action
 
 if TYPE_CHECKING:
@@ -80,6 +80,17 @@ def _effective_configure_cache_value(
         return None
 
     return resolve(name, frozenset())
+
+
+def _effective_test_exclude(test_presets: dict[str, dict[str, Any]], name: str) -> str:
+    """The label expression test preset *name* excludes, its own or its parents'."""
+    preset = test_presets[name]
+    if label := preset.get("filter", {}).get("exclude", {}).get("label"):
+        return label
+    return next(
+        filter(None, (_effective_test_exclude(test_presets, p) for p in _inherited_names(preset))),
+        "",
+    )
 
 
 def test_every_visible_configure_preset_has_build_and_workflow_presets() -> None:
@@ -309,12 +320,17 @@ def test_developer_debug_presets_keep_full_debug_info_and_per_file_builds() -> N
             )
 
 
-def test_sanitizer_job_excludes_the_labels_its_test_preset_excludes() -> None:
-    # `ctest --preset Linux-sanitizers` locally and CI's sanitizer leg must skip the same tests.
-    steps = get_steps(load_workflow("linux.yml"), "debug-validation")
-    (tests,) = (step for step in steps if local_action(step) == "test-phase")
-    excluded = _load_preset_graph()["test"]["Linux-sanitizers"]["filter"]["exclude"]["label"]
-    assert f"'{excluded}'" in tests["with"]["exclude-labels"]
+def test_debug_legs_exclude_the_labels_their_test_presets_exclude() -> None:
+    # `ctest --preset <preset>` locally and CI's leg must skip the same tests.
+    job = load_workflow("linux.yml")["jobs"]["debug-validation"]
+    (tests,) = (step for step in job["steps"] if local_action(step) == "test-phase")
+    assert tests["with"]["exclude-labels"] == "${{ matrix.exclude-labels }}"
+    presets = _load_preset_graph()["test"]
+    legs = {leg["preset"]: leg["exclude-labels"] for leg in job["strategy"]["matrix"]["include"]}
+    assert legs == {
+        name: _effective_test_exclude(presets, name)
+        for name in ("Linux-coverage", "Linux-sanitizers", "Linux-tsan")
+    }
 
 
 def test_sanitizer_preset_supplies_ci_runtime_options_to_every_test(tmp_path: Path) -> None:

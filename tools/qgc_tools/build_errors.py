@@ -1,4 +1,4 @@
-"""Find the errors that explain a failed CMake configure or build in its captured output.
+"""Find the errors that explain a failed CMake configure or build, and compiler warnings, in its output.
 
 Shared by ``ci/compile/cmake_helper.py`` and ``ci/android/android_lint.py``. It recognizes CMake
 ``CMake Error`` blocks, Ninja ``FAILED:`` edges and ``ninja: error:``, Xcode's failed build
@@ -17,7 +17,14 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-__all__ = ["BuildFailure", "Diagnostic", "cmake_errors", "parse_build_failure", "repo_path"]
+__all__ = [
+    "BuildFailure",
+    "Diagnostic",
+    "cmake_errors",
+    "compiler_warnings",
+    "parse_build_failure",
+    "repo_path",
+]
 
 MAX_ERRORS = 10
 MAX_LINE_CHARS = 500
@@ -35,6 +42,11 @@ _GRADLE_WRONG = "* What went wrong:"
 _COMPILER = re.compile(
     r"^(?P<file>(?:[A-Za-z]:)?[^:\s][^:]*?):(?P<line>\d+):(?:(?P<col>\d+):)?"
     r" (?:fatal )?error: (?P<message>.+)$"
+)
+# GCC and Clang.
+_COMPILER_WARNING = re.compile(
+    r"^(?P<file>(?:[A-Za-z]:)?[^:\s][^:]*?):(?P<line>\d+):(?:(?P<col>\d+):)?"
+    r" warning: (?P<message>.+)$"
 )
 # MSVC and clang-cl: path(line[,col]): [fatal ]error [C1234]: message.
 _MSVC = re.compile(
@@ -60,7 +72,7 @@ _XCODE_FAILED = "The following build commands failed:"
 
 @dataclass(frozen=True)
 class Diagnostic:
-    """One error: annotation title and message, its source location, and the log excerpt."""
+    """One error or warning: annotation title and message, its source location, and the log excerpt."""
 
     title: str
     message: str
@@ -147,6 +159,25 @@ def cmake_errors(text: str) -> list[Diagnostic]:
         else:
             index += 1
     return errors
+
+
+def compiler_warnings(text: str) -> list[Diagnostic]:
+    """Return each distinct GCC or Clang warning in *text*, in order.
+
+    A header's warning repeats in every translation unit that includes it.
+    """
+    warnings: dict[Diagnostic, None] = {}
+    for line in _lines(text):
+        if match := _COMPILER_WARNING.match(line):
+            warning = Diagnostic(
+                title="Compiler warning",
+                message=_clip(match["message"]),
+                file=match["file"].strip(),
+                line=_number(match["line"]),
+                col=_number(match["col"]),
+            )
+            warnings[warning] = None
+    return list(warnings)
 
 
 def _gradle_error(lines: list[str], start: int) -> tuple[Diagnostic, int]:

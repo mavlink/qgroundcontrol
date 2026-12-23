@@ -28,7 +28,14 @@ from ci.compile.cmake_helper import (
 from ci.reporting.junit_report import passed_on_retry
 from common.junit import parse_junit
 
-from ..._helpers import REPO_ROOT, get_step, get_steps, load_action, read_github_file
+from ..._helpers import (
+    REPO_ROOT,
+    get_step,
+    get_steps,
+    load_action,
+    pr_merge_checkout,
+    read_github_file,
+)
 from ...common.test_junit import ASAN_FAILURE, QT_FAILURE, junit_xml
 from ...qgc_tools.test_build_errors import (
     GCC_BUILD,
@@ -38,6 +45,8 @@ from ...qgc_tools.test_build_errors import (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from qgc_tools.cmake_configure import CMakeConfig
     from syrupy.assertion import SnapshotAssertion
 
@@ -107,7 +116,7 @@ BUILD_INPUTS = {
     "INPUT_TARGET": "autogen",
     "INPUT_PARALLEL": "true",
     "INPUT_OUTPUT_FILE": "",
-    "INPUT_REVIEWDOG": "false",
+    "INPUT_ANNOTATE_WARNINGS": "false",
 }
 CTEST_INPUTS = {
     "INPUT_JUNIT_OUTPUT": "junit.xml",
@@ -1001,15 +1010,96 @@ def test_successful_build_logs_plainly(
     assert "<details>" not in gh_summary.read_text(encoding="utf-8")
 
 
-def test_build_output_file_and_reviewdog_log(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, gh_env: Path
-) -> None:
+def test_build_output_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(tmp_path)
     build = _fake_build(monkeypatch, 0)
-    assert main(["build", "--reviewdog"]) == 0
+    assert main(["build"]) == 0
     assert main(["build", "--output-file", "qgc-build.log"]) == 0
     assert build.logs == [str(tmp_path / "build-output.log"), "qgc-build.log"]
-    assert read_github_file(gh_env) == {"REVIEWDOG_LOG": str(tmp_path / "build-output.log")}
+
+
+@pytest.fixture
+def pr_build(
+    tmp_path: Path, isolated_git: None, monkeypatch: pytest.MonkeyPatch
+) -> Callable[[str], None]:
+    """A build in the depth-2 merge checkout of a pull request; call it with the build's output."""
+    pr = pr_merge_checkout(
+        tmp_path,
+        base={"src/a.cc": "int a;\nint b;\n"},
+        newer_base={"src/base.cc": "int c;\n"},
+        pr={"src/a.cc": "int a;\nint changed;\n", "src/new.cc": "int n;\n" * 12},
+    )
+    build = tmp_path / "build"
+    build.mkdir()
+    monkeypatch.chdir(build)
+    monkeypatch.setattr("ci.compile.cmake_helper.REPO_ROOT", pr.shallow)
+    monkeypatch.setenv("PR_BASE_SHA", pr.fork_point)
+    monkeypatch.setenv("PR_HEAD_SHA", pr.pr_head)
+    monkeypatch.setenv("INPUT_ANNOTATE_WARNINGS", "true")
+
+    def run(output: str) -> None:
+        _fake_build(monkeypatch, 0, output.replace("SRC", str(pr.shallow / "src")))
+        assert main(["build"]) == 0
+
+    return run
+
+
+def test_warnings_on_changed_lines_are_annotated(
+    pr_build: Callable[[str], None], capsys: pytest.CaptureFixture[str], gh_summary: Path
+) -> None:
+    pr_build(
+        "SRC/a.cc:1:5: warning: unchanged line [-Wa]\n"
+        "SRC/a.cc:2:5: warning: changed line [-Wb]\n"
+        "SRC/a.cc:2:5: warning: changed line [-Wb]\n"
+        "SRC/base.cc:1:5: warning: another pull request's line [-Wc]\n"
+        "/usr/include/x.h:2:1: warning: outside the checkout [-Wd]\n"
+        "SRC/new.cc:1:5: warning: new file [-We]\n"
+    )
+    assert _annotations(capsys.readouterr().out) == [
+        "::warning file=src/a.cc,line=2,col=5,title=Compiler warning::changed line [-Wb]",
+        "::warning file=src/new.cc,line=1,col=5,title=Compiler warning::new file [-We]",
+    ]
+    assert (
+        "<details><summary>Compiler warnings on changed lines</summary>\n\n```\n"
+        "src/a.cc:2:5: changed line [-Wb]\nsrc/new.cc:1:5: new file [-We]\n```"
+    ) in gh_summary.read_text(encoding="utf-8")
+
+
+def test_summary_lists_the_warnings_beyond_the_annotation_limit(
+    pr_build: Callable[[str], None], capsys: pytest.CaptureFixture[str], gh_summary: Path
+) -> None:
+    pr_build("".join(f"SRC/new.cc:{line}:5: warning: w{line}\n" for line in range(1, 13)))
+    assert len(_annotations(capsys.readouterr().out)) == 10
+    assert "src/new.cc:12:5: w12\n```" in gh_summary.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    ("variable", "value", "annotations"),
+    [
+        ("PR_HEAD_SHA", "", []),
+        ("INPUT_ANNOTATE_WARNINGS", "false", []),
+        (
+            "PR_HEAD_SHA",
+            "0123abc",
+            [
+                "::warning::Cannot find the pull request's changed lines; "
+                "its warnings are not annotated"
+            ],
+        ),
+    ],
+    ids=["not a pull request", "not requested", "no usable history"],
+)
+def test_warnings_need_a_pull_request_with_history(
+    pr_build: Callable[[str], None],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    variable: str,
+    value: str,
+    annotations: list[str],
+) -> None:
+    monkeypatch.setenv(variable, value)
+    pr_build("SRC/new.cc:1:5: warning: new file\n")
+    assert _annotations(capsys.readouterr().out) == annotations
 
 
 def test_package_build_reports_only_its_own_compiler_cache_use(

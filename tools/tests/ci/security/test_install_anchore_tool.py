@@ -19,7 +19,7 @@ from common.build_config import pinned_release
 from common.io import sha256_file
 from common.net import DownloadTimeLimitError
 
-from ..._helpers import get_step, read_github_file
+from ..._helpers import evaluate_expression, get_step, read_github_file
 from .._workflows import local_action, step_groups, uses_action
 
 SYFT = pinned_release("syft")
@@ -273,7 +273,7 @@ def test_every_scan_reuses_the_verified_tool(tool, action, version):
         assert scan["with"][f"{tool}-version"] == version
 
 
-def test_pull_requests_skip_the_scans():
+def test_pull_requests_scan_only_to_try_a_change_to_the_scan():
     scans = [
         step
         for _, _, steps in step_groups()
@@ -281,7 +281,31 @@ def test_pull_requests_skip_the_scans():
         if local_action(step) == "scan-image"
     ]
     assert scans
-    assert {step["if"] for step in scans} == {"github.event_name != 'pull_request'"}
+    # test_devcontainer_workflow.py runs the step that decides the second one.
+    assert {step["if"] for step in scans} == {
+        "github.event_name != 'pull_request'",
+        "steps.scan.outputs.scan == 'true'",
+    }
     assert all(len({"image", "sbom"} & step["with"].keys()) == 1 for step in scans)
     categories = [step["with"]["category"] for step in scans]
     assert len(set(categories)) == len(categories)
+
+
+def test_a_pull_request_scan_publishes_nothing_and_must_run():
+    ((scan, steps),) = _steps_using("anchore/scan-action")
+    (save,) = (step for step in steps if uses_action(step, "actions/cache/save"))
+    (upload,) = (step for step in steps if uses_action(step, "github/codeql-action/upload-sarif"))
+    for step in (save, upload):
+        assert step["if"].startswith("github.event_name != 'pull_request' && ")
+    (required,) = (step for step in steps if "exit 1" in step.get("run", ""))
+    assert steps.index(required) < steps.index(scan)
+    for event, database, fails in (
+        ("pull_request", "false", True),
+        ("pull_request", "true", False),
+        ("push", "false", False),
+    ):
+        context = {
+            "github": {"event_name": event},
+            "steps": {"install-grype": {"outputs": {"database": database}}},
+        }
+        assert evaluate_expression(required["if"], context) is fails

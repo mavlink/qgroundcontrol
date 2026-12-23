@@ -75,7 +75,9 @@ if(LINUX OR WIN32)
         qsqlmimer
     )
     if(LINUX)
-        list(APPEND _deploy_exclude_plugins qtiff)
+        # Qt's arm64 package has a GStreamer backend for Qt Multimedia, which uses FFmpeg by default. Its GStreamer
+        # libraries (gstplay, gstphotography) don't ship, so it could not load.
+        list(APPEND _deploy_exclude_plugins qtiff gstreamermediaplugin)
     endif()
 endif()
 
@@ -245,7 +247,6 @@ elseif(LINUX)
         set(QGC_PACKAGE_NAME \"${QGC_PACKAGE_NAME}\")
         set(QGC_BUILD_DIR \"${CMAKE_BINARY_DIR}\")
         set(CMAKE_SYSTEM_PROCESSOR \"${CMAKE_SYSTEM_PROCESSOR}\")
-        set(QGC_RUN_APPIMAGELINT \"${QGC_RUN_APPIMAGELINT}\")
         set(QGC_APPIMAGE_UPDATE_INFORMATION \"${QGC_APPIMAGE_UPDATE_INFORMATION}\")
         set(QGC_LINUX_DISTRO_FAMILY \"${QGC_LINUX_DISTRO_FAMILY}\")
     "

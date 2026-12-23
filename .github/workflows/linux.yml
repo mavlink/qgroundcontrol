@@ -62,7 +62,6 @@ jobs:
       id-token: write
       attestations: write
       actions: read
-      checks: write
 
     strategy:
       fail-fast: false
@@ -107,7 +106,8 @@ jobs:
       - name: Checkout repo
         uses: actions/checkout@v7
         with:
-          fetch-depth: ${{ github.event_name == 'pull_request' && 1 || 0 }}
+          # A pull request's changed lines need its merge commit's parents.
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
           persist-credentials: false
 
       - name: Build Setup
@@ -132,7 +132,7 @@ jobs:
         id: build
         uses: ./.github/actions/cmake-build
         with:
-          reviewdog: ${{ github.event_name == 'pull_request' && 'true' || 'false' }}
+          annotate-warnings: 'true'
 
       # The Debug test legs are x64 only.
       - name: Run portable tests
@@ -154,7 +154,7 @@ jobs:
         if: matrix.arch == 'linux_gcc_64'
         run: |
           python3 "${GITHUB_WORKSPACE}/tools/ci/reporting/size_analysis.py" \
-            --binary "${RUNNER_TEMP}/build/Release/QGroundControl" --install-bloaty
+            --binary "${RUNNER_TEMP}/build/Release/QGroundControl"
 
       - name: Create AppImage
         working-directory: ${{ runner.temp }}/build
@@ -249,7 +249,7 @@ jobs:
           --appimage "${RUNNER_TEMP}/appimage/QGroundControl-x86_64.AppImage" --image "${IMAGE}"
 
   debug-validation:
-    name: ${{ matrix.mode == 'coverage' && 'Test + Coverage linux_gcc_64 Debug' || 'Sanitizers linux_gcc_64 Debug (ASan+UBSan)' }}
+    name: ${{ matrix.name }}
     needs: changes
     if: needs.changes.outputs.should_build == 'true'
     runs-on: >-
@@ -269,7 +269,20 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [coverage, sanitizers]
+        # Each leg excludes the labels its test preset excludes (test_cmake_presets.py).
+        include:
+          - mode: coverage
+            name: Test + Coverage linux_gcc_64 Debug
+            preset: Linux-coverage
+            exclude-labels: Flaky|Network
+          - mode: sanitizers
+            name: Sanitizers linux_gcc_64 Debug (ASan+UBSan)
+            preset: Linux-sanitizers
+            exclude-labels: Flaky|Network|NoSanitizer
+          - mode: tsan
+            name: ThreadSanitizer linux_gcc_64 Debug
+            preset: Linux-tsan
+            exclude-labels: Flaky|Network|NoSanitizer|NoThreadSanitizer
 
     defaults:
       run:
@@ -294,9 +307,11 @@ jobs:
         with:
           show_costs: summary
 
+      # A pull request's merge commit and its parents hold the lines that qmllint reports on.
       - name: Checkout repo
         uses: actions/checkout@v7
         with:
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}
           persist-credentials: false
 
       - name: Build Setup
@@ -314,13 +329,18 @@ jobs:
       - name: Configure
         uses: ./.github/actions/cmake-configure
         with:
-          # Both presets use line tables (-g1) and unity builds of QGC targets: full -g costs ~17% compile CPU
+          # These presets use line tables (-g1) and unity builds of QGC targets: full -g costs ~17% compile CPU
           # and ~3.5x object size, and unity halves compile CPU. Release jobs stay non-unity because they ship.
-          preset: ${{ matrix.mode == 'coverage' && 'Linux-coverage' || 'Linux-sanitizers' }}
+          preset: ${{ matrix.preset }}
 
       - name: Build
         id: build
         uses: ./.github/actions/cmake-build
+
+      # GCC 13's ThreadSanitizer cannot map its shadow memory with more random address bits.
+      - name: Limit address randomization
+        if: matrix.mode == 'tsan'
+        run: sudo sysctl -w vm.mmap_rnd_bits=28
 
       - name: Run and report tests
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
@@ -328,7 +348,7 @@ jobs:
         # Sanitizer runtime options come from CTest (cmake/QGCTest.cmake), as in local runs.
         with:
           suite: linux-${{ matrix.mode }}
-          exclude-labels: ${{ matrix.mode == 'sanitizers' && 'Flaky|Network|NoSanitizer' || 'Flaky|Network' }}
+          exclude-labels: ${{ matrix.exclude-labels }}
           upload-codecov: ${{ vars.CODECOV_TEST_ANALYTICS == 'true' }}
 
       # coverage_report.py fails when the tests produced no .gcda files.
@@ -380,6 +400,30 @@ jobs:
       - name: Check translation extraction
         if: ${{ !cancelled() && matrix.mode == 'coverage' }}
         run: python3 "${GITHUB_WORKSPACE}/tools/translations/qgc_lupdate.py" --check
+
+      # Only a finished build has the types that QML files use. Findings are warnings in the PR comment.
+      - name: Run qmllint
+        id: qmllint
+        if: >-
+          ${{ !cancelled() && steps.build.outcome == 'success' && matrix.mode == 'coverage' &&
+          github.event_name == 'pull_request' }}
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: >-
+          python3 "${GITHUB_WORKSPACE}/tools/analyze.py" --tool qmllint --qml-build
+          --build-dir "${RUNNER_TEMP}/build" --step-summary --advisory
+
+      - name: Upload qmllint output
+        if: ${{ !cancelled() && steps.qmllint.outcome == 'success' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: qmllint-output
+          path: |
+            ${{ runner.temp }}/build/qmllint-timings.json
+            ${{ runner.temp }}/build/qmllint-diagnostics.json
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Run normally excluded tests
         id: excluded

@@ -192,13 +192,6 @@
         "x86_64": "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0",
         "aarch64": "f0837e7448a0c1e4e650a93bb3e85802546e60654ef287576f46c71c126a9158"
       }
-    },
-    "appimagelint": {
-      "repository": "TheAssassin/appimagelint",
-      "tag": "continuous",
-      "sha256": {
-        "x86_64": "61dc4ec2d5697249644bb559ac917bd60196bc2eebb9752582f976f717ab7869"
-      }
     }
   },
   "analysis": {
@@ -281,13 +274,6 @@
         "windows-aarch64": "828e8868b7910975fcc5c399a0c21f0b72cf17e0d84c8782e7c4d30290df1ac1"
       }
     },
-    "clang_build_analyzer": {
-      "repository": "aras-p/ClangBuildAnalyzer",
-      "version": "1.6.0",
-      "sha256": {
-        "linux-x86_64": "afbb05054712228bfde56ed388f634706e123c2be39290f0c86c1e336a31fa12"
-      }
-    },
     "uv": {
       "repository": "astral-sh/uv",
       "sha256": {
@@ -307,9 +293,6 @@
         "darwin-x86_64": "1b5eff1741bb83d32e2e19aade71452bb42e40f047c01d3e178d438304c9a26d",
         "darwin-aarch64": "48067f2b7c958ed104a9d8a5749be7d25220b0a356b4d2d1bcfaab3e16ad0b14"
       }
-    },
-    "bloaty": {
-      "revision": "87082741b1cc0a97cd84bd17cd4ee41d70a42fc6"
     }
   }
 }

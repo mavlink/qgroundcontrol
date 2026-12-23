@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import TYPE_CHECKING
 from unittest.mock import MagicMock, patch
 
@@ -208,29 +209,59 @@ def test_execution_errors_print_their_reason(tmp_path, monkeypatch, capsys):
     assert f"clang-format: error (0 files): {reason}\n" in capsys.readouterr().out
 
 
-def test_build_aware_qml_keeps_sdk_imports_and_fails_errors(tmp_path, monkeypatch):
+@pytest.fixture
+def build_aware_qmllint(tmp_path, monkeypatch):
+    """Return a build-aware analyzer whose qmllint prints the given text, and the commands run."""
     from subprocess import CompletedProcess
 
     from analyzers.qmllint import QmlLintAnalyzer
 
-    imports = tmp_path / "qml"
-    imports.mkdir()
-    (imports / "fixture.qmltypes").touch()
+    (tmp_path / "qml").mkdir()
+    (tmp_path / "qml/fixture.qmltypes").touch()
+    monkeypatch.setattr("common.proc.shutil.which", lambda _: "/qt/bin/qmllint")
     analyzer = QmlLintAnalyzer(tmp_path, tmp_path)
     analyzer.build_aware = True
-    monkeypatch.setattr("common.proc.shutil.which", lambda _: "/qt/bin/qmllint")
     commands = []
 
-    def run(command):
-        commands.append(command)
-        return CompletedProcess(command, 1, "Error: unknown property [missing-property]", "")
+    def prints(stdout):
+        def run(command):
+            commands.append(command)
+            return CompletedProcess(command, 255, stdout, "")
 
-    monkeypatch.setattr("analyzers.qmllint.run_captured", run)
+        monkeypatch.setattr("analyzers.qmllint.run_captured", run)
+        return analyzer, commands
+
+    return prints
+
+
+def test_build_aware_qml_reports_type_findings_as_warnings(tmp_path, build_aware_qmllint):
+    file = tmp_path / "fixture.qml"
+    warnings = [
+        {"line": 3, "column": 7, "id": "missing-property", "message": "Member\n not found"},
+        {"id": "import", "message": "No location"},
+    ]
+    analyzer, commands = build_aware_qmllint(
+        json.dumps({"files": [{"filename": str(file), "warnings": warnings}]})
+    )
+    result = analyzer.run([file])
+    assert result.status == "findings"
+    (command,) = commands
+    assert "--bare" not in command
+    assert str(tmp_path / "qml") in command
+    assert command[command.index("--missing-property") + 1] == "warning"
+    assert command[command.index("--unqualified") + 1] == "disable"
+    report = json.loads((tmp_path / "qmllint-diagnostics.json").read_text())
+    assert report["diagnostics"] == {
+        "fixture.qml": [[1, 1, "warning", "import"], [3, 7, "warning", "missing-property"]]
+    }
+    assert "fixture.qml:3:7: warning: Member not found [missing-property]" in result.output
+
+
+def test_build_aware_qml_without_a_report_is_an_execution_error(tmp_path, build_aware_qmllint):
+    analyzer, _ = build_aware_qmllint("qmllint: crashed")
     result = analyzer.run([tmp_path / "fixture.qml"])
-    assert result.error_findings
-    assert "--bare" not in commands[0]
-    assert str(imports) in commands[0]
-    assert commands[0][commands[0].index("--missing-property") + 1] == "error"
+    assert result.execution_error
+    assert result.output == "qmllint: crashed"
 
 
 def test_build_aware_qml_requires_generated_types(tmp_path, monkeypatch):

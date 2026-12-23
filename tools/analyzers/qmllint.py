@@ -2,19 +2,22 @@
 
 from __future__ import annotations
 
+import json
 import re
 from typing import TYPE_CHECKING, ClassVar
 
 from common.logging import log_info, log_warn
 from common.proc import MissingToolError, require_tools, run_captured
 
-from analyzers.base import AnalysisResult, AnalyzerBase
+from analyzers.base import AnalysisResult
+
+from .reporting import ReportingAnalyzer
 
 if TYPE_CHECKING:
     from pathlib import Path
 
 
-class QmlLintAnalyzer(AnalyzerBase):
+class QmlLintAnalyzer(ReportingAnalyzer):
     """QML file linter."""
 
     build_aware: bool = False
@@ -36,26 +39,8 @@ class QmlLintAnalyzer(AnalyzerBase):
             log_info("No QML files to lint")
             return AnalysisResult(tool=self.name, passed=True)
 
-        extra_args: list[str] = ["--bare"]
         if self.build_aware:
-            imports = self.build_dir / "qml"
-            if not any(imports.rglob("*.qmltypes")):
-                return AnalysisResult(
-                    tool=self.name,
-                    passed=False,
-                    execution_error=True,
-                    output="Build QGC first to generate QML module type information",
-                )
-            extra_args = [
-                "-I",
-                str(imports),
-                "--import",
-                "error",
-                "--missing-property",
-                "error",
-                "--missing-type",
-                "error",
-            ]
+            return self._run_with_types(files)
 
         log_info(f"Running qmllint on {len(files)} files...")
 
@@ -65,7 +50,7 @@ class QmlLintAnalyzer(AnalyzerBase):
         all_output: list[str] = []
 
         for file in files:
-            result = run_captured(["qmllint", *extra_args, str(file)])
+            result = run_captured(["qmllint", "--bare", str(file)])
 
             output = result.stdout + result.stderr
             error_findings |= bool(re.search(r"^Error:", output, re.MULTILINE))
@@ -89,3 +74,46 @@ class QmlLintAnalyzer(AnalyzerBase):
             files_checked=len(files),
             files_with_issues=files_with_issues,
         )
+
+    def _run_with_types(self, files: list[Path]) -> AnalysisResult:
+        """Check *files* against the build's type information and write the pull request reports."""
+        imports = self.build_dir / "qml"
+        if not any(imports.rglob("*.qmltypes")):
+            return AnalysisResult(
+                tool=self.name,
+                passed=False,
+                execution_error=True,
+                output="Build QGC first to generate QML module type information",
+            )
+        log_info(f"Running qmllint on {len(files)} files...")
+        # Unqualified access is how most of the existing QML is written.
+        result = run_captured(
+            [
+                "qmllint",
+                "-I",
+                str(imports),
+                *("--import", "warning"),
+                *("--missing-property", "warning"),
+                *("--missing-type", "warning"),
+                *("--unqualified", "disable"),
+                *("--json", "-"),
+                *map(str, files),
+            ]
+        )
+        try:
+            reports = json.loads(result.stdout)["files"]
+        except (ValueError, KeyError):
+            return AnalysisResult(
+                tool=self.name,
+                passed=False,
+                execution_error=True,
+                output=(result.stdout + result.stderr).strip(),
+            )
+        output = "".join(
+            f"{report['filename']}:{finding.get('line', 1)}:{finding.get('column', 1)}: warning: "
+            f"{' '.join(finding['message'].split())} [{finding['id']}]\n"
+            for report in reports
+            for finding in report["warnings"]
+        )
+        print(output, end="")
+        return self._report(output, files)

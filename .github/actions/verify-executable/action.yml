@@ -9,8 +9,9 @@ inputs:
     required: true
   type:
     description: >-
-      Type of executable (binary, appimage, dmg, exe); dmg attaches the image, audits its app bundle's
-      signature and the libraries its Mach-O files load, boot-tests it, and detaches it
+      Type of executable (binary, appimage, dmg, exe); appimage first fails on files that need a
+      library or library version that neither it nor the oldest supported distribution has; dmg attaches the image, audits its app bundle's
+      signature, the libraries its Mach-O files load and the macOS they need, boot-tests it, and detaches it
     required: false
     default: "binary"
   build-dir:

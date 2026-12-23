@@ -43,6 +43,7 @@ function(qgc_set_warning_flags target)
             -Wall # Enable common warnings
             -Wextra # Enable extra warnings
             -Wshadow # Warn about variable shadowing
+            -Wthread-safety # Check the lock annotations of QGCMutex.h
             #-Wnon-virtual-dtor          # Warn about non-virtual destructors
             #-Wold-style-cast            # Warn about C-style casts
             #-Wcast-align                # Warn about pointer cast alignment

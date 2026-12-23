@@ -41,7 +41,7 @@ QGCCacheWorker::~QGCCacheWorker()
 void QGCCacheWorker::stop()
 {
     _stopRequested = true;
-    QMutexLocker lock(&_taskQueueMutex);
+    QGCMutexLocker lock(_taskQueueMutex);
     qDeleteAll(_taskQueue);
     _taskQueue.clear();
     lock.unlock();
@@ -59,7 +59,7 @@ bool QGCCacheWorker::enqueueTask(QGCMapTask* task)
         return false;
     }
 
-    QMutexLocker lock(&_taskQueueMutex);
+    QGCMutexLocker lock(_taskQueueMutex);
     _taskQueue.enqueue(task);
     lock.unlock();
 
@@ -82,7 +82,7 @@ void QGCCacheWorker::run()
         qCWarning(QGCTileCacheWorkerLog) << "Failed To Init Database";
         _database.reset();
 
-        QMutexLocker lock(&_taskQueueMutex);
+        QGCMutexLocker lock(_taskQueueMutex);
         for (QGCMapTask* orphan : _taskQueue) {
             orphan->setError(tr("Database Init Failed"));
             orphan->deleteLater();
@@ -106,7 +106,7 @@ void QGCCacheWorker::run()
 
     _updateTimer.start();
 
-    QMutexLocker lock(&_taskQueueMutex);
+    QGCMutexLocker lock(_taskQueueMutex);
     while (!_stopRequested) {
         if (!_taskQueue.isEmpty()) {
             QGCMapTask* const task = _taskQueue.dequeue();
@@ -130,7 +130,7 @@ void QGCCacheWorker::run()
                 }
             }
         } else {
-            (void) _waitc.wait(lock.mutex(), 5000);
+            (void) _taskQueueMutex.wait(_waitc, QDeadlineTimer(5000));
         }
     }
 
