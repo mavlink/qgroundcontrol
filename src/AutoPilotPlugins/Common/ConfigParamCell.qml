@@ -6,8 +6,9 @@ import QGroundControl.Controls
 import QGroundControl.FactControls
 
 /// Cell for one row-definition cell. The control comes from the parameter metadata: a combo box
-/// for a list of choices, a slider per bit for a bitmask, otherwise a text field. A parameter that needs a reboot shows
-/// a muted hint, which turns into a warning once the value differs from when the page first showed it.
+/// for a list of choices, a slider per bit for a bitmask, otherwise a text field. A cell with a slider spec shows a
+/// slider instead. A parameter that needs a reboot shows a muted hint, which turns into a warning once the value
+/// differs from when the page first showed it.
 QGCCaptionCell {
     id: control
 
@@ -29,12 +30,25 @@ QGCCaptionCell {
 
     readonly property var   fact:           cell.param ? factFor(cell.param) : null
     readonly property bool  isBitmask:      fact ? fact.bitmaskStrings.length > 0 : false
-    readonly property bool  isEnum:         fact ? !isBitmask && fact.enumStrings.length > 0 : false
-    readonly property bool  isNumber:       fact ? !isBitmask && !isEnum : false
+    readonly property bool  isSlider:       fact ? !isBitmask && cell.slider !== undefined : false
+    // A numeric cell keeps a text field when the metadata only suggests some values
+    readonly property bool  isEnum:         fact ? !isBitmask && !isSlider && cell.numeric !== true && fact.enumStrings.length > 0 : false
+    readonly property bool  isNumber:       fact ? !isBitmask && !isSlider && !isEnum : false
     readonly property bool  _rebootPending: fact !== null && fact.vehicleRebootRequired &&
                                             _initialValue !== undefined && fact.rawValue !== _initialValue
 
     property var _initialValue: undefined
+    // Set by a slider drag, so only the user's change is copied to the linked parameters, not one from the vehicle
+    property bool _sliderEdited: false
+
+    function _writeLinked() {
+        for (const linked of cell.linked) {
+            const linkedFact = factFor(linked.param)
+            if (linkedFact) {
+                linkedFact.rawValue = fact.rawValue * (linked.scale !== undefined ? linked.scale : 1)
+            }
+        }
+    }
 
     caption: cell.label
 
@@ -67,11 +81,16 @@ QGCCaptionCell {
         }
     }
 
-    ColumnLayout {
+    GridLayout {
         Layout.fillWidth:       true
-        Layout.maximumWidth:    ScreenTools.defaultFontPixelWidth * 36
-        spacing:                ScreenTools.defaultFontPixelHeight * 0.25
+        Layout.maximumWidth:    _bitColumnWidth * columns + columnSpacing * (columns - 1)
+        columns:                control.isBitmask && control.fact.bitmaskStrings.length > _maxSingleColumnBits ? 2 : 1
+        columnSpacing:          ScreenTools.defaultFontPixelWidth * 3
+        rowSpacing:             ScreenTools.defaultFontPixelHeight * 0.25
         visible:                control.isBitmask
+
+        readonly property int  _maxSingleColumnBits: 6
+        readonly property real _bitColumnWidth:      ScreenTools.defaultFontPixelWidth * 36
 
         Repeater {
             model: control.isBitmask ? control.fact.bitmaskStrings : []
@@ -85,6 +104,48 @@ QGCCaptionCell {
 
                 required property int index
                 required property string modelData
+            }
+        }
+    }
+
+    Loader {
+        id:                     sliderLoader
+        Layout.fillWidth:       true
+        Layout.preferredWidth:  ScreenTools.defaultFontPixelWidth * 40
+        active:                 control.isSlider
+        visible:                active
+
+        sourceComponent: FactSlider {
+            readonly property var _spec: control.cell.slider
+
+            objectName:         control.objectNamePrefix + "_slider_" + control.cell.param
+            fact:               control.fact
+            from:               _spec.from !== undefined ? _spec.from : control.fact.min
+            to:                 _spec.to !== undefined ? _spec.to : control.fact.max
+            majorTickStepSize:  _spec.step !== undefined ? _spec.step : control.fact.increment
+            decimalPlaces:      _spec.decimals !== undefined ? _spec.decimals : control.fact.decimalPlaces
+
+            onValueChanged: {
+                if (_loadComplete && value !== control.fact.value) {
+                    control._sliderEdited = true
+                }
+            }
+        }
+    }
+
+    Connections {
+        target:     control.fact
+        enabled:    control.isSlider && control.cell.linked !== undefined
+
+        // A change made elsewhere (another ground station, AutoTune saving its gains) does not match the slider, since a
+        // drag unbinds it from the fact. It neither writes the linked parameters nor clears the flag, so a slider write
+        // still pending when it arrives writes them once it lands.
+        function onRawValueChanged() {
+            const sliderValue = sliderLoader.item ? sliderLoader.item.value : NaN
+            const fromSlider = Math.abs(control.fact.value - sliderValue) <= 1e-6 * Math.max(1, Math.abs(sliderValue))
+            if (control._sliderEdited && fromSlider) {
+                control._sliderEdited = false
+                control._writeLinked()
             }
         }
     }

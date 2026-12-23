@@ -31,13 +31,16 @@ Who saves (with the default `save-cache: auto`):
 
 | Run | GitHub storage | S3 |
 | --- | --- | --- |
-| Pull request | No compiler, moc, CPM, or GStreamer SDK saves; restores the default branch's | Saves to its PR scope, forks included |
+| Pull request | No compiler, moc, CPM, or GStreamer SDK saves, only configure-check results; restores the default branch's | Saves to its PR scope, forks included |
 | Merge queue | No saves (the ref is deleted, so nothing could restore them) | No saves |
 | Other events | Saves | Saves |
 
 - PR copies on GitHub storage cost upload time and, for CPM, evicted shared entries.
 - On S3, a PR skips a compiler or moc save when the build missed that cache fewer than 20 times
   (`PR_SAVE_MIN_MISSES`), because each save uploads a multi-GB archive.
+- Before a save, ccache objects and moc entries that the build did not use are dropped
+  (`UNUSED_ENTRY_SECONDS`), for Docker builds' objects in the container. One macOS build uses about
+  0.5 GB of what had grown to a 3 GB archive, and a restore reads only the newest one.
 - **Snapshots (GitHub storage only)**: `build_cache_artifact.py` keeps compiler/moc snapshots as
   workflow artifacts, outside the cache quota, so other cache writes cannot evict them.
   - Retention is seven days (one day left PRs cold whenever master was quiet);
@@ -50,14 +53,18 @@ Who saves (with the default `save-cache: auto`):
 - **Budgets on GitHub storage** (`ci_cache_budget`): 3 GB for Windows, coverage, and sanitizer
   builds; 2 GB for other Debug and macOS builds; 1 GB otherwise. S3 uses the `ccache.conf` ceiling.
   Coverage's 3 GB is a trial: compare hits, evictions, and transfer time on warm runs.
-- moc save keys include the coverage/sanitizer variant but restore prefixes are shared, so the
-  shared moc cache holds every variant. `MOCCACHE_MAX_SIZE` defaults to 1G; a `miss-cache-evicted`
-  row in the job summary's moc events means it is too small.
+- A job restores its own leg's moc cache (build type, variant, and key suffix) before another
+  leg's, whose moc arguments mostly differ. `MOCCACHE_MAX_SIZE` defaults to 1G, several builds'
+  worth; a `miss-cache-evicted` row in the job summary's moc events means it is too small.
 - macOS passes the installed ccache binary to CMake, so Homebrew discovery cannot pick another.
 - Configure-check results (`check_include_file` and similar) ride in the ccache archive under
   `qgc-configure-checks/` (`cmake/modules/CheckResultCache.cmake`). They are salted with the CPM
   fingerprint, runner image, installed system packages, and include paths, because probes of
-  system headers can change without a toolchain or flag change. sccache pilot legs rerun the checks.
+  system headers can change without a toolchain or flag change. In a Docker build, the packages are
+  the image's, including those unpacked into the aarch64 sysroot. sccache pilot legs rerun the checks.
+  - A pull request also saves them on their own (`configure-checks-v1-*`, a few KB): most save no
+    compiler cache, so one that edits a dependency, preset, or pin reran every check on each push.
+    Jobs with `save-cache: false`, such as analysis shards after the first, only restore them.
 
 ## Release Tags
 
@@ -116,7 +123,8 @@ return to ccache.
 - **GStreamer SDKs** have separate immutable caches (macOS, Windows, Android, iOS; desktop Linux
   uses the system GStreamer). Keys cover the `gstreamer` section of `build-config.json` (except the
   plugin allowlist), `cmake/GStreamer/Packages.cmake`, `Acquire.cmake`, and `acquire/`. They hold
-  extracted trees without the downloaded archives. The macOS Release leg saves and the Debug leg
+  extracted trees without the downloaded archives. Each Android leg has its own copy, because it
+  extracts only its ABIs. The macOS Release leg saves and the Debug leg
   restores
   (`test_cache_contracts.py::test_macos_legs_share_the_gstreamer_sdk_cache_the_release_leg_saves`).
 
@@ -124,16 +132,27 @@ return to ccache.
 
 | Cache | Key and save rules |
 | --- | --- |
-| Qt SDKs (incl. iOS and Android) | Host, target, arch, version, and a digest of modules, archive subset, and (except aqt) installer. Not saved for a reused preinstalled SDK, a fork PR, or a Copilot session |
+| Qt SDKs (incl. Android, not iOS) | Host, target, arch, version, and a digest of modules, archive subset, and (except aqt) installer. Not saved for a reused preinstalled SDK, a fork PR, or a Copilot session |
 | apt `.deb`s | Distro, arch, month, package-list hash (`apt-debs-…`; a `category` install has its own family). Copilot sessions cannot save and use the `copilot-apt-debs` artifact ([runners.md](runners.md#copilot-agent-environments)) |
 | Gradle User Home | S3 backend only, because on GitHub's cache it evicted compiler caches (#14474). PRs save too. `build-setup` restores it before CPM and Qt: hashing `**/*.gradle*` afterwards fails on Windows at `android_openssl`'s directory symlinks |
+| Android emulator and system image | S3 backend only, because of its size (about 2 GB). API level and month (`android-emulator-v1-…`), with fallback to an older month, which sdkmanager updates. PRs and merge groups only restore |
 | pre-commit (`prek-v1-*`) | prek hook environments keyed on `.pre-commit-config.yaml`, with fallback. A push that misses prepares every hook except TruffleHog and the Renovate validator, then saves; PRs only restore |
 | lychee | `.lycheecache`, three-day entries; fork PRs only restore |
 | Docker BuildKit layers | `type=gha,version=2`, scoped by variant and target; on RunsOn stored in S3 through [Magic Cache](https://runs-on.com/docs/performance/caching/docker/). PRs don't export |
-| Docker application builds | The shared `cache` action with keys per image variant and compiler. The workspace mount exposes `.cache/{ccache,moccache,CPM}`; only cache budgets, statistics settings, and release-tag disables are forwarded from the host |
+| Docker application builds | The shared `cache` action with keys per image variant and compiler. The workspace mount exposes `.cache/{ccache,moccache,CPM}`; only cache budgets, the eviction age, statistics settings, release-tag disables, and the configure-check results' location and salt are forwarded from the host |
 | Code Analysis results | Saved by `master` pushes, restored read-only elsewhere. Keys cover tool, arguments, config, compile commands, and dependency contents. Failures are never stored; entries unused for 14 days or beyond 256 MiB are pruned. To force a recompute, bump `analysis-results-v1` |
 
-Not cached: Android emulator AVDs, Flatpak, and uv/Python on GitHub-hosted backends.
+Not cached on purpose. When GitHub's 10 GB is full, every new cache evicts another, so one there
+must save more time than the caches it pushes out (#14474):
+
+| Not cached | Why |
+| --- | --- |
+| iOS Qt kits (`UNCACHED_TARGETS` in `install_qt.py`) | They install in the 1-2 minutes their restore took, and held 4.5 GB, which evicted master's macOS GStreamer and Android CPM caches |
+| uv/Python and Gradle on GitHub's backend | They evict compiler caches; S3 has room for them |
+| Android SDK and NDK, npm packages | Dropped in #14474 to leave room for the compiler caches |
+| Android emulator AVD | Quick to create, and a saved snapshot can fail to load on another CPU type |
+| Flatpak, the Windows debug shell | Manual runs only, so a cache would usually be evicted before its next use |
+| Compiler and moc caches of a release tag | [Release tags](#release-tags) build everything from source |
 
 ## Cleanup
 
@@ -141,8 +160,9 @@ Not cached: Android emulator AVDs, Flatpak, and uv/Python on GitHub-hosted backe
 It cleans GitHub storage only, not RunsOn's S3.
 
 - **Scheduled**: above the storage threshold, evicts least recently used archives but protects the
-  latest default-branch generation of each build and dependency cache family, prek, and lychee. At
-  any size it drops superseded PR compiler and moc caches.
+  latest default-branch generation of each build and dependency cache family, prek, and lychee,
+  and spares caches under 1 MiB. At any size it drops superseded PR compiler, moc, and
+  configure-check caches.
 - **PR closed**: deletes every cache under `refs/pull/<number>/merge`.
 - **Manual**: dry run by default (`dry-run: false` deletes). `mode: wipe` covers every cache of the
   selected branch, or of all branches.

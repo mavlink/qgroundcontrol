@@ -52,14 +52,11 @@ ArduRoverFirmwarePlugin::ArduRoverFirmwarePlugin(QObject* parent)
     updateAvailableFlightModes(availableFlightModes);
 
     if (!_remapParamNameIntialized) {
-        // ArduPilot 4.7: parameter renames and SI unit conversion
+        // ArduPilot 4.7 renames. Only names whose value carries over unchanged belong here: a rename that also
+        // changed units, scale or meaning (ARMING_CHECK -> ARMING_SKIPCHK) must be read by its real name.
         FirmwarePlugin::remapParamNameMap_t& remapV4_7 = _remapParamName[4][7];
 
-        // EKF
         remapV4_7["EK3_FLOW_MAX"] = QStringLiteral("EK3_MAX_FLOW");
-
-        // Common
-        remapV4_7["ARMING_SKIPCHK"] = QStringLiteral("ARMING_CHECK");
 
         _remapParamNameIntialized = true;
     }

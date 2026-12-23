@@ -14,6 +14,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 
 from common.proc import run_with_retry
+from qgc_tools.configure_inputs import SYSROOT_PACKAGE_LIST
 
 
 def configure_sources(apt_dir: Path, suite: str, mirror: str) -> None:
@@ -148,6 +149,8 @@ def install() -> None:
         sysroot.mkdir(parents=True, exist_ok=True)
         for archive in archives:
             subprocess.run(["dpkg-deb", "-x", str(archive), str(sysroot)], check=True)
+        # The archives' names hold their versions.
+        (sysroot / SYSROOT_PACKAGE_LIST).write_text("".join(f"{path.name}\n" for path in archives))
     print(f"Sysroot ready at {sysroot} ({len(closure)} arm64 packages)")
 
 

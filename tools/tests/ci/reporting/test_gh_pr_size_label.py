@@ -21,12 +21,10 @@ class FakeGitHub:
         self,
         files: list[tuple[str, int, int]],
         labels: list[str],
-        comments: list[dict[str, Any]] | None = None,
         fail_writes: bool = False,
     ) -> None:
         self.files = files
         self.labels = labels
-        self.comments = comments or []
         self.fail_writes = fail_writes
         self.writes: list[tuple[str, ...]] = []
 
@@ -40,15 +38,6 @@ class FakeGitHub:
                 return completed("".join(json.dumps(row) + "\n" for row in rows))
             if path.endswith("/labels"):
                 return completed("".join(f"{label}\n" for label in self.labels))
-            if path.endswith("/comments"):
-                assert "--paginate" in args
-                ids = [
-                    str(comment["id"])
-                    for comment in self.comments
-                    if comment["user"] == mod.NOTICE_AUTHOR
-                    and comment["body"].startswith(mod.XL_NOTICE_HEADING)
-                ]
-                return completed("".join(f"{i}\n" for i in ids))
             raise AssertionError(f"unexpected read {args}")
         self.writes.append(args)
         if self.fail_writes:
@@ -123,43 +112,6 @@ def test_apply_swaps_stale_size_labels(monkeypatch: pytest.MonkeyPatch) -> None:
         ("api", "--method", "POST", "repos/owner/repo/issues/42/labels", "-f", "labels[]=size/S"),
         ("api", "repos/owner/repo/issues/42/labels/size%2FL", "-X", "DELETE"),
         ("api", "repos/owner/repo/issues/42/labels/size%2FXS", "-X", "DELETE"),
-    ]
-
-
-@pytest.mark.usefixtures("pr_env")
-def test_apply_posts_xl_notice_once(monkeypatch: pytest.MonkeyPatch) -> None:
-    fake = FakeGitHub(files=[("a.cc", 1500, 0)], labels=["size/L"])
-    monkeypatch.setattr(mod, "gh", fake)
-
-    assert mod.main(["apply"]) == 0
-    notice = fake.writes[-1]
-    assert notice[:4] == ("api", "--method", "POST", "repos/owner/repo/issues/42/comments")
-    assert notice[-1] == f"body={mod.XL_NOTICE}"
-    assert "\n\nConsider:\n- Splitting" in mod.XL_NOTICE
-
-
-@pytest.mark.parametrize(
-    "existing_body",
-    [
-        mod.XL_NOTICE,
-        # Notices from codelytv/pr-size-labeler were flattened onto one line.
-        "## Large PR Warning  This PR has **more than 1500 lines** changed, ...",
-    ],
-)
-@pytest.mark.usefixtures("pr_env")
-def test_apply_does_not_repeat_xl_notice(
-    monkeypatch: pytest.MonkeyPatch, existing_body: str
-) -> None:
-    fake = FakeGitHub(
-        files=[("a.cc", 2000, 0)],
-        labels=[],
-        comments=[{"id": 7, "user": mod.NOTICE_AUTHOR, "body": existing_body}],
-    )
-    monkeypatch.setattr(mod, "gh", fake)
-
-    assert mod.main(["apply"]) == 0
-    assert fake.writes == [
-        ("api", "--method", "POST", "repos/owner/repo/issues/42/labels", "-f", "labels[]=size/XL")
     ]
 
 

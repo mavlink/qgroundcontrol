@@ -17,7 +17,8 @@ for f in /etc/apt/sources.list /etc/apt/sources.list.d/ubuntu.sources; do
     [ -f "$f" ] && sed -i 's|https\?://archive.ubuntu.com/ubuntu|mirror://mirrors.ubuntu.com/mirrors.txt|g' "$f"
 done
 
-apt-get update
+# Acquire::Retries re-reads a mirror that is mid-sync at once, so wait before asking again.
+apt-get update || { sleep 60; apt-get update; }
 # shellcheck disable=SC2086
 apt-get install -y --no-install-recommends \
     ca-certificates \

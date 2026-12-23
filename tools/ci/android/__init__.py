@@ -1,1 +1,1 @@
-"""Android SDK setup, build retry, and emulator smoke tests."""
+"""Android SDK setup and emulator smoke tests."""

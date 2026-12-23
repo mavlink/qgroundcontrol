@@ -40,8 +40,9 @@ runs:
   using: composite
   steps:
     # Resolves build-config.json's Qt version and the installer (QGC_QT_INSTALLER, else qgc), and
-    # outputs the cache key (whose digest covers the installer) and the workspace-relative arch
-    # tree to cache, a compatible preinstalled SDK root (empty when the runner image has none),
+    # outputs the cache key (whose digest covers the installer; empty when nothing is cached, as
+    # for iOS) and the workspace-relative arch tree to cache, a compatible preinstalled SDK root
+    # (empty when the runner image has none),
     # whether to save a fresh install, and the resolved request for `ensure`.
     - name: Plan Qt install
       id: plan
@@ -66,7 +67,7 @@ runs:
     # Cache-service failures should degrade to a Qt reinstall.
     - name: Restore Qt cache
       id: qt-cache
-      if: steps.plan.outputs.preinstalled_root == ''
+      if: steps.plan.outputs.key != ''
       uses: actions/cache/restore@v6
       continue-on-error: true
       with:

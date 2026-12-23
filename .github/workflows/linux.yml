@@ -400,10 +400,8 @@ jobs:
         uses: ./.github/actions/debug-runner
 
   # The custom-example overlay changes the app name and feature set, global compile definitions, so it is its own
-  # build. Pull requests unit-test and boot the Debug variant (the stock legs run the integration suites); pushes also
-  # package and boot the Release AppImage.
-  # One Debug build of the custom-example overlay: unit tests and a build-tree boot on every event, and
-  # outside pull requests its stripped AppImage too. The stock Release legs cover Release compiles.
+  # build. One Debug build: unit tests and a build-tree boot on every event, and outside pull requests its stripped
+  # AppImage too. The stock legs run the integration suites and cover Release compiles.
   custom-plugin:
     name: Custom Plugin
     needs: changes

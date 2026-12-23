@@ -36,8 +36,6 @@ LINUX_COVERAGE = {
     "QT_ARCH": "linux_gcc_64",
     "QT_INSTALLER": "qgc",
     "QT_SOURCE": "cache",
-    "CMAKE_VERSION": "4.1.2",
-    "NINJA_VERSION": "1.13.1",
     "XCODE_VERSION": "26.x",
     "JDK_REQUESTED": "21",
     "PYTHON_GROUPS": "scripts,coverage",
@@ -68,6 +66,7 @@ def test_setup_section_matches_snapshot(
     for key, value in LINUX_COVERAGE.items():
         monkeypatch.setenv(key, value)
     monkeypatch.setattr(mod, "probe_host", lambda env: LINUX_HOST)
+    monkeypatch.setattr(mod, "uv_lock_version", {"cmake": "4.1.2", "ninja": "1.13.1"}.get)
     assert mod.main([]) == 0
     assert gh_summary.read_text(encoding="utf-8") == snapshot
 

@@ -5,12 +5,15 @@ from __future__ import annotations
 import re
 import subprocess
 import sys
-from pathlib import Path
+from typing import TYPE_CHECKING
 from unittest.mock import call, patch
 
 import pytest
 from ci.cache import gh_cache_cleanup
 from ci.runner import install_dependencies_helper as helper
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 pytestmark = pytest.mark.windows
 
@@ -135,30 +138,6 @@ def test_windows_installs_msvc_and_nsis(monkeypatch, flag, arm64):
         "--nsis",
         *(["--msvc-arm64"] if arm64 else []),
     ]
-
-
-def test_macos_retries_single_attempts_in_child_processes():
-    with patch.object(helper, "install_with_retries", return_value=0) as install:
-        assert helper.main(["macos"]) == 0
-
-    command, timeout = install.call_args.args
-    assert timeout == 10 * 60
-    assert command == [
-        sys.executable,
-        str(Path(helper.__file__).resolve()),
-        "macos",
-        "--single-attempt",
-    ]
-
-
-@pytest.mark.parametrize(("installed", "status"), [(True, 0), (False, 1)])
-def test_macos_installs_homebrew_packages_ci_does_not_provide(installed, status):
-    with patch.object(helper, "install_macos", return_value=installed) as install:
-        assert helper.main(["macos", "--single-attempt"]) == status
-
-    packages = install.call_args.kwargs["packages"]
-    assert {"create-dmg", "pkgconf"} <= set(packages)
-    assert not set(packages) & helper.CI_PROVIDED_TOOLS
 
 
 def test_installs_retry_and_kill_each_hung_attempts_process_tree():

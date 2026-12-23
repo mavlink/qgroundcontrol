@@ -22,7 +22,7 @@ QGC_LOGGING_CATEGORY(QGCOptionsLog, "API.QGCOptions");
 
 QGCOptions::QGCOptions(QObject* parent)
     : QObject(parent)
-    , _defaultFlyViewOptions(new QGCFlyViewOptions(this))
+    , _defaultFlyViewOptions(new QGCFlyViewOptions(this, this))
 {
     // qCDebug(QGCOptionsLog) << Q_FUNC_INFO << this;
 }

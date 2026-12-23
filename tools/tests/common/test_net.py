@@ -6,6 +6,7 @@ import functools
 import hashlib
 import io
 import itertools
+import tarfile
 from email.message import Message
 from http.client import IncompleteRead
 from typing import ClassVar
@@ -13,7 +14,13 @@ from unittest.mock import MagicMock, patch
 from urllib.error import HTTPError, URLError
 
 import pytest
-from common.net import DownloadTimeLimitError, download_file, fetch_bytes, read_url_text
+from common.net import (
+    DownloadTimeLimitError,
+    download_file,
+    fetch_bytes,
+    fetch_release_member,
+    read_url_text,
+)
 
 pytestmark = pytest.mark.windows
 
@@ -82,6 +89,35 @@ def test_checksum_mismatch_never_replaces_destination(tmp_path) -> None:
     assert list(tmp_path.iterdir()) == [destination]
     urlopen.assert_called_once()
     sleep.assert_not_called()
+
+
+@pytest.mark.parametrize("corrupt_downloads", [1, 2])
+def test_release_member_is_fetched_once_more_after_a_corrupt_download(
+    tmp_path, corrupt_downloads
+) -> None:
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w:gz") as tar:
+        info = tarfile.TarInfo("tool")
+        info.size = 4
+        tar.addfile(info, io.BytesIO(b"tool"))
+    good = buffer.getvalue()
+    bodies = [io.BytesIO(b"corrupt") for _ in range(corrupt_downloads)] + [io.BytesIO(good)]
+    with patch("common.net.urllib.request.urlopen", side_effect=bodies) as urlopen:
+
+        def fetch():
+            return fetch_release_member(
+                "https://example.test/tool.tar.gz",
+                hashlib.sha256(good).hexdigest(),
+                "tool",
+                tmp_path,
+            )
+
+        if corrupt_downloads == 1:
+            assert fetch().read_bytes() == b"tool"
+        else:
+            with pytest.raises(RuntimeError, match="SHA-256 mismatch"):
+                fetch()
+    assert urlopen.call_count == 2
 
 
 def _resumed_response(content: bytes, *, start: int, total: int) -> MagicMock:

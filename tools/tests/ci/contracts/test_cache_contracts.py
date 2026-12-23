@@ -10,6 +10,7 @@ from ci.cache import gh_cache_cleanup
 from ci.cache.build_cache_artifact import CACHE_ROOTS, is_snapshot_name
 from ci.cache.cache_plan import CacheInputs, plan_caches
 from ci.cache.ccache_helper import SavePlan
+from ci.planning.android_matrix import build_matrix
 from ci.runner.build_setup import SetupInputs, plan_setup
 from common.build_config import load_build_config
 
@@ -52,6 +53,15 @@ def test_cache_action_reads_only_plan_outputs_the_planner_writes(plan) -> None:
     assert referenced <= plan().outputs.keys()
 
 
+def test_configure_check_results_are_saved_and_restored_where_cmake_keeps_them(plan) -> None:
+    actions = ("cache", "cmake-configure", "docker")
+    steps = [step for action in actions for step in get_steps(load_action(action))]
+    paths = [step["with"]["path"] for step in steps if "configure-check" in step.get("name", "")]
+    assert len(paths) == len(actions)
+    directory = plan().env["QGC_CHECK_RESULT_CACHE_DIR"]
+    assert all(directory.endswith(f"/{path}") for path in paths)
+
+
 @pytest.mark.parametrize("suffix", ["", "device", "simulator", "custom-debug"])
 def test_pr_keys_restore_matching_master_matrix_cache(plan, suffix) -> None:
     def keys(scope, build_type="Debug", variant="portable-tests", key_suffix=suffix, config="a"):
@@ -90,7 +100,14 @@ def test_pr_keys_restore_matching_master_matrix_cache(plan, suffix) -> None:
     assert keys("shared", variant="sanitizers")[1][artifact] != master_env[artifact]
     for other in (keys("shared", "Release")[0], keys("shared", variant="sanitizers")[0]):
         assert other["moccache_key"] != master["moccache_key"]
-        assert other["moccache_key"].startswith(master_restore["moccache"][0])
+        # Another leg's moc cache is the last resort, after every copy of this leg's own.
+        assert [other["moccache_key"].startswith(key) for key in master_restore["moccache"]] == [
+            False,
+            False,
+            False,
+            True,
+            True,
+        ]
     for family in ("ccache", "moccache", "cpm"):
         assert any(master[f"{family}_key"].startswith(prefix) for prefix in pr_restore[family])
         assert not any(pr[f"{family}_key"].startswith(prefix) for prefix in master_restore[family])
@@ -210,6 +227,33 @@ def test_macos_legs_share_the_gstreamer_sdk_cache_the_release_leg_saves(plan) ->
     ]
     assert sorted(outputs["gst_mode"] for outputs in planned) == ["restore", "save"]
     assert len({outputs["gst_key"] for outputs in planned}) == 1
+
+
+def test_android_legs_of_other_abis_keep_their_own_gstreamer_sdk_cache(plan) -> None:
+    # Configure extracts only the leg's ABIs. The Linux legs run on one host, so with a shared key
+    # the emulator leg restored the arm64 tree and downloaded its own on every run.
+    (setup,) = (
+        step
+        for step in load_workflow("android.yml")["jobs"]["build"]["steps"]
+        if local_action(step) == "build-setup"
+    )
+    assert setup["with"]["cache-key-suffix"] == "${{ matrix.host }}"
+
+    def keys(is_pr):
+        return {
+            leg["host"]: plan(
+                host=leg.get("qt_host") or leg["host"],
+                target="android",
+                build_type="Release",
+                key_suffix=leg["host"],
+            ).outputs["gst_key"]
+            for leg in build_matrix(is_pr)
+        }
+
+    master, pull_request = keys(False), keys(True)
+    assert len(set(master.values())) == len(master)
+    # A pull request builds fewer ABIs than master and restores master's copy.
+    assert pull_request.items() <= master.items()
 
 
 def test_runs_on_cache_setup_runs_for_every_event_and_fork() -> None:

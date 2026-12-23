@@ -72,6 +72,18 @@ environments.
 - Set `RUNNER_DEBUG=1` (re-run with debug logging) or `QGC_CI_DEBUG=1` for the Python fault handler,
   unbuffered output, and unraisable-exception annotations in CI scripts.
 
+## Automatic Reruns
+
+`rerun-transient.yml` reruns the failed jobs of a `master` push build once, when each of them lost its
+runner or failed with an error listed in `TRANSIENT_ERRORS` in `rerun_transient.py`. Its job summary
+names the cause of each. Retry a download in its own step where possible; this is for the failures no
+step can retry, such as an action that fails to download.
+
+- One other failure stops the rerun, since the run would stay red.
+- A run with a newer push run is left alone: a rerun joins the branch's concurrency group and would
+  cancel a push that waits there.
+- Release tags are never rerun ([why](platforms.md#operating-it)).
+
 ## Copilot Agent Environments
 
 - `copilot-setup-steps.yml` prepares the Copilot cloud agent (Qt, dependencies, caches,

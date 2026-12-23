@@ -24,18 +24,26 @@ def release(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, object
 
     monkeypatch.setattr(install_ccache, "fetch_release_member", fetch)
     monkeypatch.setattr(install_ccache, "host_arch", lambda: "aarch64")
+    monkeypatch.setattr(install_ccache, "is_macos", lambda: False)
     return state
 
 
-def test_installs_the_pinned_release_for_the_host_architecture(tmp_path: Path, release) -> None:
+@pytest.mark.parametrize(
+    ("macos", "platform", "extension"),
+    [(False, "linux-aarch64-glibc", "tar.xz"), (True, "darwin", "tar.gz")],
+)
+def test_installs_the_pinned_release_for_the_host(
+    tmp_path: Path, release, monkeypatch, macos: bool, platform: str, extension: str
+) -> None:
+    monkeypatch.setattr(install_ccache, "is_macos", lambda: macos)
     pin = install_ccache.pinned_release("ccache")
-    stem = f"ccache-{pin.version}-linux-aarch64-glibc"
+    stem = f"ccache-{pin.version}-{platform}"
 
     assert install_ccache.install(tmp_path) == tmp_path / "bin/ccache"
 
     assert release["fetched"] == (
-        f"{pin.url}/{stem}.tar.xz",
-        pin.sha256["linux-aarch64-glibc"],
+        f"{pin.url}/{stem}.{extension}",
+        pin.sha256[platform],
         f"{stem}/ccache",
     )
     assert (tmp_path / "bin/ccache").stat().st_mode & 0o111

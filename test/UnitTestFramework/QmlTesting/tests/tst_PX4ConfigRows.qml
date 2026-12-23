@@ -29,4 +29,14 @@ TestCase {
 
         verify(!Rows.hasShownRowAbove(rows, { id: "missing" }, shown))
     }
+
+    function test_bitSetCondition() {
+        var row = { activeWhen: [{ param: "MASK", op: "bitSet", value: 1 }] }
+        var rawValueOf = function(value) { return function(name) { return name === "MASK" ? value : undefined } }
+
+        verify(Rows.isRowActive(row, rawValueOf(2)))
+        verify(Rows.isRowActive(row, rawValueOf(7)))
+        verify(!Rows.isRowActive(row, rawValueOf(5)))
+        verify(!Rows.isRowActive(row, rawValueOf(0)))
+    }
 }

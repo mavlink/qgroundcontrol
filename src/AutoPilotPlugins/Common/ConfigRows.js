@@ -4,15 +4,20 @@
 // Cells name parameters only; controls, units and choices come from vehicle parameter metadata.
 //
 // Row:  { id, group, title, description, vehicles?, activeWhen?, activeWhenAny?, cells }
-// Cell: { label, param? | thresholdBar? | fixed?, note?, severity?, vehicles?, onlyIfMissing? }
-//   vehicles        "multiRotor" | "fixedWing" | "vtol" names, any one matching shows the row or cell
-//   activeWhen      [{ param, op: "gt" | "ge" | "ne" | "eq", value, onlyIfMissing? }], all must hold. Omitted means always active.
+// Cell: { label, param? | thresholdBar? | fixed?, note?, severity?, vehicles?, onlyIfMissing?, numeric?, slider?, linked? }
+//   vehicles        keys of the vehicle object the page passes, such as "multiRotor", "fixedWing", "vtol", "rover" or
+//                   "sub"; any one that is true shows the row or cell
+//   activeWhen      [{ param, op: "gt" | "ge" | "ne" | "eq" | "bitSet", value, onlyIfMissing? }], all must hold. Omitted means
+//                   always active. For "bitSet", value is the 0-based bit index that must be set.
 //                   A condition with onlyIfMissing is ignored when that parameter is on the vehicle.
 //   activeWhenAny   [[condition, ...], ...], at least one list must fully hold. Combines with activeWhen.
 //                   A list only counts when at least one of its parameters is on the vehicle.
 //   fixed           text for behavior the firmware does not make configurable
 //   onlyIfMissing   shows the cell only when this parameter is not on the vehicle
 //   thresholdBar    [emergency, critical, low] battery threshold parameters
+//   numeric         shows a text field even when the metadata lists values, for values that are only suggestions
+//   slider          { from?, to?, step?, decimals? } shows a slider; omitted fields come from the metadata
+//   linked          [{ param, scale? }] parameters a slider change also sets, to the slider's value times scale
 //   severity        action severity as a fixed value or a map from parameter values
 // Pages add their own fields to rows and cells.
 
@@ -121,6 +126,9 @@ function _conditionsHold(conditions, rawValueOf, requireAvailable) {
             return false
         }
         if (condition.op === "eq" && value !== condition.value) {
+            return false
+        }
+        if (condition.op === "bitSet" && (value & (1 << condition.value)) === 0) {
             return false
         }
     }

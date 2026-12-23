@@ -8,11 +8,17 @@ this planner stays a thin selector over that source.
 from __future__ import annotations
 
 import fnmatch
+import re
 from typing import Any
 
 from qgc_tools.docker_variants import load_variants
 
-from ci.planning.detect_changes import is_build_input
+from ci.planning.detect_changes import get_changed_contents, is_build_input, is_source_cmake
+
+# What a distribution's packages, compiler or network can break differently on each image.
+_DEPENDENCY_CALL = re.compile(
+    r"\b(CPM\w*Package|FetchContent_\w+|ExternalProject_\w+|find_\w+|pkg_\w+)\s*\(", re.IGNORECASE
+)
 
 
 def build_args_str(build_args: dict[str, str]) -> str:
@@ -58,8 +64,24 @@ def plan_builds(
     ]
 
 
+def _dependency_calls(cmake: str) -> list[str]:
+    """Return the whole text of each dependency call, sorted so that moving one is no change."""
+    calls = []
+    for match in _DEPENDENCY_CALL.finditer(cmake):
+        depth, end = 1, match.end()
+        while depth and end < len(cmake):
+            depth += {"(": 1, ")": -1}.get(cmake[end], 0)
+            end += 1
+        calls.append(cmake[match.start() : end])
+    return sorted(calls)
+
+
 def needs_full_matrix(files: list[str] | None) -> bool:
-    """Unknown diffs and toolchain/package changes require every variant."""
+    """Unknown diffs and toolchain/package changes require every variant.
+
+    A source directory's CMake file counts only when a call that declares or looks up a dependency
+    changes. Most other edits add or remove a source file, which the representative variants build.
+    """
     patterns = (
         ".github/build-config*.json",
         ".github/workflows/docker.yml",
@@ -79,8 +101,6 @@ def needs_full_matrix(files: list[str] | None) -> bool:
         "CMakeLists.txt",
         "CMakePresets.json",
         "cmake/**",
-        "src/CMakeLists.txt",
-        "src/**/CMakeLists.txt",
         "deploy/docker/**",
         "deploy/linux/**",
         "tools/setup/**",
@@ -96,9 +116,18 @@ def needs_full_matrix(files: list[str] | None) -> bool:
         "libs/**",
         "android/**",
     )
-    return files is None or any(
+    if files is None or any(
         fnmatch.fnmatchcase(path, pattern)
         for path in files
         if is_build_input(path)
         for pattern in patterns
-    )
+    ):
+        return True
+    source_cmake = [path for path in files if is_source_cmake(path)]
+    if not source_cmake:
+        return False
+    contents = get_changed_contents(source_cmake)
+    if contents is None:
+        return True
+    before, after = contents
+    return _dependency_calls(before) != _dependency_calls(after)

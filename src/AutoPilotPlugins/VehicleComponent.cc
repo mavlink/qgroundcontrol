@@ -310,3 +310,23 @@ QString VehicleComponent::_valueWithUnits(const Fact* fact)
     const QString units = fact->cookedUnits();
     return units.isEmpty() ? fact->cookedValueString() : fact->cookedValueString() + QLatin1Char(' ') + units;
 }
+
+VehicleSummaryItem VehicleComponent::_bitmaskSummaryItem(const Fact* fact, const QString& caption, const QString& noneText, VehicleSummaryItem::State noneState)
+{
+    if (fact->rawValue().toInt() == 0) {
+        return {caption, noneText, noneState};
+    }
+    return {caption, fact->selectedBitmaskStrings().join(QStringLiteral(", "))};
+}
+
+QString VehicleComponent::_centimetersWithUnits(const Fact* fact)
+{
+    const double distance = FactMetaData::metersToAppSettingsHorizontalDistanceUnits(fact->rawValue().toDouble() / 100.0).toDouble();
+    return QStringLiteral("%1 %2").arg(QString::number(distance, 'f', 1), FactMetaData::appSettingsHorizontalDistanceUnitsString());
+}
+
+QString VehicleComponent::_centimetersPerSecondWithUnits(const Fact* fact)
+{
+    const double speed = FactMetaData::metersSecondToAppSettingsSpeedUnits(fact->rawValue().toDouble() / 100.0).toDouble();
+    return QStringLiteral("%1 %2").arg(QString::number(speed, 'f', 1), FactMetaData::appSettingsSpeedUnitsString());
+}

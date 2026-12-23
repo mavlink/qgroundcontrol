@@ -2,8 +2,11 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-import QGroundControl.FactControls
+import QGroundControl
 import QGroundControl.Controls
+import QGroundControl.FactControls
+
+import "APMBatteryRows.js" as BatteryRows
 
 QGCPopupDialog {
     id:         popupDialog
@@ -13,12 +16,7 @@ QGCPopupDialog {
     property int  batteryIndex: 0
     property var  _controller:       controller
     property var  _batteryFactGroup: controller.vehicle.getFactGroup("battery" + batteryIndex)
-
-    APMBatteryParams {
-        id:             batParams
-        controller:     _controller
-        batteryIndex:   popupDialog.batteryIndex
-    }
+    property Fact _battVoltMult: _controller.getParameterFact(-1, BatteryRows.batteryPrefix(batteryIndex) + "VOLT_MULT")
 
     ColumnLayout {
         spacing: ScreenTools.defaultFontPixelHeight
@@ -54,7 +52,7 @@ QGCPopupDialog {
             }
 
             QGCLabel { text: qsTr("Voltage multiplier:") }
-            FactLabel { fact: batParams.battVoltMult }
+            FactLabel { fact: _battVoltMult }
         }
 
         QGCButton {
@@ -66,9 +64,9 @@ QGCPopupDialog {
                 if (measuredVoltageValue === 0 || isNaN(measuredVoltageValue)) {
                     return
                 }
-                let newVoltageMultiplier = (measuredVoltageValue * batParams.battVoltMult.value) / _batteryFactGroup.voltage.value
+                let newVoltageMultiplier = (measuredVoltageValue * _battVoltMult.value) / _batteryFactGroup.voltage.value
                 if (newVoltageMultiplier > 0) {
-                    batParams.battVoltMult.value = newVoltageMultiplier
+                    _battVoltMult.value = newVoltageMultiplier
                 }
             }
         }

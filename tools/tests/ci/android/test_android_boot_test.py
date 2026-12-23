@@ -39,11 +39,14 @@ def test_app_running_from_process_table_matches_package_and_suffix() -> None:
     assert mod.app_running_from_process_table("org.mavlink.missing", process_table) is False
 
 
-def test_logcat_poller_only_emits_new_lines_for_repeated_timestamp_window() -> None:
+def test_logcat_poller_emits_each_line_once_even_when_it_arrives_late() -> None:
     responses = iter(
         [
-            _cp(b"02-24 10:00:00.000 I/Tag( 1): one\n02-24 10:00:00.001 I/Tag( 1): two\n"),
-            _cp(b"02-24 10:00:00.001 I/Tag( 1): two\n02-24 10:00:00.002 I/Tag( 1): three\n"),
+            _cp(b"03-01 00:00:05.000 I/Tag( 1): one\n03-01 00:00:05.200 I/Tag( 1): two\n"),
+            _cp(
+                b"03-01 00:00:05.200 I/Tag( 1): two\n03-01 00:00:05.100 I/Tag( 1): late\n"
+                b"03-01 00:00:05.300 I/Tag( 1): three\n"
+            ),
         ]
     )
     observed_cmds: list[list[str]] = []
@@ -57,12 +60,13 @@ def test_logcat_poller_only_emits_new_lines_for_repeated_timestamp_window() -> N
         content1, delta1 = poller.poll()
         content2, delta2 = poller.poll()
 
-    assert "one" in content1
-    assert "two" in delta1
-    assert "three" in delta2
-    assert "two" not in delta2
-    assert content2.splitlines()[-1].endswith("three")
-    assert observed_cmds[1][-2:] == ["-T", "02-24 10:00:00.001"]
+    def messages(content: str) -> list[str]:
+        return [line.rsplit(" ", 1)[-1] for line in content.splitlines()]
+
+    assert messages(content1) == messages(delta1) == ["one", "two"]
+    assert messages(delta2) == ["late", "three"]
+    assert messages(content2) == ["one", "two", "late", "three"]
+    assert observed_cmds[1][-2:] == ["-T", "02-29 23:59:55.200"]
 
 
 _APP_PATTERN = re.compile(r"QGroundControl")
@@ -136,12 +140,16 @@ def test_defaults_are_the_emulator_actions_settings(monkeypatch: pytest.MonkeyPa
     assert args.log_output == Path("/runner/temp/qgc_emulator_boot.log")
     assert (args.timeout, args.launch_retries, args.exit_timeout) == (120, 2, 30)
     assert (args.install_retries, args.install_retry_delay) == (4, 5)
-    # The former `timeout 180s adb wait-for-device` plus --adb-ready-timeout 180.
-    assert args.adb_ready_timeout == 360
+    assert args.adb_ready_timeout == 60
     action = get_step(get_steps(load_action("android-emulator-test")), "Emulator Boot Test")
-    assert action["with"]["script"] == (
-        'python3 tools/ci/android/android_boot_test.py --apk "$APK_PATH" --package "$APP_PACKAGE"'
+    script = action["with"]["script"]
+    assert script.startswith(
+        'python3 tools/ci/android/android_boot_test.py --apk "$APK_PATH" --package "$APP_PACKAGE"; status=$?;'
     )
+    assert script.index("android_collect_diagnostics.py --adb") < script.index("pkill")
+    # The action runs each line in a shell of its own.
+    assert "\n" not in script
+    assert script.endswith("; exit $status")
 
 
 def test_failure_report_tolerates_a_hung_logcat(capsys: pytest.CaptureFixture[str]) -> None:
@@ -152,6 +160,56 @@ def test_failure_report_tolerates_a_hung_logcat(capsys: pytest.CaptureFixture[st
     with patch.object(mod, "run_command", side_effect=hung):
         assert mod.read_logcat() == ""
     assert "::warning::adb logcat timed out" in capsys.readouterr().out
+
+
+def test_every_command_is_bounded() -> None:
+    with patch.object(mod, "run_bytes", return_value=_cp(b"")) as run:
+        mod.get_process_table()
+        mod.install_with_retries(Path("qgc.apk"), retries=1, retry_delay=0)
+    assert [call.kwargs["timeout"] for call in run.call_args_list] == [
+        mod.ADB_COMMAND_TIMEOUT_SECONDS,
+        mod.ADB_INSTALL_TIMEOUT_SECONDS,
+    ]
+
+
+def test_a_hung_install_is_retried_once(capsys: pytest.CaptureFixture[str]) -> None:
+    hung = subprocess.TimeoutExpired(["adb", "install"], mod.ADB_INSTALL_TIMEOUT_SECONDS)
+    failed = _cp(b"", returncode=1)
+
+    def install(*results: object) -> tuple[bool, int]:
+        with (
+            patch.object(mod, "run_command", side_effect=results) as run,
+            patch.object(mod.time, "sleep", lambda *_: None),
+        ):
+            return mod.install_with_retries(Path("qgc.apk"), 4, 5), run.call_count
+
+    assert install(hung, _cp(b"Success")) == (True, 2)
+    assert (
+        "::warning::adb install attempt 1/4 failed. adb did not respond within 90s: adb install"
+        in capsys.readouterr().out
+    )
+    assert install(hung, hung) == (False, 2)
+    assert install(failed, failed, failed, failed) == (False, 4)
+
+
+def test_a_frozen_emulator_fails_with_the_command_that_hung(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def hung(cmd: list[str], **_kwargs: object) -> subprocess.CompletedProcess[bytes]:
+        raise subprocess.TimeoutExpired(cmd, mod.ADB_COMMAND_TIMEOUT_SECONDS)
+
+    with (
+        patch.object(mod, "wait_for_adb_ready", return_value=True),
+        patch.object(mod, "install_with_retries", return_value=True),
+        patch.object(mod, "run_command", side_effect=hung),
+        patch.object(mod.time, "sleep", lambda *_: None),
+    ):
+        exit_code = mod.main(["--apk", "qgc.apk", "--log-output", str(tmp_path / "boot.log")])
+    assert exit_code == 1
+    assert (
+        "::error::adb did not respond within 60s: "
+        "adb shell am force-stop org.mavlink.qgroundcontrol\n"
+    ) in capsys.readouterr().out
 
 
 class TestRunBootAttempt:
@@ -278,6 +336,7 @@ def test_failure_annotation_quotes_the_boot_test_report(
         patch.object(mod, "install_with_retries", return_value=True),
         patch.object(mod, "grant_all_files_access") as grant,
         patch.object(mod, "run_boot_attempt", return_value=attempt) as run_attempt,
+        patch.object(mod, "read_logcat", return_value="first attempt's whole logcat"),
         patch.object(mod.time, "sleep", lambda *_: None),
     ):
         exit_code = mod.main(["--apk", "qgc.apk", "--log-output", str(tmp_path / "boot.log")])
@@ -292,7 +351,9 @@ def test_failure_annotation_quotes_the_boot_test_report(
         "10-31 03:21:22.449 E/QGroundControl( 1234): Critical: Simple boot test failed - Main - "
         "(main:48)\n"
     ) in out
-    assert (tmp_path / "boot.log").read_text() == logcat
+    assert (tmp_path / "boot.log").read_text() == (
+        f"first attempt's whole logcat\n===== Attempt 2 =====\n{logcat}"
+    )
 
 
 # Logcat lines in LogcatPoller's `-v time` format from QGC's crash at exit on the emulator.
@@ -355,6 +416,15 @@ class TestWatchAppExit:
             "::warning::QGroundControl (pid 9653) was still running 3s after the boot test"
             in capsys.readouterr().out
         )
+
+    def test_a_hung_adb_only_warns(self, capsys: pytest.CaptureFixture[str]) -> None:
+        hung = subprocess.TimeoutExpired(["adb", "shell", "ps", "-A"], 60)
+        with patch.object(mod, "get_process_table", side_effect=hung):
+            assert mod.watch_app_exit(_COMPLETED, 5) == ([], _COMPLETED)
+        assert (
+            "::warning::Stopped watching QGroundControl exit: "
+            "adb did not respond within 60s: adb shell ps -A"
+        ) in capsys.readouterr().out
 
     def test_without_a_pid_only_warns(self, capsys: pytest.CaptureFixture[str]) -> None:
         with patch.object(mod, "get_process_table") as process_table:

@@ -14,10 +14,6 @@ inputs:
     description: 'Enable parallel builds'
     required: false
     default: 'true'
-  parallel-jobs:
-    description: 'Optional max parallel jobs when parallel is enabled'
-    required: false
-    default: ''
   output-file:
     description: 'File that captures the build output, relative to build-dir; default $RUNNER_TEMP/build-output.log'
     required: false
@@ -42,7 +38,6 @@ runs:
       env:
         INPUT_TARGET: ${{ inputs.target }}
         INPUT_PARALLEL: ${{ inputs.parallel }}
-        INPUT_PARALLEL_JOBS: ${{ inputs.parallel-jobs }}
         INPUT_OUTPUT_FILE: ${{ inputs.output-file }}
         INPUT_REVIEWDOG: ${{ inputs.reviewdog }}
       run: python3 "${GITHUB_WORKSPACE}/tools/ci/compile/cmake_helper.py" build
