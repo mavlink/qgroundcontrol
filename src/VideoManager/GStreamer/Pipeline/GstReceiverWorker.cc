@@ -118,8 +118,7 @@ void GstReceiverWorker::_startRecording(const RecordingRequest& request)
         return;
     }
     if (_supervisor->halted()) {
-        const QString message = QCoreApplication::translate("GstVideoReceiver", "Unable to record video: the video stream has stopped.");
-        emit errorOccurred(message);
+        emit errorOccurred(VideoReceiver::recordingStoppedStreamMessage());
         return;
     }
 
@@ -345,7 +344,7 @@ void GstReceiverWorker::onDecoderFailed(const QString& cause)
     if (std::exchange(_decoderFailureReported, true)) {
         return;
     }
-    const QString message = QCoreApplication::translate("GstVideoReceiver", "Unable to decode the video: %1").arg(cause);
+    const QString message = VideoReceiver::undecodableMessage(cause);
     qCWarning(GstVideoReceiverLog) << "Video stream without a picture:" << message << _redactedUri();
     emit errorOccurred(message);
 }
@@ -369,8 +368,7 @@ void GstReceiverWorker::onRecordingFailed(const QString& file, const QString& er
     }
     // A file that opened already reported the error through recordingFinished().
     if (!fileOpened) {
-        const QString message = QCoreApplication::translate("GstVideoReceiver", "Video recording failed: %1").arg(error);
-        emit errorOccurred(message);
+        emit errorOccurred(VideoReceiver::recordingFailedMessage(error));
     }
 }
 

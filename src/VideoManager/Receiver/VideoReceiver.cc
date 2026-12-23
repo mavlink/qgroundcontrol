@@ -65,6 +65,21 @@ QString VideoReceiver::refusedCertificateMessage(StreamCertificateTrust::Verdict
     return tr("The video stream was not opened: its server's certificate is not trusted. It may be self-signed, expired or issued for another address.");
 }
 
+QString VideoReceiver::undecodableMessage(const QString& cause)
+{
+    return tr("Unable to decode the video: %1").arg(cause);
+}
+
+QString VideoReceiver::recordingFailedMessage(const QString& error)
+{
+    return tr("Video recording failed: %1").arg(error);
+}
+
+QString VideoReceiver::recordingStoppedStreamMessage()
+{
+    return tr("Unable to record video: the video stream has stopped.");
+}
+
 QSize VideoReceiver::presentedSize(const QVideoFrame& frame, QSize pictureSize)
 {
     if (!frame.isValid()) {

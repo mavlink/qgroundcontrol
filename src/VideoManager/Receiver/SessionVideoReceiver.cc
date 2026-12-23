@@ -69,7 +69,7 @@ void SessionVideoReceiver::onReconnectRequested()
 void SessionVideoReceiver::onStartRecording(const QString& file, FileFormat format, const RecordingEncoding& encoding)
 {
     if (_supervisor->halted()) {
-        emit errorOccurred(tr("Unable to record video: the video stream has stopped."));
+        emit errorOccurred(recordingStoppedStreamMessage());
         return;
     }
     beginRecording(file, format, encoding);

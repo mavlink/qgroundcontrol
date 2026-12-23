@@ -124,6 +124,11 @@ public:
     static bool isValidFileFormat(int format);
     /// The errorOccurred() message of a stream whose server's certificate was refused, as @p verdict says.
     static QString refusedCertificateMessage(StreamCertificateTrust::Verdict verdict);
+    /// The errorOccurred() messages of a stream that is received but not shown, for @p cause; of a recording that failed
+    /// with @p error; and of one asked for after the stream stopped for good.
+    static QString undecodableMessage(const QString& cause);
+    static QString recordingFailedMessage(const QString& error);
+    static QString recordingStoppedStreamMessage();
     /// The size @p frame is presented at: its format's viewport (the picture without decoder padding or crop), else the
     /// whole frame, turned by the rotation Qt presents it with. Invalid for an invalid frame. A valid @p pictureSize
     /// stands in for the viewport's, which is smaller where it leaves out the padding of a squeezed texture.

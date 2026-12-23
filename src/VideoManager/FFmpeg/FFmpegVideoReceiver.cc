@@ -298,7 +298,7 @@ void FFmpegVideoReceiver::onSessionDecoderFailed(quint64 session, const QString&
             if (std::exchange(_decoderFailureReported, true)) {
                 return;
             }
-            emit errorOccurred(tr("Unable to decode the video: %1").arg(message));
+            emit errorOccurred(undecodableMessage(message));
         },
         Qt::QueuedConnection);
 }
@@ -354,7 +354,7 @@ void FFmpegVideoReceiver::onRecordingFailed(const QString& file, const QString& 
             if (_recording.recordsTo(file)) {
                 endRecording();
             }
-            emit errorOccurred(tr("Video recording failed: %1").arg(error));
+            emit errorOccurred(recordingFailedMessage(error));
         },
         Qt::QueuedConnection);
 }
