@@ -64,6 +64,7 @@ Who saves (with the default `save-cache: auto`):
   the image's, including those unpacked into the aarch64 sysroot. sccache pilot legs rerun the checks.
   - A pull request also saves them on their own (`configure-checks-v1-*`, a few KB): most save no
     compiler cache, so one that edits a dependency, preset, or pin reran every check on each push.
+    Jobs with `save-cache: false`, such as analysis shards after the first, only restore them.
 
 ## Release Tags
 

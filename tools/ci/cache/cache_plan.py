@@ -370,6 +370,7 @@ def plan_caches(inputs: CacheInputs, workspace: Path) -> CachePlan:
     environment.update(prepare_cpm_cache(CPM_MODULES, workspace))
     fingerprint = compute_cpm_fingerprint(root)
     outputs["check_results_key"] = outputs["check_results_restore_keys"] = ""
+    environment["QGC_CHECK_RESULTS_KEY"] = ""
     if tool == "ccache" and not uncached:
         environment.update(
             check_result_cache_environment(
@@ -378,11 +379,13 @@ def plan_caches(inputs: CacheInputs, workspace: Path) -> CachePlan:
         )
         # A pull request often saves no compiler cache, so one that changes the fingerprint would
         # repeat the checks on every push. Its results are a few KB, so it saves them on their own.
-        if inputs.event == "pull_request" and _same(save, "true"):
+        # Jobs that save no cache, such as the other analysis shards, still restore them.
+        if inputs.event == "pull_request":
             check_results_leg = f"{CHECK_RESULT_KEY_PREFIX}-{host}-{target}-{moccache_leg}-{scope}-"
             outputs["check_results_key"] = f"{check_results_leg}{generation}"
             outputs["check_results_restore_keys"] = check_results_leg
-    environment["QGC_CHECK_RESULTS_KEY"] = outputs["check_results_key"]
+            if _same(save, "true"):
+                environment["QGC_CHECK_RESULTS_KEY"] = outputs["check_results_key"]
     cpm_base = f"{CPM_KEY_PREFIX}-{host}-{target}{key_suffix}"
     outputs["cpm_mode"] = dependency_mode
     # PRs and branches restore an identical default-branch snapshot instead of saving a copy.

@@ -466,14 +466,22 @@ def test_sccache_pilot_replaces_the_ccache_archive(workspace, tmp_path) -> None:
     [
         {},
         {"event": "merge_group"},
-        {"event": "pull_request", "save_cache": "false"},
         {"event": "pull_request", "compiler_cache": "sccache", "sccache_bucket": "bucket"},
     ],
 )
-def test_only_a_saving_pull_request_keeps_check_results_on_their_own(workspace, changes) -> None:
+def test_only_a_pull_request_keeps_check_results_on_their_own(workspace, changes) -> None:
     result = plan(workspace, **changes)
     assert result.outputs["check_results_key"] == ""
     assert result.env["QGC_CHECK_RESULTS_KEY"] == ""
+
+
+def test_a_job_that_saves_no_cache_restores_another_jobs_check_results(workspace) -> None:
+    saving = plan(workspace, event="pull_request", pr_number="42")
+    other = plan(workspace, event="pull_request", pr_number="42", save_cache="false")
+    for name in ("check_results_key", "check_results_restore_keys"):
+        assert other.outputs[name] == saving.outputs[name] != ""
+    assert saving.env["QGC_CHECK_RESULTS_KEY"] == saving.outputs["check_results_key"]
+    assert other.env["QGC_CHECK_RESULTS_KEY"] == ""
 
 
 @pytest.mark.parametrize(
