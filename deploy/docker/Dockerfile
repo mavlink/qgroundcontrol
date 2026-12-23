@@ -99,8 +99,8 @@ RUN case "$(uname -m)" in \
 COPY tools/setup/install_dependencies/ /tmp/tools/setup/install_dependencies/
 COPY tools/setup/build_gstreamer.py /tmp/tools/setup/
 COPY tools/setup/gstreamer/ /tmp/tools/setup/gstreamer/
-# Non-empty where the distribution's GStreamer is older than build-config.json's gstreamer.version.minimum: builds one
-# from source, which entrypoint.py configures with.
+# Non-empty builds build-config.json's gstreamer.version.sdk from source, which entrypoint.py configures with. Ubuntu
+# 22.04 and Debian 12 need it: their own is older than gstreamer.version.minimum.
 ARG BUILD_GSTREAMER=""
 RUN python3 /tmp/tools/setup/install_dependencies --platform "${DEP_PLATFORM}" && \
     if [ -n "${BUILD_GSTREAMER}" ]; then \

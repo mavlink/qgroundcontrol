@@ -113,8 +113,7 @@ return to ccache.
     restore keys otherwise carry the old content into every later archive.
   - ArduPilot's parameter metadata lives here too: `qgc_git_sparse_checkout()` checks out only the
     parameter definitions of the pinned commit.
-- **GStreamer SDKs** have separate immutable caches (macOS, Windows, Android, iOS; desktop Linux
-  uses the system GStreamer). Keys cover the `gstreamer` section of `build-config.json` (except the
+- **GStreamer SDKs** have separate immutable caches (macOS, Windows, Android, iOS). Keys cover the `gstreamer` section of `build-config.json` (except the
   plugin allowlist), `cmake/GStreamer/Packages.cmake`, `Acquire.cmake`, and `acquire/`. They hold
   extracted trees without the downloaded archives. The macOS Release leg saves and the Debug leg
   restores
@@ -126,6 +125,7 @@ return to ccache.
 | --- | --- |
 | Qt SDKs (incl. iOS and Android) | Host, target, arch, version, and a digest of modules, archive subset, and (except aqt) installer. Not saved for a reused preinstalled SDK, a fork PR, or a Copilot session |
 | apt `.deb`s | Distro, arch, month, package-list hash (`apt-debs-…`; a `category` install has its own family). Copilot sessions cannot save and use the `copilot-apt-debs` artifact ([runners.md](runners.md#copilot-agent-environments)) |
+| GStreamer for the AppImages (`gstreamer-ubuntu-24.04-…`) | `linux.yml`'s Release legs build it from source, keyed on architecture, `build-config.json`, and `build_gstreamer.py`'s sources. Release tags build it without the cache. The other Linux jobs use the system's |
 | Gradle User Home | S3 backend only, because on GitHub's cache it evicted compiler caches (#14474). PRs save too. `build-setup` restores it before CPM and Qt: hashing `**/*.gradle*` afterwards fails on Windows at `android_openssl`'s directory symlinks |
 | pre-commit (`prek-v1-*`) | prek hook environments keyed on `.pre-commit-config.yaml`, with fallback. A push that misses prepares every hook except TruffleHog and the Renovate validator, then saves; PRs only restore |
 | lychee | `.lycheecache`, three-day entries; fork PRs only restore |

@@ -10,7 +10,9 @@
       "image": "qgc-ubuntu-docker",
       "artifact_pattern": "QGroundControl-*.AppImage",
       "package_pattern": "*.deb",
-      "build_args": {}
+      "build_args": {
+        "BUILD_GSTREAMER": "1"
+      }
     },
     {
       "id": "ubuntu-2204",

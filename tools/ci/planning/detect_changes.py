@@ -113,7 +113,11 @@ _PLATFORM_PATTERNS: dict[str, list[str]] = {
 }
 
 _SETUP_PATTERNS: dict[str, list[str]] = {
-    "linux": [r"^tools/setup/.*debian", r"^tools/setup/install_dependencies/"],
+    "linux": [
+        r"^tools/setup/.*debian",
+        r"^tools/setup/install_dependencies/",
+        r"^tools/setup/(build_gstreamer\.py$|gstreamer/)",
+    ],
     "windows": [r"^tools/setup/.*windows"],
     "macos": [r"^tools/setup/.*macos"],
     "android": [r"^tools/setup/"],

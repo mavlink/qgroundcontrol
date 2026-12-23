@@ -12,6 +12,8 @@ services:
       context: ../..
       dockerfile: deploy/docker/Dockerfile
       target: linux
+      args:
+        BUILD_GSTREAMER: "1"
     image: qgc-ubuntu-docker
     user: "${QGC_UID:-1000}:${QGC_GID:-1000}"
     environment:

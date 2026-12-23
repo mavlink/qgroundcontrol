@@ -93,7 +93,7 @@ def test_plan_builds_pull_request_filters_by_changes():
             "platform": "Linux-Ubuntu-24.04",
             "target": "linux",
             "variant": "linux",
-            "build_args": "",
+            "build_args": "BUILD_GSTREAMER=1",
             "artifact_pattern": "QGroundControl-*.AppImage",
             "package_pattern": "*.deb",
             "push_target": "",
