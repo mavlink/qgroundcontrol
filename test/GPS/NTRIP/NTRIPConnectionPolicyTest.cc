@@ -60,6 +60,35 @@ void NTRIPConnectionPolicyTest::_vehicleGateHoldsThroughAShortLoss()
     manager.shutdown();
 }
 
+void NTRIPConnectionPolicyTest::_vehicleGateCountsAReceiver()
+{
+    using Status = NTRIPManager::ConnectionStatus;
+    ManualScheduler scheduler;
+    NTRIPManager manager(nullptr, &scheduler);
+    NTRIPAttempts attempts(manager, true);
+    initialize(manager, vehicleGateConfiguration());
+    QCOMPARE(manager.statusMessage(), kWaitingForVehicle);
+    manager.setReceiverConnected(true);
+    QCOMPARE(manager.connectionStatus(), Status::Connected);
+
+    // Either one keeps the stream open without the other.
+    manager.setVehicleConnected(true);
+    manager.setReceiverConnected(false);
+    QVERIFY(scheduler.advanceBy(std::chrono::minutes(1)));
+    QCOMPARE(manager.connectionStatus(), Status::Connected);
+    manager.setReceiverConnected(true);
+    manager.setVehicleConnected(false);
+    QVERIFY(scheduler.advanceBy(std::chrono::minutes(1)));
+    QCOMPARE(manager.connectionStatus(), Status::Connected);
+    QCOMPARE(attempts.hosts.size(), 1);
+
+    manager.setReceiverConnected(false);
+    QVERIFY(scheduler.advanceBy(VEHICLE_HOLD));
+    QCOMPARE(manager.connectionStatus(), Status::Reconnecting);
+    QCOMPARE(manager.statusMessage(), kWaitingForVehicle);
+    manager.shutdown();
+}
+
 void NTRIPConnectionPolicyTest::_vehicleGateFollowsTheOption()
 {
     using Status = NTRIPManager::ConnectionStatus;

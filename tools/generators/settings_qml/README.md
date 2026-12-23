@@ -136,7 +136,8 @@ A group box with an optional heading. It is also hidden when none of its setting
 Without `control`, the fact's metadata decides: `bool` gives `checkbox`, `enumStrings` gives
 `combobox`, anything else `textfield`. Settings declared only in C++
 (`DECLARE_SETTINGSFACT_NO_FUNC`) have no metadata and need an explicit `control` other than
-`textfield`. Fact controls show the fact's `shortDescription` underneath.
+`textfield`. Fact controls show the fact's `shortDescription` underneath, unless it repeats the
+label.
 
 | `control` | Widget |
 | --- | --- |

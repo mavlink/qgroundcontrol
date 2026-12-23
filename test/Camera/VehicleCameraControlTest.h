@@ -29,6 +29,9 @@ private slots:
     void _testConstructorBuildsCacheFileFromBoundedNames();
     void _testFtpDefinitionDownloadRefusedFallsBack();
     UT_PARAMETERIZED_TEST(_testFtpDefinitionDownloadIsSavedAsCacheFile);
+    void _testGzipFtpDefinitionIsCached();
+    UT_PARAMETERIZED_TEST(_testUnusableFtpDefinitionDoesNotStallSetup);
+    void _testOfflineDefinitionIsNotCached();
 
 private:
     void _connectVehicle(MockConfiguration* mockConfig);

@@ -10,13 +10,13 @@
 #include "AppMessages.h"
 #include "AutoPilotPlugin.h"
 #include "Autotune.h"
+#include "Compression.h"
 #include "GenericAutoPilotPlugin.h"
 #include "MAVLinkLib.h"
 #include "MAVLinkProtocol.h"
 #include "ParameterMetaData.h"
 #include "QGCApplication.h"
 #include "QGCCameraManager.h"
-#include "QGCCompression.h"
 #include "QGCFileDownload.h"
 #include "QGCFileHelper.h"
 #include "QGCLoggingCategory.h"
@@ -499,6 +499,7 @@ void FirmwarePlugin::sendGCSMotionReport(Vehicle* vehicle, const FollowMe::GCSMo
     follow_target.lon = motionReport.lon_int;
     follow_target.vel[0] = static_cast<float>(motionReport.vxMetersPerSec);
     follow_target.vel[1] = static_cast<float>(motionReport.vyMetersPerSec);
+    follow_target.vel[2] = static_cast<float>(motionReport.vzMetersPerSec);
 
     mavlink_message_t message{};
     mavlink_msg_follow_target_encode_chan(
@@ -640,10 +641,10 @@ void FirmwarePlugin::cacheParameterMetaDataFile(const QString& metaDataFile)
         return;
     }
 
-    QString readError;
-    const QByteArray data = QGCCompression::readFile(metaDataFile, &readError);
+    QByteArray data;
+    const Compression::Outcome read = Compression::decompressFileToMemory(metaDataFile, data, Compression::kMaxMetadataBytes);
     if (data.isEmpty()) {
-        qCWarning(FirmwarePluginLog) << "Cannot cache parameter metadata: failed to read" << metaDataFile << readError;
+        qCWarning(FirmwarePluginLog) << "Cannot cache parameter metadata: failed to read" << metaDataFile << read.description();
         return;
     }
 

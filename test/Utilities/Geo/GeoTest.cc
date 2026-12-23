@@ -4,12 +4,59 @@
 #include <QtTest/QTest>
 
 #include "Benchmarking.h"
+#include "GeomagneticField.h"
 #include "PropertyTesting.h"
 #include "QGCGeo.h"
 
 static bool compareDoubles(double actual, double expected, double epsilon = 0.00001)
 {
     return (qAbs(actual - expected) <= epsilon);
+}
+
+void GeoTest::_geomagneticField_data()
+{
+    QTest::addColumn<QGeoCoordinate>("coordinate");
+    QTest::addColumn<QDate>("date");
+    QTest::addColumn<std::optional<GeomagneticField>>("expected");
+    // From the test values NOAA publishes with the World Magnetic Model 2025.
+    QTest::newRow("west") << QGeoCoordinate(-13, -59) << QDate(2027, 7, 2) << std::optional(GeomagneticField{-17.49, {22401, -6112}});
+    QTest::newRow("east") << QGeoCoordinate(-50, -103) << QDate(2025, 1, 1) << std::optional(GeomagneticField{27.96, {22106, -31438}});
+    QTest::newRow("magnetic-pole") << QGeoCoordinate(89, -121) << QDate(2025, 1, 1) << std::optional<GeomagneticField>();
+    QTest::newRow("no-position") << QGeoCoordinate() << QDate(2025, 1, 1) << std::optional<GeomagneticField>();
+}
+
+void GeoTest::_geomagneticField()
+{
+    QFETCH(QGeoCoordinate, coordinate);
+    QFETCH(QDate, date);
+    QFETCH(std::optional<GeomagneticField>, expected);
+    const auto field = geomagneticField(coordinate, QDateTime(date, QTime(0, 0), QTimeZone::UTC));
+    QCOMPARE(field.has_value(), expected.has_value());
+    if (expected) {
+        QCOMPARE_LT(qAbs(field->declination - expected->declination), 0.05);
+        // NOAA's values are for up to 3 km above sea level.
+        QCOMPARE_LT(qAbs(field->strength.horizontal - expected->strength.horizontal), 100);
+        QCOMPARE_LT(qAbs(field->strength.down - expected->strength.down), 100);
+    }
+}
+
+void GeoTest::_magneticDisturbance_data()
+{
+    QTest::addColumn<MagneticFieldStrength>("measured");
+    QTest::addColumn<bool>("matches");
+    QTest::newRow("small-error") << MagneticFieldStrength{24000, 42000} << true;
+    // Measured on tablets whose headings were wrong. The first two rated their compass as fully calibrated.
+    QTest::newRow("weak-on-desk") << MagneticFieldStrength{7200, 41400} << false;
+    QTest::newRow("strong-indoors") << MagneticFieldStrength{34000, 48300} << false;
+    QTest::newRow("uncalibrated-sensor") << MagneticFieldStrength{39700, 3500} << false;
+    QTest::newRow("unknown") << MagneticFieldStrength{} << false;
+}
+
+void GeoTest::_magneticDisturbance()
+{
+    QFETCH(MagneticFieldStrength, measured);
+    const GeomagneticField earth{.strength = {.horizontal = 21800, .down = 44600}};
+    QTEST(earth.matches(measured), "matches");
 }
 
 void GeoTest::_convertGeoToNed_test()

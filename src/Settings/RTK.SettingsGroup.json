@@ -20,6 +20,14 @@
             "label": "Forward receiver RTCM"
         },
         {
+            "name": "sendCorrections",
+            "shortDesc": "Sends the RTK corrections selected for vehicles to this receiver as well, for a more accurate ground station position. The receiver must support RTK and accept RTCM on this connection.",
+            "type": "bool",
+            "default": false,
+            "label": "Send corrections to this receiver",
+            "keywords": "rtk,rover,ntrip,rtcm,corrections"
+        },
+        {
             "name": "baseReceiverManufacturers",
             "shortDesc": "Detect automatically identifies the receiver each time it connects, by listening to its output and sending read-only identification queries. Until then the settings of every supported receiver are shown.",
             "longDesc": "Detect automatically identifies the receiver family on every connection: QGroundControl listens to the receiver's output and sends read-only identification queries at each supported baud rate, then configures the family it found. Until then the settings of every supported receiver are shown. Select a manufacturer to configure only that receiver family.",
@@ -87,6 +95,18 @@
             "default": 0,
             "label": "GCS position source",
             "keywords": "gcs position,ground station position,gps,gnss,rtk,nmea,location"
+        },
+        {
+            "name": "gcsHeadingOffset",
+            "shortDesc": "Added to the heading of a dual-antenna GNSS receiver, clockwise, so that it matches the direction the ground station faces. Leave it at 0 if the receiver already corrects for how its antennas are mounted.",
+            "type": "double",
+            "units": "deg",
+            "default": 0,
+            "min": -180,
+            "max": 180,
+            "decimalPlaces": 1,
+            "label": "Antenna heading offset",
+            "keywords": "heading,dual antenna,moving base,gcs heading,offset"
         },
         {
             "name": "serialDevice",

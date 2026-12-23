@@ -25,6 +25,7 @@ target_link_libraries(
     PRIVATE
         Qt6::HttpServer
         QGCCompression
+        QGCFileSystem
         QGCLogging
 )
 

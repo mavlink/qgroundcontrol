@@ -8,7 +8,6 @@
 #include <QtCore/QDir>
 #include <QtCore/QFileInfo>
 #include <QtCore/QFutureWatcher>
-#include <QtCore/QStorageInfo>
 
 #include "AppMessages.h"
 #include "AppSettings.h"
@@ -36,20 +35,12 @@ constexpr std::chrono::minutes kBeingWritten{1};
 constexpr std::chrono::seconds kFreeSpaceInterval{10};
 constexpr qint64 kFreeSpaceFloorMB = VideoRecordingService::kFreeSpaceFloor / (1024 * 1024);
 
-/// The bytes free on the volume of @p directory; -1 when that isn't known: no volume is found for it, or the volume
-/// tells no size of its own, as some network and virtual file systems do, which report nothing free either.
-qint64 volumeFreeSpace(const QString& directory)
-{
-    const qint64 available = QGCFileHelper::availableDiskSpace(directory);
-    return (QStorageInfo(directory).bytesTotal() > 0) ? available : -1;
-}
-
 }  // namespace
 
 VideoRecordingService::VideoRecordingService(const QList<VideoStreamController*>& sources, QObject* parent)
     : QObject(parent)
     , _subtitleWriter(new SubtitleWriter(this))
-    , _freeSpace(&volumeFreeSpace)
+    , _freeSpace(&QGCFileHelper::availableDiskSpace)
 {
     for (VideoStreamController* source : sources) {
         addSource(source);

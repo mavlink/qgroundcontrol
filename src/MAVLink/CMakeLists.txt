@@ -14,8 +14,6 @@ target_sources(
         MAVLinkMessageInfo.cc
         MAVLinkMessageInfo.h
         MAVLinkMessageType.h
-        MAVLinkStreamConfig.cc
-        MAVLinkStreamConfig.h
         QGCMAVLink.cc
         QGCMAVLink.h
         QGCMAVLinkTypes.h

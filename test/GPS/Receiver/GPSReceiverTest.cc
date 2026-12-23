@@ -21,6 +21,7 @@
 #include "GPSCorrectionManager.h"
 #include "GPSReceiver.h"
 #include "GPSReceiverFactGroup.h"
+#include "GPSReceiverMemory.h"
 #include "GPSReceiverMessages.h"
 #include "GPSReceiverWorker.h"
 #include "GPSSettingsBindings.h"
@@ -619,6 +620,9 @@ void GPSReceiverTest::_fixedBaseCheck()
     QVERIFY(receiver.statusText().contains(QStringLiteral("%L1 ft").arg(39.4, 0, 'f', 1)));
     units->setRawValue(UnitsSettings::HorizontalDistanceUnitsMeters);
     QVERIFY(receiver.statusText().contains(QStringLiteral("%L1 m").arg(12., 0, 'f', 1)));
+    QVERIFY(!receiver.statusText().contains(QStringLiteral("estimated accuracy")));
+    worker->survey({.valid = true, .fixedCheck = GPSFixedBaseCheck{Result::Plausible, 12., 48.}});
+    QVERIFY(receiver.statusText().contains(QStringLiteral("estimated accuracy of the measured position is %L1 m").arg(48., 0, 'f', 1)));
     QVERIFY(!receiver.fixedBaseMismatch());
     QCOMPARE(receiver.summaryLabel(), QStringLiteral("Base"));
 }
@@ -841,6 +845,41 @@ void GPSReceiverTest::_unexpectedConstellations()
     QVERIFY(receiver.correctionOutputWarning().isEmpty());
 }
 
+void GPSReceiverTest::_baseSourceNotSelected_data()
+{
+    QTest::addColumn<GPSCorrectionSettings::CorrectionSource>("source");
+    QTest::addColumn<QString>("expected");
+    QTest::newRow("automatic") << GPSCorrectionSettings::HighestPriority << QString();
+    QTest::newRow("base") << GPSCorrectionSettings::LocalReceiver << QString();
+    QTest::newRow("ntrip") << GPSCorrectionSettings::Ntrip << QStringLiteral("NTRIP");
+    QTest::newRow("udp") << GPSCorrectionSettings::Udp << QStringLiteral("UDP");
+}
+
+void GPSReceiverTest::_baseSourceNotSelected()
+{
+    QFETCH(GPSCorrectionSettings::CorrectionSource, source);
+    QFETCH(QString, expected);
+    ManualScheduler scheduler;
+    GPSCorrectionManager corrections(nullptr, &scheduler);
+    ScriptedGPSReceiver harness(&scheduler, {.corrections = &corrections});
+    GPSCorrectionManager::Configuration routing;
+    routing.source = source;
+    corrections.setConfiguration(routing);
+    auto config = receiverConfiguration();
+    config.base.mode = GPSBaseStationConfig::Fixed{.position = kSurveyedPosition};
+    QVERIFY(harness.startFixedBase(config));
+    harness.receiver.tick();
+    QCOMPARE(harness.receiver.correctionOutputWarning().isEmpty(), expected.isEmpty());
+    QVERIFY(harness.receiver.correctionOutputWarning().contains(expected));
+
+    // The warning follows the setting while the base runs.
+    QSignalSpy changes(&harness.receiver, &GPSReceiver::receiverChanged);
+    corrections.setConfiguration({});
+    harness.receiver.tick();
+    QVERIFY(harness.receiver.correctionOutputWarning().isEmpty());
+    QCOMPARE(changes.size(), expected.isEmpty() ? 0 : 1);
+}
+
 void GPSReceiverTest::_unexpectedMsmFormat_data()
 {
     QTest::addColumn<GPSType>("family");
@@ -944,6 +983,29 @@ void GPSReceiverTest::_fixedBasePositionIsGcsPosition()
     const auto gga = receiver.acceptedPositionObservation(GPSObservation::PositionUse::Gga);
     QVERIFY(gga);
     QVERIFY(gga->altitudeDatum != GPSAltitudeDatum::MeanSeaLevel);
+
+    // The receiver's own heights give the base's height above mean sea level, but not where it has no position yet.
+    GPSPositionReport timeOnly = fixReport(GPSFixQuality::NoFix);
+    timeOnly.navigation.latitudeDegrees = 0;
+    timeOnly.navigation.longitudeDegrees = 0;
+    timeOnly.navigation.altitudeEllipsoidMeters = 0;
+    timeOnly.navigation.altitudeMslMeters = -17;
+    worker->position(timeOnly);
+    QCOMPARE(positions.gcsPosition(), QGeoCoordinate(47.5, 8.25));
+    timeOnly.navigation.latitudeDegrees = 47.5001;
+    timeOnly.navigation.longitudeDegrees = 8.25;
+    timeOnly.navigation.altitudeEllipsoidMeters = 483;
+    timeOnly.navigation.altitudeMslMeters = 435;
+    QSignalSpy moves(&positions, &PositionManager::gcsPositionChanged);
+    worker->position(timeOnly);
+    QCOMPARE(positions.gcsPosition(), QGeoCoordinate(47.5, 8.25, 432));
+    const auto motion = receiver.acceptedPositionObservation(GPSObservation::PositionUse::Motion);
+    QVERIFY(motion);
+    QCOMPARE(motion->altitudeMslMeters(), std::optional<double>(432));
+    QCOMPARE(receiver.acceptedPositionObservation(GPSObservation::PositionUse::RemoteID)->position.coordinate().altitude(), 480.0);
+    timeOnly.navigation.altitudeMslMeters = 434.999;
+    worker->position(timeOnly);
+    QCOMPARE(moves.size(), 1);
     QCOMPARE(gpsFixQualityFromValue(receiver.facts()->fixType()->rawValue().toInt()), GPSFixQuality::NoFix);
     worker->survey({.valid = true});
     QCOMPARE(receiver.statusText(), GPSReceiver::tr("Fixed position"));
@@ -1381,6 +1443,64 @@ void GPSReceiverTest::_passiveForwardingRegistersCorrections()
     worker->rtcm(GPSTest::rtcmMessage(1005, 20), GPSTest::nowMs());
     deliverQueuedCalls();
     QCOMPARE(routed.isEmpty(), !forward);
+    // A receiver left set up as a base supplies its corrections, but not a position that follows it.
+    auto held = fixReport(GPSFixQuality::Static);
+    held.navigation.latitudeDegrees = 47;
+    held.navigation.longitudeDegrees = 8;
+    held.navigation.horizontalAccuracyMeters = 1;
+    worker->position(held);
+    QCOMPARE(receiver.summaryLabel(), GPSReceiver::tr("Static"));
+    QCOMPARE(receiver.statusText().contains(QStringLiteral("still set up as a base")), !forward);
+    QCOMPARE(receiver.acceptedPositionObservation(GPSObservation::PositionUse::Motion).has_value(), forward);
+}
+
+void GPSReceiverTest::_receivesSelectedCorrections_data()
+{
+    QTest::addColumn<bool>("passive");
+    QTest::addColumn<bool>("send");
+    QTest::addColumn<RTKSettings::ConnectionType>("connection");
+    QTest::newRow("passive") << true << true << RTKSettings::Tcp;
+    QTest::newRow("off") << true << false << RTKSettings::Tcp;
+    QTest::newRow("receive-only-link") << true << true << RTKSettings::Udp;
+    QTest::newRow("base") << false << true << RTKSettings::Tcp;
+}
+
+void GPSReceiverTest::_receivesSelectedCorrections()
+{
+    QFETCH(bool, passive);
+    QFETCH(bool, send);
+    QFETCH(RTKSettings::ConnectionType, connection);
+    GPSCorrectionManager corrections;
+    ScriptedGPSReceiver harness(nullptr, {.corrections = &corrections});
+    auto configuration = passive ? receiverConfiguration(kPassiveManufacturer) : receiverConfiguration();
+    useTcp(configuration);
+    configuration.connectionType = connection;
+    configuration.udpPort = 14401;
+    configuration.sendCorrections = send;
+    configuration.forwardReceiverRtcm = true;
+    harness.receiver.setConfiguration(configuration);
+    QVERIFY(harness.receiver.connectReceiver());
+    auto* const worker = harness.workers.current();
+    QVERIFY(worker);
+    worker->ready();
+    QSignalSpy sent(worker, &GPSReceiverWorker::correctionQueued);
+    const auto frame = GPSTest::rtcmMessage(1005, 20);
+    {
+        const auto ntrip = corrections.openSource(GPSCorrectionSettings::Ntrip, QStringLiteral("caster"));
+        ntrip->submit(frame, GPSTest::nowMs());
+    }
+    const bool expected = passive && send && connection == RTKSettings::Tcp;
+    QCOMPARE(sent.size(), expected ? 1 : 0);
+    if (expected) {
+        QCOMPARE(sent.first().first().toByteArray(), frame);
+    }
+
+    // Its own output goes to vehicles only.
+    QList<QByteArray> routed;
+    captureVehiclePackets(corrections, routed);
+    worker->rtcm(frame, GPSTest::nowMs());
+    QCOMPARE(routed.size(), 1);
+    QCOMPARE(sent.size(), expected ? 1 : 0);
 }
 
 void GPSReceiverTest::_passiveInputStatus_data()
@@ -1447,6 +1567,98 @@ void GPSReceiverTest::_passiveInputStatus()
     QVERIFY(receiver.facts()->telemetryAvailable());
 }
 
+void GPSReceiverTest::_canSetUpPosition_data()
+{
+    QTest::addColumn<GPSInputProblem>("problem");
+    QTest::addColumn<GPSFixQuality>("fix");
+    QTest::addColumn<GPSType>("protocol");
+    QTest::addColumn<bool>("forward");
+    QTest::addColumn<RTKSettings::ConnectionType>("connection");
+    QTest::addColumn<bool>("expected");
+    const auto row = [](const char* name, GPSInputProblem problem, GPSFixQuality fix, GPSType protocol, bool forward, RTKSettings::ConnectionType connection, bool expected) {
+        QTest::newRow(name) << problem << fix << protocol << forward << connection << expected;
+    };
+    using Problem = GPSInputProblem;
+    using Fix = GPSFixQuality;
+    row("held-position", Problem::None, Fix::Static, GPSType::ublox, false, RTKSettings::Tcp, true);
+    row("no-position", Problem::NoPositions, Fix::Unknown, GPSType::ublox, false, RTKSettings::Tcp, true);
+    row("silent", Problem::NoData, Fix::Unknown, GPSType::passive, false, RTKSettings::Tcp, true);
+    row("working", Problem::None, Fix::Fix3D, GPSType::ublox, false, RTKSettings::Tcp, false);
+    row("not-gnss", Problem::NotGNSS, Fix::Unknown, GPSType::passive, false, RTKSettings::Tcp, false);
+    row("septentrio", Problem::NoPositions, Fix::Unknown, GPSType::septentrio, false, RTKSettings::Tcp, false);
+    // It may be a base on purpose.
+    row("forwarding-base", Problem::None, Fix::Static, GPSType::ublox, true, RTKSettings::Tcp, false);
+    row("udp-only-receives", Problem::None, Fix::Static, GPSType::ublox, false, RTKSettings::Udp, false);
+}
+
+void GPSReceiverTest::_canSetUpPosition()
+{
+    QFETCH(GPSInputProblem, problem);
+    QFETCH(GPSFixQuality, fix);
+    QFETCH(GPSType, protocol);
+    QFETCH(bool, forward);
+    QFETCH(RTKSettings::ConnectionType, connection);
+    QFETCH(bool, expected);
+    ScriptedGPSReceiver harness;
+    GPSReceiver& receiver = harness.receiver;
+    auto configuration = receiverConfiguration(kPassiveManufacturer);
+    configuration.forwardReceiverRtcm = forward;
+    useTcp(configuration);
+    configuration.connectionType = connection;
+    configuration.udpPort = 2947;
+    receiver.setConfiguration(configuration);
+    QVERIFY(receiver.connectReceiver());
+    auto* const worker = harness.workers.current();
+    worker->ready();
+    worker->detected(protocol);
+    if (fix != GPSFixQuality::Unknown) {
+        worker->position(fixReport(fix));
+    }
+    worker->input(problem);
+    QCOMPARE(receiver.canSetUpPosition(), expected);
+    QCOMPARE(receiver.setUpPosition(), expected);
+    QCOMPARE(worker->stopped(), expected);
+}
+
+void GPSReceiverTest::_setsUpPositionOnce()
+{
+    ScriptedGPSReceiver harness;
+    GPSReceiver& receiver = harness.receiver;
+    auto configuration = receiverConfiguration(kPassiveManufacturer);
+    configuration.forwardReceiverRtcm = false;
+    useTcp(configuration);
+    receiver.setConfiguration(configuration);
+    auto& workers = harness.workers;
+    QVERIFY(receiver.connectReceiver());
+    QVERIFY(!workers.current()->capturedConfig().setUpPosition);
+    workers.current()->ready();
+    workers.current()->input(GPSInputProblem::NoData);
+
+    // The new session waits until the old one has released the connection.
+    QVERIFY(receiver.setUpPosition());
+    QCOMPARE(workers.count(), 1);
+    workers.finishRetired();
+    QTRY_COMPARE_WITH_TIMEOUT(workers.count(), 2, TestTimeout::shortMs());
+    QCOMPARE(workers.current()->type(), GPSType::passive);
+    QVERIFY(workers.current()->capturedConfig().setUpPosition);
+    workers.current()->opened();
+    QCOMPARE(receiver.statusText(), QStringLiteral("Configuring receiver..."));
+
+    // The reason it failed stays next to the input problem, until the receiver reports a position.
+    workers.current()->positionSetup(QStringLiteral("No u-blox receiver answered at 38400 baud"));
+    workers.current()->ready();
+    workers.current()->input(GPSInputProblem::NoData);
+    QVERIFY(receiver.errorMessage().startsWith(QStringLiteral("Could not set up the receiver to report its position: No u-blox receiver answered at 38400 baud.\n")));
+    workers.current()->input(GPSInputProblem::None);
+    QVERIFY(receiver.errorMessage().isEmpty());
+
+    // Connecting again only listens.
+    receiver.disconnectReceiver();
+    QVERIFY(receiver.connectReceiver());
+    QCOMPARE(workers.count(), 3);
+    QVERIFY(!workers.current()->capturedConfig().setUpPosition);
+}
+
 void GPSReceiverTest::_openFailureNamesCause()
 {
     ScriptedGPSReceiver harness;
@@ -1493,6 +1705,10 @@ void GPSReceiverTest::_serialPortEntries()
          .boardName = QStringLiteral("SiK Radio")},
         serialPort(QStringLiteral("/dev/ttyS0")),
     });
+    const auto forget = qScopeGuard([] {
+        QSettings().remove(QStringLiteral("GPS/BaseReceiver"));
+        QSettings().remove(QStringLiteral("GPS/Detection"));
+    });
     ScriptedGPSReceiver harness(nullptr, {.serialPorts = &serial.manager});
     GPSReceiver& receiver = harness.receiver;
     auto configuration = serialConfiguration(kPassiveManufacturer, QStringLiteral("/dev/ttyACM0"), 115200);
@@ -1533,6 +1749,20 @@ void GPSReceiverTest::_serialPortEntries()
     QCOMPARE(entries(&GPSSerialPortEntry::label).first(), QStringLiteral("u-blox GNSS receiver – /dev/ttyACM0 (USB 3-9.3)"));
     harness.workers.finishRetired();
     QVERIFY(!serial.manager.isPortReserved(QStringLiteral("/dev/ttyACM0")));
+
+    // A receiver set up as a base there is listed by its model from then on, which tells receivers of one make apart.
+    configuration.receiverRole = RTKSettings::ConfiguredBase;
+    configuration.baseReceiverManufacturer = gpsReceiverManufacturerForType(GPSType::ublox);
+    receiver.setConfiguration(configuration);
+    QVERIFY(receiver.connectReceiver());
+    harness.workers.current()->ready(QStringLiteral("ZED-F9P HPG 1.51"), 115200);
+    const QString model = QStringLiteral("ZED-F9P HPG 1.51 (last used here) – /dev/ttyACM0 (USB 3-9.3)");
+    QCOMPARE(entries(&GPSSerialPortEntry::label).first(), model);
+    receiver.disconnectReceiver();
+    harness.workers.finishRetired();
+    serial.manager.rescan();
+    QCOMPARE(entries(&GPSSerialPortEntry::label).first(), model);
+    QCOMPARE(entries(&GPSSerialPortEntry::label).at(1), QStringLiteral("CubeOrange+ – /dev/ttyACM1"));
 }
 
 void GPSReceiverTest::_serialPortEntryValue_data()
@@ -1623,7 +1853,7 @@ void GPSReceiverTest::_serialReservationSurvivesDelayedStop()
     auto configuration = serialConfiguration(unplug ? gpsReceiverManufacturerForType(GPSType::ublox) : kPassiveManufacturer, device, 115200);
     configuration.autoConnect = false;
     receiver.setConfiguration(configuration);
-    receiver._serialTransportFactory = [factory = gate.factory()](const QString&, GPSCancelToken cancelToken) { return factory(std::move(cancelToken)); };
+    receiver._serial->setTransportFactory([factory = gate.factory()](const QString&, GPSCancelToken cancelToken) { return factory(std::move(cancelToken)); });
     QVERIFY(receiver.connectReceiver());
     QTRY_VERIFY_WITH_TIMEOUT(gate.entered(), TestTimeout::mediumMs());
     QPointer<GPSReceiverWorker> worker = receiver.findChild<GPSReceiverWorker*>();
@@ -1665,7 +1895,7 @@ void GPSReceiverTest::_passiveSerialBaud()
     state->replyAt = baud ? 0U : 9600U;
     QStringList progress;
     GPSReceiver receiver(nullptr, nullptr, {.serialPorts = &serial.manager});
-    const QString key = receiver._detectionKey(true, {}, device);
+    const QString key = receiver._memory(true, {}, device).detectionKey();
     const auto cleanup = qScopeGuard([&key] { QSettings().remove(key); });
     connect(&receiver, &GPSReceiver::statusTextChanged, &receiver, [&] {
         if (receiver.statusText().contains(QStringLiteral("baud"))) {
@@ -1675,7 +1905,7 @@ void GPSReceiverTest::_passiveSerialBaud()
     auto configuration = serialConfiguration(kPassiveManufacturer, device, baud);
     configuration.autoConnect = false;
     receiver.setConfiguration(configuration);
-    receiver._serialTransportFactory = passiveSerialFactory(state);
+    receiver._serial->setTransportFactory(passiveSerialFactory(state));
     const auto releaseWorker = qScopeGuard([&] { state->releaseRead.release(); });
     // The user's Connect claims the port through the application's serial ports.
     QVERIFY(receiver.connectReceiver());
@@ -1711,7 +1941,7 @@ void GPSReceiverTest::_passiveSerialBaud()
     progress.clear();
     state = std::make_shared<PassiveTransportState>();
     state->replyAt = 9600;
-    receiver._serialTransportFactory = passiveSerialFactory(state);
+    receiver._serial->setTransportFactory(passiveSerialFactory(state));
     QVERIFY(receiver.connectReceiver());
     QTRY_VERIFY_WITH_TIMEOUT(receiver.facts()->telemetryAvailable() && state->reading.available() > 0, TestTimeout::mediumMs());
     QCOMPARE(progress, QStringList{QStringLiteral("Listening at 9600 baud (1 of 9)")});
@@ -1726,7 +1956,7 @@ void GPSReceiverTest::_cancelPassiveScan()
     TestSerialPorts serial({serialPort(first), serialPort(second)});
     const auto state = std::make_shared<PassiveTransportState>();
     GPSReceiver receiver(nullptr, nullptr, {.serialPorts = &serial.manager});
-    receiver._serialTransportFactory = passiveSerialFactory(state);
+    receiver._serial->setTransportFactory(passiveSerialFactory(state));
     const auto releaseWorker = qScopeGuard([&] { state->releaseRead.release(); });
     receiver.setConfiguration(serialConfiguration(kPassiveManufacturer, first, 0));
     QVERIFY(receiver.connectReceiver());

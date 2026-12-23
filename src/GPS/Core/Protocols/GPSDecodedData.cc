@@ -7,7 +7,7 @@
 
 namespace GPSDecodedData {
 
-GPSPositionReport position(const GPSDecodedPosition& source, const GPSIntegrityReport& diagnostic, uint64_t nowUs)
+GPSPositionReport position(const GPSDecodedPosition& source, const GPSIntegrityReport& diagnostic, uint64_t nowUs, const GPSHeadingReport& heading)
 {
     GPSPositionReport result{.navigation = source.navigation, .integrity = diagnostic};
     auto& navigation = result.navigation;
@@ -15,6 +15,12 @@ GPSPositionReport position(const GPSDecodedPosition& source, const GPSIntegrityR
     if (!source.velocityValid) {
         navigation.speedMetersPerSecond = NAN;
         navigation.courseRadians = NAN;
+        navigation.courseAccuracyRadians = NAN;
+        navigation.velocityDownMetersPerSecond = NAN;
+    }
+    if (heading.degrees >= 0 && heading.degrees <= 360 && MonotonicClock::fresh(heading.timestampUs, nowUs, GPSHeadingReport::FRESHNESS_TIMEOUT)) {
+        navigation.headingDegrees = std::fmod(heading.degrees, 360.);
+        navigation.headingAccuracyDegrees = heading.accuracyDegrees;
     }
     auto& integrity = result.integrity;
     integrity.jamming.state = GPSIntegrityReport::jammingStateFromValue(static_cast<int>(diagnostic.jamming.state));

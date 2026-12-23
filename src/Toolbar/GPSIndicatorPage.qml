@@ -12,7 +12,6 @@ ToolIndicatorPage {
     id: root
     showExpand: true
 
-    readonly property GPSReceiver _receiver: QGroundControl.gpsManager.receiver
     readonly property NTRIPSettings _ntripSettings: QGroundControl.settingsManager.ntripSettings
     // Connecting to a configured caster is the common field action, so it is offered without opening settings.
     readonly property bool _ntripConfigured: root._ntripSettings.userVisible
@@ -163,6 +162,13 @@ ToolIndicatorPage {
 
             GPSPositionReceiverStatus { }
 
+            NTRIPConnectionStatus {
+                objectName: "gpsIndicatorNtrip"
+                Layout.minimumWidth: 0
+                heading: qsTr("NTRIP")
+                visible: root._ntripConfigured
+            }
+
             CorrectionsStatus {
                 objectName: "gpsIndicatorCorrections"
                 Layout.minimumWidth: 0
@@ -172,23 +178,12 @@ ToolIndicatorPage {
                 showCoordinates: false
             }
 
-            NTRIPConnectionStatus {
-                objectName: "gpsIndicatorNtrip"
-                Layout.minimumWidth: 0
-                heading: qsTr("NTRIP")
-                visible: root._ntripConfigured
-            }
-
             GcsPositionStatus {
                 objectName: "gpsIndicatorGcsPosition"
                 Layout.minimumWidth: 0
                 sourceEditable: false
                 showCoordinates: false
-            }
-
-            GPSNoteLabel {
-                visible: root._receiver.errorMessage.length > 0
-                text: root._receiver.errorMessage
+                receiversShownElsewhere: true
             }
         }
     }

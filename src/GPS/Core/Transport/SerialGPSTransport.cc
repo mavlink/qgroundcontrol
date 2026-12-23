@@ -97,6 +97,14 @@ GPSOpenResult SerialGPSTransport::open()
         _serial->close();
         return result;
     }
+    // Opening a port raises these on Linux and macOS but not on Windows, where a receiver that waits for them would stay
+    // silent. Not every link has them, and a lost device fails the next read.
+    const bool terminalReady = _serial->setDataTerminalReady(true);
+    const bool requestToSend = _serial->setRequestToSend(true);
+    if (!terminalReady || !requestToSend) {
+        qCDebug(SerialGPSTransportLog) << "DTR or RTS is unavailable on" << _device << _serial->errorString();
+        _serial->clearError();
+    }
     return {GPSOpenStatus::Opened};
 }
 

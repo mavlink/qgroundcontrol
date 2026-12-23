@@ -20,6 +20,8 @@ private slots:
     void _fixedBaseOutputExpiry();
     void _unexpectedConstellations_data();
     void _unexpectedConstellations();
+    void _baseSourceNotSelected_data();
+    void _baseSourceNotSelected();
     void _unexpectedMsmFormat_data();
     void _unexpectedMsmFormat();
     void _fixedBaseDistance_data();
@@ -46,8 +48,13 @@ private slots:
     void _udpPositionOnlyReceiver();
     void _passiveForwardingRegistersCorrections_data();
     void _passiveForwardingRegistersCorrections();
+    void _receivesSelectedCorrections_data();
+    void _receivesSelectedCorrections();
     void _passiveInputStatus_data();
     void _passiveInputStatus();
+    void _canSetUpPosition_data();
+    void _canSetUpPosition();
+    void _setsUpPositionOnce();
     void _openFailureNamesCause();
     void _outputOverflowWarning_data();
     void _outputOverflowWarning();

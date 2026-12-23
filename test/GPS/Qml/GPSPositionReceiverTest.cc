@@ -36,7 +36,7 @@ struct Section
     /// Creates the section; false on failure, with the reason in the engine's lastError().
     [[nodiscard]] bool create()
     {
-        item = engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/GPSPositionReceiver.qml")),
+        item = engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/Receiver/GPSPositionReceiver.qml")),
                              {{QStringLiteral("receiver"), QVariant::fromValue(&receiver)}, {QStringLiteral("settings"), QVariant::fromValue(&settings)}});
         return item != nullptr;
     }
@@ -81,8 +81,8 @@ void GPSPositionReceiverTest::_showsConnectionOnceInUse()
     // Out of use, as a new installation has it, the section is its switch: there is nothing to connect.
     QVERIFY(toggle->isVisible());
     QVERIFY(!toggle->property("checked").toBool());
-    for (const char* control : {"positionReceiverConnectionType", "positionReceiverTcpHost", "positionReceiverTcpPort", "positionReceiverUdpPort", "positionReceiverSerialPort",
-                                "positionReceiverOutputNote"}) {
+    for (const char* control : {"positionReceiverSendCorrections", "positionReceiverConnectionType", "positionReceiverTcpHost", "positionReceiverTcpPort",
+                                "positionReceiverUdpPort", "positionReceiverSerialPort", "positionReceiverOutputNote"}) {
         QVERIFY2(!section.shows(control), control);
     }
     QVERIFY(!section.find("positionReceiverStatus"));
@@ -106,9 +106,15 @@ void GPSPositionReceiverTest::_showsConnectionOnceInUse()
     section.settings.connectionType()->setRawValue(RTKSettings::Tcp);
     QVERIFY(section.shows("positionReceiverTcpHost") && section.shows("positionReceiverTcpPort"));
     QVERIFY(!section.shows("positionReceiverSerialPort") && !section.shows("positionReceiverUdpPort"));
+    // Off until chosen: a receiver is sent nothing by default.
+    QVERIFY(section.shows("positionReceiverSendCorrections"));
+    QVERIFY(!section.receiver.configuration().sendCorrections);
+    QVERIFY(QMetaObject::invokeMethod(section.find("positionReceiverSendCorrections"), "click"));
+    QVERIFY(section.receiver.configuration().sendCorrections);
     section.settings.connectionType()->setRawValue(RTKSettings::Udp);
     QVERIFY(section.shows("positionReceiverUdpPort"));
     QVERIFY(!section.shows("positionReceiverTcpHost") && !section.shows("positionReceiverSerialPort"));
+    QVERIFY(!section.shows("positionReceiverSendCorrections"));
     // UDP only receives, which is all a receiver that is never configured needs.
     QVERIFY(section.find("positionReceiverConnectButton")->isEnabled());
 }
@@ -199,15 +205,16 @@ void GPSPositionReceiverTest::_switchProtocolClearsDisplayedSolution()
     worker->position(fix);
     QVERIFY(detected->property("labelText").toString().contains(QStringLiteral("UBX")));
     QVERIFY(!section.receiver.errorMessage().isEmpty());
-    QTRY_VERIFY_WITH_TIMEOUT(section.shows("rtkSatellitesUsed"), TestTimeout::mediumMs());
+    QVERIFY(section.shows("gpsReceiverError"));
+    QTRY_VERIFY_WITH_TIMEOUT(section.shows("rtkFixType"), TestTimeout::mediumMs());
     worker->detected(GPSType::ublox);
-    QVERIFY(section.shows("rtkSatellitesInView") && section.shows("rtkJamming") && section.shows("rtkFixType"));
+    QVERIFY(section.shows("rtkSatellites") && section.shows("rtkJamming") && section.shows("rtkFixType"));
 
     // The driver's empty count precedes detection. The new label must not wait a tick for the old rows to disappear.
     worker->satellites({});
     worker->detected(GPSType::passive);
     QCOMPARE(detected->property("labelText").toString(), QStringLiteral("NMEA"));
-    QVERIFY(!section.shows("rtkSatellitesUsed") && !section.shows("rtkSatellitesInView"));
+    QVERIFY(!section.shows("rtkSatellites"));
     QVERIFY(!section.shows("rtkJamming") && !section.shows("rtkFixType"));
     QVERIFY(!section.receiver.facts()->receiverWarning());
     QVERIFY(section.receiver.errorMessage().isEmpty());
@@ -219,6 +226,36 @@ void GPSPositionReceiverTest::_switchProtocolClearsDisplayedSolution()
     fix.integrity.outputOverflowUs = 200;
     worker->position(fix);
     QVERIFY(!section.receiver.errorMessage().isEmpty());
+}
+
+void GPSPositionReceiverTest::_setsUpPositionAfterConfirmation()
+{
+    Section section;
+    section.receiver.facts()->setLiveUpdates(true);
+    section.useTcp();
+    section.settings.enabled()->setRawValue(true);
+    QVERIFY2(section.create(), qPrintable(section.engine.lastError()));
+    QVERIFY(section.receiver.connectReceiver());
+    auto& workers = section.scripted.workers;
+    workers.current()->ready();
+    workers.current()->position(fixReport(GPSFixQuality::Fix3D));
+    QVERIFY(!section.shows("gpsSetUpPosition"));
+    // A receiver that was a base holds its position.
+    workers.current()->position(fixReport(GPSFixQuality::Static));
+    QVERIFY(section.shows("gpsSetUpPosition"));
+
+    MessageDialog dialog;
+    auto* const button = section.find("gpsSetUpPosition");
+    QVERIFY(QMetaObject::invokeMethod(button, "click"));
+    QVERIFY(dialog.cancel());
+    QVERIFY(!workers.current()->stopped());
+    QVERIFY(QMetaObject::invokeMethod(button, "click"));
+    QVERIFY(dialog.accept());
+    QVERIFY(!section.receiver.hasReceiver());
+    workers.finishRetired();
+    QTRY_COMPARE_WITH_TIMEOUT(workers.count(), 2, TestTimeout::shortMs());
+    QVERIFY(workers.current()->capturedConfig().setUpPosition);
+    QVERIFY(!section.shows("gpsSetUpPosition"));
 }
 
 void GPSPositionReceiverTest::_settingsDuringReconnect_data()

@@ -7,8 +7,8 @@
 
 qt_add_library(
     QGCNTRIPHttp STATIC
-    NTRIPConfiguration.cc
-    NTRIPConfiguration.h
+    NTRIPConnectionConfig.cc
+    NTRIPConnectionConfig.h
     NTRIPError.h
     NTRIPHttpCodec.cc
     NTRIPHttpCodec.h

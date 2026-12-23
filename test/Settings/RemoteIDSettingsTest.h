@@ -18,5 +18,6 @@ private slots:
     void _basicIDValidSignalEmittedOncePerTransition();
     void _euRegionForcesSendOperatorID();
     void _faaRegionForcesLiveLocation();
+    void _unsupportedTakeoffLocationBecomesLive();
     void _legacyOperatorIDMigration();
 };

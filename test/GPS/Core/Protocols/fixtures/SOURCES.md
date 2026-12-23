@@ -2,7 +2,7 @@
 
 ## Recordings
 
-Unmodified frame slices of BSD-3-Clause upstream test logs, also used as protocol fuzzer seeds.
+Unmodified slices of upstream test logs, also used as protocol fuzzer seeds. These are BSD-3-Clause:
 
 | File | Upstream test file | Offset, length |
 | --- | --- | --- |
@@ -18,11 +18,25 @@ The tests take single messages from these files through `GPSTest::FixtureSlice`
 (`Support/GPSProtocolTestBase.h`): NAV-PVT, NAV-SAT and NAV-DOP from `navigation.ubx`, and
 the first PVTGeodetic block of `geodetic.sbf`.
 
+These are the received packets, joined, of recordings in
+[satpulse](https://github.com/jclark/satpulse/tree/0567709ffa9212ecb8fb960c9ac07ccdcbb9b409/gps/testdata/packets)
+(MIT). QGC did not configure these receivers.
+
+| File | Recording | Lines | Shows |
+| --- | --- | --- | --- |
+| mosaic-g5-rtk.sbf | `septentrio/mosaic-G5/rtk.jsonl` | 1-62 | Lost output after connecting, then RTK fixed |
+| mosaic-g5-status.sbf | `septentrio/mosaic-G5/status.jsonl` | 1-12 | RFStatus and ReceiverStatus |
+| lg290p-survey.gps | `quectel/LG290P/survey.jsonl` | 442-476 | The end of a survey |
+| lg290p-rtk.nmea | `quectel/LG290P/rtk.jsonl` | 145-161 | RTK float, then fixed |
+| um980-bestnavxyz.gps | `unicore/UM980/bestnavxyz-dual.jsonl` | 3-16 | ASCII and binary logs mixed |
+| um980-nmea.nmea | `unicore/UM980/nmea-default.jsonl` | 2-57 | The first fix, with the satellites of all systems |
+
 ## Licenses
 
-All oracle projects are BSD-3-Clause; their notices are kept unchanged in `pyubx2-LICENSE`,
-`pysbf2-LICENSE` and `pynmeagps-LICENSE`, which also cover the use of the recordings as fuzzer
-seeds. pyrtcm only decodes the RTCM in `mixed.gps`, which keeps its pyubx2 recording license.
+The satpulse notice is kept unchanged in `satpulse-LICENSE`. All oracle projects are
+BSD-3-Clause; their notices are kept unchanged in `pyubx2-LICENSE`, `pysbf2-LICENSE` and
+`pynmeagps-LICENSE`, which also cover the use of their recordings as fuzzer seeds. pyrtcm only
+decodes the RTCM in `mixed.gps`, which keeps its pyubx2 recording license.
 
 ## Synthetic fixtures
 
@@ -31,7 +45,8 @@ passes to the pinned `UBXMessage`, `NMEAMessage` and `SBFMessage` serializers, w
 layouts, checksums and padding. No QGC code is used to build them. `generate_expectations.py`
 decodes the recordings and the synthetic files back through the pinned readers and writes
 `GPSFixtureExpectations.h`, including each file's SHA-256; no expected value comes from a QGC
-decoder.
+decoder. It also writes `UBXConfigKeyExpectations.h`, which checks each key in `UBXConfigKeys.h`
+against pyubx2's key database: run it again after adding a key.
 
 The files in `../corpus/` are hand-built frames written for QGC's tests (the Unicore and Quectel
 base-status seeds follow Unicore N4 EN R1.6 §7.3.27 and Quectel LG290P Protocol V1.1 §2.3.23 with

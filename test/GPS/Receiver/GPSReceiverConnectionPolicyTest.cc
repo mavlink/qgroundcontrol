@@ -8,6 +8,8 @@
 
 #include "GPSReceiver.h"
 #include "GPSReceiverConnectionPolicy.h"
+#include "GPSReceiverMemory.h"
+#include "GPSReceiverSerialPorts.h"
 #include "GPSTransport.h"
 #include "ManualScheduler.h"
 #include "PositionManager.h"
@@ -157,6 +159,58 @@ void GPSReceiverConnectionPolicyTest::_detectionHistory()
     QVERIFY(!harness.worker()->capturedConfig().allowPersistentChanges);
 }
 
+/// An automatic connection must not set up another receiver with the saved base's settings; the user may.
+void GPSReceiverConnectionPolicyTest::_changedBase()
+{
+    auto configuration = receiverConfiguration(GPS_AUTOMATIC_MANUFACTURER);
+    useTcp(configuration);
+    configuration.tcpHost = QStringLiteral("changed.test");
+    const auto hash = QGCFileHelper::computeHash("tcp:changed.test:2101");
+    const auto cleanup = qScopeGuard([&hash] {
+        QSettings().remove(QStringLiteral("GPS/BaseReceiver/") + hash);
+        QSettings().remove(QStringLiteral("GPS/Detection/Base/") + hash);
+    });
+    const auto connected = [](const PolicyHarness& harness, const QString& identity) {
+        harness.worker()->detected(GPSType::ublox);
+        harness.worker()->ready(identity, 115200);
+    };
+    const QString zed = QStringLiteral("ZED-F9P HPG 1.51");
+    const QString neo = QStringLiteral("NEO-F9P HPGL1L5 1.40");
+    {
+        PolicyHarness harness(configuration);
+        harness.update();
+        QVERIFY(harness.worker());
+        QCOMPARE(harness.worker()->capturedConfig().expected.family, GPSType::automatic);
+        connected(harness, zed);
+    }
+    PolicyHarness harness(configuration);
+    auto& receiver = harness.receiver;
+    harness.update();
+    QVERIFY(harness.worker());
+    QCOMPARE(harness.worker()->capturedConfig().expected.family, GPSType::ublox);
+    QCOMPARE(harness.worker()->capturedConfig().expected.identity, zed);
+    const QString changed = QStringLiteral("Found another receiver");
+    harness.worker()->fail(GPSConnectionError::DifferentReceiver, changed);
+    harness.releaseRetired();
+    QCOMPARE(receiver.errorMessage(), changed);
+    QVERIFY(!receiver.surveyDecisionRequired());
+    QVERIFY(!receiver.reconnecting());
+    QVERIFY(!_retryPending(receiver));
+    QVERIFY(harness.discover());
+    QCOMPARE(harness.attempts(), 1);
+    // Connect accepts the receiver that is there, which is then the base to expect.
+    QVERIFY(receiver.connectReceiver());
+    QCOMPARE(harness.worker()->capturedConfig().expected.family, GPSType::automatic);
+    connected(harness, neo);
+    QVERIFY(receiver.errorMessage().isEmpty());
+    receiver.disconnectReceiver();
+    harness.releaseRetired();
+    PolicyHarness restarted(configuration);
+    restarted.update();
+    QVERIFY(restarted.worker());
+    QCOMPARE(restarted.worker()->capturedConfig().expected.identity, neo);
+}
+
 void GPSReceiverConnectionPolicyTest::_expiredDetectionHistory()
 {
     auto configuration = receiverConfiguration(GPS_AUTOMATIC_MANUFACTURER);
@@ -165,7 +219,7 @@ void GPSReceiverConnectionPolicyTest::_expiredDetectionHistory()
     configuration.tcpHost = QStringLiteral("expire.test");
     PolicyHarness harness(configuration);
     auto& receiver = harness.receiver;
-    const auto key = receiver._detectionKey(false, QStringLiteral("tcp:expire.test:2101"), {});
+    const auto key = GPSReceiverMemory(QStringLiteral("tcp:expire.test:2101"), false).detectionKey();
     const auto cleanup = qScopeGuard([&key] { QSettings().remove(key); });
     const auto success = [&] {
         QVERIFY(receiver.connectReceiver());
@@ -1071,6 +1125,31 @@ void GPSReceiverConnectionPolicyTest::_savedReceiverReplacesDiscovery()
     }
 }
 
+void GPSReceiverConnectionPolicyTest::_discoveryReplacesClearedReceiver()
+{
+    const auto port = rtkPort();
+    auto configuration = discoveryConfiguration();
+    configuration.serialDevice = port.systemLocation;
+    PolicyHarness harness(configuration, {port});
+    QVERIFY(harness.discover());
+    harness.worker()->ready();
+    _failSession(harness.worker(), GPSConnectionError::DeviceError);
+    harness.releaseRetired();
+    QVERIFY(harness.receiver.reconnecting());
+
+    // Turned off during a retry, the saved receiver is no longer the one to connect.
+    configuration.autoConnect = false;
+    harness.receiver.setConfiguration(configuration);
+    configuration.serialDevice.clear();
+    harness.receiver.setConfiguration(configuration);
+    configuration.autoConnect = true;
+    harness.receiver.setConfiguration(configuration);
+    QVERIFY(harness.discover());
+    QVERIFY2(harness.receiver.errorMessage().isEmpty(), qPrintable(harness.receiver.errorMessage()));
+    QCOMPARE(harness.attempts(), 2);
+    QCOMPARE(harness.receiver.activeEndpoint(), port.systemLocation);
+}
+
 void GPSReceiverConnectionPolicyTest::_excludedPorts_data()
 {
     QTest::addColumn<QString>("reason");
@@ -1242,20 +1321,26 @@ void GPSReceiverConnectionPolicyTest::_savedSerialWaitsForReturningPort_data()
 {
     QTest::addColumn<bool>("autoConnect");
     QTest::addColumn<uint>("baud");
-    QTest::newRow("connect-automatically") << true << 4800U;
-    QTest::newRow("manual-only") << false << 4800U;
+    QTest::addColumn<QString>("device");
+    QTest::addColumn<QString>("label");
+    const QString saved = QStringLiteral("/test/saved");
+    QTest::newRow("connect-automatically") << true << 4800U << saved << saved;
+    QTest::newRow("manual-only") << false << 4800U << saved << saved;
+    QTest::newRow("usb-port") << true << 4800U << QStringLiteral("/test/by-path/pci-0000:00:14.0-usb-0:2.4:1.0") << GPSReceiverSerialPorts::tr("USB port %1").arg("2.4");
     // Without a rate, the session of a passive receiver listens for it.
-    QTest::newRow("listens-for-baud-rate") << true << 0U;
+    QTest::newRow("listens-for-baud-rate") << true << 0U << saved << saved;
 }
 
 void GPSReceiverConnectionPolicyTest::_savedSerialWaitsForReturningPort()
 {
     QFETCH(bool, autoConnect);
     QFETCH(uint, baud);
-    const QString device = QStringLiteral("/test/saved");
+    QFETCH(QString, device);
+    QFETCH(QString, label);
     const QList<SerialPortManager::Port> present{serialPort(QStringLiteral("/test/other")), serialPort(device)};
     auto configuration = savedSerialConfiguration(autoConnect);
     configuration.serialBaudRate = baud;
+    configuration.serialDevice = device;
     PolicyHarness harness(configuration);
     GPSReceiver& receiver = harness.receiver;
 
@@ -1274,7 +1359,7 @@ void GPSReceiverConnectionPolicyTest::_savedSerialWaitsForReturningPort()
         QVERIFY(!receiver.reconnecting());
         return;
     }
-    QCOMPARE(receiver.errorMessage(), GPSReceiver::tr("Waiting for the receiver on %1.").arg(device));
+    QCOMPARE(receiver.errorMessage(), GPSReceiver::tr("Waiting for the receiver on %1.").arg(label));
     QCOMPARE(receiver.statusText(), GPSReceiver::tr("Waiting for USB receiver..."));
     harness.serial.plug(present);
     harness.update();

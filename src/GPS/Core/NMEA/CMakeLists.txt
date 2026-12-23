@@ -7,7 +7,6 @@
 target_sources(
     QGCGPSCore
     PRIVATE
-        GPSASCIILog.h
         NMEAFramer.h
         NMEANavigationEpoch.cc
         NMEANavigationEpoch.h

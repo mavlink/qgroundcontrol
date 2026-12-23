@@ -1,6 +1,6 @@
 about Consent reaches the detected Quectel, which saves its base role and restarts
 request type=automatic role=rtk-base mode=survey-in accuracy=15.0000m duration=10s compact=0 persistent=1 baud=0
-configure configured=1 baud=0->460800 failure=none ready=1 elapsed=17331ms
+configure configured=1 baud=0->460800 failure=none ready=1 elapsed=17333ms
   identity "LG290P03AANR01A03S"
   detected type=quectel baud=460800 evidence="identity query"
   baud 115200 configured

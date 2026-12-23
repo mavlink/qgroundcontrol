@@ -97,8 +97,20 @@ struct GPSReceiverHint
     unsigned baud = 0;
 };
 
-/// One connection's receiver request. GPSType::passive receives NMEA/RTCM without issuing receiver configuration
-/// commands; every other type configures an RTK base.
+/// The receiver a saved base connection last configured. An automatic connection configures no other model.
+struct GPSKnownReceiver
+{
+    /// Automatic accepts any receiver.
+    GPSType family = GPSType::automatic;
+    /// Model and firmware as the receiver reported them; empty when the family reports neither.
+    QString identity;
+
+    /// Whether @a model, empty when unknown, can be this receiver. Its firmware may have changed.
+    [[nodiscard]] bool matchesModel(const QString& model) const { return identity.isEmpty() || model.isEmpty() || identity == model || identity.startsWith(model + u' '); }
+};
+
+/// One connection's receiver request. GPSType::passive receives the output the receiver already sends, unless
+/// setUpPosition asks to turn it on first; every other type configures an RTK base.
 struct GPSReceiverConfig
 {
     GPSBaseStationConfig base{};
@@ -108,6 +120,9 @@ struct GPSReceiverConfig
     bool allowPersistentChanges = false;
     GPSSurveyAction surveyAction = GPSSurveyAction::Protect;
     GPSReceiverHint preferred{};
+    GPSKnownReceiver expected{};
+    /// Before listening, a passive session makes a u-blox receiver report its own position (GPSDriver::setUpPosition()).
+    bool setUpPosition = false;
 };
 
 enum class GPSReceiverConfigError
@@ -141,6 +156,9 @@ enum class GPSReceiverConfigError
 [[nodiscard]] QString gpsReceiverConfigErrorText(GPSReceiverConfigError error);
 /// An empty diagnostic means the receiver supports the role and all supplied settings.
 [[nodiscard]] QString gpsReceiverConfigError(GPSType type, const GPSReceiverConfig& config);
+
+/// Tells the user that @a found answered where @a expected was the base.
+[[nodiscard]] QString gpsDifferentReceiverText(const QString& found, const GPSKnownReceiver& expected);
 
 /// Fits a GPSType::automatic request to the family detection found. Consent to persistent changes is a permission, so
 /// it lapses where the family has no persistent configuration; a compact-observation request lapses where the family

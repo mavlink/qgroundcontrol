@@ -49,7 +49,6 @@ public:
     int sampleCount() const { return _sampleCount; }
 
     Q_INVOKABLE bool parseFile(const QString& filePath);
-    Q_INVOKABLE void parseFileAsync(const QString& filePath);
     Q_INVOKABLE void clear();
     Q_INVOKABLE QVariantList fieldSamples(const QString& fieldName) const;
     Q_INVOKABLE double fieldValueAt(const QString& fieldName, double timestampSeconds) const;
@@ -68,7 +67,6 @@ signals:
     void detectedVehicleTypeChanged();
     void timeRangeChanged();
     void sampleCountChanged();
-    void parseFileFinished(const QString& filePath, bool ok, const QString& errorMessage);
 
 private:
     void _setParseError(const QString& error);
@@ -86,5 +84,4 @@ private:
     double _minTimestamp = -1.0;
     double _maxTimestamp = -1.0;
     int _sampleCount = 0;
-    quint64 _parseRequestId = 0;
 };

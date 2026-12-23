@@ -126,6 +126,7 @@ inline constexpr size_t VALSET_CAPACITY = 256;
 inline constexpr uint8_t NO_OUTPUT = 0;
 /// Base stations always use the stationary navigation model.
 inline constexpr uint8_t STATIONARY_DYNAMIC_MODEL = 2;
+inline constexpr uint8_t PORTABLE_DYNAMIC_MODEL = 0;
 /// NAV-SAT every tenth survey epoch.
 inline constexpr uint8_t SURVEY_SATELLITE_RATE = 10;
 /// Satellites every 2 s at the 1 Hz base rate, as during a 5 Hz survey; the survey divisor would leave no margin
@@ -195,6 +196,12 @@ struct ValsetBatch
 /// Stops RTCM output, including observations a previous session left in the other MSM format.
 [[nodiscard]] ValsetBatch disableRTCMOutput();
 [[nodiscard]] ValsetBatch disableTimeMode();
+/// The motion model receivers ship with, instead of the stationary one of a base.
+[[nodiscard]] ValsetBatch portableNavigation();
+/// Accepts RTCM corrections. Receivers without RTK reject it.
+[[nodiscard]] ValsetBatch correctionInput();
+/// Position, satellite and accuracy output on one port. Receivers without that port reject it.
+[[nodiscard]] std::vector<ValsetBatch> positionOutput(MsgOutPort port);
 [[nodiscard]] ValsetBatch surveyIn(const GPSBaseStationConfig::SurveyIn& survey);
 [[nodiscard]] ValsetBatch fixedBase(const GPSBaseStationConfig::Fixed& fixed);
 /// Base output at 1 Hz: station position, the observations of GPS and of the constellations @a base selects, in its

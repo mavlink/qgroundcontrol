@@ -17,6 +17,7 @@ add_qgc_test_suites(
     ObjectListModelBaseTest
     PreFlightCheckModelTest
     QGCCheckBoxSliderTest
+    QGCComboBoxTest
     QGCGeoBoundingCubeTest
     QmlObjectListModelTest
     QmlUnitsConversionTest

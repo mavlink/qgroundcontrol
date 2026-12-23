@@ -11,6 +11,11 @@ DECLARE_SETTINGGROUP(RemoteID, "RemoteID")
 {
     migrateLegacyOperatorID();
 
+    // The takeoff location was selectable but never supported: it sent the live position under the wrong type
+    if (locationType()->rawValue().toInt() == static_cast<int>(LocationType::TAKEOFF)) {
+        locationType()->setRawValue(static_cast<int>(LocationType::LIVE));
+    }
+
     // Reject UI writes of invalid EU operator IDs so a stored EU ID is always valid by construction
     operatorIDEU()->metaData()->setCustomCookedValidator(&RemoteIDSettings::_euOperatorIDCookedValidator);
 

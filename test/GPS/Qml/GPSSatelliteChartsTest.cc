@@ -63,15 +63,14 @@ struct SatelliteDrawer
         if (!viewport) {
             return false;
         }
-        charts = engine.create(sourceQmlUrl(QStringLiteral("GPS/Qml/GPSSatelliteView.qml")),
+        charts = engine.create(sourceQmlUrl(QStringLiteral("GPS/Qml/Satellites/GPSSatelliteView.qml")),
                                {{QStringLiteral("facts"), QVariant::fromValue(harness.receiver.facts())}, {QStringLiteral("width"), width}});
         view = qobject_cast<QQuickItem*>(charts.get());
         if (!view) {
             return false;
         }
         view->setParentItem(viewport->property("contentItem").value<QQuickItem*>());
-        auto* toggle = view->findChild<QQuickItem*>(QStringLiteral("gpsSatelliteViewToggle"));
-        if (!window.show(viewport) || !toggle || !toggle->setProperty("checked", true) || !window.waitForPolish()) {
+        if (!window.show(viewport) || !window.waitForPolish()) {
             return false;
         }
         usedOnly = view->findChild<QQuickItem*>(QStringLiteral("gpsSatellitesUsedOnly"));

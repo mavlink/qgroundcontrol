@@ -37,6 +37,8 @@ private slots:
     void _saveIdenticalSurvey();
     void _surveySaveOwnership();
     void _surveyDecision();
+    void _siteAveraging();
+    void _errorShownWithStatus();
     void _connectionDetails();
     void _copyConnectionDetails();
     void _unstableConnectionWarning();
@@ -47,10 +49,12 @@ private slots:
     void _automaticOffersQuectelConsent();
     void _correctionConstellations();
     void _correctionOutputWarning();
+    void _correctionUse();
     void _compactCorrectionsToggle();
     void _consentIsOneUse();
     void _warningWidth_data();
     void _warningWidth();
     void _serialSelectionTracksFacts();
     void _horizontalAccuracyLabel();
+    void _recordsReceiverData();
 };

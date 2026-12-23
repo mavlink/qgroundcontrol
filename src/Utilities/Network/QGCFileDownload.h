@@ -6,15 +6,21 @@
 #include <memory>
 
 #include <QtCore/QObject>
+#include <QtCore/QPointer>
 #include <QtCore/QUrl>
 #include <QtNetwork/QNetworkReply>
 #include <QtNetwork/QNetworkRequest>
 
 #include "QGCNetworkHelper.h"
 
+class BackgroundJob;
 class QNetworkAccessManager;
 class QAbstractNetworkCache;
-class QGCCompressionJob;
+namespace Compression {
+
+struct Outcome;
+
+}
 class QCryptographicHash;
 class QSaveFile;
 
@@ -24,7 +30,7 @@ class QSaveFile;
 /// - HTTP/HTTPS and local file:// downloads
 /// - Automatic redirect handling
 /// - Progress reporting with cancellation
-/// - Optional auto-decompression of .gz/.xz/.zst/.bz2 files
+/// - Optional auto-decompression of .gz and .xz files
 /// - Optional SHA-256 hash verification
 /// - Streaming to file (memory-efficient)
 /// - QML-compatible properties and signals
@@ -202,7 +208,7 @@ private slots:
     void _onDownloadProgress(qint64 bytesReceived, qint64 totalBytes);
     void _onDownloadFinished();
     void _onDownloadError(QNetworkReply::NetworkError code);
-    void _onDecompressionFinished(bool success);
+    void _onDecompressionFinished(const Compression::Outcome& outcome, const QString& decompressedPath);
     void _onReadyRead();
 
 private:
@@ -219,7 +225,7 @@ private:
 
     QNetworkAccessManager* _networkManager = nullptr;
     QNetworkReply* _currentReply = nullptr;
-    QGCCompressionJob* _decompressionJob = nullptr;
+    QPointer<BackgroundJob> _decompressionJob;
     QSaveFile* _outputFile = nullptr;
     std::unique_ptr<QCryptographicHash> _receivedHash;
 

@@ -89,9 +89,11 @@ public:
     static constexpr unsigned BRIDGE_BAUDRATE = 115200;
     /// Received bytes a link buffers before it stops taking more (TCP), retires the session (serial) or drops the
     /// oldest (UDP).
-    static constexpr qint64 READ_BUFFER_BYTES = 64 * 1024;
+    static constexpr qint64 READ_BUFFER_BYTES = qint64{64} * 1024;
     /// Bytes a link queues for writing at once.
-    static constexpr qint64 WRITE_BUFFER_BYTES = 4 * 1024;
+    static constexpr qint64 WRITE_BUFFER_BYTES = qint64{4} * 1024;
+    /// Bytes of corrections a link holds for a receiver, about two epochs of full observations.
+    static constexpr qint64 CORRECTION_BUFFER_BYTES = qint64{8} * 1024;
 
     /// A nonpositive timeout polls immediately available input. Failures never carry usable stream bytes. An empty
     /// @a buffer reports the failure of a failed link without reading.
@@ -103,6 +105,11 @@ public:
     /// Counts describe transport progress, never receiver acknowledgement.
     /// A failed operation that accepted bytes retires the connection; open a new session before writing again.
     GPSWriteResult write(QByteArrayView bytes, QDeadlineTimer deadline);
+
+    /// Queues @a bytes behind earlier ones without waiting; later reads send them. Refuses all of them when the link cannot
+    /// send or would hold more than CORRECTION_BUFFER_BYTES, so a slow link loses corrections and never its input. Unlike
+    /// the other operations, an event dispatched by a wait may call it. Not for a link that also gets configuration writes.
+    [[nodiscard]] virtual bool queueCorrection(QByteArrayView) { return false; }
 
     /// Sets the link baud rate. Returns true on success. By default only a healthy link's fixed rate succeeds, as a
     /// network bridge cannot change it. A refused rate leaves the link usable unless fatalError() reports otherwise.

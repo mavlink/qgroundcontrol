@@ -18,7 +18,7 @@ class VehicleGPSFactGroup : public FactGroup
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("")
-    // Both enums have an Unknown value, so QML names them with their enum, such as AuthenticationState.Ok.
+    // Several enums have an Unknown value, so QML names them with their enum, such as AuthenticationState.Ok.
     Q_CLASSINFO("RegisterEnumClassesUnscoped", "false")
 
     // clang-format off
@@ -61,6 +61,20 @@ public:
         Primary,
         Secondary,
     };
+
+    /// MAVLink GPS_FIX_TYPE, the values of the lock Fact.
+    enum class FixType
+    {
+        NoGps = 0,
+        NoFix = 1,
+        Fix2D = 2,
+        Fix3D = 3,
+        Differential = 4,
+        RtkFloat = 5,
+        RtkFixed = 6,
+        Static = 7,
+    };
+    Q_ENUM(FixType)
 
     /// MAVLink GPS_JAMMING_STATE and GPS_SPOOFING_STATE, which share their values.
     enum class InterferenceState

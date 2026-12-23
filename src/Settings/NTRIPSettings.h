@@ -4,43 +4,9 @@
 #include <QtCore/QString>
 #include <QtQmlIntegration/QtQmlIntegration>
 
+#include "NTRIPSavedCaster.h"
+#include "SavedList.h"
 #include "SettingsGroup.h"
-
-struct NTRIPConnectionConfig;
-
-/// A caster connection saved under a name, which the NTRIP connection settings can be filled from.
-struct NTRIPSavedCaster
-{
-    Q_GADGET
-    QML_VALUE_TYPE(ntripSavedCaster)
-
-    // clang-format off
-    Q_PROPERTY(QString name       MEMBER name       FINAL)
-    Q_PROPERTY(QString host       MEMBER host       FINAL)
-    Q_PROPERTY(int     port       MEMBER port       FINAL)
-    Q_PROPERTY(QString mountpoint MEMBER mountpoint FINAL)
-    Q_PROPERTY(QString endpoint   READ   endpoint   FINAL)
-    Q_PROPERTY(bool    useTls     MEMBER useTls     FINAL)
-    // clang-format on
-
-public:
-    QString name;
-    QString host;
-    int port = 2101;
-    QString username;
-    /// Stored as ntripPassword is, in the settings. QML does not read it.
-    QString password;
-    QString mountpoint;
-    bool useTls = false;
-    bool allowSelfSignedCerts = false;
-    /// The self-signed certificate trusted for this caster when it was saved, as ntripPinnedCertificate holds it;
-    /// empty when none was.
-    QString pinnedCertificate;
-
-    [[nodiscard]] NTRIPConnectionConfig connection() const;
-    [[nodiscard]] QString endpoint() const;
-    bool operator==(const NTRIPSavedCaster&) const = default;
-};
 
 class NTRIPSettings : public SettingsGroup
 {
@@ -59,9 +25,8 @@ public:
     enum SavedCasterLimit : int
     {
         MaxSavedCasters = 20,
-        MaxSavedCasterNameLength = 64,
-        /// Of the host, the user name, the password and the mountpoint.
-        MaxSavedCasterTextLength = 255,
+        MaxSavedCasterNameLength = SavedList::MAX_NAME_LENGTH,
+        MaxSavedCasterTextLength = NTRIPSavedCaster::MAX_TEXT_LENGTH,
     };
     Q_ENUM(SavedCasterLimit)
 
@@ -119,15 +84,10 @@ public:
     DEFINE_SETTINGFACT(ntripPinnedCertificate)
     DEFINE_SETTINGFACT(ntripGgaPositionSource)
     DEFINE_SETTINGFACT(ntripGgaIntervalSec)
-    /// Not shown in the UI: the URLs of the casters found to take NTRIP version 1 requests only, the latest last, so
-    /// that they are asked in that form at once after a restart. A caster is taken out when it no longer accepts
-    /// such a request.
-    DEFINE_SETTINGFACT(ntripVersion1Casters)
     /// Not shown in the UI: the saved casters as JSON, each with its password.
     DEFINE_SETTINGFACT(ntripSavedCasters)
     DEFINE_SETTINGFACT(ntripFailoverEnabled)
     DEFINE_SETTINGFACT(ntripRequireVehicle)
-    DEFINE_SETTINGFACT(ntripDataCapMB)
 
 signals:
     void savedCastersChanged();

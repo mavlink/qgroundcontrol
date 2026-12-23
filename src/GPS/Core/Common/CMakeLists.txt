@@ -15,6 +15,7 @@ target_sources(
         GPSReceiverConfig.h
         GPSReceiverDescriptor.cc
         GPSReceiverDescriptor.h
+        GPSReceiverReports.cc
         GPSReceiverReports.h
         GPSTime.h
         GPSType.h

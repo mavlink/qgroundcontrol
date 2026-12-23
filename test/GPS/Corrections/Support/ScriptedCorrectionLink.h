@@ -10,6 +10,8 @@ struct ScriptedCorrectionLink
     QList<RTCMMAVLink::VehicleFix> vehicles{};
     int rejectAt = 0;
     QList<GPSRTCMPacket> attempts{};
+    QString name{};
+    qint32 baud = 0;
 
     RTCMMAVLink::Output output()
     {
@@ -18,7 +20,10 @@ struct ScriptedCorrectionLink
                         attempts.append(packet);
                         return ++index != rejectAt;
                     },
-                .vehicles = vehicles};
+                .vehicles = vehicles,
+                .linkName = name,
+                .baud = baud,
+                .link = this};
     }
 };
 

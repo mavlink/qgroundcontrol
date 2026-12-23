@@ -1,6 +1,7 @@
 #include "GPSManager.h"
 
 #include <optional>
+#include <utility>
 
 #include <QtCore/QApplicationStatic>
 #include <QtCore/QPointer>
@@ -49,7 +50,7 @@ GPSManager::GPSManager(QObject* parent, RuntimeScheduler* scheduler, SerialPortM
     , _scheduler(RuntimeScheduler::orDefault(scheduler, nullptr))
     , _corrections(new GPSCorrectionManager(this, _scheduler))
     , _positionManager(new PositionManager(this, _scheduler))
-    , _positionReceiver(new GPSReceiver(this, _scheduler, receiverDependencies({.positions = _positionManager, .positionOnly = true}, serialPorts)))
+    , _positionReceiver(new GPSReceiver(this, _scheduler, receiverDependencies({.corrections = _corrections, .positions = _positionManager, .positionOnly = true}, serialPorts)))
     , _receiver(new GPSReceiver(this, _scheduler, receiverDependencies({.corrections = _corrections, .positions = _positionManager}, serialPorts)))
     , _ntripManager(new NTRIPManager(this, _scheduler, {.corrections = _corrections, .network = new QGCNetworkAvailabilityMonitor(this)}))
     , _vehicleGga(new NTRIPVehicleGgaSource(_scheduler, this))
@@ -57,6 +58,12 @@ GPSManager::GPSManager(QObject* parent, RuntimeScheduler* scheduler, SerialPortM
     qCDebug(GPSManagerLog) << this;
     _receiver->setOtherReceiver(_positionReceiver);
     _positionReceiver->setOtherReceiver(_receiver);
+    connect(_receiver, &GPSReceiver::receiverChanged, this, &GPSManager::_updateBaseStart);
+    connect(_receiver, &GPSReceiver::errorMessageChanged, this, &GPSManager::_updateBaseStart);
+    connect(_receiver, &GPSReceiver::configurationChanged, this, &GPSManager::_updateBaseStart);
+    for (GPSReceiver* const receiver : {_receiver, _positionReceiver}) {
+        connect(receiver, &GPSReceiver::receiverChanged, this, &GPSManager::_updateNtripReceiver);
+    }
     _positionManager->setPlatformSourceFactory([](QObject* sourceParent) { return QGCCorePlugin::instance()->createPositionSource(sourceParent); });
     if (!scheduler) {
         // The last child, so the services it runs are destroyed before it.
@@ -94,6 +101,43 @@ bool GPSManager::saveCurrentBasePosition(const QString& siteName)
          .accuracy = base->accuracyMeters});
     facts->_setBasePositionSaveResult(revision, saved);
     return saved;
+}
+
+bool GPSManager::startBaseAtSite(const QString& siteName)
+{
+    RTKSettings* const settings = SettingsManager::instance()->rtkSettings();
+    if (_receiver->effectiveConnectionType() == RTKSettings::Udp || !settings->useBaseSite(siteName)) {
+        return false;
+    }
+    const bool passive = settings->receiverRole()->rawValue().toInt() == RTKSettings::Passive;
+    settings->useFixedBasePosition()->setRawValue(static_cast<int>(BaseModeDefinition::Mode::BaseFixed));
+    settings->receiverRole()->setRawValue(RTKSettings::ConfiguredBase);
+    _receiver->restart();
+    _startingBase = _startingBase || passive;
+    _updateBaseStart();
+    return true;
+}
+
+void GPSManager::returnToPassive()
+{
+    SettingsManager::instance()->rtkSettings()->receiverRole()->setRawValue(RTKSettings::Passive);
+    _receiver->restart();
+}
+
+void GPSManager::_updateBaseStart()
+{
+    if (_receiver->facts()->telemetryAvailable() || _receiver->configuration().receiverRole != RTKSettings::ConfiguredBase) {
+        _startingBase = false;
+    }
+    const bool failed = _startingBase && !_receiver->hasReceiver() && !_receiver->errorMessage().isEmpty();
+    if (std::exchange(_baseStartFailed, failed) != failed) {
+        emit baseStartFailedChanged();
+    }
+}
+
+void GPSManager::_updateNtripReceiver()
+{
+    _ntripManager->setReceiverConnected(_receiver->takesCorrections() || _positionReceiver->takesCorrections());
 }
 
 void GPSManager::init()

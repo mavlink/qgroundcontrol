@@ -7,8 +7,8 @@
 #include <QtCore/QStandardPaths>
 #include <QtNetwork/QNetworkAccessManager>
 
-#include "QGCCompression.h"
-#include "QGCCompressionJob.h"
+#include "Compression.h"
+#include "CompressionJob.h"
 #include "QGCFileHelper.h"
 #include "QGCLoggingCategory.h"
 
@@ -191,8 +191,9 @@ void QGCFileDownload::cancel()
         _currentReply->abort();
     }
 
-    if (_decompressionJob != nullptr && _decompressionJob->isRunning()) {
+    if (_decompressionJob) {
         _decompressionJob->cancel();
+        _compressedFilePath.clear();
     }
 
     _cleanup();
@@ -304,7 +305,7 @@ void QGCFileDownload::_onDownloadFinished()
     qCDebug(QGCFileDownloadLog) << "Download finished:" << _localPath << "size:" << QFileInfo(_localPath).size();
 
     // Auto-decompress if enabled and file is compressed
-    if (_autoDecompress && QGCCompression::isCompressedFile(_localPath)) {
+    if (_autoDecompress && Compression::isCompressedFile(_localPath)) {
         _startDecompression();
         return;
     }
@@ -354,15 +355,9 @@ void QGCFileDownload::_onDownloadError(QNetworkReply::NetworkError code)
     _setErrorString(errorMsg);
 }
 
-void QGCFileDownload::_onDecompressionFinished(bool success)
+void QGCFileDownload::_onDecompressionFinished(const Compression::Outcome& outcome, const QString& decompressedPath)
 {
-    if (_state == State::Cancelled) {
-        _compressedFilePath.clear();
-        return;
-    }
-
-    if (success) {
-        const QString decompressedPath = _decompressionJob->outputPath();
+    if (outcome) {
         qCDebug(QGCFileDownloadLog) << "Decompression completed:" << decompressedPath;
 
         // Remove compressed file if different from output
@@ -376,7 +371,7 @@ void QGCFileDownload::_onDecompressionFinished(bool success)
         _setState(State::Completed);
         _emitFinished(true, _localPath, QString());
     } else {
-        const QString error = tr("Decompression failed: %1").arg(_decompressionJob->errorString());
+        const QString error = tr("Decompression failed: %1").arg(outcome.description());
         qCWarning(QGCFileDownloadLog) << error;
         _setErrorString(error);
         _setState(State::Failed);
@@ -540,17 +535,13 @@ bool QGCFileDownload::_verifyHash()
 void QGCFileDownload::_startDecompression()
 {
     _compressedFilePath = _localPath;
-    const QString decompressedPath = QGCCompression::strippedPath(_localPath);
+    const QString decompressedPath = Compression::strippedPath(_localPath);
 
     qCDebug(QGCFileDownloadLog) << "Starting decompression:" << _localPath << "->" << decompressedPath;
 
     _setState(State::Decompressing);
 
-    if (_decompressionJob == nullptr) {
-        _decompressionJob = new QGCCompressionJob(this);
-        connect(_decompressionJob, &QGCCompressionJob::progressChanged, this, &QGCFileDownload::decompressionProgress);
-        connect(_decompressionJob, &QGCCompressionJob::finished, this, &QGCFileDownload::_onDecompressionFinished);
-    }
-
-    _decompressionJob->decompressFile(_localPath, decompressedPath);
+    _decompressionJob = CompressionJob::startDecompression(this, _localPath, decompressedPath, Compression::kDefaultMaxDecompressedFileBytes,
+                                                           [this, decompressedPath](const Compression::Outcome& outcome) { _onDecompressionFinished(outcome, decompressedPath); });
+    connect(_decompressionJob, &BackgroundJob::progressChanged, this, &QGCFileDownload::decompressionProgress);
 }

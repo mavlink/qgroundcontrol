@@ -127,6 +127,9 @@ public:
     /// when none was probed, unless a failure is already recorded.
     void failNoAnswer(std::span<const unsigned> rates);
 
+    /// Fails control when the receiver's @a model is not the one @a expected, naming its @a identity in the detail.
+    [[nodiscard]] bool acceptModel(const QByteArray& model, const QString& identity, const GPSKnownReceiver& expected);
+
     /// The command outcome that reports the sticky failure; Pending while healthy.
     [[nodiscard]] GPSCommandOutcome failureOutcome() const;
 

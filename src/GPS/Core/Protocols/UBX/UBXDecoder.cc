@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <limits>
 #include <string_view>
 #include <utility>
 #include <variant>
@@ -32,8 +33,17 @@ constexpr uint8_t PVT_VALID_TIME = 0x02;
 constexpr uint8_t PVT_FULLY_RESOLVED = 0x04;
 constexpr uint8_t PVT_FIX_3D = 3;
 constexpr uint16_t PVT_INVALID_LLH = 0x01;
+constexpr unsigned PVT_CORRECTION_AGE_SHIFT = 1;
+constexpr uint16_t PVT_CORRECTION_AGE_MASK = 0x0f;
+/// Limits in seconds of the ranges lastCorrectionAge numbers from 1. The last range has no upper limit.
+constexpr auto PVT_CORRECTION_AGES = std::to_array<double>({0, 1, 2, 5, 10, 15, 20, 30, 45, 60, 90, 120});
 constexpr uint8_t FIX_OK = 0x01;
 constexpr uint8_t DIFFERENTIAL_SOLUTION = 0x02;
+constexpr uint32_t RELPOSNED_FIX_OK = 0x001;
+constexpr uint32_t RELPOSNED_CARRIER_MASK = 0x018;
+constexpr uint32_t RELPOSNED_CARRIER_FIXED = 0x010;
+constexpr uint32_t RELPOSNED_IS_MOVING = 0x020;
+constexpr uint32_t RELPOSNED_HEADING_VALID = 0x100;
 constexpr uint32_t NAV_SAT_USED = 0x08;
 constexpr uint8_t NAV_SVINFO_USED = 0x01;
 constexpr uint8_t UNKNOWN_GLONASS_SLOT = 255;
@@ -49,7 +59,7 @@ GPSPositionReport::FixType navigationFix(uint8_t wireFix, uint8_t flags)
         return Fix::NoFix;
     case 5:
         // Time only: a receiver in time mode, such as a base station, holds its surveyed or fixed position.
-        return Fix::Fix3D;
+        return Fix::Static;
     case 1:
         return Fix::Extrapolated;
     case 2:
@@ -99,6 +109,14 @@ GPSIntegrityReport::AntennaState antennaState(uint8_t status)
     default:
         return GPSIntegrityReport::AntennaState::Unknown;
     }
+}
+
+/// Whether NAV-RELPOSNED reports the heading of a vehicle or tripod carrying both antennas. An ordinary rover reports the
+/// direction from its base station instead, which says nothing about where the rover points.
+bool movingBaseHeading(uint32_t flags)
+{
+    constexpr uint32_t REQUIRED = RELPOSNED_FIX_OK | RELPOSNED_IS_MOVING | RELPOSNED_HEADING_VALID;
+    return (flags & REQUIRED) == REQUIRED && (flags & RELPOSNED_CARRIER_MASK) == RELPOSNED_CARRIER_FIXED;
 }
 
 /// One satellite as NAV-SAT and NAV-SVINFO describe it. The receiver reports an elevation out of range for a
@@ -232,6 +250,7 @@ GPSReceiveUpdates Protocol::_decode(uint16_t message, std::span<const uint8_t> p
         const bool validFix = pvt.fixType == PVT_FIX_3D && (pvt.flags & FIX_OK) && !(pvt.flags3 & PVT_INVALID_LLH);
         if (!_measuredPosition && validFix && pvt.hAcc <= MAX_ACCURACY_MM && pvt.vAcc <= MAX_ACCURACY_MM && std::isfinite(latitude) && std::isfinite(longitude)) {
             _measuredPosition = GPSEllipsoidPosition{latitude, longitude, pvt.height * 1e-3};
+            _measuredAccuracyMeters = std::hypot(pvt.hAcc * 1e-3, pvt.vAcc * 1e-3);
         }
         return GPSReceiveUpdate::Activity;
     }
@@ -270,6 +289,9 @@ bool Protocol::_accept(uint16_t message, std::span<const uint8_t> payload)
         return _controller.readbackPending() || _controller.readbackReplyOutstanding();
     case Msg::CFG_MSG.value():
         return _controller.ratePollPending();
+    case Msg::NAV_RELPOSNED.value():
+        // A base has no heading to report, so its configuration stops the message.
+        return (navigation && !_ready) || disable();
     case Msg::NAV_SVIN.value():
     case Msg::MON_VER.value():
         return true;
@@ -308,9 +330,15 @@ void Protocol::_decodeEpoch(uint16_t message, std::span<const uint8_t> payload, 
         }
         navigation.speedMetersPerSecond = static_cast<float>(pvt.gSpeed) * 1e-3f;
         navigation.courseRadians = static_cast<float>(pvt.headMot * 1e-5 * GPSProtocolMath::DEG_TO_RAD);
+        navigation.courseAccuracyRadians = static_cast<float>(pvt.headAcc * 1e-5 * GPSProtocolMath::DEG_TO_RAD);
+        navigation.velocityDownMetersPerSecond = static_cast<float>(pvt.velD) * 1e-3f;
         // Receiver time that is not valid publishes 0, the defined "unavailable" value, so a receiver that lost
         // time never keeps reporting the last known time.
         const bool timeValid = (pvt.valid & PVT_VALID_DATE) && (pvt.valid & PVT_VALID_TIME) && (pvt.valid & PVT_FULLY_RESOLVED);
+        if (const size_t range = (pvt.flags3 >> PVT_CORRECTION_AGE_SHIFT) & PVT_CORRECTION_AGE_MASK; range > 0) {
+            const double upper = range < PVT_CORRECTION_AGES.size() ? PVT_CORRECTION_AGES[range] : std::numeric_limits<double>::infinity();
+            navigation.correctionAge = GPSCorrectionAge{.minimumSeconds = PVT_CORRECTION_AGES[(std::min) (range, PVT_CORRECTION_AGES.size()) - 1], .maximumSeconds = upper};
+        }
         navigation.utcTimeUs = timeValid ? GPSProtocolMath::utcMicroseconds(pvt.year, pvt.month, pvt.day, pvt.hour, pvt.min, pvt.sec, pvt.nano) : 0;
         epoch.hasPvt = true;
         _epochStarted = true;
@@ -358,6 +386,13 @@ GPSReceiveUpdates Protocol::_decodeHandled(uint16_t message, std::span<const uin
         return GPSReceiveUpdate::Satellites;
     case Msg::NAV_SVIN.value():
         return _decodeSurveyIn(payload, context);
+    case Msg::NAV_RELPOSNED.value():
+        if (payload.size() == UBX::WIRE_SIZE<UBX::NavRelposned>) {
+            const auto relative = Wire::decode<UBX::NavRelposned>(payload);
+            const bool valid = movingBaseHeading(relative.flags);
+            context.publishHeading(valid ? relative.relPosHeading * 1e-5 : NAN, valid ? relative.accHeading * 1e-5 : NAN);
+        }
+        return GPSReceiveUpdate::Activity;
     case Msg::NAV_STATUS.value(): {
         const auto status = Wire::decode<UBX::NavStatus>(payload);
         _integrity.spoofing.state = GPSIntegrityReport::spoofingStateFromValue((status.flags2 >> 3) & 0x03);

@@ -22,11 +22,12 @@
 enum class GPSProtocolError : uint8_t
 {
     None,
-    Cancelled,        ///< A stop was requested; not a receiver or link fault.
-    Transport,        ///< The link could not read, write, or change its baud rate.
-    Protocol,         ///< The receiver violated or rejected the control protocol.
-    InvalidArgument,  ///< The driver requested an invalid write, or received before configuring.
-    ConsentRequired,  ///< Configuration requires the operator to authorize a change or resolve a retained survey.
+    Cancelled,          ///< A stop was requested; not a receiver or link fault.
+    Transport,          ///< The link could not read, write, or change its baud rate.
+    Protocol,           ///< The receiver violated or rejected the control protocol.
+    InvalidArgument,    ///< The driver requested an invalid write, or received before configuring.
+    ConsentRequired,    ///< Configuration requires the operator to authorize a change or resolve a retained survey.
+    DifferentReceiver,  ///< Another receiver answered than the one an automatic connection expects.
 };
 
 enum class [[nodiscard]] GPSCommandOutcome

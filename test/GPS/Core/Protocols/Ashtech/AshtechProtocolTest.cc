@@ -272,6 +272,8 @@ void ashtechFixLoss(GPSTestClock& clock)
         QVERIFY(!hasPosition(driver->consume(nmeaPacket(malformed))));
         QCOMPARE_NE(driver.position.navigation.fixType, GPSFixQuality::NoFix);
     }
+    QVERIFY(hasPosition(driver->consume(nmeaPacket("PASHR,POS,4,12,172816.0,3723.4,N,12202.2,W,18.9,0,90,10,0,1,1,1,1,"))));
+    QCOMPARE(driver.position.navigation.fixType, GPSFixQuality::Unknown);
 }
 
 void ashtechMetadata(GPSTestClock& clock)

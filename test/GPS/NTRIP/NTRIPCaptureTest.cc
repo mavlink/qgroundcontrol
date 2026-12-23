@@ -115,8 +115,8 @@ void NTRIPCaptureTest::_sourceTable()
         }
         QVERIFY(parsed < std::size(NTRIPCapture::mountpoints));
         const auto& expected = NTRIPCapture::mountpoints[parsed++];
-        QVERIFY(near(mountpoint->latitude, expected.latitude, 1e-9));
-        QVERIFY(near(mountpoint->longitude, expected.longitude, 1e-9));
+        QVERIFY(near(mountpoint->coordinate.latitude(), expected.latitude, 1e-9));
+        QVERIFY(near(mountpoint->coordinate.longitude(), expected.longitude, 1e-9));
     }
     QCOMPARE(parsed, std::size(NTRIPCapture::mountpoints));
 }

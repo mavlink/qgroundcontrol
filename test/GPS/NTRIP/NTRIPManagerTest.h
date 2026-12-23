@@ -9,7 +9,6 @@ class NTRIPManagerTest : public GPSTest::NTRIPTestBase
 private slots:
     void _casterChangeClearsListAndPendingFetch();
     void _version1CasterIsRemembered();
-    void _savedVersion1CasterIsAskedInThatFormAtOnce();
     void _stopFromIdleIsNoop();
     void _transportFactory();
     void _stopCancelsDeferredSettings_data();
@@ -20,6 +19,7 @@ private slots:
     void _plaintextCredentialWarningIsVisibleState();
     void _optingOutForgetsCertificatePin_data();
     void _optingOutForgetsCertificatePin();
+    void _reconnectGivesUpAfterAttemptCeiling_data();
     void _reconnectGivesUpAfterAttemptCeiling();
     void _reconnectCancelStopsTimer();
     void _reconnectBackoffResetsOnCorrections();

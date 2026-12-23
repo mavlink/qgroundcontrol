@@ -81,6 +81,8 @@ public:
 
     void disconnect() { _receiver->disconnectReceiver(); }
 
+    void satellites(const GPSSatelliteReport& report) { _workers.current()->satellites(report); }
+
     /// Reports a valid survey with the given accuracy, if known.
     void survey(std::optional<double> accuracy, bool active = false, GPSEllipsoidPosition position = kSurveyedPosition)
     {

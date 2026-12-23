@@ -13,7 +13,10 @@ private slots:
     void _connectionPolling();
     void _positionReceiverGivesGcsPosition_data();
     void _positionReceiverGivesGcsPosition();
-    void _positionReceiverIgnoresCorrections();
+    void _gcsSatellitesFollowReceiver();
+    void _positionReceiverOnlyTakesCorrections();
+    void _receiverStartsVehicleOnlyNtrip_data();
+    void _receiverStartsVehicleOnlyNtrip();
     void _positionReceiverReconnects_data();
     void _positionReceiverReconnects();
     void _positionReceiverGga_data();
@@ -21,6 +24,7 @@ private slots:
     void _distinctReceiverEndpoints_data();
     void _distinctReceiverEndpoints();
     void _discoveryLeavesPositionReceiverDevice();
+    void _startBaseAtSite();
     void _vehicleGpsTracking();
     void _vehicleEstimateTracking();
     void _groundStationGgaAltitude_data();

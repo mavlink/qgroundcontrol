@@ -13,7 +13,7 @@
 #include <QtCore/QTranslator>
 #include <QtPositioning/QGeoCoordinate>
 
-#include "QGCCompression.h"
+#include "Compression.h"
 #include "QGCLoggingCategory.h"
 
 QGC_LOGGING_CATEGORY(JsonParsingLog, "Utilities.Parsing.Json")
@@ -29,30 +29,37 @@ struct BuiltInFiles
 };
 Q_GLOBAL_STATIC(BuiltInFiles, s_builtInFiles)
 
+/// Far more than any JSON file QGC reads, and small enough to hold in memory
+constexpr qint64 kMaxJsonBytes = 256LL * 1024 * 1024;
+
+bool parseJson(const Compression::Outcome& read, const QByteArray& json, QJsonDocument& jsonDoc, QString& errorString)
+{
+    jsonDoc = {};
+    if (!read) {
+        errorString = read.description();
+        return false;
+    }
+
+    QJsonParseError parseError;
+    jsonDoc = QJsonDocument::fromJson(json, &parseError);
+    if (parseError.error == QJsonParseError::NoError) {
+        return true;
+    }
+
+    qCDebug(JsonParsingLog) << "Json read error" << json.mid(qMax(0, parseError.offset - 100), 200).constData();
+    errorString = QStringLiteral("%1 (offset %2)").arg(parseError.errorString()).arg(parseError.offset);
+    return false;
+}
+
 }  // namespace
 
 namespace JsonParsing {
 
 bool isJsonFile(const QByteArray& bytes, QJsonDocument& jsonDoc, QString& errorString)
 {
-    QJsonParseError parseError;
-    jsonDoc = QGCCompression::parseCompressedJson(bytes, &parseError);
-
-    if (parseError.error == QJsonParseError::NoError) {
-        return true;
-    }
-
-    if (QGCCompression::looksLikeCompressedData(bytes)) {
-        // parseError.offset refers to the decompressed text, so a slice of `bytes` would be garbage.
-        qCDebug(JsonParsingLog) << "Json read error (compressed input) offset" << parseError.offset;
-    } else {
-        const int startPos = qMax(0, parseError.offset - 100);
-        const int length = qMin(bytes.length() - startPos, 200);
-        qCDebug(JsonParsingLog) << "Json read error" << bytes.mid(startPos, length).constData();
-    }
-    errorString = QStringLiteral("%1 (offset %2)").arg(parseError.errorString()).arg(parseError.offset);
-
-    return false;
+    QByteArray json;
+    const Compression::Outcome read = Compression::decompressDataToMemory(bytes, json, kMaxJsonBytes);
+    return parseJson(read, json, jsonDoc, errorString);
 }
 
 bool isJsonFile(const QString& fileName, QJsonDocument& jsonDoc, QString& errorString)
@@ -67,18 +74,14 @@ bool isJsonFile(const QString& fileName, QJsonDocument& jsonDoc, QString& errorS
         }
     }
 
-    const QByteArray jsonBytes = QGCCompression::readFile(fileName, &errorString);
-    if (jsonBytes.isEmpty() && !errorString.isEmpty()) {
-        jsonDoc = {};
-        return false;
-    }
-
-    if (!isJsonFile(jsonBytes, jsonDoc, errorString)) {
+    QByteArray json;
+    const Compression::Outcome read = Compression::decompressFileToMemory(fileName, json, kMaxJsonBytes);
+    if (!parseJson(read, json, jsonDoc, errorString)) {
         return false;
     }
     if (builtIn) {
         const QMutexLocker locker(&s_builtInFiles->mutex);
-        (void) s_builtInFiles->documents.insert(fileName, new QJsonDocument(jsonDoc), jsonBytes.size());
+        (void) s_builtInFiles->documents.insert(fileName, new QJsonDocument(jsonDoc), json.size());
     }
     return true;
 }

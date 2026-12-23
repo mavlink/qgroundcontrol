@@ -21,6 +21,7 @@ private slots:
     UT_PARAMETERIZED_TEST(_missingMetadataDoesNotWarn);
     void _requestSkipsCompInfoOnHighLatencyLink();
     void _requestUsesCachedMetadataForParameter();
+    void _compressedMetadataLeavesNoTemporaryFiles();
     void _slowFtpDownloadAbortsEarly();
     UT_PARAMETERIZED_TEST(_metadataUriFillsItsField);
     void _downloadEndsWithItsState();

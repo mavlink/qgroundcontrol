@@ -221,6 +221,13 @@ std::optional<Fix> fixFields(const Sentence& input, unsigned quality)
     if (isGns || f[Field::GGA_GEOID_UNITS] == "M") {
         result.geoidSeparation = number<double>(f[isGns ? Field::GNS_GEOID_SEPARATION : Field::GGA_GEOID_SEPARATION]).value_or(NAN);
     }
+    // Some receivers fill in a zero age without corrections.
+    const bool corrected = quality == GgaQuality::DIFFERENTIAL || quality == GgaQuality::RTK_FIXED || quality == GgaQuality::RTK_FLOAT;
+    if (const size_t field = isGns ? Field::GNS_CORRECTION_AGE : Field::GGA_CORRECTION_AGE; corrected && field < f.size()) {
+        if (const auto age = number<double>(f[field]); age && std::isfinite(*age) && *age >= 0) {
+            result.correctionAge = age;
+        }
+    }
     return result;
 }
 
@@ -333,6 +340,21 @@ std::optional<VTG> vtg(const Sentence& input)
     return result;
 }
 
+std::optional<double> trueHeading(const Sentence& input)
+{
+    const bool ths = input.type() == "THS";
+    if ((!ths && input.type() != "HDT") || input.count < Field::HEADING_MIN_FIELDS) {
+        return {};
+    }
+    const auto heading = input.fields[Field::HEADING_TRUE];
+    const auto mode = input.fields[Field::THS_MODE];
+    // Only autonomous and estimated headings are measured; the other modes are manual, simulated and invalid.
+    if (heading.empty() || (ths && mode != "A" && mode != "E")) {
+        return NAN;
+    }
+    return nonnegativeDegrees(heading);
+}
+
 std::optional<ZDA> zda(const Sentence& input)
 {
     if (input.type() != "ZDA" || input.count < Field::ZDA_MIN_FIELDS) {
@@ -367,7 +389,7 @@ GPSFixQuality fixQuality(unsigned quality, GPSFixQuality autonomous)
     case GgaQuality::ESTIMATED:
         return GPSFixQuality::Extrapolated;
     case GgaQuality::MANUAL:
-        return GPSFixQuality::Fix3D;
+        return GPSFixQuality::Static;
     default:
         return GPSFixQuality::Unknown;
     }

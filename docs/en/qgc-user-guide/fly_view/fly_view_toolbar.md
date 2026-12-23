@@ -131,6 +131,10 @@ The Battery indicator shows you a configurable colored battery icon for remainin
 ### Remote ID <img src="../../../assets/fly/toolbar/remote_id_indicator.png" alt="Remote ID indicator" style="height: 1.15em; vertical-align: text-bottom;" />
 
 The Remote ID indicator appears when Remote ID is available on the active vehicle. Its color indicates overall Remote ID health, and the dropdown shows Remote ID status details.
+If **Operator Location** is red, the reason is shown below the flags. Select the flag to open its settings.
+
+To declare an emergency for the active vehicle, press and hold **EMERGENCY** in the dropdown for about a second.
+Remote ID then broadcasts the **Emergency Text** from the [Remote ID settings](../settings_view/remote_id.md#self-id). To cancel it, press and hold **Clear Emergency** for 3 seconds.
 
 ### ESC <img src="../../../assets/fly/toolbar/esc_indicator.png" alt="ESC indicator" style="height: 1.15em; vertical-align: text-bottom;" />
 

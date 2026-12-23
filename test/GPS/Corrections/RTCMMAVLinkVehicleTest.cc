@@ -7,7 +7,6 @@
 #include <QtCore/QtEndian>
 #include <QtGui/QColor>
 
-#include "Fixtures/RAIIFixtures.h"
 #include "GPSCorrectionManager.h"
 #include "GPSCorrectionSettings.h"
 #include "GPSManager.h"
@@ -31,6 +30,107 @@
 #include "Vehicle.h"
 #include "VehicleGPSFactGroup.h"
 #include "VehicleLinkManager.h"
+
+#if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID) && !defined(QGC_NO_SERIAL_LINK)
+#define QGC_TEST_SLOW_SERIAL_LINK
+#include "ManualScheduler.h"
+#include "SerialLink.h"
+#include "Transport/Support/PseudoTerminal.h"
+#endif
+
+using namespace std::chrono_literals;
+
+#ifdef QGC_TEST_SLOW_SERIAL_LINK
+namespace {
+
+/// A telemetry radio that takes bytes from QGC at the serial line's rate, on a simulated clock.
+class SlowRadio
+{
+public:
+    static constexpr int BAUD = 57600;
+    static constexpr std::chrono::milliseconds STEP{100};
+
+    explicit SlowRadio(ManualScheduler& scheduler)
+        : _scheduler(scheduler)
+    {}
+
+    GPSTest::PseudoTerminal terminal;
+
+    void attach(SerialLink* link)
+    {
+        _link = link;
+        (void) QObject::connect(link, &LinkInterface::bytesSent, &_context, [this](LinkInterface*, const QByteArray& data) { _sent += data.size(); });
+    }
+
+    /// Takes what the line carries in one step, then hands each message it completes to @a received.
+    bool step(const std::function<void(const mavlink_message_t&)>& received)
+    {
+        // Count everything QGC has written to the port so far.
+        if (!QMetaObject::invokeMethod(const_cast<QSerialPort*>(_link->port()), [] {}, Qt::BlockingQueuedConnection)) {
+            return false;
+        }
+        GPSTest::deliverQueuedCalls();
+        const qsizetype size = (std::min) (BYTES_PER_STEP, _sent - _taken);
+        const QByteArray bytes = terminal.read(size, TestTimeout::mediumDuration());
+        _taken += bytes.size();
+        if (bytes.size() != size || !_scheduler.advanceBy(STEP)) {
+            return false;
+        }
+        for (const char byte : bytes) {
+            mavlink_message_t message{};
+            mavlink_status_t status{};
+            if (mavlink_frame_char_buffer(&_buffer, &_status, static_cast<uint8_t>(byte), &message, &status) == MAVLINK_FRAMING_OK) {
+                received(message);
+            }
+        }
+        return true;
+    }
+
+private:
+    /// Each byte takes ten bits on the line.
+    static constexpr qsizetype BYTES_PER_STEP = BAUD / 10 * STEP.count() / 1000;
+
+    ManualScheduler& _scheduler;
+    SerialLink* _link = nullptr;
+    qsizetype _sent = 0;
+    qsizetype _taken = 0;
+    mavlink_message_t _buffer{};
+    mavlink_status_t _status{};
+    /// Last, so the link stops counting before the counters go.
+    QObject _context;
+};
+
+/// The first byte of the epoch time in an observation's payload.
+constexpr int EPOCH_TIME_OFFSET = 3;
+
+/// The frames a four-constellation, dual-frequency base sends each epoch. The GPS frame carries @a epoch.
+QList<QByteArray> baseEpoch(quint8 epoch)
+{
+    // MAVLink trims trailing zeros, so these have the size of an MSM7 frame without its zero-filled measurements.
+    const auto msm7 = [epoch](uint16_t messageId, int satellites) {
+        const auto size = GPSTest::rtcmMsmFrame(messageId, {.satelliteMask = GPSTest::rtcmMsmSatellites(satellites), .signalMask = 0x80800000}).size();
+        QByteArray payload = GPSTest::rtcmMessage(messageId, static_cast<int>(size) - 8).sliced(3, size - 6);
+        payload[EPOCH_TIME_OFFSET] = static_cast<char>(epoch);
+        return GPSTest::rtcmBytes(payload);
+    };
+    return {GPSTest::rtcmStation1005(), msm7(1077, 10), msm7(1087, 8), msm7(1097, 8), msm7(1127, 10), GPSTest::rtcmMessage(1230, 6)};
+}
+
+/// The epoch of a base's GPS frame, from the fragment that starts it.
+std::optional<quint8> gpsEpoch(const mavlink_message_t& message)
+{
+    if (message.msgid != MAVLINK_MSG_ID_GPS_RTCM_DATA) {
+        return {};
+    }
+    mavlink_gps_rtcm_data_t rtcm{};
+    mavlink_msg_gps_rtcm_data_decode(&message, &rtcm);
+    const bool firstFragment = ((rtcm.flags >> 1) & 0x3) == 0;
+    const int messageId = (rtcm.data[3] << 4) | (rtcm.data[4] >> 4);
+    return firstFragment && rtcm.data[0] == 0xd3 && messageId == 1077 ? std::optional<quint8>(rtcm.data[3 + EPOCH_TIME_OFFSET]) : std::nullopt;
+}
+
+}  // namespace
+#endif
 
 void RTCMMAVLinkVehicleTest::_admissionFollowsLinkLifetime()
 {
@@ -77,10 +177,10 @@ void RTCMMAVLinkVehicleTest::_highLatencyLinkExcluded()
     link->linkConfiguration()->setHighLatency(true);
     QVERIFY(sender.outputs().isEmpty());
     QVERIFY(!previous.first().send({0, frame}));
-    QCOMPARE(sender.submitToOutputs(frame).bytes, 0ULL);
+    QCOMPARE(sender.submitToOutputs(frame, 0ms).bytes, 0ULL);
 
     link->linkConfiguration()->setHighLatency(false);
-    QCOMPARE(sender.submitToOutputs(frame).bytes, quint64(frame.size()));
+    QCOMPARE(sender.submitToOutputs(frame, 0ms).bytes, quint64(frame.size()));
     QTRY_COMPARE_WITH_TIMEOUT(mock->receivedMavlinkMessageCount(MAVLINK_MSG_ID_GPS_RTCM_DATA), 1, TestTimeout::mediumMs());
 }
 
@@ -155,7 +255,7 @@ void RTCMMAVLinkVehicleTest::_primaryLinkLatencySwitch()
     QCOMPARE(links->primaryLinkName(), QStringLiteral("Regular"));
 
     GPSTest::QmlEngine engine;
-    auto status = engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/CorrectionsStatus.qml")));
+    auto status = engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/Corrections/CorrectionsStatus.qml")));
     QVERIFY2(status, qPrintable(engine.lastError()));
     auto* warning = status->findChild<QQuickItem*>(QStringLiteral("correctionsHighLatencyWarning"));
     QVERIFY(warning);
@@ -243,7 +343,7 @@ void RTCMMAVLinkVehicleTest::_replayExcludedFromLiveAdmissions()
     RTCMMAVLink sender;
     const QByteArray payload(360, 'R');
     QVERIFY(sender.outputs().isEmpty());
-    sender.submitToOutputs(payload);
+    sender.submitToOutputs(payload, 0ms);
     QCOMPARE(sender.totalBytesSubmitted(), 0ULL);
 
     const auto [liveVehicle, live] = createAdditionalMockVehicle(QStringLiteral("Live corrections"));
@@ -256,13 +356,13 @@ void RTCMMAVLinkVehicleTest::_replayExcludedFromLiveAdmissions()
     QCOMPARE(attempts.hosts.size(), 1);
     const auto destinations = sender.outputs();
     QCOMPARE(destinations.size(), 1);
-    sender.submitToOutputs(payload);
+    sender.submitToOutputs(payload, 0ms);
     QCOMPARE(sender.totalBytesSubmitted(), quint64(payload.size()));
 
     replay->disconnect();
     QTRY_COMPARE_WITH_TIMEOUT(vehicles->vehicles()->count(), 1, TestTimeout::mediumMs());
     QCOMPARE(sender.outputs().size(), 1);
-    sender.submitToOutputs(payload);
+    sender.submitToOutputs(payload, 0ms);
     QCOMPARE(sender.totalBytesSubmitted(), quint64(2 * payload.size()));
 }
 
@@ -312,7 +412,8 @@ void RTCMMAVLinkVehicleTest::_settingSelectsVehicles()
     QVERIFY(frameReaches(true, false));
 
     GPSTest::QmlEngine engine;
-    auto panel = engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/CorrectionsStatus.qml")), {{QStringLiteral("corrections"), QVariant::fromValue(&corrections)}});
+    auto panel =
+        engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/Corrections/CorrectionsStatus.qml")), {{QStringLiteral("corrections"), QVariant::fromValue(&corrections)}});
     QVERIFY2(panel, qPrintable(engine.lastError()));
     auto* shared = panel->findChild<QQuickItem*>(QStringLiteral("correctionsSharedLinkWarning"));
     auto* unavailable = panel->findChild<QQuickItem*>(QStringLiteral("correctionsNoVehicleOutput"));
@@ -367,6 +468,95 @@ void RTCMMAVLinkVehicleTest::_settingSelectsVehicles()
     verifyRecipients(sharedRoutes.first().vehicles);
     QVERIFY(frameReaches(true, false));
     QVERIFY(!shared->isVisible());
+}
+
+void RTCMMAVLinkVehicleTest::_slowSerialLink_data()
+{
+    QTest::addColumn<int>("epochsPerSecond");
+    QTest::addColumn<bool>("overloaded");
+    QTest::newRow("1 Hz") << 1 << false;
+    QTest::newRow("10 Hz") << 10 << true;
+}
+
+/// Corrections must neither arrive stale nor hold up commands, even when the link cannot carry all of them.
+void RTCMMAVLinkVehicleTest::_slowSerialLink()
+{
+#ifdef QGC_TEST_SLOW_SERIAL_LINK
+    constexpr auto STREAM_DURATION = 10s;
+    constexpr auto MAX_COMMAND_DELAY = 1s;
+    constexpr auto MAX_CORRECTION_AGE = GPSCorrectionSelector::FRESHNESS_TIMEOUT;
+
+    QFETCH(int, epochsPerSecond);
+    QFETCH(bool, overloaded);
+
+    ManualScheduler scheduler;
+    SlowRadio radio(scheduler);
+    QVERIFY(radio.terminal.isValid());
+    const auto disconnectFirst = qScopeGuard([this] { disconnectAllLinks(); });
+
+    // The mock link completes the vehicle's initial connect, then the radio becomes its primary link.
+    auto* vehicle = createMockLinkAndWaitForVehicle();
+    QVERIFY(vehicle);
+    QTRY_VERIFY_WITH_TIMEOUT(vehicle->isInitialConnectComplete(), TestTimeout::mediumMs());
+    auto config = std::make_shared<SerialConfiguration>(QStringLiteral("Radio"));
+    config->setDynamic(true);
+    config->setPortName(radio.terminal.slavePath());
+    config->setBaud(SlowRadio::BAUD);
+    SharedLinkConfigurationPtr sharedConfig = config;
+    QVERIFY(linkManager()->createConnectedLink(sharedConfig));
+    auto* link = qobject_cast<SerialLink*>(config->link());
+    QVERIFY(link);
+    radio.attach(link);
+    QTRY_VERIFY_WITH_TIMEOUT(link->isConnected(), TestTimeout::mediumMs());
+    auto* links = vehicle->vehicleLinkManager();
+    links->setCommunicationLostEnabled(false);
+    links->mavlinkMessageReceived(link, mavlink_message_t{});
+    links->setPrimaryLinkByName(config->name());
+    QCOMPARE(links->primaryLink().lock().get(), link);
+
+    qint64 oldestCorrectionMs = 0;
+    std::optional<qint64> commandSentMs;
+    std::optional<qint64> commandDelayMs;
+    QList<qint64> epochSentMs;
+    const auto received = [&](const mavlink_message_t& message) {
+        const qint64 now = scheduler.nowMs();
+        if (const auto epoch = gpsEpoch(message)) {
+            oldestCorrectionMs = (std::max) (oldestCorrectionMs, now - epochSentMs.at(*epoch));
+        } else if (message.msgid == MAVLINK_MSG_ID_COMMAND_LONG && commandSentMs && !commandDelayMs &&
+                   mavlink_msg_command_long_get_command(&message) == MAV_CMD_NAV_RETURN_TO_LAUNCH) {
+            commandDelayMs = now - *commandSentMs;
+        }
+    };
+
+    GPSCorrectionManager corrections(nullptr, &scheduler);
+    const auto source = corrections.openSource(GPSCorrectionSettings::Ntrip, {});
+    const int stepsPerEpoch = static_cast<int>(1s / SlowRadio::STEP) / epochsPerSecond;
+    for (int step = 0; step < STREAM_DURATION / SlowRadio::STEP; ++step) {
+        if (step % stepsPerEpoch == 0) {
+            const auto frames = baseEpoch(static_cast<quint8>(epochSentMs.size()));
+            epochSentMs.append(scheduler.nowMs());
+            for (const auto& frame : frames) {
+                source->submit(frame, scheduler.nowMs());
+            }
+        }
+        QVERIFY(radio.step(received));
+    }
+    QCOMPARE(corrections.linkCapacityWarning().contains(QStringLiteral("link Radio at 57600 baud")), overloaded);
+    commandSentMs = scheduler.nowMs();
+    vehicle->sendMavCommand(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_NAV_RETURN_TO_LAUNCH, false);
+    for (int step = 0; step < 60s / SlowRadio::STEP && !commandDelayMs; ++step) {
+        QVERIFY(radio.step(received));
+    }
+    QVERIFY(commandDelayMs);
+    QVERIFY(oldestCorrectionMs > 0);
+
+    const QByteArray command = QStringLiteral("the command arrived after %1 ms").arg(*commandDelayMs).toUtf8();
+    const QByteArray correction = QStringLiteral("the oldest correction arrived after %1 ms").arg(oldestCorrectionMs).toUtf8();
+    QVERIFY2(*commandDelayMs <= std::chrono::milliseconds(MAX_COMMAND_DELAY).count(), command.constData());
+    QVERIFY2(oldestCorrectionMs <= std::chrono::milliseconds(MAX_CORRECTION_AGE).count(), correction.constData());
+#else
+    QSKIP("Pseudo-terminals stand in for the radio only on Linux with serial support");
+#endif
 }
 
 UT_REGISTER_TEST(RTCMMAVLinkVehicleTest)

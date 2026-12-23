@@ -94,8 +94,8 @@ Item {
 
     QGCFileDialog {
         id:             fileDialog
+        objectName:     "offlineMaps_fileDialog"
         folder:         _appSettings.missionSavePath
-        nameFilters:    [ qsTr("Tile Sets") + " (*.%1)".arg(defaultSuffix) ]
         defaultSuffix:  _appSettings.tilesetFileExtension
 
         onAcceptedForSave: (file) => {
@@ -124,6 +124,7 @@ Item {
             onAccepted: {
                 close()
                 fileDialog.title = qsTr("Export Tiles")
+                fileDialog.nameFilters = [ qsTr("Tile Sets") + " (*.%1)".arg(_appSettings.tilesetFileExtension) ]
                 fileDialog.openForSave()
             }
 
@@ -159,6 +160,7 @@ Item {
             onAccepted: {
                 close()
                 fileDialog.title = qsTr("Import Tiles")
+                fileDialog.nameFilters = [ qsTr("Tile Sets") + " (*.%1 *.zip)".arg(_appSettings.tilesetFileExtension) ]
                 fileDialog.openForLoad()
             }
 

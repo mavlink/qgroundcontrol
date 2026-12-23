@@ -11,17 +11,19 @@
 
 namespace {
 
+QString distanceText(double meters, int decimals)
+{
+    return QStringLiteral("%L1 %2")
+        .arg(FactMetaData::metersToAppSettingsHorizontalDistanceUnits(meters).toDouble(), 0, 'f', decimals)
+        .arg(FactMetaData::appSettingsHorizontalDistanceUnitsString());
+}
+
 QString fixedBaseDistance(double distanceMeters, double limit)
 {
     const int decimals = std::abs(distanceMeters - limit) <= 0.05 ? 2 : 1;
-    const auto format = [decimals](double meters) {
-        return QStringLiteral("%L1 %2")
-            .arg(FactMetaData::metersToAppSettingsHorizontalDistanceUnits(meters).toDouble(), 0, 'f', decimals)
-            .arg(FactMetaData::appSettingsHorizontalDistanceUnitsString());
-    };
-    const QString distance = format(distanceMeters);
+    const QString distance = distanceText(distanceMeters, decimals);
     // Even two decimal places can round a mismatch back to the displayed limit.
-    if (GPSProtocolMath::exceedsDistanceLimit(distanceMeters, limit) && distance == format(limit)) {
+    if (GPSProtocolMath::exceedsDistanceLimit(distanceMeters, limit) && distance == distanceText(limit, decimals)) {
         return GPSReceiver::tr("over %1", "Distance just above the fixed base warning threshold").arg(distance);
     }
     return distance;
@@ -62,6 +64,7 @@ Failure sessionEnded(GPSReceiverSessionOutcome outcome, GPSConnectionError error
                 : message(GPSReceiver::tr("Receiver detection failed. Check the receiver type and baud rate."), GPSReceiver::tr("Receiver detection failed: %1"))};
     case GPSConnectionError::ConfigFailed:
     case GPSConnectionError::ConsentRequired:
+    case GPSConnectionError::DifferentReceiver:
         return {GPSReceiver::tr("Configuration failed"), GPSReceiver::tr("Check that the receiver supports the selected base mode and settings."),
                 retrying ? message(GPSReceiver::tr("Receiver configuration failed. Reconnecting automatically."),
                                    GPSReceiver::tr("Receiver configuration failed: %1. Reconnecting automatically."))
@@ -152,6 +155,18 @@ QString outputOverflow(bool correctionsEnabled, bool compactObservations)
         "If this continues, try a higher baud rate or turn on Compact RTCM corrections (MSM4).");
 }
 
+QString correctionAge(const GPSCorrectionAge& age)
+{
+    const auto seconds = [](double value) { return QLocale().toString(value, 'f', value < 10 && value != std::floor(value) ? 1 : 0); };
+    if (std::isinf(age.maximumSeconds)) {
+        return GPSReceiver::tr("over %1 s", "Age of corrections in seconds").arg(seconds(age.minimumSeconds));
+    }
+    if (age.minimumSeconds != age.maximumSeconds) {
+        return GPSReceiver::tr("%1–%2 s", "Range of the age of corrections in seconds").arg(seconds(age.minimumSeconds), seconds(age.maximumSeconds));
+    }
+    return GPSReceiver::tr("%1 s", "Age of corrections in seconds").arg(seconds(age.minimumSeconds));
+}
+
 QString fixLabel(GPSFixQuality fixType)
 {
     switch (fixType) {
@@ -167,6 +182,8 @@ QString fixLabel(GPSFixQuality fixType)
         return GPSReceiver::tr("Float", "RTK float fix");
     case GPSFixQuality::RTKFixed:
         return GPSReceiver::tr("Fixed", "RTK fixed fix");
+    case GPSFixQuality::Static:
+        return GPSReceiver::tr("Static", "Position held by a receiver set up as a base");
     case GPSFixQuality::Extrapolated:
         return GPSReceiver::tr("DR", "Dead reckoning (extrapolated) fix");
     case GPSFixQuality::Unknown:
@@ -194,6 +211,12 @@ QString receiverStatus(const ReceiverStatus& status)
         return status.reconnecting ? GPSReceiver::tr("Connecting automatically...") : QString();
     }
     if (status.role == RTKSettings::Passive) {
+        // A base that only supplies corrections is expected to hold its position.
+        if (status.fixType == GPSFixQuality::Static && !status.forwardingCorrections) {
+            return GPSReceiver::tr(
+                "This receiver is still set up as a base. Its position stays the same when it moves. "
+                "To clear a temporary base setup, turn the receiver off and on.");
+        }
         return status.forwardingCorrections ? GPSReceiver::tr("Passive receiver connected; forwarding its RTCM") : GPSReceiver::tr("Passive receiver connected; position only");
     }
     const bool surveying = status.survey != SurveyState::Inactive;
@@ -242,6 +265,10 @@ QString receiverStatus(const ReceiverStatus& status)
                 break;
             case GPSFixedBaseCheck::Result::Waiting:
                 break;
+            }
+            // The receiver's first fix after a restart can be tens of meters off, which would look like a wrong site.
+            if (std::isfinite(check.distanceMeters) && std::isfinite(check.measuredAccuracyMeters)) {
+                messages << GPSReceiver::tr("The estimated accuracy of the measured position is %1.").arg(distanceText(check.measuredAccuracyMeters, 1));
             }
         }
         if (const auto rtcm = status.rtcmOffset) {

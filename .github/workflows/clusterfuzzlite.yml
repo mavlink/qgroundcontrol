@@ -5,9 +5,23 @@ on:
     paths:
       - '.clusterfuzzlite/**'
       - '.github/workflows/clusterfuzzlite.yml'
+      - '.github/build-config.json'
+      - 'cmake/CompilerWarnings.cmake'
       - 'cmake/CustomOptions.cmake'
+      - 'cmake/Helpers.cmake'
+      - 'cmake/modules/CPM.cmake'
+      - 'src/Utilities/Compression/**'
+      - 'src/Utilities/Concurrency/**'
+      - 'src/Utilities/FileSystem/**'
+      - 'src/Utilities/Logging/Category/**'
       - 'test/Fuzz/**'
+      - 'test/Utilities/Compression/**'
       - 'tools/.python-version'
+      - 'tools/_bootstrap.py'
+      - 'tools/common/**'
+      - 'tools/qgc_tools/**'
+      - 'tools/setup/install_qt.py'
+      - 'tools/setup/qt_installer/**'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -19,9 +33,9 @@ permissions:
 
 jobs:
   fuzz:
-    name: MAVLink Parser (AddressSanitizer)
+    name: MAVLink Parser and Compression (AddressSanitizer)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
 
     steps:
       - name: Harden Runner
@@ -39,13 +53,14 @@ jobs:
 
       - name: Run fuzzers
         uses: google/clusterfuzzlite/actions/run_fuzzers@884713a6c30a92e5e8544c39945cd7cb630abcd1 # v1
-        timeout-minutes: 10
+        timeout-minutes: 20
         env:
           # Use the bundled seed corpus; scanning all repository artifacts can exhaust the job timeout.
           NO_CLUSTERFUZZ_DEPLOYMENT: 'true'
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
-          fuzz-seconds: 300
+          # Shared equally by the fuzzers
+          fuzz-seconds: 900
           mode: code-change
           sanitizer: address
           output-sarif: true
@@ -54,7 +69,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: mavlink-fuzzing-diagnostics
+          name: fuzzing-diagnostics
           path: |
             out/artifacts
             cifuzz-sarif/results.sarif

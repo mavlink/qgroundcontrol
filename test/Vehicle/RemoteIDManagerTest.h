@@ -19,6 +19,8 @@ private slots:
     void _basicIDMissingFlagFollowsArmStatusError();
     void _liveGpsFailureDiagnostics_data();
     void _liveGpsFailureDiagnostics();
+    void _fixedLocationPolicy_data();
+    void _fixedLocationPolicy();
     void _gpsAltitudePolicy_data();
     void _gpsAltitudePolicy();
     void _liveGpsArrivalBudget_data();

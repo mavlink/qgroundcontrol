@@ -38,30 +38,31 @@ target_sources(
 
 set(_qgc_gps_suites
     GPSManagerTest
-    GPSReceiverSettingsBindingTest
+    GPSSettingsBindingsTest
     Corrections/GPSCorrectionLossAlertTest
     Corrections/GPSCorrectionManagerTest
     Corrections/GPSCorrectionSelectorTest
+    Corrections/RTCMCasterTest
     Corrections/RTCMMAVLinkPacketTest
     Corrections/RTCMMAVLinkTest
     Corrections/RTCMUdpInputTest
-    NTRIP/HTTP/NTRIPConfigurationTest
+    NTRIP/HTTP/NTRIPConnectionConfigTest
     NTRIP/HTTP/NTRIPHttpCodecTest
     NTRIP/HTTP/NTRIPHttpSessionTest
     NTRIP/NTRIPCaptureTest
+    NTRIP/NTRIPCasterSelectorTest
     NTRIP/NTRIPConnectionPolicyTest
     NTRIP/NTRIPConnectionStatsTest
-    NTRIP/NTRIPDataUsageTest
     NTRIP/NTRIPFailoverTest
     NTRIP/NTRIPGgaReporterTest
     NTRIP/NTRIPHttpTransportTest
     NTRIP/NTRIPManagerTest
-    NTRIP/NTRIPSettingsTest
     NTRIP/NTRIPSourceTableControllerTest
     NTRIP/NTRIPSourceTableTest
     NTRIP/NTRIPTlsTest
     Positioning/GPSSourceHealthTest
     Positioning/PositionManagerTest
+    Qml/GNSSPageTest
     Qml/GPSCorrectionsPanelTest
     Qml/GPSIndicatorTest
     Qml/GPSPositionReceiverTest
@@ -74,7 +75,10 @@ set(_qgc_gps_suites
     Receiver/GPSReceiverConnectionPolicyTest
     Receiver/GPSReceiverDiagnosticsTest
     Receiver/GPSReceiverFactGroupTest
+    Receiver/GPSReceiverRecorderTest
     Receiver/GPSReceiverTest
+    Receiver/GPSSiteAveragingTest
+    Receiver/GPSSolutionHistoryTest
 )
 qgc_add_gps_suites(Unit ${_qgc_gps_suites})
 qgc_add_gps_suites("Integration;Vehicle" Corrections/RTCMMAVLinkVehicleTest NTRIP/NTRIPConnectedVehiclesTest Qml/GPSBaseStationMapTest)

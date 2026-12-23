@@ -122,9 +122,6 @@ def test_python_fuzzer_build_preserves_flags_and_packages_seed(tmp_path, monkeyp
     )
     (source / "qgroundcontrol/test/Fuzz/MAVLinkParserFuzzer.dict").write_text('"heartbeat"\n')
     for key, value in {
-        "SRC": str(source),
-        "WORK": str(work),
-        "OUT": str(output),
         "CXX": "clang++",
         "CXXFLAGS": '-O1 -DNAME="with spaces"',
         "LIB_FUZZING_ENGINE": '"/engine path/libFuzzer.a"',
@@ -138,7 +135,7 @@ def test_python_fuzzer_build_preserves_flags_and_packages_seed(tmp_path, monkeyp
             Path(command[-1]).write_bytes(b"heartbeat packet")
 
     monkeypatch.setattr(module.subprocess, "run", run)
-    module.build()
+    module.build_mavlink(source, work, output)
     assert "-DNAME=with spaces" in calls[1][0]
     assert "/engine path/libFuzzer.a" in calls[1][0]
     assert "/engine path/libFuzzer.a" not in calls[2][0]
@@ -146,3 +143,49 @@ def test_python_fuzzer_build_preserves_flags_and_packages_seed(tmp_path, monkeyp
     with zipfile.ZipFile(output / "mavlink_parser_fuzzer_seed_corpus.zip") as archive:
         assert archive.namelist() == ["heartbeat"]
         assert archive.read("heartbeat") == b"heartbeat packet"
+
+
+def test_compression_fuzzers_ship_the_libraries_the_runner_lacks(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    monkeypatch.syspath_prepend(str(REPO_ROOT / ".clusterfuzzlite"))
+    module = load_script(".clusterfuzzlite/build.py")
+    source, work, output, qt = (tmp_path / name for name in ("source", "work", "output", "qt"))
+    for path in (work / "compression/bin", output, qt / "lib"):
+        path.mkdir(parents=True)
+    fuzzers = ("qgc_compression_stream_fuzzer", "qgc_compression_extraction_fuzzer")
+    for name in fuzzers:
+        (work / "compression/bin" / name).write_bytes(b"fuzzer")
+    qt_core = qt / "lib/libQt6Core.so.6"
+    qt_core.write_bytes(b"Qt")
+    monkeypatch.setenv("QT_ROOT_DIR", str(qt))
+    monkeypatch.setenv("CXXFLAGS", "-O1 -stdlib=libc++")
+    loaded = (
+        f"\tlibQt6Core.so.6 => {qt_core} (0x1)\n"
+        "\tlibstdc++.so.6 => /runner/libstdc++.so.6 (0x2)\n"
+        "\t/lib64/ld-linux-x86-64.so.2 (0x3)\n"
+    )
+    configure_flags = []
+
+    def run(command, **kwargs):
+        if command[:2] == ["cmake", "-S"]:
+            configure_flags.append(kwargs["env"]["CXXFLAGS"])
+        elif "--write-corpus" in command:
+            corpus = Path(command[-1])
+            corpus.mkdir(exist_ok=True)
+            (corpus / "seed").write_bytes(b"seed")
+        return subprocess.CompletedProcess(command, 0, stdout=loaded)
+
+    monkeypatch.setattr(module.subprocess, "run", run)
+    module.build_compression(source, work, output)
+
+    # Qt is built with libstdc++
+    assert configure_flags == ["-O1"]
+    assert [path.name for path in (output / "lib").iterdir()] == ["libQt6Core.so.6"]
+    for name in fuzzers:
+        for suffix in ("", "_seed_corpus.zip", ".options"):
+            assert (output / f"{name}{suffix}").is_file()
+
+    loaded += "\tlibglib-2.0.so.0 => not found\n"
+    with pytest.raises(ValueError, match="libglib"):
+        module.build_compression(source, work, output)

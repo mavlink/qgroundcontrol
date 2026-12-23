@@ -29,6 +29,8 @@ QList<Command> output(GPSCorrectionConstellations constellations)
     };
     if (constellations.testFlag(GPSCorrectionConstellation::GLONASS)) {
         commands.append({"RTCM1084 1"});  // GLONASS MSM4
+        // GLONASS code-phase biases. The manual does not list the message, so a receiver may reject it.
+        commands.append({.text = "RTCM1230 10", .required = false});
     }
     if (constellations.testFlag(GPSCorrectionConstellation::Galileo)) {
         commands.append({"RTCM1094 1"});  // Galileo MSM4

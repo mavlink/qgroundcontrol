@@ -30,5 +30,7 @@ private slots:
     void _testCompassCalibrationCancel();
     void _testCompassCalibrationIgnoresStaleFailedReports();
     void _testCompassCalibrationStartRejected();
+    void _testFastCompassCalibrationPosition_data();
+    void _testFastCompassCalibrationPosition();
     void _testAccelCalibration();
 };

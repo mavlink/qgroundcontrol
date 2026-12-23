@@ -87,8 +87,21 @@ QStringList decodersFor(const QString& file)
     if (file == QLatin1String("mixed.gps")) {
         return {QStringLiteral("ublox"), QStringLiteral("ublox-legacy"), QStringLiteral("passive")};
     }
+    // A rover, which the base decoder rejects for its provider's datum.
+    if (file == QLatin1String("mosaic-g5-rtk.sbf")) {
+        return {QStringLiteral("passive")};
+    }
+    if (file.startsWith(QLatin1String("mosaic-g5-"))) {
+        return {QStringLiteral("septentrio"), QStringLiteral("passive")};
+    }
     if (file.endsWith(QLatin1String(".sbf"))) {
         return {QStringLiteral("septentrio")};
+    }
+    if (file.startsWith(QLatin1String("lg290p-"))) {
+        return {QStringLiteral("quectel-survey"), QStringLiteral("passive")};
+    }
+    if (file.startsWith(QLatin1String("um980-"))) {
+        return {QStringLiteral("unicore-averaging"), QStringLiteral("passive")};
     }
     if (file.startsWith(QLatin1String("femto-")) && file.endsWith(QLatin1String(".bin"))) {
         return {QStringLiteral("femto")};

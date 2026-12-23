@@ -10,6 +10,8 @@ class GPSProtocolMathTest : public UnitTest
 private slots:
     void _ecefConversion_data();
     void _ecefConversion();
+    void _degreesE7_data();
+    void _degreesE7();
     void _fixedBaseCheck_data();
     void _fixedBaseCheck();
     void _utcMicroseconds_data();

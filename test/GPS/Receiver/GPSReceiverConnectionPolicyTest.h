@@ -32,6 +32,7 @@ private slots:
     void _labelsFollowLostSessionOnce();
     void _connectConfiguredValidationErrors_data();
     void _connectConfiguredValidationErrors();
+    void _changedBase();
     void _configurationChangeCancelsRetry_data();
     void _configurationChangeCancelsRetry();
     void _sessionEndMessages_data();
@@ -48,6 +49,7 @@ private slots:
     void _recycledPort();
     void _savedReceiverReplacesDiscovery_data();
     void _savedReceiverReplacesDiscovery();
+    void _discoveryReplacesClearedReceiver();
     void _excludedPorts_data();
     void _excludedPorts();
     void _retryBacksOffAndRespectsReservations();

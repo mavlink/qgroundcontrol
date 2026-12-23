@@ -528,7 +528,8 @@ void UnitTest::init()
     // given test's strict-mode capture window is timing-dependent, so without this
     // ignore the warning lands in a random test each full run, causing flaky
     // failures across many vehicle/UI tests. Ignore it globally.
-    ignoreLogMessage("Vehicle.RemoteIDManager", QtWarningMsg, QRegularExpression(QStringLiteral("^GCS GPS error:")));
+    // A test that does supply a position gets the altitude warning from the same timer.
+    ignoreLogMessage("Vehicle.RemoteIDManager", QtWarningMsg, QRegularExpression(QStringLiteral("^GCS GPS error:|^GCS altitude is not a WGS84 ellipsoid height")));
 
     // offscreen QPA exposes no GLX/EGL display, so Qt 6.11's QRhiGles2 probe can't
     // create a context and warns; UI tests use the software backend, so it's benign.

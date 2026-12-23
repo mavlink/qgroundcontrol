@@ -30,11 +30,12 @@ Item {
     readonly property int _receiverSatellites: _receiverFacts.numSatellitesUsed.rawValue
     readonly property string _receiverDetail: _shownReceiver.summaryLabel
     property int    _correctionState: QGroundControl.gpsManager.corrections.state
+    property bool   _correctionsDelayed: QGroundControl.gpsManager.corrections.linkCapacityWarning !== ""
     readonly property bool _correctionsActive: _correctionState !== GPSCorrectionManager.Inactive
-    // MAVLink GPS_FIX_TYPE from the primary GPS.
-    readonly property int _vehicleFixType: _vehicleGps ? _gps.lock.rawValue : 0
-    readonly property bool _vehicleRtkFloat: _vehicleFixType === 5
-    readonly property bool _vehicleRtkFixed: _vehicleFixType === 6
+    // From the primary GPS.
+    readonly property int _vehicleFixType: _vehicleGps ? _gps.lock.rawValue : VehicleGPSFactGroup.FixType.NoGps
+    readonly property bool _vehicleRtkFloat: _vehicleFixType === VehicleGPSFactGroup.FixType.RtkFloat
+    readonly property bool _vehicleRtkFixed: _vehicleFixType === VehicleGPSFactGroup.FixType.RtkFixed
     readonly property string _fixLabel: {
         if (_baseWarning) {
             return qsTr("RTK!")
@@ -46,9 +47,10 @@ Item {
         return _vehicleRtkFloat ? qsTr("Float") : qsTr("GNSS")
     }
     readonly property bool _fixLabelWarning: _receiverWarning || _correctionsBlocked || _correctionState === GPSCorrectionManager.Waiting
+                                             || _correctionsDelayed
                                              || (_vehicleGps && _correctionsActive && !_vehicleRtkFloat && !_vehicleRtkFixed)
     readonly property bool _correctionsBlocked: control._correctionState === GPSCorrectionManager.Fresh
-                                                && (control._activeVehicle?.vehicleLinkManager?.primaryLinkConfiguration?.highLatency ?? false)
+                                                && QGroundControl.gpsManager.corrections.activeLinkHighLatency
     // The icons show the worse of the two receivers.
     readonly property VehicleGPSFactGroup _authenticationSource:
         _gps2 && (!_gps || _gps2.authenticationSeverity > _gps.authenticationSeverity) ? _gps2 : _gps

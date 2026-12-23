@@ -7,8 +7,9 @@ qt_add_library(
 target_link_libraries(
     QGCSensors
     PUBLIC
+        QGCGeoMath
         Qt6::Core
-        Qt6::Positioning
+        Qt6::Gui
         Qt6::Sensors
     PRIVATE QGCLogging
 )

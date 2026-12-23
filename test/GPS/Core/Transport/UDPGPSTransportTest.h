@@ -16,6 +16,7 @@ private slots:
     void _receivesIPv6Sender();
     void _idleSenderIsReplaced();
     void _receiveOnlyLink();
+    void _listensDespiteProxy();
     void _cancelledRead();
     void _portInUse();
 

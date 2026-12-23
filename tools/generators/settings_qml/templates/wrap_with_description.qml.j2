@@ -8,7 +8,7 @@
 {{ indent }}    QGCLabel {
 {{ indent }}        Layout.fillWidth: true
 {{ indent }}        text: {{ fact_ref }}.shortDescription
-{{ indent }}        visible: text !== ""
+{{ indent }}        visible: text !== "" && text !== {{ fact_ref }}.label
 {{ indent }}        font.pointSize: ScreenTools.smallFontPointSize
 {{ indent }}        wrapMode: Text.WordWrap
 {{ indent }}    }

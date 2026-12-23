@@ -15,7 +15,6 @@
 #include <QtNetwork/QNetworkProxyFactory>
 #include <QtNetwork/QSslSocket>
 
-#include "QGCCompression.h"
 #include "QGCLoggingCategory.h"
 
 QGC_LOGGING_CATEGORY(QGCNetworkHelperLog, "Utilities.QGCNetworkHelper")

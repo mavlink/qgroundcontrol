@@ -13,4 +13,6 @@ private slots:
     void _mixedLatencyVehicles();
     void _primaryLinkLatencySwitch();
     void _replayExcludedFromLiveAdmissions();
+    void _slowSerialLink_data();
+    void _slowSerialLink();
 };

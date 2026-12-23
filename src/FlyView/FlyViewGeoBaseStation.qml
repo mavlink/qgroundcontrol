@@ -28,10 +28,9 @@ Item {
                                          ? root.corrections.basePosition : QtPositioning.coordinate()
     // The antenna's ellipsoid height is not a terrain elevation.
     property geoCoordinate _groundPoint
-    readonly property LinkConfiguration _link: root.vehicle?.vehicleLinkManager?.primaryLinkConfiguration ?? null
     readonly property bool _communicationLost: root.vehicle?.vehicleLinkManager?.communicationLost ?? true
-    readonly property geoCoordinate _vehicleCoordinate: root._base.isValid && root.vehicle && root._link && !root._communicationLost
-                                                       && !root._link.highLatency && root._link.linkType !== LinkConfiguration.TypeLogReplay
+    readonly property geoCoordinate _vehicleCoordinate: root._base.isValid && root.vehicle && !root._communicationLost
+                                                       && root.corrections.activeLinkEligible
                                                        ? root.vehiclePosition : QtPositioning.coordinate()
     property double _baselineRevision: -1
     readonly property Fact _baseline: root._baselineRevision === root.corrections.referenceRevision ? root.vehicle?.gps?.rtkBaseline ?? null : null

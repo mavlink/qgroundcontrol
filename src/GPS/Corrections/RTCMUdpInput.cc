@@ -4,6 +4,7 @@
 
 #include <QtCore/QPointer>
 #include <QtNetwork/QNetworkDatagram>
+#include <QtNetwork/QNetworkProxy>
 #include <QtNetwork/QUdpSocket>
 
 #include "MonotonicClock.h"
@@ -43,6 +44,8 @@ bool RTCMUdpInput::start(quint16 port, QString* errorString)
 {
     stop();
     auto* const socket = new QUdpSocket(this);
+    // A SOCKS system proxy would take over the local port.
+    socket->setProxy(QNetworkProxy::NoProxy);
     if (!socket->bind(QHostAddress::Any, port)) {
         qCDebug(RTCMUdpInputLog) << "Failed to bind UDP socket on port" << port << ":" << socket->errorString();
         if (errorString) {

@@ -4,6 +4,7 @@
 #include <limits>
 #include <utility>
 
+#include "GPSEllipsoidCoordinate.h"
 #include "GPSReceiverConfig.h"
 
 GPSReceiverFactGroup::GPSReceiverFactGroup(QObject* parent)
@@ -82,17 +83,28 @@ void GPSReceiverFactGroup::_setSurvey(const GPSSurveyReport& report)
     const double accuracy = report.meanAccuracyMeters.value_or(qQNaN());
     std::optional<GPSBaseStationConfig::Fixed> base;
     QGeoCoordinate position;
+    QString saveProblem;
     if (report.isComplete()) {
-        position = QGeoCoordinate(report.position.latitudeDegrees, report.position.longitudeDegrees, report.position.altitudeMeters);
-        if (std::isfinite(accuracy) && accuracy >= 0 && accuracy <= (std::numeric_limits<float>::max)()) {
+        position = gpsEllipsoidCoordinate(report.position);
+        const bool accuracyKnown = std::isfinite(accuracy) && accuracy >= 0;
+        if (accuracyKnown && accuracy <= (std::numeric_limits<float>::max)()) {
             const GPSBaseStationConfig::Fixed fixed{.position = report.position, .accuracyMeters = static_cast<float>(accuracy)};
             if (gpsValidateBaseStationConfig({.mode = fixed}) == GPSReceiverConfigError::None) {
                 base = fixed;
             }
         }
+        if (!position.isValid()) {
+            saveProblem = tr("Survey complete. Saving requires valid coordinates.");
+        } else if (!std::isfinite(position.altitude())) {
+            saveProblem = tr("Survey complete. Saving requires an ellipsoid height.");
+        } else if (!accuracyKnown) {
+            saveProblem = tr("Survey complete. Saving requires a valid accuracy estimate.");
+        } else if (!base) {
+            saveProblem = tr("Survey complete. The height or accuracy is outside the supported range for a fixed base.");
+        }
     }
     // An observer of the first Fact can synchronously save the position.
-    _setCurrentBasePosition(base, position);
+    _setCurrentBasePosition(base, position, saveProblem);
     const std::pair<Fact*, QVariant> fields[] = {
         {&_currentDurationFact, static_cast<qint64>(report.duration.count())},
         {&_currentAccuracyFact, accuracy},
@@ -189,16 +201,17 @@ void GPSReceiverFactGroup::_updateReceiverWarning()
     }
 }
 
-void GPSReceiverFactGroup::_setCurrentBasePosition(const std::optional<GPSBaseStationConfig::Fixed>& base, const QGeoCoordinate& position)
+void GPSReceiverFactGroup::_setCurrentBasePosition(const std::optional<GPSBaseStationConfig::Fixed>& base, const QGeoCoordinate& position, const QString& saveProblem)
 {
-    const bool positionChanged = _surveyPosition != position;
-    if (_currentBasePosition == base && !positionChanged) {
+    const bool surveyChanged = _surveyPosition != position || _surveySaveProblem != saveProblem;
+    if (_currentBasePosition == base && !surveyChanged) {
         return;
     }
-    const bool notify = positionChanged || _saveState != SaveState::Unsaved || canSaveCurrentBasePosition() != base.has_value();
+    const bool notify = surveyChanged || _saveState != SaveState::Unsaved || canSaveCurrentBasePosition() != base.has_value();
     ++_basePositionRevision;
     _currentBasePosition = base;
     _surveyPosition = position;
+    _surveySaveProblem = saveProblem;
     _saveState = SaveState::Unsaved;
     if (notify) {
         emit currentBasePositionChanged();

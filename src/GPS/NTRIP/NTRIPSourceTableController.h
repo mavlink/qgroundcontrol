@@ -10,7 +10,7 @@
 #include <QtPositioning/QGeoCoordinate>
 #include <QtQmlIntegration/QtQmlIntegration>
 
-#include "NTRIPConfiguration.h"
+#include "NTRIPConnectionConfig.h"
 
 class NTRIPSourceTableModel;
 class NTRIPSourceTableSortModel;

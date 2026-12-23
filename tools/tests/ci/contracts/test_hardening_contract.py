@@ -48,14 +48,15 @@ def test_architecture_hardening_requires_every_output_architecture(
     subprocess.run(["cmake", "-P", str(script)], check=True, capture_output=True, text=True)
 
 
-def test_universal_apple_hardening_scopes_architecture_flags(tmp_path) -> None:
+@pytest.mark.parametrize("osx_architectures", ["x86_64h;arm64", "arm64"])
+def test_apple_hardening_architecture_flags(tmp_path, osx_architectures: str) -> None:
     script = tmp_path / "universal-hardening-contract.cmake"
     flags_path = tmp_path / "hardening-flags.txt"
     script.write_text(
         "set(APPLE TRUE)\n"
         "set(MSVC FALSE)\n"
         'set(CMAKE_CXX_COMPILER_ID "AppleClang")\n'
-        'set(CMAKE_OSX_ARCHITECTURES "x86_64h;arm64")\n'
+        f'set(CMAKE_OSX_ARCHITECTURES "{osx_architectures}")\n'
         f'include("{REPO_ROOT}/cmake/modules/Hardening.cmake")\n'
         "set(QGC_ENABLE_HARDENING ON)\n"
         "set(QGC_REPRODUCIBLE_BUILD OFF)\n"
@@ -76,6 +77,9 @@ def test_universal_apple_hardening_scopes_architecture_flags(tmp_path) -> None:
 
     subprocess.run(["cmake", "-P", str(script)], check=True, capture_output=True, text=True)
     flags = flags_path.read_text(encoding="utf-8").split(";")
-    pairs = set(pairwise(flags))
-    assert ("-Xarch_x86_64h", "-fcf-protection=full") in pairs
-    assert ("-Xarch_arm64", "-mbranch-protection=standard") in pairs
+    # The flag of one architecture must not reach the other slice of a universal build
+    scoped = ("-Xarch_x86_64h", "-fcf-protection=full") in pairwise(flags)
+    assert scoped == ("x86_64h" in osx_architectures)
+    assert flags.count("-fcf-protection=full") == int(scoped)
+    # With LTO it stops C++ exceptions from being caught on arm64
+    assert "-mbranch-protection=standard" not in flags

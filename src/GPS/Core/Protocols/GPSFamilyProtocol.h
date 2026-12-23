@@ -2,6 +2,7 @@
 
 #include <chrono>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <span>
@@ -46,6 +47,10 @@ struct GPSConfig
     unsigned preferredBaud = 0;
     /// A u-blox survey inspection stops after the status polls, before any configuration.
     GPSSurveyInspection* inspection = nullptr;
+    /// A family that reads the model fails another one before its first write (GPSCommandChannel::acceptModel()).
+    GPSKnownReceiver expected{};
+    /// Makes a u-blox receiver report its own position instead of configuring a base (GPSDriver::setUpPosition()).
+    bool positionOutput = false;
 
     /// The rate a family without a baud search runs the link at: @a requested, else detectedBaud, else @a fallback.
     [[nodiscard]] unsigned linkBaud(unsigned requested, unsigned fallback) const { return requested ? requested : detectedBaud ? detectedBaud : fallback; }
@@ -107,6 +112,13 @@ public:
     {
         report.timestampUs = nowUs();
         _batch.events.emplace_back(report);
+        _batch.updates |= GPSReceiveUpdate::Activity;
+    }
+
+    /// Publishes the heading of a dual-antenna receiver; NaN withdraws the last one.
+    void publishHeading(double degrees, double accuracyDegrees = std::numeric_limits<double>::quiet_NaN())
+    {
+        _batch.events.emplace_back(GPSHeadingReport{.timestampUs = nowUs(), .degrees = degrees, .accuracyDegrees = accuracyDegrees});
         _batch.updates |= GPSReceiveUpdate::Activity;
     }
 

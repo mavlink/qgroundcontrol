@@ -4,7 +4,6 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
-#include <vector>
 
 #include <QtCore/QByteArray>
 #include <QtCore/QString>
@@ -47,8 +46,11 @@ struct GPSDriverSinks
 /// and only until the next configuration or driver destruction.
 struct GPSDriverObserver
 {
+    /// Every finished command, including those of a failed configuration.
     std::function<void(const GPSConfigurationEvidence&)> commandFinished;
     std::function<void(const GPSProtocolEvent&)> decoded;
+    /// Every byte read from the receiver, before it is decoded.
+    std::function<void(std::span<const uint8_t>)> received;
     std::function<void(const GPSReceiverDetection&, unsigned requestedBaud)> detected;
     std::function<void(GPSProtocolRuntime&, unsigned requestedBaud, unsigned baud)> configured;
 };
@@ -97,12 +99,14 @@ public:
     /// Polls a u-blox base without configuring it or starting a streaming session.
     [[nodiscard]] std::optional<GPSSurveyInspection> inspectSurvey();
 
+    /// Makes a u-blox receiver report its own position: leaves base mode, turns position output on and accepts RTCM
+    /// corrections. Changes only the running configuration, never the saved one or the baud rate, and does not start
+    /// a streaming session.
+    [[nodiscard]] bool setUpPosition();
+
     /// Failures take precedence over reports in the same cycle; receiving before a successful configure() is
     /// InvalidArgument.
     [[nodiscard]] GPSReceiveResult receiveOutcome(std::chrono::milliseconds timeout);
-
-    /// Latest configure() attempt; remains available after failure. Caller-thread access only.
-    [[nodiscard]] const std::vector<GPSConfigurationEvidence>& configurationEvidence() const;
 
     /// Diagnostic from the latest configure() failure; cleared when a new attempt starts.
     [[nodiscard]] const QString& configurationError() const;
@@ -115,13 +119,14 @@ public:
     [[nodiscard]] QString receiverIdentity() const;
 
 private:
-    bool _configure(GPSSurveyInspection* inspection);
+    bool _configure(GPSSurveyInspection* inspection, bool positionOutput = false);
     bool _configureDetected(GPSRuntimeIO io, GPSRuntimeObserver observer, unsigned baudrate);
     /// @a detected describes the detection that chose @a family; empty for a configured type.
     bool _configureFamily(const GPSReceiverFamily& family, GPSRuntimeIO io, GPSRuntimeObserver observer, const GPSConfig& config, unsigned baudrate, const QString& detected);
     void _publish(const GPSEventBatch& batch);
     void _dispatch(const GPSProtocolEvent& event);
     void _handle(const GPSIntegrityReport& report);
+    void _handle(const GPSHeadingReport& report);
     void _handle(const GPSDecodedPosition& report);
     void _handle(const GPSDecodedSatellites& report);
     void _handle(const GPSDecodedSatelliteUsage& report);

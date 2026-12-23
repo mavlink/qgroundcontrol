@@ -112,6 +112,17 @@ void identityAndRole(GPSTestClock& clock)
 
 void rejectBeforeMutation(GPSTestClock& clock)
 {
+    {
+        // The model's UM982 answers where a UM980 was the base.
+        Receiver receiver(clock);
+        GPSProtocolRuntime driver = receiver.runtime(Unicore::FAMILY);
+        auto config = baseConfig(false);
+        config.expected = {GPSType::unicore, QStringLiteral("UM980 R4.10Build15434")};
+        unsigned rate = 115200;
+        QVERIFY(!driver.configure(config, rate));
+        QCOMPARE(driver.error(), GPSProtocolError::DifferentReceiver);
+        QCOMPARE(receiver.commands(), QByteArrayList{"VERSIONA\r\n"});
+    }
     for (const auto* body : {
              "\"UM960\",\"R4.10Build15434\",\"auth\",\"serial\",\"efuse\",\"2024/08/08\"",
              "\"UM982 PRO\",\"R4.10Build15434\",\"auth\",\"serial\",\"efuse\",\"2024/08/08\"",

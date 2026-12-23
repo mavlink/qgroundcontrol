@@ -36,6 +36,7 @@ struct Command
     Reply reply = Reply::Acknowledgement;
     /// Names the command in evidence, error details and logs when its text carries base coordinates.
     QByteArray label{};
+    bool required = true;
 };
 
 /// For the whole configuration after validation.

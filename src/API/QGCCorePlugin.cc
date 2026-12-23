@@ -88,6 +88,8 @@ const QVariantList& QGCCorePlugin::analyzePages()
                                                  QUrl::fromUserInput(QStringLiteral("qrc:/qmlimages/OnboardLogIcon.svg")), nullptr, true /* requiresVehicle */)),
         QVariant::fromValue(new QmlComponentInfo(tr("GeoTag Images"), QUrl::fromUserInput(QStringLiteral("qrc:/qml/QGroundControl/AnalyzeView/GeoTag/GeoTagPage.qml")),
                                                  QUrl::fromUserInput(QStringLiteral("qrc:/qml/QGroundControl/AnalyzeView/GeoTag/GeoTagIcon.svg")))),
+        QVariant::fromValue(new QmlComponentInfo(tr("GNSS Receiver"), QUrl::fromUserInput(QStringLiteral("qrc:/qml/QGroundControl/GPS/Analyze/GNSSPage.qml")),
+                                                 QUrl::fromUserInput(QStringLiteral("qrc:/qmlimages/GPS.svg")))),
         QVariant::fromValue(new QmlComponentInfo(
             tr("Video Recordings"), QUrl::fromUserInput(QStringLiteral("qrc:/qml/QGroundControl/AnalyzeView/VideoRecordings/VideoRecordingsPage.qml")),
             QUrl::fromUserInput(QStringLiteral("qrc:/qmlimages/camera_video.svg")))),
