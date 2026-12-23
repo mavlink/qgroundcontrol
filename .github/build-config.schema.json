@@ -564,8 +564,7 @@
         "packer",
         "roc",
         "uv",
-        "jdk",
-        "bloaty"
+        "jdk"
       ],
       "additionalProperties": false,
       "properties": {
@@ -949,20 +948,6 @@
                   "$ref": "#/definitions/sha256"
                 }
               }
-            }
-          }
-        },
-        "bloaty": {
-          "type": "object",
-          "description": "Bloaty commit that size_analysis.py builds from source",
-          "required": [
-            "revision"
-          ],
-          "additionalProperties": false,
-          "properties": {
-            "revision": {
-              "type": "string",
-              "pattern": "^[a-f0-9]{40}$"
             }
           }
         }

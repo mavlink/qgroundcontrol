@@ -293,9 +293,6 @@
         "darwin-x86_64": "1b5eff1741bb83d32e2e19aade71452bb42e40f047c01d3e178d438304c9a26d",
         "darwin-aarch64": "48067f2b7c958ed104a9d8a5749be7d25220b0a356b4d2d1bcfaab3e16ad0b14"
       }
-    },
-    "bloaty": {
-      "revision": "87082741b1cc0a97cd84bd17cd4ee41d70a42fc6"
     }
   }
 }

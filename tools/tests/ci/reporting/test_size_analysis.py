@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import subprocess
-import tempfile
-from pathlib import Path
+from typing import TYPE_CHECKING
 from unittest.mock import patch
 
-from ci.reporting import size_analysis
 from ci.reporting.size_analysis import BinaryAnalyzer
-from common.build_config import load_build_config
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def test_binary_analyzer_requires_existing_file(tmp_path: Path) -> None:
@@ -65,33 +65,28 @@ def test_get_section_sizes_unavailable(tmp_path: Path) -> None:
         assert analyzer.get_section_sizes() == "Section sizes unavailable"
 
 
-def test_source_build_cleans_temporary_directory(tmp_path: Path, monkeypatch) -> None:
-    build_directory = None
-    real_temporary_directory = tempfile.TemporaryDirectory
+NM_OUTPUT = """\
+0000000006a3ffb8 fffffffff95c037c r _TLS_MODULE_BASE_
+0000000008000000 0000000000000900 b zeroed_buffer
+0000000001000000 0000000000000600 T Vehicle::parse(int, QString const&)
+0000000002f54c00 0000000000000500 r qt_resource_data
+0000000002f55c00 0000000000000300 r qt_resource_data
+"""
 
-    def temporary_directory(**kwargs):
-        nonlocal build_directory
-        directory = real_temporary_directory(dir=tmp_path, **kwargs)
-        build_directory = Path(directory.name)
-        return directory
 
-    commands: list[list[str]] = []
-
-    def run_captured(command, **kwargs):
-        commands.append(command)
-        return subprocess.CompletedProcess(command, 0, "", "")
-
-    monkeypatch.setattr(size_analysis.tempfile, "TemporaryDirectory", temporary_directory)
-    monkeypatch.setattr(size_analysis.shutil, "which", lambda name: None)
-    monkeypatch.setattr(size_analysis, "run_captured", run_captured)
-
-    assert size_analysis.install_bloaty()
-    assert build_directory is not None
-    assert not build_directory.exists()
-    assert commands[0][1] == str(size_analysis.APT_INSTALL_RETRY)
-    assert "libprotobuf-dev" in commands[0]
-    fetch = next(command for command in commands if "fetch" in command)
-    assert fetch[-1] == load_build_config()["tools"]["bloaty"]["revision"]
+def test_largest_symbols_are_summed_by_name_and_stored_in_the_file(tmp_path: Path) -> None:
+    binary = tmp_path / "QGroundControl"
+    binary.write_bytes(b"x" * 4096)
+    analyzer = BinaryAnalyzer(binary)
+    completed = subprocess.CompletedProcess(["nm"], 0, NM_OUTPUT, "")
+    with patch("ci.reporting.size_analysis.run_captured", return_value=completed):
+        assert analyzer.get_largest_symbols().splitlines() == [
+            "      2.0 KB  qt_resource_data (2x)",
+            "      1.5 KB  Vehicle::parse(int, QString const&)",
+        ]
+        assert analyzer.get_largest_symbols(limit=1) == "      2.0 KB  qt_resource_data (2x)"
+    with patch("ci.reporting.size_analysis.run_captured", side_effect=FileNotFoundError):
+        assert analyzer.get_largest_symbols() == ""
 
 
 def test_summary_lists_sizes_and_collapses_the_breakdowns(tmp_path: Path) -> None:
@@ -100,7 +95,7 @@ def test_summary_lists_sizes_and_collapses_the_breakdowns(tmp_path: Path) -> Non
     analyzer = BinaryAnalyzer(binary)
     with (
         patch.object(analyzer, "get_section_sizes", return_value=".text 1000"),
-        patch.object(size_analysis.shutil, "which", return_value=None),
+        patch.object(analyzer, "get_largest_symbols", return_value="1.00 KB  main"),
     ):
         summary = analyzer.generate_summary(150 * 1048576, 120 * 1048576, 98765)
     assert summary == (
@@ -111,4 +106,6 @@ def test_summary_lists_sizes_and_collapses_the_breakdowns(tmp_path: Path) -> Non
         "| Stripped | 120.00 MB (125,829,120 bytes) |\n"
         "| Symbols | 98,765 |\n\n"
         "<details><summary>Section sizes</summary>\n\n```\n.text 1000\n```\n\n</details>\n\n"
+        "<details><summary>Largest symbols (top 20)</summary>\n\n"
+        "```\n1.00 KB  main\n```\n\n</details>\n\n"
     )

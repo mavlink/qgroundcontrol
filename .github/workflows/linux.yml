@@ -154,7 +154,7 @@ jobs:
         if: matrix.arch == 'linux_gcc_64'
         run: |
           python3 "${GITHUB_WORKSPACE}/tools/ci/reporting/size_analysis.py" \
-            --binary "${RUNNER_TEMP}/build/Release/QGroundControl" --install-bloaty
+            --binary "${RUNNER_TEMP}/build/Release/QGroundControl"
 
       - name: Create AppImage
         working-directory: ${{ runner.temp }}/build
