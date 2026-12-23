@@ -261,8 +261,6 @@ leak:libavutil
 leak:libx265
 # libsrt, which gst-libav's FFmpeg loads: an allocation of its static initializers is reported now and then.
 leak:libsrt
-leak:QGCCorePlugin::QGCCorePlugin
-leak:QGCOptions::QGCOptions
 leak:AirframeComponentAirframes::insert
 leak:PX4AirframeLoader::loadAirframeMetaData
 "
