@@ -10,7 +10,6 @@ import pytest
 from ci.cache.build_cache_artifact import artifact_name
 from ci.cache.cache_plan import (
     CacheInputs,
-    compiler_cache_tool,
     determine_cache_scope,
     main,
     plan_caches,
@@ -130,7 +129,6 @@ def test_pull_request_keys_match_the_previous_action(workspace) -> None:
         "QGC_CCACHE_KEY": "",
         "QGC_MOCCACHE_KEY": "",
         "QGC_PR_CACHE_SAVE_MIN_MISSES": "20",
-        "QGC_COMPILER_CACHE_TOOL": "ccache",
         "QGC_CHECK_RESULT_CACHE_DIR": f"{workspace.as_posix()}/.cache/ccache/qgc-configure-checks",
         "QGC_CHECK_RESULT_CACHE_SALT": f"cpm={fingerprint},image=",
         "QGC_CHECK_RESULTS_KEY": f"{checks}7-1",
@@ -363,7 +361,6 @@ def test_a_github_pr_saves_only_a_snapshot(workspace, changes, save, fallback) -
         assert result.outputs["cpm_mode"] == "restore"
 
 
-SCCACHE = {"compiler_cache": "sccache", "sccache_bucket": "runs-on-cache"}
 RELEASE_TAG = {"ref_type": "tag", "ref_name": "v5.1.5"}
 COMPILER_AND_MOC_KEYS = (
     "ccache_key",
@@ -382,7 +379,6 @@ COMPILER_AND_MOC_KEYS = (
         {"event": "workflow_dispatch"},
         {"host": "windows", "target": "win64_msvc2022_64"},
         {"build_type": "Debug", "variant": "coverage"},
-        SCCACHE,
     ],
 )
 def test_release_tag_compiles_without_a_compiler_or_moc_cache(workspace, changes, capsys) -> None:
@@ -397,11 +393,10 @@ def test_release_tag_compiles_without_a_compiler_or_moc_cache(workspace, changes
         "QGC_MOCCACHE_KEY": "",
         "CCACHE_DISABLE": "1",
         "MOCCACHE_DISABLE": "1",
-        "QGC_COMPILER_CACHE_TOOL": "ccache",
         "CCACHE_DIR": f"{workspace.as_posix()}/.cache/ccache",
     }.items() <= release.env.items()
-    # Neither the shared sccache prefix nor saved configure-check results reach a release.
-    assert not [name for name in release.env if name.startswith(("SCCACHE_", "QGC_CHECK_RESULT_"))]
+    # Saved configure-check results do not reach a release.
+    assert not [name for name in release.env if name.startswith("QGC_CHECK_RESULT_")]
     assert "::warning::" not in capsys.readouterr().out
     # The fingerprint-keyed source caches are planned as for a branch of the same name.
     for name in set(branch.outputs) - set(COMPILER_AND_MOC_KEYS):
@@ -458,41 +453,7 @@ def test_other_refs_keep_their_compiler_and_moc_caches(workspace, changes, save)
     assert "QGC_CHECK_RESULT_CACHE_DIR" in result.env
 
 
-def test_sccache_pilot_replaces_the_ccache_archive(workspace, tmp_path) -> None:
-    result = plan(workspace, backend="github", runner_temp=str(tmp_path / "temp"), **SCCACHE)
-    assert not (workspace / ".cache/ccache").exists()
-    ccache = plan(workspace, backend="github")
-
-    assert result.outputs["ccache_key"] == result.outputs["ccache_restore_keys"] == ""
-    for name in ("moccache_key", "moccache_restore_keys", "cpm_mode", "cpm_key"):
-        assert result.outputs[name] == ccache.outputs[name]
-    assert not [name for name in result.env if name.startswith("CCACHE_")]
-    # Check results ride in the ccache archive, which the pilot neither restores nor saves.
-    assert not [name for name in result.env if name.startswith("QGC_CHECK_RESULT_CACHE_")]
-    assert {
-        "QGC_COMPILER_CACHE_TOOL": "sccache",
-        "QGC_CCACHE_KEY": "",
-        "QGC_MOCCACHE_KEY": ccache.env["QGC_MOCCACHE_KEY"],
-        "QGC_SAVE_BUILD_CACHE": "true",
-        # The workflow artifact bundles a ccache directory; moc output uses the dependency cache.
-        "QGC_BUILD_CACHE_ARTIFACT": "false",
-        "SCCACHE_BASEDIRS": workspace.as_posix(),
-        "SCCACHE_IDLE_TIMEOUT": "0",
-        "SCCACHE_ERROR_LOG": (tmp_path / "temp/sccache.log").as_posix(),
-        "SCCACHE_LOG": "warn",
-        "SCCACHE_S3_RW_MODE": "READ_WRITE",
-    }.items() <= result.env.items()
-    assert ccache.env["QGC_COMPILER_CACHE_TOOL"] == "ccache"
-
-
-@pytest.mark.parametrize(
-    "changes",
-    [
-        {},
-        {"event": "merge_group"},
-        {"event": "pull_request", "compiler_cache": "sccache", "sccache_bucket": "bucket"},
-    ],
-)
+@pytest.mark.parametrize("changes", [{}, {"event": "merge_group"}])
 def test_only_a_pull_request_keeps_check_results_on_their_own(workspace, changes) -> None:
     result = plan(workspace, **changes)
     assert result.outputs["check_results_key"] == ""
@@ -522,38 +483,6 @@ def test_runner_image_salts_reused_check_results(workspace, env, image) -> None:
 
     salt = plan(workspace, runner_image=image).env["QGC_CHECK_RESULT_CACHE_SALT"]
     assert salt == f"cpm={compute_cpm_fingerprint(workspace.resolve())},image={image}"
-
-
-@pytest.mark.parametrize(
-    ("changes", "mode"),
-    [
-        ({}, "READ_WRITE"),
-        ({"event": "workflow_dispatch", "ref_name": "feature"}, "READ_WRITE"),
-        ({"event": "merge_group", "ref_name": "gh-readonly-queue/master/pr-1"}, "READ_WRITE"),
-        ({"event": "pull_request", "pr_number": "1", "backend": "s3"}, "READ_ONLY"),
-        ({"event": "pull_request", "pr_number": "1", "save_cache": "true"}, "READ_ONLY"),
-        ({"event": "pull_request_target", "save_cache": "true"}, "READ_ONLY"),
-        ({"save_cache": "false"}, "READ_ONLY"),
-    ],
-)
-def test_only_trusted_events_write_the_shared_sccache_prefix(workspace, changes, mode) -> None:
-    assert plan(workspace, **SCCACHE, **changes).env["SCCACHE_S3_RW_MODE"] == mode
-
-
-@pytest.mark.parametrize(
-    ("requested", "bucket", "tool", "warned"),
-    [
-        ("sccache", "bucket", "sccache", False),
-        (" SCCache ", "bucket", "sccache", False),
-        ("sccache", "", "ccache", True),
-        ("", "bucket", "ccache", False),
-        ("ccache", "bucket", "ccache", False),
-        ("distcc", "bucket", "ccache", False),
-    ],
-)
-def test_compiler_cache_tool(requested, bucket, tool, warned, capsys) -> None:
-    assert compiler_cache_tool(requested, bucket) == tool
-    assert ("::warning::" in capsys.readouterr().out) is warned
 
 
 @pytest.mark.usefixtures("gh_output")
@@ -625,30 +554,3 @@ def test_main_reads_the_release_tag_from_the_job_environment(
     exported = read_github_file(gh_env)
     assert (exported["CCACHE_DISABLE"], exported["MOCCACHE_DISABLE"]) == ("1", "1")
     assert exported["QGC_SAVE_BUILD_CACHE"] == "false"
-
-
-def test_main_selects_sccache_from_the_job_environment(
-    workspace, monkeypatch, gh_output, gh_env
-) -> None:
-    for name, value in {
-        "INPUT_HOST": "linux",
-        "INPUT_TARGET": "linux_gcc_64",
-        "INPUT_BUILD_TYPE": "Release",
-        "GITHUB_EVENT_NAME": "pull_request",
-        "GITHUB_REF_NAME": "9/merge",
-        "PR_NUMBER": "9",
-        "QGC_ACTIONS_CACHE_BACKEND": "s3",
-        "QGC_COMPILER_CACHE": "sccache",
-        "SCCACHE_BUCKET": "runs-on-cache",
-        "RUNNER_TEMP": str(workspace.parent / "temp"),
-    }.items():
-        monkeypatch.setenv(name, value)
-
-    assert main([]) == 0
-
-    assert read_github_file(gh_output)["ccache_key"] == ""
-    exported = read_github_file(gh_env)
-    assert exported["QGC_COMPILER_CACHE_TOOL"] == "sccache"
-    assert exported["QGC_CCACHE_KEY"] == ""
-    assert exported["SCCACHE_S3_RW_MODE"] == "READ_ONLY"
-    assert exported["SCCACHE_ERROR_LOG"] == (workspace.parent / "temp/sccache.log").as_posix()

@@ -1,4 +1,4 @@
-"""Compiler-cache (ccache, sccache) statistics for CI build summaries and cache-save gates."""
+"""ccache statistics for CI build summaries and cache-save gates."""
 
 from __future__ import annotations
 
@@ -45,11 +45,6 @@ def ccache_stats() -> dict[str, Any] | None:
     return _json_object(tool_output("ccache", "--print-stats", "--format=json"))
 
 
-def sccache_stats() -> dict[str, Any] | None:
-    """Return ``sccache --show-stats --stats-format json``; None when sccache is unavailable."""
-    return _json_object(tool_output("sccache", "--show-stats", "--stats-format", "json"))
-
-
 def _gib(kib: int) -> str:
     return f"{kib / 1048576:.1f} GiB" if kib >= 1048576 else f"{kib / 1024:.0f} MiB"
 
@@ -74,30 +69,5 @@ def ccache_facts(stats: dict[str, Any]) -> list[Fact]:
             "Compiler cache size",
             f"{size}, {format_count(cleanups)} LRU cleanup{'' if cleanups == 1 else 's'}",
         ),
-        ("Compiler cache errors", f"⚠️ {format_count(errors)}" if errors else None),
-    ]
-
-
-def sccache_facts(report: dict[str, Any]) -> list[Fact]:
-    """Summarize ``sccache --show-stats --stats-format json`` as job-summary facts."""
-    stats = report.get("stats") or {}
-
-    def total(name: str) -> int:
-        return sum(int(count) for count in ((stats.get(name) or {}).get("counts") or {}).values())
-
-    hits = total("cache_hits")
-    misses = total("cache_misses")
-    errors = total("cache_errors") + sum(
-        int(stats.get(key, 0))
-        for key in ("cache_read_errors", "cache_write_errors", "cache_timeouts")
-    )
-    return [
-        (
-            "Compiler cache",
-            f"sccache: {format_ratio(hits, hits + misses)} hits, "
-            f"{format_count(int(stats.get('cache_writes', 0)))} writes, "
-            f"{format_count(int(stats.get('requests_not_cacheable', 0)))} not cacheable",
-        ),
-        ("Compiler cache location", report.get("cache_location") or None),
         ("Compiler cache errors", f"⚠️ {format_count(errors)}" if errors else None),
     ]

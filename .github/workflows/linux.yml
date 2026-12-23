@@ -53,9 +53,6 @@ jobs:
     env:
       QGC_APPIMAGE_UPDATE_INFORMATION: >-
         ${{ github.repository == 'mavlink/qgroundcontrol' && format('gh-releases-zsync|mavlink|qgroundcontrol|latest|{0}.AppImage.zsync', matrix.package) || '' }}
-      # The repository variable QGC_COMPILER_CACHE=sccache pilots sccache on RunsOn S3
-      # (.github/ci-notes/caching.md#sccache-pilot).
-      QGC_COMPILER_CACHE: ${{ vars.QGC_COMPILER_CACHE }}
 
     permissions:
       contents: read
@@ -101,7 +98,6 @@ jobs:
         uses: runs-on/action@4a3bfc79f21a9b97e972e2ba75a2b0b1e9688670 # v2.7.1
         with:
           show_costs: summary
-          sccache: ${{ vars.QGC_COMPILER_CACHE == 'sccache' && 's3' || '' }}
 
       - name: Checkout repo
         uses: actions/checkout@v7

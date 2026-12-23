@@ -710,28 +710,6 @@ def test_moc_cache_statistics_default_to_the_checkout(monkeypatch: pytest.Monkey
     assert "MOCCACHE_DIR" not in build["env"]
 
 
-def test_summary_reports_sccache_and_its_error_log(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, gh_summary: Path
-) -> None:
-    log = tmp_path / "sccache.log"
-    log.write_text("".join(f"line {number}\n" for number in range(60)))
-    monkeypatch.setenv("QGC_COMPILER_CACHE_TOOL", "sccache")
-    monkeypatch.setenv("SCCACHE_ERROR_LOG", str(log))
-    report = {
-        "stats": {"cache_hits": {"counts": {"C/C++": 95}}, "cache_misses": {"counts": {"C/C++": 5}}}
-    }
-    monkeypatch.setattr("ci.compile.cmake_helper.sccache_stats", lambda: report)
-    monkeypatch.setattr("ci.compile.cmake_helper.ccache_stats", lambda: pytest.fail("ccache read"))
-    write_build_summary(tmp_path, "", "passed", BuildRun())
-    summary = gh_summary.read_text(encoding="utf-8")
-    assert (
-        "| Compiler cache | sccache: 95 of 100 (95.0%) hits, 0 writes, 0 not cacheable |" in summary
-    )
-    assert "<details><summary>sccache error log (last 50 lines)</summary>" in summary
-    assert "line 59" in summary
-    assert "line 9\n" not in summary
-
-
 @pytest.mark.parametrize(
     ("xvfb", "expected", "annotation"),
     [
@@ -1160,17 +1138,12 @@ def test_package_build_reports_only_its_own_compiler_cache_use(
     assert "| Compiler cache size | 1.2 GiB of 3.0 GiB, 0 LRU cleanups |" in summary
 
 
-def test_counter_delta_recurses_and_survives_zeroed_statistics() -> None:
-    before = {
-        "stats": {"cache_hits": {"counts": {"C/C++": 90}}, "cache_writes": 4},
-        "cache_size": 9,
-    }
-    after = {
-        "stats": {"cache_hits": {"counts": {"C/C++": 95}}, "cache_writes": 2},
-        "cache_size": 10,
-    }
+def test_counter_delta_keeps_gauges_and_survives_zeroed_statistics() -> None:
+    before = {"direct_cache_hit": 90, "cache_miss": 4, "cache_size_kibibyte": 9}
+    after = {"direct_cache_hit": 95, "cache_miss": 2, "cache_size_kibibyte": 10}
     assert counter_delta(after, before) == {
-        "stats": {"cache_hits": {"counts": {"C/C++": 5}}, "cache_writes": 2},
-        "cache_size": 10,
+        "direct_cache_hit": 5,
+        "cache_miss": 2,
+        "cache_size_kibibyte": 10,
     }
     assert counter_delta(after, None) is after

@@ -549,7 +549,6 @@
       "required": [
         "ccache",
         "mold",
-        "sccache",
         "grype",
         "syft",
         "packer",
@@ -609,41 +608,6 @@
         "mold": {
           "type": "object",
           "description": "mold release that ccache_helper.py installs on Linux",
-          "required": [
-            "repository",
-            "version",
-            "sha256"
-          ],
-          "additionalProperties": false,
-          "properties": {
-            "repository": {
-              "$ref": "#/definitions/github_repository"
-            },
-            "version": {
-              "$ref": "#/definitions/release_version"
-            },
-            "sha256": {
-              "type": "object",
-              "description": "SHA-256 of each platform's release archive; update together with version",
-              "required": [
-                "x86_64",
-                "aarch64"
-              ],
-              "additionalProperties": false,
-              "properties": {
-                "x86_64": {
-                  "$ref": "#/definitions/sha256"
-                },
-                "aarch64": {
-                  "$ref": "#/definitions/sha256"
-                }
-              }
-            }
-          }
-        },
-        "sccache": {
-          "type": "object",
-          "description": "sccache release for the Linux sccache pilot (ccache_helper.py)",
           "required": [
             "repository",
             "version",

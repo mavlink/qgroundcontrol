@@ -32,37 +32,17 @@ def test_ccache_facts_tolerate_missing_fields_and_report_errors() -> None:
     assert facts["Compiler cache errors"] == "⚠️ 3"
 
 
-def test_sccache_facts() -> None:
-    report = {
-        "stats": {
-            "requests_not_cacheable": 3,
-            "cache_hits": {"counts": {"C/C++": 1900, "CUDA": 0}},
-            "cache_misses": {"counts": {"C/C++": 100}},
-            "cache_errors": {"counts": {"C/C++": 2}},
-            "cache_writes": 100,
-            "cache_write_errors": 1,
-        },
-        "cache_location": "S3, name: runs-on-cache",
-    }
-    assert mod.sccache_facts(report) == [
-        ("Compiler cache", "sccache: 1,900 of 2,000 (95.0%) hits, 100 writes, 3 not cacheable"),
-        ("Compiler cache location", "S3, name: runs-on-cache"),
-        ("Compiler cache errors", "⚠️ 3"),
-    ]
-
-
-def test_stats_readers_tolerate_missing_tools_and_bad_output() -> None:
+def test_ccache_stats_tolerate_a_missing_tool_and_bad_output() -> None:
     with patch.object(mod.shutil, "which", return_value=None):
         assert mod.ccache_stats() is None
-        assert mod.sccache_stats() is None
 
-    def run(command: list[str]) -> subprocess.CompletedProcess[str]:
-        output = {"ccache": json.dumps({"cache_miss": 4}), "sccache": "not json"}
-        return subprocess.CompletedProcess(command, 0, output[command[0].rsplit("/", 1)[-1]], "")
+    def stats(output: str) -> object:
+        result = subprocess.CompletedProcess(["ccache"], 0, output, "")
+        with (
+            patch.object(mod.shutil, "which", return_value="/usr/bin/ccache"),
+            patch.object(mod, "run_captured", return_value=result),
+        ):
+            return mod.ccache_stats()
 
-    with (
-        patch.object(mod.shutil, "which", side_effect=lambda tool: f"/usr/bin/{tool}"),
-        patch.object(mod, "run_captured", run),
-    ):
-        assert mod.ccache_stats() == {"cache_miss": 4}
-        assert mod.sccache_stats() is None
+    assert stats(json.dumps({"cache_miss": 4})) == {"cache_miss": 4}
+    assert stats("not json") is None

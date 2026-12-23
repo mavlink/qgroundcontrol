@@ -219,14 +219,6 @@
         "aarch64": "946de2774b06a71346bd59b55fddba610b65b8d93c3a4a1559cc84e103472710"
       }
     },
-    "sccache": {
-      "repository": "mozilla/sccache",
-      "version": "0.18.0",
-      "sha256": {
-        "x86_64": "45f1447fbe231e3037bde351ef70677dd212216c8d62ae7ca409fecc4d6acc89",
-        "aarch64": "2b3284d5da3b46a47dc4229e75bb7b88ac4aa99c8d754fb7d2f84997e5a4354a"
-      }
-    },
     "grype": {
       "repository": "anchore/grype",
       "version": "0.122.1",

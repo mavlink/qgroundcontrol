@@ -63,7 +63,7 @@ Who saves (with the default `save-cache: auto`):
   `qgc-configure-checks/` (`cmake/modules/CheckResultCache.cmake`). They are salted with the CPM
   fingerprint, runner image, installed system packages, and include paths, because probes of
   system headers can change without a toolchain or flag change. In a Docker build, the packages are
-  the image's, including those unpacked into the aarch64 sysroot. sccache pilot legs rerun the checks.
+  the image's, including those unpacked into the aarch64 sysroot.
   - A pull request also saves them on their own (`configure-checks-v1-*`, a few KB): most save no
     compiler cache, so one that edits a dependency, preset, or pin reran every check on each push.
     Jobs with `save-cache: false`, such as analysis shards after the first, only restore them.
@@ -74,8 +74,7 @@ A `vX.Y.Z` tag, pushed or dispatched, compiles without a compiler or moc cache (
 `cache_plan.py`). Other refs, including `Stable*` branches and markers such as `v5.2.0-dev`, cache
 as usual.
 
-- No restore or save: compiler and moc keys, snapshots, the sccache pilot, and saved
-  configure-check results are off
+- No restore or save: compiler and moc keys, snapshots, and saved configure-check results are off
   (`test_cache_contracts.py::test_a_release_tag_plan_skips_every_compiler_and_moc_cache_step`).
 - `CCACHE_DISABLE=1` and `MOCCACHE_DISABLE=1` run the real compiler and moc, also inside Docker.
   The job summary shows `off: release tag`. Leftover cache directories are removed.
@@ -84,28 +83,6 @@ as usual.
   (S3 only; its libraries ship in the APK), uv and CMake/Ninja tool caches, and Docker layers. CPM,
   GStreamer, and Gradle contents are trusted as restored, not hashed again.
 - Every release build is therefore a cold build, several times slower than a warm one.
-
-## sccache Pilot
-
-Off by default. Setting the repository variable `QGC_COMPILER_CACHE` to `sccache` moves the two
-`linux.yml` Release legs (not coverage, sanitizers, or other workflows) from the ccache archive to
-[sccache](https://github.com/mozilla/sccache) on RunsOn's S3 cache bucket. Delete the variable to
-return to ccache.
-
-- `runs-on/action` (`sccache: s3`) exports the bucket, region, and prefix
-  `cache/sccache/<repository id>/<os>-<arch>/v1`, which the stack's cache lifecycle expires.
-  Without the bucket (GitHub-hosted runners) the job warns and keeps ccache. moccache is unchanged.
-- Every branch shares the prefix, so PRs only read it; other runs write. RunsOn's branch-scoped
-  `remote_cache: sccache` (3.6.0+) would let PRs write their own entries.
-- CMake disables precompiled headers under sccache: it keys a GCC PCH by preprocessed text, which
-  omits macro definitions, so a stale PCH can be reused
-  ([mozilla/sccache#2562](https://github.com/mozilla/sccache/issues/2562)). This slows cold builds.
-- With remote storage, sccache preprocesses every source before lookup (about 0.4 s of CPU per
-  hit), which offsets the archive transfer it removes.
-- **To evaluate**: set the variable and dispatch `linux.yml` twice on one commit (the second run
-  measures warm hits). Compare Build step and job durations and the job summary's sccache
-  statistics with recent ccache runs. sccache reaches S3 directly, so RunsOn's Magic Cache traffic
-  line omits it.
 
 ## CPM and GStreamer SDK Caches
 

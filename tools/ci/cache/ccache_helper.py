@@ -3,8 +3,7 @@
 Ccache helper for CI: install compiler tools and plan build cache saves.
 
 Subcommands:
-    install    Install the pinned compiler tools for this runner (ccache; mold and the
-               sccache pilot on Linux)
+    install    Install the pinned compiler tools for this runner (ccache; mold on Linux)
     save-plan  Decide which compiler and moc caches save-build-cache saves, drop their
                unused entries, pack the snapshot artifact, and mark the job's caches saved
 
@@ -13,7 +12,6 @@ The build's cache hit rates are part of the job summary's Build section
 
 Examples:
     ccache_helper.py install
-    ccache_helper.py install --compiler-cache sccache
     ccache_helper.py save-plan --min-misses 20
 """
 
@@ -88,16 +86,13 @@ def _install_pinned(url: str, sha256: str, member: str, dest: Path, *, sudo: boo
     return dest
 
 
-def install_compiler_tools(runner_temp: Path | None, compiler_cache: str = "ccache") -> None:
+def install_compiler_tools(runner_temp: Path | None) -> None:
     """Install this runner's pinned compiler tools and expose them to later steps.
 
     Linux installs ccache and mold under /usr/local unless the pinned versions are
-    already on PATH, and for the sccache pilot also sccache, which it selects as
-    the compiler launcher. macOS and Windows install ccache under ``runner_temp``
-    and add it to PATH.
+    already on PATH. macOS and Windows install ccache under ``runner_temp`` and add
+    it to PATH.
     """
-    if compiler_cache == "sccache" and not is_linux():
-        raise RuntimeError(f"the sccache pilot has no pinned binary for {sys.platform}")
     arch = host_arch()
     ccache = pinned_release("ccache")
     if is_linux():
@@ -121,22 +116,6 @@ def install_compiler_tools(runner_temp: Path | None, compiler_cache: str = "ccac
                 sudo=True,
             )
             _run(["sudo", "ln", "-sf", "mold", str(_LINUX_BIN / "ld.mold")])
-        if compiler_cache == "sccache":
-            sccache = pinned_release("sccache")
-            binary = _LINUX_BIN / "sccache"
-            if _on_path("sccache", sccache.version):
-                binary = Path(shutil.which("sccache") or binary)
-            else:
-                stem = f"sccache-v{sccache.version}-{arch}-unknown-linux-musl"
-                _install_pinned(
-                    f"{sccache.url}/{stem}.tar.gz",
-                    sccache.sha256[arch],
-                    f"{stem}/sccache",
-                    binary,
-                    sudo=True,
-                )
-            # CMake prefers ccache on PATH, so name the launcher explicitly.
-            append_github_env({"QGC_CACHE_PROGRAM": str(binary)})
         return
     if runner_temp is None:
         raise RuntimeError("RUNNER_TEMP is required to install ccache on macOS and Windows")
@@ -281,7 +260,7 @@ def plan_save(
     """Pack the snapshot artifact if enabled and return the keys of the caches to save.
 
     save-build-cache uploads the artifact and saves the keyed caches only when that upload
-    fails; an empty key skips its cache (the sccache pilot has no ccache key).
+    fails; an empty key skips its cache.
     """
     save_ccache, save_moccache = decisions
     archive = None
@@ -316,12 +295,6 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         type=Path,
         default=os.environ.get("RUNNER_TEMP") or None,
         help="macOS/Windows install root (default: $RUNNER_TEMP)",
-    )
-    inst.add_argument(
-        "--compiler-cache",
-        choices=("ccache", "sccache"),
-        default=os.environ.get("QGC_COMPILER_CACHE_TOOL") or "ccache",
-        help="Compiler launcher; sccache is a Linux-only pilot (default: $QGC_COMPILER_CACHE_TOOL)",
     )
 
     # -- save-plan -----------------------------------------------------
@@ -366,7 +339,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
 
     if args.command == "install":
-        install_compiler_tools(args.runner_temp, args.compiler_cache)
+        install_compiler_tools(args.runner_temp)
         return 0
 
     if args.command == "save-plan":
