@@ -80,6 +80,11 @@ def test_install_debian_android_installs_core_and_jdk_with_build_tools() -> None
     build_tools.assert_called_once_with(False)
 
 
+def test_apt_install_asks_no_questions() -> None:
+    command = get_apt_install_command(["tzdata"])
+    assert command.index("DEBIAN_FRONTEND=noninteractive") < command.index("apt-get")
+
+
 @pytest.mark.parametrize(("results", "installs"), [([False, True], True), ([False, False], False)])
 def test_install_debian_waits_out_a_mirror_mid_sync(results: list[bool], installs: bool) -> None:
     with (

@@ -77,8 +77,14 @@ def has_command(cmd: str) -> bool:
 
 
 def get_apt_install_command(packages: list[str]) -> list[str]:
-    """Build apt-get install command."""
+    """Build apt-get install command, which takes a package's defaults instead of asking.
+
+    tzdata, for one, asks for the time zone where none is set, as in a container, and would wait forever in CI.
+    """
     return [
+        # An argument, because sudo does not pass the variable on.
+        "env",
+        "DEBIAN_FRONTEND=noninteractive",
         "apt-get",
         *APT_BASE_OPTIONS,
         "install",
