@@ -19,6 +19,9 @@ private slots:
     /// Stacked messages stop at the window bottom; the rest wait for the status drawer.
     void _testPopupStacksOnlyMessagesThatFit();
 
+    /// Full screen video, which hides the toolbar, holds no message back.
+    void _testPopupShownOverFullScreenVideo();
+
     /// The auto-dismiss timeout only closes the toast; it never acknowledges it.
     void _testTimeoutClosesWithoutAcknowledging();
 

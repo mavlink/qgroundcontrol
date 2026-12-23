@@ -529,8 +529,6 @@ ApplicationWindow {
                 // Leave time to act on the new "Click to see more" prompt
                 criticalVehicleMessageDismissTimer.restart()
             }
-        } else if (QGroundControl.videoManager.fullScreen) {
-            criticalVehicleMessagePopup.additionalCriticalMessagesReceived = true
         } else {
             criticalVehicleMessagePopup.criticalVehicleMessage      = message
             criticalVehicleMessagePopup.shownMessageCount           = 1
@@ -578,6 +576,8 @@ ApplicationWindow {
             close()
             if (additionalCriticalMessagesReceived) {
                 additionalCriticalMessagesReceived = false
+                // Full screen video hides the toolbar the drawer drops from.
+                QGroundControl.videoManager.fullScreen = false
                 flyView.dropMainStatusIndicatorTool(true /* showMessages */)
             }
         }

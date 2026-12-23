@@ -294,6 +294,28 @@ MavlinkCameraControlInterface* QGCCameraManager::_findCamera(int id)
     return nullptr;
 }
 
+QString QGCCameraManager::cameraLabel(const MavlinkCameraControlInterface* camera) const
+{
+    QString name = camera->modelName();
+    for (int i = 0; i < _cameras.count(); i++) {
+        const auto* const other = _cameras.value<const MavlinkCameraControlInterface*>(i);
+        if (other && (other != camera) && (other->modelName() == name)) {
+            return QStringLiteral("%1 (%2)").arg(name).arg(camera->compID());
+        }
+    }
+    return name;
+}
+
+QStringList QGCCameraManager::cameraLabels() const
+{
+    QStringList labels;
+    for (int i = 0; i < _cameras.count(); i++) {
+        const auto* const camera = _cameras.value<const MavlinkCameraControlInterface*>(i);
+        labels.append(camera ? cameraLabel(camera) : QString());
+    }
+    return labels;
+}
+
 void QGCCameraManager::_addCameraControlToLists(MavlinkCameraControlInterface* cameraControl)
 {
     if (qobject_cast<SimulatedCameraControl*>(cameraControl)) {
@@ -303,14 +325,12 @@ void QGCCameraManager::_addCameraControlToLists(MavlinkCameraControlInterface* c
     }
 
     _cameras.append(cameraControl);
-    _cameraLabels.append(cameraControl->modelName());
     emit camerasChanged();
     emit cameraLabelsChanged();
 
     // If simulated camera is in list, remove it when a real camera appears
     if ((_cameras.count() == 2) && (_cameras[0] == _simulatedCameraControl)) {
         (void) _cameras.removeAt(0);
-        (void) _cameraLabels.removeAt(0);
         emit camerasChanged();
         emit cameraLabelsChanged();
         emit currentCameraChanged();
@@ -382,7 +402,6 @@ void QGCCameraManager::_checkForLostCameras()
             if (idx >= 0) {
                 qCDebug(CameraManagerLog) << "Removing lost camera" << QGCMAVLink::compIdToString(pInfo->compID);
                 removedAny = true;
-                (void) _cameraLabels.removeAt(idx);
                 (void) _cameras.removeAt(idx);
                 pCamera->deleteLater();
             }

@@ -78,7 +78,10 @@ public:
 
     QmlObjectListModel* cameras() { return &_cameras; }
     const QmlObjectListModel* cameras() const { return &_cameras; }
-    QStringList cameraLabels() const { return _cameraLabels; }
+    /// cameraLabel() of each of cameras().
+    QStringList cameraLabels() const;
+    /// @p camera's model name, with its component id after it while another camera has the same name.
+    QString cameraLabel(const MavlinkCameraControlInterface* camera) const;
     int currentCamera() const { return _currentCameraIndex; }
     MavlinkCameraControlInterface* currentCameraInstance();
     void setCurrentCamera(int sel);
@@ -145,7 +148,6 @@ private:
     bool _vehicleReadyState = false;
     int _currentTask = 0;
     QmlObjectListModel _cameras;
-    QStringList _cameraLabels;
     int _currentCameraIndex = 0;
     QElapsedTimer _lastZoomChange;
     QElapsedTimer _lastFocusChange;

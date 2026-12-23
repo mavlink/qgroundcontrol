@@ -26,10 +26,13 @@ public:
     DEFINE_SETTINGFACT(rtspUrl)
     /// The ratio the configured video source is stretched to (aspectRatioOf()), or Auto for the video's own.
     DEFINE_SETTINGFACT(forcedAspectRatio)
+    /// Clockwise degrees the configured video source is turned by, on top of any rotation its camera reports.
+    DEFINE_SETTINGFACT(videoRotation)
     DEFINE_SETTINGFACT(videoFit)
     DEFINE_SETTINGFACT(gridLines)
     DEFINE_SETTINGFACT(showTelemetryOverlay)
     DEFINE_SETTINGFACT(recordingFormat)
+    DEFINE_SETTINGFACT(saveTelemetrySubtitles)
     DEFINE_SETTINGFACT(maxVideoSize)
     DEFINE_SETTINGFACT(enableStorageLimit)
     /// For RTSP streams only: the others keep VideoReceiver::Config's timeout.

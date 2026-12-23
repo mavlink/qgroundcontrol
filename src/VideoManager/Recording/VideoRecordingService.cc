@@ -72,6 +72,9 @@ void VideoRecordingService::_connectSubtitles(VideoStreamController* source)
 {
     // Each file, including a stream's parts after a reconnect, gets its own subtitle file.
     (void) connect(source, &VideoStreamController::recordingStarted, this, [this, source](const QString& file) {
+        if (!SettingsManager::instance()->videoSettings()->saveTelemetrySubtitles()->rawValue().toBool()) {
+            return;
+        }
         // The recording holds the video as it arrives, without the rotation its outputs add.
         const VideoReceiver* const receiver = source->receiver();
         _subtitleWriter->startCapturingTelemetry(file, receiver ? receiver->videoSize() : QSize());

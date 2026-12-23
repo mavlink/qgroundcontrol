@@ -8,7 +8,11 @@
 #include <QtQuick/QQuickWindow>
 #include <QtTest/QTest>
 
+#include "Fact.h"
 #include "MockLink.h"
+#include "SettingsManager.h"
+#include "VideoManager.h"
+#include "VideoSettings.h"
 
 UT_REGISTER_TEST(CriticalVehicleMessageUITest)
 
@@ -293,6 +297,41 @@ void CriticalVehicleMessageUITest::_testPopupStacksOnlyMessagesThatFit()
     QCOMPARE_LE(popup->property("y").toReal() + popup->property("height").toReal(), _window->height());
 
     stopUI();
+}
+
+void CriticalVehicleMessageUITest::_testPopupShownOverFullScreenVideo()
+{
+    // A configured video stream is what makes the Fly View offer the video
+    SettingsManager::instance()->videoSettings()->videoSource()->setRawValue(QString::fromLatin1(VideoSettings::videoSourceUDPH264));
+
+    runWithMockLink([] { return MockLink::startPX4MockLink(); },
+                    [&](QPointer<MockLink> /*mockLink*/, Vehicle* /*vehicle*/) {
+                        const QString pipName = QStringLiteral("flyViewPipView");
+                        QQuickItem* const pipView = findVisibleItem(_rootItem, pipName, TestTimeout::mediumMs());
+                        QVERIFY2(pipView, "PiP view not visible");
+                        QVERIFY(_clickItemAt(pipView, 0.5, 0.5, pipName));
+                        const QString buttonName = QStringLiteral("videoViewFullScreenButton");
+                        const QString toolbarItemName = QStringLiteral("toolbar_videoStreamIndicator");
+                        QVERIFY(findVisibleItem(_rootItem, toolbarItemName, TestTimeout::mediumMs()));
+                        QVERIFY(clickButton(buttonName));
+                        QTRY_VERIFY(VideoManager::instance()->fullScreen());
+                        QVERIFY(!findVisibleItem(_rootItem, toolbarItemName, 0));
+
+                        QObject* const popup = _criticalMessagePopup();
+                        QVERIFY(popup);
+                        QVERIFY(_showCriticalMessage(objName(kFirstMessage)));
+                        QVERIFY(_waitForPopupOpened(popup, objName(kFirstMessage)));
+                        QVERIFY(VideoManager::instance()->fullScreen());
+
+                        // The drawer with the messages that don't fit drops from the toolbar.
+                        for (int i = 0; i < kMaxShownMessages; i++) {
+                            QVERIFY(_showCriticalMessage(objName(kFirstMessage)));
+                        }
+                        QVERIFY2(clickButton(objName(kMessageTextObjectName)), "could not click the critical message toast");
+                        QVERIFY2(findVisibleItem(_rootItem, objName(kIndicatorDrawerObjectName), TestTimeout::mediumMs()), "the status drawer did not drop");
+                        QVERIFY(!VideoManager::instance()->fullScreen());
+                        QTest::keyClick(_window, Qt::Key_Escape);
+                    });
 }
 
 void CriticalVehicleMessageUITest::_testTimeoutClosesWithoutAcknowledging()

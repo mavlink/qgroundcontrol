@@ -16,6 +16,8 @@ private slots:
     void _testDisplayConfig();
     void _testForcedAspectRatio_data();
     void _testForcedAspectRatio();
+    void _testRotation_data();
+    void _testRotation();
     void _testNetworkSources_data();
     void _testNetworkSources();
 };

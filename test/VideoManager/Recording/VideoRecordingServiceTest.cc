@@ -236,8 +236,14 @@ void VideoRecordingServiceTest::_testSubtitlesFollowEachFile()
     emit _thermal->recordingStarted(_videoDir + QStringLiteral("/flight.thermalVideo.mkv"));
     QCOMPARE(subtitles->videoFile(), part2);
 
+    // Turned off while recording, the setting applies from the next part.
+    const QString part3 = _videoDir + QStringLiteral("/flight_part3.mkv");
+    _facts->set(SettingsManager::instance()->videoSettings()->saveTelemetrySubtitles(), false);
+    QVERIFY(subtitles->capturing());
+    emit _primary->recordingStarted(part3);
     emit _primary->recordingFinished(part2, QString());
     QVERIFY(!subtitles->capturing());
+    QVERIFY(!QFile::exists(_videoDir + QStringLiteral("/flight_part3.ass")));
 }
 
 void VideoRecordingServiceTest::_testRecordingFailureReachesUser()

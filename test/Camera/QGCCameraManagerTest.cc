@@ -80,6 +80,25 @@ void QGCCameraManagerTest::_testLostCameraCleanupWithPendingRequest()
     QTRY_VERIFY_WITH_TIMEOUT(!vehicle()->isMavCommandPending(MAV_COMP_ID_CAMERA, MAV_CMD_REQUEST_MESSAGE), TestTimeout::longMs());
 }
 
+void QGCCameraManagerTest::_addCamera(uint8_t compId, const char* model)
+{
+    const QGCCameraManager* const cameraManager = vehicle()->cameraManager();
+    QVERIFY(cameraManager);
+
+    mavlink_message_t heartbeat{};
+    (void) mavlink_msg_heartbeat_pack_chan(vehicle()->id(), compId, mockLink()->mavlinkChannel(), &heartbeat, MAV_TYPE_CAMERA, MAV_AUTOPILOT_INVALID, 0, 0, MAV_STATE_ACTIVE);
+    mockLink()->respondWithMavlinkMessage(heartbeat);
+    QTRY_VERIFY_WITH_TIMEOUT(cameraManager->findCameraStruct(compId) != nullptr, TestTimeout::longMs());
+
+    mavlink_camera_information_t information{};
+    (void) qstrncpy(reinterpret_cast<char*>(information.vendor_name), "QGC", sizeof(information.vendor_name));
+    (void) qstrncpy(reinterpret_cast<char*>(information.model_name), model, sizeof(information.model_name));
+    information.flags = CAMERA_CAP_FLAGS_CAPTURE_IMAGE;
+    mavlink_message_t informationMessage{};
+    (void) mavlink_msg_camera_information_encode_chan(vehicle()->id(), compId, mockLink()->mavlinkChannel(), &informationMessage, &information);
+    mockLink()->respondWithMavlinkMessage(informationMessage);
+}
+
 /// The Fly View's camera controls read the current camera, and a camera that is deleted reads as null to them: they
 /// have to be told of the camera that took its place.
 void QGCCameraManagerTest::_testLostCurrentCameraIsAnnounced()
@@ -92,20 +111,7 @@ void QGCCameraManagerTest::_testLostCurrentCameraIsAnnounced()
     MavlinkCameraControlInterface* const standIn = cameraManager->_simulatedCameraControl;
     QCOMPARE(cameraManager->currentCameraInstance(), standIn);
 
-    // A camera appears: one heartbeat, and its answer to the request for its information.
-    mavlink_message_t heartbeat{};
-    (void) mavlink_msg_heartbeat_pack_chan(
-        vehicle()->id(), MAV_COMP_ID_CAMERA, mockLink()->mavlinkChannel(), &heartbeat, MAV_TYPE_CAMERA, MAV_AUTOPILOT_INVALID, 0, 0, MAV_STATE_ACTIVE);
-    mockLink()->respondWithMavlinkMessage(heartbeat);
-    QTRY_VERIFY_WITH_TIMEOUT(cameraManager->findCameraStruct(MAV_COMP_ID_CAMERA) != nullptr, TestTimeout::longMs());
-
-    mavlink_camera_information_t information{};
-    (void) qstrncpy(reinterpret_cast<char*>(information.vendor_name), "QGC", sizeof(information.vendor_name));
-    (void) qstrncpy(reinterpret_cast<char*>(information.model_name), "Test camera", sizeof(information.model_name));
-    information.flags = CAMERA_CAP_FLAGS_CAPTURE_IMAGE;
-    mavlink_message_t informationMessage{};
-    (void) mavlink_msg_camera_information_encode_chan(vehicle()->id(), MAV_COMP_ID_CAMERA, mockLink()->mavlinkChannel(), &informationMessage, &information);
-    mockLink()->respondWithMavlinkMessage(informationMessage);
+    QVERIFY_NO_FAILURE(_addCamera(MAV_COMP_ID_CAMERA, "Test camera"));
     QTRY_VERIFY_WITH_TIMEOUT(cameraManager->currentCameraInstance() != standIn, TestTimeout::longMs());
     QCOMPARE(cameraManager->currentCamera(), 0);
 
@@ -116,6 +122,24 @@ void QGCCameraManagerTest::_testLostCurrentCameraIsAnnounced()
     QTRY_COMPARE_WITH_TIMEOUT(cameraManager->currentCameraInstance(), standIn, TestTimeout::longMs());
     QCOMPARE(cameraManager->currentCamera(), 0);
     QCOMPARE(currentCameraSpy.count(), 1);
+}
+
+void QGCCameraManagerTest::_testCamerasOfOneModelAreToldApart()
+{
+    // Nothing answers what the vehicle asks of the cameras.
+    ignoreLogMessage("Vehicle.MavCommandQueue", QtWarningMsg, QRegularExpression("Giving up sending command after max retries:"));
+
+    QGCCameraManager* const cameraManager = vehicle()->cameraManager();
+    QVERIFY(cameraManager);
+    // The cameras send one heartbeat each.
+    cameraManager->_silentTimeoutMs = TestTimeout::longMs();
+
+    QVERIFY_NO_FAILURE(_addCamera(MAV_COMP_ID_CAMERA, "Twin"));
+    QTRY_COMPARE_WITH_TIMEOUT(cameraManager->cameraLabels(), QStringList({"Twin"}), TestTimeout::mediumMs());
+    QVERIFY_NO_FAILURE(_addCamera(MAV_COMP_ID_CAMERA2, "Other"));
+    QTRY_COMPARE_WITH_TIMEOUT(cameraManager->cameraLabels(), QStringList({"Twin", "Other"}), TestTimeout::mediumMs());
+    QVERIFY_NO_FAILURE(_addCamera(MAV_COMP_ID_CAMERA3, "Twin"));
+    QTRY_COMPARE_WITH_TIMEOUT(cameraManager->cameraLabels(), QStringList({"Twin (100)", "Other", "Twin (102)"}), TestTimeout::mediumMs());
 }
 
 UT_REGISTER_TEST(QGCCameraManagerTest)

@@ -15,8 +15,26 @@ You can further configure video display using controls on the switcher:
   (once detached, you can move and resize the window just like any other in your OS).
   If you close the detached window the switcher will re-lock to the QGC Fly view.
 
+## Full Screen
+
+Press the button in the top right corner of the video, or double-click the video, to hide the toolbar, the map and the
+tools around it. The button is there while the video is in the foreground, with or without a vehicle connected. Press
+it, or double-click, again to bring everything back.
+
+Critical messages from the vehicle are still shown. _QGroundControl_ leaves full screen on its own when the connection
+to the vehicle is lost, or when there is no video to show any more.
+
+::: warning
+The virtual joysticks are hidden as well: don't use full screen while you fly with them.
+:::
+
+## When There Is No Picture
+
 When a stream is lost, its last picture stays on screen, dimmed, under **VIDEO LOST - RECONNECTING** until the video
 returns. A stream you stop or change is cleared instead.
+
+When no new picture has arrived for 2 seconds, the last one is dimmed under **VIDEO FROZEN**, in full screen too: don't
+steer by it. The video goes on with the next picture, or counts as lost if none arrives.
 
 A video view without a picture says why: **WAITING FOR VIDEO** until the stream arrives, **VIDEO DISABLED WHILE
 DISARMED** while [Disable Video Stream When Disarmed](../settings_view/video.md#settings) keeps it off for a disarmed
@@ -83,14 +101,15 @@ Tap a tile to make it the main picture:
   aren't connected to again.
 - The USB camera becomes the main picture, and the stream takes the camera's tile. Tap the stream's tile to change them
   back. This choice is saved: the camera is the main picture again the next time _QGroundControl_ starts, and each time
-  it is plugged back in, until you tap the stream's tile or choose another **USB Camera Tile**.
+  it is plugged back in, until you tap the stream's tile or choose another **USB Camera Tile**. Meanwhile, taps, drags
+  and pinches on the video don't move the gimbal or control the vehicle's camera, whose picture it isn't.
 
-A tile says **WAITING FOR VIDEO** until its video arrives and **VIDEO LOST - RECONNECTING** while its stream is lost, as
-the main picture does. The tiles are not shown in the video switcher window. While the video is there, their streams
-aren't decoded, and once it has been there for 15 seconds they are disconnected, so that tiles nobody sees take none
-of the link's bandwidth. Back in the foreground within that time, the video finds its tiles playing. After it, and
-when _QGroundControl_ starts with the video in the switcher window, the tiles connect once the video is in the
-foreground. A USB camera in a tile is turned off and on the same way.
+A tile says **WAITING FOR VIDEO** until its video arrives and **VIDEO FROZEN** or **VIDEO LOST - RECONNECTING** over a
+picture that isn't live, as the main picture does. The tiles are not shown in the video switcher window. While the video
+is there, their streams aren't decoded, and once it has been there for 15 seconds they are disconnected, so that tiles
+nobody sees take none of the link's bandwidth. Back in the foreground within that time, the video finds its tiles
+playing. After it, and when _QGroundControl_ starts with the video in the switcher window, the tiles connect once the
+video is in the foreground. A USB camera in a tile is turned off and on the same way.
 
 The vehicle is asked to send each stream that has a tile, and to stop it once it has none, so every tile takes some of
 the link's bandwidth, as well as a video decoder on the ground station.

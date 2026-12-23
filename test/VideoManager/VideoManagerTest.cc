@@ -18,6 +18,7 @@
 #include "UVCCameraController.h"
 #include "VideoDecoderOptions.h"
 #include "VideoManager.h"
+#include "VideoScreenshot.h"
 #include "VideoSettings.h"
 #include "VideoStreamController.h"
 #include "VideoTestHelpers.h"
@@ -691,11 +692,14 @@ void VideoManagerTest::_testDisableWhenDisarmed()
     _settle();
     QVERIFY(_primary->active());
 
-    // Full screen needs a connected vehicle, which this test has none of.
-    _videoManager->_fullScreen = true;
+    // Full screen takes video, but no vehicle.
+    _videoManager->setFullScreen(true);
+    QVERIFY(_videoManager->fullScreen());
     _videoManager->_onArmedChanged(false);
     QVERIFY(!_videoManager->hasVideo());
     // The Fly View can't leave full screen once the video is gone.
+    QVERIFY(!_videoManager->fullScreen());
+    _videoManager->setFullScreen(true);
     QVERIFY(!_videoManager->fullScreen());
     _settle();
     QVERIFY(!_primary->active());
@@ -1018,6 +1022,7 @@ void VideoManagerTest::_testAdvertisedRotationTurnsVideo()
     QCOMPARE(rotationSpy.count(), (rotation == 0) ? 0 : 1);
     // The output turns the frames, on top of any rotation of their own.
     QCOMPARE(output->property("orientation").toInt(), rotation);
+    QCOMPARE(stream->pictureRotation(), rotation);
 
     // Until frames arrive, the advertised resolution (1280 × 720) gives the ratio of the video as shown.
     const bool sideways = (rotation % 180) != 0;
@@ -1036,15 +1041,85 @@ void VideoManagerTest::_testAdvertisedRotationTurnsVideo()
     QCOMPARE(VideoTestHelpers::redCorner(QImage(shot)), std::optional<Qt::Corner>(static_cast<Qt::Corner>(redCorner)));
 
     // A stream that says itself how it is turned has turned frames, and isn't turned again.
-    _primary->setPictureOriented(true);
+    QSignalSpy orientationSpy(stream, &VideoStreamController::orientationChanged);
+    _primary->setPictureOrientation({.rotation = QtVideo::Rotation::Clockwise270, .mirrored = true});
     QCOMPARE(stream->rotation(), 0);
+    QCOMPARE(stream->pictureRotation(), 270);
+    QVERIFY(stream->pictureMirrored());
+    QCOMPARE(orientationSpy.count(), 1);
     QCOMPARE(output->property("orientation").toInt(), 0);
     QCOMPARE(stream->videoSize(), QSize(64, 48));
-    _primary->setPictureOriented(false);
+    _primary->setPictureOrientation({});
+    QCOMPARE(stream->pictureRotation(), rotation);
+    QVERIFY(!stream->pictureMirrored());
     QCOMPARE(output->property("orientation").toInt(), rotation);
 
     // Without the camera's stream the video is upright again.
     stream->setStreamInfo(nullptr);
+    QCOMPARE(stream->rotation(), 0);
+    QCOMPARE(output->property("orientation").toInt(), 0);
+    QCOMPARE(stream->videoSize(), QSize(64, 48));
+}
+
+void VideoManagerTest::_testConfiguredRotationTurnsVideo()
+{
+    VideoStreamController* const stream = _videoManager->primaryStream();
+    InlineQmlEngine engine;
+    const std::unique_ptr<QQuickItem> root = engine.create<QQuickItem>(kStreamOutputQml, {{QStringLiteral("stream"), QVariant::fromValue(stream)}});
+    QVERIFY2(root, qPrintable(engine.error()));
+    auto* const output = root->findChild<QQuickItem*>(QStringLiteral("output"));
+    QVERIFY(output);
+    _primary->setVideoSize(QSize(64, 48));
+
+    // The configured stream turns at once, without a restart, and is shown at the turned size.
+    QSignalSpy rotationSpy(stream, &VideoStreamController::rotationChanged);
+    _facts->set(_videoSettings->videoRotation(), 90);
+    QCOMPARE(stream->rotation(), 90);
+    QCOMPARE(rotationSpy.count(), 1);
+    QCOMPARE(output->property("orientation").toInt(), 90);
+    QCOMPARE(stream->videoSize(), QSize(48, 64));
+    _settle();
+    QCOMPARE(_primary->restarts, 0);
+    // The thermal stream and the USB camera don't turn with it.
+    QCOMPARE(_videoManager->thermalStream()->rotation(), 0);
+    QCOMPARE(_videoManager->_cameraSource->rotation(), 0);
+
+    // A photo is turned as the picture is.
+    showFrame(output, VideoTestHelpers::redTopLeftQuadrant());
+    _primary->setState(VideoReceiver::State::Streaming);
+    const QString shot = tempFilePath(QStringLiteral("shot.png"));
+    _videoManager->grabImage(shot);
+    QTRY_COMPARE_WITH_TIMEOUT(QImage(shot).size(), QSize(48, 64), TestTimeout::mediumMs());
+    QCOMPARE(VideoTestHelpers::redCorner(QImage(shot)), std::optional<Qt::Corner>(Qt::TopRightCorner));
+
+    // It is turned on top of what the stream itself says, which its frames have already.
+    for (const bool mirrored : {false, true}) {
+        _primary->setPictureOrientation({.rotation = QtVideo::Rotation::Clockwise90, .mirrored = mirrored});
+        QCOMPARE(stream->rotation(), 90);
+        QCOMPARE(output->property("orientation").toInt(), 90);
+        // The camera's picture, turned and mirrored as the stream tells, is the one shown.
+        const QVideoFrame coded(VideoTestHelpers::redTopLeftQuadrant());
+        QVideoFrame oriented(VideoTestHelpers::redTopLeftQuadrant());
+        oriented.setRotation(QtVideo::Rotation::Clockwise90);
+        oriented.setMirrored(mirrored);
+        QCOMPARE(VideoScreenshot::displayedImage(coded, static_cast<QtVideo::Rotation>(stream->pictureRotation()), stream->pictureMirrored()),
+                 VideoScreenshot::displayedImage(oriented, static_cast<QtVideo::Rotation>(stream->rotation()), stream->mirrored()));
+    }
+    _primary->setPictureOrientation({});
+
+    // The setting turns the stream further than a rotation its camera reports without announcing the stream.
+    const auto reported = makeStreamInfo(VIDEO_STREAM_TYPE_RTSP, "", VIDEO_STREAM_ENCODING_H264, false, 180);
+    stream->setStreamInfo(reported.get());
+    QCOMPARE(stream->rotation(), 270);
+
+    // A stream the camera announces turns only as the camera reports.
+    const auto announced = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5601", VIDEO_STREAM_ENCODING_H264, false, 180);
+    stream->setStreamInfo(announced.get());
+    QCOMPARE(stream->rotation(), 180);
+
+    stream->setStreamInfo(nullptr);
+    QCOMPARE(stream->rotation(), 90);
+    _facts->set(_videoSettings->videoRotation(), 0);
     QCOMPARE(stream->rotation(), 0);
     QCOMPARE(output->property("orientation").toInt(), 0);
     QCOMPARE(stream->videoSize(), QSize(64, 48));
@@ -1119,6 +1194,38 @@ void VideoManagerTest::_testReceiverSetWhileOldOneGoes()
     QSignalSpy videoSizeSpy(stream, &VideoStreamController::videoSizeChanged);
     later->setVideoSize(QSize(1280, 720));
     QCOMPARE(videoSizeSpy.count(), 1);
+}
+
+void VideoManagerTest::_testFrozenUntilNextFrame()
+{
+    VideoStreamController* const stream = _videoManager->primaryStream();
+    QQmlEngine engine;
+    const std::unique_ptr<QQuickItem> output = VideoTestHelpers::createVideoOutput(engine);
+    QVERIFY(output);
+    const QImage picture = VideoTestHelpers::redTopLeftQuadrant();
+    stream->registerVideoOutput(output.get());
+    QVERIFY(!stream->_frozenTimer.isActive());
+
+    _primary->setState(VideoReceiver::State::Streaming);
+    _primary->setDecoding(true);
+    QVERIFY(stream->_frozenTimer.isActive());
+    QVERIFY(!stream->frozen());
+    stream->_frozenTimer.setInterval(1);
+    QTRY_VERIFY_WITH_TIMEOUT(stream->frozen(), TestTimeout::shortMs());
+
+    // The next frame ends it, and starts the wait for the one after.
+    stream->_frozenTimer.setInterval(VideoStreamController::kFrozenAfter);
+    VideoTestHelpers::showFrame(output.get(), picture);
+    QVERIFY(!stream->frozen());
+    QVERIFY(stream->_frozenTimer.isActive());
+
+    // A lost stream is told as such.
+    stream->_frozenTimer.setInterval(1);
+    QTRY_VERIFY_WITH_TIMEOUT(stream->frozen(), TestTimeout::shortMs());
+    _primary->setDecoding(false);
+    QVERIFY(!stream->frozen());
+    QVERIFY(!stream->_frozenTimer.isActive());
+    QVERIFY(stream->reconnecting());
 }
 
 void VideoManagerTest::_testReconnectingFollowsLostStream()

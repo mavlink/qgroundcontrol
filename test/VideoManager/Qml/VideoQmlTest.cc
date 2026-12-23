@@ -122,6 +122,43 @@ CameraPinchZoom {
 }
 )QML";
 
+// The tracking of a stand-in camera, which records what it is told to track and then reports tracking it.
+constexpr const char* kCameraTrackingQml = R"QML(
+import QtQuick
+import QGroundControl.VideoManager
+
+OnScreenCameraTrackingController {
+    width: 400
+    height: 400
+    camera: QtObject {
+        property bool trackingEnabled: true
+        property bool supportsTrackingPoint: true
+        property bool supportsTrackingRect: true
+        property bool trackingImageIsActive: false
+        property bool trackingImageIsPoint: false
+        property point trackingImagePoint
+        property real trackingImageRadius: 0
+        property rect trackingImageRect
+        property int requests: 0
+
+        function startTrackingPoint(point, radius) {
+            requests++
+            trackingImagePoint = point
+            trackingImageRadius = radius
+            trackingImageIsPoint = true
+            trackingImageIsActive = true
+        }
+
+        function startTrackingRect(rect) {
+            requests++
+            trackingImageRect = rect
+            trackingImageIsPoint = false
+            trackingImageIsActive = true
+        }
+    }
+}
+)QML";
+
 // A view holding a ThermalVideoOverlay that follows a stand-in camera, whose thermal mode the test changes.
 constexpr const char* kThermalOverlayQml = R"QML(
 import QtQuick
@@ -201,6 +238,22 @@ Item {
     id: root
 
     property alias videoManager: video.videoManager
+    property alias pipState: video.pipState
+    // A stand-in camera that tracks points, and counts those it is told to.
+    property QtObject camera: QtObject {
+        property int thermalMode: 0
+        property real thermalOpacity: 100
+        property bool hasZoom: true
+        property bool trackingEnabled: true
+        property bool supportsTrackingPoint: true
+        property bool supportsTrackingRect: false
+        property bool trackingImageIsActive: false
+        property int points: 0
+
+        function startTrackingPoint(point, radius) {
+            points++
+        }
+    }
     // The video's obstacle overlay takes the vehicle from the view it is in.
     property var _activeVehicle: null
 
@@ -221,6 +274,8 @@ Item {
     FlyViewVideo {
         id: video
         pipView: pipView
+        camera: root.camera
+        anchors.fill: parent
 
         Component.onCompleted: pipState.state = pipState.fullState
     }
@@ -781,6 +836,11 @@ void VideoQmlTest::_testTelemetryOverlayFollowsTelemetry()
     QVERIFY(overlay->isVisible());
     QVERIFY(showsText(view.get(), QStringLiteral("Alt: 10 m")));
 
+    // No new frame for a while: the old one doesn't pass for live.
+    QVERIFY(!showsText(view.get(), QStringLiteral("VIDEO FROZEN")));
+    _videoManager->primaryStream()->_frozenTimer.setInterval(1);
+    QTRY_VERIFY_WITH_TIMEOUT(showsText(view.get(), QStringLiteral("VIDEO FROZEN")), TestTimeout::shortMs());
+
     // The stream is lost: its last frame stays up, and the telemetry over it goes on.
     _primary->setDecoding(false);
     QVERIFY(_videoManager->primaryStream()->reconnecting());
@@ -820,6 +880,76 @@ void VideoQmlTest::_testCameraPinchZoomSteps()
     QCOMPARE(pinch({1.0, 2.0, 2.0, 2.0}), QVariantList({1, 1, 1}));
     QCOMPARE(pinch({1.0, 0.75, 0.6}), QVariantList({-1, -1}));
     QCOMPARE(pinch({1.0, 1.3, 1.0}), QVariantList({1, -1}));
+}
+
+void VideoQmlTest::_testCameraTracksWhatIsPointedAt_data()
+{
+    QTest::addColumn<int>("rotation");
+    QTest::addColumn<bool>("mirrored");
+    // Where the camera has, in the picture it sends, what is shown at (0.25, 0.1) and at (0.5, 0.4).
+    QTest::addColumn<QPointF>("first");
+    QTest::addColumn<QPointF>("second");
+
+    QTest::newRow("as sent") << 0 << false << QPointF(0.25, 0.1) << QPointF(0.5, 0.4);
+    QTest::newRow("90") << 90 << false << QPointF(0.1, 0.75) << QPointF(0.4, 0.5);
+    QTest::newRow("180") << 180 << false << QPointF(0.75, 0.9) << QPointF(0.5, 0.6);
+    QTest::newRow("270") << 270 << false << QPointF(0.9, 0.25) << QPointF(0.6, 0.5);
+    QTest::newRow("mirrored") << 0 << true << QPointF(0.75, 0.1) << QPointF(0.5, 0.4);
+    QTest::newRow("90, mirrored") << 90 << true << QPointF(0.1, 0.25) << QPointF(0.4, 0.5);
+}
+
+void VideoQmlTest::_testCameraTracksWhatIsPointedAt()
+{
+    QFETCH(int, rotation);
+    QFETCH(bool, mirrored);
+    QFETCH(QPointF, first);
+    QFETCH(QPointF, second);
+
+    // The camera sends a picture twice as wide as it is high, letterboxed in the view, or pillarboxed once turned.
+    const QSizeF video = (rotation % 180) ? QSizeF(200, 400) : QSizeF(400, 200);
+    const QRectF shown(QPointF((400 - video.width()) / 2, (400 - video.height()) / 2), video);
+    const auto onScreen = [&shown](qreal x, qreal y) { return shown.topLeft() + QPointF(x * shown.width(), y * shown.height()); };
+    InlineQmlEngine engine;
+    const QVariantMap shape{{QStringLiteral("videoWidth"), video.width()},
+                            {QStringLiteral("videoHeight"), video.height()},
+                            {QStringLiteral("pictureRotation"), rotation},
+                            {QStringLiteral("pictureMirrored"), mirrored}};
+    const std::unique_ptr<QObject> tracking = engine.create(kCameraTrackingQml, shape);
+    QVERIFY2(tracking, qPrintable(engine.error()));
+    auto* const camera = tracking->property("camera").value<QObject*>();
+    QVERIFY(camera);
+    const auto* const status = tracking->findChild<QQuickItem*>(QStringLiteral("cameraTrackingStatus"));
+    QVERIFY(status);
+    const auto call = [&tracking](const char* function, QPointF at) {
+        return QMetaObject::invokeMethod(tracking.get(), function, Q_ARG(QVariant, at.x()), Q_ARG(QVariant, at.y()));
+    };
+    const auto near = [](const QRectF& a, const QRectF& b) {
+        return (QLineF(a.topLeft(), b.topLeft()).length() < 0.01) && (QLineF(a.bottomRight(), b.bottomRight()).length() < 0.01);
+    };
+    const auto marked = [status] { return QRectF(status->position(), status->size()); };
+
+    // A click has the camera track the point of its own picture, which is marked where it was clicked.
+    const QPointF click = onScreen(0.25, 0.1);
+    QVERIFY(call("mouseClicked", click));
+    QCOMPARE(camera->property("requests").toInt(), 1);
+    QCOMPARE_LT(QLineF(camera->property("trackingImagePoint").toPointF(), first).length(), 0.0001);
+    // A fraction of the width of the camera's picture: 400, however it is turned.
+    QCOMPARE(camera->property("trackingImageRadius").toReal(), 20.0 / 400.0);
+    QVERIFY(status->isVisible());
+    QVERIFY(near(marked(), QRectF(click - QPointF(20, 20), QSizeF(40, 40))));
+
+    // So does a drag with the rectangle.
+    QVERIFY(call("mouseDragStart", onScreen(0.5, 0.4)));
+    QVERIFY(call("mouseDragPositionChanged", click));
+    QVERIFY(call("mouseDragEnd", click));
+    QCOMPARE(camera->property("requests").toInt(), 2);
+    QVERIFY(near(camera->property("trackingImageRect").toRectF(), QRectF(first, second).normalized()));
+    QVERIFY(near(marked(), QRectF(click, onScreen(0.5, 0.4))));
+
+    // There is nothing to track beside the picture.
+    QVERIFY(call("mouseClicked", QPointF(5, 5)));
+    QVERIFY(call("mouseClicked", QPointF(395, 395)));
+    QCOMPARE(camera->property("requests").toInt(), 2);
 }
 
 void VideoQmlTest::_testVideoViewPlacesThermalPip()
@@ -1060,6 +1190,23 @@ void VideoQmlTest::_testTilesOutlastViewOnItsWayToFullSize()
     QVERIFY(tileReceiver);
 }
 
+void VideoQmlTest::_testObstaclesLeaveSmallVideo()
+{
+    InlineQmlEngine engine;
+    const std::unique_ptr<QQuickItem> flyView = engine.create<QQuickItem>(kFlyViewVideoQml, {{QStringLiteral("videoManager"), QVariant::fromValue(_videoManager.get())}});
+    QVERIFY2(flyView, qPrintable(engine.error()));
+    const auto* const obstacles = flyView->findChild<QQuickItem*>(QStringLiteral("flyViewVideoObstacles"));
+    QVERIFY(obstacles);
+    QVERIFY(obstacles->isVisible());
+
+    auto* const pipState = flyView->property("pipState").value<QObject*>();
+    QVERIFY(pipState);
+    pipState->setProperty("state", pipState->property("pipState"));
+    QVERIFY(!obstacles->isVisible());
+    pipState->setProperty("state", pipState->property("fullState"));
+    QVERIFY(obstacles->isVisible());
+}
+
 void VideoQmlTest::_testFlyViewLeavesTapsOnTilesToThem()
 {
     const QString camera = QStringLiteral("QGC Test Camera");
@@ -1087,13 +1234,32 @@ void VideoQmlTest::_testFlyViewLeavesTapsOnTilesToThem()
     // tile, which lies below it.
     const QQuickItem* const tile = shownTiles(tiles).first();
     const QPoint onTile = tile->mapToScene(QPointF(tile->width() / 2, tile->height() / 2)).toPoint();
+    const auto* const clickTimer = flyView->findChild<QObject*>(QStringLiteral("videoViewClickTimer"));
+    QVERIFY(clickTimer);
+    const auto clickOnVideo = [&window, clickTimer] {
+        QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, QPoint(400, 300));
+        return QTest::qWaitFor([clickTimer] { return !clickTimer->property("running").toBool(); }, TestTimeout::shortMs());
+    };
+    const auto* const vehicleCamera = flyView->property("camera").value<QObject*>();
+    QVERIFY(vehicleCamera);
+    QVERIFY(clickOnVideo());
+    QCOMPARE(vehicleCamera->property("points").toInt(), 1);
     QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, onTile);
     QVERIFY(_videoManager->isUvc());
+    // The vehicle's camera doesn't track what is clicked on the USB camera's picture.
+    QVERIFY(clickOnVideo());
+    QCOMPARE(vehicleCamera->property("points").toInt(), 1);
 
     // A double tap selects once: the tile that takes the place of the selected one isn't selected with it.
     QCOMPARE(shownTiles(tiles).size(), 1);
     QTest::mouseDClick(&window, Qt::LeftButton, Qt::NoModifier, onTile);
     QVERIFY(!_videoManager->isUvc());
+
+    // A USB camera that is the video source may bring the vehicle's video.
+    _facts->set(_videoSettings->videoSource(), camera);
+    QVERIFY(_videoManager->isUvc());
+    QVERIFY(clickOnVideo());
+    QCOMPARE(vehicleCamera->property("points").toInt(), 2);
 }
 
 void VideoQmlTest::_testVideoViewReportsClicksAndDrags()
@@ -1126,11 +1292,20 @@ void VideoQmlTest::_testVideoViewReportsClicksAndDrags()
     QCOMPARE(dragEnded.first(), QVariantList({130.0, 200.0}));
     QVERIFY(!clickTimer->property("running").toBool());
 
-    // A double-click toggles full screen and leaves no click to report.
-    _videoManager->_fullScreen = true;
-    QTest::mouseDClick(&window, Qt::LeftButton, Qt::NoModifier, QPoint(200, 300));
-    QVERIFY(!_videoManager->fullScreen());
-    QVERIFY(!clickTimer->property("running").toBool());
+    // A double-click, and a click on the button, toggle full screen and leave no click to report.
+    const auto* const button = view->findChild<QQuickItem*>(QStringLiteral("videoViewFullScreenButton"));
+    QVERIFY(button);
+    for (const bool fullScreen : {true, false}) {
+        QTest::mouseDClick(&window, Qt::LeftButton, Qt::NoModifier, QPoint(200, 300));
+        QCOMPARE(_videoManager->fullScreen(), fullScreen);
+        QVERIFY(!clickTimer->property("running").toBool());
+    }
+    for (const bool fullScreen : {true, false}) {
+        QVERIFY(button->isVisible());
+        QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, button->mapToScene(button->boundingRect().center()).toPoint());
+        QCOMPARE(_videoManager->fullScreen(), fullScreen);
+        QVERIFY(!clickTimer->property("running").toBool());
+    }
 
     // A click is reported once no second click followed it.
     QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, QPoint(300, 300));

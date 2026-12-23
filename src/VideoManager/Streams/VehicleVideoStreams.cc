@@ -89,11 +89,6 @@ bool VehicleVideoStreams::disarmed() const
     return _vehicle && !_vehicle->armed();
 }
 
-bool VehicleVideoStreams::connected() const
-{
-    return _vehicle && !_vehicle->vehicleLinkManager()->communicationLost();
-}
-
 QGeoCoordinate VehicleVideoStreams::position() const
 {
     return _vehicle ? _vehicle->coordinate() : QGeoCoordinate();
@@ -176,8 +171,8 @@ void VehicleVideoStreams::_readStreams()
     if (cameras.removeOne(currentCamera)) {
         cameras.prepend(currentCamera);
     }
-    const auto advertised = [&cameras](QGCVideoStreamInfo* streamInfo, MavlinkCameraControlInterface* camera) {
-        const QString name = (cameras.size() > 1) ? QStringLiteral("%1: %2").arg(camera->modelName(), streamInfo->name()) : streamInfo->name();
+    const auto advertised = [&cameras, cameraManager](QGCVideoStreamInfo* streamInfo, MavlinkCameraControlInterface* camera) {
+        const QString name = (cameras.size() > 1) ? QStringLiteral("%1: %2").arg(cameraManager->cameraLabel(camera), streamInfo->name()) : streamInfo->name();
         return Stream{streamInfo, camera, name};
     };
     QGCVideoStreamInfo* const currentStreamInfo = cameraManager->currentStreamInstance();

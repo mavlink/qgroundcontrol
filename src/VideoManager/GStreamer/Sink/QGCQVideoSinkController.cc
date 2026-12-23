@@ -115,9 +115,13 @@ QSize QGCQVideoSinkController::pictureSize() const
     return _element ? GstQgc::sinkPictureSize(_element.get()) : QSize();
 }
 
-bool QGCQVideoSinkController::streamOriented() const
+PictureOrientation QGCQVideoSinkController::streamOrientation() const
 {
-    return _element && GstQgc::sinkStreamOriented(_element.get());
+    if (!_element) {
+        return {};
+    }
+    const auto [rotation, mirrored] = GstQgc::sinkStreamOrientation(_element.get());
+    return {.rotation = rotation, .mirrored = mirrored};
 }
 
 void QGCQVideoSinkController::_releaseElementBinding()

@@ -12,6 +12,7 @@
 #include <QtMultimedia/QMediaRecorder>
 #include <QtQmlIntegration/QtQmlIntegration>
 
+#include "PictureOrientation.h"
 #include "StreamCertificateTrust.h"
 #include "VideoScreenshot.h"
 #include "VideoStreamStats.h"
@@ -160,9 +161,11 @@ public:
     /// The size of the frames as they are presented, before the orientation the VideoOutput adds.
     QSize videoSize() const { return _videoSize; }
 
-    /// The stream itself says how its picture is to be turned or mirrored, and its frames are: false for one shown as
-    /// it is coded, and from a receiver that doesn't follow what a stream says.
-    bool pictureOriented() const { return _pictureOriented; }
+    /// How the stream itself says its picture is to be turned and mirrored, as its frames are: not at all for one shown
+    /// as it is coded, and from a receiver that doesn't follow what a stream says.
+    PictureOrientation pictureOrientation() const { return _pictureOrientation; }
+
+    bool pictureOriented() const { return _pictureOrientation != PictureOrientation{}; }
 
     /// The stream's health, measured about once a second while it streams; invalid while it doesn't.
     VideoStreamStats stats() const { return _stats; }
@@ -227,7 +230,7 @@ signals:
     /// A recording file closed. @p error is empty when the file was finalized cleanly.
     void recordingFinished(const QString& file, const QString& error);
     void videoSizeChanged(QSize size);
-    void pictureOrientedChanged(bool oriented);
+    void pictureOrientationChanged();
     void statsChanged(const VideoStreamStats& stats);
     /// A failure worth telling the user about (stream error with autoReconnect off, a stream that is received but
     /// can't be decoded, recording error, a screenshot that couldn't be saved). Not emitted for failures the receiver
@@ -260,7 +263,7 @@ protected:
     void setDecoding(bool decoding);
     void setRecording(bool recording);
     void setVideoSize(QSize size);
-    void setPictureOriented(bool oriented);
+    void setPictureOrientation(PictureOrientation orientation);
     /// Backends publish a new measurement, and an invalid one once the stream stops or reconnects.
     void setStats(const VideoStreamStats& stats);
 
@@ -277,6 +280,6 @@ private:
     bool _decoding = false;
     bool _recording = false;
     QSize _videoSize;
-    bool _pictureOriented = false;
+    PictureOrientation _pictureOrientation;
     VideoStreamStats _stats;
 };

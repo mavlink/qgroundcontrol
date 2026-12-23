@@ -1,8 +1,11 @@
 #pragma once
 
+#include <utility>
+
 #include <gst/video/gstvideosink.h>
 
 #include <QtCore/QSize>
+#include <QtMultimedia/qtvideo.h>
 
 G_BEGIN_DECLS
 
@@ -53,8 +56,8 @@ bool sinkActive(GstElement* sink);
 /// before caps. A frame's viewport is smaller where a transformation meta leaves out the padding of a squeezed texture.
 QSize sinkPictureSize(GstElement* sink);
 
-/// Whether the stream's image-orientation tag has @p sink turn or mirror its frames.
-bool sinkStreamOriented(GstElement* sink);
+/// The rotation, and whether to mirror after it, that the stream's image-orientation tag has @p sink give its frames.
+std::pair<QtVideo::Rotation, bool> sinkStreamOrientation(GstElement* sink);
 
 /// @p sink's frame accounting now; all zero for another element.
 SinkStats sinkStats(GstElement* sink);

@@ -242,6 +242,40 @@ void VideoStreamResolverTest::_testForcedAspectRatio()
     QCOMPARE(VideoStreamResolver::displayConfig(settings, info, static_cast<Role>(role)).disablePixelAspectRatio, forced);
 }
 
+void VideoStreamResolverTest::_testRotation_data()
+{
+    QTest::addColumn<int>("role");
+    QTest::addColumn<bool>("advertised");
+    QTest::addColumn<bool>("rotated");
+
+    QTest::newRow("configured stream") << int(Role::Primary) << false << true;
+    // A camera's streams turn as it reports, the one it has for the main picture too.
+    QTest::newRow("camera's main stream") << int(Role::Primary) << true << false;
+    QTest::newRow("thermal stream") << int(Role::Thermal) << true << false;
+    QTest::newRow("stream in a tile") << int(Role::Tile) << true << false;
+    // The USB camera has its own rotation setting.
+    QTest::newRow("USB camera") << int(Role::Camera) << false << false;
+}
+
+void VideoStreamResolverTest::_testRotation()
+{
+    QFETCH(int, role);
+    QFETCH(bool, advertised);
+    QFETCH(bool, rotated);
+
+    VideoStreamResolver::Settings settings = manualSettings(VideoSettings::videoSourceRTSP);
+    settings.rotation = 90;
+    const auto streamInfo = VideoTestHelpers::makeStreamInfo(VIDEO_STREAM_TYPE_RTSP, "rtsp://10.0.0.1/main");
+    const QGCVideoStreamInfo* const info = advertised ? streamInfo.get() : nullptr;
+
+    QCOMPARE(VideoStreamResolver::rotation(settings, info, static_cast<Role>(role)), rotated ? 90 : 0);
+    // A forced ratio is that of the picture before it is turned.
+    settings.forcedAspectRatio = 4.0 / 3.0;
+    QCOMPARE(VideoStreamResolver::forcedAspectRatio(settings, info, static_cast<Role>(role)), rotated ? (3.0 / 4.0) : 0.0);
+    settings.rotation = 180;
+    QCOMPARE(VideoStreamResolver::forcedAspectRatio(settings, info, static_cast<Role>(role)), rotated ? (4.0 / 3.0) : 0.0);
+}
+
 void VideoStreamResolverTest::_testNetworkSources_data()
 {
     QTest::addColumn<QString>("videoSource");

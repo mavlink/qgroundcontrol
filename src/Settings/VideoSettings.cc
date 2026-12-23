@@ -138,10 +138,12 @@ void VideoSettings::_offerChoices(FactMetaData* metaData, Fact* fact, QVariantLi
     }
 }
 
+DECLARE_SETTINGSFACT(VideoSettings, videoRotation)
 DECLARE_SETTINGSFACT(VideoSettings, videoFit)
 DECLARE_SETTINGSFACT(VideoSettings, gridLines)
 DECLARE_SETTINGSFACT(VideoSettings, showTelemetryOverlay)
 DECLARE_SETTINGSFACT(VideoSettings, recordingFormat)
+DECLARE_SETTINGSFACT(VideoSettings, saveTelemetrySubtitles)
 DECLARE_SETTINGSFACT(VideoSettings, maxVideoSize)
 DECLARE_SETTINGSFACT(VideoSettings, enableStorageLimit)
 DECLARE_SETTINGSFACT(VideoSettings, disableWhenDisarmed)

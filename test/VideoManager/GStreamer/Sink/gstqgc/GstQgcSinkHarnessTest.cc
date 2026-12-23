@@ -139,7 +139,7 @@ void GstQgcSinkHarnessTest::_testBinAppliesOrientationTag()
     QVERIFY(frame.isValid());
     QCOMPARE(int(frame.rotation()), rotation);
     QCOMPARE(frame.mirrored(), mirrored);
-    QCOMPARE(GstQgc::sinkStreamOriented(harness.sink()), (rotation != int(QtVideo::Rotation::None)) || mirrored);
+    QCOMPARE(GstQgc::sinkStreamOrientation(harness.sink()), std::pair(static_cast<QtVideo::Rotation>(rotation), mirrored));
     QCOMPARE(frame.size(), QSize(64, 48));
 }
 

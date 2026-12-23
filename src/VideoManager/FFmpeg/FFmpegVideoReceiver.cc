@@ -178,7 +178,7 @@ void FFmpegVideoReceiver::_showFrame()
     if (arrival) {
         _shownDelays.note(std::chrono::steady_clock::now() - *arrival);
     }
-    setPictureOriented((frame.rotation() != QtVideo::Rotation::None) || frame.mirrored());
+    setPictureOrientation({.rotation = frame.rotation(), .mirrored = frame.mirrored()});
     noteShownFrame(frame);
 }
 

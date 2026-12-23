@@ -80,6 +80,11 @@ Connection settings vary by source type:
   it arrives. It applies to the video source set on this page, not to the streams a vehicle's camera announces, to
   a thermal stream or to a USB camera, and is hidden while a camera's stream plays. Changing between Auto and a
   ratio restarts the video stream.
+- **Rotation** — turns the video clockwise by 0° (default), 90°, 180° or 270°, for a camera mounted on its side or
+  upside down. Like **Aspect Ratio**, it applies to the video source set on this page, in the main view and in its
+  tile, and is hidden while a camera's stream plays: a vehicle's camera reports the rotation of the streams it
+  announces itself. The turn is on top of any the stream already carries, and a chosen aspect ratio is that of the
+  picture before it: 16:9 turned by 90° is shown as 9:16. Photos follow; recordings keep the stream as it arrives.
 - **Video Tiles** — how many other video sources are shown in [tiles](../fly_view/video.md#video-tiles) beside the main
   video: 0 to 4 (default: 3). 0 shows none. A video too narrow for that many shows as many as fit. Each tile takes a
   network connection and a video decoder, of which tablets have few, and its stream takes bandwidth on the vehicle's
@@ -157,6 +162,8 @@ device's gallery app.
 - **Recording Quality** (the same recordings) — Very Low / Low / Normal / High / Very High (default: High). A lower
   quality makes a smaller file. On Android these recordings are several times larger than the quality asks for, a defect
   in Qt 6.12: about 340 MB a minute for 1080p at High and 45 MB at Very Low on the tablet tested.
+- **Save Telemetry Subtitles** — save the telemetry as a [subtitle file](../fly_view/video_overlay.md) beside each
+  recording (default: on)
 - **Auto-Delete Saved Recordings** — automatically delete the oldest recordings when the storage limit is reached. The
   limit is checked when a recording starts and every minute while one runs. At a start it makes room first: the free
   space a recording needs is looked at once the oldest recordings are deleted. Files being recorded are kept, so a long

@@ -7,16 +7,18 @@ import QGroundControl.Controls
 
 // The video of the primary stream or the UVC camera, fitted to the view, with grid lines, the telemetry overlay and the
 // thermal stream. Where it is asked to, it shows the other video sources in tiles along its top, and takes the presses
-// on the video: it reports clicks and drags, and toggles full screen on a double-click. Two fingers zoom the camera.
+// on the video: it reports clicks and drags, and a button or a double-click toggles full screen. Two fingers zoom the
+// camera.
 Item {
     id: root
 
     property bool useSmallFont: true
-    /// Height covered at the top of the view, which the thermal picture-in-picture and the tiles stay below.
+    /// Height covered at the top of the view, which the thermal picture-in-picture, the tiles and the full screen button
+    /// stay below.
     property real thermalPipTopInset: 0
     /// Whether the other video sources are shown in tiles: for a view with room for them, not a picture-in-picture.
     property bool showTiles: false
-    /// Width covered at the right of the view, which the tiles stay clear of.
+    /// Width covered at the right of the view, which the tiles and the full screen button stay clear of.
     property real tilesRightInset: 0
     /// The camera whose thermal mode the view follows and whose zoom two fingers step: the active vehicle's current
     /// camera by default. Any object with the camera properties the view reads will do, as the tests' stand-ins.
@@ -31,6 +33,9 @@ Item {
     /// tile's.
     property bool interactive: false
 
+    /// Whether the main picture may be the vehicle's, whose camera and gimbal the user then points and zooms on it. Not
+    /// the USB camera that took a stream's place; one that is the video source can be how the vehicle's video arrives.
+    readonly property bool showsVehicleVideo: !(root.videoManager.isUvc && root.videoManager.isStreamSource)
     /// Size of the video fitted to the view: larger than the view where the fit mode crops, smaller where it doesn't.
     readonly property real videoWidth: {
         if (root._ar > 0) {
@@ -109,7 +114,7 @@ Item {
     CameraPinchZoom {
         id:             pinchZoom
         anchors.fill:   parent
-        camera:         root.camera
+        camera:         root.showsVehicleVideo ? root.camera : null
         heldFinger:     Qt.point(mouseArea.mouseX, mouseArea.mouseY)
         heldFingerDown: mouseArea.pressed
 
@@ -170,12 +175,10 @@ Item {
                 }
             }
 
-            // Frozen video must not pass for live.
-            VideoStatusLabel {
+            VideoLossLabel {
                 anchors.centerIn:   parent
                 useSmallFont:       root.useSmallFont
-                text:               qsTr("VIDEO LOST - RECONNECTING")
-                visible:            root._streamLost
+                stream:             root._mainSource
             }
 
             ThermalVideoOverlay {
@@ -195,7 +198,7 @@ Item {
             x:              root._thermalPipShown ? thermalOverlay.x + thermalOverlay.width + root._tilesMargin
                                                   : ScreenTools.defaultFontPixelWidth * 12
             y:              root.thermalPipTopInset + root._tilesMargin
-            maximumWidth:   root.width - tiles.x - root.tilesRightInset - root._tilesMargin
+            maximumWidth:   (fullScreenButton.visible ? fullScreenButton.x : root.width - root.tilesRightInset) - tiles.x - root._tilesMargin
             videoManager:   root.videoManager
             shown:          root.showTiles
         }
@@ -317,6 +320,38 @@ Item {
                 singleClickTimer.restart()
             }
             mouseArea._dragging = false
+        }
+    }
+
+    // Over the mouse area, which would take its taps.
+    Rectangle {
+        id: fullScreenButton
+
+        objectName:     "videoViewFullScreenButton"
+        x:              root.width - root.tilesRightInset - root._tilesMargin - fullScreenButton.width
+        y:              root.thermalPipTopInset + root._tilesMargin
+        width:          Math.max(ScreenTools.implicitButtonHeight, ScreenTools.minTouchPixels)
+        height:         fullScreenButton.width
+        radius:         ScreenTools.defaultBorderRadius
+        color:          Qt.rgba(0, 0, 0, 0.5)
+        visible:        root.interactive && root.videoManager.hasVideo
+
+        QGCColoredImage {
+            anchors.centerIn:   parent
+            width:              parent.width * 0.6
+            height:             width
+            sourceSize.height:  height
+            source:             root.videoManager.fullScreen ? "/InstrumentValueIcons/close.svg"
+                                                             : "/InstrumentValueIcons/screen-full.svg"
+            fillMode:           Image.PreserveAspectFit
+            color:              "white"
+        }
+
+        MouseArea {
+            anchors.fill:   parent
+            onClicked:      root.videoManager.fullScreen = !root.videoManager.fullScreen
+            // Takes the second click of a double-click, which would toggle back.
+            onDoubleClicked: {}
         }
     }
 }

@@ -163,7 +163,8 @@ the keyframe interval of the GStreamer and FFmpeg receivers.
 4. FFmpeg: `FFmpeg/FFmpegVideoReceiver` follows a `Receiver/Recording/RecordingController` too, and
    `FFmpeg/FFmpegStreamRecorder` copies the stream's packets into each file with libavformat's muxers, on a thread of
    its own.
-5. `recordingStarted(file)` starts `Recording/SubtitleWriter` for that file, and `recordingFinished()` stops it.
+5. `recordingStarted(file)` starts `Recording/SubtitleWriter` for that file, unless `saveTelemetrySubtitles` is off, and
+   `recordingFinished()` stops it.
 6. `src/AnalyzeView/VideoRecordings` plays the recordings with their subtitles.
 
 ## Where settings come in
@@ -177,6 +178,8 @@ the keyframe interval of the GStreamer and FFmpeg receivers.
   (`Qml/VideoStreamOutput.qml`) stretch its picture to the ratio, and a screenshot with it; its display sink is then
   built without the scaling to square pixels, so the stream restarts when the setting changes between Auto and a
   ratio.
+- `videoRotation`: each `VideoStreamController` follows it, too. The manually configured stream's outputs turn its
+  picture on top of any other rotation, with its forced ratio, without a restart.
 - `forceVideoDecoder`: the decoder ranks are applied again, and the sources restart.
 - `videoBackend`: each stream gets a new receiver.
 - The USB camera's settings (`uvcCameraFormat`, `uvcZoom` and the like) go to `UVCCameraController`. The recording

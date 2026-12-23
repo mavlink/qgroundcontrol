@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <gst/gst.h>
@@ -99,6 +100,9 @@ QVideoFrameFormat::ColorSpace toQtColorSpace(GstVideoColorMatrix matrix);
 QVideoFrameFormat::ColorTransfer toQtColorTransfer(GstVideoTransferFunction transfer);
 QVideoFrameFormat::PixelFormat toQtPixelFormat(GstVideoFormat fmt);
 QVideoFrameFormat::ColorRange toQtColorRange(GstVideoColorRange range);
+
+/// The rotation, and whether to mirror after it.
+std::pair<QtVideo::Rotation, bool> toQtOrientation(GstVideoOrientationMethod method);
 
 /// Apply rotation + mirror flags derived from GstVideoOrientationMethod.
 void applyOrientationToFrame(QVideoFrame& frame, GstVideoOrientationMethod method);

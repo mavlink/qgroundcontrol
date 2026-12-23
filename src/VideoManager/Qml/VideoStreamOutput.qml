@@ -49,13 +49,13 @@ VideoOutput {
         root.stream.registerVideoOutput(root)
     }
 
-    // The rotation the camera reports for the stream (VIDEO_STREAM_INFORMATION.rotation), or the rotation and the
-    // mirroring set for the USB camera. VideoOutput applies them on top of each frame's own rotation and mirroring: for
-    // a stream that says itself how it is turned, the rotation is 0.
+    // The rotation the camera reports for the stream (VIDEO_STREAM_INFORMATION.rotation) and the one set for it, or the
+    // rotation and the mirroring set for the USB camera. VideoOutput applies them on top of each frame's own rotation
+    // and mirroring: for a stream that says itself how it is turned, the camera's is left out.
     orientation: root.stream.rotation
     mirrored: root.stream.mirrored
     endOfStreamPolicy: VideoOutput.KeepLastFrame
-    opacity: root.stream.decoding ? 1 : 0.5
+    opacity: (root.stream.decoding && !root.stream.frozen) ? 1 : 0.5
     // A forced ratio fills the output with the video, then scales it to the picture's size about the centre.
     fillMode: root.forcedAspectRatio > 0 ? VideoOutput.Stretch
                                          : (root.crop ? VideoOutput.PreserveAspectCrop : VideoOutput.PreserveAspectFit)
