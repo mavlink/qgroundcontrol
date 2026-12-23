@@ -134,6 +134,44 @@ if(TEST_CASE STREQUAL "unity-project-targets")
     return()
 endif()
 
+if(TEST_CASE STREQUAL "qml-pch-project-targets")
+    set(QGC_ENABLE_WERROR OFF)
+    set(CMAKE_GENERATOR Ninja)
+    include("${QGC_MODULE_DIR}/CompilerWarnings.cmake")
+
+    add_library(Qt6::Qml INTERFACE IMPORTED)
+    foreach(_target IN ITEMS QmlLibrary OwnPchLibrary GccQmlLibrary PlainLibrary)
+        add_library(${_target} STATIC main.cpp)
+    endforeach()
+    set_target_properties(
+        QmlLibrary
+        OwnPchLibrary
+        GccQmlLibrary
+        PROPERTIES
+            QT_QML_MODULE_URI Test.Module
+    )
+    target_precompile_headers(OwnPchLibrary PRIVATE <vector>)
+
+    set(CMAKE_CXX_COMPILER_ID GNU)
+    qgc_configure_target(GccQmlLibrary)
+    set(CMAKE_CXX_COMPILER_ID Clang)
+    foreach(_target IN ITEMS QmlLibrary OwnPchLibrary PlainLibrary)
+        qgc_configure_target(${_target})
+    endforeach()
+
+    get_target_property(_reused QmlLibrary PRECOMPILE_HEADERS_REUSE_FROM)
+    if(NOT _reused STREQUAL "QGCQmlPch")
+        message(FATAL_ERROR "QML module does not share the precompiled QML header: ${_reused}")
+    endif()
+    foreach(_target IN ITEMS OwnPchLibrary GccQmlLibrary PlainLibrary)
+        get_target_property(_reused ${_target} PRECOMPILE_HEADERS_REUSE_FROM)
+        if(_reused)
+            message(FATAL_ERROR "${_target} should not use the precompiled QML header")
+        endif()
+    endforeach()
+    return()
+endif()
+
 if(TEST_CASE MATCHES "^autogen-project-targets-(standard|custom)$")
     set(QGC_ENABLE_WERROR OFF)
     # Only the standard build names the generated headers its moc steps wait for; a custom build keeps CMake's graph.

@@ -171,7 +171,8 @@ function(qgc_disable_dependency_warnings target)
     endif()
 endfunction()
 
-# Applies QGC warning, autogen dependency, coverage, sanitizer and unity policy to a project target, once.
+# Applies QGC warning, autogen dependency, coverage, sanitizer, unity and precompiled QML header policy to a project
+# target, once.
 function(qgc_configure_target target)
     if(NOT TARGET "${target}")
         message(FATAL_ERROR "QGC: qgc_configure_target: Target '${target}' does not exist")
@@ -223,6 +224,7 @@ function(qgc_configure_target target)
     if(QGC_UNITY_BUILD)
         _qgc_apply_unity_build(${target})
     endif()
+    _qgc_reuse_qml_pch(${target})
     set_target_properties(
         ${target}
         PROPERTIES
@@ -263,6 +265,47 @@ function(_qgc_apply_unity_build target)
         PROPERTIES
             SKIP_UNITY_BUILD_INCLUSION ON
     )
+endfunction()
+
+# Every file qmlcachegen generates includes qqmlprivate.h, which costs more to parse than the file itself. Clang builds
+# compile it once and share it between the QML modules. Clang accepts a precompiled header whose definitions are a subset
+# of the target's, so QGCQmlPch links Qt6::Qml alone. Not for GCC and MSVC: ccache reads their much larger headers
+# (about 200 MB) for every file, which slows cached builds, and nearly all CI builds are cached.
+function(_qgc_reuse_qml_pch target)
+    get_target_property(_target_type ${target} TYPE)
+    get_target_property(_qml_uri ${target} QT_QML_MODULE_URI)
+    get_target_property(_own_pch ${target} PRECOMPILE_HEADERS)
+    if(NOT _target_type STREQUAL "STATIC_LIBRARY"
+       OR NOT _qml_uri
+       OR _own_pch
+       OR QT_QML_NO_CACHEGEN
+       OR CMAKE_DISABLE_PRECOMPILE_HEADERS
+       OR NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang"
+       OR MSVC
+       OR NOT CMAKE_GENERATOR STREQUAL "Ninja"
+    )
+        return()
+    endif()
+
+    if(NOT TARGET QGCQmlPch)
+        set(_source "${CMAKE_BINARY_DIR}/QGCQmlPch.cpp")
+        if(NOT EXISTS "${_source}")
+            file(WRITE "${_source}" "")
+        endif()
+        add_library(QGCQmlPch STATIC "${_source}")
+        set_target_properties(
+            QGCQmlPch
+            PROPERTIES
+                EXCLUDE_FROM_ALL ON
+                AUTOMOC OFF
+                AUTORCC OFF
+                AUTOUIC OFF
+        )
+        target_link_libraries(QGCQmlPch PRIVATE Qt6::Qml)
+        target_precompile_headers(QGCQmlPch PRIVATE <QtQml/qqmlprivate.h>)
+        qgc_configure_target(QGCQmlPch)
+    endif()
+    target_precompile_headers(${target} REUSE_FROM QGCQmlPch)
 endfunction()
 
 # Recurses through project subdirectories under root_directory, configuring their compiled targets.
