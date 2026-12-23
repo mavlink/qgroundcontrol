@@ -1,6 +1,6 @@
-# GStreamer plugins: the policy and the allowlist of build-config.json (alternate groups, bundle-required, optional and
-# Debug mock-server plugins, the GPL denylist), finding the plugin files an SDK ships, and the configure-time and
-# install-time checks Orchestrator.cmake and Install.cmake run with them.
+# GStreamer plugins: the policy and the allowlist of build-config.json (bundle-required, optional and Debug mock-server
+# plugins, the GPL denylist), finding the plugin files an SDK ships, and the configure-time and install-time checks
+# Orchestrator.cmake and Install.cmake run with them.
 
 include_guard(GLOBAL)
 
@@ -13,9 +13,6 @@ if(NOT DEFINED QGC_BUILD_CONFIG_CONTENT)
     file(READ "${CMAKE_CURRENT_LIST_DIR}/../../.github/build-config.json" QGC_BUILD_CONFIG_CONTENT)
 endif()
 
-# Alternate groups: "|" separates a group's alternates, "+" the plugins one alternate needs together, so
-# "videoconvertscale|videoconvert+videoscale" is satisfied by videoconvertscale, or by videoconvert and videoscale.
-qgc_config_read(GSTREAMER_PLUGIN_ALTERNATES LIST gstreamer_plugin_policy alternates)
 # Structural plugins every bundled GStreamer must ship: a mobile configure and the desktop install verifier fail without
 # one.
 qgc_config_read(GSTREAMER_BUNDLE_REQUIRED_PLUGINS LIST gstreamer_plugin_policy bundle_required)
@@ -132,38 +129,13 @@ function(qgc_gst_plugins_for key out_var)
 endfunction()
 
 # qgc_gst_missing_required(REQUIRED <plugin>... AVAILABLE <plugin>... OUT_VAR <var>)
-# Sets <var> to the REQUIRED plugins, in order, that are not AVAILABLE. A member of a GSTREAMER_PLUGIN_ALTERNATES group
-# is also satisfied by any alternate of its group whose plugins are all AVAILABLE, so the install verifier accepts
-# videoconvert+videoscale (1.20) in place of the fused videoconvertscale (1.22+).
+# Sets <var> to the REQUIRED plugins, in order, that are not AVAILABLE.
 function(qgc_gst_missing_required)
     cmake_parse_arguments(PARSE_ARGV 0 ARG "" "OUT_VAR" "REQUIRED;AVAILABLE")
     _qgc_gst_check_args(qgc_gst_missing_required OUT_VAR ALLOW_EMPTY REQUIRED AVAILABLE)
     set(_missing "")
     foreach(_plugin IN LISTS ARG_REQUIRED)
-        # The plugin sets, each "+"-joined, that satisfy _plugin: itself, then the alternates of its group.
-        set(_alternates "${_plugin}")
-        foreach(_group IN LISTS GSTREAMER_PLUGIN_ALTERNATES)
-            string(REGEX REPLACE "[|+]" ";" _group_plugins "${_group}")
-            if(_plugin IN_LIST _group_plugins)
-                string(REPLACE "|" ";" _group_alternates "${_group}")
-                list(APPEND _alternates ${_group_alternates})
-                break()
-            endif()
-        endforeach()
-        set(_satisfied FALSE)
-        foreach(_alternate IN LISTS _alternates)
-            string(REPLACE "+" ";" _alternate_plugins "${_alternate}")
-            set(_satisfied TRUE)
-            foreach(_alternate_plugin IN LISTS _alternate_plugins)
-                if(NOT _alternate_plugin IN_LIST ARG_AVAILABLE)
-                    set(_satisfied FALSE)
-                endif()
-            endforeach()
-            if(_satisfied)
-                break()
-            endif()
-        endforeach()
-        if(NOT _satisfied)
+        if(NOT _plugin IN_LIST ARG_AVAILABLE)
             list(APPEND _missing "${_plugin}")
         endif()
     endforeach()
@@ -175,10 +147,9 @@ endfunction()
 
 # qgc_gst_classify_missing_plugins(REQUESTED <plugin>... AVAILABLE <plugin>... SHIPPED <plugin>...
 #                                    OUT_OPTIONAL <var> OUT_ABSENT <var> OUT_UNUSABLE <var>)
-# Sorts the REQUESTED plugins that are not AVAILABLE to the build (alternate groups count as in
-# qgc_gst_missing_required) into GSTREAMER_OPTIONAL_PLUGINS (OUT_OPTIONAL), the others that the SDK or system does not
-# ship at all, i.e. are not in SHIPPED (OUT_ABSENT: misspelled, not built for the platform, or not installed), and the
-# rest, shipped but not usable by this build (OUT_UNUSABLE).
+# Sorts the REQUESTED plugins that are not AVAILABLE to the build into GSTREAMER_OPTIONAL_PLUGINS (OUT_OPTIONAL), the
+# others that the SDK or system does not ship at all, i.e. are not in SHIPPED (OUT_ABSENT: misspelled, not built for the
+# platform, or not installed), and the rest, shipped but not usable by this build (OUT_UNUSABLE).
 function(qgc_gst_classify_missing_plugins)
     cmake_parse_arguments(PARSE_ARGV 0 ARG "" "OUT_OPTIONAL;OUT_ABSENT;OUT_UNUSABLE" "REQUESTED;AVAILABLE;SHIPPED")
     _qgc_gst_check_args(qgc_gst_classify_missing_plugins OUT_OPTIONAL OUT_ABSENT OUT_UNUSABLE ALLOW_EMPTY REQUESTED AVAILABLE SHIPPED)

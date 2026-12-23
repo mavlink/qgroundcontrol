@@ -173,14 +173,12 @@ endif()
 # cmake-format: off
 # Linux DMABuf zero-copy (VA-API / V4L2 / Mesa) through Qt Multimedia's DMABuf importer. QGC_GST_HAS_DMABUF comes from
 # cmake/GStreamer/Orchestrator.cmake. The sources read libdrm's drm_fourcc.h: a distribution's gstreamer-allocators-1.0
-# requires libdrm and so names its include directory, one built without the DRM allocator does not. They read DMA_DRM
-# caps too, which GStreamer has from 1.24: an older one shows its DMABuf frames through glupload. Built with the
+# requires libdrm and so names its include directory, one built without the DRM allocator does not. Built with the
 # GLMemory path only, which takes every stream this one does not.
 set(_qgc_gpu_row_DMABuf
     PLATFORMS LINUX
     REQUIRES _qgc_gpu_GLMemory QGC_GST_HAS_DMABUF QT_FEATURE_linux_dmabuf
     PROBE HAS_VAR QGC_GST_HAS_DRM_FOURCC HEADER drm_fourcc.h SYMBOL DRM_FORMAT_MOD_LINEAR PC_MODULE libdrm
-    PROBE_ALSO HAS_VAR QGC_GST_HAS_DMA_DRM HEADER gst/video/video-info-dma.h SYMBOL gst_video_info_dma_drm_from_caps
     EGL REQUIRED
     DEFINE QGC_HAS_GST_DMABUF_GPU_PATH
     SOURCES dmabuf/GstDmaBufVideoBuffer.cc dmabuf/GstDmaBufVideoBuffer.h dmabuf/GstDmaDrmCaps.cc

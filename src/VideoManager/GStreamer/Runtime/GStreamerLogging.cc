@@ -138,13 +138,10 @@ void qtGstLog(GstDebugCategory* category, GstDebugLevel level, const gchar* file
     if (object) {
         const GStreamer::GCharPtr objectInfo = GStreamer::adoptGChar(gst_info_strdup_printf("%" GST_PTR_FORMAT " ", object));
         source = QString::fromUtf8(objectInfo.get());
-    }
-#if GST_CHECK_VERSION(1, 22, 0)
-    // A line logged with GST_*_ID names its source by an id instead of an object.
-    else if (const gchar* const id = gst_debug_message_get_id(message); id && (id[0] != '\0')) {
+    } else if (const gchar* const id = gst_debug_message_get_id(message); id && (id[0] != '\0')) {
+        // A line logged with GST_*_ID names its source by an id instead of an object.
         source = QLatin1Char('<') + QString::fromUtf8(id) + QLatin1String("> ");
     }
-#endif
     qt_message_output(type, QMessageLogContext(file, line, function, GStreamerAPILog().categoryName()), source + QString::fromUtf8(gst_debug_message_get(message)));
 }
 

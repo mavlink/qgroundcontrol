@@ -15,7 +15,7 @@ Q_DECLARE_LOGGING_CATEGORY(GstQgcGpuBinLog)
 namespace {
 
 // A single-element converter, floating: the one of @p factoryName where it suits @p target, else a SoC converter, else
-// videoconvertscale (GStreamer 1.22+). Null when none is available.
+// videoconvertscale, which passes GPU memory through. Null when none is available.
 GstElement* makeConversionElement(const QByteArray& factoryName, const GstQgc::RenderTarget& target)
 {
     if (!factoryName.isEmpty()) {
@@ -61,20 +61,6 @@ bool linkChain(std::initializer_list<GstElement*> chain)
         previous = element;
     }
     return true;
-}
-
-// Adds the bin's head, which converts and scales system memory into what qgcqvideosink offers (scaling lets its
-// square-pixel caps take non-square-pixel sources) and passes GPU memory through. Before GStreamer 1.22 that's
-// videoconvert ! videoscale; @p head and @p tail are its ends.
-bool addConverter(GstElement* bin, const QByteArray& factoryName, const GstQgc::RenderTarget& target, GstElement*& head, GstElement*& tail)
-{
-    if (GstElement* const converter = makeConversionElement(factoryName, target)) {
-        head = tail = addToBin(bin, converter);
-        return head != NULL;
-    }
-    head = addToBin(bin, gst_element_factory_make("videoconvert", NULL));
-    tail = addToBin(bin, gst_element_factory_make("videoscale", NULL));
-    return linkChain({head, tail});
 }
 
 // The switchbin of the DMABuf-or-glupload variant, floating; null when its elements are missing. A caps event picks
@@ -142,9 +128,11 @@ GstElement* buildChain(GstElement* bin, const GstQgc::SinkBinConfig& config)
     const GstQgc::GpuBinMode gpuBin = config.gpuZeroCopy ? selectBinVariant(environment) : GstQgc::GpuBinMode::Passthrough;
     GstQgc::configureSinkCaps(videosink, gpuBin, !config.disablePar);
 
-    GstElement* head = NULL;
-    GstElement* tail = NULL;
-    if (!addConverter(bin, config.conversionElement, environment.target, head, tail)) {
+    // Converts and scales system memory into what qgcqvideosink offers: scaling lets its square-pixel caps take
+    // non-square-pixel sources.
+    GstElement* const head = addToBin(bin, makeConversionElement(config.conversionElement, environment.target));
+    GstElement* tail = head;
+    if (!head) {
         qCWarning(GstQgcGpuBinLog) << "Failed to create the video conversion element";
         return NULL;
     }

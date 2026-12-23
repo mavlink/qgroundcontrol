@@ -141,8 +141,8 @@ bool DecodingBranch::build()
     // Tiny and leaky: the live display must drop its oldest frame on backpressure, never stall the tee. The
     // backpressure comes late, though: ahead of its decoder, decodebin3's multiqueue first buffers the stream, by
     // time and with no limit on buffers. It holds its min-interleave-time: 250 ms by default, the decoder's latency
-    // plus 100 ms once the decoder reports one, and no less than the pipeline's latency (GStreamer 1.24, and the
-    // later 1.22 releases). Only a decoder that falls further behind than that makes this queue leak.
+    // plus 100 ms once the decoder reports one, and no less than the pipeline's latency. Only a
+    // decoder that falls further behind than that makes this queue leak.
     gst_util_set_object_arg(G_OBJECT(queue), "leaky", "downstream");
     g_object_set(queue, "max-size-buffers", kDisplayQueueMaxBuffers, "max-size-bytes", 0, "max-size-time", G_GUINT64_CONSTANT(0), nullptr);
 

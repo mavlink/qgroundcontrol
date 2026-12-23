@@ -1,6 +1,5 @@
 #include "GStreamer.h"
 
-#include <algorithm>
 #include <mutex>
 #include <utility>
 
@@ -51,13 +50,13 @@ struct PluginFeature
 {
     const char* name;
     bool required;
-    const char* factories;  // space-separated; "a|b" is satisfied by either factory
+    const char* factories;  // space-separated
 };
 
 // Checked per element, as Qt's qGstErrorMessageIfElementsNotAvailable does, so a missing optional plugin disables only
 // its feature. Only the display core is required.
 constexpr PluginFeature kPluginFeatures[] = {
-    {"Video display", true, "decodebin3 tee queue valve capsfilter videoconvertscale|videoconvert"},
+    {"Video display", true, "decodebin3 tee queue valve capsfilter videoconvertscale"},
     {"RTP/UDP video", true, "udpsrc rtpjitterbuffer parsebin rtph264depay h264parse rtph265depay h265parse"},
     {"RTSP video", false, "rtspsrc"},
     {"MPEG-TS video", false, "tsdemux"},
@@ -115,10 +114,9 @@ QList<MissingPluginFeature> missingPluginFeatures(const std::function<bool(const
     QList<MissingPluginFeature> missing;
     for (const PluginFeature& feature : kPluginFeatures) {
         QStringList absent;
-        for (const QByteArray& entry : QByteArray(feature.factories).split(' ')) {
-            const QList<QByteArray> alternatives = entry.split('|');
-            if (std::ranges::none_of(alternatives, [&hasFactory](const QByteArray& name) { return hasFactory(name.constData()); })) {
-                absent.append(QString::fromLatin1(entry));
+        for (const QByteArray& name : QByteArray(feature.factories).split(' ')) {
+            if (!hasFactory(name.constData())) {
+                absent.append(QString::fromLatin1(name));
             }
         }
         if (!absent.isEmpty()) {

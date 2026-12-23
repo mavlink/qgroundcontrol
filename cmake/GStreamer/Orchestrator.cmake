@@ -72,8 +72,7 @@ _qgc_gst_require_no_spaces("The GStreamer SDK" "${GStreamer_ROOT_DIR}")
 
 qgc_gst_select_components(GSTREAMER_SELECTED_COMPONENTS ${QGC_GST_COMPONENTS})
 
-# The plugin list lives in .github/build-config.json; the alternate groups of PluginPolicy.cmake (e.g. the 1.22
-# videoconvertscale fusion of videoconvert+videoscale) apply to the missing-plugin check below.
+# The plugin list lives in .github/build-config.json.
 qgc_gst_plugins_for("${_qgc_gst_platform_PLUGIN_KEY}" GSTREAMER_PLUGINS)
 
 if(_qgc_gst_platform_STATIC_PLUGINS AND CMAKE_BUILD_TYPE STREQUAL "Debug")

@@ -429,8 +429,8 @@ void GstSourceFactoryStreamTest::_testMpegTsHidesDemuxerStreams()
     }
     QVERIFY_TRUE_WAIT(loopback.frames.load() > 0, TestTimeout::mediumMs());
 
-    // decodebin3 plugs the decoder of a stream it announces itself: tsdemux's object and collection would keep GStreamer
-    // 1.20's from it, and later ones could read the caps of the unparsed stream there. The rest of the event stays.
+    // decodebin3 plugs the decoder of a stream it announces itself: from tsdemux's object it could read the caps of the
+    // unparsed stream. The rest of the event stays.
     const GStreamer::GstEventPtr streamStart = GStreamer::adoptEvent(gst_pad_get_sticky_event(loopback.sinkPad.get(), GST_EVENT_STREAM_START, 0));
     QVERIFY(streamStart);
     GstStream* rawStream = nullptr;

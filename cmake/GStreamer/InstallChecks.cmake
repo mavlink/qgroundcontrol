@@ -25,8 +25,7 @@ function(qgc_gst_check_installed_licenses)
 endfunction()
 
 # qgc_gst_check_installed_plugins(<dir> <prefix> <extension> <plugin>...)
-# Fails the install unless every <plugin>, or an alternate of it (qgc_gst_missing_required), is in <dir> as
-# <prefix><plugin>.<extension>.
+# Fails the install unless every <plugin> is in <dir> as <prefix><plugin>.<extension>.
 function(qgc_gst_check_installed_plugins dir prefix extension)
     set(_plugin_dir "$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/${dir}")
     file(

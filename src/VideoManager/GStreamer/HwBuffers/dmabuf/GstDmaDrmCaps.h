@@ -8,7 +8,7 @@
 
 #include <QtMultimedia/QVideoFrameFormat>
 
-/// Defined only in builds with the DMABuf path (QGC_HAS_GST_DMABUF_GPU_PATH) on GStreamer 1.24 or later.
+/// Defined only in builds with the DMABuf path (QGC_HAS_GST_DMABUF_GPU_PATH).
 namespace GstHw {
 
 /// The Qt pixel format the sink shows the frames of a GStreamer format as.

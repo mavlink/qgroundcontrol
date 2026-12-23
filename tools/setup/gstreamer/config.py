@@ -116,8 +116,6 @@ PLUGIN_OPTIONS = {
 PLUGINS_WITHOUT_OPTION = {
     "coreelements": "part of the GStreamer core",
     "libav": "gst-libav, which MESON_COMMON enables",
-    "videoconvert": "folded into videoconvertscale in GStreamer 1.22",
-    "videoscale": "folded into videoconvertscale in GStreamer 1.22",
     "dav1d": "gst-plugins-rs, which needs Rust and this build leaves out",
     "androidmedia": "Android, which Cerbero builds",
     "opensles": "Android, which Cerbero builds",

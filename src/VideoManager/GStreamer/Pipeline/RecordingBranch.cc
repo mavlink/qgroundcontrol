@@ -115,7 +115,6 @@ bool RecordingBranch::build()
 
     // Preserve stream-start/caps/segment events while buffers are dropped. When recording
     // starts later, the newly linked parser receives the negotiated codec configuration.
-    // drop-mode exists since GStreamer 1.20, the oldest version QGC supports.
     gst_util_set_object_arg(G_OBJECT(_head.valve()), "drop-mode", "forward-sticky-events");
     return true;
 }

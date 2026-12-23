@@ -124,7 +124,7 @@ endfunction()
 # cmake-lint: disable=C0103,E1121
 function(_qgc_gst_create_sdk_targets)
     # QGC_GST_REQUESTED_VERSION is the per-platform floor chosen by Orchestrator.cmake: Linux honors the distribution
-    # minimum (1.20), the bundled-SDK platforms the SDK version they download, so a downgraded SDK fails configure.
+    # minimum (1.24), the bundled-SDK platforms the SDK version they download, so a downgraded SDK fails configure.
     _qgc_gst_pkg_target(Core "gstreamer-1.0>=${QGC_GST_REQUESTED_VERSION}" REQUIRED)
     set(GStreamer_VERSION "${PC_GStreamer_Core_VERSION}")
 

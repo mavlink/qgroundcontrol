@@ -290,7 +290,7 @@ void GstHwBuffersDmaBufPipelineTest::_testDmaBufDispatch()
 void GstHwBuffersDmaBufPipelineTest::_testDmaBufOrGlUploadBinRoutesByMemory()
 {
     if (!GstQgcTest::hasMemorySwitch()) {
-        QSKIP("No switchbin of GStreamer 1.24 or later: the bin is the glupload variant");
+        QSKIP("No switchbin: the bin is the glupload variant");
     }
     GSTTEST_SKIP_UNLESS_FACTORIES("appsrc", "glupload", "glcolorconvert");
     // A stand-in for Qt's EGLDisplay makes the sink offer DMABuf. Nothing imports with it: no QVideoSink is bound, so

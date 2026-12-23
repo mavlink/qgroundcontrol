@@ -15,7 +15,7 @@ namespace GStreamer {
 struct MissingPluginFeature
 {
     QString feature;
-    QStringList factories;  ///< The missing element factories; "a|b" when neither alternative exists.
+    QStringList factories;  ///< The missing element factories.
     bool required = false;  ///< Part of the display core: GStreamer video can't work without it.
 };
 

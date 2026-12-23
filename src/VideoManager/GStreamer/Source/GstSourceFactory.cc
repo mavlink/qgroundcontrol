@@ -367,12 +367,10 @@ GstElement* addTsDemux(GstElement* bin, GstElement* upstream, guint latencyMs)
 }
 
 // tsdemux announces its streams itself: with a stream object on each stream-start and a stream collection. decodebin3 is
-// better off with those that its own parsebin makes, as it does for a stream without them:
-// - GStreamer defect, seen in GStreamer 1.20.3 (not in 1.22.0): it plugs no decoder for a stream announced upstream, and
-//   the stream ends as not linked.
-// - GStreamer defect, seen in GStreamer 1.28.8: it picks the decoder by the caps on the stream object when the stream
-//   starts, and stores the parsed caps there only then, on another thread. tsdemux's object has the caps of the unparsed
-//   stream, which no decoder takes: on a busy machine decodebin3 read those, and the stream ended for want of a decoder.
+// better off with those that its own parsebin makes, as it does for a stream without them. GStreamer defect, seen in
+// GStreamer 1.28.8: it picks the decoder by the caps on the stream object when the stream starts, and stores the parsed
+// caps there only then, on another thread. tsdemux's object has the caps of the unparsed stream, which no decoder takes:
+// on a busy machine decodebin3 read those, and the stream ended for want of a decoder.
 GstPadProbeReturn hideDemuxerStreams([[maybe_unused]] GstPad* pad, GstPadProbeInfo* info, [[maybe_unused]] gpointer data)
 {
     GstEvent* const event = GST_PAD_PROBE_INFO_EVENT(info);

@@ -35,15 +35,10 @@
 
 namespace {
 
-/// Sorted factory names of a sink bin holding @p others behind its default converter: videoconvertscale, or
-/// videoconvert and videoscale before GStreamer 1.22.
+/// Sorted factory names of a sink bin holding @p others behind its default converter, videoconvertscale.
 QStringList withConverter(QStringList others)
 {
-    if (GstTest::firstMissingFactory({"videoconvertscale"}).isEmpty()) {
-        others << QStringLiteral("videoconvertscale");
-    } else {
-        others << QStringLiteral("videoconvert") << QStringLiteral("videoscale");
-    }
+    others << QStringLiteral("videoconvertscale");
     others.sort();
     return others;
 }

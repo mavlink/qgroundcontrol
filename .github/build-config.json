@@ -31,7 +31,7 @@
   },
   "gstreamer": {
     "version": {
-      "minimum": "1.20.0",
+      "minimum": "1.24.0",
       "sdk": "1.28.9"
     },
     "package_url": "https://gstreamer.freedesktop.org/data/pkg",
@@ -71,9 +71,7 @@
         "udp",
         "videoparsersbad",
         "vpx",
-        "videoconvertscale",
-        "videoconvert",
-        "videoscale"
+        "videoconvertscale"
       ],
       "android": [
         "androidmedia",
@@ -116,9 +114,6 @@
     "ca_bundle_sha256": "427c064216761a1e72a8b30f0d954d08cb6e4435a82091fb865afd20c8497285"
   },
   "gstreamer_plugin_policy": {
-    "alternates": [
-      "videoconvertscale|videoconvert+videoscale"
-    ],
     "bundle_required": [
       "coreelements",
       "isomp4",
