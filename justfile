@@ -167,6 +167,12 @@ docs:
 docker:
     {{ python }} deploy/docker/run_docker.py build ubuntu
 
+# Run a recipe in the Dev Container image, such as `just container test`; its build is in .cache/container/build
+[linux]
+[positional-arguments]
+container *ARGS:
+    {{ python }} deploy/docker/run_docker.py just "$@"
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Utilities
 # ─────────────────────────────────────────────────────────────────────────────

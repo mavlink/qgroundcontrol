@@ -483,3 +483,66 @@ def test_qgc_android_rejects_missing_commands_and_unknown_abis(tmp_path, args):
     result = _qgc_android(tmp_path, "x86_64", *args)
     assert result.returncode == 2
     assert "arm64-v8a" in result.stderr
+
+
+@pytest.mark.parametrize(
+    ("installed", "docker_daemon", "expected"),
+    [
+        ({"docker", "podman"}, True, "docker"),
+        ({"docker", "podman"}, False, "podman"),
+        ({"docker"}, False, None),
+        (set(), False, None),
+    ],
+)
+def test_container_engine_must_answer(module, monkeypatch, installed, docker_daemon, expected):
+    script = module("deploy/docker/run_docker.py")
+    monkeypatch.setattr(script.shutil, "which", lambda name: name if name in installed else None)
+    monkeypatch.setattr(
+        script.subprocess,
+        "run",
+        lambda command, **kwargs: subprocess.CompletedProcess(
+            command, int(command[0] == "docker" and not docker_daemon)
+        ),
+    )
+    if expected is None:
+        with pytest.raises(FileNotFoundError, match="nor Podman"):
+            script.container_engine()
+    else:
+        assert script.container_engine() == expected
+
+
+@pytest.mark.parametrize("engine", ["docker", "podman"])
+@pytest.mark.parametrize("worktree", [False, True])
+def test_just_in_a_container_keeps_its_build_apart(
+    module, monkeypatch, tmp_path, engine: str, worktree: bool
+):
+    script = module("deploy/docker/run_docker.py")
+    root = tmp_path / "checkout"
+    git = tmp_path / "main/.git" if worktree else root / ".git"
+    monkeypatch.setattr(script, "REPO_ROOT", root)
+    monkeypatch.setattr(script, "container_engine", lambda: engine)
+    monkeypatch.setenv("LABELS", "Unit")
+    monkeypatch.setenv("CMAKE_PREFIX_PATH", "/host/prefix")
+    calls = []
+
+    def run(command, **kwargs):
+        calls.append(command)
+        return subprocess.CompletedProcess(command, 3, stdout=f"{git}\n")
+
+    monkeypatch.setattr(script.subprocess, "run", run)
+    assert script.main(["just", "test", "--flag", "a b"]) == 3
+
+    command = calls[-1]
+    volumes = {command[i + 1] for i, arg in enumerate(command) if arg == "--volume"}
+    state = root / ".cache/container"
+    assert {
+        f"{root}:{root}",
+        f"{state}/build:{root}/build",
+        f"{state}/tools/.venv:{root}/tools/.venv",
+    } <= volumes
+    assert all(Path(volume.split(":")[0]).is_dir() for volume in volumes)
+    assert (f"{git}:{git}" in volumes) is worktree
+    assert "LABELS=Unit" in command
+    assert not any("/host/" in arg for arg in command)
+    assert ("--userns=keep-id" in command) is (engine == "podman")
+    assert command[-4:] == ["just", "test", "--flag", "a b"]

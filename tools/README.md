@@ -114,11 +114,12 @@ cores), and `QT_DIR` override the build recipes.
 
 ### Run & Deploy
 
-| Recipe        | Description                                          |
-| ------------- | ---------------------------------------------------- |
-| `just run`    | Launch the built `QGroundControl` binary             |
-| `just docs`   | Build the VitePress docs site with the locked Node.js |
-| `just docker` | Build the `ubuntu` Docker variant                    |
+| Recipe                  | Description                                           |
+| ----------------------- | ----------------------------------------------------- |
+| `just run`              | Launch the built `QGroundControl` binary              |
+| `just docs`             | Build the VitePress docs site with the locked Node.js |
+| `just docker`           | Build the `ubuntu` Docker variant                     |
+| `just container [ARGS]` | Run a recipe in the Dev Container image (Linux)       |
 
 ### Utilities
 

@@ -83,6 +83,21 @@ These commands run the build as `root`; the script runs it as your user instead.
 See [`run_docker.py`](https://github.com/mavlink/qgroundcontrol/blob/master/deploy/docker/run_docker.py) for the exact `docker run` options the script uses.
 :::
 
+## Running just Recipes in a Container
+
+On Linux, `just container <recipe>` runs any `just` recipe in the [Dev Container image](#vs-code-dev-container) with Docker or Podman, so the host needs neither Qt nor a compiler:
+
+```sh
+just container configure
+just container build
+just container test
+```
+
+It uses your checkout, with a separate build directory in `.cache/container/build`.
+The first run downloads the image, which takes about 11 GB of disk space.
+Recipes run without a display, so use `just run` on the host to start QGroundControl.
+Set `QGC_DEV_IMAGE` to use another image, for example one you built from the `devcontainer` target.
+
 ## VS Code Dev Container
 
 [`.devcontainer/devcontainer.json`](https://github.com/mavlink/qgroundcontrol/blob/master/.devcontainer/devcontainer.json) builds the `devcontainer` target: the `linux` image with Qt and all dependencies preinstalled, the static-analysis tools that CI uses (LLVM, clang-tidy and Clazy, for `just analyze`), plus a non-root `vscode` user.
