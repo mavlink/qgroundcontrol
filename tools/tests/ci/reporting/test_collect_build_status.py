@@ -98,8 +98,9 @@ def test_pr_comment_updates_on_every_trigger_and_compares_with_the_base_push() -
     # status step's outputs, and publishing rechecks the PR head itself.
     assert not any("if" in step for step in steps[steps.index(status) + 1 :])
     # The base commit has no pull_request runs, which the payload's event would ask for.
-    (base,) = (step for step in steps if "BASE_SHA" in step.get("run", ""))
-    assert '--head-sha "$BASE_SHA" --event push' in base["run"]
+    base = [step["run"] for step in steps if "BASE_SHA" in step.get("run", "")]
+    assert base
+    assert all('--head-sha "$BASE_SHA" --event push' in run for run in base)
 
 
 def _job(name: str, conclusion: str, steps: list[tuple[str, str]] = ()) -> dict[str, object]:  # type: ignore[assignment]

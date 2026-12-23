@@ -100,6 +100,9 @@ loading the whole SDK hung or crashed QGC.
   the same build.
 - Installer verification is `deploy/windows/verify-installer.ps1`. `pe_dependency_audit.py` fails
   on a DLL that is neither shipped nor in System32 (the MSVC runtime must be in `bin/`).
+- Pull requests package an uncompressed installer (`QGC_NSIS_COMPRESS=OFF`), because NSIS compresses on
+  one core for over two minutes. Its size says nothing about a release's, so only the contents are
+  compared with `master`'s.
 
 ### Linux
 

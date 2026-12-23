@@ -323,6 +323,5 @@ def test_artifact_restore_step_cannot_fail_the_job():
 
         assert runs("false", "key")
         assert not runs("true", "key")
-        # The sccache pilot plans no ccache key and a release tag neither key; restoring an
-        # empty key would fail the job.
+        # A release tag plans no key; restoring an empty key would fail the job.
         assert not runs("false", "")

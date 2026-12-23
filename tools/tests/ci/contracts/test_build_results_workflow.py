@@ -132,6 +132,28 @@ def test_comment_downloads_every_analysis_output(trigger: Path) -> None:
         assert name.startswith(prefixes), name
 
 
+def test_comment_downloads_the_profile_that_build_profile_uploads(trigger: Path) -> None:
+    definition = load_workflow("build-profile.yml")
+    (job,) = definition["jobs"].values()
+    (upload,) = (
+        step["with"] for step in job["steps"] if "actions/upload-artifact" in step.get("uses", "")
+    )
+    # Pull request and push runs have no inputs, so they build the default type.
+    build_type = evaluate_expression(job["env"]["BUILD_TYPE"], {"inputs": {}})
+    name = upload["name"].replace("${{ env.BUILD_TYPE }}", str(build_type))
+    directory, file = generate_build_results_comment.PROFILE_JSON.split("/")
+    assert name == directory
+    assert file in {Path(path).name for path in upload["path"].split()}
+
+    downloads = [
+        args for args in _downloads("post-pr-comment") if args.artifact_prefixes == directory
+    ]
+    # The pull request's own, and the base commit's from its push build.
+    assert {args.event for args in downloads} == {"pull_request", "push"}
+    assert {args.workflows for args in downloads} == {definition["name"]}
+    assert {"pull_request", "push"} <= definition["on"].keys()
+
+
 def test_comment_reads_what_the_earlier_steps_write(trigger: Path) -> None:
     paths = {key: Path(value) for key, value in generate_build_results_comment.INPUT_PATHS.items()}
     (collect,) = _script_args("post-pr-comment", "collect_build_status.py")

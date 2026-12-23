@@ -53,7 +53,7 @@
       "datasourceTemplate": "pypi"
     },
     {
-      "description": "Prebuilt CI tools in build-config.json's tools section (ccache, mold, sccache, Grype, Syft, Packer, RunsOn CLI), tracked by their GitHub releases",
+      "description": "Prebuilt CI tools in build-config.json's tools section (ccache, mold, Grype, Syft, Packer, RunsOn CLI), tracked by their GitHub releases",
       "customType": "regex",
       "managerFilePatterns": [
         "/^\\.github/build-config\\.json$/"
@@ -194,7 +194,6 @@
       "matchDepNames": [
         "ccache/ccache",
         "rui314/mold",
-        "mozilla/sccache",
         "anchore/grype",
         "anchore/syft",
         "hashicorp/packer",

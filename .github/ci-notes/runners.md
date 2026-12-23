@@ -18,8 +18,8 @@ environments.
 - RunsOn reads `runs-on.yml` **only from the default branch**. An unknown `runner=` fails to launch,
   and labels must repeat any setting needed before a config change merges (such as the Windows
   builder's volume size). The `runs-on-lint` hook and `test_runs_on_config.py` check the config.
-- `runs-on/action` enables Magic Cache and the cost summary (and sccache for the
-  [pilot](caching.md#sccache-pilot)) and skips itself off RunsOn, so jobs call it unconditionally.
+- `runs-on/action` enables Magic Cache and the cost summary and skips itself off RunsOn, so jobs call
+  it unconditionally.
   Paid CloudWatch metrics stay off; "Complete runner" already charts resources.
 - Harden-Runner's community tier audits GitHub-hosted runners only, so RunsOn jobs skip it.
 - **apt mirror**: on RunsOn, `apt_install_retry.py --update` switches the Ubuntu archive to the

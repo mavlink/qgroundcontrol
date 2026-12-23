@@ -3,9 +3,9 @@
 #include <cmath>
 
 #include <QtCore/QList>
-#include <QtCore/QMutex>
 
 #include "MAVLinkLib.h"
+#include "QGCMutex.h"
 
 class MockLink;
 
@@ -125,14 +125,14 @@ private:
 
     void _handleGimbalManagerSetAttitude(const mavlink_message_t& msg);
 
-    void _sendGimbalManagerStatus();
-    void _sendGimbalManagerStatus(uint8_t deviceIdField);
+    void _sendGimbalManagerStatus() QGC_REQUIRES(_stateMutex);
+    void _sendGimbalManagerStatus(uint8_t deviceIdField) QGC_REQUIRES(_stateMutex);
     /// Reports a control change right away when the status stream is enabled, instead of on the next 1Hz tick
     void _sendStreamedManagerStatusNow();
-    void _sendGimbalDeviceAttitudeStatus();
-    void _sendGimbalDeviceAttitudeStatus(uint8_t sourceCompid, uint8_t deviceIdField);
-    void _sendGimbalManagerInformation();
-    void _sendGimbalManagerInformation(uint8_t deviceIdField);
+    void _sendGimbalDeviceAttitudeStatus() QGC_REQUIRES(_stateMutex);
+    void _sendGimbalDeviceAttitudeStatus(uint8_t sourceCompid, uint8_t deviceIdField) QGC_REQUIRES(_stateMutex);
+    void _sendGimbalManagerInformation() QGC_REQUIRES(_stateMutex);
+    void _sendGimbalManagerInformation(uint8_t deviceIdField) QGC_REQUIRES(_stateMutex);
     void _sendGimbalDeviceInformation();
     void _sendCommandAck(uint16_t command, uint8_t result, uint8_t sourceCompId);
 
@@ -151,43 +151,43 @@ private:
 
     MockLink* _mockLink = nullptr;
     const uint8_t _gimbalDeviceId = MAV_COMP_ID_GIMBAL;
-    InformationResponse _informationResponse = InformationResponse::Accept;
-    int _ignoreStatusIntervalRequests = 0;
-    QList<int> _statusIntervalRequests;
-    int _managerStatusIntervalUs = 0;         // 0 = disabled
-    int _deviceAttitudeStatusIntervalUs = 0;  // 0 = disabled by default
-    qint64 _managerStatusLastSentMs = 0;
-    qint64 _deviceAttitudeStatusLastSentMs = 0;
+    InformationResponse _informationResponse QGC_GUARDED_BY(_stateMutex) = InformationResponse::Accept;
+    int _ignoreStatusIntervalRequests QGC_GUARDED_BY(_stateMutex) = 0;
+    QList<int> _statusIntervalRequests QGC_GUARDED_BY(_stateMutex);
+    int _managerStatusIntervalUs QGC_GUARDED_BY(_stateMutex) = 0;         // 0 = disabled
+    int _deviceAttitudeStatusIntervalUs QGC_GUARDED_BY(_stateMutex) = 0;  // 0 = disabled by default
+    qint64 _managerStatusLastSentMs QGC_GUARDED_BY(_stateMutex) = 0;
+    qint64 _deviceAttitudeStatusLastSentMs QGC_GUARDED_BY(_stateMutex) = 0;
 
     // Simulated gimbal attitude (degrees)
-    float _roll = 0.0f;
-    float _pitch = 0.0f;
-    float _yaw = 0.0f;
-    bool _manualControl = false;  // true when under external control command
-    bool _yawLock = false;
-    bool _yawInEarthFrame = false;
-    DeltaYawMode _deltaYawMode = DeltaYawMode::Unknown;
-    float _deltaYawDeg = 0.0f;
-    PitchYawCommand _lastPitchYawCommand;
-    SetAttitudeCommand _lastSetAttitudeCommand;
+    float _roll QGC_GUARDED_BY(_stateMutex) = 0.0f;
+    float _pitch QGC_GUARDED_BY(_stateMutex) = 0.0f;
+    float _yaw QGC_GUARDED_BY(_stateMutex) = 0.0f;
+    bool _manualControl QGC_GUARDED_BY(_stateMutex) = false;  // true when under external control command
+    bool _yawLock QGC_GUARDED_BY(_stateMutex) = false;
+    bool _yawInEarthFrame QGC_GUARDED_BY(_stateMutex) = false;
+    DeltaYawMode _deltaYawMode QGC_GUARDED_BY(_stateMutex) = DeltaYawMode::Unknown;
+    float _deltaYawDeg QGC_GUARDED_BY(_stateMutex) = 0.0f;
+    PitchYawCommand _lastPitchYawCommand QGC_GUARDED_BY(_stateMutex);
+    SetAttitudeCommand _lastSetAttitudeCommand QGC_GUARDED_BY(_stateMutex);
     /// Protects gimbal state and intervals from race conditions between:
     ///   - Main thread: _handleSetMessageInterval() and _handleGimbalManagerPitchYaw() modifying state
     ///   - Worker thread: run1HzTasks() reading intervals and auto-updating attitude every 1s
     ///   Race example: Main sets _manualControl=true, Worker reads false and overwrites manual commands
-    mutable QMutex _stateMutex;
+    mutable QGCMutex _stateMutex;
 
     // Gimbal manager configuration
-    uint8_t _gimbalManagerSysidPrimary = 0;     // System ID for primary control
-    uint8_t _gimbalManagerCompidPrimary = 0;    // Component ID for primary control
-    uint8_t _gimbalManagerSysidSecondary = 0;   // System ID for secondary control
-    uint8_t _gimbalManagerCompidSecondary = 0;  // Component ID for secondary control
+    uint8_t _gimbalManagerSysidPrimary QGC_GUARDED_BY(_stateMutex) = 0;     // System ID for primary control
+    uint8_t _gimbalManagerCompidPrimary QGC_GUARDED_BY(_stateMutex) = 0;    // Component ID for primary control
+    uint8_t _gimbalManagerSysidSecondary QGC_GUARDED_BY(_stateMutex) = 0;   // System ID for secondary control
+    uint8_t _gimbalManagerCompidSecondary QGC_GUARDED_BY(_stateMutex) = 0;  // Component ID for secondary control
 
     // Gimbal capability flags
-    bool _hasRollAxis = true;
-    bool _hasPitchAxis = true;
-    bool _hasYawAxis = true;
-    bool _hasYawFollow = true;
-    bool _hasYawLock = true;
-    bool _hasRetract = true;
-    bool _hasNeutral = true;
+    bool _hasRollAxis QGC_GUARDED_BY(_stateMutex) = true;
+    bool _hasPitchAxis QGC_GUARDED_BY(_stateMutex) = true;
+    bool _hasYawAxis QGC_GUARDED_BY(_stateMutex) = true;
+    bool _hasYawFollow QGC_GUARDED_BY(_stateMutex) = true;
+    bool _hasYawLock QGC_GUARDED_BY(_stateMutex) = true;
+    bool _hasRetract QGC_GUARDED_BY(_stateMutex) = true;
+    bool _hasNeutral QGC_GUARDED_BY(_stateMutex) = true;
 };

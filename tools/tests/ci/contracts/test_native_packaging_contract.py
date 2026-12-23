@@ -95,13 +95,13 @@ def test_package_version_guard_covers_target_and_cpack_entrypoints() -> None:
 
 def test_windows_nsis_module_generates_cpack_config(tmp_path) -> None:
     architectures = (
-        ("amd64", "FALSE", "AMD64", "AMD64", "AMD64"),
-        ("arm64", "FALSE", "ARM64", "arm64", "ARM64"),
-        ("arm64-cross", "TRUE", "AMD64", "arm64", "AMD64-ARM64"),
-        ("aarch64-cross", "TRUE", "x86_64", "aarch64", "AMD64-ARM64"),
+        ("amd64", "FALSE", "AMD64", "AMD64", "AMD64", "ON"),
+        ("arm64", "FALSE", "ARM64", "arm64", "ARM64", "OFF"),
+        ("arm64-cross", "TRUE", "AMD64", "arm64", "AMD64-ARM64", "ON"),
+        ("aarch64-cross", "TRUE", "x86_64", "aarch64", "AMD64-ARM64", "ON"),
     )
 
-    for case, cross_compiling, host_processor, target_processor, package_arch in architectures:
+    for case, cross_compiling, host_processor, target_processor, arch, compress in architectures:
         source_dir = tmp_path / case / "source"
         build_dir = tmp_path / case / "build"
         (source_dir / ".github").mkdir(parents=True)
@@ -118,6 +118,7 @@ set(CMAKE_CROSSCOMPILING {cross_compiling})
 set(CMAKE_HOST_SYSTEM_PROCESSOR {host_processor})
 set(CMAKE_SYSTEM_PROCESSOR {target_processor})
 set(QGC_ORG_NAME QGroundControl)
+set(QGC_NSIS_COMPRESS {compress})
 set(QGC_WINDOWS_ICON_PATH "{(REPO_ROOT / "deploy/windows/WindowsQGC.ico").as_posix()}")
 set(QGC_WINDOWS_INSTALL_HEADER_PATH "{(REPO_ROOT / "deploy/windows/installheader.bmp").as_posix()}")
 install(FILES payload.txt DESTINATION . COMPONENT Runtime)
@@ -135,13 +136,16 @@ include(CreateCPackNSIS)
 
         config = (build_dir / "CPackConfig.cmake").read_text()
         assert 'set(CPACK_GENERATOR "NSIS")' in config
-        assert f'set(CPACK_PACKAGE_FILE_NAME "QGroundControl-installer-{package_arch}")' in config
+        assert f'set(CPACK_PACKAGE_FILE_NAME "QGroundControl-installer-{arch}")' in config
         # Staging the Runtime component by name keeps CPack out of its component mode, whose sections
         # extract the files before the pre-install commands remove the previous version.
         assert (
             f'set(CPACK_INSTALL_CMAKE_PROJECTS "{build_dir.as_posix()};QGroundControl;Runtime;/")'
             in config
         )
+        assert ('CPACK_NSIS_COMPRESSOR "/SOLID /FINAL lzma"' in config) == (compress == "ON")
+        # Solid mode would ignore it and compress anyway
+        assert ("SetCompress off" in config) == (compress == "OFF")
         assert "-LEAVE_DATA=1" in config
         assert "DisableX64FSRedirection" in config
         assert "EnableX64FSRedirection" in config

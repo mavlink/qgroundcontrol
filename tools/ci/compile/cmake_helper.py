@@ -71,12 +71,7 @@ from qgc_tools.build_errors import (
 )
 from qgc_tools.build_profile import parse_ninja_log, snapshot_summary, write_snapshot
 from qgc_tools.cmake_configure import CMakeConfig, configure
-from qgc_tools.compiler_cache import (
-    ccache_facts,
-    ccache_stats,
-    sccache_facts,
-    sccache_stats,
-)
+from qgc_tools.compiler_cache import ccache_facts, ccache_stats
 from qgc_tools.configure_inputs import planned_check_result_cache_args
 
 if TYPE_CHECKING:
@@ -85,6 +80,11 @@ if TYPE_CHECKING:
 BUILD_LOG = "build-output.log"
 CONFIGURE_LOG = "cmake-configure.log"
 CONFIGURE_TAIL_LINES = 40
+# CMake repeats a failed clone at once, which does not outlast a short outage.
+DOWNLOAD_RETRY_DELAYS = (30, 90)
+DOWNLOAD_FAILURE = re.compile(
+    r"Failed to clone repository|error: downloading '|Each download failed!"
+)
 # GitHub shows at most this many warnings of one step.
 MAX_WARNING_ANNOTATIONS = 10
 # In four weeks of CI no flaky run had more than two failed tests; more are a broken build or runner.
@@ -162,7 +162,7 @@ def _build(args: argparse.Namespace, run: BuildRun) -> int:
         previous = parse_ninja_log(Path(".ninja_log")) if Path(".ninja_log").exists() else []
     except (OSError, ValueError) as error:
         gh_warning(f"Cannot read previous Ninja timings: {error}")
-    run.cache_baseline = _compiler_cache_stats()
+    run.cache_baseline = ccache_stats()
     start = time.monotonic()
 
     exit_code = run_tee(cmd, output_file)
@@ -282,19 +282,11 @@ def toolchain(build_dir: Path) -> str:
     return ", ".join(part for part in parts if part)
 
 
-def _compiler_cache_stats() -> dict[str, Any] | None:
-    if os.environ.get("QGC_COMPILER_CACHE_TOOL") == "sccache":
-        return sccache_stats()
-    return ccache_stats()
-
-
 # Statistics that describe the cache rather than count events, so they are never differenced.
 CACHE_GAUGES = frozenset(
     {
-        "cache_size",
         "cache_size_kibibyte",
         "files_in_cache",
-        "max_cache_size",
         "max_cache_size_kibibyte",
         "max_files_in_cache",
         "stats_updated_timestamp",
@@ -304,7 +296,7 @@ CACHE_GAUGES = frozenset(
 
 
 def counter_delta(after: dict[str, Any], before: dict[str, Any] | None) -> dict[str, Any]:
-    """Return *after*'s counters less *before*'s, recursing into nested counts.
+    """Return *after*'s counters less *before*'s.
 
     A counter that went down was zeroed in between, so it keeps its own value.
     """
@@ -313,9 +305,7 @@ def counter_delta(after: dict[str, Any], before: dict[str, Any] | None) -> dict[
     delta: dict[str, Any] = {}
     for key, value in after.items():
         earlier = before.get(key)
-        if isinstance(value, dict) and isinstance(earlier, dict):
-            delta[key] = counter_delta(value, earlier)
-        elif (
+        if (
             key not in CACHE_GAUGES
             and type(value) is int
             and type(earlier) is int
@@ -325,20 +315,6 @@ def counter_delta(after: dict[str, Any], before: dict[str, Any] | None) -> dict[
         else:
             delta[key] = value
     return delta
-
-
-def _compiler_cache(baseline: dict[str, Any] | None) -> tuple[list[tuple[str, object]], str]:
-    if os.environ.get("QGC_COMPILER_CACHE_TOOL") == "sccache":
-        report = sccache_stats()
-        log = Path(os.environ.get("SCCACHE_ERROR_LOG", ""))
-        try:
-            tail = "\n".join(log.read_text(encoding="utf-8", errors="replace").splitlines()[-50:])
-        except OSError:
-            tail = ""
-        facts = sccache_facts(counter_delta(report, baseline)) if report else []
-        return facts, (code_block(tail) if tail.strip() else "")
-    stats = ccache_stats()
-    return (ccache_facts(counter_delta(stats, baseline)) if stats else []), ""
 
 
 def _moc_cache(build_dir: Path) -> tuple[list[tuple[str, object]], str]:
@@ -403,7 +379,10 @@ def write_build_summary(build_dir: Path, target: str, result: str, run: BuildRun
     not fail a build or skip its cache save.
     """
     try:
-        cache_facts, sccache_log = _compiler_cache(run.cache_baseline)
+        cache_stats = ccache_stats()
+        cache_facts = (
+            ccache_facts(counter_delta(cache_stats, run.cache_baseline)) if cache_stats else []
+        )
         moc_facts, moc_events = _moc_cache(build_dir)
         step_facts, timings = (
             snapshot_summary(Path(run.profile_dir), limit=SLOWEST_STEPS)
@@ -436,7 +415,6 @@ def write_build_summary(build_dir: Path, target: str, result: str, run: BuildRun
                 ),
                 *timings,
                 ("moc cache events", moc_events),
-                ("sccache error log (last 50 lines)", sccache_log),
             ],
         )
     except Exception as error:
@@ -468,6 +446,8 @@ def cmd_configure(args: argparse.Namespace) -> int:
         )
     if cache_program := os.environ.get("QGC_CACHE_PROGRAM"):
         extra_args.append(f"-DQGC_CACHE_PROGRAM:FILEPATH={cache_program}")
+    if lto_cache := os.environ.get("QGC_LTO_CACHE_DIR"):
+        extra_args.append(f"-DQGC_LTO_CACHE_DIR:PATH={lto_cache}")
     # The cache action points this into the restored compiler cache (CheckResultCache.cmake).
     extra_args += planned_check_result_cache_args()
 
@@ -484,7 +464,7 @@ def cmd_configure(args: argparse.Namespace) -> int:
     write_github_output({"logs_artifact": configure_logs_artifact(args.preset)})
     start = time.monotonic()
     try:
-        exit_code = configure(config, log_file=build_dir / CONFIGURE_LOG)
+        exit_code = _configure_with_download_retries(config, build_dir / CONFIGURE_LOG)
     except Exception:
         write_configure_summary(build_dir, args.preset, "failed", None, "", None)
         raise
@@ -502,6 +482,17 @@ def cmd_configure(args: argparse.Namespace) -> int:
         build_dir, args.preset, "passed" if exit_code == 0 else "failed", duration, output, error
     )
     return exit_code
+
+
+def _configure_with_download_retries(config: CMakeConfig, log: Path) -> int:
+    """Configure, and again after a pause when a dependency could not be downloaded."""
+    for delay in DOWNLOAD_RETRY_DELAYS:
+        exit_code = configure(config, log_file=log)
+        if exit_code == 0 or not DOWNLOAD_FAILURE.search(_read_log(log)):
+            return exit_code
+        gh_warning(f"Dependency download failed; configuring again in {delay}s")
+        time.sleep(delay)
+    return configure(config, log_file=log)
 
 
 def configure_logs_artifact(preset: str) -> str:

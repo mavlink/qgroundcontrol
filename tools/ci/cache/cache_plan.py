@@ -7,10 +7,6 @@ the caches (COMPILER_CACHE_HASH, MOC_CACHE_HASH, GST_SDK_FILES_HASH). Keys and d
 go to GITHUB_OUTPUT; the compiler, moc and CPM cache settings and the save keys
 read by `save-build-cache` go to GITHUB_ENV.
 
-QGC_COMPILER_CACHE=sccache (the RunsOn sccache pilot) selects sccache when runs-on/action
-has exported its S3 bucket: the ccache archive is neither restored nor saved
-(QGC_CCACHE_KEY stays empty) and sccache reads and writes S3 objects directly.
-
 A release tag (refs/tags/vX.Y.Z) compiles without a compiler or moc cache: no key restores or
 saves one, CCACHE_DISABLE and MOCCACHE_DISABLE make both launchers run the real tool, and cache
 directories left in the workspace are removed. The CPM and GStreamer SDK caches stay.
@@ -22,6 +18,7 @@ import argparse
 import os
 import shutil
 import sys
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -29,8 +26,8 @@ from typing import TYPE_CHECKING
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import _bootstrap as _bootstrap
-from common.gh_actions import append_github_env, gh_warning, write_github_output
-from qgc_tools.configure_inputs import compute_cpm_fingerprint
+from common.gh_actions import append_github_env, write_github_output
+from qgc_tools.configure_inputs import compute_check_fingerprint, compute_cpm_fingerprint
 from qgc_tools.release_tag_check import is_release_tag
 
 from ci.cache.build_cache_artifact import CACHE_ROOTS, artifact_name
@@ -56,12 +53,14 @@ CPM_KEY_PREFIX = "cpm-sources-v3"
 # saves; ccache's cleanup only manages its own hashed subdirectories.
 CHECK_RESULT_CACHE_SUBDIR = "qgc-configure-checks"
 CHECK_RESULT_KEY_PREFIX = "configure-checks-v1"
+# Apple's and Android's linkers keep their ThinLTO cache there too.
+LTO_CACHE_SUBDIR = "qgc-lto"
 # Pull requests skip saving a compiler or moc cache their build missed fewer times than this:
 # each save uploads the whole archive. Other events always save.
 PR_SAVE_MIN_MISSES = "20"
-# A build refreshes every entry it uses, and a restore reads only the newest archive, so a save
-# drops what the build did not use. Longer than any job, so no entry of the build itself is that old.
-UNUSED_ENTRY_SECONDS = 6 * 60 * 60
+# When the job planned its caches, in seconds since the epoch. A build refreshes every entry it
+# uses, and a restore reads only the newest archive, so a save drops the entries last used earlier.
+CACHE_USE_START = "QGC_CACHE_USE_START"
 
 
 @dataclass(frozen=True)
@@ -84,9 +83,6 @@ class CacheInputs:
     ccache_hash: str = ""
     moccache_hash: str = ""
     gst_files_hash: str = ""
-    compiler_cache: str = ""
-    sccache_bucket: str = ""
-    runner_temp: str = ""
     runner_image: str = ""
 
     @classmethod
@@ -108,9 +104,6 @@ class CacheInputs:
             ccache_hash=env.get("COMPILER_CACHE_HASH", ""),
             moccache_hash=env.get("MOC_CACHE_HASH", ""),
             gst_files_hash=env.get("GST_SDK_FILES_HASH", ""),
-            compiler_cache=env.get("QGC_COMPILER_CACHE", ""),
-            sccache_bucket=env.get("SCCACHE_BUCKET", ""),
-            runner_temp=env.get("RUNNER_TEMP", ""),
             # GitHub-hosted images export ImageOS/ImageVersion; RunsOn exports its AMI.
             runner_image="-".join(
                 value
@@ -243,12 +236,13 @@ def ccache_environment(workspace: Path, max_size: str) -> dict[str, str]:
         "CCACHE_CONFIGPATH": (workspace_path / CCACHE_CONF).as_posix(),
         "CCACHE_MAXSIZE": max_size,
         "CCACHE_NOFILECLONE": "1",
-        "QGC_CCACHE_EVICT_OLDER_THAN": f"{UNUSED_ENTRY_SECONDS}s",
+        # A second plan in the same job must not make the first build's entries look unused.
+        CACHE_USE_START: os.environ.get(CACHE_USE_START) or str(int(time.time())),
     }
 
 
 def check_result_cache_environment(
-    ccache_dir: str, cpm_fingerprint: str, runner_image: str
+    ccache_dir: str, check_fingerprint: str, runner_image: str
 ) -> dict[str, str]:
     """Return the settings that let a fresh configure reuse saved configure-check results.
 
@@ -258,39 +252,7 @@ def check_result_cache_environment(
     """
     return {
         "QGC_CHECK_RESULT_CACHE_DIR": f"{ccache_dir}/{CHECK_RESULT_CACHE_SUBDIR}",
-        "QGC_CHECK_RESULT_CACHE_SALT": f"cpm={cpm_fingerprint},image={runner_image}",
-    }
-
-
-def compiler_cache_tool(requested: str, sccache_bucket: str) -> str:
-    """Return the compiler cache for this job: ccache unless the sccache pilot can reach S3.
-
-    An ephemeral runner's local sccache cache starts empty, so without runs-on/action's
-    bucket the pilot would lose the ccache archive and gain nothing.
-    """
-    if not _same(requested.strip(), "sccache"):
-        return "ccache"
-    if not sccache_bucket:
-        gh_warning(
-            "QGC_COMPILER_CACHE=sccache needs the RunsOn S3 bucket that runs-on/action exports "
-            "with `sccache: s3`; using ccache"
-        )
-        return "ccache"
-    return "sccache"
-
-
-def sccache_environment(workspace: Path, temp: Path, *, writable: bool) -> dict[str, str]:
-    """Return the sccache server settings; runs-on/action already exported the S3 location.
-
-    Every branch reads and writes the same S3 prefix, so pull requests only read it.
-    """
-    return {
-        "SCCACHE_BASEDIRS": workspace.absolute().as_posix(),
-        # The default 10-minute idle exit would restart the server with zeroed statistics.
-        "SCCACHE_IDLE_TIMEOUT": "0",
-        "SCCACHE_ERROR_LOG": (temp / "sccache.log").absolute().as_posix(),
-        "SCCACHE_LOG": "warn",
-        "SCCACHE_S3_RW_MODE": "READ_WRITE" if writable else "READ_ONLY",
+        "QGC_CHECK_RESULT_CACHE_SALT": f"checks={check_fingerprint},image={runner_image}",
     }
 
 
@@ -347,44 +309,30 @@ def plan_caches(inputs: CacheInputs, workspace: Path) -> CachePlan:
         outputs.update(
             ccache_key="", ccache_restore_keys="", moccache_key="", moccache_restore_keys=""
         )
-        # The sccache pilot's S3 prefix is shared by every branch, so a release leaves it alone.
-        tool = "ccache"
-    else:
-        tool = compiler_cache_tool(inputs.compiler_cache, inputs.sccache_bucket)
-    if tool == "sccache":
-        # sccache reads and writes S3 objects itself: no ccache archive is restored or saved.
-        outputs.update(ccache_key="", ccache_restore_keys="")
-        environment = sccache_environment(
-            workspace,
-            Path(inputs.runner_temp or workspace),
-            writable=_same(save, "true") and inputs.event not in PULL_REQUEST_EVENTS,
-        )
-    else:
-        environment = ccache_environment(
-            workspace,
-            ci_cache_budget(
-                host,
-                build_type,
-                inputs.variant,
-                inputs.backend,
-                read_max_size(workspace / CCACHE_CONF),
-            ),
-        )
-        Path(environment["CCACHE_DIR"]).mkdir(parents=True, exist_ok=True)
+    environment = ccache_environment(
+        workspace,
+        ci_cache_budget(
+            host, build_type, inputs.variant, inputs.backend, read_max_size(workspace / CCACHE_CONF)
+        ),
+    )
+    Path(environment["CCACHE_DIR"]).mkdir(parents=True, exist_ok=True)
     if uncached:
         # Both launchers stay configured and run the real compiler and moc.
         environment.update(CCACHE_DISABLE="1", MOCCACHE_DISABLE="1")
-    environment["QGC_COMPILER_CACHE_TOOL"] = tool
 
     root = workspace.resolve()
     environment.update(prepare_cpm_cache(CPM_MODULES, workspace))
     fingerprint = compute_cpm_fingerprint(root)
     outputs["check_results_key"] = outputs["check_results_restore_keys"] = ""
     environment["QGC_CHECK_RESULTS_KEY"] = ""
-    if tool == "ccache" and not uncached:
+    if not uncached:
+        # Only these builds link with ThinLTO (qgc_enable_lto_cache in cmake/Helpers.cmake).
+        thin_lto = _same(host, "mac") or "android" in target.lower()
+        if thin_lto and _same(build_type, "Release"):
+            environment["QGC_LTO_CACHE_DIR"] = f"{environment['CCACHE_DIR']}/{LTO_CACHE_SUBDIR}"
         environment.update(
             check_result_cache_environment(
-                environment["CCACHE_DIR"], fingerprint, inputs.runner_image
+                environment["CCACHE_DIR"], compute_check_fingerprint(root), inputs.runner_image
             )
         )
         # A pull request often saves no compiler cache, so one that changes the fingerprint would
@@ -424,12 +372,7 @@ def plan_caches(inputs: CacheInputs, workspace: Path) -> CachePlan:
             f"-{inputs.gst_files_hash}"
         )
 
-    snapshots = (
-        tool == "ccache"
-        and not uncached
-        and inputs.backend != "s3"
-        and inputs.event in ARTIFACT_EVENTS
-    )
+    snapshots = not uncached and inputs.backend != "s3" and inputs.event in ARTIFACT_EVENTS
     snapshot_only = snapshots and saves_snapshot_only(
         inputs.save_cache, save, inputs.event, inputs.backend
     )

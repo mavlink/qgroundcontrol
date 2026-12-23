@@ -310,6 +310,7 @@ set(QGC_CPACK_GENERATOR
     CACHE STRING "Optional CPack generator for the qgc-package target (alongside the default installer)"
 )
 set_property(CACHE QGC_CPACK_GENERATOR PROPERTY STRINGS ${_qgc_cpack_strings})
+option(QGC_NSIS_COMPRESS "Compress the Windows NSIS installer (OFF packages minutes faster, into about three times the size)" ON)
 
 # ----------------------------------------------------------------------------
 # Windows Platform

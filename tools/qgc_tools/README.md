@@ -6,7 +6,7 @@ Reusable repository policy; CLI and platform entry points call it.
   metadata.
 - `build_profile.py`: Ninja log and Clang time-trace hotspot summaries.
 - `build_errors.py`: extracts the errors that explain a failed configure or build.
-- `compiler_cache.py`: ccache and sccache statistics.
+- `compiler_cache.py`: ccache statistics.
 - `cmake_configure.py`: configure-preset selection and `qt-cmake` invocation.
 - `configure_inputs.py`: hashes of what a configure depends on outside CMake, which key caches of its results.
 - `python_env.py`: locked dependency profiles and environment resolution.

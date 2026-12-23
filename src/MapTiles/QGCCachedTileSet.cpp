@@ -130,7 +130,7 @@ void QGCCachedTileSet::stopDownload()
 
     QList<QNetworkReply*> replies;
     {
-        QMutexLocker lock(&_repliesMutex);
+        QGCMutexLocker lock(_repliesMutex);
         replies = _replies.values();
         _replies.clear();
     }
@@ -208,7 +208,7 @@ void QGCCachedTileSet::_prepareDownload()
             // when it is done, and a reply that then fails would leave it looking complete
             bool repliesPending = false;
             {
-                QMutexLocker lock(&_repliesMutex);
+                QGCMutexLocker lock(_repliesMutex);
                 repliesPending = !_replies.isEmpty();
             }
             if (!repliesPending) {
@@ -220,7 +220,12 @@ void QGCCachedTileSet::_prepareDownload()
         return;
     }
 
-    for (qsizetype i = _replies.count(); i < kConcurrentDownloads; i++) {
+    qsizetype activeDownloads = 0;
+    {
+        QGCMutexLocker lock(_repliesMutex);
+        activeDownloads = _replies.count();
+    }
+    for (qsizetype i = activeDownloads; i < kConcurrentDownloads; i++) {
         if (_tilesToDownload.isEmpty()) {
             break;
         }
@@ -242,7 +247,7 @@ void QGCCachedTileSet::_prepareDownload()
         (void) connect(reply, &QNetworkReply::finished, this, &QGCCachedTileSet::_networkReplyFinished);
         (void) connect(reply, &QNetworkReply::errorOccurred, this, &QGCCachedTileSet::_networkReplyError);
         {
-            QMutexLocker lock(&_repliesMutex);
+            QGCMutexLocker lock(_repliesMutex);
             (void) _replies.insert(tile->hash, reply);
         }
 
@@ -282,7 +287,7 @@ void QGCCachedTileSet::_networkReplyFinished()
     }
 
     {
-        QMutexLocker lock(&_repliesMutex);
+        QGCMutexLocker lock(_repliesMutex);
         if (_replies.contains(hash)) {
             (void) _replies.remove(hash);
         } else {
@@ -297,7 +302,7 @@ void QGCCachedTileSet::_networkReplyFinished()
 
 void QGCCachedTileSet::_forgetReply(const QNetworkReply* reply)
 {
-    QMutexLocker lock(&_repliesMutex);
+    QGCMutexLocker lock(_repliesMutex);
     (void) _replies.removeIf([reply](const auto& entry) { return entry.value() == reply; });
 }
 
@@ -380,7 +385,7 @@ void QGCCachedTileSet::_networkReplyError(QNetworkReply::NetworkError error)
     }
 
     {
-        QMutexLocker lock(&_repliesMutex);
+        QGCMutexLocker lock(_repliesMutex);
         if (_replies.contains(hash)) {
             (void) _replies.remove(hash);
         } else {

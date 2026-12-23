@@ -95,7 +95,7 @@ void LinkManager::init()
 
 QList<SharedLinkInterfacePtr> LinkManager::links()
 {
-    QMutexLocker locker(&_linksMutex);
+    QGCMutexLocker locker(_linksMutex);
     return _rgLinks;
 }
 
@@ -317,7 +317,7 @@ bool LinkManager::createConnectedLink(SharedLinkConfigurationPtr& config)
     }
 
     {
-        QMutexLocker locker(&_linksMutex);
+        QGCMutexLocker locker(_linksMutex);
         _rgLinks.append(link);
     }
     config->setLink(link);
@@ -363,7 +363,7 @@ void LinkManager::_communicationError(const QString& title, const QString& error
 
 SharedLinkInterfacePtr LinkManager::mavlinkForwardingLink()
 {
-    QMutexLocker locker(&_linksMutex);
+    QGCMutexLocker locker(_linksMutex);
 
     for (const SharedLinkInterfacePtr& link : _rgLinks) {
         const SharedLinkConfigurationPtr linkConfig = link->linkConfiguration();
@@ -377,7 +377,7 @@ SharedLinkInterfacePtr LinkManager::mavlinkForwardingLink()
 
 SharedLinkInterfacePtr LinkManager::mavlinkForwardingSupportLink()
 {
-    QMutexLocker locker(&_linksMutex);
+    QGCMutexLocker locker(_linksMutex);
 
     for (const SharedLinkInterfacePtr& link : _rgLinks) {
         const SharedLinkConfigurationPtr linkConfig = link->linkConfiguration();
@@ -393,7 +393,7 @@ void LinkManager::disconnectAll()
 {
     QList<SharedLinkInterfacePtr> links;
     {
-        QMutexLocker locker(&_linksMutex);
+        QGCMutexLocker locker(_linksMutex);
         links = _rgLinks;
     }
 
@@ -413,7 +413,7 @@ void LinkManager::_linkDisconnected()
     SharedLinkInterfacePtr linkToCleanup;
     SharedLinkConfigurationPtr config;
     {
-        QMutexLocker locker(&_linksMutex);
+        QGCMutexLocker locker(_linksMutex);
 
         for (auto it = _rgLinks.begin(); it != _rgLinks.end(); ++it) {
             if (it->get() == link) {
@@ -453,7 +453,7 @@ void LinkManager::_linkDisconnected()
 
 SharedLinkInterfacePtr LinkManager::sharedLinkInterfacePointerForLink(const LinkInterface* link)
 {
-    QMutexLocker locker(&_linksMutex);
+    QGCMutexLocker locker(_linksMutex);
 
     for (const SharedLinkInterfacePtr& sharedLink : _rgLinks) {
         if (sharedLink.get() == link) {
@@ -859,7 +859,7 @@ bool LinkManager::isBluetoothAvailable()
 
 bool LinkManager::containsLink(const LinkInterface* link)
 {
-    QMutexLocker locker(&_linksMutex);
+    QGCMutexLocker locker(_linksMutex);
 
     for (const SharedLinkInterfacePtr& sharedLink : _rgLinks) {
         if (sharedLink.get() == link) {

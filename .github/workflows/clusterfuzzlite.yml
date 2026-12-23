@@ -59,8 +59,9 @@ jobs:
           NO_CLUSTERFUZZ_DEPLOYMENT: 'true'
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
-          # Shared equally by the fuzzers
-          fuzz-seconds: 900
+          # Shared equally by the fuzzers, which run in turn, each on every core
+          fuzz-seconds: 300
+          parallel-fuzzing: true
           mode: code-change
           sanitizer: address
           output-sarif: true

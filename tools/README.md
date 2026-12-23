@@ -33,6 +33,7 @@ tools/
 ├── clean.py                 # Clean build artifacts and caches
 ├── configure.py             # CMake configuration wrapper
 ├── coverage_report.py       # Code coverage reports
+├── gcovr_report.py          # Runs gcovr in parallel for the coverage-report target
 ├── moccache_launcher.py     # moccache entry point: the CMake AUTOMOC launcher and the stats/trim CLI
 ├── pre_commit.py            # Pre-commit runner with CI summaries
 ├── stress_test.py           # Run many isolated copies of a test at once to surface races (Linux)
@@ -237,7 +238,8 @@ python tools/build_profile.py -B build
 ```
 
 For the trace sections, configure with `-DQGC_TIME_TRACE=ON` and rebuild first. Task totals overlap
-because commands run in parallel; they are not elapsed time. The manual Build Profile workflow runs this in CI.
+because commands run in parallel; they are not elapsed time. The Build Profile workflow runs
+this on pull requests, and Build Results shows the totals and most expensive headers.
 Clang 18 and older charge header times to the wrong header; use a newer one.
 
 ### moccache/

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
-Ccache helper for CI: install compiler tools and plan build cache saves.
+Ccache helper for CI: install compiler tools, track cache use and plan build cache saves.
 
 Subcommands:
-    install    Install the pinned compiler tools for this runner (ccache; mold and the
-               sccache pilot on Linux)
+    install    Install the pinned compiler tools for this runner (ccache; mold on Linux)
+    track-use  Prepare a restored ThinLTO cache for telling which entries the build reads
     save-plan  Decide which compiler and moc caches save-build-cache saves, drop their
                unused entries, pack the snapshot artifact, and mark the job's caches saved
 
@@ -13,7 +13,6 @@ The build's cache hit rates are part of the job summary's Build section
 
 Examples:
     ccache_helper.py install
-    ccache_helper.py install --compiler-cache sccache
     ccache_helper.py save-plan --min-misses 20
 """
 
@@ -25,6 +24,7 @@ import re
 import shutil
 import sys
 import tempfile
+import time
 from pathlib import Path
 from typing import NamedTuple
 
@@ -49,7 +49,7 @@ from moccache.trim import evict_unused
 from qgc_tools.compiler_cache import ccache_stats
 
 from ci.cache.build_cache_artifact import pack_snapshot
-from ci.cache.cache_plan import UNUSED_ENTRY_SECONDS
+from ci.cache.cache_plan import CACHE_USE_START
 
 # ---------------------------------------------------------------------------
 # Install
@@ -88,16 +88,13 @@ def _install_pinned(url: str, sha256: str, member: str, dest: Path, *, sudo: boo
     return dest
 
 
-def install_compiler_tools(runner_temp: Path | None, compiler_cache: str = "ccache") -> None:
+def install_compiler_tools(runner_temp: Path | None) -> None:
     """Install this runner's pinned compiler tools and expose them to later steps.
 
     Linux installs ccache and mold under /usr/local unless the pinned versions are
-    already on PATH, and for the sccache pilot also sccache, which it selects as
-    the compiler launcher. macOS and Windows install ccache under ``runner_temp``
-    and add it to PATH.
+    already on PATH. macOS and Windows install ccache under ``runner_temp`` and add
+    it to PATH.
     """
-    if compiler_cache == "sccache" and not is_linux():
-        raise RuntimeError(f"the sccache pilot has no pinned binary for {sys.platform}")
     arch = host_arch()
     ccache = pinned_release("ccache")
     if is_linux():
@@ -121,22 +118,6 @@ def install_compiler_tools(runner_temp: Path | None, compiler_cache: str = "ccac
                 sudo=True,
             )
             _run(["sudo", "ln", "-sf", "mold", str(_LINUX_BIN / "ld.mold")])
-        if compiler_cache == "sccache":
-            sccache = pinned_release("sccache")
-            binary = _LINUX_BIN / "sccache"
-            if _on_path("sccache", sccache.version):
-                binary = Path(shutil.which("sccache") or binary)
-            else:
-                stem = f"sccache-v{sccache.version}-{arch}-unknown-linux-musl"
-                _install_pinned(
-                    f"{sccache.url}/{stem}.tar.gz",
-                    sccache.sha256[arch],
-                    f"{stem}/sccache",
-                    binary,
-                    sudo=True,
-                )
-            # CMake prefers ccache on PATH, so name the launcher explicitly.
-            append_github_env({"QGC_CACHE_PROGRAM": str(binary)})
         return
     if runner_temp is None:
         raise RuntimeError("RUNNER_TEMP is required to install ccache on macOS and Windows")
@@ -252,15 +233,57 @@ def save_decisions(
     return decisions[0], decisions[1]
 
 
-def evict_unused_objects(age: str) -> None:
-    """Drop the ccache objects unused for ``age`` (e.g. ``1d``) so they are not uploaded again."""
-    if not age or shutil.which("ccache") is None:
+def evict_unused_objects(max_age_seconds: int) -> None:
+    """Drop the ccache objects last used longer ago so they are not uploaded again."""
+    if shutil.which("ccache") is None:
         return
-    result = run_captured(["ccache", "--evict-older-than", age])
+    result = run_captured(["ccache", "--evict-older-than", f"{max_age_seconds}s"])
     if result.returncode != 0:
         gh_warning(f"Could not evict unused ccache objects: {result.stderr.strip()}")
         return
-    print(f"Evicted ccache objects unused for {age}:\n{result.stdout.strip()}")
+    print(f"Evicted ccache objects unused for {max_age_seconds}s:\n{result.stdout.strip()}")
+
+
+def track_lto_use(cache_dir: Path) -> None:
+    """Give restored ThinLTO entries an access time that shows whether a link reads them.
+
+    Unpacking an archive sets it to now, as if every entry had just been used. Linux and macOS
+    update an access time on a read only when it is not newer than the modification time.
+    """
+    for entry in cache_dir.glob("llvmcache-*"):
+        last_use = entry.stat().st_mtime
+        os.utime(entry, (last_use - 1, last_use))
+
+
+def _records_reads(directory: Path) -> bool:
+    """Whether reading a file in directory updates its access time (not on a noatime mount)."""
+    with tempfile.TemporaryDirectory(dir=directory) as temporary:
+        probe = Path(temporary) / "probe"
+        probe.write_bytes(b"x")
+        os.utime(probe, (0, 1))
+        probe.read_bytes()
+        return probe.stat().st_atime > 0
+
+
+def evict_unused_lto(cache_dir: Path, max_age_seconds: float) -> int:
+    """Remove the ThinLTO entries last used more than max_age_seconds ago; return how many.
+
+    The linker marks an entry it reuses by access time alone, which archives do not keep and
+    which its own weekly cleanup reads, so the kept entries get it as their modification time.
+    """
+    if not cache_dir.is_dir() or not _records_reads(cache_dir):
+        return 0
+    oldest = time.time() - max_age_seconds
+    removed = 0
+    for entry in cache_dir.glob("llvmcache-*"):
+        stat = entry.stat()
+        last_use = max(stat.st_atime, stat.st_mtime)
+        if last_use < oldest:
+            entry.unlink()
+            removed += 1
+        else:
+            os.utime(entry, (last_use, last_use))
+    return removed
 
 
 class SavePlan(NamedTuple):
@@ -281,7 +304,7 @@ def plan_save(
     """Pack the snapshot artifact if enabled and return the keys of the caches to save.
 
     save-build-cache uploads the artifact and saves the keyed caches only when that upload
-    fails; an empty key skips its cache (the sccache pilot has no ccache key).
+    fails; an empty key skips its cache.
     """
     save_ccache, save_moccache = decisions
     archive = None
@@ -302,7 +325,7 @@ def plan_save(
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse command line arguments."""
     parser = argparse.ArgumentParser(
-        description="Ccache helper for CI: install compiler tools and plan build cache saves",
+        description="Ccache helper for CI: install compiler tools, track cache use and plan saves",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     sub = parser.add_subparsers(dest="command")
@@ -317,11 +340,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=os.environ.get("RUNNER_TEMP") or None,
         help="macOS/Windows install root (default: $RUNNER_TEMP)",
     )
-    inst.add_argument(
-        "--compiler-cache",
-        choices=("ccache", "sccache"),
-        default=os.environ.get("QGC_COMPILER_CACHE_TOOL") or "ccache",
-        help="Compiler launcher; sccache is a Linux-only pilot (default: $QGC_COMPILER_CACHE_TOOL)",
+
+    # -- track-use -----------------------------------------------------
+    track = sub.add_parser(
+        "track-use", help="Prepare a restored ThinLTO cache for telling which entries are read"
     )
 
     # -- save-plan -----------------------------------------------------
@@ -343,6 +365,13 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Docker build report with the container's ccache stats",
     )
     plan.add_argument("--moccache-dir", type=Path, default=workspace / ".cache" / "moccache")
+    for command in (track, plan):
+        command.add_argument(
+            "--lto-cache-dir",
+            type=Path,
+            default=env_default("QGC_LTO_CACHE_DIR") or None,
+            help="ThinLTO cache whose unused entries a save drops",
+        )
     plan.add_argument("--workspace", type=Path, default=workspace)
     plan.add_argument("--ccache-key", default=env_default("QGC_CCACHE_KEY"))
     plan.add_argument("--moccache-key", default=env_default("QGC_MOCCACHE_KEY"))
@@ -353,9 +382,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Pack a snapshot for upload as a workflow artifact",
     )
     plan.add_argument(
-        "--evict-older-than",
-        default=env_default("QGC_CCACHE_EVICT_OLDER_THAN"),
-        help="Drop ccache objects unused for this long before a save (e.g. 1d; empty: keep all)",
+        "--use-start",
+        type=int,
+        default=env_default(CACHE_USE_START) or None,
+        help="Drop entries last used before this time (seconds since the epoch) before a save",
     )
 
     return parser.parse_args(argv)
@@ -366,7 +396,12 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
 
     if args.command == "install":
-        install_compiler_tools(args.runner_temp, args.compiler_cache)
+        install_compiler_tools(args.runner_temp)
+        return 0
+
+    if args.command == "track-use":
+        if args.lto_cache_dir:
+            track_lto_use(args.lto_cache_dir)
         return 0
 
     if args.command == "save-plan":
@@ -376,12 +411,17 @@ def main(argv: list[str] | None = None) -> int:
             args.docker_report,
             args.moccache_dir,
         )
-        # A Docker build evicts in its container, which has the ccache that wrote the objects.
-        if decisions[0] and args.docker_report is None:
-            evict_unused_objects(args.evict_older_than)
-        if decisions[1]:
-            removed = evict_unused(args.moccache_dir, UNUSED_ENTRY_SECONDS)
-            print(f"Evicted {removed} unused moc cache entries")
+        if args.use_start:
+            age = max(0, int(time.time()) - args.use_start)
+            # A Docker build evicts in its container, which has the ccache that wrote the objects.
+            if decisions[0] and args.docker_report is None:
+                evict_unused_objects(age)
+            if decisions[0] and args.lto_cache_dir:
+                removed = evict_unused_lto(args.lto_cache_dir, age)
+                print(f"Evicted {removed} unused ThinLTO cache entries")
+            if decisions[1]:
+                removed = evict_unused(args.moccache_dir, age)
+                print(f"Evicted {removed} unused moc cache entries")
         plan = plan_save(
             decisions,
             ccache_key=args.ccache_key,
@@ -395,7 +435,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     print(
-        "Error: a subcommand is required (install, save-plan)",
+        "Error: a subcommand is required (install, track-use, save-plan)",
         file=sys.stderr,
     )
     return 1

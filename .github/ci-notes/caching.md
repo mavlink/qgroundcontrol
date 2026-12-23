@@ -40,9 +40,10 @@ Who saves (with the default `save-cache: auto`):
   25 to 44 minutes for the macOS Release leg, which takes 5 when warm.
 - A PR skips a compiler or moc save when the build missed that cache fewer than 20 times
   (`PR_SAVE_MIN_MISSES`), because each save uploads an archive of up to several GB.
-- Before a save, ccache objects and moc entries that the build did not use are dropped
-  (`UNUSED_ENTRY_SECONDS`), for Docker builds' objects in the container. One macOS build uses about
-  0.5 GB of what had grown to a 3 GB archive, and a restore reads only the newest one.
+- Before a save, the entries last used before the job started (`QGC_CACHE_USE_START`) are dropped,
+  for Docker builds' objects in the container. Each job has a cache of its own, and a restore reads
+  only the newest archive. Keeping six hours of entries let one afternoon's pushes grow the Windows
+  archive to 3.4 GB, about 1 GB of it in use, which took almost 4 minutes to save.
 - **Snapshots (GitHub storage only)**: `build_cache_artifact.py` keeps compiler/moc snapshots as
   workflow artifacts, outside the cache quota, so other cache writes cannot evict them.
   - Retention is seven days (one day left PRs cold whenever master was quiet);
@@ -59,13 +60,17 @@ Who saves (with the default `save-cache: auto`):
   leg's, whose moc arguments mostly differ. `MOCCACHE_MAX_SIZE` defaults to 1G, several builds'
   worth; a `miss-cache-evicted` row in the job summary's moc events means it is too small.
 - macOS passes the installed ccache binary to CMake, so Homebrew discovery cannot pick another.
+- The ThinLTO cache of the macOS, iOS and Android Release builds, Docker's included, rides in the
+  ccache archive under `qgc-lto/` (`qgc_enable_lto_cache` in `cmake/Helpers.cmake`), so their links
+  regenerate code only for modules that changed. It adds about 150 MB to an Android archive.
 - Configure-check results (`check_include_file` and similar) ride in the ccache archive under
-  `qgc-configure-checks/` (`cmake/modules/CheckResultCache.cmake`). They are salted with the CPM
-  fingerprint, runner image, installed system packages, and include paths, because probes of
-  system headers can change without a toolchain or flag change. In a Docker build, the packages are
-  the image's, including those unpacked into the aarch64 sysroot. sccache pilot legs rerun the checks.
+  `qgc-configure-checks/` (`cmake/modules/CheckResultCache.cmake`). They are salted with
+  the dependency declarations, patches, and Qt, GStreamer and NDK pins (`compute_check_fingerprint`),
+  runner image, installed system packages, and include paths, because probes of system headers can
+  change without a toolchain or flag change. Other pins and options don't discard them. In a Docker build, the packages are
+  the image's, including those unpacked into the aarch64 sysroot.
   - A pull request also saves them on their own (`configure-checks-v1-*`, a few KB): most save no
-    compiler cache, so one that edits a dependency, preset, or pin reran every check on each push.
+    compiler cache, so one that edits a dependency or such a pin reran every check on each push.
     Jobs with `save-cache: false`, such as analysis shards after the first, only restore them.
 
 ## Release Tags
@@ -74,8 +79,7 @@ A `vX.Y.Z` tag, pushed or dispatched, compiles without a compiler or moc cache (
 `cache_plan.py`). Other refs, including `Stable*` branches and markers such as `v5.2.0-dev`, cache
 as usual.
 
-- No restore or save: compiler and moc keys, snapshots, the sccache pilot, and saved
-  configure-check results are off
+- No restore or save: compiler and moc keys, snapshots, and saved configure-check results are off
   (`test_cache_contracts.py::test_a_release_tag_plan_skips_every_compiler_and_moc_cache_step`).
 - `CCACHE_DISABLE=1` and `MOCCACHE_DISABLE=1` run the real compiler and moc, also inside Docker.
   The job summary shows `off: release tag`. Leftover cache directories are removed.
@@ -84,28 +88,6 @@ as usual.
   (S3 only; its libraries ship in the APK), uv and CMake/Ninja tool caches, and Docker layers. CPM,
   GStreamer, and Gradle contents are trusted as restored, not hashed again.
 - Every release build is therefore a cold build, several times slower than a warm one.
-
-## sccache Pilot
-
-Off by default. Setting the repository variable `QGC_COMPILER_CACHE` to `sccache` moves the two
-`linux.yml` Release legs (not coverage, sanitizers, or other workflows) from the ccache archive to
-[sccache](https://github.com/mozilla/sccache) on RunsOn's S3 cache bucket. Delete the variable to
-return to ccache.
-
-- `runs-on/action` (`sccache: s3`) exports the bucket, region, and prefix
-  `cache/sccache/<repository id>/<os>-<arch>/v1`, which the stack's cache lifecycle expires.
-  Without the bucket (GitHub-hosted runners) the job warns and keeps ccache. moccache is unchanged.
-- Every branch shares the prefix, so PRs only read it; other runs write. RunsOn's branch-scoped
-  `remote_cache: sccache` (3.6.0+) would let PRs write their own entries.
-- CMake disables precompiled headers under sccache: it keys a GCC PCH by preprocessed text, which
-  omits macro definitions, so a stale PCH can be reused
-  ([mozilla/sccache#2562](https://github.com/mozilla/sccache/issues/2562)). This slows cold builds.
-- With remote storage, sccache preprocesses every source before lookup (about 0.4 s of CPU per
-  hit), which offsets the archive transfer it removes.
-- **To evaluate**: set the variable and dispatch `linux.yml` twice on one commit (the second run
-  measures warm hits). Compare Build step and job durations and the job summary's sccache
-  statistics with recent ccache runs. sccache reaches S3 directly, so RunsOn's Magic Cache traffic
-  line omits it.
 
 ## CPM and GStreamer SDK Caches
 

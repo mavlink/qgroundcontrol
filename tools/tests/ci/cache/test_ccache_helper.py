@@ -33,10 +33,8 @@ pytestmark = pytest.mark.windows
 PINS = load_build_config()["tools"]
 CCACHE_VERSION, CCACHE_SHA256 = PINS["ccache"]["version"], PINS["ccache"]["sha256"]
 MOLD_VERSION, MOLD_SHA256 = PINS["mold"]["version"], PINS["mold"]["sha256"]
-SCCACHE_VERSION, SCCACHE_SHA256 = PINS["sccache"]["version"], PINS["sccache"]["sha256"]
 CCACHE_URL = f"https://github.com/ccache/ccache/releases/download/v{CCACHE_VERSION}"
 MOLD_URL = f"https://github.com/rui314/mold/releases/download/v{MOLD_VERSION}"
-SCCACHE_URL = f"https://github.com/mozilla/sccache/releases/download/v{SCCACHE_VERSION}"
 
 
 @pytest.mark.parametrize(
@@ -53,7 +51,6 @@ SCCACHE_URL = f"https://github.com/mozilla/sccache/releases/download/v{SCCACHE_V
             },
         ),
         (MOLD_SHA256, {"x86_64", "aarch64"}),
-        (SCCACHE_SHA256, {"x86_64", "aarch64"}),
     ],
 )
 def test_pinned_digests_cover_every_runner_platform(digests, platforms):
@@ -154,22 +151,6 @@ class TestInstall:
         assert versions == [("ccache", CCACHE_VERSION), ("mold", MOLD_VERSION)]
         assert [dest.name for _, _, _, dest, _ in runner] == [installed]
         assert bool(linux) == (installed == "mold")
-
-    def test_linux_selects_a_pinned_sccache_already_on_path(
-        self, runner, linux, monkeypatch, gh_env
-    ):
-        monkeypatch.setattr("ci.cache.ccache_helper._on_path", lambda tool, version: True)
-        monkeypatch.setattr("ci.cache.ccache_helper.shutil.which", lambda tool: f"/opt/{tool}")
-        assert main(["install", "--compiler-cache", "sccache"]) == 0
-        assert runner == []
-        assert gh_env.read_text() == f"QGC_CACHE_PROGRAM={Path('/opt/sccache')}\n"
-
-    @pytest.mark.parametrize("platform", ["macos", "windows"])
-    def test_sccache_pilot_is_linux_only(self, runner, monkeypatch, tmp_path, platform):
-        self._platform(monkeypatch, platform)
-        with pytest.raises(RuntimeError, match="sccache pilot"):
-            main(["install", "--compiler-cache", "sccache", "--runner-temp", str(tmp_path)])
-        assert runner == []
 
     @pytest.mark.parametrize(
         ("probed", "pinned", "on_path"),
@@ -292,27 +273,6 @@ class TestInstallPinned:
         assert Path(install[5]).as_posix().endswith("tool-linux/bin/tool")
         assert install[6] == str(dest)
         assert version == [str(dest), "--version"]
-
-    def test_sccache_pin_installs_from_the_release_archive_layout(self, release, monkeypatch):
-        assets, downloads, commands = release
-        stem = f"sccache-v{SCCACHE_VERSION}-x86_64-unknown-linux-musl"
-        source = assets / "payload"
-        source.write_text("binary")
-        with tarfile.open(assets / f"{stem}.tar.gz", "w:gz") as tar:
-            tar.add(source, arcname=f"{stem}/sccache")
-            tar.add(source, arcname=f"{stem}/README.md")
-        monkeypatch.setenv("RUNNER_ARCH", "X64")
-        monkeypatch.setattr("ci.cache.ccache_helper.is_linux", lambda: True)
-        monkeypatch.setattr(
-            "ci.cache.ccache_helper._on_path", lambda tool, version: tool != "sccache"
-        )
-
-        ccache_helper.install_compiler_tools(None, "sccache")
-
-        assert downloads == [(f"{SCCACHE_URL}/{stem}.tar.gz", SCCACHE_SHA256["x86_64"])]
-        install, version = commands
-        assert Path(install[5]).as_posix().endswith(f"{stem}/sccache")
-        assert install[6] == version[0] == str(Path("/usr/local/bin/sccache"))
 
     def test_symlinked_member_is_rejected(self, release, tmp_path):
         assets, _, commands = release
@@ -457,14 +417,15 @@ class TestSavePlan:
             ("push", [], True),
             ("pull_request", [], False),  # six misses: this cache is not saved
             ("push", ["--docker-report", "report.json"], False),
-            ("push", ["--evict-older-than", ""], False),
+            ("push", ["--use-start", "0"], False),
         ],
     )
     def test_only_a_saved_host_cache_drops_unused_objects(
         self, workspace, monkeypatch, event, argv, evicts
     ):
         monkeypatch.setenv("GITHUB_EVENT_NAME", event)
-        monkeypatch.setenv("QGC_CCACHE_EVICT_OLDER_THAN", "3d")
+        monkeypatch.setenv("QGC_CACHE_USE_START", "1000")
+        monkeypatch.setattr(ccache_helper.time, "time", lambda: 1300.5)
         monkeypatch.setattr(ccache_helper.shutil, "which", lambda _: "ccache")
         calls = []
 
@@ -474,7 +435,7 @@ class TestSavePlan:
 
         monkeypatch.setattr(ccache_helper, "run_captured", run)
         self._plan(*argv, ccache={"cache_miss": 6})
-        assert calls == ([["ccache", "--evict-older-than", "3d"]] if evicts else [])
+        assert calls == ([["ccache", "--evict-older-than", "300s"]] if evicts else [])
 
     @pytest.mark.parametrize(("event", "evicts"), [("push", True), ("pull_request", False)])
     def test_only_a_saved_moc_cache_drops_unused_entries(
@@ -483,7 +444,8 @@ class TestSavePlan:
         moccache = workspace / ".cache/moccache"
         (moccache / "stats.log").write_text("hit\tx.h\t1\t/b\t\n")
         now = time.time()
-        for name, age in (("aa/unused", ccache_helper.UNUSED_ENTRY_SECONDS + 60), ("bb/used", 60)):
+        monkeypatch.setenv("QGC_CACHE_USE_START", str(int(now) - 600))
+        for name, age in (("aa/unused", 660), ("bb/used", 60)):
             manifest = moccache / name / "manifest"
             manifest.parent.mkdir(parents=True)
             manifest.write_text("")
@@ -493,9 +455,47 @@ class TestSavePlan:
         assert (moccache / "aa/unused").exists() is not evicts
         assert (moccache / "bb/used").exists()
 
+    @pytest.mark.skipif(sys.platform == "win32", reason="Windows does not record reads")
+    @pytest.mark.parametrize(
+        ("event", "argv", "saved"),
+        [
+            ("push", [], True),
+            ("push", ["--docker-report", "report.json"], True),
+            ("pull_request", [], False),
+        ],
+    )
+    def test_only_a_saved_lto_cache_drops_unused_entries_and_keeps_the_last_use(
+        self, workspace, monkeypatch, event, argv, saved
+    ):
+        cache = workspace / ".cache/ccache/qgc-lto"
+        cache.mkdir()
+        now = int(time.time())
+        hour_ago = now - 60 * 60
+        # Unpacking an archive restores the modification time and sets the access time to now.
+        for name in ("llvmcache-unused", "llvmcache-used"):
+            (cache / name).write_text("")
+            os.utime(cache / name, (now, hour_ago))
+        monkeypatch.setenv("GITHUB_EVENT_NAME", event)
+        monkeypatch.setenv("QGC_LTO_CACHE_DIR", str(cache))
+        monkeypatch.setenv("QGC_CACHE_USE_START", str(now - 60))
+        assert main(["track-use"]) == 0
+        # The linker marks a reused entry by its access time alone.
+        (cache / "llvmcache-used").read_text()
+        self._plan(*argv, ccache={"cache_miss": 6})
+        assert (cache / "llvmcache-unused").exists() is not saved
+        last_use = (cache / "llvmcache-used").stat().st_mtime
+        assert last_use >= now if saved else last_use == hour_ago
+
+    def test_lto_cache_is_kept_whole_where_reads_leave_no_mark(self, tmp_path, monkeypatch):
+        (tmp_path / "llvmcache-entry").write_text("")
+        os.utime(tmp_path / "llvmcache-entry", (0, 0))
+        monkeypatch.setattr(ccache_helper, "_records_reads", lambda _: False)
+        assert ccache_helper.evict_unused_lto(tmp_path, 60) == 0
+        assert (tmp_path / "llvmcache-entry").exists()
+
     def test_failed_eviction_only_warns(self, workspace, monkeypatch, gh_output, capsys):
         monkeypatch.setenv("GITHUB_EVENT_NAME", "push")
-        monkeypatch.setenv("QGC_CCACHE_EVICT_OLDER_THAN", "3d")
+        monkeypatch.setenv("QGC_CACHE_USE_START", "1")
         monkeypatch.setattr(ccache_helper.shutil, "which", lambda _: "ccache")
         monkeypatch.setattr(
             ccache_helper,

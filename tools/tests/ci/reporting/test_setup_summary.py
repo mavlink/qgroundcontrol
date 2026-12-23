@@ -40,7 +40,6 @@ LINUX_COVERAGE = {
     "JDK_REQUESTED": "21",
     "PYTHON_GROUPS": "scripts,coverage",
     "QGC_ACTIONS_CACHE_BACKEND": "s3",
-    "QGC_COMPILER_CACHE_TOOL": "ccache",
     "QGC_CCACHE_KEY": "ccache-linux-gcc_64-Debug-coverage-pr-15370-1a2b3c-v2",
     "QGC_SAVE_BUILD_CACHE": "true",
     "COMPILER_CACHE": "false",
@@ -202,12 +201,6 @@ def test_a_release_tag_reports_its_compiler_and_moc_caches_off() -> None:
     assert (facts["Compiler cache"], facts["moc cache"], facts["Build cache saves"]) == (off,) * 3
     assert facts["ccache primary key"] == ""
     assert facts["CPM sources"] == "restored (exact key)"
-
-
-def test_sccache_pilot() -> None:
-    sccache = dict(mod.setup_facts({**LINUX_COVERAGE, "QGC_COMPILER_CACHE_TOOL": "sccache"}))
-    assert sccache["Compiler cache"] == "sccache reads S3 directly (no archive)"
-    assert sccache["ccache primary key"] == ""
 
 
 def test_fallback_restores_name_the_key_they_came_from() -> None:

@@ -56,10 +56,8 @@ runs:
   using: composite
   steps:
     # One process resolves the save policy, cache scope, keys and cache environment; the
-    # steps below only install tools and restore or save what it selected. It also picks
-    # the compiler cache: the job's QGC_COMPILER_CACHE=sccache selects the RunsOn sccache
-    # pilot when runs-on/action exported its S3 bucket (QGC_COMPILER_CACHE_TOOL). A release
-    # tag gets no compiler or moc cache: empty keys skip both restores below, and
+    # steps below only install tools and restore or save what it selected. A release tag
+    # gets no compiler or moc cache: empty keys skip both restores below, and
     # CCACHE_DISABLE and MOCCACHE_DISABLE make the launchers run the real tools.
     - name: Plan caches
       id: plan
@@ -77,9 +75,8 @@ runs:
         GST_SDK_FILES_HASH: ${{ hashFiles('cmake/GStreamer/Packages.cmake', 'cmake/GStreamer/Acquire.cmake', 'cmake/GStreamer/acquire/*.cmake') }}
       run: python3 "${GITHUB_WORKSPACE}/tools/ci/cache/cache_plan.py"
 
-    # Pinned ccache for the runner's OS and architecture, plus mold on Linux and, for the
-    # sccache pilot, sccache as the compiler launcher; macOS and Windows install under
-    # RUNNER_TEMP and add it to PATH.
+    # Pinned ccache for the runner's OS and architecture, plus mold on Linux; macOS and
+    # Windows install under RUNNER_TEMP and add it to PATH.
     - name: Install compiler tools
       if: inputs.install-tools == 'true'
       shell: bash
@@ -96,7 +93,7 @@ runs:
 
     # The dependency cache remains a migration/default-branch fallback. RunsOn
     # redirects these actions to S3 and keeps using its existing storage route.
-    # The sccache pilot and release tags plan no key.
+    # A release tag plans no key.
     - name: Restore Build Cache (ccache)
       id: ccache
       if: steps.artifact-cache.outputs.restored != 'true' && steps.plan.outputs.ccache_key != ''
@@ -137,18 +134,19 @@ runs:
         restore-keys: ${{ steps.plan.outputs.moccache_restore_keys }}
 
     # Restored caches carry the previous run's statistics; reset them so the
-    # build summary and the PR save gate count this job's hits and misses. The
-    # sccache server starts with the first compile, and with empty statistics.
+    # build summary and the PR save gate count this job's hits and misses.
+    # track-use does the same for the ThinLTO cache, whose save drops what no link read.
     - name: Reset cache statistics
       shell: bash
       env:
-        RESET_CCACHE: ${{ inputs.install-tools == 'true' && env.QGC_COMPILER_CACHE_TOOL == 'ccache' }}
+        RESET_CCACHE: ${{ inputs.install-tools }}
         MOCCACHE_DIR: ${{ github.workspace }}/.cache/moccache
       run: |
         if [[ "${RESET_CCACHE}" == true ]]; then
           ccache -z
         fi
         python3 "${GITHUB_WORKSPACE}/tools/moccache_launcher.py" --zero-stats
+        python3 "${GITHUB_WORKSPACE}/tools/ci/cache/ccache_helper.py" track-use
 
     # SDK payloads change independently of source declarations and are large.
     # Keep them out of the CPM archive and reuse an immutable SDK cache.

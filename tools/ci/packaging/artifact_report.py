@@ -36,6 +36,7 @@ from common.format import format_bytes, format_count
 from common.gh_actions import (
     download_artifact_zip,
     env_default,
+    env_flag,
     gh_api_json,
     gh_error,
     gh_warning,
@@ -428,7 +429,9 @@ def _largest_changes(changed: dict[str, tuple[int, int]], top: int, branch: str)
     return f"**Largest size changes** ({_count(len(changed), 'file')} changed)\n\n{table}"
 
 
-def _sizes_table(current: Listing, reference: Listing | None, branch: str) -> str:
+def _sizes_table(
+    current: Listing, reference: Listing | None, branch: str, contents_only: bool
+) -> str:
     rows: list[list[str]] = [
         ["Package", format_bytes(current.size)],
         [
@@ -439,7 +442,8 @@ def _sizes_table(current: Listing, reference: Listing | None, branch: str) -> st
     headers = ["Size", "This build"]
     if reference is not None:
         headers += [branch, "Change"]
-        rows[0] += [format_bytes(reference.size), _change(current.size, reference.size)]
+        change = _change(current.size, reference.size)
+        rows[0] += [format_bytes(reference.size), "not compared" if contents_only else change]
         rows[1] += [
             f"{format_bytes(reference.contents_size)} in {_count(len(reference.files), 'file')}",
             _change(current.contents_size, reference.contents_size),
@@ -455,6 +459,7 @@ def render_report(
     *,
     branch: str,
     top: int,
+    contents_only: bool = False,
 ) -> str:
     """Return the job summary's Artifact report section."""
     reference = baseline.listing if isinstance(baseline, Baseline) else None
@@ -471,7 +476,7 @@ def render_report(
         ("Package", code_span(package_name)),
         ("Baseline", baseline_fact),
     ]
-    sections = [_sizes_table(current, reference, branch)]
+    sections = [_sizes_table(current, reference, branch, contents_only)]
     collapsed = []
     if findings:
         rows = [(code_span(path), reason) for path, reason in findings]
@@ -506,13 +511,19 @@ def render_report(
 
 
 def warn_size_changes(
-    package_name: str, current: Listing, baseline: Listing, threshold: float, branch: str
+    package_name: str,
+    current: Listing,
+    baseline: Listing,
+    threshold: float,
+    branch: str,
+    *,
+    contents_only: bool = False,
 ) -> None:
     """Warn when the package or its contents grew or shrank by more than *threshold* percent."""
-    for label, new, old in (
-        ("package", current.size, baseline.size),
-        ("contents", current.contents_size, baseline.contents_size),
-    ):
+    sizes = [("contents", current.contents_size, baseline.contents_size)]
+    if not contents_only:
+        sizes.insert(0, ("package", current.size, baseline.size))
+    for label, new, old in sizes:
         percent = _percent(new, old)
         if percent is not None and abs(percent) > threshold:
             gh_warning(
@@ -555,6 +566,12 @@ def main(argv: list[str] | None = None) -> int:
         type=_positive_float,
         default=env_default("INPUT_SIZE_THRESHOLD", str(DEFAULT_THRESHOLD_PERCENT)),
         help="Size change in percent above which the report warns (default: %(default)s)",
+    )
+    parser.add_argument(
+        "--contents-only",
+        action="store_true",
+        default=env_flag("INPUT_CONTENTS_ONLY"),
+        help="Do not compare the package's own size: it is compressed differently from the baseline",
     )
     parser.add_argument("--top", type=int, default=DEFAULT_TOP, help="Files listed per table")
     parser.add_argument("--repo", default=env_default("GITHUB_REPOSITORY"), help="owner/repo")
@@ -608,7 +625,14 @@ def main(argv: list[str] | None = None) -> int:
 
     if isinstance(baseline, Baseline):
         print(f"Baseline: {args.branch} run #{baseline.run_number} {baseline.run_url}")
-        warn_size_changes(package.name, current, baseline.listing, args.size_threshold, args.branch)
+        warn_size_changes(
+            package.name,
+            current,
+            baseline.listing,
+            args.size_threshold,
+            args.branch,
+            contents_only=args.contents_only,
+        )
     else:
         print(f"No baseline: {baseline}")
     write_step_summary(
@@ -619,6 +643,7 @@ def main(argv: list[str] | None = None) -> int:
             findings,
             branch=args.branch,
             top=args.top,
+            contents_only=args.contents_only,
         )
     )
     report_gpl_findings(package.name, findings)

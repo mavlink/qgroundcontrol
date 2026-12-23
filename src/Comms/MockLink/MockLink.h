@@ -8,7 +8,6 @@
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QList>
 #include <QtCore/QMap>
-#include <QtCore/QMutex>
 #include <QtCore/QPair>
 #include <QtCore/QSet>
 #include <QtPositioning/QGeoCoordinate>
@@ -22,6 +21,7 @@
 #include "MockLinkPX4Calibration.h"
 #include "PX4/px4_custom_mode.h"
 #include "QGCMAVLinkTypes.h"
+#include "QGCMutex.h"
 
 class MockLinkCamera;
 class MockLinkFTP;
@@ -163,7 +163,11 @@ public:
     void loadSimpleMultirotorMission() const { _missionItemHandler->loadSimpleMultirotorMission(); }
 
     /// Returns the filename for the simulated log file. Only available after a download is requested.
-    QString logDownloadFile() const { return _logDownloadFilename; }
+    QString logDownloadFile() const
+    {
+        QGCMutexLocker locker(_logDownloadMutex);
+        return _logDownloadFilename;
+    }
 
     /// Vehicle-side channel used to encode outgoing (mock vehicle -> QGC) messages. Signing state lives here.
     uint8_t outgoingMavlinkChannel() const { return _outgoingMavlinkChannel; }
@@ -239,7 +243,7 @@ public:
     /// When blocked, MockLink silently drops the request (no ACK, no message).
     void setRequestMessageNoResponse(uint32_t messageId, bool noResponse = true)
     {
-        QMutexLocker locker(&_requestMessageNoResponseMutex);
+        QGCMutexLocker locker(_requestMessageNoResponseMutex);
         if (noResponse) {
             _requestMessageNoResponseIds.insert(messageId);
         } else {
@@ -250,7 +254,7 @@ public:
     /// Ignore MAV_CMD_SET_MESSAGE_INTERVAL requests for a specific message ID, as if the command were lost.
     void setSetMessageIntervalNoAck(uint16_t messageId, bool noAck = true)
     {
-        QMutexLocker locker(&_setMessageIntervalMutex);
+        QGCMutexLocker locker(_setMessageIntervalMutex);
         if (noAck) {
             _setMessageIntervalNoAckIds.insert(messageId);
         } else {
@@ -262,7 +266,7 @@ public:
     /// accepting only the messages MockLink streams.
     void setSetMessageIntervalResult(uint16_t messageId, MAV_RESULT result)
     {
-        QMutexLocker locker(&_setMessageIntervalMutex);
+        QGCMutexLocker locker(_setMessageIntervalMutex);
         _setMessageIntervalResults.insert(messageId, result);
     }
 
@@ -270,7 +274,7 @@ public:
     /// Otherwise MockLink reports MESSAGE_INTERVAL as unsupported.
     void setReportMessageIntervals(bool report)
     {
-        QMutexLocker locker(&_setMessageIntervalMutex);
+        QGCMutexLocker locker(_setMessageIntervalMutex);
         _reportMessageIntervals = report;
     }
 
@@ -601,19 +605,19 @@ private:
         float pitchRad = 0.0f;
         float yawRad = 0.0f;
     };
-    mutable QMutex _attitudeOverrideMutex;
-    AttitudeOverride _attitudeOverride;
+    mutable QGCMutex _attitudeOverrideMutex;
+    AttitudeOverride _attitudeOverride QGC_GUARDED_BY(_attitudeOverrideMutex);
 
     const MockConfiguration::VideoStreamType _requestedVideoStreamType = MockConfiguration::VideoStreamNone;
     MockVideoStreamServer* _videoStreamServer = nullptr;
     // Served state is written on the connect/disconnect thread and read from the worker
     // thread (MockLinkCamera), so it is guarded by _videoStreamMutex.
-    mutable QMutex _videoStreamMutex;
-    MockConfiguration::VideoStreamType _servedVideoStreamType = MockConfiguration::VideoStreamNone;
-    QString _videoStreamUri;
+    mutable QGCMutex _videoStreamMutex;
+    MockConfiguration::VideoStreamType _servedVideoStreamType QGC_GUARDED_BY(_videoStreamMutex) = MockConfiguration::VideoStreamNone;
+    QString _videoStreamUri QGC_GUARDED_BY(_videoStreamMutex);
 
     uint8_t _incomingMavlinkChannel = std::numeric_limits<uint8_t>::max();
-    QMutex _incomingMavlinkMutex;
+    QGCMutex _incomingMavlinkMutex;
     /// Outgoing (vehicle-side) channel; signing state lives here, decoupled from QGC's incoming parser channel.
     uint8_t _outgoingMavlinkChannel = std::numeric_limits<uint8_t>::max();
 
@@ -649,50 +653,51 @@ private:
     bool _signingEnabled = false;
     bool _highLatencyTransmissionEnabled = true;
 
-    int _sendHomePositionDelayCount = 10;             ///< No home position for 4 seconds
-    int _sendGPSPositionDelayCount = 100;             ///< No gps lock for 5 seconds
-    uint64_t _gpsRawIntTimeTick = 0;                  ///< Stands in for GPS_RAW_INT's timestamp
-    uint32_t _globalPositionIntTimeTick = 0;          ///< Stands in for GLOBAL_POSITION_INT's timestamp
+    int _sendHomePositionDelayCount = 10;     ///< No home position for 4 seconds
+    int _sendGPSPositionDelayCount = 100;     ///< No gps lock for 5 seconds
+    uint64_t _gpsRawIntTimeTick = 0;          ///< Stands in for GPS_RAW_INT's timestamp
+    uint32_t _globalPositionIntTimeTick = 0;  ///< Stands in for GLOBAL_POSITION_INT's timestamp
 
-    int _currentParamRequestListComponentIndex = -1;  ///< Current component index for param request list workflow, -1 for no request in progress
-    int _currentParamRequestListParamIndex = -1;      ///< Current parameter index for param request list workflow
-    QList<int> _paramRequestListComponentIds;         ///< Cached component IDs for param list iteration (avoids repeated keys() calls)
-    QStringList _paramRequestListParamNames;          ///< Cached param names for current component (avoids repeated keys() calls)
+    int _currentParamRequestListComponentIndex QGC_GUARDED_BY(_paramRequestListMutex) =
+        -1;                                                                              ///< Current component index for param request list workflow, -1 for no request in progress
+    int _currentParamRequestListParamIndex QGC_GUARDED_BY(_paramRequestListMutex) = -1;  ///< Current parameter index for param request list workflow
+    QList<int> _paramRequestListComponentIds QGC_GUARDED_BY(_paramRequestListMutex);     ///< Cached component IDs for param list iteration (avoids repeated keys() calls)
+    QStringList _paramRequestListParamNames QGC_GUARDED_BY(_paramRequestListMutex);      ///< Cached param names for current component (avoids repeated keys() calls)
     /// Protects _paramRequestListComponentIds and _paramRequestListParamNames from race conditions between:
     ///   - Main thread: _handleParamRequestList() modifying cache on incoming MAV_CMD_PARAM_REQUEST_LIST
     ///   - Worker thread: _paramRequestListWorker() reading cache every 2ms (500Hz)
-    QMutex _paramRequestListMutex;
+    QGCMutex _paramRequestListMutex;
 
     // Mavlink standard modes worker information
-    int _availableModesWorkerNextModeIndex = 0;  ///< 0: inactive; otherwise the next one-based streaming index
+    int _availableModesWorkerNextModeIndex QGC_GUARDED_BY(_availableModesWorkerMutex) = 0;  ///< 0: inactive; otherwise the next one-based streaming index
     /// Protects _availableModesWorkerNextModeIndex from check-then-set and read-modify-write races:
     ///   - Main thread: _handleRequestMessageAvailableModes() checking/starting a stream
     ///   - Worker thread: _availableModesWorker() incrementing index every 2ms (500Hz)
-    QMutex _availableModesWorkerMutex;
+    QGCMutex _availableModesWorkerMutex;
     /// Sequence number sent in AVAILABLE_MODES_MONITOR. Written from the test (main) thread via
     /// bumpAvailableModesMonitorSequence, read from the worker thread at 1Hz/500Hz.
     std::atomic<uint8_t> _availableModesMonitorSeqNumber = 0;
     std::atomic<uint8_t> _availableModesSequenceBumpAtIndex = 0;
     std::atomic<bool> _availableModesSequenceBumpRepeatedly = false;
 
-    QString _logDownloadFilename;             ///< Filename for log download which is in progress
-    bool _logsErased = false;                 ///< Set by LOG_ERASE, LOG_REQUEST_LIST reports no logs
-    uint16_t _logDownloadId = 0;              ///< Log id being served, echoed in LOG_DATA
-    uint32_t _logDownloadSize = 0;            ///< Size of the log being served
-    uint32_t _logDownloadCurrentOffset = 0;   ///< Current offset we are sending from
-    uint32_t _logDownloadBytesRemaining = 0;  ///< Number of bytes still to send, 0 = send inactive
+    QString _logDownloadFilename QGC_GUARDED_BY(_logDownloadMutex);             ///< Filename for log download which is in progress
+    bool _logsErased = false;                                                   ///< Set by LOG_ERASE, LOG_REQUEST_LIST reports no logs
+    uint16_t _logDownloadId QGC_GUARDED_BY(_logDownloadMutex) = 0;              ///< Log id being served, echoed in LOG_DATA
+    uint32_t _logDownloadSize QGC_GUARDED_BY(_logDownloadMutex) = 0;            ///< Size of the log being served
+    uint32_t _logDownloadCurrentOffset QGC_GUARDED_BY(_logDownloadMutex) = 0;   ///< Current offset we are sending from
+    uint32_t _logDownloadBytesRemaining QGC_GUARDED_BY(_logDownloadMutex) = 0;  ///< Number of bytes still to send, 0 = send inactive
     /// Protects log download state from race conditions between:
     ///   - Main thread: _handleLogRequestData() writing offset/count when new request arrives
     ///   - Worker thread: _logDownloadWorker() reading/modifying offset/remaining every 2ms (500Hz)
-    QMutex _logDownloadMutex;
+    mutable QGCMutex _logDownloadMutex;
 
     RequestMessageFailureMode_t _requestMessageFailureMode = FailRequestMessageNone;
-    mutable QMutex _requestMessageNoResponseMutex;
-    QSet<uint32_t> _requestMessageNoResponseIds;
-    mutable QMutex _setMessageIntervalMutex;
-    QSet<uint16_t> _setMessageIntervalNoAckIds;
-    QHash<uint16_t, MAV_RESULT> _setMessageIntervalResults;
-    QHash<uint16_t, int32_t> _acceptedMessageIntervalsUs;
+    mutable QGCMutex _requestMessageNoResponseMutex;
+    QSet<uint32_t> _requestMessageNoResponseIds QGC_GUARDED_BY(_requestMessageNoResponseMutex);
+    mutable QGCMutex _setMessageIntervalMutex;
+    QSet<uint16_t> _setMessageIntervalNoAckIds QGC_GUARDED_BY(_setMessageIntervalMutex);
+    QHash<uint16_t, MAV_RESULT> _setMessageIntervalResults QGC_GUARDED_BY(_setMessageIntervalMutex);
+    QHash<uint16_t, int32_t> _acceptedMessageIntervalsUs QGC_GUARDED_BY(_setMessageIntervalMutex);
     bool _reportMessageIntervals = false;
     ParamSetFailureMode_t _paramSetFailureMode = FailParamSetNone;
     bool _paramSetFailureFirstAttemptPending = false;
@@ -708,30 +713,30 @@ private:
 
     // Periodic OPEN_DRONE_ID_ARM_STATUS content (overridable via setRemoteIDArmStatus).
     // Written by the test (main) thread, read by the 1Hz worker: guarded by _remoteIDArmStatusMutex.
-    QMutex _remoteIDArmStatusMutex;
-    uint8_t _remoteIDArmStatus = MAV_ODID_ARM_STATUS_GOOD_TO_ARM;
-    QString _remoteIDArmStatusError = QStringLiteral("No Error");
+    QGCMutex _remoteIDArmStatusMutex;
+    uint8_t _remoteIDArmStatus QGC_GUARDED_BY(_remoteIDArmStatusMutex) = MAV_ODID_ARM_STATUS_GOOD_TO_ARM;
+    QString _remoteIDArmStatusError QGC_GUARDED_BY(_remoteIDArmStatusMutex) = QStringLiteral("No Error");
 
     // APM compass calibration worker state
     // Protects _apmCompassCalProgress: main thread writes 0 to start/stop,
     // worker thread reads/increments each 100ms tick.
-    mutable QMutex _apmCompassCalMutex;
-    int _apmCompassCalProgress = -1;                    ///< -1 = inactive, 0-100 = progress pct
-    int _apmCompassCalTickCount = 0;                    ///< 500 Hz tick counter for ~10 Hz throttle
-    bool _apmStaleFailedMagCalReportStreaming = false;  ///< Streaming MAG_CAL_REPORT(FAILED) from a previous failed cal
-    bool _apmMagCalStartFailureMode = false;            ///< Reject MAV_CMD_DO_START_MAG_CAL with MAV_RESULT_FAILED
+    mutable QGCMutex _apmCompassCalMutex;
+    int _apmCompassCalProgress QGC_GUARDED_BY(_apmCompassCalMutex) = -1;  ///< -1 = inactive, 0-100 = progress pct
+    int _apmCompassCalTickCount QGC_GUARDED_BY(_apmCompassCalMutex) = 0;  ///< 500 Hz tick counter for ~10 Hz throttle
+    bool _apmStaleFailedMagCalReportStreaming = false;                    ///< Streaming MAG_CAL_REPORT(FAILED) from a previous failed cal
+    bool _apmMagCalStartFailureMode = false;                              ///< Reject MAV_CMD_DO_START_MAG_CAL with MAV_RESULT_FAILED
 
     // APM accel calibration worker state
     // Protects _apmAccelCalPos: main thread writes the starting pos,
     // worker thread reads and advances through the sequence.
-    QMutex _apmAccelCalMutex;
+    QGCMutex _apmAccelCalMutex;
     /// Each position the firmware sends to QGC in sequence
     static constexpr ACCELCAL_VEHICLE_POS kAPMAccelCalPosSequence[] = {
         ACCELCAL_VEHICLE_POS_LEVEL, ACCELCAL_VEHICLE_POS_LEFT, ACCELCAL_VEHICLE_POS_RIGHT, ACCELCAL_VEHICLE_POS_NOSEDOWN, ACCELCAL_VEHICLE_POS_NOSEUP, ACCELCAL_VEHICLE_POS_BACK,
     };
-    int _apmAccelCalPosIndex = -1;    ///< -1 = inactive, 0..5 = current pos, 6 = done
-    bool _apmAccelCalGotAck = false;  ///< GCS clicked Next
-    int _apmAccelCalTickCount = 0;    ///< 500 Hz tick counter for ~10 Hz throttle
+    int _apmAccelCalPosIndex QGC_GUARDED_BY(_apmAccelCalMutex) = -1;    ///< -1 = inactive, 0..5 = current pos, 6 = done
+    bool _apmAccelCalGotAck QGC_GUARDED_BY(_apmAccelCalMutex) = false;  ///< GCS clicked Next
+    int _apmAccelCalTickCount QGC_GUARDED_BY(_apmAccelCalMutex) = 0;    ///< 500 Hz tick counter for ~10 Hz throttle
 
     struct RCChannelOverride
     {

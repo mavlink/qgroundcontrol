@@ -108,6 +108,7 @@ const char* MockLinkCamera::_imageCaptureStatusToString(uint8_t status)
 
 void MockLinkCamera::sendCameraHeartbeats()
 {
+    QGCMutexLocker locker(_camerasMutex);
     for (uint8_t i = 0; i < kNumCameras; i++) {
         mavlink_message_t msg{};
         (void) mavlink_msg_heartbeat_pack_chan(
@@ -120,7 +121,7 @@ void MockLinkCamera::run10HzTasks()
 {
     // Runs every 100ms (10Hz on worker thread). Reads and modifies camera state that main thread
     // also modifies via command handlers. Protect entire state check-and-update to maintain consistency.
-    QMutexLocker locker(&_camerasMutex);
+    QGCMutexLocker locker(_camerasMutex);
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
 
     for (uint8_t i = 0; i < kNumCameras; i++) {
@@ -211,7 +212,7 @@ bool MockLinkCamera::handleMavlinkMessage(const mavlink_message_t& msg)
 
 bool MockLinkCamera::streamTransmitted(uint8_t compId, uint8_t streamId)
 {
-    QMutexLocker locker(&_camerasMutex);
+    QGCMutexLocker locker(_camerasMutex);
     const CameraState* cam = _findCamera(compId);
     return cam && (streamId >= 1) && (streamId <= cam->streamCount) && (cam->transmittedStreams & (1u << (streamId - 1)));
 }
@@ -221,7 +222,7 @@ bool MockLinkCamera::_handleCameraCommand(const mavlink_command_long_t& request,
     // Thread-safe access: Main thread modifying camera state that worker thread reads every 100ms.
     // Serialize all camera state modifications to avoid worker seeing inconsistent state
     // (e.g., trying to complete capture while main thread is starting a new one).
-    QMutexLocker locker(&_camerasMutex);
+    QGCMutexLocker locker(_camerasMutex);
     CameraState* cam = _findCamera(targetCompId);
     if (!cam) {
         return false;
@@ -530,6 +531,7 @@ bool MockLinkCamera::_handleCameraCommand(const mavlink_command_long_t& request,
 
 bool MockLinkCamera::_handleRequestMessage(const mavlink_command_long_t& request, uint8_t targetCompId)
 {
+    QGCMutexLocker locker(_camerasMutex);
     const CameraState* cam = _findCamera(targetCompId);
     if (!cam) {
         return false;

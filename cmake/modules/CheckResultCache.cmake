@@ -89,6 +89,12 @@ function(_qgc_check_result_cache_fingerprint out_var)
         endforeach()
     endforeach()
 
+    # The policies that the root CMakeLists.txt sets for every dependency change how checks run.
+    get_cmake_property(_policy_vars VARIABLES)
+    list(FILTER _policy_vars INCLUDE REGEX "^CMAKE_POLICY_(DEFAULT_CMP|VERSION_MINIMUM)")
+    list(SORT _policy_vars)
+    list(APPEND _vars ${_policy_vars})
+
     # QGC options choose which dependencies and features configure, and so which checks run.
     get_cmake_property(_cache_vars CACHE_VARIABLES)
     list(FILTER _cache_vars INCLUDE REGEX "^QGC_")

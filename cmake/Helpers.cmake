@@ -336,6 +336,34 @@ function(qgc_enable_ipo)
 endfunction()
 
 # ----------------------------------------------------------------------------
+# qgc_enable_lto_cache
+# Lets Apple's and Android's linkers reuse the code they generated for modules
+# that did not change since an earlier IPO link. The output is identical to an
+# uncached link's. The linker itself removes entries unused for a week.
+# ----------------------------------------------------------------------------
+function(qgc_enable_lto_cache)
+    if(APPLE)
+        set(_option "-cache_path_lto,")
+    elseif(ANDROID)
+        set(_option "--thinlto-cache-dir=")
+    else()
+        return()
+    endif()
+    if(NOT CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE)
+        return()
+    endif()
+
+    set(QGC_LTO_CACHE_DIR
+        "${CMAKE_BINARY_DIR}/lto-cache"
+        CACHE PATH "Directory for the linker's ThinLTO cache (Apple and Android)"
+    )
+    # Apple's linker creates only the last directory of the path.
+    file(MAKE_DIRECTORY "${QGC_LTO_CACHE_DIR}")
+    add_link_options("$<$<CONFIG:Release>:LINKER:${_option}${QGC_LTO_CACHE_DIR}>")
+    message(STATUS "QGC: ThinLTO cache: ${QGC_LTO_CACHE_DIR}")
+endfunction()
+
+# ----------------------------------------------------------------------------
 # qgc_require_cpm_added
 # Fails configuration if a required CPM package was not added
 # Args: package_name - the CPMAddPackage NAME (checks <package_name>_ADDED)

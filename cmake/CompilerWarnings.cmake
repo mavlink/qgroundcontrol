@@ -223,6 +223,7 @@ function(qgc_configure_target target)
     if(QGC_UNITY_BUILD)
         _qgc_apply_unity_build(${target})
     endif()
+    _qgc_group_qml_cache_sources(${target})
     set_target_properties(
         ${target}
         PROPERTIES
@@ -262,6 +263,41 @@ function(_qgc_apply_unity_build target)
         ${target}
         PROPERTIES
             SKIP_UNITY_BUILD_INCLUSION ON
+    )
+endfunction()
+
+# Every file qmlcachegen generates includes qqmlprivate.h, which costs more to parse than the file itself. Compile them in
+# groups that parse it once. Small groups: large ones leave too few units to build in parallel, and a changed QML file
+# recompiles its whole group. Not a precompiled header: ccache reads all of it (200 MB with GCC or MSVC) for every file.
+function(_qgc_group_qml_cache_sources target)
+    get_target_property(_unity_build ${target} UNITY_BUILD)
+    if(NOT _unity_build MATCHES "-NOTFOUND$")
+        return()
+    endif()
+    get_target_property(_sources ${target} SOURCES)
+    list(FILTER _sources INCLUDE REGEX "/qmlcache/.+_(qml|js|mjs)\\.cpp$")
+    if(NOT _sources)
+        return()
+    endif()
+
+    set(_index 0)
+    foreach(_source IN LISTS _sources)
+        math(EXPR _group "${_index} / 4")
+        set_source_files_properties(
+            "${_source}"
+            TARGET_DIRECTORY
+            ${target}
+            PROPERTIES
+                UNITY_GROUP "qmlcache_${_group}"
+        )
+        math(EXPR _index "${_index} + 1")
+    endforeach()
+    set_target_properties(
+        ${target}
+        PROPERTIES
+            UNITY_BUILD ON
+            UNITY_BUILD_MODE GROUP
+            UNITY_BUILD_RELOCATABLE ON
     )
 endfunction()
 

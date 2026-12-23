@@ -325,10 +325,11 @@ def test_container_cache_paths_do_not_inherit_host_paths(module, monkeypatch, tm
     assert calls[0] == ["ccache", "--zero-stats"]
 
 
-@pytest.mark.parametrize("age", ["", "3d"])
-def test_container_evicts_unused_objects_only_when_ci_sets_the_age(module, monkeypatch, age):
+@pytest.mark.parametrize("start", ["", "1000"])
+def test_container_evicts_unused_objects_only_when_ci_sets_the_start(module, monkeypatch, start):
     script = module("deploy/docker/entrypoint.py")
-    monkeypatch.setenv("QGC_CCACHE_EVICT_OLDER_THAN", age)
+    monkeypatch.setenv("QGC_CACHE_USE_START", start)
+    monkeypatch.setattr(script.time, "time", lambda: 1300.5)
     monkeypatch.setattr(script.shutil, "which", lambda _: "/usr/bin/ccache")
     monkeypatch.setattr(script, "initialize_caches", lambda source: None)
     monkeypatch.setattr(script, "build", lambda build_type, timings: None)
@@ -336,7 +337,7 @@ def test_container_evicts_unused_objects_only_when_ci_sets_the_age(module, monke
     calls = []
     monkeypatch.setattr(script.subprocess, "run", lambda command, **kwargs: calls.append(command))
     assert script.main(["Release"]) == 0
-    assert calls == ([["ccache", "--evict-older-than", age]] if age else [])
+    assert calls == ([["ccache", "--evict-older-than", "300s"]] if start else [])
 
 
 def test_failed_build_keeps_failed_phase_time_and_diagnostics(module, monkeypatch, tmp_path):
@@ -369,33 +370,40 @@ def test_docker_forwards_budgets_but_not_host_paths(module, monkeypatch, tmp_pat
     monkeypatch.setenv("CCACHE_DIR", "/host/cache")
     monkeypatch.setenv("CPM_SOURCE_CACHE", "/host/cpm")
     monkeypatch.setenv("MOCCACHE_MAX_SIZE", "256M")
-    monkeypatch.setenv("QGC_CCACHE_EVICT_OLDER_THAN", "3d")
+    monkeypatch.setenv("QGC_CACHE_USE_START", "1000")
     calls = []
     monkeypatch.setattr(script.subprocess, "run", lambda command, **kwargs: calls.append(command))
     script.run_image("builder", "Release")
     assert "CCACHE_MAXSIZE=2G" in calls[0]
     assert "MOCCACHE_MAX_SIZE=256M" in calls[0]
-    assert "QGC_CCACHE_EVICT_OLDER_THAN=3d" in calls[0]
+    assert "QGC_CACHE_USE_START=1000" in calls[0]
     assert not any("/host/" in arg for arg in calls[0])
     assert f"{tmp_path}:/project/source" in calls[0]
 
 
-def test_container_configure_reuses_check_results_kept_in_the_checkout(
-    module, monkeypatch, tmp_path
-):
+def test_container_configure_reuses_caches_kept_in_the_checkout(module, monkeypatch, tmp_path):
     host = module("deploy/docker/run_docker.py")
     container = module("deploy/docker/entrypoint.py")
     monkeypatch.setenv("SOURCE_DIR", str(tmp_path))
     monkeypatch.setenv("QGC_CHECK_RESULT_CACHE_DIR", str(tmp_path / ".cache/ccache/checks"))
     monkeypatch.setenv("QGC_CHECK_RESULT_CACHE_SALT", "cpm=abc")
-    for name in ("ANDROID_SDK_ROOT", "SYSROOT"):
-        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("QGC_LTO_CACHE_DIR", str(tmp_path / ".cache/ccache/lto"))
+    monkeypatch.delenv("SYSROOT", raising=False)
+    for name in (
+        "QT_HOST_PATH",
+        "QT_ROOT_DIR_ARM64",
+        "ANDROID_SDK_ROOT",
+        "ANDROID_NDK_ROOT",
+        "ANDROID_PLATFORM",
+        "ANDROID_MIN_SDK",
+    ):
+        monkeypatch.setenv(name, f"/opt/{name}")
     calls = []
     monkeypatch.setattr(host.subprocess, "run", lambda command, **kwargs: calls.append(command))
     monkeypatch.setattr("qgc_tools.configure_inputs.system_header_digest", lambda: "0123abcd")
     host.run_image("builder", "Release")
     run = calls.pop()
-    for name in ("QGC_CHECK_RESULT_CACHE_DIR", "QGC_CHECK_RESULT_CACHE_SALT"):
+    for name in ("QGC_CHECK_RESULT_CACHE_DIR", "QGC_CHECK_RESULT_CACHE_SALT", "QGC_LTO_CACHE_DIR"):
         (value,) = (arg for arg in run if arg.startswith(f"{name}="))
         monkeypatch.setenv(name, value.partition("=")[2])
 
@@ -403,6 +411,7 @@ def test_container_configure_reuses_check_results_kept_in_the_checkout(
     assert {
         "-DQGC_CHECK_RESULT_CACHE_DIR:PATH=/project/source/.cache/ccache/checks",
         "-DQGC_CHECK_RESULT_CACHE_SALT:STRING=cpm=abc,system=0123abcd",
+        "-DQGC_LTO_CACHE_DIR:PATH=/project/source/.cache/ccache/lto",
     } <= set(calls[0])
 
 

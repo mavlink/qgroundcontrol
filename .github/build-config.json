@@ -202,29 +202,21 @@
   "tools": {
     "ccache": {
       "repository": "ccache/ccache",
-      "version": "4.13.6",
+      "version": "4.14.4",
       "sha256": {
-        "linux-x86_64-glibc": "508b2a1217dc6e04a23e967c7b95a0fb45d8a7e16fde9e180919698f2e2be060",
-        "linux-aarch64-glibc": "9cdd30c768a5b06d27bea8ec28b138735c30910c1e845b66f522687ae950dadc",
-        "windows-x86_64": "3d7cebb05850ad704e197b3f1d3f0f924ab6c9fdfc561578e146184fe9d89380",
-        "windows-aarch64": "bec01846b06d6d87bf35eda50544d7c8bf9b9a4859f218417a7081aa45d7fd47",
-        "darwin": "0274210ec9c9936ed5711d59b0de3167a51216a588ddde35f6bc828f366fe6d9"
+        "linux-x86_64-glibc": "dbc51b98cf6813a9c46b410d1859a010043a20e161f762e483079f87af6f34ba",
+        "linux-aarch64-glibc": "c39dee23d2c9f65d1cfff62d44d93511d7f618978b4b436da806b137fe9799b4",
+        "windows-x86_64": "e3084bd3660319dd27d561edb95e33a926b11ca1617985ea50ed8a2ec24fe80e",
+        "windows-aarch64": "e69a95ddc9772eb14dda60fd1e0cbb7b4b16f8a92f130654139f7f3edebc2b15",
+        "darwin": "de1429cbcd37d761c5b01153aa99f6f7df7b9a6796d0bd6661bea72782954c72"
       }
     },
     "mold": {
       "repository": "rui314/mold",
-      "version": "2.41.0",
+      "version": "3.0.0",
       "sha256": {
-        "x86_64": "a3696680d99e692970590a178bc3a33d78d60d1c6dc9db7a11b557b02b751f5d",
-        "aarch64": "946de2774b06a71346bd59b55fddba610b65b8d93c3a4a1559cc84e103472710"
-      }
-    },
-    "sccache": {
-      "repository": "mozilla/sccache",
-      "version": "0.18.0",
-      "sha256": {
-        "x86_64": "45f1447fbe231e3037bde351ef70677dd212216c8d62ae7ca409fecc4d6acc89",
-        "aarch64": "2b3284d5da3b46a47dc4229e75bb7b88ac4aa99c8d754fb7d2f84997e5a4354a"
+        "x86_64": "6c90d4a474c7c0409dfb575be03a5345878ac14fdba18de8b40fa58c60121189",
+        "aarch64": "52c759d3689babaea4c42af2f31062a74ab83e17ffb5a8090232534c67b70577"
       }
     },
     "grype": {

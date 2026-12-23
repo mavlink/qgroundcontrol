@@ -240,8 +240,6 @@ def setup_facts(env: Mapping[str, str], host: Host | None = None) -> list[tuple[
     ccache_fallback = ""
     if uncached:
         compiler_cache = uncached
-    elif get("QGC_COMPILER_CACHE_TOOL") == "sccache":
-        compiler_cache = "sccache reads S3 directly (no archive)"
     else:
         compiler_cache = f"ccache {restore_result(get('COMPILER_CACHE'))}"
         if get("COMPILER_CACHE") != "artifact" and get("QGC_CCACHE_KEY"):

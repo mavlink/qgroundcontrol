@@ -24,6 +24,7 @@ on:
       - Doxygen API Docs
       - VM Builds
       - Quick Start
+      - Build Profile
     types: [completed]
 
 permissions:
@@ -153,6 +154,26 @@ jobs:
             --workflows "Code Analysis,Linux" \
             --artifact-prefixes clang-tidy-clazy-output,cppcheck-output,qmllint-output \
             --output-dir analysis-artifacts
+
+      - name: Download the build profile
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 tools/ci/reporting/download_artifacts.py --allow-missing \
+            --workflows "Build Profile" --artifact-prefixes build-profile-Release \
+            --output-dir profile-artifacts
+
+      - name: Download the PR base commit's build profile
+        continue-on-error: true
+        env:
+          BASE_SHA: ${{ needs.report-context.outputs.base_sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 tools/ci/reporting/download_artifacts.py --head-sha "$BASE_SHA" --event push \
+            --runs-cache '' --allow-missing \
+            --workflows "Build Profile" --artifact-prefixes build-profile-Release \
+            --output-dir base-profile-artifacts
 
       # The base commit's own push builds supply the sizes, coverage, and test names the comment
       # compares with; each platform falls back to "no base" on its own. report_context.py takes

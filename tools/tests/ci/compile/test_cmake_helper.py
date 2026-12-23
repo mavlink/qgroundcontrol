@@ -100,6 +100,7 @@ def _clear_action_inputs(monkeypatch: pytest.MonkeyPatch) -> None:
         *BUILD_INPUTS,
         *CTEST_INPUTS,
         "QGC_CACHE_PROGRAM",
+        "QGC_LTO_CACHE_DIR",
         "QGC_CHECK_RESULT_CACHE_DIR",
         "QGC_CHECK_RESULT_CACHE_SALT",
     ]:
@@ -150,13 +151,17 @@ def test_configure_requires_a_preset(
     assert "::error::configure needs a CMake preset" in capsys.readouterr().out
 
 
-@pytest.mark.parametrize("cache_program", ["", "/installed tools/bin/ccache"])
+@pytest.mark.parametrize(
+    ("cache_program", "lto_cache"),
+    [("", ""), ("/installed tools/bin/ccache", ""), ("", "/work/.cache/ccache/qgc-lto")],
+)
 def test_configure_reads_action_inputs_and_appends_ci_cache_arguments(
-    monkeypatch: pytest.MonkeyPatch, venv_python: Path, cache_program: str
+    monkeypatch: pytest.MonkeyPatch, venv_python: Path, cache_program: str, lto_cache: str
 ) -> None:
     for name, value in {**CONFIGURE_INPUTS, **STABLE_REF}.items():
         monkeypatch.setenv(name, value)
     monkeypatch.setenv("QGC_CACHE_PROGRAM", cache_program)
+    monkeypatch.setenv("QGC_LTO_CACHE_DIR", lto_cache)
 
     config = _run_configure(monkeypatch, venv_python)
 
@@ -167,6 +172,8 @@ def test_configure_reads_action_inputs_and_appends_ci_cache_arguments(
     expected = ["-DA=1", "-DB=2", f"-DPython3_EXECUTABLE={venv_python}"]
     if cache_program:
         expected.append(f"-DQGC_CACHE_PROGRAM:FILEPATH={cache_program}")
+    if lto_cache:
+        expected.append(f"-DQGC_LTO_CACHE_DIR:PATH={lto_cache}")
     assert config.extra_args == expected
 
 
@@ -710,28 +717,6 @@ def test_moc_cache_statistics_default_to_the_checkout(monkeypatch: pytest.Monkey
     assert "MOCCACHE_DIR" not in build["env"]
 
 
-def test_summary_reports_sccache_and_its_error_log(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, gh_summary: Path
-) -> None:
-    log = tmp_path / "sccache.log"
-    log.write_text("".join(f"line {number}\n" for number in range(60)))
-    monkeypatch.setenv("QGC_COMPILER_CACHE_TOOL", "sccache")
-    monkeypatch.setenv("SCCACHE_ERROR_LOG", str(log))
-    report = {
-        "stats": {"cache_hits": {"counts": {"C/C++": 95}}, "cache_misses": {"counts": {"C/C++": 5}}}
-    }
-    monkeypatch.setattr("ci.compile.cmake_helper.sccache_stats", lambda: report)
-    monkeypatch.setattr("ci.compile.cmake_helper.ccache_stats", lambda: pytest.fail("ccache read"))
-    write_build_summary(tmp_path, "", "passed", BuildRun())
-    summary = gh_summary.read_text(encoding="utf-8")
-    assert (
-        "| Compiler cache | sccache: 95 of 100 (95.0%) hits, 0 writes, 0 not cacheable |" in summary
-    )
-    assert "<details><summary>sccache error log (last 50 lines)</summary>" in summary
-    assert "line 59" in summary
-    assert "line 9\n" not in summary
-
-
 @pytest.mark.parametrize(
     ("xvfb", "expected", "annotation"),
     [
@@ -814,12 +799,47 @@ def test_failed_configure_outside_the_checkout_names_the_location(
     venv_python: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    _configure_with_output(monkeypatch, tmp_path, venv_python, VALIJSON_CLONE_CONFIGURE, 1)
-    assert _annotations(capsys.readouterr().out) == [
+    sleeps: list[int] = []
+    monkeypatch.setattr("ci.compile.cmake_helper.time.sleep", sleeps.append)
+    assert _configure_with_output(monkeypatch, tmp_path, venv_python, VALIJSON_CLONE_CONFIGURE, 1)
+    assert sleeps == [30, 90]
+    assert _annotations(capsys.readouterr().out)[len(sleeps) :] == [
         "::error title=CMake configure failed::/usr/local/share/cmake-4.1/Modules/ExternalProject/"
         "shared_internal_commands.cmake:943: Failed to clone repository:%0A"
         "'https://github.com/tristanpenman/valijson.git'"
     ]
+
+
+@pytest.mark.parametrize(
+    ("first_output", "attempts"),
+    [
+        (VALIJSON_CLONE_CONFIGURE, 2),
+        ("CMake Error at x.cmake:1 (file):\n  file DOWNLOAD Each download failed!\n", 2),
+        (ZSTD_ASM_CONFIGURE, 1),
+    ],
+    ids=["clone", "file", "other-error"],
+)
+def test_configure_runs_again_only_after_a_failed_download(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    venv_python: Path,
+    first_output: str,
+    attempts: int,
+) -> None:
+    runs: list[Path] = []
+
+    def fake_configure(config: CMakeConfig, *, log_file: Path) -> int:
+        runs.append(log_file)
+        log_file.parent.mkdir(parents=True, exist_ok=True)
+        log_file.write_text(first_output if len(runs) == 1 else "", encoding="utf-8")
+        return 1 if len(runs) == 1 else 0
+
+    monkeypatch.setattr("ci.compile.cmake_helper.configure", fake_configure)
+    monkeypatch.setattr("ci.compile.cmake_helper.python_env.executable", lambda _name: venv_python)
+    monkeypatch.setattr("ci.compile.cmake_helper.time.sleep", lambda _seconds: None)
+    exit_code = main(["configure", "--preset", "Linux", "--build-dir", str(tmp_path / "build")])
+    assert len(runs) == attempts
+    assert exit_code == (0 if attempts == 2 else 1)
 
 
 def test_failed_configure_without_a_cmake_error_quotes_the_end_of_its_output(
@@ -1125,17 +1145,12 @@ def test_package_build_reports_only_its_own_compiler_cache_use(
     assert "| Compiler cache size | 1.2 GiB of 3.0 GiB, 0 LRU cleanups |" in summary
 
 
-def test_counter_delta_recurses_and_survives_zeroed_statistics() -> None:
-    before = {
-        "stats": {"cache_hits": {"counts": {"C/C++": 90}}, "cache_writes": 4},
-        "cache_size": 9,
-    }
-    after = {
-        "stats": {"cache_hits": {"counts": {"C/C++": 95}}, "cache_writes": 2},
-        "cache_size": 10,
-    }
+def test_counter_delta_keeps_gauges_and_survives_zeroed_statistics() -> None:
+    before = {"direct_cache_hit": 90, "cache_miss": 4, "cache_size_kibibyte": 9}
+    after = {"direct_cache_hit": 95, "cache_miss": 2, "cache_size_kibibyte": 10}
     assert counter_delta(after, before) == {
-        "stats": {"cache_hits": {"counts": {"C/C++": 5}}, "cache_writes": 2},
-        "cache_size": 10,
+        "direct_cache_hit": 5,
+        "cache_miss": 2,
+        "cache_size_kibibyte": 10,
     }
     assert counter_delta(after, None) is after

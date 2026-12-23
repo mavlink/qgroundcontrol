@@ -8,13 +8,13 @@
 #include <QtCore/QFutureWatcher>
 #include <QtCore/QHash>
 #include <QtCore/QMap>
-#include <QtCore/QMutex>
 #include <QtCore/QObject>
 #include <QtCore/QString>
 #include <QtPositioning/QGeoCoordinate>
 #include <QtQmlIntegration/QtQmlIntegration>
 
 #include "GeoTagData.h"
+#include "QGCMutex.h"
 
 class GeoTagImageModel;
 
@@ -240,8 +240,8 @@ private:
     GeoTagImageModel* _imageModel = nullptr;
 
     // Image buffer cache to avoid reading files twice
-    mutable QMutex _bufferMutex;
-    QHash<QString, QByteArray> _imageBuffers;
+    mutable QGCMutex _bufferMutex;
+    QHash<QString, QByteArray> _imageBuffers QGC_GUARDED_BY(_bufferMutex);
 
     // Progress calculation constants
     static constexpr double kLoadImagesEnd = 20.0;

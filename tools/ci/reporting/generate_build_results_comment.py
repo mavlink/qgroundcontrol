@@ -2,8 +2,8 @@
 """Generate the Build Results PR comment.
 
 Reads the workflow status that collect_build_status.py wrote (--status-out); the downloaded test
-results, coverage, pre-commit, and Code Analysis artifacts; the artifact sizes; and the PR base
-commit's own build artifacts, from the INPUT_PATHS that build-results.yml's steps write. The
+results, coverage, pre-commit, Code Analysis, and Build Profile artifacts; the artifact sizes; and
+the PR base commit's own build artifacts, from the INPUT_PATHS that build-results.yml's steps write. The
 comment leads with a verdict and a per-workflow table, lists failures, and collapses the rest.
 """
 
@@ -43,6 +43,7 @@ from common.format import (
     format_bytes,
     format_count,
     format_duration,
+    format_list,
     format_percent,
 )
 from common.gh_actions import parse_github_timestamp, write_step_summary
@@ -69,6 +70,8 @@ MAX_COMMENT_CHARS = 60_000
 # SIZE_WARN_MIN_BYTES, is flagged.
 SIZE_WARN_PERCENT = 1.0
 SIZE_WARN_MIN_BYTES = 1024 * 1024
+# windows.yml leaves a pull request's installers uncompressed, so their size is not comparable.
+UNCOMPRESSED_PR_ARTIFACTS = "QGroundControl-installer-"
 # A test is slower than in the base build when both thresholds are exceeded. From SLOW_TOGETHER_COUNT
 # slower tests in one suite on, the cause is likely shared, or the runner slower.
 SLOW_WARN_PERCENT = 25.0
@@ -106,7 +109,11 @@ INPUT_PATHS = {
     "BASE_ARTIFACTS_DIR": "base-artifacts",
     "BASE_COVERAGE_SUMMARY": "base-artifacts/coverage-report/coverage-summary.json",
     "BASE_SIZES_JSON": "base-sizes.json",
+    "PROFILE_ARTIFACTS_DIR": "profile-artifacts",
+    "BASE_PROFILE_ARTIFACTS_DIR": "base-profile-artifacts",
 }
+# What build-profile.yml uploads for a Release build, below each profile artifacts directory.
+PROFILE_JSON = "build-profile-Release/qgc-build-profile.json"
 
 
 # CTest names that are safe to paste into a shell; reports come from pull request code.
@@ -126,6 +133,7 @@ class Limits:
     artifacts: int = 30
     analysis_warnings: int = 20
     analysis_checks: int = 10
+    profile_rows: int = 10
 
 
 LIMIT_STEPS = (
@@ -138,6 +146,7 @@ LIMIT_STEPS = (
         artifacts=12,
         analysis_warnings=10,
         analysis_checks=5,
+        profile_rows=5,
     ),
     Limits(
         failed_jobs=5,
@@ -148,6 +157,7 @@ LIMIT_STEPS = (
         artifacts=6,
         analysis_warnings=5,
         analysis_checks=3,
+        profile_rows=3,
     ),
 )
 
@@ -251,6 +261,21 @@ class AnalysisTool:
 
 
 @dataclass(frozen=True)
+class BuildProfile:
+    """Clang's compile times in seconds, added up over all files, from build_profile.py's JSON."""
+
+    frontend: float
+    backend: float
+    # The slowest files, and the headers that take longest with the number of files that parse each.
+    files: tuple[tuple[str, float], ...]
+    headers: tuple[tuple[str, float, int], ...]
+
+    @property
+    def total(self) -> float:
+        return self.frontend + self.backend
+
+
+@dataclass(frozen=True)
 class TestChanges:
     """Test names added and removed in suites that the base build also ran, by suite."""
 
@@ -285,6 +310,8 @@ class Report:
     base: Base | None
     precommit: Precommit | None
     analysis: tuple[AnalysisTool, ...]
+    profile: BuildProfile | None
+    base_profile: BuildProfile | None
     missing_downloads: tuple[str, ...]
     expired_downloads: tuple[str, ...]
     repo: str
@@ -511,7 +538,7 @@ def load_sizes(env: Mapping[str, str], base_dir: Path) -> list[ArtifactSize]:
                     clip(name),
                     clip(artifact.get("workflow", "")),
                     size,
-                    baseline.get(name),
+                    None if name.startswith(UNCOMPRESSED_PR_ARTIFACTS) else baseline.get(name),
                     run_id=_int(artifact.get("run_id")),
                     artifact_id=_int(artifact.get("artifact_id")),
                     expires=str(artifact.get("expires_at") or "")[:10],
@@ -570,13 +597,60 @@ def load_analysis(analysis_dir: Path) -> list[AnalysisTool]:
     ]
 
 
+def _profile_name(path: object) -> str:
+    """Shorten a header's or trace's runner path to what identifies the file."""
+    name = str(path).removesuffix(".json")
+    for root in ("/include/", "/_temp/build/", "/qgroundcontrol/qgroundcontrol/"):
+        name = name.rpartition(root)[2]
+    return clip(re.sub(r"(^|/)CMakeFiles/[^/]+\.dir/", r"\1", name))
+
+
+def _unity_name(sources: Any) -> str:
+    """Name a unity unit by the files in it, since its own name only counts it."""
+    return format_list([clip(name) for name in sources]) if isinstance(sources, list) else ""
+
+
+def _profile_items(items: Any) -> list[dict[str, Any]]:
+    return [item for item in items if isinstance(item, dict)] if isinstance(items, list) else []
+
+
+def load_profile(path: Path) -> BuildProfile | None:
+    """Read a build profile; None without one or without Clang's time traces."""
+    data = _load_json(path, "build profile")
+    if not isinstance(data, dict):
+        return None
+    times, hotspots = data.get("compile_time", {}), data.get("hotspots", {})
+    try:
+        profile = BuildProfile(
+            frontend=float(times["frontend_ms"]) / 1000,
+            backend=float(times["backend_ms"]) / 1000,
+            files=tuple(
+                (
+                    _unity_name(item.get("unity_sources")) or _profile_name(item["path"]),
+                    float(item["total_ms"]) / 1000,
+                )
+                for item in _profile_items(data.get("time_traces"))
+            ),
+            headers=tuple(
+                (_profile_name(item["name"]), float(item["total_ms"]) / 1000, int(item["count"]))
+                for item in _profile_items(hotspots.get("headers"))
+            ),
+        )
+    except (AttributeError, KeyError, TypeError, ValueError):
+        logger.warning("Ignoring malformed build profile %s", path)
+        return None
+    return profile if profile.total > 0 else None
+
+
 def _manifest_entries(env: Mapping[str, str], base_dir: Path, *, expired: bool) -> list[str]:
     """Name the artifacts that weren't downloaded: failed downloads, or ``expired`` ones."""
     listed = []
     for key, suffix in (
         ("ARTIFACTS_DIR", ""),
         ("ANALYSIS_ARTIFACTS_DIR", ""),
+        ("PROFILE_ARTIFACTS_DIR", ""),
         ("BASE_ARTIFACTS_DIR", ", base"),
+        ("BASE_PROFILE_ARTIFACTS_DIR", ", base"),
     ):
         for entry in _manifest(_input_path(env, base_dir, key)):
             if entry.get("downloaded") is False and bool(entry.get("expired")) == expired:
@@ -668,6 +742,10 @@ def collect_report(env: Mapping[str, str], base_dir: Path, now: datetime) -> Rep
         base=load_base(env, base_dir),
         precommit=load_precommit(env, base_dir),
         analysis=tuple(load_analysis(analysis_dir)),
+        profile=load_profile(_input_path(env, base_dir, "PROFILE_ARTIFACTS_DIR") / PROFILE_JSON),
+        base_profile=load_profile(
+            _input_path(env, base_dir, "BASE_PROFILE_ARTIFACTS_DIR") / PROFILE_JSON
+        ),
         missing_downloads=tuple(_manifest_entries(env, base_dir, expired=False)),
         expired_downloads=tuple(_manifest_entries(env, base_dir, expired=True)),
         repo=_env(env, "REPO", _env(env, "GITHUB_REPOSITORY", str(status.get("repo", "")))),
@@ -1291,7 +1369,8 @@ def render_sizes(report: Report, limits: Limits) -> str:
     if any(item.delta is not None for item in report.sizes):
         note = (
             f"Changes are against base {base}; only artifacts with the same name are compared "
-            f"(PR Android builds are single-ABI). ⚠️ marks growth above {SIZE_WARN_PERCENT:g}% "
+            f"(PR Android builds are single-ABI), except Windows installers, which PRs leave "
+            f"uncompressed. ⚠️ marks growth above {SIZE_WARN_PERCENT:g}% "
             f"and {format_bytes(SIZE_WARN_MIN_BYTES)}."
         )
     else:
@@ -1422,6 +1501,81 @@ def render_analysis(report: Report, limits: Limits) -> str:
     return details(title, "\n\n".join(parts))
 
 
+def _percent_change(value: float, base: float) -> str:
+    return f"{100.0 * (value - base) / base:+.1f}%" if base > 0 else "—"
+
+
+def render_profile(report: Report, limits: Limits) -> str:
+    profile, base = report.profile, report.base_profile
+    if not profile:
+        return ""
+    metrics = [
+        ("Total", profile.total, base.total if base else 0.0),
+        ("Reading headers and code", profile.frontend, base.frontend if base else 0.0),
+        ("Optimizing and generating code", profile.backend, base.backend if base else 0.0),
+    ]
+    parts = [
+        md_table(
+            ["Compile time", "This pull request", "Base", "Change"],
+            [
+                [
+                    name,
+                    format_duration(value),
+                    format_duration(before) if base else "—",
+                    _percent_change(value, before),
+                ]
+                for name, value, before in metrics
+            ],
+            align=["left", "right", "right", "right"],
+        )
+    ]
+    if profile.headers:
+        parsed = {name: count for name, _seconds, count in base.headers} if base else {}
+        parts.append(
+            md_table(
+                ["Header", "Time", "Files that read it", "Change"],
+                [
+                    [
+                        code_span(name),
+                        format_duration(seconds),
+                        format_count(count),
+                        f"{count - parsed[name]:+,}" if name in parsed else "—",
+                    ]
+                    for name, seconds, count in profile.headers[: limits.profile_rows]
+                ],
+                align=["left", "right", "right", "right"],
+                markdown=True,
+            )
+        )
+    if profile.files:
+        parts.append(
+            md_table(
+                ["Slowest file", "Time"],
+                [
+                    [code_span(name), format_duration(seconds)]
+                    for name, seconds in profile.files[: limits.profile_rows]
+                ],
+                align=["left", "right"],
+                markdown=True,
+            )
+        )
+    base_sha = code_span(report.base.sha[:7]) if report.base else "the PR base"
+    parts.append(
+        "A Clang Release build without a compiler cache. Times are added up over parallel compiles, "
+        "and a header's time includes the headers it reads. "
+        + (
+            f"Compared with base {base_sha}; runners differ, so treat a change of a few percent as noise."
+            if base
+            else f"Base {base_sha} has no profile to compare with."
+        )
+    )
+    change = f" ({_percent_change(profile.total, base.total)} vs base)" if base else ""
+    return details(
+        f"Build profile: {format_duration(profile.total)} of compile time{change}",
+        "\n\n".join(parts),
+    )
+
+
 def render_footer(report: Report) -> str:
     parts = [f"Updated {report.now.strftime('%Y-%m-%d %H:%M UTC')}"]
     if commit := _commit_link(report, report.commit):
@@ -1448,6 +1602,7 @@ def render(report: Report, limits: Limits) -> str:
         render_sizes(report, limits),
         render_precommit(report),
         render_analysis(report, limits),
+        render_profile(report, limits),
         "---",
         render_footer(report),
     ]

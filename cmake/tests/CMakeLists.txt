@@ -16,6 +16,7 @@ qgc_add_cmake_contract_test(CompilerWarningsWerrorOn compiler-warnings-on)
 qgc_add_cmake_contract_test(CompilerWarningsWerrorOff compiler-warnings-off)
 qgc_add_cmake_contract_test(CompilerWarningsProjectTargets compiler-warnings-project-targets)
 qgc_add_cmake_contract_test(UnityProjectTargets unity-project-targets)
+qgc_add_cmake_contract_test(QmlCacheGroups qml-cache-groups)
 qgc_add_cmake_contract_test(AutogenProjectTargetsStandard autogen-project-targets-standard)
 qgc_add_cmake_contract_test(AutogenProjectTargetsCustom autogen-project-targets-custom)
 qgc_add_cmake_contract_test(CoverageClean coverage-clean)
@@ -26,6 +27,7 @@ qgc_add_cmake_contract_test(HelpersSccachePch helpers-sccache-pch)
 qgc_add_cmake_contract_test(HelpersCacheProgramLookup helpers-cache-program-lookup)
 qgc_add_cmake_contract_test(HelpersCachingOff helpers-caching-off)
 qgc_add_cmake_contract_test(HelpersClangTidyOff helpers-clang-tidy-off)
+qgc_add_cmake_contract_test(HelpersLtoCache helpers-lto-cache)
 qgc_add_cmake_contract_test(HelpersMemcheckOptions helpers-memcheck-options)
 qgc_add_cmake_contract_test(HelpersMsvcLinker helpers-msvc-linker)
 qgc_add_cmake_contract_test(HelpersMsvcRuntime helpers-msvc-runtime)
@@ -76,6 +78,13 @@ if(NOT CMAKE_HOST_WIN32)
     add_test(NAME CMake.HostEnvironment COMMAND "${CMAKE_COMMAND}" -P "${CMAKE_CURRENT_SOURCE_DIR}/test_host_environment.cmake")
     set_tests_properties(
         CMake.HostEnvironment
+        PROPERTIES
+            LABELS "CMake;Unit"
+            FAIL_REGULAR_EXPRESSION "ASSERT|FATAL_ERROR|CMake Error"
+    )
+    add_test(NAME CMake.DeferInstallNames COMMAND "${CMAKE_COMMAND}" -P "${CMAKE_CURRENT_SOURCE_DIR}/test_defer_install_names.cmake")
+    set_tests_properties(
+        CMake.DeferInstallNames
         PROPERTIES
             LABELS "CMake;Unit"
             FAIL_REGULAR_EXPRESSION "ASSERT|FATAL_ERROR|CMake Error"

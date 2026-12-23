@@ -84,9 +84,6 @@ def _uv_asset(_version: str, key: str) -> str:
 PINS = {
     "ccache": Pin("tools.ccache", _ccache_asset),
     "mold": Pin("tools.mold", lambda version, key: f"mold-{version}-{key}-linux.tar.gz"),
-    "sccache": Pin(
-        "tools.sccache", lambda version, key: f"sccache-v{version}-{key}-unknown-linux-musl.tar.gz"
-    ),
     "grype": Pin("tools.grype", _go_asset("grype_{version}", windows=".zip", other=".tar.gz")),
     "syft": Pin("tools.syft", _go_asset("syft_{version}", windows=".zip", other=".tar.gz")),
     "packer": Pin(

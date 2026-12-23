@@ -8,7 +8,7 @@
   | Workflow | Status | Duration | Results | Size Δ | Run |
   | --- | --- | --- | --- | --- | --- |
   | Linux | ✅ Passed | 26m 50s | 878 passed | +4.0 KB | [#901](https://github.com/mavlink/qgroundcontrol/actions/runs/9901) |
-  | Windows | ✅ Passed | 20m 02s (attempt 2, 40m 04s total) | 10 passed | +59.0 KB | [#902](https://github.com/mavlink/qgroundcontrol/actions/runs/9902) |
+  | Windows | ✅ Passed | 20m 02s (attempt 2, 40m 04s total) | 10 passed | — | [#902](https://github.com/mavlink/qgroundcontrol/actions/runs/9902) |
   | MacOS | ✅ Passed | 28m 08s | 439 passed, 1 skipped | -124.1 KB | [#903](https://github.com/mavlink/qgroundcontrol/actions/runs/9903) |
   | Android | ✅ Passed | 22m 04s | — | — | [#904](https://github.com/mavlink/qgroundcontrol/actions/runs/9904) |
   | iOS | ✅ Passed | 38m 34s | — | -36.3 KB | [#907](https://github.com/mavlink/qgroundcontrol/actions/runs/9907) |
@@ -54,13 +54,13 @@
   | Artifact | Workflow | Size | Change | % | Expires |
   | --- | --- | ---: | ---: | ---: | ---: |
   | [`QGroundControl-aarch64.AppImage`](https://github.com/mavlink/qgroundcontrol/actions/runs/9901/artifacts/5001) | Linux | 183.37 MB | +4.0 KB | +0.00% | 2026-02-24 |
-  | [`QGroundControl-installer-AMD64.exe`](https://github.com/mavlink/qgroundcontrol/actions/runs/9902/artifacts/5003) | Windows | 98.00 MB | +59.0 KB | +0.06% | 2026-02-24 |
+  | [`QGroundControl-installer-AMD64.exe`](https://github.com/mavlink/qgroundcontrol/actions/runs/9902/artifacts/5003) | Windows | 98.00 MB | — | — | 2026-02-24 |
   | [`QGroundControl-linux-arm64-v8a.apk`](https://github.com/mavlink/qgroundcontrol/actions/runs/9904/artifacts/5005) | Android | 85.00 MB | — | — | 2026-02-24 |
   | [`QGroundControl-x86_64.AppImage`](https://github.com/mavlink/qgroundcontrol/actions/runs/9901/artifacts/5002) | Linux | 193.68 MB | unchanged | +0.00% | 2026-02-24 |
   | [`QGroundControl.dmg`](https://github.com/mavlink/qgroundcontrol/actions/runs/9903/artifacts/5004) | MacOS | 335.00 MB | -124.1 KB | -0.04% | 2026-02-24 |
   | [`QGroundControl.ipa`](https://github.com/mavlink/qgroundcontrol/actions/runs/9907/artifacts/5006) | iOS | 77.39 MB | -36.3 KB | -0.05% | 2026-02-24 |
   
-  Changes are against base `aaaaaaa`; only artifacts with the same name are compared (PR Android builds are single-ABI). ⚠️ marks growth above 1% and 1.00 MB. Downloading needs a GitHub sign-in.
+  Changes are against base `aaaaaaa`; only artifacts with the same name are compared (PR Android builds are single-ABI), except Windows installers, which PRs leave uncompressed. ⚠️ marks growth above 1% and 1.00 MB. Downloading needs a GitHub sign-in.
   
   </details>
   
@@ -81,6 +81,28 @@
   All warnings counts each unique warning in every analyzed unit and the headers it includes, mostly code this pull request did not touch.
   
   [Code Analysis run](https://github.com/mavlink/qgroundcontrol/actions/runs/9906) (diagnostics are in each job's summary and log).
+  
+  </details>
+  
+  <details><summary>Build profile: 3h 33m of compile time (+6.7% vs base)</summary>
+  
+  | Compile time | This pull request | Base | Change |
+  | --- | ---: | ---: | ---: |
+  | Total | 3h 33m | 3h 20m | +6.7% |
+  | Reading headers and code | 3h 00m | 2h 46m | +8.0% |
+  | Optimizing and generating code | 33m 20s | 33m 20s | +0.0% |
+  
+  | Header | Time | Files that read it | Change |
+  | --- | ---: | ---: | ---: |
+  | `QtQml/qqmlprivate.h` | 1h 35m | 663 | +3 |
+  | `src/Vehicle/Vehicle.h` | 6m 52s | 131 | — |
+  
+  | Slowest file | Time |
+  | --- | ---: |
+  | `src/GeoMap/GeoScene.cc` | 27s |
+  | `ToolbarModule_BatteryIndicator_qml.cpp, ToolbarModule_EscIndicator_qml.cpp` | 19s |
+  
+  A Clang Release build without a compiler cache. Times are added up over parallel compiles, and a header's time includes the headers it reads. Compared with base `aaaaaaa`; runners differ, so treat a change of a few percent as noise.
   
   </details>
   
@@ -195,7 +217,7 @@
   | [`QGroundControl-linux-arm64-v8a.apk`](https://github.com/mavlink/qgroundcontrol/actions/runs/9904/artifacts/5004) | Android | 85.00 MB | — | — | 2026-02-24 |
   | [`QGroundControl.dmg`](https://github.com/mavlink/qgroundcontrol/actions/runs/9903/artifacts/5003) | MacOS | 335.00 MB | -124.1 KB | -0.04% | 2026-02-24 |
   
-  Changes are against base `aaaaaaa`; only artifacts with the same name are compared (PR Android builds are single-ABI). ⚠️ marks growth above 1% and 1.00 MB. Downloading needs a GitHub sign-in.
+  Changes are against base `aaaaaaa`; only artifacts with the same name are compared (PR Android builds are single-ABI), except Windows installers, which PRs leave uncompressed. ⚠️ marks growth above 1% and 1.00 MB. Downloading needs a GitHub sign-in.
   
   </details>
   
@@ -230,6 +252,28 @@
   All warnings counts each unique warning in every analyzed unit and the headers it includes, mostly code this pull request did not touch.
   
   [Code Analysis run](https://github.com/mavlink/qgroundcontrol/actions/runs/9906) (diagnostics are in each job's summary and log).
+  
+  </details>
+  
+  <details><summary>Build profile: 3h 33m of compile time (+6.7% vs base)</summary>
+  
+  | Compile time | This pull request | Base | Change |
+  | --- | ---: | ---: | ---: |
+  | Total | 3h 33m | 3h 20m | +6.7% |
+  | Reading headers and code | 3h 00m | 2h 46m | +8.0% |
+  | Optimizing and generating code | 33m 20s | 33m 20s | +0.0% |
+  
+  | Header | Time | Files that read it | Change |
+  | --- | ---: | ---: | ---: |
+  | `QtQml/qqmlprivate.h` | 1h 35m | 663 | +3 |
+  | `src/Vehicle/Vehicle.h` | 6m 52s | 131 | — |
+  
+  | Slowest file | Time |
+  | --- | ---: |
+  | `src/GeoMap/GeoScene.cc` | 27s |
+  | `ToolbarModule_BatteryIndicator_qml.cpp, ToolbarModule_EscIndicator_qml.cpp` | 19s |
+  
+  A Clang Release build without a compiler cache. Times are added up over parallel compiles, and a header's time includes the headers it reads. Compared with base `aaaaaaa`; runners differ, so treat a change of a few percent as noise.
   
   </details>
   
@@ -322,6 +366,28 @@
   
   </details>
   
+  <details><summary>Build profile: 3h 33m of compile time</summary>
+  
+  | Compile time | This pull request | Base | Change |
+  | --- | ---: | ---: | ---: |
+  | Total | 3h 33m | — | — |
+  | Reading headers and code | 3h 00m | — | — |
+  | Optimizing and generating code | 33m 20s | — | — |
+  
+  | Header | Time | Files that read it | Change |
+  | --- | ---: | ---: | ---: |
+  | `QtQml/qqmlprivate.h` | 1h 35m | 663 | — |
+  | `src/Vehicle/Vehicle.h` | 6m 52s | 131 | — |
+  
+  | Slowest file | Time |
+  | --- | ---: |
+  | `src/GeoMap/GeoScene.cc` | 27s |
+  | `ToolbarModule_BatteryIndicator_qml.cpp, ToolbarModule_EscIndicator_qml.cpp` | 19s |
+  
+  A Clang Release build without a compiler cache. Times are added up over parallel compiles, and a header's time includes the headers it reads. Base `aaaaaaa` has no profile to compare with.
+  
+  </details>
+  
   ---
   
   <sub>Updated 2026-02-17 12:00 UTC · for [`0123456`](https://github.com/mavlink/qgroundcontrol/commit/0123456789abcdef0123456789abcdef01234567) · triggered by Android · [all checks](https://github.com/mavlink/qgroundcontrol/pull/15370/checks)</sub>
@@ -363,7 +429,7 @@
   | --- | --- | ---: | ---: | ---: | ---: |
   | [`QGroundControl.dmg`](https://github.com/mavlink/qgroundcontrol/actions/runs/9903/artifacts/5001) | MacOS | 335.00 MB | -124.1 KB | -0.04% | 2026-02-24 |
   
-  Changes are against base `aaaaaaa`; only artifacts with the same name are compared (PR Android builds are single-ABI). ⚠️ marks growth above 1% and 1.00 MB. Downloading needs a GitHub sign-in.
+  Changes are against base `aaaaaaa`; only artifacts with the same name are compared (PR Android builds are single-ABI), except Windows installers, which PRs leave uncompressed. ⚠️ marks growth above 1% and 1.00 MB. Downloading needs a GitHub sign-in.
   
   </details>
   
@@ -613,7 +679,7 @@
   
   …and 10 more
   
-  Changes are against base `aaaaaaa`; only artifacts with the same name are compared (PR Android builds are single-ABI). ⚠️ marks growth above 1% and 1.00 MB. Downloading needs a GitHub sign-in.
+  Changes are against base `aaaaaaa`; only artifacts with the same name are compared (PR Android builds are single-ABI), except Windows installers, which PRs leave uncompressed. ⚠️ marks growth above 1% and 1.00 MB. Downloading needs a GitHub sign-in.
   
   </details>
   
@@ -634,6 +700,28 @@
   All warnings counts each unique warning in every analyzed unit and the headers it includes, mostly code this pull request did not touch.
   
   [Code Analysis run](https://github.com/mavlink/qgroundcontrol/actions/runs/9906) (diagnostics are in each job's summary and log).
+  
+  </details>
+  
+  <details><summary>Build profile: 3h 33m of compile time (+6.7% vs base)</summary>
+  
+  | Compile time | This pull request | Base | Change |
+  | --- | ---: | ---: | ---: |
+  | Total | 3h 33m | 3h 20m | +6.7% |
+  | Reading headers and code | 3h 00m | 2h 46m | +8.0% |
+  | Optimizing and generating code | 33m 20s | 33m 20s | +0.0% |
+  
+  | Header | Time | Files that read it | Change |
+  | --- | ---: | ---: | ---: |
+  | `QtQml/qqmlprivate.h` | 1h 35m | 663 | +3 |
+  | `src/Vehicle/Vehicle.h` | 6m 52s | 131 | — |
+  
+  | Slowest file | Time |
+  | --- | ---: |
+  | `src/GeoMap/GeoScene.cc` | 27s |
+  | `ToolbarModule_BatteryIndicator_qml.cpp, ToolbarModule_EscIndicator_qml.cpp` | 19s |
+  
+  A Clang Release build without a compiler cache. Times are added up over parallel compiles, and a header's time includes the headers it reads. Compared with base `aaaaaaa`; runners differ, so treat a change of a few percent as noise.
   
   </details>
   
