@@ -1,11 +1,19 @@
 #include "FFmpegQtInternals.h"
 
+#include <array>
+#include <cmath>
+#include <cstring>
 #include <memory>
+#include <optional>
 
+#include <QtCore/QtMath>
 #include <QtCore/qtversionchecks.h>
 #include <QtFFmpegMediaPluginImpl/private/qffmpeghwaccel_p.h>
 #include <QtFFmpegMediaPluginImpl/private/qffmpegvideobuffer_p.h>
 #include <QtMultimedia/private/qvideoframe_p.h>
+#ifdef Q_OS_ANDROID
+#include <QtFFmpegMediaPluginImpl/private/qandroidcacertificates_p.h>
+#endif
 
 extern "C" {
 #include <libavcodec/avcodec.h>
@@ -16,10 +24,30 @@ extern "C" {
 // Qt's FFmpeg plugin implementation is internal to Qt. Before moving to another Qt release, read again what this file
 // calls in that release's qtmultimedia/src/plugins/multimedia/ffmpeg: QFFmpegVideoBuffer, QFFmpeg::getFormat() and
 // QFFmpeg::VideoRenderer::renderInternal(), which this file follows (on Android with
-// QFFmpeg::HWAccel::createFramesContext()), and QVideoFramePrivate::createFrame().
-static_assert(QT_VERSION == QT_VERSION_CHECK(6, 12, 0),
-              "The FFmpeg receiver's use of Qt's FFmpeg plugin implementation was validated with Qt 6.12.0 only; "
+// QFFmpeg::HWAccel::createFramesContext()), QVideoFramePrivate::createFrame(), and on Android
+// QFFmpeg::androidFFmpegCaBundlePath().
+static_assert(QT_VERSION == QT_VERSION_CHECK(6, 12, 1),
+              "The FFmpeg receiver's use of Qt's FFmpeg plugin implementation was validated with Qt 6.12.1 only; "
               "check it against this Qt version as src/VideoManager/FFmpeg/FFmpegQtInternals.cc describes");
+
+namespace {
+
+/// Has @p videoFrame turned and mirrored as @p matrix, an FFmpeg display matrix, says.
+/// Qt defect, seen in Qt 6.12.1: the angle of qVideoTransformationFromMatrix()
+/// (qtmultimedia/src/multimedia/qmultimediautils.cpp) is for a frame mirrored before it is turned. Qt shows a
+/// QVideoFrame turned clockwise and then mirrored, which differs for a quarter turn, so the angle is worked out here.
+void applyDisplayMatrix(QVideoFrame& videoFrame, const std::array<int32_t, 9>& matrix)
+{
+    // The matrix takes (x, y), y pointing down, to (x * [0] + y * [3], x * [1] + y * [4]).
+    const double xToX = matrix[0];
+    const double xToY = matrix[1];
+    const bool mirrored = ((xToX * matrix[4]) - (xToY * matrix[3])) < 0;
+    const double degrees = qRadiansToDegrees(std::atan2(xToY, mirrored ? -xToX : xToX));
+    videoFrame.setRotation(static_cast<QtVideo::Rotation>(((qRound(degrees / 90) + 4) % 4) * 90));
+    videoFrame.setMirrored(mirrored);
+}
+
+}  // namespace
 
 namespace FFmpegQtInternals {
 
@@ -63,6 +91,11 @@ QVideoFrame videoFrame(FFmpegPointers::Frame frame, bool squarePixels)
     const bool known = (sampleAspectRatio.num > 0) && (sampleAspectRatio.den > 0);
     const AVRational pixelAspectRatio = (squarePixels && known) ? sampleAspectRatio : AVRational{1, 1};
 
+    std::optional<std::array<int32_t, 9>> displayMatrix;
+    if (const AVFrameSideData* const sideData = av_frame_get_side_data(frame.get(), AV_FRAME_DATA_DISPLAYMATRIX); sideData && (sideData->size >= sizeof(int32_t) * 9)) {
+        (void) std::memcpy(displayMatrix.emplace().data(), sideData->data, sizeof(int32_t) * 9);
+    }
+
     // As QFFmpeg::VideoRenderer::renderInternal() makes the frames of Qt's player.
     auto buffer = std::make_unique<QFFmpegVideoBuffer>(QFFmpeg::AVFrameUPtr(frame.release()), pixelAspectRatio);
     QVideoFrameFormat format(buffer->size(), buffer->pixelFormat());
@@ -70,7 +103,20 @@ QVideoFrame videoFrame(FFmpegPointers::Frame frame, bool squarePixels)
     format.setColorTransfer(buffer->colorTransfer());
     format.setColorRange(buffer->colorRange());
     format.setMaxLuminance(buffer->maxNits());
-    return QVideoFramePrivate::createFrame(std::move(buffer), format);
+    QVideoFrame videoFrame = QVideoFramePrivate::createFrame(std::move(buffer), format);
+    if (displayMatrix) {
+        applyDisplayMatrix(videoFrame, *displayMatrix);
+    }
+    return videoFrame;
+}
+
+QByteArray caBundleFile()
+{
+#ifdef Q_OS_ANDROID
+    return QFFmpeg::androidFFmpegCaBundlePath().toUtf8();
+#else
+    return {};
+#endif
 }
 
 }  // namespace FFmpegQtInternals

@@ -1,8 +1,10 @@
 #pragma once
 
 #include <algorithm>
+#include <chrono>
 #include <memory>
 #include <optional>
+#include <utility>
 
 #include <QtCore/QHash>
 #include <QtCore/QList>
@@ -17,10 +19,13 @@
 #include <QtQml/QQmlComponent>
 #include <QtQml/QQmlEngine>
 #include <QtQuick/QQuickItem>
+#include <QtTest/QSignalSpy>
 
 #include "Fact.h"
 #include "QGCVideoStreamInfo.h"
+#include "UnitTest.h"
 #include "VideoReceiver.h"
+#include "VideoStreamStats.h"
 
 /// Records what VideoReceiver's callers ask of it. Tests publish its state through the setters made public here.
 class FakeVideoReceiver : public VideoReceiver
@@ -31,6 +36,7 @@ public:
     using VideoReceiver::VideoReceiver;
 
     using VideoReceiver::setDecoding;
+    using VideoReceiver::setPictureOriented;
     using VideoReceiver::setRecording;
     using VideoReceiver::setState;
     using VideoReceiver::setStats;
@@ -51,6 +57,7 @@ public:
     QList<Recording> recordings;
     int recordingStops = 0;
     int screenshots = 0;
+    bool onRenderThread = false;
 
 protected:
     void onConfigChanged() override { ++configChanges; }
@@ -72,6 +79,8 @@ protected:
         ++screenshots;
         return VideoReceiver::onTakeScreenshot(file, exif);
     }
+
+    bool convertsOnRenderThread(const QVideoFrame&) const override { return onRenderThread; }
 };
 
 namespace VideoTestHelpers {
@@ -178,6 +187,67 @@ VideoOutput {
     std::unique_ptr<QObject> object(component.create());
     return std::unique_ptr<QQuickItem>(qobject_cast<QQuickItem*>(object.release()));
 }
+
+/// A receiver with spies on its signals. What it shows its picture in belongs to the derived fixture, which destroys
+/// the receiver before that.
+template <typename T = VideoReceiver>
+struct SpiedReceiver
+{
+    explicit SpiedReceiver(std::unique_ptr<T> tested)
+        : receiver(std::move(tested))
+        , stateSpy(receiver.get(), &VideoReceiver::stateChanged)
+        , errorSpy(receiver.get(), &VideoReceiver::errorOccurred)
+        , recordingStartedSpy(receiver.get(), &VideoReceiver::recordingStarted)
+        , recordingFinishedSpy(receiver.get(), &VideoReceiver::recordingFinished)
+    {
+        receiver->setName(QStringLiteral("test"));
+    }
+
+    SpiedReceiver(const SpiedReceiver&) = delete;
+    SpiedReceiver& operator=(const SpiedReceiver&) = delete;
+
+    [[nodiscard]] bool waitForState(VideoReceiver::State state, std::chrono::milliseconds timeout = TestTimeout::longDuration()) const
+    {
+        return UnitTest::waitForCondition([this, state] { return receiver->state() == state; }, timeout, u"receiver state");
+    }
+
+    /// Frames, of @p size if it is given, reach the output and the stats measure them: a sample can be one without a
+    /// frame.
+    [[nodiscard]] bool waitForDisplay(QSize size = {}) const
+    {
+        return UnitTest::waitForCondition(
+            [this, size] {
+                const VideoStreamStats stats = receiver->stats();
+                const QSize shown = receiver->videoSize();
+                return receiver->streaming() && receiver->decoding() && (size.isValid() ? (shown == size) : shown.isValid()) && stats.valid && (stats.fps > 0);
+            },
+            TestTimeout::longDuration(), u"display");
+    }
+
+    std::unique_ptr<T> receiver;
+    QSignalSpy stateSpy;
+    QSignalSpy errorSpy;
+    QSignalSpy recordingStartedSpy;
+    QSignalSpy recordingFinishedSpy;
+};
+
+/// A T playing @p uri into a VideoOutput.
+template <typename T>
+struct PlayingReceiver : SpiedReceiver<T>
+{
+    explicit PlayingReceiver(const QString& uri, bool autoReconnect = false, std::chrono::seconds timeout = std::chrono::seconds(2))
+        : SpiedReceiver<T>(std::make_unique<T>())
+        , output(createVideoOutput(engine))
+    {
+        this->receiver->setConfig({.uri = uri, .timeout = timeout, .lowLatency = true, .autoReconnect = autoReconnect});
+        this->receiver->setVideoOutput(output.get());
+    }
+
+    ~PlayingReceiver() { this->receiver.reset(); }
+
+    QQmlEngine engine;
+    std::unique_ptr<QQuickItem> output;
+};
 
 /// 64 × 48, red in the top-left quadrant only.
 inline QImage redTopLeftQuadrant()

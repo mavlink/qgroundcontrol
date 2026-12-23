@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.25)
 # Runs the iOS SDK acquisition in script mode against a pinned stand-in for the xcframework tarball: only the
 # xcframework's Info.plist and iOS slices are extracted, and each slice resolves to its merged archive and headers.
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}/..")
-include("${CMAKE_CURRENT_LIST_DIR}/_assert.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/../../tests/_assert.cmake")
 include(Acquire)
 include("${CMAKE_CURRENT_LIST_DIR}/../platform/IOS.cmake")
 

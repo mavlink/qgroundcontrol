@@ -13,7 +13,7 @@ struct GstReceiverTimings
     /// recording's part has recorded for long enough.
     std::chrono::milliseconds watchdogInterval = std::chrono::seconds{1};
     /// GStreamer::SourceFactory::Config::rtspTcpTimeout.
-    std::chrono::milliseconds rtspTcpTimeout = GStreamer::SourceFactory::Config{}.rtspTcpTimeout;
+    std::chrono::milliseconds rtspTcpTimeout = GStreamer::SourceFactory::kRtspTcpTimeout;
     /// How long a part of a recording records before the next one takes over.
     std::chrono::milliseconds recordingPartDuration = RecordingPlan::kMaxPartDuration;
     /// How long a recording whose recorder gets the stream's keyframes waits for the first one it can write: one that

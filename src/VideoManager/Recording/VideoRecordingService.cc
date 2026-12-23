@@ -20,6 +20,10 @@
 #include "VideoSettings.h"
 #include "VideoStreamController.h"
 
+#ifdef Q_OS_ANDROID
+#include "AndroidInterface.h"
+#endif
+
 QGC_LOGGING_CATEGORY(VideoRecordingServiceLog, "Video.VideoRecordingService")
 
 namespace {
@@ -93,6 +97,12 @@ void VideoRecordingService::_connectRecordings(VideoStreamController* source)
     });
     (void) connect(source, &VideoStreamController::recordingFinished, this, [this](const QString& file, const QString& error) {
         _recordingFiles.remove(file);
+#ifdef Q_OS_ANDROID
+        // One that failed may still play up to there.
+        if (QFileInfo(file).size() > 0) {
+            AndroidInterface::scanMediaFile(file);
+        }
+#endif
         if (error.isEmpty()) {
             qCDebug(VideoRecordingServiceLog) << "Recorded" << file;
             return;

@@ -10,7 +10,6 @@
 #include <gst/gst.h>
 
 #include <QtCore/QByteArray>
-#include <QtCore/QFile>
 #include <QtCore/QUrl>
 #include <QtNetwork/QHostAddress>
 
@@ -21,6 +20,7 @@
 #include "GstScoped.h"
 #include "QGCLoggingCategory.h"
 #include "QGCNetworkHelper.h"
+#include "UdpReceiveBuffer.h"
 #include "VideoStreamUri.h"
 
 QGC_LOGGING_CATEGORY(GstSourceFactoryLog, "Video.GStreamer.GstSourceFactory")
@@ -29,7 +29,6 @@ namespace {
 
 using namespace GStreamer;
 
-constexpr int kUdpBufferSizeBytes = 8 * 1024 * 1024;
 // tcpclientsrc connects inside the state change, on the receiver's worker, and without a timeout waits as long as the
 // OS does (minutes for a host that drops the SYN). The same time bounds a read, which is how long the receiver waits
 // for a TCP stream that went silent anyway.
@@ -367,35 +366,29 @@ GstElement* addTsDemux(GstElement* bin, GstElement* upstream, guint latencyMs)
     return demux;
 }
 
-// GStreamer defect, seen in GStreamer 1.28.8: decodebin3 picks the decoder when the stream starts, from the caps on
-// the stream object that came with it, and stores the parsed caps on that object only then, on another thread.
-// tsdemux's object has the caps of the unparsed stream, which no decoder takes, and parsebin leaves an upstream
-// element's object alone: on a busy machine decodebin3 read those caps, and the stream ended for want of a decoder.
-// So they are stored as they leave the parser, which a decodebin3 that waits for the parsed caps would not need.
-GstPadProbeReturn storeParsedCapsOnStream(GstPad* pad, GstPadProbeInfo* info, [[maybe_unused]] gpointer data)
+// tsdemux announces its streams itself: with a stream object on each stream-start and a stream collection. decodebin3 is
+// better off with those that its own parsebin makes, as it does for a stream without them. GStreamer defect, seen in
+// GStreamer 1.28.8: it picks the decoder by the caps on the stream object when the stream starts, and stores the parsed
+// caps there only then, on another thread. tsdemux's object has the caps of the unparsed stream, which no decoder takes:
+// on a busy machine decodebin3 read those, and the stream ended for want of a decoder.
+GstPadProbeReturn hideDemuxerStreams([[maybe_unused]] GstPad* pad, GstPadProbeInfo* info, [[maybe_unused]] gpointer data)
 {
     GstEvent* const event = GST_PAD_PROBE_INFO_EVENT(info);
-    if (GST_EVENT_TYPE(event) != GST_EVENT_CAPS) {
-        return GST_PAD_PROBE_OK;
+    if (GST_EVENT_TYPE(event) == GST_EVENT_STREAM_COLLECTION) {
+        return GST_PAD_PROBE_DROP;
     }
-
-    GstCaps* caps = nullptr;
-    gst_event_parse_caps(event, &caps);
-    const GstEventPtr streamStart = adoptEvent(gst_pad_get_sticky_event(pad, GST_EVENT_STREAM_START, 0));
-    GstStream* rawStream = nullptr;
-    if (streamStart) {
-        gst_event_parse_stream(streamStart.get(), &rawStream);
-    }
-    const GstObjectPtr stream = adoptObject(GST_OBJECT_CAST(rawStream));
-    if (stream && caps && gst_caps_is_fixed(caps)) {
-        gst_stream_set_caps(GST_STREAM_CAST(stream.get()), caps);
+    if (GST_EVENT_TYPE(event) == GST_EVENT_STREAM_START) {
+        // The field gst_event_set_stream() writes, which takes no null.
+        GstEvent* const anonymous = gst_event_make_writable(event);
+        gst_structure_remove_field(gst_event_writable_structure(anonymous), "stream");
+        GST_PAD_PROBE_INFO_DATA(info) = anonymous;
     }
     return GST_PAD_PROBE_OK;
 }
 
-void storeParsedCapsOnPad([[maybe_unused]] GstElement* parser, GstPad* pad, [[maybe_unused]] gpointer data)
+void hideDemuxerStreamsOnPad([[maybe_unused]] GstElement* parser, GstPad* pad, [[maybe_unused]] gpointer data)
 {
-    (void) gst_pad_add_probe(pad, GST_PAD_PROBE_TYPE_EVENT_DOWNSTREAM, storeParsedCapsOnStream, nullptr, nullptr);
+    (void) gst_pad_add_probe(pad, GST_PAD_PROBE_TYPE_EVENT_DOWNSTREAM, hideDemuxerStreams, nullptr, nullptr);
 }
 
 // Wires upstream → binParser once upstream's video pad appears: rtspsrc and tsdemux have no source pad before they
@@ -571,7 +564,7 @@ void plugTsCodec(DynamicLinkContext* ctx, GstPad* pad)
 
     // As create() arranges for parsebin's pad.
     const GstPadPtr parserSrc = adoptPad(gst_element_get_static_pad(parser, "src"));
-    (void) gst_pad_add_probe(parserSrc.get(), GST_PAD_PROBE_TYPE_EVENT_DOWNSTREAM, storeParsedCapsOnStream, nullptr, nullptr);
+    (void) gst_pad_add_probe(parserSrc.get(), GST_PAD_PROBE_TYPE_EVENT_DOWNSTREAM, hideDemuxerStreams, nullptr, nullptr);
     (void) gst_pad_add_probe(
         pad, GST_PAD_PROBE_TYPE_BUFFER, dropAlignmentWithinFrame, new AlignmentClaim{.filter = GST_ELEMENT(gst_object_ref(filter)), .codec = codec}, [](gpointer data) {
             auto* const claim = static_cast<AlignmentClaim*>(data);
@@ -609,32 +602,6 @@ void exposeRtspAudioPad(GstElement* element, GstPad* pad)
 bool isAudioPad(GstPad* pad)
 {
     return pad && (g_strcmp0(GST_PAD_NAME(pad), kAudioPadName) == 0);
-}
-
-int udpReceiveBufferSize()
-{
-    // SO_RCVBUF above net.core.rmem_max needs CAP_NET_ADMIN; without it gstudpsrc fails with EPERM
-    // (scary warning) then clamps. Request the kernel-permitted max instead (Linux/Android only).
-    int udpBufferSize = kUdpBufferSizeBytes;
-#ifdef Q_OS_LINUX
-    // Read once and cached: rmem_max is normally set at boot (0 = unreadable, leave the request unclamped).
-    static const int s_rmemMax = [] {
-        QFile rmemMaxFile(QStringLiteral("/proc/sys/net/core/rmem_max"));
-        if (rmemMaxFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
-            bool ok = false;
-            const int sysMax = rmemMaxFile.readAll().trimmed().toInt(&ok);
-            if (ok && (sysMax > 0)) {
-                return sysMax;
-            }
-        }
-        return 0;
-    }();
-    if ((s_rmemMax > 0) && (s_rmemMax < udpBufferSize)) {
-        qCDebug(GstSourceFactoryLog) << "Clamping UDP buffer-size from" << udpBufferSize << "to net.core.rmem_max" << s_rmemMax;
-        udpBufferSize = s_rmemMax;
-    }
-#endif
-    return udpBufferSize;
 }
 
 void reportDroppedPackets(GstElement* jitterBuffer)
@@ -721,7 +688,7 @@ GstElement* create(const QString& uri, const Config& config)
             return nullptr;
         }
         // Ahead of the handler that hands the pad on.
-        (void) g_signal_connect(binParser, "pad-added", G_CALLBACK(storeParsedCapsOnPad), nullptr);
+        (void) g_signal_connect(binParser, "pad-added", G_CALLBACK(hideDemuxerStreamsOnPad), nullptr);
     }
 
     if (rtpCodec) {

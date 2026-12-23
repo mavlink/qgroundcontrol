@@ -9,23 +9,14 @@ include_guard(GLOBAL)
 
 include("${CMAKE_CURRENT_LIST_DIR}/Packages.cmake")
 
-# _qgc_gst_extract_once(<dir> <stamp> <extract_function> <archives>)
-# Publishes <dir> exactly once per <stamp>: a matching <dir>/.complete means it is already extracted.
-# Otherwise <extract_function>(<staging> <archives> <name>), <name> being <dir>'s file name, must create
-# and fill <staging>, which is then stamped and renamed to <dir>, so <dir> only ever exists complete. The
-# caller must hold the cache lock (see qgc_gst_acquire_sdk).
-function(_qgc_gst_extract_once dir stamp extract_function archives)
-    set(_stamp_file "${dir}/.complete")
-    if(EXISTS "${_stamp_file}")
-        file(READ "${_stamp_file}" _existing_stamp)
-        if(_existing_stamp STREQUAL stamp)
-            return()
-        endif()
-        message(STATUS "GStreamer: ${dir} was extracted from another archive; extracting again")
-    elseif(EXISTS "${dir}")
-        message(STATUS "GStreamer: ${dir} has no completion stamp; extracting again")
+# _qgc_gst_publish_tree(<dir> <stamp> <extract_function> <archives>)
+# Replaces <dir> with a fresh extraction: <extract_function>(<staging> <archives> <name>), <name> being <dir>'s file name,
+# must create and fill <staging>, which is then stamped with <stamp> in .complete and renamed to <dir>, so <dir> only ever
+# exists complete. The caller must hold the cache lock (see qgc_gst_acquire_sdk).
+function(_qgc_gst_publish_tree dir stamp extract_function archives)
+    if(EXISTS "${dir}")
+        message(STATUS "GStreamer: ${dir} is incomplete or from another archive; extracting again")
     endif()
-
     set(_staging "${dir}.partial")
     file(REMOVE_RECURSE "${dir}" "${_staging}")
     cmake_path(GET dir FILENAME _name)
@@ -46,62 +37,6 @@ function(_qgc_gst_extract_once dir stamp extract_function archives)
     message(FATAL_ERROR "GStreamer: could not move ${_staging} to ${dir}: ${_rename_result}")
 endfunction()
 
-# _qgc_gst_pinned_stamp(<platform> <version> <stamp_out> <archive>...)
-# Sets <stamp_out> to the completion stamp (see _qgc_gst_extract_once) of the <archive>s, the primary one for <platform>
-# and a second one for <platform>_devel: each archive's line names its checksum pinned in build-config.json.
-function(_qgc_gst_pinned_stamp platform version stamp_out)
-    set(_platforms "${platform}" "${platform}_devel")
-    set(_stamp "")
-    foreach(_archive IN LISTS ARGN)
-        list(POP_FRONT _platforms _platform)
-        qgc_gst_get_pinned_checksum(${_platform} ${version} _pin)
-        string(APPEND _stamp "${_archive}=${_pin}\n")
-    endforeach()
-    set(${stamp_out}
-        "${_stamp}"
-        PARENT_SCOPE
-    )
-endfunction()
-
-# _qgc_gst_download_archives(<dir> <platform> <version> <paths_out> <archive>...)
-# Downloads the <archive>s, the primary one for <platform> and a second one for <platform>_devel, into <dir> and sets
-# <paths_out> to their paths.
-function(_qgc_gst_download_archives dir platform version paths_out)
-    set(_platforms "${platform}" "${platform}_devel")
-    set(_paths "")
-    foreach(_archive IN LISTS ARGN)
-        list(POP_FRONT _platforms _platform)
-        _qgc_gst_download_archive(${_platform} ${version} "${_archive}" "${dir}")
-        list(APPEND _paths "${dir}/${_archive}")
-    endforeach()
-    set(${paths_out}
-        "${_paths}"
-        PARENT_SCOPE
-    )
-endfunction()
-
-# _qgc_gst_record_packages(<platform> <version> <stamp>)
-# Records the upstream packages a completion stamp (see _qgc_gst_extract_once) names, the primary one for <platform>
-# and a second one for <platform>_devel, as "<url>|<sha256>" entries in the INTERNAL cache entry
-# QGC_GST_RESOLVED_PACKAGES, which the SDK's notice (Notice.cmake) and SBOM entry (generate_cpm_sbom.py) name.
-function(_qgc_gst_record_packages platform version stamp)
-    # CI tooling reads the name from CMakeCache.txt, so it keeps the public QGC_ prefix like SdkState.cmake's entries.
-    # cmake-lint: disable=C0103
-    set(_platforms "${platform}" "${platform}_devel")
-    set(_packages "")
-    string(REGEX MATCHALL "=SHA256=[0-9a-fA-F]+" _hashes "${stamp}")
-    foreach(_hash IN LISTS _hashes)
-        list(POP_FRONT _platforms _platform)
-        qgc_gst_get_package_url(${_platform} ${version} _url)
-        string(REPLACE "=SHA256=" "" _sha256 "${_hash}")
-        list(APPEND _packages "${_url}|${_sha256}")
-    endforeach()
-    set(QGC_GST_RESOLVED_PACKAGES
-        "${_packages}"
-        CACHE INTERNAL "Upstream packages (<url>|<sha256>) of the auto-downloaded GStreamer SDK"
-    )
-endfunction()
-
 # qgc_gst_acquire_sdk(PLATFORM <platform> VERSION <version> CACHE_SUBDIR <subdir>
 #                     ARCHIVES <primary> [<devel>] CONTENT <name>
 #                     EXTRACT_FUNCTION <command> CONTENT_DIR_OUT <var>)
@@ -112,9 +47,13 @@ endfunction()
 # without downloading them.
 # <cache> is CPM_SOURCE_CACHE, which the top-level CMakeLists.txt always sets, so build directories and CI jobs
 # share it. Concurrent configures are serialized on <cache>/<subdir>/.lock, and the extracted
-# tree is stamped with the archive hashes; see _qgc_gst_extract_once.
-# Records the packages in QGC_GST_RESOLVED_PACKAGES (_qgc_gst_record_packages).
+# tree is stamped with the archive hashes; see _qgc_gst_publish_tree.
+# Records the upstream packages as "<url>|<sha256>" entries in the INTERNAL cache entry QGC_GST_RESOLVED_PACKAGES, which
+# the SDK's notice (Notice.cmake) and SBOM entry (generate_cpm_sbom.py) name.
 function(qgc_gst_acquire_sdk)
+    # CI tooling reads QGC_GST_RESOLVED_PACKAGES from CMakeCache.txt, so it keeps the public QGC_ prefix like
+    # SdkState.cmake's entries.
+    # cmake-lint: disable=C0103
     cmake_parse_arguments(PARSE_ARGV 0 ARG "" "PLATFORM;VERSION;CACHE_SUBDIR;CONTENT;EXTRACT_FUNCTION;CONTENT_DIR_OUT" "ARCHIVES")
     _qgc_gst_check_args(
         qgc_gst_acquire_sdk
@@ -127,7 +66,10 @@ function(qgc_gst_acquire_sdk)
         CONTENT_DIR_OUT
     )
     list(LENGTH ARG_ARCHIVES _archive_count)
-    if(_archive_count GREATER 2)
+    set(_packages ${ARG_PLATFORM})
+    if(_archive_count EQUAL 2)
+        list(APPEND _packages ${ARG_PLATFORM}_devel)
+    elseif(_archive_count GREATER 2)
         message(FATAL_ERROR "qgc_gst_acquire_sdk: ARCHIVES takes a primary and an optional devel archive")
     endif()
     if(NOT COMMAND ${ARG_EXTRACT_FUNCTION})
@@ -156,38 +98,38 @@ function(qgc_gst_acquire_sdk)
         endif()
     endif()
 
+    set(_stamp "")
+    set(_resolved "")
+    foreach(_archive _package IN ZIP_LISTS ARG_ARCHIVES _packages)
+        qgc_gst_get_pinned_checksum(${_package} ${ARG_VERSION} _pin)
+        qgc_gst_get_package_url(${_package} ${ARG_VERSION} _url)
+        string(APPEND _stamp "${_archive}=${_pin}\n")
+        string(REPLACE "SHA256=" "" _sha256 "${_pin}")
+        list(APPEND _resolved "${_url}|${_sha256}")
+    endforeach()
+
     # A tree stamped with the pinned checksums is used without hashing, or even having, its archives: CI caches keep
     # only the tree.
-    _qgc_gst_pinned_stamp(${ARG_PLATFORM} ${ARG_VERSION} _stamp ${ARG_ARCHIVES})
     set(_content_dir "${_cache_dir}/${ARG_CONTENT}")
     set(_existing_stamp "")
     if(EXISTS "${_content_dir}/.complete")
         file(READ "${_content_dir}/.complete" _existing_stamp)
     endif()
     if(NOT _existing_stamp STREQUAL _stamp)
-        _qgc_gst_download_archives("${_cache_dir}" ${ARG_PLATFORM} ${ARG_VERSION} _archive_paths ${ARG_ARCHIVES})
-        _qgc_gst_extract_once("${_content_dir}" "${_stamp}" ${ARG_EXTRACT_FUNCTION} "${_archive_paths}")
+        foreach(_archive _package IN ZIP_LISTS ARG_ARCHIVES _packages)
+            _qgc_gst_download_archive(${_package} ${ARG_VERSION} "${_archive}" "${_cache_dir}")
+        endforeach()
+        list(TRANSFORM ARG_ARCHIVES PREPEND "${_cache_dir}/")
+        _qgc_gst_publish_tree("${_content_dir}" "${_stamp}" ${ARG_EXTRACT_FUNCTION} "${ARG_ARCHIVES}")
     endif()
-    _qgc_gst_record_packages(${ARG_PLATFORM} ${ARG_VERSION} "${_stamp}")
+    set(QGC_GST_RESOLVED_PACKAGES
+        "${_resolved}"
+        CACHE INTERNAL "Upstream packages (<url>|<sha256>) of the auto-downloaded GStreamer SDK"
+    )
     set(${ARG_CONTENT_DIR_OUT}
         "${_content_dir}"
         PARENT_SCOPE
     )
-endfunction()
-
-# Expands <pkg> with pkgutil --expand-full into <expanded_dir> and fails configure unless that yields package payloads.
-# Used by the macOS SDK extractor for the runtime and devel packages; qgc_gst_acquire_sdk clears its staging directory,
-# which holds <expanded_dir>, before every attempt.
-function(_qgc_gst_pkgutil_expand_and_validate pkg expanded_dir label)
-    message(STATUS "Expanding GStreamer ${label} package...")
-    execute_process(COMMAND pkgutil --expand-full "${pkg}" "${expanded_dir}" RESULT_VARIABLE _pkgutil_rc)
-    if(NOT _pkgutil_rc EQUAL 0)
-        message(FATAL_ERROR "pkgutil failed to expand GStreamer ${label} .pkg (exit code: ${_pkgutil_rc})")
-    endif()
-    file(GLOB _payloads "${expanded_dir}/*.pkg/Payload")
-    if(NOT _payloads)
-        message(FATAL_ERROR "pkgutil expanded GStreamer ${label} package but no payloads were found in ${expanded_dir}")
-    endif()
 endfunction()
 
 foreach(_qgc_gst_acquire_platform IN ITEMS Windows MacOS Android IOS)

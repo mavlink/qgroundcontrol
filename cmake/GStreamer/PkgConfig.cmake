@@ -98,6 +98,14 @@ function(qgc_gst_apply_pkgconfig_env)
     endif()
 endfunction()
 
+# _qgc_gst_return_pkgconfig()
+# Returns from a discovery function with the pkg-config variables FindPkgConfig reads (qgc_gst_apply_pkgconfig_env) set in
+# the caller's scope.
+# cmake-lint: disable=E1121
+macro(_qgc_gst_return_pkgconfig)
+    return(PROPAGATE PKG_CONFIG_EXECUTABLE PKG_CONFIG_ARGN PKG_CONFIG_USE_CMAKE_PREFIX_PATH)
+endmacro()
+
 # _qgc_gst_foreign_module_dir(<module> <out_var>)
 # For a GStreamer <module> ("gstreamer-...", with or without a version) that pkg-config found: sets <out_var> to the
 # directory of its .pc file when that is none of the SDK's (the layout's PKGCONFIG_DIRS), so the module is part of

@@ -45,7 +45,7 @@ struct BufferDeleter
     void operator()(AVBufferRef* buffer) const;
 };
 
-/// For an input opened with avformat_open_input(): closes it. A custom AVIOContext it reads stays its owner's.
+/// For an input opened with avformat_open_input(): closes it.
 struct InputDeleter
 {
     void operator()(AVFormatContext* context) const;
@@ -62,12 +62,6 @@ struct BitstreamFilterDeleter
     void operator()(AVBSFContext* context) const;
 };
 
-/// For an AVIOContext of avio_alloc_context(): frees it and its buffer.
-struct IoContextDeleter
-{
-    void operator()(AVIOContext* context) const;
-};
-
 using Frame = std::unique_ptr<AVFrame, FrameDeleter>;
 using Packet = std::unique_ptr<AVPacket, PacketDeleter>;
 using CodecContext = std::unique_ptr<AVCodecContext, CodecContextDeleter>;
@@ -77,6 +71,5 @@ using Buffer = std::unique_ptr<AVBufferRef, BufferDeleter>;
 using Input = std::unique_ptr<AVFormatContext, InputDeleter>;
 using Output = std::unique_ptr<AVFormatContext, OutputDeleter>;
 using BitstreamFilter = std::unique_ptr<AVBSFContext, BitstreamFilterDeleter>;
-using IoContext = std::unique_ptr<AVIOContext, IoContextDeleter>;
 
 }  // namespace FFmpegPointers

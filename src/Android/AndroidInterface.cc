@@ -153,6 +153,16 @@ QString getDocumentsPath()
     return activityStringMethod("getDocumentsPath");
 }
 
+void scanMediaFile(const QString& file)
+{
+    const QJniObject path = QJniObject::fromString(file);
+    QJniObject::callStaticMethod<void>(kJniQGCActivityClassName, "scanMediaFile", "(Ljava/lang/String;)V", path.object<jstring>());
+    QJniEnvironment env;
+    if (env.checkAndClearExceptions()) {
+        qCWarning(AndroidInterfaceLog) << "Exception in scanMediaFile";
+    }
+}
+
 void openFileImportDialog(const QString& destPath, std::function<void(const QString&)> callback)
 {
     s_importCallback = std::move(callback);

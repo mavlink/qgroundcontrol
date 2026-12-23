@@ -104,9 +104,7 @@ endfunction()
 
 # _qgc_gst_discover_ios_sdk()
 # Uses the GStreamer.xcframework at or under GStreamer_ROOT_DIR, else downloads the official iOS package, and selects
-# the merged static archive of its slice; there is no pkg-config. Also sets GSTREAMER_XCFRAMEWORK_LIB and
-# GStreamer_IOS_CA_BUNDLE.
-# cmake-lint: disable=C0103
+# the merged static archive of its slice (the layout's XCFRAMEWORK_LIB); there is no pkg-config.
 function(_qgc_gst_discover_ios_sdk)
     if(NOT CMAKE_HOST_APPLE)
         message(FATAL_ERROR "GStreamer for iOS can only be built on macOS")
@@ -119,24 +117,22 @@ function(_qgc_gst_discover_ios_sdk)
         endif()
     else()
         _qgc_gst_acquire_ios_sdk(_gst_ios_xcframework)
-        set(GStreamer_AUTO_DOWNLOADED TRUE)
+        qgc_gst_layout_set(AUTO_DOWNLOADED TRUE)
     endif()
 
     _qgc_gst_ios_layout("${_gst_ios_xcframework}" _gst_ios)
-    set(GStreamer_ROOT_DIR "${_gst_ios_ROOT}")
-    set(GSTREAMER_XCFRAMEWORK_LIB "${_gst_ios_LIB}")
-
     # The merged archive's directory holds the whole SDK: there is no lib/ or plugin directory.
-    set(GSTREAMER_LIB_PATH "${_gst_ios_ROOT}")
-    set(GSTREAMER_PLUGIN_PATH "${_gst_ios_ROOT}")
-    set(GSTREAMER_INCLUDE_PATH "${_gst_ios_INCLUDE}")
+    foreach(_key IN ITEMS ROOT_DIR LIB_PATH PLUGIN_PATH)
+        qgc_gst_layout_set(${_key} "${_gst_ios_ROOT}")
+    endforeach()
+    qgc_gst_layout_set(INCLUDE_PATH "${_gst_ios_INCLUDE}")
+    qgc_gst_layout_set(XCFRAMEWORK_LIB "${_gst_ios_LIB}")
 
     # iOS SDK ships no CA bundle reachable from libgioopenssl; fetch Mozilla NSS.
     _qgc_gst_download_ios_ca_bundle()
-    _qgc_gst_return_discovery()
 endfunction()
 
-# Downloads ca-certificates.crt into CPM_SOURCE_CACHE and sets GStreamer_IOS_CA_BUNDLE to it in the caller's scope.
+# Downloads ca-certificates.crt into CPM_SOURCE_CACHE and records it as the layout's IOS_CA_BUNDLE.
 function(_qgc_gst_download_ios_ca_bundle)
     set(_ca_dir "${CPM_SOURCE_CACHE}/gstreamer-ios-ca")
     # The bundle becomes the app's TLS trust root, so it is only fetched against its pinned checksum.
@@ -158,11 +154,7 @@ function(_qgc_gst_download_ios_ca_bundle)
         EXPECTED_HASH
         "SHA256=${_ca_sha256}"
     )
-
-    set(GStreamer_IOS_CA_BUNDLE
-        "${_ca_path}"
-        PARENT_SCOPE
-    )
+    qgc_gst_layout_set(IOS_CA_BUNDLE "${_ca_path}")
 endfunction()
 
 # _qgc_gst_ios_select_static_plugins(<descriptors> <requested> <registered_out>)
@@ -260,26 +252,9 @@ function(_qgc_gst_ios_mobile_framework)
     )
 endfunction()
 
-# _qgc_gst_create_ios_targets()
-# Creates the GStreamer:: targets and GStreamer::mobile from the merged archive GSTREAMER_XCFRAMEWORK_LIB, without
-# pkg-config, and sets GStreamer_VERSION, GStreamer_LIBAVCODEC_VERSION and GSTREAMER_STATIC_PLUGINS in the caller's
-# scope. Every target comes from that one archive, so the steps share its state in one function.
-# cmake-lint: disable=R0912,R0915
-function(_qgc_gst_create_ios_targets)
-    qgc_gst_layout_get(INCLUDE_PATH _gst_include_path)
-    qgc_gst_layout_get(XCFRAMEWORK_LIB _gst_xcframework_lib)
-    _qgc_gst_ios_sdk_version("${_gst_include_path}" GStreamer_VERSION)
-    set(GStreamer_VERSION
-        "${GStreamer_VERSION}"
-        PARENT_SCOPE
-    )
-    _qgc_gst_libavcodec_header_version("${_gst_include_path}" GStreamer_LIBAVCODEC_VERSION)
-    set(GStreamer_LIBAVCODEC_VERSION
-        "${GStreamer_LIBAVCODEC_VERSION}"
-        PARENT_SCOPE
-    )
-
-    _qgc_gst_ios_usage_targets("${_gst_xcframework_lib}" "${_gst_include_path}")
+# _qgc_gst_ios_link_system_frameworks()
+# Gives GStreamer::GStreamer the system frameworks, libraries and link options that the merged archive needs.
+function(_qgc_gst_ios_link_system_frameworks)
     # System frameworks required by GStreamer on iOS.
     # Note: gstreamer-ios 1.28+ bundles libass (CoreText), MoltenVK (Metal/IOSurface/QuartzCore),
     # applemedia iosassetsrc (AssetsLibrary), and EAGL/CAMetalLayer (QuartzCore) — all of which
@@ -338,16 +313,17 @@ function(_qgc_gst_create_ios_targets)
     # The archive's Rust plugins each bring a _rust_eh_personality, more than Mach-O compact unwind can encode; use
     # DWARF unwind tables instead (cerbero adds the same flag through pkg-config).
     target_link_options(GStreamer::GStreamer INTERFACE "-Wl,-no_compact_unwind")
+endfunction()
 
-    # GStreamer 1.28+ compiles every plugin into the merged archive but provides no registration entry point.
-    # Enumerate the plugin descriptors in the archive and register the requested ones: registration is what links
-    # a plugin's objects in, so the archive's other plugins (some GPL) stay out of the app.
-
+# _qgc_gst_ios_plugin_descriptors(<archive> <version> <out_var>)
+# Sets <out_var> to the plugin descriptor symbols (_gst_plugin_<name>_get_desc) of the merged <archive> of the SDK
+# <version>.
+function(_qgc_gst_ios_plugin_descriptors archive version out_var)
     # nm on the ~300 MB archive takes 2-5 s, so its descriptor list is cached, keyed on the archive's path, the SDK
     # version and the archive's size and mtime; hashing the archive would cost as much as nm on every configure.
-    file(SIZE "${_gst_xcframework_lib}" _xcfw_lib_size)
-    file(TIMESTAMP "${_gst_xcframework_lib}" _xcfw_lib_mtime "%s")
-    set(_xcfw_cache_key "${_gst_xcframework_lib}|${GStreamer_VERSION}|${_xcfw_lib_size}|${_xcfw_lib_mtime}")
+    file(SIZE "${archive}" _xcfw_lib_size)
+    file(TIMESTAMP "${archive}" _xcfw_lib_mtime "%s")
+    set(_xcfw_cache_key "${archive}|${version}|${_xcfw_lib_size}|${_xcfw_lib_mtime}")
     set(_xcfw_cache_file "${CMAKE_BINARY_DIR}/qgc_xcfw_plugins.cmake")
     set(_xcfw_descs "")
     if(EXISTS "${_xcfw_cache_file}")
@@ -363,7 +339,7 @@ function(_qgc_gst_create_ios_targets)
 
         # No -arch first (works for llvm-nm + thin archives); on failure (BSD nm on a fat binary) retry per slice.
         execute_process(
-            COMMAND "${_xcfw_nm}" -gjU "${_gst_xcframework_lib}"
+            COMMAND "${_xcfw_nm}" -gjU "${archive}"
             OUTPUT_VARIABLE _xcfw_nm_out
             ERROR_VARIABLE _xcfw_nm_err
             RESULT_VARIABLE _xcfw_nm_rc
@@ -371,7 +347,7 @@ function(_qgc_gst_create_ios_targets)
         if(NOT _xcfw_nm_rc EQUAL 0)
             foreach(_xcfw_arch IN LISTS CMAKE_OSX_ARCHITECTURES)
                 execute_process(
-                    COMMAND "${_xcfw_nm}" -arch "${_xcfw_arch}" -gjU "${_gst_xcframework_lib}"
+                    COMMAND "${_xcfw_nm}" -arch "${_xcfw_arch}" -gjU "${archive}"
                     OUTPUT_VARIABLE _xcfw_nm_out
                     ERROR_VARIABLE _xcfw_nm_err
                     RESULT_VARIABLE _xcfw_nm_rc
@@ -389,7 +365,7 @@ function(_qgc_gst_create_ios_targets)
         if(NOT _xcfw_descs)
             message(
                 FATAL_ERROR
-                    "nm produced no plugin descriptors for ${_gst_xcframework_lib} (rc=${_xcfw_nm_rc})\n"
+                    "nm produced no plugin descriptors for ${archive} (rc=${_xcfw_nm_rc})\n"
                     "  tool:        ${_xcfw_nm}\n"
                     "  archs tried: ${CMAKE_OSX_ARCHITECTURES} (plus a no-arch attempt)\n"
                     "  stderr:      ${_xcfw_nm_err}\n"
@@ -403,19 +379,39 @@ function(_qgc_gst_create_ios_targets)
         file(
             WRITE "${_xcfw_cache_file}"
             "# Auto-generated cache of plugin descriptors enumerated from the iOS merged archive.\n"
-            "# Regenerated when the archive, GStreamer_VERSION or the archive's size or mtime changes.\n" "set(_xcfw_cached_key \"${_xcfw_cache_key}\")\n"
+            "# Regenerated when the archive, the SDK's version or the archive's size or mtime changes.\n" "set(_xcfw_cached_key \"${_xcfw_cache_key}\")\n"
             "set(_xcfw_descs \"${_xcfw_descs}\")\n"
         )
     endif()
-    _qgc_gst_ios_select_static_plugins("${_xcfw_descs}" "${GSTREAMER_PLUGINS}" _xcfw_registered)
-    list(LENGTH _xcfw_registered _xcfw_registered_count)
+    set(${out_var}
+        "${_xcfw_descs}"
+        PARENT_SCOPE
+    )
+endfunction()
+
+# _qgc_gst_create_ios_targets()
+# Creates the GStreamer:: targets and GStreamer::mobile from the merged archive (the layout's XCFRAMEWORK_LIB), without
+# pkg-config, and sets GStreamer_VERSION, GStreamer_LIBAVCODEC_VERSION and GSTREAMER_STATIC_PLUGINS in the caller's
+# scope.
+# cmake-lint: disable=C0103,E1121
+function(_qgc_gst_create_ios_targets)
+    qgc_gst_layout_get(INCLUDE_PATH _gst_include_path)
+    qgc_gst_layout_get(XCFRAMEWORK_LIB _gst_xcframework_lib)
+    _qgc_gst_ios_sdk_version("${_gst_include_path}" GStreamer_VERSION)
+    _qgc_gst_libavcodec_header_version("${_gst_include_path}" GStreamer_LIBAVCODEC_VERSION)
+
+    _qgc_gst_ios_usage_targets("${_gst_xcframework_lib}" "${_gst_include_path}")
+    _qgc_gst_ios_link_system_frameworks()
+
+    # GStreamer 1.28+ compiles every plugin into the merged archive but provides no registration entry point.
+    # Enumerate the plugin descriptors in the archive and register the requested ones: registration is what links
+    # a plugin's objects in, so the archive's other plugins (some GPL) stay out of the app.
+    _qgc_gst_ios_plugin_descriptors("${_gst_xcframework_lib}" "${GStreamer_VERSION}" _xcfw_descs)
+    _qgc_gst_ios_select_static_plugins("${_xcfw_descs}" "${GSTREAMER_PLUGINS}" GSTREAMER_STATIC_PLUGINS)
+    list(LENGTH GSTREAMER_STATIC_PLUGINS _xcfw_registered_count)
     list(LENGTH GSTREAMER_PLUGINS _xcfw_requested_count)
     list(LENGTH _xcfw_descs _xcfw_archived_count)
     message(STATUS "GStreamer iOS SDK: registering ${_xcfw_registered_count} of the ${_xcfw_requested_count} " "requested plugins (${_xcfw_archived_count} in the archive)")
-    set(GSTREAMER_STATIC_PLUGINS
-        "${_xcfw_registered}"
-        PARENT_SCOPE
-    )
 
     # The component checks in Orchestrator.cmake look for GStreamer::<component>; here they are shims over the one
     # archive.
@@ -426,5 +422,6 @@ function(_qgc_gst_create_ios_targets)
         endif()
     endforeach()
 
-    _qgc_gst_ios_mobile_framework(${_xcfw_registered})
+    _qgc_gst_ios_mobile_framework(${GSTREAMER_STATIC_PLUGINS})
+    return(PROPAGATE GStreamer_VERSION GStreamer_LIBAVCODEC_VERSION GSTREAMER_STATIC_PLUGINS)
 endfunction()

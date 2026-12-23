@@ -115,7 +115,7 @@ private:
 /// when they match. Also a mismatch when the import fails: toImage() would then quietly convert the CPU map.
 QString vulkanImportMismatch(std::unique_ptr<GstDmaBufVideoBuffer> frame, QRhi& rhi, GstSample* reference, const GstVideoInfo& referenceInfo, bool subsampled)
 {
-    const QVideoFrameFormat format = frame->format();
+    const QVideoFrameFormat format = frame->surfaceFormat();
     {
         QVideoFrameTexturesUPtr none;
         const QVideoFrameTexturesUPtr textures = frame->mapTextures(rhi, none);
@@ -124,12 +124,7 @@ QString vulkanImportMismatch(std::unique_ptr<GstDmaBufVideoBuffer> frame, QRhi& 
         }
     }
     const quint64 failuresBefore = GstHwPathTelemetry::snapshot().count(HwVideoBufferPath::DmaBuf, GstHwPathTelemetry::Counter::MapFailures);
-    QImage actual = QVideoFrame(std::make_unique<GstTest::RhiBoundVideoBuffer>(std::move(frame), &rhi)).toImage();
-    // Qt's converter draws its quad without QRhi::clipSpaceCorrMatrix(), so under Vulkan, whose clip space points
-    // down, the image comes out upside down.
-    if (!rhi.isYUpInNDC()) {
-        actual.flip(Qt::Vertical);
-    }
+    const QImage actual = GstTest::rhiBoundFrame(std::move(frame), &rhi).toImage();
     if (GstHwPathTelemetry::snapshot().count(HwVideoBufferPath::DmaBuf, GstHwPathTelemetry::Counter::MapFailures) != failuresBefore) {
         return QStringLiteral("the frame was converted from its CPU map, not from the imported textures");
     }

@@ -8,28 +8,32 @@
 
 #include <QtCore/QCoreApplication>
 
+#include "FrameOrderHinter.h"
 #include "GStreamerDecoderRanks.h"
 #include "GStreamerHelpers.h"
 #include "GStreamerLibavWorkaround.h"
 #include "GstVideoReceiver.h"
+#include "HeldFrameDrainer.h"
 #include "HwBuffers/HwBuffers.h"
+#include "OrientationTagger.h"
 #include "PipelineDotDumper.h"
 #include "PipelineStatsProbe.h"
 #include "StreamSupervisor.h"
 #include "StreamWatchdog.h"
+#include "VideoDecoderOptions.h"
 #include "gstqgc/GstQgcSinkBin.h"
 #include "gstqgc/gstqgcqvideosink.h"
 
 namespace {
 
 constexpr guint kDisplayQueueMaxBuffers = 2;
-// How long the keyframe gate waits for a keyframe: time for one that was asked for to arrive, and most streams' own
-// keyframe interval. A stream without keyframes (intra refresh), or one whose sender takes no requests, would
-// otherwise freeze for good, or for a whole GOP, after a dropped frame.
-constexpr qint64 kMaxGateMs = 2000;
 
-// The most frames a software decoder is asked to decode at once: the setting's range. Each delays the picture.
-constexpr int kMaxFrameThreads = 4;
+/// For the hardware decoders of the platform.
+#if defined(Q_OS_ANDROID) || defined(Q_OS_APPLE)
+constexpr auto kHintedFrameBuffers = H264FrameOrderHint::FrameBuffers::Fewest;
+#else
+constexpr auto kHintedFrameBuffers = H264FrameOrderHint::FrameBuffers::OneSpare;
+#endif
 
 /// decodebin3's "select-stream": only video is decoded, so that no audio decoder is built. decodebin3 asks on the
 /// streaming thread that brings the stream. A SELECT_STREAMS event can't be sent from there: sending it takes the
@@ -75,7 +79,7 @@ int decodeOnFrameThreads(GstElement* decoder, int threads)
     if ((threads <= 1) || !g_object_class_find_property(decoderClass, "thread-type") || !g_object_class_find_property(decoderClass, "max-threads")) {
         return 0;
     }
-    threads = std::min(threads, kMaxFrameThreads);
+    threads = std::min(threads, kMaxDecoderFrameThreads);
     gst_util_set_object_arg(G_OBJECT(decoder), "thread-type", "frame");
     g_object_set(decoder, "max-threads", threads, nullptr);
     return threads;
@@ -138,14 +142,19 @@ bool DecodingBranch::build()
     // Tiny and leaky: the live display must drop its oldest frame on backpressure, never stall the tee. The
     // backpressure comes late, though: ahead of its decoder, decodebin3's multiqueue first buffers the stream, by
     // time and with no limit on buffers. It holds its min-interleave-time: 250 ms by default, the decoder's latency
-    // plus 100 ms once the decoder reports one, and no less than the pipeline's latency (GStreamer 1.24, and the
-    // later 1.22 releases). Only a decoder that falls further behind than that makes this queue leak.
+    // plus 100 ms once the decoder reports one, and no less than the pipeline's latency. Only a
+    // decoder that falls further behind than that makes this queue leak.
     gst_util_set_object_arg(G_OBJECT(queue), "leaky", "downstream");
     g_object_set(queue, "max-size-buffers", kDisplayQueueMaxBuffers, "max-size-bytes", 0, "max-size-time", G_GUINT64_CONSTANT(0), nullptr);
 
     // "overrun" announces a leak; the gate's probe sees whether one followed.
     _head.onOverrun(G_CALLBACK(_onQueueOverrun), this);
     const GStreamer::GstPadPtr queueSrc = GStreamer::adoptPad(gst_element_get_static_pad(queue, "src"));
+    // Ahead of the gate and the valve: a message that arrives while they are closed holds for the frames after it.
+    GStreamer::tagDisplayOrientation(queueSrc.get());
+    if (_lowLatency) {
+        GStreamer::hintFrameOrder(queueSrc.get(), kHintedFrameBuffers);
+    }
     (void) _keyframeGate.add(queueSrc.get(), GST_PAD_PROBE_TYPE_BUFFER, _gateProbe, this);
     return true;
 }
@@ -281,6 +290,7 @@ DecodingBranch::StatsSample DecodingBranch::sampleStats()
         .displayPath = _displayPath,
         .gpuFallbacks = _retiredGpuFallbacks + sinceStart.gpuFallbacks,
         .decoderRestarts = _decoderRestarts,
+        .pastTimestampMs = sinceSample.pastTimestamp.averageMs(),
     };
 }
 
@@ -493,7 +503,7 @@ GstPadProbeReturn DecodingBranch::_gateProbe(GstPad* /*pad*/, GstPadProbeInfo* i
     }
     if (buffer && GST_BUFFER_FLAG_IS_SET(buffer, GST_BUFFER_FLAG_DELTA_UNIT)) {
         const qint64 now = StreamWatchdog::now();
-        if ((now - self->_gateClosedAtMs.load(std::memory_order_relaxed)) < kMaxGateMs) {
+        if ((now - self->_gateClosedAtMs.load(std::memory_order_relaxed)) < kMaxKeyframeWait.count()) {
             (void) self->_framesDropped.fetch_add(1, std::memory_order_relaxed);
             // The gate's time is not the decoder's: with the shortest stream timeout the decoder counts as stalled
             // after as long as the gate may stay closed.
@@ -502,12 +512,12 @@ GstPadProbeReturn DecodingBranch::_gateProbe(GstPad* /*pad*/, GstPadProbeInfo* i
         }
         // Told once at a level that shows: the same holds for every later request to this stream's sender.
         if (!self->_gateTimeoutWarned.exchange(true, std::memory_order_relaxed)) {
-            qCWarning(GstVideoReceiverLog) << "No keyframe within" << kMaxGateMs
+            qCWarning(GstVideoReceiverLog) << "No keyframe within" << kMaxKeyframeWait.count()
                                            << "ms of the request that followed a dropped frame: the picture goes on "
                                               "without one. The stream's sender may not take keyframe requests."
                                            << self->_context.redactedUri;
         } else {
-            qCDebug(GstVideoReceiverLog) << "No keyframe within" << kMaxGateMs << "ms of the request" << self->_context.redactedUri;
+            qCDebug(GstVideoReceiverLog) << "No keyframe within" << kMaxKeyframeWait.count() << "ms of the request" << self->_context.redactedUri;
         }
     }
     self->_gateClosed.store(false, std::memory_order_relaxed);
@@ -569,6 +579,10 @@ void DecodingBranch::_onDecoderElementAdded(GstBin* decodebin, GstBin* /*subBin*
                                            << (singleThread ? "- on one thread, as this FFmpeg's HEVC slice threads can deadlock" : "")
                                            << ((frameThreads > 0) ? QStringLiteral("- on %1 frame threads").arg(frameThreads) : QString());
     const QString name = QString::fromUtf8(gst_plugin_feature_get_name(GST_PLUGIN_FEATURE(factory)));
+    if (GStreamer::decoderFamilyForFactory(name.toUtf8().constData()) == VideoDecoderOption::VideoToolbox) {
+        // vtdec holds back 16 frames of any H.265 stream up to 4K, half a second at 30 frames per second.
+        GStreamer::drainAfterEachH265Frame(element, /*assumeInOrder=*/self->_lowLatency);
+    }
     const bool hardware = GStreamer::isHardwareDecoderFactory(factory);
 
     self->_context.post([self, name, hardware, decoder = GStreamer::shareObject(GST_ELEMENT(decodebin)), plugged = GStreamer::shareObject(element)]() {

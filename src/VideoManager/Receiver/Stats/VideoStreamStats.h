@@ -8,10 +8,11 @@
 /// One video stream's health, as its VideoReceiver measured it last: about once a second while it streams.
 ///
 /// A field that doesn't apply to the stream is -1, which tells it apart from a measured zero: the RTP fields for a
-/// stream whose RTP packets nothing counts (MPEG-TS, Qt Multimedia, FFmpeg), those only an RTP jitter buffer measures
-/// (late, duplicate and retransmitted packets) for a stream without one (UDP RTP in low-latency mode), latencyMs while
-/// the pipeline can't tell its latency, keyframeIntervalMs until two keyframes arrived and the recording fields while
-/// not recording. Strings are empty until known.
+/// stream whose RTP packets nothing counts (MPEG-TS, Qt Multimedia, FFmpeg's RTSP), those only an RTP jitter buffer
+/// measures (late, duplicate and retransmitted packets) for a stream without one (UDP RTP in low-latency mode, FFmpeg),
+/// latencyMs while no frame is shown and for a source that can't measure it (Qt Multimedia, a USB camera),
+/// keyframeIntervalMs until two keyframes arrived and the recording fields while not recording. Strings are empty until
+/// known.
 struct VideoStreamStats
 {
     Q_GADGET
@@ -70,8 +71,8 @@ public:
     /// Compressed video received over the last few seconds, in kbit/s; -1 for a source that can't count it (Qt
     /// Multimedia's player, a USB camera).
     double bitrateKbps = 0.0;
-    /// Since the stream started: frames the display dropped to keep up with the stream; -1 for a USB camera, whose
-    /// frames nothing counts before they are shown.
+    /// Since the stream started: frames dropped to keep up with the stream, by the display or ahead of the decoder; -1
+    /// for a USB camera, whose frames nothing counts before they are shown.
     qint64 framesDropped = 0;
     /// RTP packets lost since the stream started.
     qint64 packetsLost = -1;
@@ -79,7 +80,8 @@ public:
     double lossPercent = -1.0;
     /// RTP interarrival jitter (RFC 3550), averaged over the last packets.
     double jitterMs = -1.0;
-    /// The pipeline's minimum latency, the playout delay it adds on top of the network's.
+    /// From a frame's arrival to its handover to the display, averaged over the frames of the last interval: what the
+    /// receiver adds on top of the camera's and the network's delay.
     double latencyMs = -1.0;
     /// The decoder's element factory, e.g. "avdec_h264".
     QString decoder;

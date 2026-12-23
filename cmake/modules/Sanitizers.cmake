@@ -257,6 +257,8 @@ leak:libpulse
 # FFmpeg, under Qt Multimedia and gst-libav: it leaks a little per stream and per decoded frame, in stacks that end
 # at av_malloc.
 leak:libavutil
+# The same in the GStreamer that tools/setup/build_gstreamer.py builds, whose gst-libav has FFmpeg built in.
+leak:libgstlibav
 # x265, which the tests' H.265 stream server encodes with, doesn't free its encoder's tables.
 leak:libx265
 # libsrt, which gst-libav's FFmpeg loads: an allocation of its static initializers is reported now and then.

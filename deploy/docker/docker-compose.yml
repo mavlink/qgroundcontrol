@@ -12,6 +12,8 @@ services:
       context: ../..
       dockerfile: deploy/docker/Dockerfile
       target: linux
+      args:
+        BUILD_GSTREAMER: "1"
     image: qgc-ubuntu-docker
     user: "${QGC_UID:-1000}:${QGC_GID:-1000}"
     environment:
@@ -31,6 +33,7 @@ services:
         APT_EXTRA: "gcc-12 g++-12"
         CC_PIN: "gcc-12"
         CXX_PIN: "g++-12"
+        BUILD_GSTREAMER: "1"
     image: qgc-ubuntu-2204-docker
     user: "${QGC_UID:-1000}:${QGC_GID:-1000}"
     environment:
@@ -63,6 +66,7 @@ services:
       target: linux
       args:
         BASE_REF: "public.ecr.aws/docker/library/debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e"
+        BUILD_GSTREAMER: "1"
     image: qgc-debian-docker
     user: "${QGC_UID:-1000}:${QGC_GID:-1000}"
     environment:

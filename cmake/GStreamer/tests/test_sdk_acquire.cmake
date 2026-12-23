@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.25)
 # Drives qgc_gst_acquire_sdk offline: the archive is pre-seeded in the cache and pinned, so the
 # download step is a verified cache hit and only locking, extraction and stamping are exercised.
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}/..")
-include("${CMAKE_CURRENT_LIST_DIR}/_assert.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/../../tests/_assert.cmake")
 include(Acquire)
 
 qgc_test_sandbox(_sandbox sdk-acquire)

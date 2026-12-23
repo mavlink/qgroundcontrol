@@ -16,6 +16,7 @@
 #include <QtMultimedia/QVideoFrameFormat>
 #include <QtMultimedia/QVideoSink>
 
+#include "GstFrameTiming.h"
 #include "GstQgcFrameDelivery.h"
 #include "GstQgcFrameMap.h"
 #include "GstQgcSinkPolicy.h"
@@ -51,6 +52,10 @@ struct PrivState
     // the render target or the DMABuf import state: building may query EGL.
     GstCaps* offered_caps = nullptr;
     GstQgc::SinkCapsPolicy offered_policy;
+    // The layout of the negotiated caps, and the one whose failed DMABuf imports have this sink offer none; both under
+    // GST_OBJECT_LOCK.
+    std::optional<GstHw::DmaBufLayout> layout;
+    std::optional<GstHw::DmaBufLayout> refused_layout;
     // Negotiated state: set_caps/stop write it and show_frame reads it, all serialised by GstBaseSink.
     GstVideoInfo video_info = {};
     QVideoFrameFormat format;
@@ -95,17 +100,32 @@ PrivState* sink_state(GstElement* element)
     return (element && GST_IS_QGC_Q_VIDEO_SINK(element)) ? priv_of(GST_QGC_Q_VIDEO_SINK(element)) : nullptr;
 }
 
+/// Whether failed imports have disabled the DMABuf path for this sink's stream; under GST_OBJECT_LOCK. The stream then
+/// renegotiates to other memory, so the layout that failed is remembered: by its new one, the sink would offer DMABuf
+/// again, and the stream go back and forth.
+bool dma_buf_refused_locked(PrivState* p)
+{
+    if (p->refused_layout && !HwBuffers::dmaBufImportDisabled(*p->refused_layout)) {
+        p->refused_layout.reset();
+    }
+    if (!p->refused_layout && p->layout && HwBuffers::dmaBufImportDisabled(*p->layout)) {
+        p->refused_layout = p->layout;
+    }
+    return p->refused_layout.has_value();
+}
+
 /// What the sink reads now: the environment it was given (setSinkEnvironment()), else the process's. Either is
-/// without its DMABuf display while an import failure has that path disabled.
+/// without its DMABuf display while failed imports have that path disabled for the sink's stream.
 GstQgc::SinkEnvironment environment_now(GstQgcQVideoSink* self)
 {
     GST_OBJECT_LOCK(self);
     std::optional<GstQgc::SinkEnvironment> environment = priv_of(self)->environment;
+    const bool dmaBufRefused = dma_buf_refused_locked(priv_of(self));
     GST_OBJECT_UNLOCK(self);
     if (!environment) {
         environment = GstQgc::currentSinkEnvironment();
     }
-    if (HwBuffers::dmaBufImportDisabled()) {
+    if (dmaBufRefused) {
         environment->dmaBufDisplay = nullptr;
     }
     return *environment;
@@ -155,8 +175,8 @@ GstCaps* offered_caps(GstQgcQVideoSink* self)
 
 /// The caps policy now. Asks upstream to renegotiate when it differs from the one get_caps last offered caps for: the
 /// render target changed (the scene graph came up after negotiation, or Qt fell back to another graphics API), the
-/// DMABuf path started or stopped importing (Qt's EGLDisplay became known, or an import failure disabled the path), or
-/// Qt's Direct3D 11 device turned out to open D3D12 resources.
+/// DMABuf path started or stopped importing (Qt's EGLDisplay became known, or failed imports disabled it for the
+/// stream), or Qt's Direct3D 11 device turned out to open D3D12 resources.
 GstQgc::SinkCapsPolicy reconfigure_on_policy_change(GstQgcQVideoSink* self)
 {
     PrivState* const p = priv_of(self);
@@ -307,6 +327,9 @@ static gboolean gst_qgc_q_video_sink_set_caps(GstBaseSink* bsink, GstCaps* caps)
     // negotiated fields the downstream frame mapping relies on.
     p->cached_caps = gst_caps_ref(caps);
     p->gpu_caps = caps_carry_gpu_memory(caps);
+    GST_OBJECT_LOCK(self);
+    p->layout = GstHw::dmaBufLayout(caps, parsedInfo);
+    GST_OBJECT_UNLOCK(self);
     p->path_session.startEpoch();
 
     qCInfo(GstQgcQVideoSinkLog).noquote() << "set_caps: format=" << gst_video_format_to_string(GST_VIDEO_INFO_FORMAT(&parsedInfo)) << w << "x" << h
@@ -372,7 +395,7 @@ static GstFlowReturn gst_qgc_q_video_sink_show_frame(GstVideoSink* vsink, GstBuf
         p->counters.noteDropped();
         return GST_FLOW_OK;  // QVideoSink unbound while mapping
     }
-    const quint64 delivered = p->counters.noteDelivered(mapped.gpuPath, delivery.superseded);
+    const quint64 delivered = p->counters.noteDelivered(mapped.gpuPath, delivery.superseded, GStreamer::delayPastTimestamp(GST_ELEMENT(self), GST_BASE_SINK(self)->segment, buf));
     p->path_session.onDelivered(mapped, p->counters);
 
     if (delivered == 1) {
@@ -421,6 +444,10 @@ static gboolean gst_qgc_q_video_sink_stop(GstBaseSink* bsink)
     PrivState* p = priv_of(self);
     gst_clear_caps(&p->cached_caps);
     p->gpu_caps = false;
+    GST_OBJECT_LOCK(self);
+    p->layout.reset();
+    p->refused_layout.reset();
+    GST_OBJECT_UNLOCK(self);
     p->path_session.stop();
     p->stream_orientation.store(GST_VIDEO_ORIENTATION_IDENTITY, std::memory_order_relaxed);
     p->delivery.dropPending();
@@ -655,6 +682,12 @@ QSize sinkPictureSize(GstElement* sink)
     }
     const QSize size(p->picture_width.load(std::memory_order_relaxed), p->picture_height.load(std::memory_order_relaxed));
     return size.isEmpty() ? QSize() : size;
+}
+
+bool sinkStreamOriented(GstElement* sink)
+{
+    const PrivState* const p = sink_state(sink);
+    return p && (p->stream_orientation.load(std::memory_order_relaxed) != GST_VIDEO_ORIENTATION_IDENTITY);
 }
 
 SinkStats sinkStats(GstElement* sink)

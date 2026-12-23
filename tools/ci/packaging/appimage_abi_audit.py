@@ -56,6 +56,7 @@ SYSTEM_LIBRARIES = frozenset(
         "ld-linux-x86-64.so.2",
         "libEGL.so.1",
         "libGL.so.1",
+        "libGLX.so.0",
         "libICE.so.6",
         "libSM.so.6",
         "libX11-xcb.so.1",
@@ -86,7 +87,19 @@ SYSTEM_LIBRARIES = frozenset(
 )
 # Plugins for a desktop's own service. Where that is not installed, Qt goes on without the plugin.
 DESKTOP_PLUGINS = {
-    "libqgtk3.so": frozenset({"libatk-1.0.so.0", "libgdk-3.so.0", "libgtk-3.so.0"}),
+    # GTK itself links the others.
+    "libqgtk3.so": frozenset(
+        {
+            "libatk-1.0.so.0",
+            "libcairo-gobject.so.2",
+            "libcairo.so.2",
+            "libgdk-3.so.0",
+            "libgdk_pixbuf-2.0.so.0",
+            "libgtk-3.so.0",
+            "libpango-1.0.so.0",
+            "libpangocairo-1.0.so.0",
+        }
+    ),
     "libqtexttospeech_speechd.so": frozenset({"libspeechd.so.2"}),
 }
 

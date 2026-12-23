@@ -15,19 +15,42 @@
 #include "gstqgc/GstQgcSinkPolicy.h"
 #include "gstqgc/GstQgcTestSupport.h"
 
+void GstQgcSinkPipelineTest::_testPtsAndColorimetry_data()
+{
+    QTest::addColumn<QString>("colorimetry");
+    QTest::addColumn<QSize>("size");
+    QTest::addColumn<QVideoFrameFormat::ColorSpace>("colorSpace");
+    QTest::addColumn<QVideoFrameFormat::ColorRange>("colorRange");
+
+    const QSize sd(64, 48);
+    const QSize hd(1280, 720);
+    QTest::newRow("bt709") << "bt709" << sd << QVideoFrameFormat::ColorSpace_BT709 << QVideoFrameFormat::ColorRange_Video;
+    // "range:matrix:transfer:primaries", as the parsers give it for a camera that tells no more than its range.
+    QTest::newRow("full-range-no-matrix-sd") << "1:0:0:0" << sd << QVideoFrameFormat::ColorSpace_BT601 << QVideoFrameFormat::ColorRange_Full;
+    QTest::newRow("full-range-no-matrix-hd") << "1:0:0:0" << hd << QVideoFrameFormat::ColorSpace_BT709 << QVideoFrameFormat::ColorRange_Full;
+    QTest::newRow("limited-range-no-matrix") << "2:0:0:0" << hd << QVideoFrameFormat::ColorSpace_BT709 << QVideoFrameFormat::ColorRange_Video;
+}
+
 void GstQgcSinkPipelineTest::_testPtsAndColorimetry()
 {
     GSTTEST_SKIP_UNLESS_FACTORIES("videotestsrc");
+    QFETCH(QString, colorimetry);
+    QFETCH(QSize, size);
+    QFETCH(QVideoFrameFormat::ColorSpace, colorSpace);
+    QFETCH(QVideoFrameFormat::ColorRange, colorRange);
+
     QVideoSink videoSink;
-    const auto r = GstQgcTest::runPipelineThroughQVideoSink(videoSink, "video/x-raw,format=I420,width=64,height=48,framerate=30/1,colorimetry=(string)bt709",
-                                                            /*numBuffers=*/5, /*config=*/{}, "do-timestamp=true");
+    const QByteArray capsLine =
+        QStringLiteral("video/x-raw,format=I420,width=%1,height=%2,framerate=30/1,colorimetry=(string)%3").arg(size.width()).arg(size.height()).arg(colorimetry).toLatin1();
+    const auto r = GstQgcTest::runPipelineThroughQVideoSink(videoSink, capsLine.constData(), /*numBuffers=*/5, /*config=*/{}, "do-timestamp=true");
     QVERIFY2(r.eos, qUtf8Printable(r.errorMessage));
     QVERIFY(r.frameCount > 0);
-    QCOMPARE(r.lastFormat.frameSize(), QSize(64, 48));
+    QCOMPARE(r.lastFormat.frameSize(), size);
     // The bin leaves YUV to Qt's shaders instead of converting it to RGB.
     QCOMPARE(r.lastFormat.pixelFormat(), QVideoFrameFormat::Format_YUV420P);
     QVERIFY2(r.lastStartTime >= 0, "GstBuffer PTS not forwarded to QVideoFrame::startTime");
-    QCOMPARE(r.lastFormat.colorSpace(), QVideoFrameFormat::ColorSpace_BT709);
+    QCOMPARE(r.lastFormat.colorSpace(), colorSpace);
+    QCOMPARE(r.lastFormat.colorRange(), colorRange);
     QCOMPARE(r.lastFormat.streamFrameRate(), 30.0);
 }
 

@@ -35,7 +35,7 @@ void RtpPacketCounterTest::_testRtpPacketCounter_data()
     row("loss across the wraparound", {65534, 1}, 2, 2);
     row("late packet across the wraparound", {65535, 1, 0}, 3, 0);
     row("before the first packet", {100, 99, 101}, 2, 0);
-    const int window = RtpPacketCounter::kReorderWindow;
+    const int window = RtpSequenceTracker::kReorderWindow;
     row("late at the end of the reorder window", {200, 200 + window, 201}, 3, quint64(window - 2));
     row("too late for the reorder window", {200, 201 + window, 201}, 2, quint64(window));
     row("longest loss", {0, 2999}, 2, 2998);
@@ -86,7 +86,7 @@ void RtpPacketCounterTest::_testRtpPacketCounterDropoutFollowsPacketRate_data()
     QTest::newRow("12 s of a 1500 packets/s stream") << 1500 << 18000 << false;
     QTest::newRow("5 s of a 100 packets/s stream") << 100 << 500 << true;
     QTest::newRow("20 s of a 100 packets/s stream") << 100 << 2000 << false;
-    // Not less than RtpPacketCounter::kMinDropout, however few packets a stream has.
+    // Not less than RtpSequenceTracker::kMinDropout, however few packets a stream has.
     QTest::newRow("20 s of a 1 packet/s stream") << 1 << 20 << true;
 }
 

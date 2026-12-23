@@ -9,6 +9,7 @@
 #include <QtMultimedia/QVideoSink>
 #include <QtQml/QQmlEngine>
 #include <QtQuick/QQuickItem>
+#include <QtQuick/QQuickWindow>
 #include <QtTest/QSignalSpy>
 
 #include "AppSettings.h"
@@ -91,6 +92,37 @@ void VideoManagerTest::_testSettingChangesCoalesce()
     QCOMPARE(_primary->config().uri, QStringLiteral("rtsp://cam.local/other"));
     QVERIFY(_primary->config().lowLatency);
     QCOMPARE(_primary->config().timeout, std::chrono::seconds(15));
+}
+
+void VideoManagerTest::_testTrustedCertificateIsSaved()
+{
+    Fact* const accept = _videoSettings->acceptSelfSignedCertificates();
+    Fact* const trusted = _videoSettings->trustedCertificates();
+    _facts->set(trusted, QStringLiteral("other.local:322|0a"));
+    _facts->set(accept, true);
+    _facts->set(_videoSettings->videoSource(), QString(VideoSettings::videoSourceRTSP));
+    _facts->set(_videoSettings->rtspUrl(), QStringLiteral("rtsps://user:pass@cam.local/main"));
+    _settle();
+    QVERIFY(_primary->config().acceptSelfSignedCertificate);
+    QVERIFY(_primary->config().trustedCertificate.isEmpty());
+    const VideoReceiver::Config untrusted = _primary->config();
+
+    emit _primary->certificateTrusted(QStringLiteral("cam.local:322"), QStringLiteral("0b"));
+    // Of another stream of the server that connected at the same time: the first one stays.
+    emit _primary->certificateTrusted(QStringLiteral("cam.local:322"), QStringLiteral("0c"));
+    _settle();
+    QCOMPARE(trusted->rawValue().toString(), QStringLiteral("other.local:322|0a cam.local:322|0b"));
+    QCOMPARE(_primary->config().trustedCertificate, QStringLiteral("0b"));
+    QVERIFY(_primary->config().sameStreamAs(untrusted));
+
+    _facts->set(accept, false);
+    _settle();
+    QVERIFY(trusted->rawValue().toString().isEmpty());
+    QVERIFY(!_primary->config().acceptSelfSignedCertificate);
+    QVERIFY(!_primary->config().sameStreamAs(untrusted));
+    // Late, from a stream that was still playing.
+    emit _primary->certificateTrusted(QStringLiteral("cam.local:322"), QStringLiteral("0b"));
+    QVERIFY(trusted->rawValue().toString().isEmpty());
 }
 
 void VideoManagerTest::_testRestartingSettingsRestartStreams_data()
@@ -825,25 +857,31 @@ void VideoManagerTest::_testScreenshotFailuresReachUser_data()
 {
     // The file is relative to the test's directory; none asks for the default, in the photo save path.
     QTest::addColumn<bool>("onDisplay");
+    QTest::addColumn<bool>("onRenderThread");
     QTest::addColumn<QString>("file");
     QTest::addColumn<QString>("message");
 
-    QTest::newRow("no video on display") << false << "shot.png" << "no video is on display";
-    QTest::newRow("file can't be written") << true << "missing/shot.png" << "Unable to save the photo shot\\.png";
-    QTest::newRow("no save path") << true << QString() << "save path must be specified";
+    QTest::newRow("no video on display") << false << false << "shot.png" << "no video is on display";
+    QTest::newRow("file can't be written") << true << false << "missing/shot.png" << "Unable to save the photo shot\\.png";
+    QTest::newRow("window not drawn") << true << true << "shot.png" << "Unable to save the photo shot\\.png";
+    QTest::newRow("no save path") << true << false << QString() << "save path must be specified";
 }
 
 void VideoManagerTest::_testScreenshotFailuresReachUser()
 {
     QFETCH(bool, onDisplay);
+    QFETCH(bool, onRenderThread);
     QFETCH(QString, file);
     QFETCH(QString, message);
 
     _facts->set(SettingsManager::instance()->appSettings()->savePath(), QString());
 
     QQmlEngine engine;
+    QQuickWindow hidden;
     const std::unique_ptr<QQuickItem> output = createVideoOutput(engine);
     QVERIFY(output);
+    output->setParentItem(hidden.contentItem());
+    _primary->onRenderThread = onRenderThread;
     if (onDisplay) {
         _videoManager->primaryStream()->registerVideoOutput(output.get());
         QImage frame(QSize(64, 48), QImage::Format_RGBA8888);
@@ -854,7 +892,7 @@ void VideoManagerTest::_testScreenshotFailuresReachUser()
     QSignalSpy errorSpy(_videoManager->primaryStream(), &VideoStreamController::errorOccurred);
 
     const bool written = onDisplay && !file.isEmpty();
-    if (written) {
+    if (written && !onRenderThread) {
         // A debug build of Qt, which a Windows Debug build links, warns of the failed write as well.
         ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("^QImage::save: failed to write")));
         expectLogMessage("Video.VideoScreenshot", QtWarningMsg, QRegularExpression(QStringLiteral("Failed to save screenshot")));
@@ -867,6 +905,8 @@ void VideoManagerTest::_testScreenshotFailuresReachUser()
     if (written) {
         // The file is written, or not, off the GUI thread.
         QVERIFY_SIGNAL_COUNT_WAIT(errorSpy, 1, TestTimeout::mediumMs());
+    }
+    if (written && !onRenderThread) {
         verifyExpectedLogMessage();
     }
     if (written || !onDisplay) {
@@ -906,14 +946,30 @@ void VideoManagerTest::_testForcedAspectRatioAppliesToConfiguredStream()
     QVERIFY(!_primary->displayConfig().disablePixelAspectRatio);
 }
 
+void VideoManagerTest::_testScreenshotFollowsForcedAspectRatio_data()
+{
+    QTest::addColumn<bool>("onRenderThread");
+
+    QTest::newRow("converted on the GUI thread") << false;
+    QTest::newRow("converted on the render thread") << true;
+}
+
 void VideoManagerTest::_testScreenshotFollowsForcedAspectRatio()
 {
+    QFETCH(bool, onRenderThread);
+
     _facts->set(_videoSettings->forcedAspectRatio(), static_cast<int>(VideoSettings::AspectRatio16x9));
     InlineQmlEngine engine;
     const std::unique_ptr<QQuickItem> root = engine.create<QQuickItem>(kStreamOutputQml, {{QStringLiteral("stream"), QVariant::fromValue(_videoManager->primaryStream())}});
     QVERIFY2(root, qPrintable(engine.error()));
     auto* const output = root->findChild<QQuickItem*>(QStringLiteral("output"));
     QVERIFY(output);
+
+    QQuickWindow window;
+    root->setParentItem(window.contentItem());
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+    _primary->onRenderThread = onRenderThread;
 
     // A frame of 64 × 48 is saved as wide as the output shows it, with every row it has.
     showFrame(output, VideoTestHelpers::redTopLeftQuadrant());
@@ -978,6 +1034,14 @@ void VideoManagerTest::_testAdvertisedRotationTurnsVideo()
     _videoManager->grabImage(shot);
     QTRY_COMPARE_WITH_TIMEOUT(QImage(shot).size(), videoSize, TestTimeout::mediumMs());
     QCOMPARE(VideoTestHelpers::redCorner(QImage(shot)), std::optional<Qt::Corner>(static_cast<Qt::Corner>(redCorner)));
+
+    // A stream that says itself how it is turned has turned frames, and isn't turned again.
+    _primary->setPictureOriented(true);
+    QCOMPARE(stream->rotation(), 0);
+    QCOMPARE(output->property("orientation").toInt(), 0);
+    QCOMPARE(stream->videoSize(), QSize(64, 48));
+    _primary->setPictureOriented(false);
+    QCOMPARE(output->property("orientation").toInt(), rotation);
 
     // Without the camera's stream the video is upright again.
     stream->setStreamInfo(nullptr);

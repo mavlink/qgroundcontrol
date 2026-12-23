@@ -384,6 +384,7 @@ void VideoReceiverDelayTest::_testDelay()
     std::vector<double> readMs;
     QString decoder;
     QString pixelFormat;
+    double reportedMs = -1.0;
     int unreadable = 0;
     for (int start = 0; start < plan.starts; ++start) {
         DelayRun run(delayBackend, lowLatency, port, window);
@@ -419,6 +420,7 @@ void VideoReceiverDelayTest::_testDelay()
         unreadable = run.frames.unreadable;
         pixelFormat = QVideoFrameFormat::pixelFormatToString(run.frames.pixelFormat);
         const VideoStreamStats stats = run.receiver->stats();
+        reportedMs = stats.latencyMs;
         decoder = stats.decoder + (stats.hardwareDecoder ? QStringLiteral(" (hardware)") : QString());
     }
 
@@ -427,7 +429,7 @@ void VideoReceiverDelayTest::_testDelay()
         QStringLiteral(
             "DELAY | %1%2 | decoding asked: %3 | decoder: %4 | pixel format: %5 | first frame ms: %6, "
             "median of the later starts: %12 | delay of each start's first second ms: %13 | delay to sink ms of the "
-            "last start: median %7, p95 %8 | delay to pixels read ms: median %9, p95 %10 | unreadable frames: %11")
+            "last start: median %7, p95 %8 | delay to pixels read ms: median %9, p95 %10 | unreadable frames: %11 | latency the statistics tell ms: %14")
             .arg(QString::fromLatin1(backendName(delayBackend)), lowLatency ? QStringLiteral(" low latency") : QString(),
                  software ? QStringLiteral("software") : QStringLiteral("default"), decoder, pixelFormat)
             .arg(joinedMs(firstFrameMs))
@@ -437,7 +439,8 @@ void VideoReceiverDelayTest::_testDelay()
             .arg(percentile(readMs, 0.95), 0, 'f', 1)
             .arg(unreadable)
             .arg(laterStarts.isEmpty() ? QStringLiteral("none") : joinedMs({percentile(std::vector<double>(laterStarts.cbegin(), laterStarts.cend()), 0.5)}))
-            .arg(joinedMs(startDelayMs));
+            .arg(joinedMs(startDelayMs))
+            .arg(reportedMs, 0, 'f', 1);
     std::fprintf(stdout, "%s\n", qPrintable(result));
     std::fflush(stdout);
     const QString resultsFile = qEnvironmentVariable("QGC_DELAY_RESULTS");

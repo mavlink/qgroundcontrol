@@ -152,8 +152,8 @@ runs:
 
     # SDK payloads change independently of source declarations and are large.
     # Keep them out of the CPM archive and reuse an immutable SDK cache.
-    # macOS, Windows, Android and iOS builds download one; desktop Linux
-    # uses the system GStreamer. The key covers what selects, fetches
+    # macOS, Windows, Android and iOS builds download one; Linux uses the
+    # system GStreamer or builds one (linux.yml). The key covers what selects, fetches
     # and extracts the SDK (the build-config.json gstreamer section without its
     # plugin lists, cmake/GStreamer/{Packages,Acquire}.cmake and
     # cmake/GStreamer/acquire/), so other GStreamer CMake edits keep it.

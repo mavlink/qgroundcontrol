@@ -5,9 +5,9 @@
 class FFmpegVideoReceiver;
 
 /// FFmpegVideoReceiver against MockVideoStreamServer's streams, which need GStreamer to serve them: the kinds of stream
-/// it plays, the stop of a stream that is still connecting, its recordings, also across a reconnect, which the test
-/// reads back with libavformat, and an output set again, whose picture waits for a keyframe. Also that the video
-/// backend setting chooses it. VideoReceiverContractTest holds it to what every receiver does.
+/// it plays, also with packets out of order, the stop of a stream that is still connecting, its recordings, also across
+/// a reconnect, which the test reads back with libavformat, and an output set again, whose picture waits for a keyframe.
+/// Also that the video backend setting chooses it. VideoReceiverContractTest holds it to what every receiver does.
 class FFmpegVideoReceiverStreamTest : public GStreamerTestBase
 {
     Q_OBJECT
@@ -26,6 +26,7 @@ private slots:
     void _testChosenByBackendSetting();
     void _testPlaysMockStreams_data();
     void _testPlaysMockStreams();
+    void _testLowLatencyTakesSwappedPackets();
     void _testStopWhileConnectingIsPrompt_data();
     void _testStopWhileConnectingIsPrompt();
     void _testRecordsStream_data();

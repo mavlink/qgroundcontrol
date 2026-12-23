@@ -122,8 +122,7 @@ return to ccache.
     restore keys otherwise carry the old content into every later archive.
   - ArduPilot's parameter metadata lives here too: `qgc_git_sparse_checkout()` checks out only the
     parameter definitions of the pinned commit.
-- **GStreamer SDKs** have separate immutable caches (macOS, Windows, Android, iOS; desktop Linux
-  uses the system GStreamer). Keys cover the `gstreamer` section of `build-config.json` (except the
+- **GStreamer SDKs** have separate immutable caches (macOS, Windows, Android, iOS). Keys cover the `gstreamer` section of `build-config.json` (except the
   plugin allowlist), `cmake/GStreamer/Packages.cmake`, `Acquire.cmake`, and `acquire/`. They hold
   extracted trees without the downloaded archives. Each Android leg has its own copy, because it
   extracts only its ABIs. The macOS Release leg saves and the Debug leg
@@ -136,6 +135,7 @@ return to ccache.
 | --- | --- |
 | Qt SDKs (incl. Android, not iOS) | Host, target, arch, version, and a digest of modules, archive subset, and (except aqt) installer. Not saved for a reused preinstalled SDK, a fork PR, or a Copilot session |
 | apt `.deb`s | Distro, arch, month, package-list hash (`apt-debs-…`; a `category` install has its own family). Copilot sessions cannot save and use the `copilot-apt-debs` artifact ([runners.md](runners.md#copilot-agent-environments)) |
+| GStreamer built from source (`gstreamer-ubuntu-24.04-…`) | `build-gstreamer`, for `linux.yml`'s Release and sanitizer legs, keyed on architecture, `build-config.json`, and `build_gstreamer.py`'s sources. Release tags build it without the cache. The other Linux jobs use the system's |
 | Gradle User Home | S3 backend only, because on GitHub's cache it evicted compiler caches (#14474). PRs save too. `build-setup` restores it before CPM and Qt: hashing `**/*.gradle*` afterwards fails on Windows at `android_openssl`'s directory symlinks |
 | Grype vulnerability database | S3 backend only, because Anchore publishes a new 240 MB one each day. The digest is the key (`grype-db-v6-…`). A scan starts from the newest copy and uses it, up to 5 days old, when Anchore's server fails |
 | pre-commit (`prek-v1-*`) | prek hook environments keyed on `.pre-commit-config.yaml`, with fallback. A push that misses prepares every hook except TruffleHog and the Renovate validator, then saves; PRs only restore |

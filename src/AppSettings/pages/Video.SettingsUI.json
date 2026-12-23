@@ -97,7 +97,7 @@
         },
         {
             "heading": "Settings",
-            "keywords": ["aspect ratio", "low latency", "decoder", "hardware decode", "disable when disarmed", "gpu", "zero-copy", "backend", "gstreamer", "qt multimedia", "ffmpeg", "tiles", "audio", "sound"],
+            "keywords": ["aspect ratio", "low latency", "decoder", "hardware decode", "disable when disarmed", "gpu", "zero-copy", "backend", "gstreamer", "qt multimedia", "ffmpeg", "tiles", "audio", "sound", "rtsps", "certificate"],
             "showWhen": "!sourceDisabled && isStreamSource",
             "controls": [
                 {
@@ -128,6 +128,10 @@
                 },
                 {
                     "setting": "videoSettings.rtspAutoReconnect"
+                },
+                {
+                    "setting": "videoSettings.acceptSelfSignedCertificates",
+                    "showWhen": "decoderSettings"
                 },
                 {
                     "setting": "videoSettings.forceCpuVideoPath",

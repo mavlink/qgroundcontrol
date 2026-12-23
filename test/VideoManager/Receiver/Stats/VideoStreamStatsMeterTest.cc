@@ -1,5 +1,6 @@
 #include "VideoStreamStatsMeterTest.h"
 
+#include "FrameDelays.h"
 #include "RecordingPlan.h"
 #include "StreamSupervisor.h"
 #include "VideoStreamStats.h"
@@ -221,6 +222,26 @@ void VideoStreamStatsMeterTest::_testBitrateNeedsByteCount()
     QVERIFY(meter.update(counters, stats));
     QCOMPARE(stats.fps, 30.0);
     QCOMPARE(stats.bitrateKbps, -1.0);
+}
+
+void VideoStreamStatsMeterTest::_testFrameDelaysAverage()
+{
+    using std::chrono::milliseconds;
+    FrameDelays delays;
+    QCOMPARE(delays.averageMs(), std::nullopt);
+    delays.note(milliseconds(100));
+    delays.note(milliseconds(-40));
+    QCOMPARE(delays.averageMs(), std::optional(30.0));
+
+    const FrameDelays before = delays;
+    QCOMPARE((delays - before).averageMs(), std::nullopt);
+    delays.note(milliseconds(80));
+    QCOMPARE((delays - before).averageMs(), std::optional(80.0));
+
+    // The element that counts them was replaced.
+    delays = {};
+    delays.note(milliseconds(20));
+    QCOMPARE((delays - before).averageMs(), std::optional(20.0));
 }
 
 void VideoStreamStatsMeterTest::_testSamplerAddsSessionFields()

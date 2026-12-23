@@ -1,8 +1,8 @@
 {
   "$schema": "build-config.schema.json",
   "qt": {
-    "version": "6.12.0",
-    "minimum_version": "6.12.0",
+    "version": "6.12.1",
+    "minimum_version": "6.12.1",
     "modules": "qtgraphs qtpositioning qtspeech qtmultimedia qtserialport qtimageformats qtshadertools qtconnectivity qtquick3d qtsensors qtscxml qtwebsockets qthttpserver"
   },
   "android": {
@@ -15,8 +15,8 @@
       "mac": "ed304c5ede3718541e4f978e4ae870a4d853db74af6c16d920588d48523b9dee",
       "win": "cc610ccbe83faddb58e1aa68e8fc8743bb30aa5e83577eceb4cc168dae95f9ee"
     },
-    "ndk_version": "r27c",
-    "ndk_full_version": "27.2.12479018",
+    "ndk_version": "r30",
+    "ndk_full_version": "30.0.16248370",
     "java_version": "21",
     "openssl_version": "3.5.9",
     "openssl_sha256": "603f5602e2eef00d77fbd429d34dcd5822bb301757a1bc9cdb24c670f1eb859a"
@@ -33,7 +33,7 @@
   },
   "gstreamer": {
     "version": {
-      "minimum": "1.20.0",
+      "minimum": "1.24.0",
       "sdk": "1.28.9"
     },
     "package_url": "https://gstreamer.freedesktop.org/data/pkg",
@@ -73,9 +73,7 @@
         "udp",
         "videoparsersbad",
         "vpx",
-        "videoconvertscale",
-        "videoconvert",
-        "videoscale"
+        "videoconvertscale"
       ],
       "android": [
         "androidmedia",
@@ -118,9 +116,6 @@
     "ca_bundle_sha256": "427c064216761a1e72a8b30f0d954d08cb6e4435a82091fb865afd20c8497285"
   },
   "gstreamer_plugin_policy": {
-    "alternates": [
-      "videoconvertscale|videoconvert+videoscale"
-    ],
     "bundle_required": [
       "coreelements",
       "isomp4",

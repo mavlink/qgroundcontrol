@@ -9,9 +9,11 @@
 #include <QtCore/QString>
 #include <QtMultimedia/QVideoFrame>
 
+#include "FFmpegDecodeQueue.h"
 #include "FFmpegStreamRecorder.h"
 #include "FFmpegStreamSession.h"
-#include "RecordingPlan.h"
+#include "FrameDelays.h"
+#include "RecordingController.h"
 #include "SessionVideoReceiver.h"
 
 /// Also logs the receiver's FFmpegStreamSession.
@@ -22,7 +24,7 @@ Q_DECLARE_LOGGING_CATEGORY(FFmpegVideoReceiverLog)
 /// receivers play (VideoStreamUri::ffmpegSource()): RTSP, also over TCP (rtspt://), H.264 or H.265 RTP over UDP with
 /// payload type 96, and MPEG-TS over UDP or TCP.
 ///
-/// Each connection is an FFmpegStreamSession, which opens, reads and decodes the stream on a thread of its own and
+/// Each connection is an FFmpegStreamSession, which opens, reads and decodes the stream on threads of its own and
 /// hands each decoded frame to this receiver; a frame not yet shown when the next one arrives is dropped. Streaming
 /// once the stream's first video packet arrives; decoding while frames reach the output. A session that fails, or gets
 /// no packet, or no frame while displaying, for the config's timeout (5 s more for a server's first packet, and for the
@@ -32,7 +34,7 @@ Q_DECLARE_LOGGING_CATEGORY(FFmpegVideoReceiverLog)
 /// can't be bound twice.
 ///
 /// Records the stream as it arrives, without decoding it (FFmpegStreamRecorder), also with no output: from the next
-/// keyframe, and after a reconnect, and after each hour, in the next part its RecordingPlan names.
+/// keyframe, and after a reconnect, and after each hour, in the next part (RecordingController).
 ///
 /// Threading: everything here runs on the GUI thread, which also sets each frame on the output's QVideoSink. The
 /// sessions' and the recorder's threads reach it only through queued calls, and the frame they hand over under
@@ -55,6 +57,8 @@ protected:
 
     /// Once the sessions it replaces have ended.
     void openWhenReady() override;
+    bool canTrustCertificate() const override { return true; }
+
     void openSession(const VideoStreamUri::FFmpegSource& source) override;
     /// The session finishes on its thread.
     void closeSession() override;
@@ -63,6 +67,7 @@ protected:
     void beginRecording(const QString& file, FileFormat format, const RecordingEncoding& encoding) override;
     void endRecording() override;
     void startOver() override;
+    bool convertsOnRenderThread(const QVideoFrame& frame) const override;
 
 private:
     /// Tells the recorder what the recording records now: the current part's file, from the current session.
@@ -77,7 +82,7 @@ private:
     // FFmpegStreamSession::Listener, on the sessions' threads.
     void onSessionStreaming(quint64 session, const QString& codec) override;
     void onSessionDecoder(quint64 session, const FFmpegStreamSession::DecoderInfo& decoder) override;
-    void onSessionFrame(quint64 session, QVideoFrame frame) override;
+    void onSessionFrame(quint64 session, QVideoFrame frame, std::optional<FFmpegDecodeQueue::TimePoint> arrival) override;
     void onSessionDecoderFailed(quint64 session, const QString& message) override;
     void onSessionEnded(quint64 session, const std::optional<FFmpegStreamSession::Failure>& failure) override;
 
@@ -89,8 +94,7 @@ private:
 
     /// Destroyed after the sessions, which hand it their packets.
     std::unique_ptr<FFmpegStreamRecorder> _recorder;
-    /// The recording asked for, until it stops or fails.
-    std::optional<RecordingPlan> _recording;
+    RecordingController _recording{FFmpegVideoReceiverLog};
     std::unique_ptr<FFmpegStreamSession> _session;
     /// Asked to stop, and not ended yet.
     std::vector<std::unique_ptr<FFmpegStreamSession>> _endingSessions;
@@ -98,6 +102,8 @@ private:
     /// A session waits for those ending.
     bool _openPending = false;
     quint64 _framesShown = 0;
+    /// From arrival to _showFrame(), of the frames shown since the last sample.
+    FrameDelays _shownDelays;
     FFmpegStreamSession::DecoderInfo _decoderInfo;
     QString _codec;
     /// The session's stream can't be decoded: it goes on without a picture.
@@ -109,6 +115,7 @@ private:
     /// The newest frame handed over and not shown yet, of session _pendingFrameSession.
     QVideoFrame _pendingFrame;
     quint64 _pendingFrameSession = 0;
+    std::optional<FFmpegDecodeQueue::TimePoint> _pendingFrameArrival;
     /// A _showFrame() is queued.
     bool _frameShowPosted = false;
     /// Frames replaced by a newer one before they were shown, of the current session.

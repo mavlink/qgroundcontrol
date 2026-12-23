@@ -151,12 +151,10 @@ void GStreamerInitTest::_testBridgedLogNamesItsSource()
     gst_debug_log(probeCategory, GST_LEVEL_WARNING, __FILE__, Q_FUNC_INFO, __LINE__, G_OBJECT(element.get()), "%s", "logged by an object");
     verifyExpectedLogMessage();
 
-#if GST_CHECK_VERSION(1, 22, 0)
     // As GST_WARNING_ID() logs, which decodebin3's multiqueue uses for most of its lines.
     expectLogMessage("Video.GStreamer.GStreamerAPI", QtWarningMsg, QRegularExpression(QStringLiteral("^<probe-id> logged by an id")));
     gst_debug_log_id(probeCategory, GST_LEVEL_WARNING, __FILE__, Q_FUNC_INFO, __LINE__, "probe-id", "%s", "logged by an id");
     verifyExpectedLogMessage();
-#endif
 }
 
 void GStreamerInitTest::_testConfigureDebugLoggingDefaultsToDisabled()
@@ -174,14 +172,32 @@ void GStreamerInitTest::_testConfigureDebugLoggingDefaultsToDisabled()
     QCOMPARE(gst_debug_get_default_threshold(), GST_LEVEL_WARNING);
 }
 
+void GStreamerInitTest::_testRedirectGLibLogging_data()
+{
+    QTest::addColumn<QByteArray>("domain");
+    QTest::addColumn<int>("level");
+    QTest::addColumn<QByteArray>("message");
+    QTest::addColumn<QtMsgType>("expected");
+
+    QTest::newRow("debug") << QByteArray("TestDomain") << int(G_LOG_LEVEL_DEBUG) << QByteArray("a debug message") << QtDebugMsg;
+    QTest::newRow("warning") << QByteArray("TestDomain") << int(G_LOG_LEVEL_WARNING) << QByteArray("a warning") << QtWarningMsg;
+    QTest::newRow("macOS's proxy bypass entry") << QByteArray("pxbackend") << int(G_LOG_LEVEL_WARNING)
+                                                << QByteArray("Could not parse ignore mask: Could not parse \u201c169.254/16\u201d as IP address mask") << QtDebugMsg;
+    QTest::newRow("another libproxy warning") << QByteArray("pxbackend") << int(G_LOG_LEVEL_WARNING) << QByteArray("Could not read the settings") << QtWarningMsg;
+}
+
 void GStreamerInitTest::_testRedirectGLibLogging()
 {
-    GStreamer::redirectGLibLogging();
+    QFETCH(QByteArray, domain);
+    QFETCH(int, level);
+    QFETCH(QByteArray, message);
+    QFETCH(QtMsgType, expected);
 
-    ignoreLogMessage("Video.GStreamer.GStreamerLogging", QtDebugMsg, QRegularExpression(QStringLiteral("GStreamerInitTest debug message")));
-    expectLogMessage("Video.GStreamer.GStreamerLogging", QtWarningMsg, QRegularExpression(QStringLiteral("GStreamerInitTest warning message")));
-    g_log("TestDomain", G_LOG_LEVEL_DEBUG, "GStreamerInitTest debug message");
-    g_log("TestDomain", G_LOG_LEVEL_WARNING, "GStreamerInitTest warning message");
+    GStreamer::redirectGLibLogging();
+    const TestFixtures::LoggingCategoryFixture debugLog(QStringLiteral("Video.GStreamer.GStreamerLogging"));
+
+    expectLogMessage("Video.GStreamer.GStreamerLogging", expected, QRegularExpression(QRegularExpression::escape(QString::fromUtf8(message))));
+    g_log(domain.constData(), static_cast<GLogLevelFlags>(level), "%s", message.constData());
     verifyExpectedLogMessage();
 }
 
@@ -211,23 +227,20 @@ void GStreamerInitTest::_testExternalPluginLoaderFailed()
 void GStreamerInitTest::_testMissingPluginFeatures_data()
 {
     QTest::addColumn<QStringList>("absent");
-    QTest::addColumn<QStringList>("missingFactories");
     QTest::addColumn<int>("missingFeatures");
     QTest::addColumn<bool>("videoUnavailable");
 
-    QTest::newRow("complete") << QStringList() << QStringList() << 0 << false;
-    QTest::newRow("videoconvert stands in for videoconvertscale") << QStringList{"videoconvertscale"} << QStringList() << 0 << false;
-    QTest::newRow("no converter") << QStringList{"videoconvertscale", "videoconvert"} << QStringList{"videoconvertscale|videoconvert"} << 1 << true;
-    QTest::newRow("no udpsrc") << QStringList{"udpsrc"} << QStringList{"udpsrc"} << 1 << true;
-    QTest::newRow("no matroska") << QStringList{"matroskamux"} << QStringList{"matroskamux"} << 1 << false;
-    QTest::newRow("no isomp4") << QStringList{"mp4mux", "qtmux"} << QStringList{"mp4mux", "qtmux"} << 1 << false;
-    QTest::newRow("no rtsp or tcp") << QStringList{"rtspsrc", "tcpclientsrc"} << QStringList{"rtspsrc", "tcpclientsrc"} << 2 << false;
+    QTest::newRow("complete") << QStringList() << 0 << false;
+    QTest::newRow("no converter") << QStringList{"videoconvertscale"} << 1 << true;
+    QTest::newRow("no udpsrc") << QStringList{"udpsrc"} << 1 << true;
+    QTest::newRow("no matroska") << QStringList{"matroskamux"} << 1 << false;
+    QTest::newRow("no isomp4") << QStringList{"mp4mux", "qtmux"} << 1 << false;
+    QTest::newRow("no rtsp or tcp") << QStringList{"rtspsrc", "tcpclientsrc"} << 2 << false;
 }
 
 void GStreamerInitTest::_testMissingPluginFeatures()
 {
     QFETCH(QStringList, absent);
-    QFETCH(QStringList, missingFactories);
     QFETCH(int, missingFeatures);
     QFETCH(bool, videoUnavailable);
 
@@ -242,7 +255,7 @@ void GStreamerInitTest::_testMissingPluginFeatures()
         required = required || feature.required;
     }
     QCOMPARE(missing.size(), missingFeatures);
-    QCOMPARE(factories, missingFactories);
+    QCOMPARE(factories, absent);
     QCOMPARE(required, videoUnavailable);
 }
 
@@ -456,29 +469,25 @@ void GStreamerInitTest::_testPlanRanks_data()
 
     QTest::newRow("default without platform rules") << int(VideoDecoderOption::Default) << false << 0 << linuxDecoders << QStringList() << QString() << false;
     QTest::newRow("default on Linux prefers va over vaapi") << int(VideoDecoderOption::Default) << true << 0 << linuxDecoders
-                                                            << QStringList{"vaapih264dec=0", "vah264dec=258", "v4l2slh264dec=258"} << QString() << false;
+                                                            << QStringList{"vaapih264dec=0", "vah264dec=259", "v4l2slh264dec=259"} << QString() << false;
     QTest::newRow("default on Linux leaves va decoders GStreamer ranks NONE")
-        << int(VideoDecoderOption::Default) << true << 0 << QStringList{"vah264dec 257 hw", "vajpegdec 0 hw", "vah266dec 0 hw", "jpegdec 256 sw"} << QStringList{"vah264dec=258"}
+        << int(VideoDecoderOption::Default) << true << 0 << QStringList{"vah264dec 257 hw", "vajpegdec 0 hw", "vah266dec 0 hw", "jpegdec 256 sw"} << QStringList{"vah264dec=259"}
         << QString() << false;
-    // GStreamer before 1.24 ranks every va decoder NONE.
-    QTest::newRow("default on Linux raises va decoders all ranked NONE")
-        << int(VideoDecoderOption::Default) << true << 0 << QStringList{"vah264dec 0 hw", "vah265dec 0 hw", "avdec_h264 256 sw"} << QStringList{"vah264dec=258", "vah265dec=258"}
-        << QString() << false;
-    QTest::newRow("default on D3D11 RHI") << int(VideoDecoderOption::Default) << false << 11 << windowsDecoders << QStringList{"d3d11h264dec=258", "d3d12h264dec=0"} << QString()
+    QTest::newRow("default on D3D11 RHI") << int(VideoDecoderOption::Default) << false << 11 << windowsDecoders << QStringList{"d3d11h264dec=259", "d3d12h264dec=0"} << QString()
                                           << false;
-    QTest::newRow("default on D3D12 RHI") << int(VideoDecoderOption::Default) << false << 12 << windowsDecoders << QStringList{"d3d11h264dec=0", "d3d12h264dec=258"} << QString()
+    QTest::newRow("default on D3D12 RHI") << int(VideoDecoderOption::Default) << false << 12 << windowsDecoders << QStringList{"d3d11h264dec=0", "d3d12h264dec=259"} << QString()
                                           << false;
     // The d3d12 decoders go first, on a device of their own; the d3d11 ones stay behind them at GStreamer's rank.
     QTest::newRow("default on D3D11 RHI that opens D3D12 frames")
-        << int(VideoDecoderOption::Default) << false << 1112 << windowsDecoders << QStringList{"d3d12h264dec=258"} << QString() << false;
+        << int(VideoDecoderOption::Default) << false << 1112 << windowsDecoders << QStringList{"d3d12h264dec=259"} << QString() << false;
     QTest::newRow("D3D family on D3D11 RHI that opens D3D12 frames")
         << int(VideoDecoderOption::DirectX3D) << false << 1112 << windowsDecoders << QStringList{"d3d11h264dec=257", "d3d12h264dec=258"} << QString() << false;
     // A decoder on the other GPU ranks below the software decoders: its frames reach Qt through the CPU as well.
     QTest::newRow("default prefers the decoders on Qt's adapter")
         << int(VideoDecoderOption::Default) << false << 11 << twoGpuDecoders
-        << QStringList{"d3d11h264dec=128", "d3d11h264device1dec=258", "d3d12h264dec=0", "d3d12h264device1dec=0"} << QString() << false;
+        << QStringList{"d3d11h264dec=128", "d3d11h264device1dec=259", "d3d12h264dec=0", "d3d12h264device1dec=0"} << QString() << false;
     QTest::newRow("default prefers the d3d12 decoder on Qt's adapter")
-        << int(VideoDecoderOption::Default) << false << 1112 << twoGpuDecoders << QStringList{"d3d11h264dec=128", "d3d12h264dec=128", "d3d12h264device1dec=258"} << QString()
+        << int(VideoDecoderOption::Default) << false << 1112 << twoGpuDecoders << QStringList{"d3d11h264dec=128", "d3d12h264dec=128", "d3d12h264device1dec=259"} << QString()
         << false;
     // The software decoders keep the order GStreamer ranks them in.
     QTest::newRow("software lowers autoplugged hardware") << int(VideoDecoderOption::Software) << false << 0
@@ -492,9 +501,9 @@ void GStreamerInitTest::_testPlanRanks_data()
         << int(VideoDecoderOption::Hardware) << false << 0 << QStringList{"avdec_h264 256 sw", "openh264dec 32 sw", "vulkanh264dec 0 hw"} << QStringList{"avdec_h264=0"}
         << QStringLiteral("^No hardware video decoder that GStreamer autoplugs is installed") << false;
     QTest::newRow("hardware on Linux prefers va over vaapi") << int(VideoDecoderOption::Hardware) << true << 0 << linuxDecoders
-                                                             << QStringList{"vah264dec=258", "v4l2slh264dec=258", "avdec_h264=0"} << QString() << false;
+                                                             << QStringList{"vah264dec=259", "v4l2slh264dec=259", "avdec_h264=0"} << QString() << false;
     QTest::newRow("hardware on D3D11 RHI") << int(VideoDecoderOption::Hardware) << false << 11 << windowsDecoders
-                                           << QStringList{"d3d11h264dec=258", "d3d12h264dec=0", "avdec_h264=0"} << QString() << false;
+                                           << QStringList{"d3d11h264dec=259", "d3d12h264dec=0", "avdec_h264=0"} << QString() << false;
     QTest::newRow("family outranks a PRIMARY + 1 decoder") << int(VideoDecoderOption::NVIDIA) << false << 0 << windowsDecoders << QStringList{"nvh264dec=258"} << QString()
                                                            << false;
     QTest::newRow("D3D family keeps the other API demoted") << int(VideoDecoderOption::DirectX3D) << false << 12 << windowsDecoders
@@ -504,7 +513,7 @@ void GStreamerInitTest::_testPlanRanks_data()
         << int(VideoDecoderOption::Default) << false << 11 << windowsDecoders << QStringList{"d3d11h264dec=128", "d3d12h264dec=0", "nvh264dec=128"} << QString() << true;
     // What the user chose in the video settings stays.
     QTest::newRow("software rendering keeps the hardware option")
-        << int(VideoDecoderOption::Hardware) << false << 11 << windowsDecoders << QStringList{"d3d11h264dec=258", "d3d12h264dec=0", "avdec_h264=0"} << QString() << true;
+        << int(VideoDecoderOption::Hardware) << false << 11 << windowsDecoders << QStringList{"d3d11h264dec=259", "d3d12h264dec=0", "avdec_h264=0"} << QString() << true;
     QTest::newRow("software rendering keeps a forced family")
         << int(VideoDecoderOption::NVIDIA) << false << 11 << windowsDecoders << QStringList{"d3d12h264dec=0", "nvh264dec=258"} << QString() << true;
 }

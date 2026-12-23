@@ -1,11 +1,17 @@
 #include "GstSourceFactoryHarnessTest.h"
 
+#include <algorithm>
+#include <utility>
+
 #include <gst/check/gstharness.h>
 #include <gst/gst.h>
+#include <gst/video/video-event.h>
 
 #include <QtCore/QList>
 #include <QtCore/QScopeGuard>
+#include <QtCore/QtEndian>
 
+#include "GStreamerHelpers.h"
 #include "GStreamerTestHelpers.h"
 #include "GstH26xSetup.h"
 #include "GstScoped.h"
@@ -171,6 +177,129 @@ void GstSourceFactoryHarnessTest::_testParameterSetGateOnDepayloadedStream()
     for (const int type : parameterSets) {
         QVERIFY2(types.contains(type), qPrintable(QStringLiteral("NAL type %1 missing from the first unit").arg(type)));
     }
+}
+
+void GstSourceFactoryHarnessTest::_testRepeatsKeyframeRequests_data()
+{
+    QTest::addColumn<QByteArray>("packets");
+    QTest::addColumn<QByteArray>("requests");
+
+    // A packet every 250 ms: 'K' a keyframe, 'p' another frame, '!' one ahead of which a keyframe is asked for, and
+    // 'L' one that follows a lost packet. Below it the requests that went upstream with it.
+    QTest::newRow("not asked") << QByteArray("KpppppppppppK") << QByteArray("             ");
+    QTest::newRow("answered") << QByteArray("Kp!pKpppppppp") << QByteArray("  1          ");
+    QTest::newRow("repeated until answered") << QByteArray("Kp!ppppppppKpppppp") << QByteArray("  1   1   1       ");
+    QTest::newRow("given up") << QByteArray("K!pppppppppppppppppppppppp") << QByteArray(" 1   1   1   1            ");
+    QTest::newRow("asked again") << QByteArray("K!pp!ppppK") << QByteArray(" 1  1   1 ");
+    QTest::newRow("after loss") << QByteArray("KpLppppppKppppp") << QByteArray("  1    1       ");
+}
+
+void GstSourceFactoryHarnessTest::_testRepeatsKeyframeRequests()
+{
+    QFETCH(QByteArray, packets);
+    QFETCH(QByteArray, requests);
+
+    GstHarness* const depayloader = gst_harness_new("rtph264depay");
+    const auto teardownDepayloader = qScopeGuard([depayloader] { gst_harness_teardown(depayloader); });
+    GStreamer::SourceFactory::configureH26xRtpDepayloader(depayloader->element, true);
+    gst_harness_set_sink_caps_str(depayloader, "video/x-h264,stream-format=byte-stream,alignment=au");
+    gst_harness_set_src_caps_str(depayloader, "application/x-rtp,media=video,clock-rate=90000,encoding-name=H264,sprop-parameter-sets=(string)\"Z2QAFKzZ,aOvjyw==\"");
+    const auto countRequests = [depayloader] {
+        int count = 0;
+        while (GstEvent* const event = gst_harness_try_pull_upstream_event(depayloader)) {
+            count += gst_video_event_is_force_key_unit(event) ? 1 : 0;
+            gst_event_unref(event);
+        }
+        return count;
+    };
+    (void) countRequests();
+
+    QByteArray sent;
+    quint16 sequence = 0;
+    for (qsizetype i = 0; i < packets.size(); ++i) {
+        const char kind = packets.at(i);
+        sequence += (kind == 'L') ? 2 : 1;
+        if (kind == '!') {
+            QVERIFY(gst_harness_push_upstream_event(depayloader, gst_video_event_new_upstream_force_key_unit(GST_CLOCK_TIME_NONE, TRUE, 0)));
+        }
+        QByteArray packet =
+            QByteArray::fromHex(
+                "80e00000"
+                "00000000"
+                "12345678") +
+            QByteArray::fromHex((kind == 'K') ? "65888400" : "419a2400");
+        qToBigEndian(sequence, packet.data() + 2);
+        qToBigEndian(static_cast<quint32>(i * (90000 / 4)), packet.data() + 4);
+        GstBuffer* const buffer = gst_buffer_new_memdup(packet.constData(), static_cast<gsize>(packet.size()));
+        GST_BUFFER_PTS(buffer) = static_cast<GstClockTime>(i) * (GST_SECOND / 4);
+        if (kind == 'L') {
+            GST_BUFFER_FLAG_SET(buffer, GST_BUFFER_FLAG_DISCONT);
+        }
+        QCOMPARE(gst_harness_push(depayloader, buffer), GST_FLOW_OK);
+        // The depayloader may ask more than once over one loss.
+        const int count = (kind == 'L') ? std::min(countRequests(), 1) : countRequests();
+        sent.append((count == 0) ? ' ' : static_cast<char>('0' + count));
+    }
+    QCOMPARE(sent, requests);
+}
+
+void GstSourceFactoryHarnessTest::_testKeyframeRequestGoesAroundParser_data()
+{
+    QTest::addColumn<QString>("resource");
+    QTest::addColumn<QByteArray>("codec");
+
+    QTest::newRow("h264") << QString::fromLatin1(GstTest::kH264Stream) << QByteArray("h264");
+    QTest::newRow("h265") << QString::fromLatin1(GstTest::kH265Stream) << QByteArray("h265");
+}
+
+void GstSourceFactoryHarnessTest::_testKeyframeRequestGoesAroundParser()
+{
+    QFETCH(QString, resource);
+    QFETCH(QByteArray, codec);
+
+    QString error;
+    const QList<GstTest::AccessUnit> units = GstTest::loadAccessUnits(resource, &error);
+    QVERIFY2(units.size() > 6, qPrintable(error));
+    QVERIFY(units.at(5).keyframe);
+
+    GstHarness* const parser = gst_harness_new((codec + "parse").constData());
+    const auto teardownParser = qScopeGuard([parser] { gst_harness_teardown(parser); });
+    GStreamer::SourceFactory::configureH26xParser(parser->element);
+    gst_harness_set_src_caps_str(parser, ("video/x-" + codec + ",stream-format=byte-stream,alignment=au").constData());
+    const auto push = [parser, &units](qsizetype index) {
+        GstBuffer* const buffer = gst_buffer_new_memdup(units.at(index).bytes.constData(), static_cast<gsize>(units.at(index).bytes.size()));
+        GST_BUFFER_PTS(buffer) = static_cast<GstClockTime>(index) * (GST_SECOND / GstTest::kStreamFrameRate);
+        return gst_harness_push(parser, buffer);
+    };
+    // The keyframe requests among the events that @p pull takes off the harness, and of those the ones for all headers.
+    const auto countRequests = [parser](GstEvent* (*pull)(GstHarness*) ) {
+        std::pair<int, int> count;
+        while (GstEvent* const event = pull(parser)) {
+            gboolean allHeaders = FALSE;
+            if (gst_video_event_is_force_key_unit(event)) {
+                ++count.first;
+                (void) gst_structure_get_boolean(gst_event_get_structure(event), "all-headers", &allHeaders);
+            }
+            count.second += allHeaders ? 1 : 0;
+            gst_event_unref(event);
+        }
+        return count;
+    };
+    for (qsizetype i = 0; i < 3; ++i) {
+        QCOMPARE(push(i), GST_FLOW_OK);
+    }
+    (void) countRequests(&gst_harness_try_pull_upstream_event);
+
+    const GStreamer::GstPadPtr sink = GStreamer::adoptPad(GST_PAD(gst_object_ref(parser->sinkpad)));
+    GStreamer::requestKeyframe(sink.get());
+    QCOMPARE(countRequests(&gst_harness_try_pull_upstream_event), std::make_pair(1, 1));
+
+    // A parser that kept the request would announce the next keyframe downstream.
+    for (qsizetype i = 3; i < 7; ++i) {
+        QCOMPARE(push(i), GST_FLOW_OK);
+    }
+    QVERIFY(gst_harness_buffers_received(parser) >= 6);
+    QCOMPARE(countRequests(&gst_harness_try_pull_event).first, 0);
 }
 
 UT_REGISTER_TEST(GstSourceFactoryHarnessTest)

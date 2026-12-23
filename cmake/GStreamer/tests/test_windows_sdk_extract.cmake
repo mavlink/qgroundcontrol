@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.25)
 # The Windows SDK installer is run silently into the cache once it matched its pinned checksum. A stand-in installer
 # script is pre-seeded in the cache, so nothing is downloaded.
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}/..")
-include("${CMAKE_CURRENT_LIST_DIR}/_assert.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/../../tests/_assert.cmake")
 include(Acquire)
 
 if(CMAKE_HOST_WIN32)

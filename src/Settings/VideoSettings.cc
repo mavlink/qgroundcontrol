@@ -14,8 +14,8 @@ bool hasPipelineSettings()
     return VideoBackend::instance().capabilities().pipelineSettings;
 }
 
-/// Whether a receiver of this build takes the decoder settings and the RTP jitter latency: GStreamer's or the
-/// experimental FFmpeg one.
+/// Whether a receiver of this build takes the decoder settings, the RTP jitter latency and self-signed certificates:
+/// GStreamer's or the experimental FFmpeg one.
 bool hasDecoderSettings()
 {
 #ifdef QGC_FFMPEG_VIDEO
@@ -204,6 +204,8 @@ DECLARE_SETTINGSFACT(VideoSettings, lowLatencyMode)
 DECLARE_VIDEO_SETTINGSFACT_VISIBLE(rtpJitterLatencyMs, hasDecoderSettings())
 DECLARE_VIDEO_SETTINGSFACT_VISIBLE(audioEnabled, hasPipelineSettings())
 DECLARE_SETTINGSFACT(VideoSettings, rtspAutoReconnect)
+DECLARE_VIDEO_SETTINGSFACT_VISIBLE(acceptSelfSignedCertificates, hasDecoderSettings())
+DECLARE_SETTINGSFACT(VideoSettings, trustedCertificates)
 DECLARE_VIDEO_SETTINGSFACT_VISIBLE(forceCpuVideoPath, VideoBackend::instance().capabilities().gpuVideoPath)
 
 // videoConversionElement reaches the receivers' display sinks as a construct-only property

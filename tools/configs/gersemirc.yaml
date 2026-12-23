@@ -9,6 +9,7 @@ definitions:
   - ../../cmake/GStreamer/acquire
   - ../../cmake/GStreamer/Components.cmake
   - ../../cmake/GStreamer/Install.cmake
+  - ../../cmake/GStreamer/InstallChecks.cmake
   - ../../cmake/GStreamer/Layout.cmake
   - ../../cmake/GStreamer/Mobile.cmake
   - ../../cmake/GStreamer/Notice.cmake
@@ -20,7 +21,7 @@ definitions:
   - ../../cmake/GStreamer/SdkState.cmake
   - ../../cmake/GStreamer/Targets.cmake
   - ../../cmake/GStreamer/platform
-  - ../../cmake/GStreamer/tests/_assert.cmake
+  - ../../cmake/tests/_assert.cmake
   - ../../cmake/Helpers.cmake
   - ../../cmake/Launchers.cmake
   - ../../cmake/PrintSummary.cmake

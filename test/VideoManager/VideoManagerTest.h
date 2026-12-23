@@ -10,6 +10,7 @@ private slots:
     void _testSettingReachesReceiver_data();
     void _testSettingReachesReceiver();
     void _testSettingChangesCoalesce();
+    void _testTrustedCertificateIsSaved();
     void _testRestartingSettingsRestartStreams_data();
     void _testRestartingSettingsRestartStreams();
     void _testStopVideoCancelsEverything();
@@ -30,6 +31,7 @@ private slots:
     void _testScreenshotFailuresReachUser_data();
     void _testScreenshotFailuresReachUser();
     void _testForcedAspectRatioAppliesToConfiguredStream();
+    void _testScreenshotFollowsForcedAspectRatio_data();
     void _testScreenshotFollowsForcedAspectRatio();
     void _testAdvertisedRotationTurnsVideo_data();
     void _testAdvertisedRotationTurnsVideo();

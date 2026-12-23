@@ -169,6 +169,22 @@
             "keywords": "reconnect,stream loss,timeout,recovery,rtsp,udp,tcp,mpegts"
         },
         {
+            "name": "acceptSelfSignedCertificates",
+            "shortDesc": "Plays rtsps:// streams from servers with a self-signed certificate.",
+            "longDesc": "The first self-signed certificate of each server is saved once its stream plays, and a different one is refused later. Turning this off forgets the saved certificates. When off, only certificates this system trusts are accepted. Qt Multimedia's player doesn't use this setting.",
+            "type": "bool",
+            "default": false,
+            "label": "Accept self-signed certificates",
+            "keywords": "rtsps,tls,certificate,self-signed,secure,encryption"
+        },
+        {
+            "name": "trustedCertificates",
+            "shortDesc": "Self-signed certificates trusted for rtsps:// video streams",
+            "type": "string",
+            "default": "",
+            "label": "Trusted video server certificates"
+        },
+        {
             "name": "videoBackend",
             "shortDesc": "Plays network video streams with GStreamer, or with Qt Multimedia's player.",
             "longDesc": "GStreamer plays every stream source and records them. Qt Multimedia plays them with FFmpeg: RTSP, MPEG-TS over UDP or TCP, and H.264 or H.265 RTP over UDP with payload type 96. It records a stream by encoding the video on display anew, with the Recording Codec and Recording Quality settings, and the decoder, CPU video path and RTP jitter latency settings don't apply to it. Changing it restarts the video stream.",

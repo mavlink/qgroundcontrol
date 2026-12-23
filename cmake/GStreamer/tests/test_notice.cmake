@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
 # The notice names the GStreamer version and its source code, and for an auto-downloaded SDK the packages it came from.
-include("${CMAKE_CURRENT_LIST_DIR}/_assert.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/../../tests/_assert.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/../Notice.cmake")
 
 qgc_test_sandbox(_sandbox notice)

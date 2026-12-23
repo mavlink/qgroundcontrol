@@ -406,7 +406,8 @@ void VideoRecordingServiceTest::_testStartShortOfSpaceWaitsForStorageLimit()
     int reads = 0;
     _service->_freeSpace = [&reads, &earlier, makesRoom](const QString&) {
         ++reads;
-        const bool roomMade = makesRoom && !QFile::exists(earlier);
+        // The pruning runs on another thread and can be done before the first look.
+        const bool roomMade = makesRoom && (reads > 1) && !QFile::exists(earlier);
         return VideoRecordingService::kFreeSpaceFloor - (roomMade ? 0 : 1);
     };
 

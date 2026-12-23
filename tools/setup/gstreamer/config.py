@@ -31,6 +31,11 @@ MESON_COMMON = {
     # gstreamer-check-1.0, which QGC's GstHarness tests link. gst-plugins-good's and gst-libav's docs/meson.build also
     # read a variable that the core's defines only after it, so configure stops without it.
     "gstreamer:check": "enabled",
+    # On by default in FFmpeg, and nothing gst-libav links needs them.
+    "FFmpeg:avdevice": "disabled",
+    "FFmpeg:postproc": "disabled",
+    "FFmpeg:swresample": "disabled",
+    "FFmpeg:swscale": "disabled",
 }
 
 # gst-libav builds FFmpeg from GStreamer's wrap, whose Meson port makes every codec a feature option, so
@@ -111,8 +116,6 @@ PLUGIN_OPTIONS = {
 PLUGINS_WITHOUT_OPTION = {
     "coreelements": "part of the GStreamer core",
     "libav": "gst-libav, which MESON_COMMON enables",
-    "videoconvert": "folded into videoconvertscale in GStreamer 1.22",
-    "videoscale": "folded into videoconvertscale in GStreamer 1.22",
     "dav1d": "gst-plugins-rs, which needs Rust and this build leaves out",
     "androidmedia": "Android, which Cerbero builds",
     "opensles": "Android, which Cerbero builds",
@@ -134,8 +137,6 @@ GL_CONFIG = {
         # The DRM allocator. gstreamer-allocators-1.0 then requires libdrm, as a distribution's does: QGC's DMABuf
         # path includes libdrm's drm_fourcc.h through it.
         "gst-plugins-base:drm": "enabled",
-        "gst-plugins-bad:wayland": "enabled",
-        "gst-plugins-bad:x11": "enabled",
     },
     "macos": {
         "gst-plugins-base:gl_api": "opengl,gles2",

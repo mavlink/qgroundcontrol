@@ -375,7 +375,8 @@ On macOS and Windows it installs no GStreamer: CMake downloads the SDK at config
 
 ### Building GStreamer
 
-Only needed for a minimal, debug, or patched GStreamer. `build_gstreamer.py` builds into `--prefix`
+Needed on Linux where the distribution's GStreamer is older than `gstreamer.version.minimum` in `build-config.json`
+(Ubuntu 22.04, Debian 12), and for a minimal, debug, or patched GStreamer. `build_gstreamer.py` builds into `--prefix`
 (default `<work-dir>/gst-<platform>-<arch>`); configure QGC with that as `-DGStreamer_ROOT_DIR`.
 
 ```bash

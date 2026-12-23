@@ -181,13 +181,16 @@ def test_get_meson_args_macos_universal_no_arch_flags(tmp_path: Path) -> None:
     assert not any("-Dc_args" in a for a in args)
 
 
-def test_a_linux_build_gives_what_it_installs_a_run_path_into_the_prefix(tmp_path: Path) -> None:
+def test_a_linux_build_gives_what_it_installs_a_relative_run_path(tmp_path: Path) -> None:
     cfg = BuildConfig(platform="linux", arch="x86_64", version="1.28.9", work_dir=tmp_path)
     args = MesonBuilder(cfg).get_meson_args()
     # Meson's default library directory on Debian is lib/<multiarch>, which is not known before configure.
     assert "--libdir=lib" in args
     for lang in ("c", "cpp"):
-        assert f"-D{lang}_link_args=['-Wl,-rpath,{tmp_path / 'gst-linux-x86_64' / 'lib'}']" in args
+        assert (
+            f"-D{lang}_link_args="
+            "['-Wl,-rpath,$ORIGIN:$ORIGIN/..:$ORIGIN/../lib:$ORIGIN/../../lib']" in args
+        )
 
 
 def test_get_meson_args_includes_plugins(tmp_path: Path) -> None:

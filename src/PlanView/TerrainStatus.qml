@@ -1,5 +1,8 @@
 import QtQuick
 import QtGraphs
+// Qt defect, seen in Qt 6.12.1: QtGraphs creates its delegates from this module but doesn't declare that it depends on it.
+// Without an import here the module isn't deployed, and the packaged app crashes when it creates a GraphsView.
+import QtGraphs2D.impl // qmllint disable unused-imports
 
 import QGroundControl
 import QGroundControl.Controls

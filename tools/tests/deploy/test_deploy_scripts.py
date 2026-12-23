@@ -62,6 +62,7 @@ def test_container_entrypoint_builds_the_selected_target(module, monkeypatch, ta
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("QT_HOST_PATH", "/host")
     monkeypatch.setenv("QT_ROOT_DIR", "/target")
+    monkeypatch.setenv("GSTREAMER_ROOT_DIR", "/gstreamer")
     if target == "android":
         for name in ("ANDROID_SDK_ROOT", "ANDROID_NDK_ROOT", "QT_ROOT_DIR_ARM64"):
             monkeypatch.setenv(name, f"/{name}")
@@ -81,6 +82,7 @@ def test_container_entrypoint_builds_the_selected_target(module, monkeypatch, ta
     assert os.environ["APPIMAGE_EXTRACT_AND_RUN"] == "1"
     assert any("qgc-package" in call for call in calls) == (target == "native")
     assert any("--install" in call for call in calls) == (target != "android")
+    assert ("-DGStreamer_ROOT_DIR=/gstreamer" in configure) == (target == "native")
     if target == "android":
         assert "-DQT_ANDROID_SIGN_APK=OFF" in configure
         assert ("--preset" in configure) == (build_type in ("Release", "Debug"))

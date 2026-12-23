@@ -54,7 +54,7 @@ Button {
         implicitWidth: ScreenTools.implicitButtonWidth
         implicitHeight: control.small ? control.implicitContentHeight + control.topPadding + control.bottomPadding : ScreenTools.implicitButtonHeight
         border.width: showBorder ? 1 : 0
-        border.color: primary || _showHighlight || (control.enabled && control.hovered) ? qgcPal.accent : qgcPal.borderSubtle
+        border.color: control.primary || control._showHighlight || (control.enabled && control.hovered) ? qgcPal.accent : qgcPal.borderSubtle
         color: !control._solidFill && control._showHighlight ? qgcPal.accentSubtle : control.backgroundColor
 
         Rectangle {

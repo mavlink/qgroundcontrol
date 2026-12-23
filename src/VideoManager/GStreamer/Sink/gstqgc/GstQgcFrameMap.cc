@@ -17,7 +17,9 @@
 #include "QGCLoggingCategory.h"
 
 #if defined(QGC_HAS_ANY_GPU_PATH)
-#include <private/qhwvideobuffer_p.h>
+#include <private/qvideoframe_p.h>
+
+#include "HwBuffers/common/GstHwVideoBuffer.h"
 #endif
 
 QGC_LOGGING_CATEGORY(GstQgcFrameMapLog, "Video.GStreamer.FrameMap")
@@ -166,7 +168,9 @@ MappedFrame mapSampleToFrame(GstBuffer* buffer, GstCaps* caps, const GstVideoInf
     HwVideoBufferPath matchedPath = HwVideoBufferPath::None;
     if (hwContext.gpuEnabled) {
         if (auto hwBuf = makeHwVideoBuffer(buffer, caps, info, format, hwContext, matchedPath, pathCache)) {
-            out.frame = QVideoFrame(std::move(hwBuf));
+            // Not the format asked for: a path may advertise another for its import.
+            const QVideoFrameFormat frameFormat = hwBuf->surfaceFormat();
+            out.frame = QVideoFramePrivate::createFrame(std::move(hwBuf), frameFormat);
             out.gpuPath = matchedPath;
             return out;
         }

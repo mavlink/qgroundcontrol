@@ -1,7 +1,11 @@
 #include "GstVideoReceiverComponentsTest.h"
 
+#include <chrono>
+#include <optional>
+
 #include <gst/app/gstappsrc.h>
 #include <gst/gst.h>
+#include <gst/video/video-event.h>
 
 #include <QtCore/QDeadlineTimer>
 #include <QtCore/QDir>
@@ -13,15 +17,20 @@
 #include <QtMultimedia/QVideoFrameFormat>
 
 #include "BranchContext.h"
+#include "FrameOrderHinter.h"
 #include "GStreamerTestHelpers.h"
 #include "GstBusPump.h"
 #include "GstRtpPacketProbe.h"
 #include "GstVideoReceiver.h"
+#include "HeldFrameDrainer.h"
+#include "OrientationTagger.h"
 #include "PipelineDotDumper.h"
 #include "PipelineStatsProbe.h"
 #include "RecordingBranch.h"
 #include "RecordingSink.h"
 #include "VideoStreamStats.h"
+
+using namespace std::chrono_literals;
 
 namespace {
 
@@ -261,23 +270,23 @@ void GstVideoReceiverComponentsTest::_testStatsProbe()
     GSTTEST_REQUIRE_GSTREAMER();
 
     PipelineStatsProbe probe;
-    const auto note = [&probe](qint64 ptsMs, bool keyframe) {
+    const auto note = [&probe](qint64 ptsMs, bool keyframe, std::optional<std::chrono::milliseconds> pastTimestamp = std::nullopt) {
         GstBuffer* const buffer = gst_buffer_new_allocate(nullptr, 100, nullptr);
         GST_BUFFER_PTS(buffer) = static_cast<GstClockTime>(ptsMs) * GST_MSECOND;
         if (!keyframe) {
             GST_BUFFER_FLAG_SET(buffer, GST_BUFFER_FLAG_DELTA_UNIT);
         }
-        probe.noteBuffer(buffer);
+        probe.noteBuffer(buffer, pastTimestamp);
         gst_buffer_unref(buffer);
     };
-    const auto sample = [&probe]() {
+    const auto sample = [&probe](GstElement* source = nullptr, std::optional<double> displayedPastTimestampMs = std::nullopt) {
         VideoStreamStatsMeter::Counters counters;
         VideoStreamStats stats;
-        probe.sample(nullptr, nullptr, nullptr, counters, stats);
+        probe.sample(source, nullptr, displayedPastTimestampMs, counters, stats);
         return std::pair{counters, stats};
     };
 
-    // Nothing to ask without a pipeline, and nothing measured yet.
+    // Nothing measured yet.
     auto [counters, stats] = sample();
     QCOMPARE(counters.bytesReceived, std::optional<quint64>(0));
     QVERIFY(!counters.rtp);
@@ -292,6 +301,30 @@ void GstVideoReceiverComponentsTest::_testStatsProbe()
     std::tie(counters, stats) = sample();
     QCOMPARE(counters.bytesReceived, std::optional<quint64>(300));
     QCOMPARE(stats.keyframeIntervalMs, 500.0);
+
+    // The latency is from the tee to the display, whatever the timestamps count from: 40 ms for frames that reach the
+    // tee 5 s after theirs, or 700 ms ahead of them. Only the frames since the previous sample count.
+    note(533, false, 5000ms);
+    QCOMPARE(sample(nullptr, 5040.0).second.latencyMs, 40.0);
+    note(566, false, -690ms);
+    note(600, false, -710ms);
+    QCOMPARE(sample(nullptr, -660.0).second.latencyMs, 40.0);
+    // No frame was displayed, or none arrived.
+    note(633, false, 0ms);
+    QCOMPARE(sample().second.latencyMs, -1.0);
+    QCOMPARE(sample(nullptr, 40.0).second.latencyMs, -1.0);
+
+    // RTP is stamped as it arrives, so the time in the jitter buffer counts as well.
+    const GStreamer::GstElementPtr source = GStreamer::makeElement("rtpbin", nullptr);
+    if (!source) {
+        QSKIP("This GStreamer install lacks rtpbin");
+    }
+    GstElement* const jitterBuffer = gst_element_factory_make("rtpjitterbuffer", nullptr);
+    QVERIFY(jitterBuffer && gst_bin_add(GST_BIN(source.get()), jitterBuffer));
+    note(666, false, 30ms);
+    QCOMPARE(sample(source.get(), 100.0).second.latencyMs, 100.0);
+    note(700, false, -10ms);
+    QCOMPARE(sample(source.get(), 90.0).second.latencyMs, 100.0);
 }
 
 void GstVideoReceiverComponentsTest::_testStatsProbeCountsRtpPackets()
@@ -311,7 +344,7 @@ void GstVideoReceiverComponentsTest::_testStatsProbeCountsRtpPackets()
     VideoStreamStats stats;
     const auto sample = [&probe, &source, &stats, kNotCounted]() {
         VideoStreamStatsMeter::Counters counters;
-        probe.sample(nullptr, source.get(), nullptr, counters, stats);
+        probe.sample(source.get(), nullptr, std::nullopt, counters, stats);
         return counters.rtp ? Counted(counters.rtp->packetsReceived, counters.rtp->packetsLost) : kNotCounted;
     };
 
@@ -351,6 +384,245 @@ void GstVideoReceiverComponentsTest::_testStatsProbeCountsRtpPackets()
     QCOMPARE(push(makeRtcpSenderReport(550)), GST_FLOW_NOT_LINKED);
     QCOMPARE(push(makeRtpPacket(108, 54000, 600)), GST_FLOW_NOT_LINKED);
     QCOMPARE(sample(), Counted(7, 2));
+
+    // The packets count as they arrive, also while a jitter buffer has yet to push any of them.
+    GstElement* const jitterBuffer = gst_element_factory_make("rtpjitterbuffer", nullptr);
+    if (!jitterBuffer) {
+        QSKIP("This GStreamer install lacks rtpjitterbuffer");
+    }
+    QVERIFY(gst_bin_add(GST_BIN(source.get()), jitterBuffer));
+    QCOMPARE(sample(), Counted(7, 2));
+    // One that it drops is lost instead of received, but neither count shrinks: the next packet makes up for it.
+    const GStreamer::GstMessagePtr dropped =
+        GStreamer::adoptMessage(gst_message_new_element(GST_OBJECT(jitterBuffer), gst_structure_new("drop-msg", "num-drop-on-latency", G_TYPE_UINT, 1u, nullptr)));
+    PipelineStatsProbe::noteElementMessage(dropped.get());
+    QCOMPARE(sample(), Counted(7, 3));
+    QCOMPARE(push(makeRtpPacket(109, 63000, 700)), GST_FLOW_NOT_LINKED);
+    QCOMPARE(sample(), Counted(7, 3));
+    QCOMPARE(push(makeRtpPacket(110, 72000, 800)), GST_FLOW_NOT_LINKED);
+    QCOMPARE(sample(), Counted(8, 3));
+}
+
+void GstVideoReceiverComponentsTest::_testTagsDisplayOrientation_data()
+{
+    QTest::addColumn<QString>("caps");
+    QTest::addColumn<QList<QByteArray>>("units");  // hex; a leading '-' marks a delta unit
+    QTest::addColumn<QStringList>("tags");         // pushed by then
+
+    const QString h264 = QStringLiteral("video/x-h264,stream-format=byte-stream,alignment=au");
+    const QString avc = QStringLiteral("video/x-h264,stream-format=avc,alignment=au,codec_data=(buffer)01640014ffe0");
+    const QString h265 = QStringLiteral("video/x-h265,stream-format=byte-stream,alignment=au");
+    const QByteArray idr = "00000165888400";
+    const QByteArray delta = "-000001419a2400";
+    const QByteArray turned = "000001062f0308000980";
+    const QString left = QStringLiteral("rotate-270");
+    const QString upright = QStringLiteral("rotate-0");
+
+    QTest::newRow("no message") << h264 << QList<QByteArray>{idr, delta} << QStringList{};
+    QTest::newRow("repeated at each keyframe") << h264 << QList<QByteArray>{turned + idr, delta, turned + idr} << QStringList{left, left};
+    QTest::newRow("until a sequence without one") << h264 << QList<QByteArray>{turned + idr, delta, idr} << QStringList{left, upright};
+    // An I-frame that isn't an IDR doesn't start a sequence, but a decoder can start there.
+    QTest::newRow("through a recovery point") << h264 << QList<QByteArray>{turned + idr, "000001619a2400"} << QStringList{left, left};
+    QTest::newRow("changed within a sequence")
+        << h264
+        << QList<QByteArray>{idr,
+                             "-000001062f0310000980"
+                             "000001419a2400"}
+        << QStringList{QStringLiteral("rotate-180")};
+    QTest::newRow("cancelled") << h264
+                               << QList<QByteArray>{turned + idr,
+                                                    "-000001062f01c080"
+                                                    "000001419a2400"}
+                               << QStringList{left, upright};
+    QTest::newRow("top to bottom") << h264 << QList<QByteArray>{"000001062f0320000980" + idr} << QStringList{QStringLiteral("flip-rotate-180")};
+    // Whose payload, 00 00 01 aa, takes a byte more in the stream.
+    QTest::newRow("behind another message") << h264 << QList<QByteArray>{"00000106050400000301aa2f0308000980" + idr} << QStringList{left};
+    QTest::newRow("cut short") << h264 << QList<QByteArray>{"000001062f0308" + idr} << QStringList{};
+    QTest::newRow("length-prefixed") << avc << QList<QByteArray>{"00000007062f0308000980" "0000000465888400", "-00000004419a2400"} << QStringList{left};
+    // A CRA picture goes on with the sequence, and an IDR one starts another.
+    QTest::newRow("h265") << h265 << QList<QByteArray>{"0000014e012f0308001880" "0000012601af", "-0000010201d0", "0000012a01af", "0000012601af"}
+                          << QStringList{left, left, upright};
+}
+
+void GstVideoReceiverComponentsTest::_testTagsDisplayOrientation()
+{
+    QFETCH(QString, caps);
+    QFETCH(QList<QByteArray>, units);
+    QFETCH(QStringList, tags);
+
+    GSTTEST_REQUIRE_GSTREAMER();
+
+    GstTest::TestPipeline pipeline;
+    QVERIFY2(pipeline.launch(QStringLiteral("appsrc name=src format=time ! fakesink name=sink sync=false")), qPrintable(pipeline.error()));
+    const GStreamer::GstElementPtr source = pipeline.element("src");
+    const GStreamer::GstCapsPtr streamCaps = GStreamer::adoptCaps(gst_caps_from_string(qPrintable(caps)));
+    gst_app_src_set_caps(GST_APP_SRC(source.get()), streamCaps.get());
+    const GStreamer::GstPadPtr sourcePad = GStreamer::adoptPad(gst_element_get_static_pad(source.get(), "src"));
+    GStreamer::tagDisplayOrientation(sourcePad.get());
+
+    // Read once the stream has ended.
+    QStringList pushed;
+    const auto noteTag = [](GstPad*, GstPadProbeInfo* info, gpointer data) {
+        GstEvent* const event = GST_PAD_PROBE_INFO_EVENT(info);
+        if (GST_EVENT_TYPE(event) == GST_EVENT_TAG) {
+            GstTagList* list = nullptr;
+            gst_event_parse_tag(event, &list);
+            const gchar* orientation = nullptr;
+            (void) gst_tag_list_peek_string_index(list, GST_TAG_IMAGE_ORIENTATION, 0, &orientation);
+            static_cast<QStringList*>(data)->append(QString::fromUtf8(orientation));
+        }
+        return GST_PAD_PROBE_OK;
+    };
+    const GStreamer::GstPadPtr sinkPad = GStreamer::adoptPad(gst_element_get_static_pad(pipeline.element("sink").get(), "sink"));
+    GStreamer::PadProbe tagProbe;
+    QVERIFY(tagProbe.add(sinkPad.get(), GST_PAD_PROBE_TYPE_EVENT_DOWNSTREAM, noteTag, &pushed));
+
+    QVERIFY(pipeline.play());
+    for (const QByteArray& unit : units) {
+        const QByteArray bytes = QByteArray::fromHex(unit);
+        GstBuffer* const buffer = gst_buffer_new_memdup(bytes.constData(), static_cast<gsize>(bytes.size()));
+        if (unit.startsWith('-')) {
+            GST_BUFFER_FLAG_SET(buffer, GST_BUFFER_FLAG_DELTA_UNIT);
+        }
+        QCOMPARE(gst_app_src_push_buffer(GST_APP_SRC(source.get()), buffer), GST_FLOW_OK);
+    }
+    QCOMPARE(gst_app_src_end_of_stream(GST_APP_SRC(source.get())), GST_FLOW_OK);
+    const QString failure = pipeline.runToEos();
+    QVERIFY2(failure.isEmpty(), qPrintable(failure));
+    QCOMPARE(pushed, tags);
+}
+
+void GstVideoReceiverComponentsTest::_testHintsFrameOrder_data()
+{
+    QTest::addColumn<QString>("caps");
+    QTest::addColumn<bool>("hinted");
+
+    QTest::newRow("h264") << QStringLiteral("video/x-h264,stream-format=byte-stream,alignment=au") << true;
+    QTest::newRow("length-prefixed") << QStringLiteral("video/x-h264,stream-format=avc,alignment=au,codec_data=(buffer)01640014ffe0") << false;
+    QTest::newRow("h265") << QStringLiteral("video/x-h265,stream-format=byte-stream,alignment=au") << false;
+}
+
+void GstVideoReceiverComponentsTest::_testHintsFrameOrder()
+{
+    QFETCH(QString, caps);
+    QFETCH(bool, hinted);
+
+    GSTTEST_REQUIRE_GSTREAMER();
+
+    GstTest::TestPipeline pipeline;
+    QVERIFY2(pipeline.launch(QStringLiteral("appsrc name=src format=time ! fakesink name=sink sync=false enable-last-sample=true")), qPrintable(pipeline.error()));
+    const GStreamer::GstElementPtr source = pipeline.element("src");
+    const GStreamer::GstCapsPtr streamCaps = GStreamer::adoptCaps(gst_caps_from_string(qPrintable(caps)));
+    gst_app_src_set_caps(GST_APP_SRC(source.get()), streamCaps.get());
+    const GStreamer::GstPadPtr sourcePad = GStreamer::adoptPad(gst_element_get_static_pad(source.get(), "src"));
+    GStreamer::hintFrameOrder(sourcePad.get(), H264FrameOrderHint::FrameBuffers::OneSpare);
+
+    const auto contentOf = [](GstBuffer* buffer) {
+        QByteArray bytes(static_cast<qsizetype>(gst_buffer_get_size(buffer)), Qt::Uninitialized);
+        (void) gst_buffer_extract(buffer, 0, bytes.data(), static_cast<gsize>(bytes.size()));
+        return bytes;
+    };
+    const QByteArray unit = QByteArray::fromHex(
+        "000000016764001face4014016e4"
+        "00000165888400");
+    const QByteArray hintedUnit = QByteArray::fromHex(
+        "000000016764001face4014016e807840212c0"
+        "00000165888400");
+    // Kept, as the pipeline's recording branch does.
+    GstBuffer* const shared = gst_buffer_new_memdup(unit.constData(), static_cast<gsize>(unit.size()));
+    const auto dropShared = qScopeGuard([shared] { gst_buffer_unref(shared); });
+    GST_BUFFER_PTS(shared) = GST_SECOND;
+
+    QVERIFY(pipeline.play());
+    QCOMPARE(gst_app_src_push_buffer(GST_APP_SRC(source.get()), gst_buffer_ref(shared)), GST_FLOW_OK);
+    QCOMPARE(gst_app_src_end_of_stream(GST_APP_SRC(source.get())), GST_FLOW_OK);
+    const QString failure = pipeline.runToEos();
+    QVERIFY2(failure.isEmpty(), qPrintable(failure));
+
+    GstSample* sample = nullptr;
+    g_object_get(pipeline.element("sink").get(), "last-sample", &sample, nullptr);
+    QVERIFY(sample);
+    const auto dropSample = qScopeGuard([sample] { gst_sample_unref(sample); });
+    GstBuffer* const buffer = gst_sample_get_buffer(sample);
+    QCOMPARE(contentOf(buffer).toHex(), (hinted ? hintedUnit : unit).toHex());
+    QCOMPARE(GST_BUFFER_PTS(buffer), GST_BUFFER_PTS(shared));
+    QCOMPARE(contentOf(shared).toHex(), unit.toHex());
+}
+
+void GstVideoReceiverComponentsTest::_testDrainsAfterEachH265Frame_data()
+{
+    QTest::addColumn<QString>("caps");
+    QTest::addColumn<bool>("assumeInOrder");
+    QTest::addColumn<QString>("frames");  // each K (keyframe) or P (delta frame), then its presentation time
+    QTest::addColumn<QString>("passed");  // F for a frame, D for a drain
+
+    // x265's, of a stream without B-frames and of one with them.
+    const QString h265 = QStringLiteral("video/x-h265");
+    const QString inOrder = QStringLiteral(
+        "video/"
+        "x-h265,codec_data=(buffer)"
+        "0101600000009000000000003cf000fcfdf8f800000f03a00001001840010c01ffff01600000030090000003000003003c928090a10001002942010101600000030090000003000003003ca00a080f16592a4932bc"
+        "05a020000003002000000303c1a2000100074401c172b46240");
+    const QString reordering = QStringLiteral(
+        "video/"
+        "x-h265,codec_data=(buffer)"
+        "0101600000009000000000003cf000fcfdf8f800000f03a00001001840010c01ffff01600000030090000003000003003c959409a10001002a42010101600000030090000003000003003ca00a080f16595964932b"
+        "c05a020000030002000003003c10a2000100074401c172b46240");
+    QTest::newRow("assumed in order") << h265 << true << QStringLiteral("K0 P1 P2") << QStringLiteral("FDFDFD");
+    QTest::newRow("assumed, though told of reordering") << reordering << true << QStringLiteral("K0 P1 P2") << QStringLiteral("FDFDFD");
+    QTest::newRow("reordered") << h265 << true << QStringLiteral("K0 P3 P1 P2 K4 P5") << QStringLiteral("FDFDFFFF");
+    QTest::newRow("starts over") << h265 << true << QStringLiteral("K5 P6 K0 P1") << QStringLiteral("FDFDFDFD");
+    QTest::newRow("told in order") << inOrder << false << QStringLiteral("K0 P1 P2") << QStringLiteral("FDFDFD");
+    QTest::newRow("told of reordering") << reordering << false << QStringLiteral("K0 P1 P2") << QStringLiteral("FFF");
+    QTest::newRow("untold") << h265 << false << QStringLiteral("K0 P1") << QStringLiteral("FF");
+    QTest::newRow("h264") << QStringLiteral("video/x-h264") << true << QStringLiteral("K0 P1") << QStringLiteral("FF");
+}
+
+void GstVideoReceiverComponentsTest::_testDrainsAfterEachH265Frame()
+{
+    QFETCH(QString, caps);
+    QFETCH(bool, assumeInOrder);
+    QFETCH(QString, frames);
+    QFETCH(QString, passed);
+
+    GSTTEST_REQUIRE_GSTREAMER();
+
+    // identity in the decoder's place passes on what it is given.
+    GstTest::TestPipeline pipeline;
+    QVERIFY2(pipeline.launch(QStringLiteral("appsrc name=src format=time ! identity name=decoder ! fakesink name=sink sync=false")), qPrintable(pipeline.error()));
+    const GStreamer::GstElementPtr source = pipeline.element("src");
+    const GStreamer::GstCapsPtr streamCaps = GStreamer::adoptCaps(gst_caps_from_string(qPrintable(caps)));
+    gst_app_src_set_caps(GST_APP_SRC(source.get()), streamCaps.get());
+    GStreamer::drainAfterEachH265Frame(pipeline.element("decoder").get(), assumeInOrder);
+
+    // Read once the stream has ended.
+    QString seen;
+    const auto note = [](GstPad*, GstPadProbeInfo* info, gpointer data) {
+        gboolean still = FALSE;
+        if ((GST_PAD_PROBE_INFO_TYPE(info) & GST_PAD_PROBE_TYPE_BUFFER) != 0) {
+            static_cast<QString*>(data)->append(u'F');
+        } else if (gst_video_event_parse_still_frame(GST_PAD_PROBE_INFO_EVENT(info), &still) && still) {
+            static_cast<QString*>(data)->append(u'D');
+        }
+        return GST_PAD_PROBE_OK;
+    };
+    const GStreamer::GstPadPtr sinkPad = GStreamer::adoptPad(gst_element_get_static_pad(pipeline.element("sink").get(), "sink"));
+    GStreamer::PadProbe probe;
+    QVERIFY(probe.add(sinkPad.get(), static_cast<GstPadProbeType>(GST_PAD_PROBE_TYPE_BUFFER | GST_PAD_PROBE_TYPE_EVENT_DOWNSTREAM), note, &seen));
+
+    QVERIFY(pipeline.play());
+    for (const QString& frame : frames.split(u' ')) {
+        GstBuffer* const buffer = gst_buffer_new_allocate(nullptr, 1, nullptr);
+        GST_BUFFER_PTS(buffer) = frame.sliced(1).toULongLong() * GST_SECOND;
+        if (frame.startsWith(u'P')) {
+            GST_BUFFER_FLAG_SET(buffer, GST_BUFFER_FLAG_DELTA_UNIT);
+        }
+        QCOMPARE(gst_app_src_push_buffer(GST_APP_SRC(source.get()), buffer), GST_FLOW_OK);
+    }
+    QCOMPARE(gst_app_src_end_of_stream(GST_APP_SRC(source.get())), GST_FLOW_OK);
+    const QString failure = pipeline.runToEos();
+    QVERIFY2(failure.isEmpty(), qPrintable(failure));
+    QCOMPARE(seen, passed);
 }
 
 void GstVideoReceiverComponentsTest::_testRecordingContainerHoldsCodec_data()

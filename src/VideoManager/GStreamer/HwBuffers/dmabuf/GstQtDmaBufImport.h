@@ -9,6 +9,7 @@
 #include <span>
 
 #include <QtCore/QSize>
+#include <QtCore/QString>
 #include <QtMultimedia/QVideoFrameFormat>
 #include <private/qhwvideobuffer_p.h>
 
@@ -42,6 +43,9 @@ struct PlaneFourccs
 
 PlaneFourccs planeFourccs(QVideoFrameFormat::PixelFormat pixelFormat);
 
+/// @p modifier for the log, as Qt describes it: its value, vendor and tiling.
+QString describeModifier(quint64 modifier);
+
 /// EGLDisplay of @p rhi's GL context when that context is EGL and can bind EGLImages, else EGL_NO_DISPLAY. Makes the
 /// context current. Render thread, GL QRhi only.
 EGLDisplay importDisplay(QRhi& rhi);
@@ -52,14 +56,17 @@ enum class ImportOutcome
     Imported,
     NotImportable,  ///< Stopped before the driver was asked: by the QRhi mapping it, or by the frame's layout.
     Rejected,       ///< The driver refused the frame.
-    Unrecoverable,  ///< The driver refused it in a way no later frame avoids (EGL_BAD_MATCH).
+    Unrecoverable,  ///< The driver refused it in a way no later frame avoids, as Qt judges it.
     FdDupFailed,    ///< A plane's dma-buf fd could not be duplicated (EMFILE, EBADF): no fault of the driver's.
 };
 
 struct ImportResult
 {
     QVideoFrameTexturesUPtr textures;
-    /// The driver rejected the import in a way no later frame can avoid (EGL_BAD_MATCH, QTBUG-112312).
+    /// The driver rejected the import in a way no later frame can avoid, as Qt judges it: EGL_BAD_MATCH (QTBUG-112312),
+    /// or EGL_BAD_PARAMETER for a plane without a modifier or with one the display does list. The latter is a
+    /// Qt defect, seen in Qt 6.12.1: dmaModifierIsNotSupportedByDisplay()
+    /// (qtmultimedia/src/multimedia/video/qdmabuftextureimporter.cpp) returns whether the modifier is supported.
     bool unrecoverable = false;
 };
 

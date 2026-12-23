@@ -52,6 +52,9 @@ struct FFmpegSource
     QUrl url;
     /// RTP over UDP: the SDP description FFmpeg reads in place of a URL.
     QByteArray sdp;
+    /// RTP over UDP: the local address or multicast group, empty for none, and the port to listen on.
+    QString host;
+    int port = 0;
     /// nullopt for a URL that is none of VideoStreamResolver's, which FFmpeg opens as it is.
     std::optional<Transport> transport;
     /// RTSP interleaved over its TCP connection, rather than FFmpeg's choice, which tries UDP first.
@@ -59,6 +62,10 @@ struct FFmpegSource
 
     /// An SDP names the streams, this one's or the RTSP server's: FFmpeg needn't read the stream to find them.
     bool streamsDescribed() const { return !sdp.isEmpty() || (transport == Transport::Rtsp); }
+
+    /// FFmpeg's "timeout" option bounds the network waits of a connection to @c url. Not for a port that is listened
+    /// on, nor for RTMP, where the option has FFmpeg wait for a connection rather than make one.
+    bool takesNetworkTimeout() const;
 };
 
 /// What FFmpeg opens for @p uri, one of VideoStreamResolver's: rtsp(s):// and tcp:// as they are, rtspt:// as rtsp://

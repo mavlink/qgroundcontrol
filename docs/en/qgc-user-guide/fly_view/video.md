@@ -109,7 +109,7 @@ dropdown shows, about once a second:
   user name, password or query values.
 - **Camera stream**: the name of the stream a MAVLink camera advertises.
 - **Frame rate**: frames shown per second, averaged over the last three seconds.
-- **Dropped**: frames dropped since the stream started because display couldn't keep up.
+- **Dropped**: frames dropped since the stream started because decoding or display couldn't keep up.
 - **Bitrate**: compressed video received, averaged over the last three seconds.
 - **Video**: resolution and video format, such as H.264.
 - **Keyframe interval**: the time between the last two keyframes. A long interval makes the picture take longer to
@@ -120,16 +120,22 @@ dropdown shows, about once a second:
   takes over. It gets its turn again when the decoder setting changes or QGroundControl restarts.
 - **Display path**: how decoded frames reach the screen: `CPU`, or the zero-copy GPU path (for example `DMABuf`, `GL`
   or `D3D11`). **GPU fallbacks** counts frames the GPU path couldn't import, which took the CPU path instead.
-- **Latency**: the delay the video pipeline adds on top of the network (mostly the RTP jitter buffer, and the frames
-  that [Software decoder threads](../settings_view/video.md#settings) above 1 hold).
+- **Latency**: how long a frame takes from its arrival to being handed to the display, measured over the last second:
+  mostly the RTP jitter buffer, and the frames the decoder holds back, as with
+  [Software decoder threads](../settings_view/video.md#settings) above 1. The delays of the camera, the network and
+  the screen come on top, so it isn't the whole delay from the camera to your eyes. Not shown with the Qt Multimedia
+  video backend.
 - **Packet loss** and **Jitter** (RTP streams only: UDP h.264/h.265 and RTSP): the share of packets lost over the last
   second (with the number lost since the stream started), and the variation in packet arrival times.
   Lost are the packets that never arrived, and those dropped on arrival: too late for the **RTP jitter latency**, or
   because more came at once than it holds, as after a link stalls.
-  They are not shown for MPEG-TS streams. A UDP stream's packets are counted as they arrive, so one that arrives out of
-  order counts as lost until it arrives; in **Low Latency Mode** there is also no jitter buffer to wait for it.
+  They are not shown for MPEG-TS streams, nor for RTSP streams with the FFmpeg video backend. A UDP stream's packets
+  are counted as they arrive, so one that arrives out of order counts as lost until it arrives; in **Low Latency Mode**
+  there is also no jitter buffer to wait for it. The FFmpeg video backend counts one as lost when it stops waiting for
+  it, after 20 ms at most in that mode.
 - **Late / duplicate packets** (RTP streams only): packets that arrived after their playout time, and packets that
-  arrived twice. They are not shown for UDP streams in **Low Latency Mode**, which has no jitter buffer to tell them.
+  arrived twice. They are not shown for UDP streams in **Low Latency Mode**, which has no jitter buffer to tell them, nor
+  with the FFmpeg video backend.
 - **Retransmissions** (RTSP): lost packets QGroundControl asked the camera to send again, and how many arrived in time.
 - **Uptime**: how long the stream has played since it last connected. **Reconnects** counts the times it came back
   after a loss.

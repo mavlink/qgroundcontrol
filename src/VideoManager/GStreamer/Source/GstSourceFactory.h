@@ -9,6 +9,8 @@
 #include <QtCore/QLoggingCategory>
 #include <QtCore/QString>
 
+#include "StreamCertificateTrust.h"
+
 Q_DECLARE_LOGGING_CATEGORY(GstSourceFactoryLog)
 
 namespace GStreamer::SourceFactory {
@@ -21,6 +23,9 @@ enum class JitterBuffer
     DropOnLatency,  ///< `rtpjitterbuffer` with `drop-on-latency=TRUE`.
 };
 
+/// Config::rtspTcpTimeout's default.
+inline constexpr std::chrono::milliseconds kRtspTcpTimeout{5000};
+
 /// Source-bin construction parameters. Defaults match the drone-GCS profile: 80 ms playout
 /// latency with RFC 4588 retransmission on RTSP, leaving ~3× the 25 ms rtx-delay for packet recovery.
 /// Callers wanting sub-frame latency should use JitterBuffer::None.
@@ -32,9 +37,11 @@ struct Config
     /// RTSP only: how long rtspsrc waits to connect and for the answer to each request (its own default is 20 s). It
     /// doesn't end a stream whose TCP-interleaved data stops: there rtspsrc only sends a keep-alive when the time is
     /// up, and it is the receiver's watchdog that notices the stall.
-    std::chrono::milliseconds rtspTcpTimeout{5000};
+    std::chrono::milliseconds rtspTcpTimeout = kRtspTcpTimeout;
     /// RTSP only: also sets up the session's audio streams, and exposes the first one's RTP as kAudioPadName.
     bool audio = false;
+    /// RTSP only: which of the certificates that fail rtspsrc's validation are accepted.
+    StreamCertificateTrust::Policy certificatePolicy{};
 };
 
 /// The source bin's pad that carries the RTP of an RTSP session's audio (Config::audio); its other pad is the video.
@@ -66,10 +73,6 @@ inline constexpr std::chrono::milliseconds kRtspUdpTimeout{5000};
 /// TCP fallback must not be cut short, and zero for a TCP source. nullopt, any time at all, for a UDP source: it only
 /// listens on its port, so until somebody sends to it nothing has failed, and a new source would listen no better.
 std::optional<std::chrono::milliseconds> connectGracePeriod(const QString& uri);
-
-/// The receive buffer, in bytes, the factory asks of every UDP socket of its sources, rtspsrc's included: 8 MiB, or as
-/// much as the kernel lets a socket ask for where that is less (Linux's net.core.rmem_max).
-int udpReceiveBufferSize();
 
 /// Has @p jitterBuffer, an rtpjitterbuffer of a source (rtspsrc's included), tell of each packet it drops in a
 /// "drop-msg" element message: those it drops to stay within its latency ("drop-on-latency") are in none of its

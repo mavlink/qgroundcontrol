@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 # Android builds on Windows and macOS hosts use the pkg-config the SDK bundles for that host; Linux hosts use their own,
 # and a macOS host looks up another for an SDK without one.
-include("${CMAKE_CURRENT_LIST_DIR}/_assert.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/../../tests/_assert.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/../platform/Android.cmake")
 
 qgc_test_sandbox(_sandbox android-pkg-config)

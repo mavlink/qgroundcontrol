@@ -4,7 +4,7 @@ cmake_minimum_required(VERSION 3.25)
 # still track HEAD moves, including when the branch ref only lives in packed-refs. It must also
 # take the version from version tags only, whatever other tags the commits carry.
 
-include("${CMAKE_CURRENT_LIST_DIR}/../GStreamer/tests/_assert.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/_assert.cmake")
 
 foreach(_required IN ITEMS QGC_MODULE_DIR FIXTURE_SOURCE_DIR WORK_DIR)
     if(NOT DEFINED ${_required} OR "${${_required}}" STREQUAL "")

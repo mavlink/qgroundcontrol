@@ -41,6 +41,10 @@ public:
     DEFINE_SETTINGFACT(audioEnabled)
     /// For streams of every transport, despite its name, which is the one settings are stored under.
     DEFINE_SETTINGFACT(rtspAutoReconnect)
+    /// For rtsps:// streams the GStreamer and FFmpeg backends play.
+    DEFINE_SETTINGFACT(acceptSelfSignedCertificates)
+    /// The certificates accepted by it, as StreamCertificateTrust keeps them; not a setting to show.
+    DEFINE_SETTINGFACT(trustedCertificates)
     DEFINE_SETTINGFACT(videoBackend)
     DEFINE_SETTINGFACT(forceVideoDecoder)
     DEFINE_SETTINGFACT(softwareDecoderThreads)

@@ -955,6 +955,8 @@ void GstSourceFactoryTest::_testStartsAccessUnit_data()
     QTest::newRow("h264 first slice of a keyframe") << hex("00000001 658884") << false << true;
     QTest::newRow("h264 first slice") << hex("000001 419a24") << false << true;
     QTest::newRow("h264 later slice") << hex("000001 41059a") << false << false;
+    QTest::newRow("h264 data partition B") << hex("000001 439a24") << false << false;
+    QTest::newRow("h264 prefix") << hex("000001 6e4000") << false << true;
     QTest::newRow("h264 end of sequence") << hex("000001 0a00") << false << false;
     QTest::newRow("h264 within a unit") << hex("9a246c41ffe0") << false << false;
     QTest::newRow("h264 start code alone") << hex("00000001") << false << false;
@@ -964,6 +966,8 @@ void GstSourceFactoryTest::_testStartsAccessUnit_data()
     QTest::newRow("h265 first slice of a keyframe") << hex("00000001 2601af") << true << true;
     QTest::newRow("h265 first slice") << hex("000001 0201d0") << true << true;
     QTest::newRow("h265 later slice segment") << hex("000001 020150") << true << false;
+    QTest::newRow("h265 reserved, ahead of a picture") << hex("000001 520100") << true << true;
+    QTest::newRow("h265 reserved, after a picture") << hex("000001 5a0100") << true << false;
     QTest::newRow("h265 suffix sei") << hex("000001 500105") << true << false;
     QTest::newRow("h265 within a unit") << hex("d0a1b2c3d4e5") << true << false;
 }

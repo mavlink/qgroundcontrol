@@ -74,12 +74,4 @@ void BitstreamFilterDeleter::operator()(AVBSFContext* context) const
     av_bsf_free(&context);
 }
 
-void IoContextDeleter::operator()(AVIOContext* context) const
-{
-    if (context) {
-        av_freep(&context->buffer);
-    }
-    avio_context_free(&context);
-}
-
 }  // namespace FFmpegPointers

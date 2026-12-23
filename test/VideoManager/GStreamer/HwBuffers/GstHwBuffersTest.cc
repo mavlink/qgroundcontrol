@@ -11,6 +11,7 @@
 #include <QtCore/QRegularExpression>
 #include <QtCore/QScopeGuard>
 #include <QtMultimedia/QVideoFrame>
+#include <QtMultimedia/private/qvideoframe_p.h>
 #include <QtMultimedia/private/qvideotexturehelper_p.h>
 #include <QtQuick/QQuickWindow>
 #include <rhi/qrhi.h>
@@ -393,7 +394,8 @@ void GstHwBuffersTest::_testHwVideoBufferCpuMapFallback()
     sample.reset();
     // The textures of an earlier successful import take their own sample ref; the CPU view must survive that.
     gst_sample_unref(hw->refSample());
-    QVideoFrame frame(std::move(hw));
+    const QVideoFrameFormat format = hw->surfaceFormat();
+    QVideoFrame frame = QVideoFramePrivate::createFrame(std::move(hw), format);
 
     // Qt's createTextures() falls back to uploading map() when mapTextures() fails.
     const std::unique_ptr<QRhi> rhi = GstTest::makeNullRhi();

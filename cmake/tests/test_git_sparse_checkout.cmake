@@ -4,7 +4,7 @@ cmake_minimum_required(VERSION 3.25)
 # its patterns select, reuse a finished checkout without reaching the repository, and fetch nothing for a package
 # with a CPM source override.
 
-include("${CMAKE_CURRENT_LIST_DIR}/../GStreamer/tests/_assert.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/_assert.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/../modules/GitSparseCheckout.cmake")
 
 find_package(Git QUIET)

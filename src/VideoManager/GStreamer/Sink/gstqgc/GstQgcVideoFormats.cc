@@ -9,6 +9,13 @@
 
 Q_DECLARE_LOGGING_CATEGORY(GstQgcFrameMapLog)
 
+namespace {
+
+/// Above it, video that names no matrix is taken for HD (BT.709), else for SD (BT.601), as GStreamer and Qt do.
+constexpr int kMaxSdHeight = 576;
+
+}  // namespace
+
 QVideoFrameFormat::ColorSpace toQtColorSpace(GstVideoColorMatrix matrix)
 {
     switch (matrix) {
@@ -30,7 +37,7 @@ QVideoFrameFormat::ColorSpace toQtColorSpace(GstVideoColorMatrix matrix)
 
 QVideoFrameFormat::ColorTransfer toQtColorTransfer(GstVideoTransferFunction transfer)
 {
-    // Mirrors Qt's qgst.cpp QGstCaps::formatAndVideoInfo() (cross-checked Qt 6.12.0).
+    // Mirrors Qt's qgst.cpp QGstCaps::formatAndVideoInfo() (cross-checked Qt 6.12.1).
     switch (transfer) {
     case GST_VIDEO_TRANSFER_BT601:
         return QVideoFrameFormat::ColorTransfer_BT601;
@@ -124,16 +131,33 @@ void applyOrientationAndTiming(QVideoFrame& frame, GstBuffer* buffer, int stream
     }
 }
 
+GStreamer::GstCapsPtr withColorMatrix(GstCaps* caps)
+{
+    const GstStructure* const structure = gst_caps_get_structure(caps, 0);
+    const char* const text = gst_structure_get_string(structure, "colorimetry");
+    GstVideoColorimetry colorimetry;
+    gint height = 0;
+    if (!text || !gst_video_colorimetry_from_string(&colorimetry, text) || (colorimetry.matrix != GST_VIDEO_COLOR_MATRIX_UNKNOWN) ||
+        (colorimetry.range != GST_VIDEO_COLOR_RANGE_0_255) || !gst_structure_get_int(structure, "height", &height)) {
+        return {};
+    }
+    colorimetry.matrix = (height > kMaxSdHeight) ? GST_VIDEO_COLOR_MATRIX_BT709 : GST_VIDEO_COLOR_MATRIX_BT601;
+    const GStreamer::GCharPtr named = GStreamer::adoptGChar(gst_video_colorimetry_to_string(&colorimetry));
+    GStreamer::GstCapsPtr out = GStreamer::adoptCaps(gst_caps_copy(caps));
+    gst_caps_set_simple(out.get(), "colorimetry", G_TYPE_STRING, named.get(), NULL);
+    return out;
+}
+
 void applyColorimetry(QVideoFrameFormat& format, const GstVideoInfo& info, GstCaps* caps)
 {
     const GstVideoColorimetry& colorimetry = GST_VIDEO_INFO_COLORIMETRY(&info);
     QVideoFrameFormat::ColorSpace colorSpace = toQtColorSpace(colorimetry.matrix);
     // Live RTSP sources often omit colorimetry caps; match Qt's renderer fallback
-    // (qvideotexturehelper.cpp): height > 576 is HD/BT.709, otherwise SD/BT.601.
+    // (qvideotexturehelper.cpp).
     if (colorSpace == QVideoFrameFormat::ColorSpace_Undefined) {
         const int height = GST_VIDEO_INFO_HEIGHT(&info);
         if (height > 0) {
-            colorSpace = (height > 576) ? QVideoFrameFormat::ColorSpace_BT709 : QVideoFrameFormat::ColorSpace_BT601;
+            colorSpace = (height > kMaxSdHeight) ? QVideoFrameFormat::ColorSpace_BT709 : QVideoFrameFormat::ColorSpace_BT601;
         }
     }
     format.setColorSpace(colorSpace);

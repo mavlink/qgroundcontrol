@@ -45,6 +45,8 @@ struct Settings
     bool audio = false;
     int softwareDecoderThreads = 1;
     bool autoReconnect = true;
+    bool acceptSelfSignedCertificates = false;
+    QString trustedCertificates;
     QByteArray conversionElement;
     /// Width over height the configured source is stretched to; 0 for the video's own.
     double forcedAspectRatio = 0;

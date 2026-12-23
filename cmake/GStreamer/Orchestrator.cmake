@@ -58,6 +58,7 @@ set(PKG_CONFIG_ARGN
     CACHE STRING "Extra arguments for pkg-config"
 )
 _qgc_gst_select_sdk_root(GStreamer_ROOT_DIR GStreamer_AUTO_DOWNLOADED "${GStreamer_ROOT_DIR}" "${QGC_GST_REQUESTED_VERSION}")
+qgc_gst_layout_set(AUTO_DOWNLOADED "${GStreamer_AUTO_DOWNLOADED}")
 
 cmake_language(CALL _qgc_gst_discover_${_qgc_gst_platform}_sdk)
 # Discovery recorded the SDK it settled on in the layout store.
@@ -71,8 +72,7 @@ _qgc_gst_require_no_spaces("The GStreamer SDK" "${GStreamer_ROOT_DIR}")
 
 qgc_gst_select_components(GSTREAMER_SELECTED_COMPONENTS ${QGC_GST_COMPONENTS})
 
-# The plugin list lives in .github/build-config.json; the alternate groups of PluginPolicy.cmake (e.g. the 1.22
-# videoconvertscale fusion of videoconvert+videoscale) apply to the missing-plugin check below.
+# The plugin list lives in .github/build-config.json.
 qgc_gst_plugins_for("${_qgc_gst_platform_PLUGIN_KEY}" GSTREAMER_PLUGINS)
 
 if(_qgc_gst_platform_STATIC_PLUGINS AND CMAKE_BUILD_TYPE STREQUAL "Debug")
@@ -86,27 +86,28 @@ if(_qgc_gst_platform_STATIC_PLUGINS)
     set(G_IO_MODULES openssl)
 endif()
 
-# Discovery derives its pkg-config flags from the root and the linkage, so only the user's cached flags join the
+# Discovery derives its pkg-config flags from the root, so only the user's cached flags join the
 # fingerprint (_qgc_gst_refresh_sdk_cache).
 set(_qgc_gst_fingerprint_pkg_config "")
-if(_qgc_gst_platform_PKG_CONFIG)
+if(NOT IOS)
     find_package(PkgConfig REQUIRED QUIET)
     set(_qgc_gst_fingerprint_pkg_config "${PKG_CONFIG_EXECUTABLE}|$CACHE{PKG_CONFIG_ARGN}")
 endif()
-# The SDK's linkage: the desktop SDKs are shared, and Android's are static archives linked into GStreamer::mobile
-# (platform/Android.cmake), read with pkg-config --static. iOS links one merged static archive without pkg-config
-# (platform/IOS.cmake).
-set(_qgc_gst_linkage ${_qgc_gst_platform_LINKAGE})
-# A normal variable: the GStreamer subtree's later pkg-config probes (HwBuffers) need the same flags.
-if(_qgc_gst_linkage STREQUAL "static" AND NOT "--static" IN_LIST PKG_CONFIG_ARGN)
+# Android's SDK is static archives linked into GStreamer::mobile (platform/Android.cmake). A normal variable: the
+# GStreamer subtree's later pkg-config probes (HwBuffers) need the same flags.
+if(ANDROID AND NOT "--static" IN_LIST PKG_CONFIG_ARGN)
     list(APPEND PKG_CONFIG_ARGN --static)
 endif()
 _qgc_gst_header_version("${_qgc_gst_include_path}" _qgc_gst_sdk_version)
 set(_qgc_gst_fingerprint "${GStreamer_ROOT_DIR}|${QGC_GST_REQUESTED_VERSION}|${_qgc_gst_sdk_version}")
-string(APPEND _qgc_gst_fingerprint "|${_qgc_gst_linkage}|${_qgc_gst_fingerprint_pkg_config}")
+string(APPEND _qgc_gst_fingerprint "|${_qgc_gst_fingerprint_pkg_config}")
 _qgc_gst_refresh_sdk_cache("${_qgc_gst_fingerprint}")
 
-cmake_language(CALL ${_qgc_gst_platform_TARGETS})
+if(IOS)
+    _qgc_gst_create_ios_targets()
+else()
+    _qgc_gst_create_sdk_targets()
+endif()
 
 # The sources include the mandatory components' headers unconditionally, so fail here rather than at compile time.
 set(_qgc_gst_missing_mandatory "")
@@ -149,9 +150,9 @@ else()
     qgc_gst_scan_plugin_basenames(_gst_available_plugins "${_qgc_gst_plugin_path}")
     set(_gst_plugin_source "${_qgc_gst_plugin_path}")
 endif()
-# Every plugin the SDK or system ships, used by this build or not: the plugin archives of static layouts (iOS: the
-# plugins registered from its merged archive), else the plugin files.
-if(_qgc_gst_platform_PLUGIN_ARCHIVES)
+# Every plugin the SDK or system ships, used by this build or not: Android's plugin archives, which the build may leave
+# unused, else the available ones (iOS: those registered from its merged archive).
+if(ANDROID)
     qgc_gst_scan_plugin_basenames(_gst_shipped_plugins "${_qgc_gst_plugin_path}" STATIC)
 else()
     set(_gst_shipped_plugins ${_gst_available_plugins})
@@ -180,9 +181,7 @@ foreach(_p IN LISTS GSTREAMER_PLUGINS)
         list(APPEND _qgc_gst_shipped_plugins "${_p}")
     endif()
 endforeach()
-# The plugin facts of this configure, which the install rules (Install.cmake) read instead of scanning the plugin
-# directory again.
-qgc_gst_layout_set(AVAILABLE_PLUGINS "${_gst_available_plugins}")
+# The install rules (Install.cmake) read these instead of scanning the plugin directory again.
 qgc_gst_layout_set(BUNDLED_PLUGINS "${_qgc_gst_shipped_plugins}")
 list(LENGTH GSTREAMER_PLUGINS _qgc_gst_plugin_total)
 list(LENGTH _qgc_gst_shipped_plugins _qgc_gst_plugin_count)
@@ -205,7 +204,7 @@ _qgc_gst_record_resolved_sdk("${GStreamer_ROOT_DIR}" "${QGC_GST_REQUESTED_VERSIO
 # The app ships the LGPL text and a notice naming this GStreamer and its sources: Android stages them as APK assets,
 # iOS as bundle resources (src/VideoManager/GStreamer/CMakeLists.txt) and desktop installs copy them from
 # the layout's NOTICE_DIR (Install.cmake).
-if(_qgc_gst_platform_NOTICE_ASSETS)
+if(ANDROID)
     set(_qgc_gst_notice_dir "${QGC_ANDROID_EXTRA_ASSETS_DIR}/licenses/gstreamer")
 else()
     set(_qgc_gst_notice_dir "${CMAKE_BINARY_DIR}/gstreamer-notice")

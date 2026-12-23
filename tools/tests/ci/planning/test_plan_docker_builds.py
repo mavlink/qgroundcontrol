@@ -61,10 +61,16 @@ _LINUX_2204_BUILD_ARGS = "\n".join(
         "APT_EXTRA=gcc-12 g++-12",
         "CC_PIN=gcc-12",
         "CXX_PIN=g++-12",
+        "BUILD_GSTREAMER=1",
     ]
 )
 _LINUX_2604_BUILD_ARGS = "BASE_REF=public.ecr.aws/docker/library/ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd"
-_LINUX_DEBIAN_BUILD_ARGS = "BASE_REF=public.ecr.aws/docker/library/debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e"
+_LINUX_DEBIAN_BUILD_ARGS = "\n".join(
+    [
+        "BASE_REF=public.ecr.aws/docker/library/debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e",
+        "BUILD_GSTREAMER=1",
+    ]
+)
 _LINUX_FEDORA_BUILD_ARGS = "\n".join(
     [
         "BASE_REF=public.ecr.aws/docker/library/fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c",
@@ -89,7 +95,7 @@ def test_plan_builds_pull_request_filters_by_changes():
             "platform": "Linux-Ubuntu-24.04",
             "target": "linux",
             "variant": "linux",
-            "build_args": "",
+            "build_args": "BUILD_GSTREAMER=1",
             "artifact_pattern": "QGroundControl-*.AppImage",
             "package_pattern": "*.deb",
             "push_target": "",

@@ -16,10 +16,10 @@
 #include "common/GstHwFrameMapping.h"   // GstHw::FrameMapping, the CPU frame map
 #include "common/GstHwPathTelemetry.h"  // the GPU path statistics
 #include "common/GstHwTypes.h"          // HwVideoBufferPath, HwVideoBufferContext
-#include "common/GstHwVideoInfo.h"      // GstHw::dmaDrmAwareVideoInfo()
+#include "common/GstHwVideoInfo.h"      // GstHw::dmaDrmAwareVideoInfo(), DmaBufLayout
 #include "dmabuf/GstDmaDrmCaps.h"       // the DMA_DRM sink caps, with the DMABuf path only
 
-class QHwVideoBuffer;
+class GstHwVideoBuffer;
 class QQuickWindow;
 
 /// Per-stream GPU path cache, keyed to a caps epoch. Once a sample validated on a path, makeHwVideoBuffer() tries that
@@ -32,10 +32,10 @@ struct HwResolvedPathCache
     bool validationFailureLogged = false;       // one warning per epoch for buffers that fail plane-handle validation
 };
 
-/// Selects the zero-copy QHwVideoBuffer for @p buffer; returns nullptr when no GPU path matches (CPU fallback). The
+/// Selects the zero-copy video buffer for @p buffer; returns nullptr when no GPU path matches (CPU fallback). The
 /// GstSample the buffer holds is only created once a path matches. Defined only in builds with a GPU path.
-std::unique_ptr<QHwVideoBuffer> makeHwVideoBuffer(GstBuffer* buffer, GstCaps* caps, const GstVideoInfo& info, QVideoFrameFormat format, const HwVideoBufferContext& context,
-                                                  HwVideoBufferPath& matchedPath, HwResolvedPathCache* cache = nullptr);
+std::unique_ptr<GstHwVideoBuffer> makeHwVideoBuffer(GstBuffer* buffer, GstCaps* caps, const GstVideoInfo& info, QVideoFrameFormat format, const HwVideoBufferContext& context,
+                                                    HwVideoBufferPath& matchedPath, HwResolvedPathCache* cache = nullptr);
 
 namespace HwBuffers {
 
@@ -99,9 +99,9 @@ void* qtEglDisplay() noexcept;
 /// Safe off the GUI thread.
 void* dmaBufImportDisplay() noexcept;
 
-/// True once an import failure has disabled the DMABuf path, until resetCachedGpuResources(): nothing imports with
-/// its display meanwhile. Safe off the GUI thread.
-bool dmaBufImportDisabled() noexcept;
+/// True once failed imports have disabled the DMABuf path for frames of @p layout, until resetCachedGpuResources().
+/// Safe off the GUI thread.
+bool dmaBufImportDisabled(const GstHw::DmaBufLayout& layout) noexcept;
 
 /// The DXGI adapter of the Direct3D device Qt Quick renders with, as the decoders' "adapter-luid" names theirs; 0
 /// until the scene graph publishes that device, and for any other renderer. Safe off the GUI thread.

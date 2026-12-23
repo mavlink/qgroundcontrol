@@ -48,6 +48,13 @@ void glib_log_handler(const gchar* log_domain, GLogLevelFlags log_level, const g
         return;
     }
 
+    // libproxy can't parse "169.254/16", which macOS lists by default among the hosts that bypass a proxy. It skips the
+    // entry, and says so each time rtspsrc looks up the proxy.
+    if ((domain == QStringLiteral("pxbackend")) && msg.startsWith(QStringLiteral("Could not parse ignore mask"))) {
+        qCDebug(GStreamerLoggingLog) << domain << msg;
+        return;
+    }
+
     switch (log_level & G_LOG_LEVEL_MASK) {
     case G_LOG_LEVEL_ERROR:
     case G_LOG_LEVEL_CRITICAL:
@@ -131,13 +138,10 @@ void qtGstLog(GstDebugCategory* category, GstDebugLevel level, const gchar* file
     if (object) {
         const GStreamer::GCharPtr objectInfo = GStreamer::adoptGChar(gst_info_strdup_printf("%" GST_PTR_FORMAT " ", object));
         source = QString::fromUtf8(objectInfo.get());
-    }
-#if GST_CHECK_VERSION(1, 22, 0)
-    // A line logged with GST_*_ID names its source by an id instead of an object.
-    else if (const gchar* const id = gst_debug_message_get_id(message); id && (id[0] != '\0')) {
+    } else if (const gchar* const id = gst_debug_message_get_id(message); id && (id[0] != '\0')) {
+        // A line logged with GST_*_ID names its source by an id instead of an object.
         source = QLatin1Char('<') + QString::fromUtf8(id) + QLatin1String("> ");
     }
-#endif
     qt_message_output(type, QMessageLogContext(file, line, function, GStreamerAPILog().categoryName()), source + QString::fromUtf8(gst_debug_message_get(message)));
 }
 

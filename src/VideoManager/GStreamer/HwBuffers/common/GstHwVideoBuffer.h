@@ -102,7 +102,9 @@ public:
     GstHwVideoBuffer(GstSample* sample, const GstVideoInfo& videoInfo, QVideoFrameFormat format);
     ~GstHwVideoBuffer() override;
 
-    QVideoFrameFormat format() const override { return _format; }
+    /// The format to make this buffer's frame with, through QVideoFramePrivate::createFrame(): QHwVideoBuffer::format()
+    /// is always invalid, and so is a QVideoFrame constructed from the buffer alone.
+    const QVideoFrameFormat& surfaceFormat() const noexcept { return _format; }
 
     /// The GPU path this buffer imports through, which its timing and failures are counted for.
     virtual HwVideoBufferPath path() const = 0;
@@ -133,13 +135,13 @@ protected:
     /// nothing else: an import may read them, and take their handles only once its own textures exist.
     virtual QVideoFrameTexturesUPtr importTextures(QRhi& rhi, QVideoFrameTexturesUPtr& oldTextures) = 0;
 
-    /// Qt's textures of @p handles in @p rhi, for format(), which then own @p handles. Null when a plane doesn't
+    /// Qt's textures of @p handles in @p rhi, for surfaceFormat(), which then own @p handles. Null when a plane doesn't
     /// wrap, which is warned of on @p log once per path. @p successTag names the path in a line logged at its first
     /// import.
     QVideoFrameTexturesUPtr wrapTextures(QRhi& rhi, std::unique_ptr<GstHwTextureHandles> handles, const QLoggingCategory& log, const char* successTag = nullptr) const;
 
-    /// False for a frame whose memory can't be read as format() describes it: an external-OES frame (Qt would read it
-    /// as RGBA8), or one whose format() advertises another pixel format than its memory holds (Qt would upload it in
+    /// False for a frame whose memory can't be read as surfaceFormat() describes it: an external-OES frame (Qt would read it
+    /// as RGBA8), or one whose surfaceFormat() advertises another pixel format than its memory holds (Qt would upload it in
     /// the wrong format or read past it).
     virtual bool hasCpuLayout() const;
 
@@ -176,7 +178,7 @@ protected:
 
 private:
     /// Pixel format of the sample's memory, as constructed. A subclass may advertise another in _format for its GPU
-    /// import (the DMABuf eglfs YUYV/UYVY-as-RGBA quirk); such frames have no CPU layout matching format().
+    /// import (the DMABuf eglfs YUYV/UYVY-as-RGBA quirk); such frames have no CPU layout matching surfaceFormat().
     QVideoFrameFormat::PixelFormat _memoryPixelFormat;
     GstHw::FrameMapping _cpuView;
 };

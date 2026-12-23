@@ -399,6 +399,8 @@ class TestHasRelevantChanges:
     def test_setup_patterns_linux(self) -> None:
         assert has_relevant_changes(["tools/setup/install_dependencies/_debian.py"], "linux")
         assert has_relevant_changes(["tools/setup/foo-debian.sh"], "linux")
+        assert has_relevant_changes(["tools/setup/build_gstreamer.py"], "linux")
+        assert has_relevant_changes(["tools/setup/gstreamer/config.py"], "linux")
         assert not has_relevant_changes(["tools/setup/foo-windows.ps1"], "linux")
 
     def test_setup_patterns_windows(self) -> None:

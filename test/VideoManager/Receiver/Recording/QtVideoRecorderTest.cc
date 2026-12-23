@@ -12,7 +12,7 @@
 #include <QtMultimedia/QVideoFrameInput>
 #include <QtTest/QSignalSpy>
 
-#include "QtMultimediaReceiverTestSupport.h"
+#include "QtMultimedia/QtMultimediaReceiverTestSupport.h"
 #include "QtVideoRecorder.h"
 
 void QtVideoRecorderTest::_ignoreEncoderFallbacks()

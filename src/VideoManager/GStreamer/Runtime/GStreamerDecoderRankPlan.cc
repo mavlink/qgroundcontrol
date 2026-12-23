@@ -11,8 +11,9 @@ namespace {
 // What forcing a decoder family gives it at least. GStreamer already ranks some decoders PRIMARY + 1 (the d3d11 and va
 // ones), so a forced family goes above the highest other decoder (see prioritizeFamily).
 constexpr uint16_t kPrioritizedRank = GST_RANK_PRIMARY + 1;
-// Above kPrioritizedRank, so the GPU-memory decoders the platform prefers win autoplug.
-constexpr uint16_t kZeroCopyRank = GST_RANK_PRIMARY + 2;
+// Above every rank GStreamer gives (the d3d12 decoders have PRIMARY + 2), so the GPU-memory decoders the platform
+// prefers win autoplug: of two decoders of one rank decodebin3 plugs the first by name.
+constexpr uint16_t kZeroCopyRank = GST_RANK_PRIMARY + 3;
 
 bool autoplugged(const DecoderInfo& decoder)
 {
@@ -79,12 +80,10 @@ public:
     }
 
     // The decoders whose DMABuf output the GPU paths import, above every other. A va decoder GStreamer ranks NONE
-    // (vajpegdec, vah266dec) stays out of autoplug, except where it ranks them all NONE, as it did before 1.24.
+    // (vajpegdec, vah266dec) stays out of autoplug.
     void prioritizeZeroCopy()
     {
-        const auto va = [](const DecoderInfo& decoder) { return decoder.family == VideoDecoderOption::VAAPI; };
-        const bool someAutoplugged = std::ranges::any_of(_decoders, [&](const DecoderInfo& decoder) { return va(decoder) && autoplugged(decoder); });
-        (void) rank([&](const DecoderInfo& decoder) { return va(decoder) && (!someAutoplugged || autoplugged(decoder)); }, kZeroCopyRank);
+        (void) rank([](const DecoderInfo& decoder) { return (decoder.family == VideoDecoderOption::VAAPI) && autoplugged(decoder); }, kZeroCopyRank);
         rankPrefix("v4l2sl", kZeroCopyRank);
     }
 

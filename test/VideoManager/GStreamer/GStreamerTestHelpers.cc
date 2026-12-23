@@ -1,5 +1,6 @@
 #include "GStreamerTestHelpers.h"
 
+#include <algorithm>
 #include <atomic>
 
 #include <gst/app/gstappsink.h>
@@ -459,6 +460,41 @@ QList<AccessUnit> loadAccessUnits(const QString& resource, QString* error)
         return fail(QStringLiteral("%1: parsed %2 units, not a stream starting at a keyframe").arg(resource).arg(units.size()));
     }
     return units;
+}
+
+bool writeOriented(const QString& resource, const QString& file, int degrees, bool mirrored, const QByteArray& later)
+{
+    // The payload (type 47): no cancelling, the flips, the turn in 1/65536, a repetition period of 1, no extension.
+    const quint32 payload = ((mirrored ? 1u : 0u) << 22) | (static_cast<quint32>(degrees * 65536 / 360) << 5) | (0b010u << 2) | 1u;
+    const QByteArray sei = QByteArray::fromHex("000001062f03") + QByteArray::fromHex(QByteArray::number(payload, 16).rightJustified(6, '0')) + QByteArray::fromHex("80");
+    QFile oriented(file);
+    if (!oriented.open(QIODevice::WriteOnly)) {
+        return false;
+    }
+    // In front of the unit's first slice: type 5 in a keyframe, 1 in others.
+    const auto insertSei = [](QByteArray& unit, const QByteArray& message, char sliceType) {
+        for (qsizetype i = 0; (i = unit.indexOf(QByteArrayView("\0\0\1", 3), i)) >= 0; i += 3) {
+            if (((i + 3) < unit.size()) && ((unit.at(i + 3) & 0x1F) == sliceType)) {
+                (void) unit.insert(i, message);
+                return true;
+            }
+        }
+        return false;
+    };
+    bool inserted = true;
+    int sinceKeyframe = 0;
+    const QList<AccessUnit> units = loadAccessUnits(resource);
+    for (const AccessUnit& unit : units) {
+        QByteArray bytes = unit.bytes;
+        sinceKeyframe = unit.keyframe ? 0 : (sinceKeyframe + 1);
+        if (unit.keyframe) {
+            inserted = insertSei(bytes, sei, 5) && inserted;
+        } else if ((sinceKeyframe == 2) && !later.isEmpty()) {
+            inserted = insertSei(bytes, QByteArray::fromHex(later), 1) && inserted;
+        }
+        (void) oriented.write(bytes);
+    }
+    return !units.isEmpty() && inserted && oriented.flush();
 }
 
 FixtureRtpSender::FixtureRtpSender(const QString& resource)

@@ -8,6 +8,7 @@ class GstQgcSinkPipelineTest : public GStreamerTestBase
     Q_OBJECT
 
 private slots:
+    void _testPtsAndColorimetry_data();
     void _testPtsAndColorimetry();
     void _testGpuZeroCopyFallback_data();
     void _testGpuZeroCopyFallback();

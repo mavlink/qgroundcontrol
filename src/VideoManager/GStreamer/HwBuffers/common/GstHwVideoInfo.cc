@@ -1,8 +1,6 @@
 #include "GstHwVideoInfo.h"
 
-#if GST_CHECK_VERSION(1, 24, 0)
 #include <gst/video/video-info-dma.h>
-#endif
 
 namespace GstHw {
 
@@ -22,19 +20,16 @@ bool dmaDrmAwareVideoInfo(GstCaps* caps, GstVideoInfo* info)
     if (!caps || !info) {
         return false;
     }
-#if GST_CHECK_VERSION(1, 24, 0)
     if (gst_video_is_dma_drm_caps(caps)) {
         GstVideoInfoDmaDrm drmInfo;
         gst_video_info_dma_drm_init(&drmInfo);
         return gst_video_info_dma_drm_from_caps(&drmInfo, caps) && gst_video_info_dma_drm_to_video_info(&drmInfo, info);
     }
-#endif
     return gst_video_info_from_caps(info, caps);
 }
 
-bool hasCpuLayout([[maybe_unused]] GstCaps* caps)
+bool hasCpuLayout(GstCaps* caps)
 {
-#if GST_CHECK_VERSION(1, 24, 0)
     if (caps && gst_video_is_dma_drm_caps(caps)) {
         // DRM_FORMAT_MOD_LINEAR; <drm_fourcc.h> is Linux-only.
         constexpr guint64 kLinearModifier = 0;
@@ -42,8 +37,20 @@ bool hasCpuLayout([[maybe_unused]] GstCaps* caps)
         gst_video_info_dma_drm_init(&drmInfo);
         return gst_video_info_dma_drm_from_caps(&drmInfo, caps) && (drmInfo.drm_modifier == kLinearModifier);
     }
-#endif
     return true;
+}
+
+DmaBufLayout dmaBufLayout(GstCaps* caps, const GstVideoInfo& info)
+{
+    DmaBufLayout layout{.format = GST_VIDEO_INFO_FORMAT(&info), .width = GST_VIDEO_INFO_WIDTH(&info), .height = GST_VIDEO_INFO_HEIGHT(&info)};
+    if (caps && gst_video_is_dma_drm_caps(caps)) {
+        GstVideoInfoDmaDrm drmInfo;
+        gst_video_info_dma_drm_init(&drmInfo);
+        if (gst_video_info_dma_drm_from_caps(&drmInfo, caps)) {
+            layout.modifier = drmInfo.drm_modifier;
+        }
+    }
+    return layout;
 }
 
 int planeHeight(const GstVideoInfo& info, int plane)

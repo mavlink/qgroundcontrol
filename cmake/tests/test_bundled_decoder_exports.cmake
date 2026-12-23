@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 # The Linux executable must not export the symbols of the decompression libraries it links statically
 # (BundledDecoderExports.cmake), or the libraries loaded with it call them in place of their own zlib.
-include("${CMAKE_CURRENT_LIST_DIR}/../GStreamer/tests/_assert.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/_assert.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/../BundledDecoderExports.cmake")
 
 # What QGroundControl exported when its zlib was linked without --exclude-libs, with the symbols of the application

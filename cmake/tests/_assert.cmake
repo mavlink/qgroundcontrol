@@ -98,7 +98,7 @@ endfunction()
 # Sets QGC_BUILD_CONFIG_CONTENT in the caller to the repository's build-config.json, with gstreamer.checksums holding
 # only these pins of the <version> SDK packages.
 function(qgc_test_build_config)
-    file(READ "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../../../.github/build-config.json" _config)
+    file(READ "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../../.github/build-config.json" _config)
     set(_checksums "{}")
     if(ARGN)
         list(POP_FRONT ARGN _version)

@@ -213,6 +213,8 @@ def build(build_type: str, timings: dict[str, float] | None = None) -> None:
         else:
             # preset-exception: Linux has no platform-specific MinSizeRel preset.
             configure = ["qt-cmake", *common, "-G", "Ninja", f"-DCMAKE_BUILD_TYPE={build_type}"]
+        if gstreamer := os.environ.get("GSTREAMER_ROOT_DIR"):
+            configure.append(f"-DGStreamer_ROOT_DIR={gstreamer}")
         if create_appimage := os.environ.get("QGC_CREATE_APPIMAGE"):
             configure.append(f"-DQGC_CREATE_APPIMAGE={create_appimage}")
     run_phase("configure", configure, timings)

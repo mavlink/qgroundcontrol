@@ -397,7 +397,8 @@ std::optional<ImportOutcome> importPlane(const DeviceFns& fns, VkDevice dev, VkP
     if (const VkResult result = fns.createImage(dev, &imageInfo, nullptr, &image); result != VK_SUCCESS) {
         image = VK_NULL_HANDLE;
         QGC_HW_WARN_ONCE(
-            GstDmaBufVulkanLog, "vkCreateImage failed (VkResult=" << result << "format=" << format << "modifier=" << Qt::hex << modifierInfo.drmFormatModifier << Qt::dec << ")");
+            GstDmaBufVulkanLog,
+            "vkCreateImage failed (VkResult=" << result << "format=" << format << qUtf8Printable(GstQtDmaBufImport::describeModifier(modifierInfo.drmFormatModifier)) << ")");
         return ImportOutcome::Rejected;
     }
 

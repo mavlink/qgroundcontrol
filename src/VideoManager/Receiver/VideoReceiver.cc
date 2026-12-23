@@ -1,12 +1,18 @@
 #include "VideoReceiver.h"
 
+#include <memory>
+
 #include <QtConcurrent/QtConcurrentRun>
 #include <QtCore/QCoreApplication>
 #include <QtCore/QFileInfo>
+#include <QtCore/QFuture>
+#include <QtCore/QPromise>
+#include <QtCore/QRunnable>
 #include <QtGui/QImage>
 #include <QtMultimedia/QVideoFrame>
 #include <QtMultimedia/QVideoSink>
 #include <QtQuick/QQuickItem>
+#include <QtQuick/QQuickWindow>
 
 #include "QGCLoggingCategory.h"
 #include "VideoScreenshot.h"
@@ -40,6 +46,38 @@ QString VideoReceiver::fileExtension(FileFormat format)
 bool VideoReceiver::isValidFileFormat(int format)
 {
     return (format >= static_cast<int>(FileFormat::Mkv)) && (format <= static_cast<int>(FileFormat::Mp4));
+}
+
+QString VideoReceiver::refusedCertificateMessage(StreamCertificateTrust::Verdict verdict)
+{
+    using StreamCertificateTrust::Verdict;
+
+    if (verdict == Verdict::NotOptedIn) {
+        return tr(
+            "The video stream was not opened: its server's certificate is self-signed. If you trust the server, turn on 'Accept self-signed certificates' in the video settings.");
+    }
+    if (verdict == Verdict::Changed) {
+        return tr(
+            "The video stream was not opened: its server's certificate changed since it was first trusted. If the change is expected, turn 'Accept self-signed certificates' off "
+            "and on "
+            "again in the video settings to trust the new certificate.");
+    }
+    return tr("The video stream was not opened: its server's certificate is not trusted. It may be self-signed, expired or issued for another address.");
+}
+
+QString VideoReceiver::undecodableMessage(const QString& cause)
+{
+    return tr("Unable to decode the video: %1").arg(cause);
+}
+
+QString VideoReceiver::recordingFailedMessage(const QString& error)
+{
+    return tr("Video recording failed: %1").arg(error);
+}
+
+QString VideoReceiver::recordingStoppedStreamMessage()
+{
+    return tr("Unable to record video: the video stream has stopped.");
 }
 
 QSize VideoReceiver::presentedSize(const QVideoFrame& frame, QSize pictureSize)
@@ -160,19 +198,36 @@ bool VideoReceiver::onTakeScreenshot(const QString& file, const VideoScreenshot:
     const bool outputMirrored = _videoOutput->property("mirrored").toBool();
     // The ratio a VideoStreamOutput stretches the picture to; 0 for any other output, and for the video's own.
     const double forcedAspectRatio = _videoOutput->property("forcedAspectRatio").toDouble();
-    // Converted on this thread, which a frame in GPU memory requires; encoding and writing would stall the UI.
-    const QImage image = VideoScreenshot::displayedImage(videoSink()->videoFrame(), outputRotation, outputMirrored);
+    const QVideoFrame frame = videoSink()->videoFrame();
+    const auto convert = [frame, outputRotation, outputMirrored] { return VideoScreenshot::displayedImage(frame, outputRotation, outputMirrored); };
+    // Encoding and writing would stall the thread that converts.
+    const auto save = [file, exif, forcedAspectRatio](const QImage& image) { return VideoScreenshot::saveImage(VideoScreenshot::stretched(image, forcedAspectRatio), file, exif); };
+    const auto report = [this, file](bool saved) {
+        if (!saved) {
+            emit errorOccurred(tr("Unable to save the photo %1.").arg(QFileInfo(file).fileName()));
+        }
+    };
+
+    if (QQuickWindow* const window = _videoOutput->window(); window && convertsOnRenderThread(frame)) {
+        const auto image = std::make_shared<QPromise<QImage>>();
+        // A window that isn't drawn deletes the job without running it, which cancels the promise.
+        (void) image->future().then(QtFuture::Launch::Async, save).then(this, report).onCanceled(this, [report] { report(false); });
+        image->start();
+        window->scheduleRenderJob(QRunnable::create([image, convert] {
+                                      image->addResult(convert());
+                                      image->finish();
+                                  }),
+                                  QQuickWindow::NoStage);
+        return true;
+    }
+
+    // Any other frame in GPU memory is converted on this thread.
+    const QImage image = convert();
     if (image.isNull()) {
         qCWarning(VideoReceiverLog) << "No video frame to take a screenshot from" << _name;
         return false;
     }
-    (void) QtConcurrent::run([image, file, exif, forcedAspectRatio] {
-        return VideoScreenshot::saveImage(VideoScreenshot::stretched(image, forcedAspectRatio), file, exif);
-    }).then(this, [this, file](bool saved) {
-        if (!saved) {
-            emit errorOccurred(tr("Unable to save the photo %1.").arg(QFileInfo(file).fileName()));
-        }
-    });
+    (void) QtConcurrent::run(save, image).then(this, report);
     return true;
 }
 
@@ -211,6 +266,14 @@ void VideoReceiver::setVideoSize(QSize size)
     if (size != _videoSize) {
         _videoSize = size;
         emit videoSizeChanged(_videoSize);
+    }
+}
+
+void VideoReceiver::setPictureOriented(bool oriented)
+{
+    if (oriented != _pictureOriented) {
+        _pictureOriented = oriented;
+        emit pictureOrientedChanged(_pictureOriented);
     }
 }
 

@@ -10,8 +10,6 @@
 #include <QtQuick/QQuickWindow>
 
 #if defined(QGC_HAS_ANY_GPU_PATH)
-#include <private/qhwvideobuffer_p.h>
-
 #include "GstContextBridgeBase.h"
 #include "GstHwPathRegistry.h"
 #include "GstHwVideoBuffer.h"
@@ -28,8 +26,8 @@ QGC_LOGGING_CATEGORY(GstHwBufFactoryLog, "Video.GStreamer.HwBuffers.Factory")
 #endif
 
 #if defined(QGC_HAS_ANY_GPU_PATH)
-std::unique_ptr<QHwVideoBuffer> makeHwVideoBuffer(GstBuffer* buffer, GstCaps* caps, const GstVideoInfo& info, QVideoFrameFormat format, const HwVideoBufferContext& context,
-                                                  HwVideoBufferPath& matchedPath, HwResolvedPathCache* cache)
+std::unique_ptr<GstHwVideoBuffer> makeHwVideoBuffer(GstBuffer* buffer, GstCaps* caps, const GstVideoInfo& info, QVideoFrameFormat format, const HwVideoBufferContext& context,
+                                                    HwVideoBufferPath& matchedPath, HwResolvedPathCache* cache)
 {
     matchedPath = HwVideoBufferPath::None;
     if (!context.gpuEnabled || !buffer) {
@@ -48,7 +46,7 @@ std::unique_ptr<QHwVideoBuffer> makeHwVideoBuffer(GstBuffer* buffer, GstCaps* ca
     }
 
     // Validated before the cache commits to the path; a failure leaves matchedPath None, as the frame goes to the CPU.
-    auto buildOrFallback = [&matchedPath, &info, cache](auto&& buf) -> std::unique_ptr<QHwVideoBuffer> {
+    auto buildOrFallback = [&matchedPath, &info, cache](auto&& buf) -> std::unique_ptr<GstHwVideoBuffer> {
         if (!buf || !buf->validatePlaneHandles()) {
             GstHwPathTelemetry::recordFallbackReason(matchedPath, GstHwPathTelemetry::HwFallbackReason::ValidateFailed);
             // Some imports fail on every frame of a stream (e.g. multi-planar DMABuf under a Vulkan QRhi): warn once
@@ -74,7 +72,7 @@ std::unique_ptr<QHwVideoBuffer> makeHwVideoBuffer(GstBuffer* buffer, GstCaps* ca
     };
 
     // A matched path owns the frame: when it declines or fails, the frame goes to the CPU without trying later paths.
-    auto importThrough = [&](const HwPathDescriptor& path) -> std::unique_ptr<QHwVideoBuffer> {
+    auto importThrough = [&](const HwPathDescriptor& path) -> std::unique_ptr<GstHwVideoBuffer> {
         if (path.admits && !path.admits(mem0, context)) {
             if (cache) {
                 cache->validated = false;
@@ -280,10 +278,10 @@ void* dmaBufImportDisplay() noexcept
 #endif
 }
 
-bool dmaBufImportDisabled() noexcept
+bool dmaBufImportDisabled([[maybe_unused]] const GstHw::DmaBufLayout& layout) noexcept
 {
 #if defined(QGC_HAS_GST_DMABUF_GPU_PATH)
-    return GstDmaBufVideoBuffer::importDisabled();
+    return GstDmaBufVideoBuffer::importDisabled(layout);
 #else
     return false;
 #endif

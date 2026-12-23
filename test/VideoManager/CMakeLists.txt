@@ -7,6 +7,7 @@ target_sources(
     PRIVATE
         QtMultimediaPrivateApiCheck.cc
         QtMultimedia/QtMultimediaReceiverTestSupport.h
+        DamagedStream.h
         VideoManagerTestBase.cc
         VideoManagerTestBase.h
         VideoTestHelpers.h
@@ -15,9 +16,14 @@ target_sources(
 target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 add_qgc_test_suites(
-    Receiver/KeyframeIntervalMeterTest
-    Receiver/RecordingPlanTest
+    Receiver/Stats/KeyframeIntervalMeterTest
+    Receiver/Recording/RecordingControllerTest
+    Receiver/Recording/RecordingPlanTest
     QtMultimedia/SharedVideoFrameTest
+    Receiver/Stream/DisplayOrientationTest
+    Receiver/Stream/H264FrameOrderHintTest
+    Receiver/Stream/H265FrameOrderTest
+    Receiver/Stream/StreamCertificateCheckTest
     Receiver/StreamSupervisorTest
     Receiver/StreamWatchdogTest
     UVC/UVCCameraControllerTest
@@ -30,7 +36,7 @@ add_qgc_test_suites(
 )
 add_qgc_test_suites(
     QtMultimedia/QtMultimediaVideoReceiverTest
-    QtMultimedia/QtVideoRecorderTest
+    Receiver/Recording/QtVideoRecorderTest
     Qml/VideoQmlTest
     LABELS Integration
 )
@@ -49,8 +55,8 @@ endif()
 add_qgc_test_suites(Qml/VideoStreamOutputRenderTest LABELS Integration NoSanitizer ${_video_render_env_mod})
 add_qgc_test_suites(
     Streams/VideoStreamResolverTest
-    Receiver/VideoStreamStatsMeterTest
-    Receiver/VideoStreamUriTest
+    Receiver/Stats/VideoStreamStatsMeterTest
+    Receiver/Stream/VideoStreamUriTest
     LABELS Unit
 )
 add_qgc_test_suites(Telemetry/VideoTelemetryOverlayTest LABELS Integration Vehicle)
@@ -65,9 +71,8 @@ if(QGC_ENABLE_GST_VIDEOSTREAMING)
     add_qgc_test_suites(Receiver/VideoReceiverContractTest LABELS Integration SHARDS 3)
 endif()
 
-# The experimental FFmpeg receiver's streams are sent by GStreamer too.
 get_property(_qgc_ffmpeg_video_built GLOBAL PROPERTY QGC_FFMPEG_VIDEO_BUILT)
-if(_qgc_ffmpeg_video_built AND QGC_ENABLE_GST_VIDEOSTREAMING)
+if(_qgc_ffmpeg_video_built)
     target_link_libraries(
         QGCUnitTests
         PRIVATE
@@ -75,6 +80,16 @@ if(_qgc_ffmpeg_video_built AND QGC_ENABLE_GST_VIDEOSTREAMING)
             FFmpeg::avcodec
             FFmpeg::avutil
     )
+    add_qgc_test_suites(
+        FFmpeg/FFmpegDecodeQueueTest
+        FFmpeg/FFmpegHardwareDecoderCheckTest
+        FFmpeg/RtpFrameAssemblerTest
+        LABELS Unit
+    )
+endif()
+
+# The experimental FFmpeg receiver's streams are sent by GStreamer too.
+if(_qgc_ffmpeg_video_built AND QGC_ENABLE_GST_VIDEOSTREAMING)
     # Its leak check keeps FFmpeg's allocations in: the receiver's, and the test's own, are among them.
     set(_ffmpeg_receiver_env_mod "")
     if(QGC_ENABLE_ASAN)

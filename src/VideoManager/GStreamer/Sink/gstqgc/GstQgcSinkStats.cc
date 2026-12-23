@@ -28,7 +28,8 @@ SinkStats SinkStats::operator-(const SinkStats& since) const
         .gpuFallbacks = grown(gpuFallbacks, since.gpuFallbacks),
         .streamDemotions = grown(streamDemotions, since.streamDemotions),
         .tiledDrops = grown(tiledDrops, since.tiledDrops),
-        .superseded = grown(superseded, since.superseded)};
+        .superseded = grown(superseded, since.superseded),
+        .pastTimestamp = pastTimestamp - since.pastTimestamp};
     for (std::size_t i = 0; i < pathFrames.size(); ++i) {
         growth.pathFrames[i] = grown(pathFrames[i], since.pathFrames[i]);
     }
@@ -56,13 +57,16 @@ PathStats formatSinkStats(const SinkStats& stats)
     return out;
 }
 
-quint64 SinkCounters::noteDelivered(HwVideoBufferPath path, bool superseded)
+quint64 SinkCounters::noteDelivered(HwVideoBufferPath path, bool superseded, std::optional<std::chrono::nanoseconds> pastTimestamp)
 {
     {
         const QMutexLocker locker(&_deliveryMutex);
         (void) _pathFrames[static_cast<std::size_t>(path)].fetch_add(1, std::memory_order_relaxed);
         if (superseded) {
             (void) _superseded.fetch_add(1, std::memory_order_relaxed);
+        }
+        if (pastTimestamp) {
+            _pastTimestamp.note(*pastTimestamp);
         }
     }
     return _delivered.fetch_add(1, std::memory_order_relaxed) + 1;
@@ -89,6 +93,7 @@ SinkStats SinkCounters::snapshot() const
         stats.pathFrames[i] = _pathFrames[i].load(std::memory_order_relaxed);
     }
     stats.superseded = _superseded.load(std::memory_order_relaxed);
+    stats.pastTimestamp = _pastTimestamp;
     return stats;
 }
 

@@ -466,9 +466,7 @@ def test_appimages_are_listed_from_their_extracted_squashfs(tmp_path, monkeypatc
         assert os.access(package, os.X_OK)
 
 
-def _gpl_appimage(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """An AppImage whose extracted tree ships libavcodec's GPL x264 and x265."""
-
+def test_gpl_libraries_in_an_appimage_fail(tmp_path, monkeypatch, capsys) -> None:
     def run_captured(cmd, *, cwd, **kwargs):
         lib = Path(cwd) / "squashfs-root" / "usr" / "lib"
         lib.mkdir(parents=True)
@@ -479,57 +477,15 @@ def _gpl_appimage(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(artifact_report, "run_captured", run_captured)
     package = tmp_path / "QGroundControl-x86_64.AppImage"
     package.write_bytes(b"\x7fELF")
-    return package
 
+    assert _main(package, artifact="QGroundControl-x86_64") == 1
 
-def test_warn_mode_reports_appimage_gpl_findings_as_a_known_issue(
-    tmp_path, monkeypatch, gh_summary, capsys
-) -> None:
-    package = _gpl_appimage(tmp_path, monkeypatch)
-    monkeypatch.setenv("INPUT_GPL_FINDINGS", "warn")
-
-    assert _main(package, artifact="QGroundControl-x86_64") == 0
-
-    out = capsys.readouterr().out
-    assert "::error" not in out
-    warnings = [line for line in out.splitlines() if line.startswith("::warning")]
-    assert warnings == [
-        "::warning title=GPL check (known issue)::QGroundControl-x86_64.AppImage ships "
-        f"GPL-licensed code: usr/lib/{name} (named after GPL {gpl}). Known issue: Ubuntu's "
-        "libavcodec, which the bundled gst-libav plugin (libgstlibav.so) loads, links the GPL x264 "
-        "and x265 encoders, so the AppImage's dependency deployment bundles libx264 and libx265"
+    errors = [line for line in capsys.readouterr().out.splitlines() if line.startswith("::error")]
+    assert errors == [
+        "::error title=GPL check::QGroundControl-x86_64.AppImage ships GPL-licensed code: "
+        f"usr/lib/{name} (named after GPL {gpl})"
         for name, gpl in (("libx264.so.164", "x264"), ("libx265.so.199", "x265"))
     ]
-    summary = gh_summary.read_text(encoding="utf-8")
-    assert "| Result | passed with 2 GPL findings (known issue, warnings only) |" in summary
-    assert (
-        "**GPL-licensed files: known issue, reported as warnings** (QGC's GStreamer notice covers "
-        "LGPL only). Ubuntu's `libavcodec`, which the bundled gst-libav plugin (`libgstlibav.so`) "
-        "loads, links the GPL x264 and x265 encoders"
-    ) in summary
-    assert "| `usr/lib/libx265.so.199` | named after GPL `x265` |" in summary
-    assert summary.index("GPL-licensed files") < summary.index("| Size | This build |")
-
-
-def test_warn_mode_without_a_known_issue_still_warns(tmp_path, gh_summary, capsys) -> None:
-    package = _apk(tmp_path / "QGroundControl.apk", {"lib/arm64-v8a/libgstx264.so": ELF})
-
-    assert _main(package, "--gpl-findings", "warn") == 0
-
-    assert (
-        "::warning title=GPL check (known issue)::QGroundControl.apk ships GPL-licensed code: "
-        "lib/arm64-v8a/libgstx264.so (named after GPL x264), reported as a warning"
-    ) in capsys.readouterr().out
-    summary = gh_summary.read_text(encoding="utf-8")
-    assert "reported as warnings** (QGC's GStreamer notice covers LGPL only)\n\n" in summary
-
-
-def test_rejects_an_unknown_gpl_findings_mode(tmp_path, monkeypatch, capsys) -> None:
-    monkeypatch.setenv("INPUT_GPL_FINDINGS", "ignore")
-    with pytest.raises(SystemExit) as raised:
-        _main(_apk(tmp_path / "QGroundControl.apk"))
-    assert raised.value.code == 2
-    assert "must be one of fail, warn: ignore" in capsys.readouterr().err
 
 
 def test_unsupported_or_missing_packages_fail(tmp_path, capsys) -> None:

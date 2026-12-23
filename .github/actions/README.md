@@ -20,6 +20,7 @@ merge commit (zizmor's `self-repository` audit is disabled).
 | `attest-and-upload` | Checksum, SBOM, attestations, and artifact upload |
 | `aws-credentials` | AWS credentials via OIDC (preferred) or static keys; only for publishing, mirroring, and runner images, never builds |
 | `build-action` | Build a JavaScript action from source when no release ships `dist/` (kept intentionally; no current callers) |
+| `build-gstreamer` | Build the pinned GStreamer from source on Linux, or restore it from the cache; outputs its `root-dir` |
 | `build-setup` | Runner preparation, Python, CMake, Ninja, caches, toolchains, SDKs, and Qt for a platform build |
 | `cache` | Plan and restore compiler, moc, CPM, and GStreamer SDK caches; install ccache and mold |
 | `cmake-build` | Build, save caches, upload Ninja reports, annotate errors |

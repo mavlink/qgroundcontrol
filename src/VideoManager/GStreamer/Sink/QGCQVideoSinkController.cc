@@ -29,7 +29,7 @@ void QGCQVideoSinkController::followWindowVisibility(QQuickItem* videoOutput)
 {
     (void) QObject::disconnect(_visibilityConnection);
     _videoOutput = videoOutput;
-    // Qt defect, seen in Qt 6.12.0: QQuickVideoOutput::itemChange() never calls QQuickItem::itemChange()
+    // Qt defect, seen in Qt 6.12.1: QQuickVideoOutput::itemChange() never calls QQuickItem::itemChange()
     // (qtmultimedia/src/multimediaquick/qquickvideooutput.cpp), so the output emits no windowChanged. The window is
     // taken now, and VideoStreamOutput.qml registers an output again after it moved to another window. Once the minimum
     // Qt has the fix, connect to QQuickItem::windowChanged here and drop that re-registration.
@@ -113,6 +113,11 @@ void QGCQVideoSinkController::releaseFrame()
 QSize QGCQVideoSinkController::pictureSize() const
 {
     return _element ? GstQgc::sinkPictureSize(_element.get()) : QSize();
+}
+
+bool QGCQVideoSinkController::streamOriented() const
+{
+    return _element && GstQgc::sinkStreamOriented(_element.get());
 }
 
 void QGCQVideoSinkController::_releaseElementBinding()

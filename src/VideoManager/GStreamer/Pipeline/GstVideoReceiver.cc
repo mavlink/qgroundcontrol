@@ -58,6 +58,7 @@ GstVideoReceiver::GstVideoReceiver(QObject* parent, const GstReceiverTimings& ti
     (void) connect(_worker, &GstReceiverWorker::recordingStarted, this, &GstVideoReceiver::recordingStarted);
     (void) connect(_worker, &GstReceiverWorker::recordingFinished, this, &GstVideoReceiver::recordingFinished);
     (void) connect(_worker, &GstReceiverWorker::errorOccurred, this, &GstVideoReceiver::errorOccurred);
+    (void) connect(_worker, &GstReceiverWorker::certificateTrusted, this, &GstVideoReceiver::certificateTrusted);
     // The video sink goes with the pipeline: it too holds the device.
     (void) connect(_worker, &GstReceiverWorker::graphicsDeviceLost, this, &GstVideoReceiver::restart);
 
@@ -304,6 +305,10 @@ void GstVideoReceiver::_bindVideoSink(QVideoSink* videoSink)
     const auto sizeOf = [this](const QVideoFrame& frame) { return presentedSize(frame, _sinkController ? _sinkController->pictureSize() : QSize()); };
     _videoSizeConnection = connect(videoSink, &QVideoSink::videoFrameChanged, this, [this, sizeOf](const QVideoFrame& frame) {
         _frameShown = _frameShown || frame.isValid();
+        if (frame.isValid()) {
+            // The sink's to tell: a frame can also be flipped for its texture.
+            setPictureOriented(_sinkController && _sinkController->streamOriented());
+        }
         setVideoSize(sizeOf(frame));
     });
     if (const QSize size = sizeOf(videoSink->videoFrame()); size.isValid()) {

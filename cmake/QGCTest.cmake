@@ -337,6 +337,19 @@ function(add_qgc_test test_name)
         list(PREPEND _base_test_env "QT_QPA_PLATFORM=offscreen" "QT_QUICK_BACKEND=software" "LIBGL_ALWAYS_SOFTWARE=1")
     endif()
 
+    # The GStreamer SDK's DLLs are beside the app only once it is installed. giolibproxy.dll also needs the library that
+    # the SDK keeps in lib/libproxy.
+    if(WIN32
+       AND QGC_ENABLE_GST_VIDEOSTREAMING
+       AND QGC_GST_RESOLVED_ROOT
+    )
+        foreach(_gst_dir IN ITEMS lib/libproxy bin)
+            cmake_path(APPEND QGC_GST_RESOLVED_ROOT "${_gst_dir}" OUTPUT_VARIABLE _gst_path)
+            cmake_path(NATIVE_PATH _gst_path _gst_path)
+            list(APPEND ARG_ENV_MODIFICATION "PATH=path_list_prepend:${_gst_path}")
+        endforeach()
+    endif()
+
     if(_timeout GREATER 0)
         _qgc_function_timeout(_function_timeout_ms ${_timeout})
         list(APPEND _base_test_env "QTEST_FUNCTION_TIMEOUT=${_function_timeout_ms}")

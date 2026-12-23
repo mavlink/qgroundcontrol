@@ -374,7 +374,6 @@
       "type": "object",
       "description": "GStreamer plugin policy, outside the gstreamer section so its edits leave the CI SDK caches (keyed on that section) alone. cmake/GStreamer/PluginPolicy.cmake reads it at configure and install time; tools/ci/packaging/artifact_report.py reads the GPL denylist.",
       "required": [
-        "alternates",
         "bundle_required",
         "optional_decoders",
         "mock_server_debug",
@@ -382,14 +381,6 @@
       ],
       "additionalProperties": false,
       "properties": {
-        "alternates": {
-          "description": "Plugin alternate groups: within each group only one member typically ships per SDK (videoconvertscale is the 1.22 fusion of videoconvert and videoscale). '|' separates the alternates, '+' the plugins one alternate needs together: 'videoconvertscale|videoconvert+videoscale' is satisfied by videoconvertscale, or by videoconvert and videoscale. Plugin names can't contain '|' or '+'.",
-          "type": "array",
-          "items": {
-            "type": "string",
-            "pattern": "^[a-z0-9_]+([|+][a-z0-9_]+)*$"
-          }
-        },
         "bundle_required": {
           "description": "Structural plugins every bundled GStreamer must ship: a mobile configure and the desktop install verifier fail without one (at runtime GStreamer.cc checks elements per feature, and fails only without the display core). Codec implementations (openh264, libav) are left out: a distribution bundle may ship another decode path. opengl supplies glupload/glcolorconvert for the GL zero-copy path; isomp4 and matroska are the recording muxers.",
           "type": "array",

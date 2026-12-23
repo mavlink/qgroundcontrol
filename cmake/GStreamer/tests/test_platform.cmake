@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 # The paths a platform's SDK is used from have no spaces.
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}/..")
-include("${CMAKE_CURRENT_LIST_DIR}/_assert.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/../../tests/_assert.cmake")
 include(Platform)
 
 qgc_test_sandbox(_sandbox "platform${TEST_CASE}")

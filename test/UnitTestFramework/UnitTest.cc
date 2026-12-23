@@ -551,12 +551,22 @@ void UnitTest::init()
     // warns once per process when a test first lays out text.
     ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("^QFontDatabase: Cannot find font directory")));
 
+    // Windows can refuse a precise timer, such as one of the longest interval. Qt then takes a coarse one, and has warned
+    // of it since 6.12.1.
+    ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("^QEventDispatcherWin32Private::registerTimer: Failed to create a precise timer")));
+
     // Headless software-GL (xvfb) gives GStreamer no usable X11/EGL GL context, so the
     // GL bridge disables itself and falls back to software decode — by design in tests.
     ignoreLogMessage("Video.GStreamer.HwBuffers.GstGlBridge", QtWarningMsg, QRegularExpression(QStringLiteral("GL bridge disabled")));
 
+    // On Android, qtandroidextensions tells of loading each kind of lock, once per process: with the first test that
+    // connects a vehicle or records.
+    for (const QtMsgType type : {QtInfoMsg, QtDebugMsg}) {
+        ignoreLogMessage("default", type, QRegularExpression(QStringLiteral("^(Preloading jni for|Ready to create jni object) \"ru/dublgis/androidhelpers/")));
+    }
+
     // The offscreen and software backends have no RHI, so a video sink can't import frames on the GPU.
-    ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("No RHI backend")));
+    ignoreLogMessage("qt.multimedia.threadlocalrhi", QtWarningMsg, QRegularExpression(QStringLiteral("No RHI backend")));
 
     // Most machines have no pressure sensor.
     ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Failed to connect to pressure backend|Error Initializing Pressure Sensor")));

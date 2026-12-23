@@ -33,8 +33,8 @@ constexpr qint64 kMaxStreamStepUs = 1000000;
 /// keyframe it starts on. FFmpeg needs 2048 bytes to tell a format.
 /// Not for MPEG-TS, whose streams FFmpeg finds by reading it: a read too short to meet the video plays none.
 constexpr int kDescribedStreamProbeBytes = 8192;
-/// Android keeps FFmpeg's default, untried: its MediaCodec decoders are given the picture size as they are created,
-/// which is before a short read has met it.
+/// Android keeps FFmpeg's default, untried: a MediaCodec decoder, which the user can still ask Qt for
+/// (VideoBackend::configureQtMultimedia()), is given the picture size as it is created, before a short read has met it.
 #ifdef Q_OS_ANDROID
 constexpr bool kShortProbe = false;
 #else
@@ -43,7 +43,7 @@ constexpr bool kShortProbe = true;
 
 constexpr const char* kRtspTransportEnv = "QT_FFMPEG_RTSP_TRANSPORT";
 
-/// Qt's FFmpeg player takes the RTSP transport from the environment alone, as it loads a source (seen in Qt 6.12.0:
+/// Qt's FFmpeg player takes the RTSP transport from the environment alone, as it loads a source (seen in Qt 6.12.1:
 /// loadMedia(), qtmultimedia/src/plugins/multimedia/ffmpeg/playbackengine/qffmpegmediadataholder.cpp); QPlaybackOptions
 /// has no transport. A stream opening at the same time may get the other's, which costs it no more than FFmpeg's own
 /// fallback from UDP to TCP. Once QPlaybackOptions carries the transport (Qt's QTBUG-117074 asks for a way to choose
@@ -151,7 +151,7 @@ void QtMultimediaVideoReceiver::openSession(const VideoStreamUri::FFmpegSource& 
 {
     _player = new QMediaPlayer(this);
     QPlaybackOptions options;
-    options.setNetworkTimeout(_sessionConfig.timeout);
+    options.setNetworkTimeout(networkTimeout());
     if (_sessionConfig.lowLatency) {
         options.setPlaybackIntent(QPlaybackOptions::PlaybackIntent::LowLatencyStreaming);
     }
@@ -242,12 +242,9 @@ void QtMultimediaVideoReceiver::_onVideoFrame(const QVideoFrame& frame)
     if (!_player || !frame.isValid()) {
         return;
     }
-    (void) _watchdog.noteSinkFrame(StreamWatchdog::now());
     ++_frames;
     _gpuFrames = (frame.handleType() != QVideoFrame::NoHandle);
-    setVideoSize(presentedSize(frame));
-    _supervisor->sessionStreaming();
-    setDecoding(true);
+    noteShownFrame(frame);
     _recordFrame(frame);
 }
 
