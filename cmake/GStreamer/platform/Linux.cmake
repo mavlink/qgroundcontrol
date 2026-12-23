@@ -64,12 +64,20 @@ function(_qgc_gst_discover_linux_sdk)
 endfunction()
 
 # Linux: plugins, the GIO modules for TLS and proxies, gst-plugin-scanner and the notice.
-# The libraries come from the AppImage's dependency deployment (cmake/install/CreateAppImage.cmake).
+# The distribution's libraries come from the AppImage's dependency deployment (cmake/install/CreateAppImage.cmake) or
+# from the packages a native package depends on; those of a GStreamer_ROOT_DIR, which no package has, are installed too.
 function(qgc_gst_install_linux_sdk app_name plugin_dest_out)
     qgc_gst_layout_get(PLUGIN_PATH _gst_plugin_path)
     qgc_gst_layout_get(PLUGIN_SCANNER_PATH _gst_scanner_path)
     qgc_gst_layout_get(GIO_MODULE_PATH _gst_gio_module_path)
+    qgc_gst_layout_get(PKGCONFIG_DIRS _gst_private)
     set(_plugin_dest "lib/gstreamer-1.0")
+    # The run paths of a build_gstreamer.py prefix reach lib from its own scanner directory.
+    set(_scanner_dest "lib/gstreamer1.0/gstreamer-1.0")
+    if(_gst_private)
+        set(_scanner_dest "libexec/gstreamer-1.0")
+        _qgc_gst_begin_runtime_closure()
+    endif()
     qgc_gst_install_plugins("${_gst_plugin_path}" "${_plugin_dest}" "libgst" "so")
     # glib-networking's GnuTLS backend and libproxy proxy resolver, and dconf's GSettings backend, through which
     # libproxy reads GNOME's proxy settings (it reads KDE's itself). glib-networking's GNOME resolver stays out: GIO
@@ -80,9 +88,12 @@ function(qgc_gst_install_linux_sdk app_name plugin_dest_out)
     # gstreamer-1.0.pc's pluginscannerdir (Debian lib/<multiarch>/gstreamer1.0/gstreamer-1.0, Fedora
     # libexec/gstreamer-1.0, Arch lib/gstreamer-1.0).
     if(EXISTS "${_gst_scanner_path}/gst-plugin-scanner")
-        install(PROGRAMS "${_gst_scanner_path}/gst-plugin-scanner" DESTINATION "lib/gstreamer1.0/gstreamer-1.0")
+        _qgc_gst_install_files("${_scanner_dest}" PROGRAMS "${_gst_scanner_path}/gst-plugin-scanner")
     else()
         message(WARNING "gst-plugin-scanner not found in ${_gst_scanner_path}; AppImage video may not " "work")
+    endif()
+    if(_gst_private)
+        _qgc_gst_install_runtime_closure(lib)
     endif()
     _qgc_gst_install_notice(share/licenses/gstreamer)
     set(${plugin_dest_out}

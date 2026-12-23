@@ -192,6 +192,8 @@ def build(build_type: str, timings: dict[str, float] | None = None) -> None:
         # As in CI's cmake-configure action: appimagelint only warns, and its Launchpad lookup
         # holds up packaging for minutes when that host is unreachable.
         configure.append("-DQGC_RUN_APPIMAGELINT=OFF")
+        if gstreamer := os.environ.get("GSTREAMER_ROOT_DIR"):
+            configure.append(f"-DGStreamer_ROOT_DIR={gstreamer}")
     run_phase("configure", configure, timings)
     run_phase(
         "build",

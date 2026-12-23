@@ -19,6 +19,13 @@ set(_fixture_dir "${CMAKE_CURRENT_LIST_DIR}/fixtures/FakeSdk")
 set(_binary_dir "${WORK_DIR}/build")
 set(_sdk_a "${WORK_DIR}/sdk-a")
 set(_sdk_b "${WORK_DIR}/sdk-b")
+if(SCENARIO MATCHES "^install")
+    find_program(_qgc_cc NAMES cc gcc clang NO_CACHE)
+    if(NOT _qgc_cc)
+        message(STATUS "QGC_TEST_SKIPPED: no C compiler to build the fake SDK's libraries")
+        return()
+    endif()
+endif()
 file(REMOVE_RECURSE "${WORK_DIR}")
 # Linux discovery only prepends the SDK to PKG_CONFIG_PATH; hide the host's own .pc files so the
 # fake SDK alone decides what is found.
@@ -113,6 +120,42 @@ function(_qgc_write_fake_probe_lib root version)
         "Libs: -L\${libdir} -lgstqgcprobe-1.0\n"
         "Cflags: -I\${includedir}/gstreamer-1.0\n"
     )
+endfunction()
+
+# _qgc_build_fake_binaries(<root> <file>|<soname or "exe">|<needed library>...)
+# Builds each <file> of the fake SDK at <root> as this host's own shared library or program, so the install's dependency
+# closure can read it. A <needed library> is a file in <root>/lib that an earlier entry built.
+function(_qgc_build_fake_binaries root)
+    file(WRITE "${WORK_DIR}/fake.c" "int qgc_fake(void) { return 0; }\n")
+    file(WRITE "${WORK_DIR}/main.c" "int main(void) { return 0; }\n")
+    foreach(_binary IN LISTS ARGN)
+        string(REPLACE "|" ";" _binary "${_binary}")
+        list(GET _binary 0 _file)
+        list(GET _binary 1 _soname)
+        list(GET _binary 2 _needed)
+        set(_args "")
+        if(_needed)
+            list(APPEND _args "-L${root}/lib" -Wl,--no-as-needed "-l:${_needed}")
+        endif()
+        if(_soname STREQUAL "exe")
+            set(_args "${WORK_DIR}/main.c" ${_args})
+        else()
+            set(_args -shared -fPIC "-Wl,-soname,${_soname}" "${WORK_DIR}/fake.c" ${_args})
+        endif()
+        cmake_path(GET _file PARENT_PATH _dir)
+        file(MAKE_DIRECTORY "${root}/${_dir}")
+        execute_process(COMMAND "${_qgc_cc}" ${_args} -o "${root}/${_file}" COMMAND_ERROR_IS_FATAL ANY)
+    endforeach()
+endfunction()
+
+# _qgc_build_fake_libraries(<file>...)
+# Builds each <file>, a shared library that needs no other, over the empty one of _qgc_write_fake_sdk.
+function(_qgc_build_fake_libraries)
+    foreach(_path IN LISTS ARGN)
+        cmake_path(GET _path PARENT_PATH _dir)
+        cmake_path(GET _path FILENAME _name)
+        _qgc_build_fake_binaries("${_dir}" "${_name}|${_name}|")
+    endforeach()
 endfunction()
 
 # Configures the fixture with the extra <cmake-args>; sets _qgc_result and _qgc_output in the caller.
@@ -483,46 +526,23 @@ elseif(SCENARIO STREQUAL "install-macos")
     # can read them: libgstreamer needs GLib, the plugin, GIO module and scanner need libgstreamer, the libproxy GIO
     # module needs libproxy, which loads its backend library in lib/libproxy by its Mach-O install name, and the GPL
     # x264 and an unused library are needed by nothing.
-    find_program(_qgc_cc NAMES cc gcc clang NO_CACHE)
-    if(NOT _qgc_cc)
-        message(STATUS "QGC_TEST_SKIPPED: no C compiler to build the fake SDK's libraries")
-        return()
-    endif()
     _qgc_write_fake_sdk("${_sdk_a}" 1.24.0)
-    file(WRITE "${WORK_DIR}/fake.c" "int qgc_fake(void) { return 0; }\n")
-    file(WRITE "${WORK_DIR}/main.c" "int main(void) { return 0; }\n")
-    # <file>|<soname or "exe">|<needed library>
-    foreach(
-        _binary IN
-        ITEMS
-            "lib/libglib-2.0.0.dylib|libglib-2.0.0.dylib|"
-            "lib/libgstreamer-1.0.0.dylib|libgstreamer-1.0.0.dylib|libglib-2.0.0.dylib"
-            "lib/libx264.164.dylib|libx264.164.dylib|"
-            "lib/libunused.dylib|libunused.dylib|"
-            "lib/gstreamer-1.0/libgstcoreelements.dylib|libgstcoreelements.dylib|libgstreamer-1.0.0.dylib"
-            "lib/gio/modules/libgioopenssl.so|libgioopenssl.so|libglib-2.0.0.dylib"
-            "lib/libproxy/libpxbackend-1.0.dylib|@rpath/libproxy/libpxbackend-1.0.dylib|"
-            "lib/libproxy.1.dylib|libproxy.1.dylib|libproxy/libpxbackend-1.0.dylib"
-            "lib/gio/modules/libgiolibproxy.so|libgiolibproxy.so|libproxy.1.dylib"
-            "libexec/gstreamer-1.0/gst-plugin-scanner|exe|libgstreamer-1.0.0.dylib"
+    _qgc_build_fake_binaries(
+        "${_sdk_a}"
+        "lib/libglib-2.0.0.dylib|libglib-2.0.0.dylib|"
+        "lib/libgstreamer-1.0.0.dylib|libgstreamer-1.0.0.dylib|libglib-2.0.0.dylib"
+        "lib/libx264.164.dylib|libx264.164.dylib|"
+        "lib/libunused.dylib|libunused.dylib|"
+        "lib/gstreamer-1.0/libgstcoreelements.dylib|libgstcoreelements.dylib|libgstreamer-1.0.0.dylib"
+        "lib/gio/modules/libgioopenssl.so|libgioopenssl.so|libglib-2.0.0.dylib"
+        "lib/libproxy/libpxbackend-1.0.dylib|@rpath/libproxy/libpxbackend-1.0.dylib|"
+        "lib/libproxy.1.dylib|libproxy.1.dylib|libproxy/libpxbackend-1.0.dylib"
+        "lib/gio/modules/libgiolibproxy.so|libgiolibproxy.so|libproxy.1.dylib"
+        "libexec/gstreamer-1.0/gst-plugin-scanner|exe|libgstreamer-1.0.0.dylib"
     )
-        string(REPLACE "|" ";" _binary "${_binary}")
-        list(GET _binary 0 _file)
-        list(GET _binary 1 _soname)
-        list(GET _binary 2 _needed)
-        set(_args "")
-        if(_needed)
-            list(APPEND _args "-L${_sdk_a}/lib" -Wl,--no-as-needed "-l:${_needed}")
-        endif()
-        if(_soname STREQUAL "exe")
-            set(_args "${WORK_DIR}/main.c" ${_args})
-        else()
-            set(_args -shared -fPIC "-Wl,-soname,${_soname}" "${WORK_DIR}/fake.c" ${_args})
-        endif()
-        cmake_path(GET _file PARENT_PATH _dir)
-        file(MAKE_DIRECTORY "${_sdk_a}/${_dir}")
-        execute_process(COMMAND "${_qgc_cc}" ${_args} -o "${_sdk_a}/${_file}" COMMAND_ERROR_IS_FATAL ANY)
-    endforeach()
+    # The host's pkg-config finds these, which an SDK for macOS doesn't have.
+    file(GLOB _linked "${_sdk_a}/lib/*.so")
+    _qgc_build_fake_libraries(${_linked})
     file(WRITE "${_sdk_a}/etc/ssl/certs/ca-certificates.crt" "")
     set(_configured_prefix "-DCMAKE_INSTALL_PREFIX=${WORK_DIR}/configured-prefix")
     set(_bundle "${WORK_DIR}/stage/opt/qgc/QGCFake.app/Contents")
@@ -569,11 +589,7 @@ elseif(SCENARIO STREQUAL "install-macos")
         message(FATAL_ERROR "ASSERT [install prefix]: files were installed under the configure-time prefix")
     endif()
 elseif(SCENARIO STREQUAL "install")
-    # videoconvert+videoscale stand in for the fused videoconvertscale the verifier requires.
-    _qgc_write_fake_sdk("${_sdk_a}" 1.24.0)
-    foreach(_plugin IN ITEMS videoconvert videoscale)
-        file(WRITE "${_sdk_a}/lib/gstreamer-1.0/libgst${_plugin}.so" "")
-    endforeach()
+    _qgc_write_fake_sdk("${_sdk_a}" 1.24.0 PLUGINS coreelements videoconvertscale)
     # A system GIO module directory: the TLS/libproxy/dconf modules are bundled; the GNOME proxy resolver, the VFS ones
     # and the cache are not.
     set(_gio_bundled libgiognutls.so libgiolibproxy.so libdconfsettings.so)
@@ -584,17 +600,35 @@ elseif(SCENARIO STREQUAL "install")
     )
         file(WRITE "${_sdk_a}/lib/gio/modules/${_module}" "")
     endforeach()
-    set(_plugins -DQGC_TEST_PLUGINS=coreelements,videoconvert,videoscale)
+    file(GLOB_RECURSE _shared "${_sdk_a}/lib/*.so")
+    _qgc_build_fake_libraries(${_shared})
+    # As a real prefix has them: a library that QGC links by its development link, one that only a plugin loads, one that
+    # nothing does, and the scanner.
+    _qgc_build_fake_binaries(
+        "${_sdk_a}" "lib/libgstvideo-1.0.so.0.2400.0|libgstvideo-1.0.so.0|" "lib/libqgcfake.so.0|libqgcfake.so.0|" "lib/libunused.so.0|libunused.so.0|"
+        "lib/gstreamer-1.0/libgstvideoconvertscale.so|libgstvideoconvertscale.so|libqgcfake.so.0" "libexec/gstreamer-1.0/gst-plugin-scanner|exe|"
+    )
+    file(REMOVE "${_sdk_a}/lib/libgstvideo-1.0.so")
+    file(CREATE_LINK libgstvideo-1.0.so.0.2400.0 "${_sdk_a}/lib/libgstvideo-1.0.so.0" SYMBOLIC)
+    file(CREATE_LINK libgstvideo-1.0.so.0 "${_sdk_a}/lib/libgstvideo-1.0.so" SYMBOLIC)
+    set(_plugins -DQGC_TEST_PLUGINS=coreelements,videoconvertscale)
     _qgc_configure_ok("install rules" --fresh "-DGStreamer_ROOT_DIR=${_sdk_a}" ${_plugins} -DQGC_TEST_INSTALL_REQUIRED_PLUGINS=coreelements,videoconvertscale)
     _qgc_install()
     if(NOT _qgc_result EQUAL 0 OR NOT _qgc_output MATCHES "all required plugins present in lib/gstreamer-1.0")
         message(FATAL_ERROR "ASSERT [install verified]: install failed or skipped the verifier\n${_qgc_output}")
     endif()
-    foreach(_plugin IN ITEMS coreelements videoconvert videoscale)
-        if(NOT EXISTS "${WORK_DIR}/stage/opt/qgc/lib/gstreamer-1.0/libgst${_plugin}.so")
-            message(FATAL_ERROR "ASSERT [staged plugins]: libgst${_plugin}.so is not under DESTDIR/prefix")
+    # No package has the libraries of a GStreamer_ROOT_DIR, so those that are loaded ship too.
+    foreach(
+        _file IN ITEMS gstreamer-1.0/libgstcoreelements.so gstreamer-1.0/libgstvideoconvertscale.so libgstvideo-1.0.so.0 libgstvideo-1.0.so.0.2400.0 libqgcfake.so.0
+                       ../libexec/gstreamer-1.0/gst-plugin-scanner
+    )
+        if(NOT EXISTS "${WORK_DIR}/stage/opt/qgc/lib/${_file}")
+            message(FATAL_ERROR "ASSERT [staged files]: ${_file} is not under DESTDIR/prefix/lib\n${_qgc_output}")
         endif()
     endforeach()
+    if(EXISTS "${WORK_DIR}/stage/opt/qgc/lib/libunused.so.0")
+        message(FATAL_ERROR "ASSERT [dependency closure]: libunused.so.0 was installed\n${_qgc_output}")
+    endif()
     file(
         GLOB _gio_staged
         RELATIVE "${WORK_DIR}/stage/opt/qgc/lib/gio/modules"
@@ -617,10 +651,8 @@ elseif(SCENARIO STREQUAL "install")
     endif()
 
     # A GPL plugin in the allowlist fails the install instead of shipping.
-    file(WRITE "${_sdk_a}/lib/gstreamer-1.0/libgstx264.so" "")
-    _qgc_configure_ok(
-        "install rules with a GPL plugin" -DQGC_TEST_PLUGINS=coreelements,videoconvert,videoscale,x264 -DQGC_TEST_INSTALL_REQUIRED_PLUGINS=coreelements,videoconvertscale
-    )
+    _qgc_build_fake_libraries("${_sdk_a}/lib/gstreamer-1.0/libgstx264.so")
+    _qgc_configure_ok("install rules with a GPL plugin" -DQGC_TEST_PLUGINS=coreelements,videoconvertscale,x264 -DQGC_TEST_INSTALL_REQUIRED_PLUGINS=coreelements,videoconvertscale)
     _qgc_install()
     if(_qgc_result EQUAL 0)
         message(FATAL_ERROR "ASSERT [GPL plugin]: install succeeded\n${_qgc_output}")

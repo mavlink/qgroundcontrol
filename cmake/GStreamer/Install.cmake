@@ -97,6 +97,7 @@ endfunction()
 # the GPL check. While _QGC_GST_RUNTIME_CLOSURE is set (_qgc_gst_install_runtime_closure), the files also
 # seed the runtime dependency set the closure installs: each becomes an imported module or executable installed with
 # install(IMPORTED_RUNTIME_ARTIFACTS).
+# cmake-lint: disable=E1126
 function(_qgc_gst_install_files dest_dir)
     cmake_parse_arguments(PARSE_ARGV 1 ARG "PROGRAMS" "" "")
     set(_files ${ARG_UNPARSED_ARGUMENTS})
@@ -119,6 +120,18 @@ function(_qgc_gst_install_files dest_dir)
         set(_target GStreamer::runtime_file_${_count})
         if(ARG_PROGRAMS)
             add_executable(${_target} IMPORTED)
+        elseif(_file MATCHES "\\.so$" AND IS_SYMLINK "${_file}")
+            # A library's development link stands for the library, which is loaded by its soname, lib<name>.so.<n>.
+            add_library(${_target} SHARED IMPORTED)
+            file(GLOB _soname "${_file}.*")
+            list(FILTER _soname INCLUDE REGEX "\\.so\\.[0-9]+$")
+            cmake_path(GET _soname FILENAME _soname)
+            set_target_properties(
+                ${_target}
+                PROPERTIES
+                    IMPORTED_SONAME "${_soname}"
+            )
+            file(REAL_PATH "${_file}" _file)
         else()
             add_library(${_target} MODULE IMPORTED)
         endif()
@@ -143,8 +156,8 @@ function(_qgc_gst_install_files dest_dir)
 endfunction()
 
 # _qgc_gst_linked_sdk_libraries(<out_var>)
-# Sets <out_var> to the SDK's shared libraries QGC links through GStreamer::GStreamer: the .dylib files on macOS, and on
-# Windows the <name>[-<n>].dll in <root>/bin of each <name>.lib import library.
+# Sets <out_var> to the SDK's shared libraries QGC links through GStreamer::GStreamer: the .dylib files on macOS, the .so
+# development links on Linux, and on Windows the <name>[-<n>].dll in <root>/bin of each <name>.lib import library.
 function(_qgc_gst_linked_sdk_libraries out_var)
     qgc_gst_layout_get(ROOT_DIR _gst_root)
     _qgc_gst_link_closure(_items GStreamer::GStreamer)
@@ -154,7 +167,7 @@ function(_qgc_gst_linked_sdk_libraries out_var)
         if(NOT IS_ABSOLUTE "${_item}" OR NOT _in_sdk)
             continue()
         endif()
-        if(_item MATCHES "\\.dylib$")
+        if(_item MATCHES "\\.(dylib|so)$")
             list(APPEND _libraries "${_item}")
         elseif(_item MATCHES "\\.lib$")
             cmake_path(GET _item STEM _stem)

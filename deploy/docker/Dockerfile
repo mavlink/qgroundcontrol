@@ -97,8 +97,18 @@ RUN case "$(uname -m)" in \
     { echo "export QT_ROOT_DIR=/opt/Qt/${QT_VERSION}/${qt_dir}"; \
       echo 'export PATH=$QT_ROOT_DIR/bin:$PATH'; } > /etc/profile.d/qt.sh
 COPY tools/setup/install_dependencies/ /tmp/tools/setup/install_dependencies/
+COPY tools/setup/build_gstreamer.py /tmp/tools/setup/
+COPY tools/setup/gstreamer/ /tmp/tools/setup/gstreamer/
+# Non-empty where the distribution's GStreamer is older than build-config.json's gstreamer.version.minimum: builds one
+# from source, which entrypoint.py configures with.
+ARG BUILD_GSTREAMER=""
 RUN python3 /tmp/tools/setup/install_dependencies --platform "${DEP_PLATFORM}" && \
-    rm -rf /var/lib/apt/lists/* /var/cache/dnf /var/cache/pacman/pkg /tmp/tools /tmp/.github
+    if [ -n "${BUILD_GSTREAMER}" ]; then \
+        python3 /tmp/tools/setup/install_dependencies --platform "${DEP_PLATFORM}" --category gstreamer_build && \
+        python3 /tmp/tools/setup/build_gstreamer.py --platform linux --work-dir /tmp/gstreamer --prefix /opt/gstreamer && \
+        echo 'export GSTREAMER_ROOT_DIR=/opt/gstreamer' > /etc/profile.d/qgc-gstreamer.sh || exit 1; \
+    fi && \
+    rm -rf /var/lib/apt/lists/* /var/cache/dnf /var/cache/pacman/pkg /tmp/gstreamer /tmp/tools /tmp/.github
 COPY deploy/docker/entrypoint.sh deploy/docker/entrypoint.py /
 ENTRYPOINT ["/bin/bash", "-l", "/entrypoint.sh"]
 CMD ["Release"]

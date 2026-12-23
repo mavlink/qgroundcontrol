@@ -132,12 +132,13 @@ class MesonBuilder:
 
         # A run path, so that the prefix's libraries, plugins and programs load each other. Without one, a program
         # built against the prefix takes the libraries it does not link itself, such as libgstaudio, from the system's
-        # GStreamer. The library directory is named, where Debian's default would add the multiarch one.
+        # GStreamer. It is relative to each, for the copies QGC installs: a library, a plugin, a program and the plugin
+        # scanner. The library directory is named, where Debian's default would add the multiarch one.
         if self.config.platform == "linux":
-            assert self.config.prefix is not None  # __post_init__ guarantees this
             args.append("--libdir=lib")
+            run_path = ":".join(f"$ORIGIN{path}" for path in ("", "/..", "/../lib", "/../../lib"))
             for lang in ("c", "cpp"):
-                args.append(f"-D{lang}_link_args=['-Wl,-rpath,{self.config.prefix / 'lib'}']")
+                args.append(f"-D{lang}_link_args=['-Wl,-rpath,{run_path}']")
 
         # Each slice of a macOS universal build targets one arch; the link must match.
         if self.config.platform == "macos" and self.config.arch != "universal":
