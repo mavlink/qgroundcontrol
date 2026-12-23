@@ -95,9 +95,16 @@ qt_generate_deploy_qml_app_script(
     ${_deploy_exclude_plugins}
 )
 
-# macdeployqt spawns install_name_tool/otool/strip tens of thousands of times by bare name; the
-# /usr/bin xcrun shims add ~6 ms per spawn, so resolve the active toolchain directly for the deploy.
+# macdeployqt spawns install_name_tool/otool/strip thousands of times by bare name; the /usr/bin
+# xcrun shims add ~6 ms per spawn, so resolve the active toolchain directly for the deploy, and
+# batch install_name_tool's changes.
 if(MACOS)
+    install(
+        CODE "
+        include(\"${CMAKE_CURRENT_LIST_DIR}/DeferInstallNames.cmake\")
+        set(_qgc_install_names_dir \"${CMAKE_BINARY_DIR}/install-names\")
+    "
+    )
     install(
         CODE [[
         set(_qgc_saved_path "$ENV{PATH}")
@@ -111,6 +118,7 @@ if(MACOS)
         if(_qgc_xcrun_rc EQUAL 0 AND EXISTS "${_qgc_install_name_tool}")
             cmake_path(GET _qgc_install_name_tool PARENT_PATH _qgc_toolchain_bin)
             set(ENV{PATH} "${_qgc_toolchain_bin}:$ENV{PATH}")
+            qgc_defer_install_names("${_qgc_install_name_tool}" "${_qgc_install_names_dir}")
         endif()
     ]]
     )
@@ -120,7 +128,14 @@ install(SCRIPT "${_deploy_script}")
 message(STATUS "QGC: Qt deployment script: ${_deploy_script}")
 
 if(MACOS)
-    install(CODE [[set(ENV{PATH} "${_qgc_saved_path}")]])
+    install(
+        CODE [[
+        set(ENV{PATH} "${_qgc_saved_path}")
+        if(_qgc_xcrun_rc EQUAL 0 AND EXISTS "${_qgc_install_name_tool}")
+            qgc_apply_install_names("${_qgc_install_name_tool}" "${_qgc_install_names_dir}" "$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}")
+        endif()
+    ]]
+    )
 endif()
 
 # Strip unused SQL-driver/TIFF plugins whose missing backing libs would abort
