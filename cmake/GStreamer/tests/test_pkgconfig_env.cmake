@@ -74,31 +74,3 @@ qgc_test_pass("environment restored")
 set(ENV{PKG_CONFIG_PATH} "")
 set(ENV{PKG_CONFIG_LIBDIR} "")
 set(ENV{PKG_CONFIG} "")
-
-# With no pkg-config on the host, macOS uses the program of the tools environment's pkgconf package, and also when PATH
-# leads to that package's launcher.
-# Python3_EXECUTABLE is FindPython3's name, and cmakelang 0.6.13 does not recognize file(CHMOD).
-# cmake-lint: disable=C0103,E1126
-if(NOT CMAKE_HOST_WIN32)
-    qgc_test_sandbox(_sandbox apple-pkg-config)
-    set(Python3_EXECUTABLE "${_sandbox}/venv/bin/python")
-    file(WRITE "${Python3_EXECUTABLE}" "#!/bin/sh\necho /site-packages/pkgconf\n")
-    file(WRITE "${_sandbox}/venv/bin/pkgconf" "#!/bin/sh\n")
-    file(
-        CHMOD
-        "${Python3_EXECUTABLE}"
-        "${_sandbox}/venv/bin/pkgconf"
-        PERMISSIONS
-        OWNER_READ
-        OWNER_WRITE
-        OWNER_EXECUTE
-    )
-    set(CMAKE_FIND_USE_CMAKE_SYSTEM_PATH OFF)
-    foreach(_path IN ITEMS "${_sandbox}/empty" "${_sandbox}/venv/bin")
-        set(ENV{PATH} "${_path}")
-        unset(_found CACHE)
-        _qgc_gst_find_apple_pkg_config(_found)
-        qgc_test_assert_streq("pkgconf with PATH=${_path}" "/site-packages/pkgconf" "${_found}")
-    endforeach()
-    qgc_test_pass("macOS pkgconf fallback")
-endif()

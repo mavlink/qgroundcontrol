@@ -11,7 +11,7 @@ include(Platform)
 include("${CMAKE_CURRENT_LIST_DIR}/../platform/Android.cmake")
 
 # Discovery looks up a pkg-config on macOS hosts; that lookup is not under test here.
-function(_qgc_gst_find_apple_pkg_config out_var)
+function(qgc_find_apple_pkg_config out_var)
 
 endfunction()
 

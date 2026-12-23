@@ -65,7 +65,7 @@ endfunction()
 # _qgc_gst_android_sdk_pkg_config(<root> <host> <out_var>)
 # Sets <out_var> to the pkg-config the Android SDK at <root> bundles for the build <host> (windows or macos; cerbero's
 # pkg-config-dist recipe puts them in share/gst-android/ndk-build/tools/<host>/), else to "": a Linux host uses its
-# own, and a macOS host _qgc_gst_find_apple_pkg_config's when the SDK has none for it.
+# own, and a macOS host qgc_find_apple_pkg_config's when the SDK has none for it.
 function(_qgc_gst_android_sdk_pkg_config root host out_var)
     set(_tools "${root}/share/gst-android/ndk-build/tools")
     set(_pkg_config "")
@@ -129,7 +129,7 @@ function(_qgc_gst_discover_android_sdk)
     if(_sdk_pkg_config)
         list(APPEND _pkg_config_args PKG_CONFIG_EXE "${_sdk_pkg_config}")
     elseif(CMAKE_HOST_APPLE)
-        _qgc_gst_find_apple_pkg_config(PKG_CONFIG_EXECUTABLE)
+        qgc_find_apple_pkg_config(PKG_CONFIG_EXECUTABLE)
     endif()
     # The Windows pkg-config redefines prefix from each .pc file's location by default.
     if(CMAKE_HOST_WIN32)

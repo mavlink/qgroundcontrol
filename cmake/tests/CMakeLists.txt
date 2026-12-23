@@ -53,6 +53,15 @@ qgc_add_expected_failure_test(
     ARGS "-DSOURCE_DIR=${PROJECT_SOURCE_DIR}" "-DBINARY_DIR=${_qgc_cmake_fixture_root}/custom-dir-escape" "-DCONFIGURE_ARGUMENT=-DQGC_CUSTOM_DIR=../outside"
 )
 
+if(NOT CMAKE_HOST_WIN32)
+    add_test(NAME CMake.ApplePkgConfig COMMAND "${CMAKE_COMMAND}" -P "${CMAKE_CURRENT_SOURCE_DIR}/test_apple_pkg_config.cmake")
+    set_tests_properties(
+        CMake.ApplePkgConfig
+        PROPERTIES
+            LABELS "CMake;Unit"
+            FAIL_REGULAR_EXPRESSION "ASSERT|FATAL_ERROR|CMake Error"
+    )
+endif()
 add_test(NAME CMake.DownloadHelper COMMAND "${CMAKE_COMMAND}" -P "${CMAKE_CURRENT_SOURCE_DIR}/test_download_helper.cmake")
 set_tests_properties(
     CMake.DownloadHelper

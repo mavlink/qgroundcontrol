@@ -189,6 +189,12 @@ include(PythonVenv)
 find_package(Python3 ${QGC_PYTHON_VERSION} REQUIRED COMPONENTS Interpreter)
 include(QGCQmlCodegen)
 
+# Set before a dependency looks for pkg-config itself: on macOS it could find the tools environment's launcher.
+if(CMAKE_HOST_APPLE)
+    include(ApplePkgConfig)
+    qgc_find_apple_pkg_config(PKG_CONFIG_EXECUTABLE)
+endif()
+
 # ----------------------------------------------------------------------------
 # Output Directories
 # ----------------------------------------------------------------------------
