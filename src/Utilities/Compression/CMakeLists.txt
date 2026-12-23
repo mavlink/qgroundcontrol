@@ -39,7 +39,7 @@ target_link_libraries(
         ZLIB::ZLIB
         LibLZMA::LibLZMA
         QGCFileSystem
-        QGCLogging
+        QGCLoggingCategory
 )
 
 # The headers in private/ include libarchive's headers, which only this library can find

@@ -45,7 +45,7 @@ reports its unexpanded name) or path-filtered workflows (they report nothing whe
 | Dev Container | Image inputs, except lock-only changes | — |
 | Quick Start | What `just setup` runs: `justfile`, `tools/setup/`, presets, locked tools | [platforms.md](ci-notes/platforms.md#quick-start) |
 | VM Builds | `deploy/multipass/`, `deploy/vagrant/`, their CI setup | [platforms.md](ci-notes/platforms.md#vm-builds) |
-| ClusterFuzzLite | `.clusterfuzzlite/`, `test/Fuzz/` | — |
+| ClusterFuzzLite | `.clusterfuzzlite/`, `test/Fuzz/`, `src/Utilities/Compression/` and its tests, and what their build uses | Compression: [test README](../test/README.md#compression-fuzzers) |
 | Build Results | After a `pull_request` workflow above completes, except Dependency Review, Check Links, and Docs, whose status the next one refreshes | — |
 | Welcome, Cache Cleanup | A first pull request opened; a pull request closed | — |
 
@@ -74,7 +74,7 @@ manual = `workflow_dispatch`, all = those five; "(paths)" = path filter. Package
 | `ci-scripts.yml` | PR and push (paths), manual | Python tests on Linux; `windows`-marked tests on Windows | — |
 | `analysis.yml` | PR and `master` push (paths), manual | clang-tidy and Clazy; manual IWYU, qmllint | — |
 | `codeql.yml` | PR, MG, push, manual | CodeQL for Actions, Java/Kotlin, Python | Code scanning |
-| `clusterfuzzlite.yml` | PR (paths) | MAVLink parser fuzzing | — |
+| `clusterfuzzlite.yml` | PR (paths) | MAVLink parser and compression fuzzing | — |
 | `dependency-review.yml` | PR | Fail on new dependencies with high or critical advisories, and on changed tool pins whose digests are not the published ones | — |
 | `pr-checks.yml` | `pull_request_target` | PR title check; size and path labels | Labels |
 | `check-links.yml` | PR and `master` push (paths), manual | Markdown link check (lychee) | — |

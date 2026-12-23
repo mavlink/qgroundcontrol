@@ -265,6 +265,20 @@ The runner uses a scripted receiver unless given a serial or TCP transport, whic
 sends queries: it never starts streaming or changes settings. Configuring physical hardware requires
 `--allow-reconfigure`, and discarding an existing survey also `--allow-survey-restart`.
 
+### Compression fuzzers
+
+`test/Utilities/Compression/Fuzz/Standalone` builds `QGCCompression` with every optional format, without the
+application. ClusterFuzzLite runs its two libFuzzer harnesses on pull requests. To run one, with Clang:
+
+```bash
+cmake -S test/Utilities/Compression/Fuzz/Standalone -B build-fuzz -G Ninja -DCMAKE_C_COMPILER=clang \
+  -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_PREFIX_PATH=<Qt>/gcc_64 -DCMAKE_RUNTIME_OUTPUT_DIRECTORY="$PWD/build-fuzz/bin" \
+  -DQGC_COMPRESSION_LIBFUZZER=ON
+cmake --build build-fuzz
+build-fuzz/bin/qgc_compression_fuzz_smoke test/Utilities/Compression --write-corpus build-fuzz/seeds
+build-fuzz/bin/qgc_compression_extraction_fuzzer -max_total_time=60 build-fuzz/seeds
+```
+
 ### Manual test plans
 
 `plans/` holds `.plan` files for checking 2D/3D mission display by hand (not for flying), one per MockLink home location

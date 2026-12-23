@@ -4,7 +4,7 @@ include_guard(GLOBAL)
 # BidAgreement.cc itself, or has it already. If absolute paths of its sources follow, only those find the private
 # headers
 function(qgc_add_bid_agreement target)
-    set(_private_headers ${PROJECT_SOURCE_DIR}/src/Utilities/Compression/private)
+    set(_private_headers ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../../../../src/Utilities/Compression/private)
     target_include_directories(${target} PRIVATE ${CMAKE_CURRENT_FUNCTION_LIST_DIR})
     if(ARGN)
         set_property(

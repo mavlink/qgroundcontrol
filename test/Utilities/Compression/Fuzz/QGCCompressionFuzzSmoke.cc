@@ -91,9 +91,10 @@ QList<Seed> seeds(const QDir& resourceDirectory, bool& resourcesRead)
                              "4bcb2c2a2ee102007fb34ac70600000000000044c4ac5a00012e1a7d45e3d69042990d0100"
                              "00000001595a")},
         {"xz-signature", QByteArray::fromHex("fd377a585a00") + QByteArray(32, 'x')},
-        // A block header behind its CRC-32, which mutation does not reach: it declares a dictionary of 1.5 GiB, which
-        // liblzma allocates and fills only as far as data is decoded. More than libarchive lets a legacy lzma stream
-        // declare, and less than the 2 GiB that libFuzzer lets one allocation take
+        // A block header behind its CRC-32, which mutation reaches only where liblzma does not check it, as in
+        // ClusterFuzzLite: it declares a dictionary of 1.5 GiB, which liblzma allocates and fills only as far as data is
+        // decoded. More than libarchive lets a legacy lzma stream declare, and less than the 2 GiB that libFuzzer lets
+        // one allocation take
         {"xz-large-dictionary",
          QByteArray::fromHex("fd377a585a0000016922de3602002101250000003b787b4101001c7b226e616d65223a20226c61726765206469"
                              "6374696f6e617279227d0a000000004b333dbb0001311d40dedd859042990d010000000001595a")},
