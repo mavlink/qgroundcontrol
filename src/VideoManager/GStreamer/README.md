@@ -573,10 +573,10 @@ gst-launch-1.0 udpsrc port=5600 caps='application/x-rtp, media=(string)video, cl
 - `tcp://`: MPEG-TS over TCP. `tcpclientsrc` connects inside the state change, on the receiver's worker, so it
   has a `timeout` of 3 s: without one it waits as long as the OS does for a host that doesn't answer.
 
-Both MPEG-TS sources store the parsed caps on the stream object that `tsdemux` sends with the stream. `decodebin3`
-picks the decoder by that object's caps when the stream starts, and stores the parsed caps on it only then, on
-another thread; `tsdemux` gives it those of the unparsed stream, which no decoder takes, and the parser leaves them.
-On a busy machine `decodebin3` could read them first and end the stream for want of a decoder.
+Both MPEG-TS sources hide the stream objects and the stream collection that `tsdemux` sends, so `decodebin3` makes its
+own, as for RTP. GStreamer 1.20's plugs no decoder for a stream announced upstream. Later ones pick it by the caps on
+the stream's object, to which `tsdemux` gives those of the unparsed stream, which no decoder takes: on a busy machine
+`decodebin3` could read them before it stored the parsed ones, and end the stream for want of a decoder.
 
 An H.264 or H.265 stream in MPEG-TS gets its parser in `parsebin`'s place, behind a filter that declares
 `alignment=au`. `tsdemux` hands on a buffer for each PES packet and tells nothing of their alignment, so a parser

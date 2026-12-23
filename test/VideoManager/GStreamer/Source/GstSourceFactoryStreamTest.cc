@@ -412,7 +412,7 @@ void GstSourceFactoryStreamTest::_testStatsCountPacketsDroppedOnLatency()
     QCOMPARE(neverArrived, guint64(0));
 }
 
-void GstSourceFactoryStreamTest::_testMpegTsStreamObjectCarriesParsedCaps()
+void GstSourceFactoryStreamTest::_testMpegTsHidesDemuxerStreams()
 {
     GSTTEST_SKIP_UNLESS_FACTORIES("appsrc", "mpegtsmux", "tsdemux");
 
@@ -429,19 +429,21 @@ void GstSourceFactoryStreamTest::_testMpegTsStreamObjectCarriesParsedCaps()
     }
     QVERIFY_TRUE_WAIT(loopback.frames.load() > 0, TestTimeout::mediumMs());
 
-    // decodebin3 picks the decoder by the caps on the stream object. tsdemux's has those of the unparsed stream,
-    // which no decoder takes.
+    // decodebin3 plugs the decoder of a stream it announces itself: tsdemux's object and collection would keep GStreamer
+    // 1.20's from it, and later ones could read the caps of the unparsed stream there. The rest of the event stays.
     const GStreamer::GstEventPtr streamStart = GStreamer::adoptEvent(gst_pad_get_sticky_event(loopback.sinkPad.get(), GST_EVENT_STREAM_START, 0));
     QVERIFY(streamStart);
     GstStream* rawStream = nullptr;
     gst_event_parse_stream(streamStart.get(), &rawStream);
     const GStreamer::GstObjectPtr stream = GStreamer::adoptObject(GST_OBJECT_CAST(rawStream));
-    QVERIFY2(stream, "tsdemux sent no stream object");
-    const GStreamer::GstCapsPtr streamCaps = GStreamer::adoptCaps(gst_stream_get_caps(GST_STREAM_CAST(stream.get())));
-    const GStreamer::GstCapsPtr padCaps = GStreamer::adoptCaps(gst_pad_get_current_caps(loopback.sinkPad.get()));
-    QVERIFY(streamCaps && padCaps);
-    const GStreamer::GCharPtr streamCapsText = GStreamer::adoptGChar(gst_caps_to_string(streamCaps.get()));
-    QVERIFY2(gst_caps_is_equal(streamCaps.get(), padCaps.get()), streamCapsText.get());
+    QVERIFY2(!stream, "tsdemux's stream object is passed on");
+    const GStreamer::GstEventPtr collection = GStreamer::adoptEvent(gst_pad_get_sticky_event(loopback.sinkPad.get(), GST_EVENT_STREAM_COLLECTION, 0));
+    QVERIFY2(!collection, "tsdemux's stream collection is passed on");
+    const gchar* streamId = nullptr;
+    gst_event_parse_stream_start(streamStart.get(), &streamId);
+    QVERIFY(streamId && *streamId);
+    guint groupId = 0;
+    QVERIFY(gst_event_parse_group_id(streamStart.get(), &groupId));
 }
 
 void GstSourceFactoryStreamTest::_testMpegTsFrameLeavesBeforeTheNextArrives_data()
