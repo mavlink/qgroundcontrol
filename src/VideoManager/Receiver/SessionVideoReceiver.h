@@ -87,6 +87,9 @@ protected:
     void fail(const QString& reason, bool permanent = false);
     /// @p frame, of the current session, is at the output: the stream plays, and is decoded.
     void noteShownFrame(const QVideoFrame& frame);
+    /// How long the session's reads from the network may wait: longer than the watchdog does. FFmpeg answers its own
+    /// timeout with the last frame its parser held, which would pass for a stream that plays and start the wait over.
+    std::chrono::milliseconds networkTimeout() const;
     /// The URI without its credentials, for logs and messages.
     QString redactedUri() const;
 

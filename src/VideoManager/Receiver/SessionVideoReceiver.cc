@@ -14,6 +14,8 @@ constexpr std::chrono::milliseconds kSessionSampleInterval{1000};
 /// up to 5 s (its default analyzeduration) before it decodes, and decoding starts at the stream's next keyframe, which
 /// a camera may send seconds apart.
 constexpr std::chrono::milliseconds kSessionFirstFrameGrace{5000};
+/// The watchdog finds a stall up to a sample after the timeout, and the session's own timeout must run out later still.
+constexpr std::chrono::milliseconds kNetworkTimeoutMargin = 2 * kSessionSampleInterval;
 
 }  // namespace
 
@@ -151,6 +153,11 @@ void SessionVideoReceiver::noteShownFrame(const QVideoFrame& frame)
     setVideoSize(presentedSize(frame));
     _supervisor->sessionStreaming();
     setDecoding(true);
+}
+
+std::chrono::milliseconds SessionVideoReceiver::networkTimeout() const
+{
+    return _sessionConfig.timeout + kNetworkTimeoutMargin;
 }
 
 QString SessionVideoReceiver::redactedUri() const

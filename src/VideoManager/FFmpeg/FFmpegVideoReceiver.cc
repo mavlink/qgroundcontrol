@@ -101,7 +101,7 @@ void FFmpegVideoReceiver::openSession(const VideoStreamUri::FFmpegSource& source
     const FFmpegStreamSession::Settings settings{
         .source = source,
         .redactedUri = redactedUri(),
-        .networkTimeout = _sessionConfig.timeout,
+        .networkTimeout = networkTimeout(),
         .lowLatency = _sessionConfig.lowLatency,
         .rtpJitterLatencyMs = _sessionConfig.rtpJitterLatencyMs,
         .softwareDecoderThreads = _sessionConfig.softwareDecoderThreads,

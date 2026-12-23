@@ -151,7 +151,7 @@ void QtMultimediaVideoReceiver::openSession(const VideoStreamUri::FFmpegSource& 
 {
     _player = new QMediaPlayer(this);
     QPlaybackOptions options;
-    options.setNetworkTimeout(_sessionConfig.timeout);
+    options.setNetworkTimeout(networkTimeout());
     if (_sessionConfig.lowLatency) {
         options.setPlaybackIntent(QPlaybackOptions::PlaybackIntent::LowLatencyStreaming);
     }

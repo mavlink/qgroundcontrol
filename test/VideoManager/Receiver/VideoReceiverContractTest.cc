@@ -5,6 +5,7 @@
 #include <utility>
 
 #include <QtCore/QDir>
+#include <QtCore/QElapsedTimer>
 #include <QtCore/QFileInfo>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QtEndian>
@@ -16,6 +17,7 @@
 #include <QtNetwork/QSslKey>
 #include <QtNetwork/QSslServer>
 #include <QtNetwork/QSslSocket>
+#include <QtNetwork/QTcpServer>
 #include <QtNetwork/QUdpSocket>
 #include <QtQuick/QQuickWindow>
 #include <QtTest/QSignalSpy>
@@ -155,39 +157,36 @@ struct ContractStream : VideoTestHelpers::SpiedReceiver<>
     GstTest::FixtureRtpSender sender;
 };
 
-/// An RTSP server on loopback that sends the test stream over TLS, inside the RTSP connection. Every certificate of
-/// NTRIPTlsTestFixtures.h is for its key.
-class TlsRtspServer
+/// An RTSP server on loopback that sends the test stream inside the RTSP connection.
+class RtspServer
 {
 public:
-    explicit TlsRtspServer(const QByteArray& certificatePem)
+    RtspServer()
+        : RtspServer(std::make_unique<QTcpServer>())
+    {}
+
+    /// Refuses connections from now on.
+    void close() { _server->close(); }
+
+    [[nodiscard]] bool listen() { return _server->listen(QHostAddress::LocalHost) && _rtp.bind(QHostAddress::LocalHost); }
+
+    /// Sends no more of the stream, over a connection that stays.
+    void fallSilent() { _sender.stop(); }
+
+    QString endpoint() const { return QStringLiteral("localhost:%1").arg(_server->serverPort()); }
+
+    /// "rtspt": the client asks for the one transport the server has.
+    QString uri() const { return QStringLiteral("rtspt://%1/test").arg(endpoint()); }
+
+protected:
+    explicit RtspServer(std::unique_ptr<QTcpServer> server)
+        : _server(std::move(server))
     {
-        setCertificate(certificatePem);
-        (void) QObject::connect(&_server, &QSslServer::startedEncryptionHandshake, &_server, [this] { ++_connections; });
-        (void) QObject::connect(&_server, &QSslServer::pendingConnectionAvailable, &_server, [this] { _serve(_server.nextPendingConnection()); });
+        (void) QObject::connect(_server.get(), &QTcpServer::pendingConnectionAvailable, _server.get(), [this] { _serve(_server->nextPendingConnection()); });
         (void) QObject::connect(&_rtp, &QUdpSocket::readyRead, &_rtp, [this] { _forwardRtp(); });
     }
 
-    /// Made so far, those that ended with the certificate too.
-    int connections() const { return _connections; }
-
-    /// Refuses connections from now on.
-    void close() { _server.close(); }
-
-    [[nodiscard]] bool listen() { return _server.listen(QHostAddress::LocalHost) && _rtp.bind(QHostAddress::LocalHost); }
-
-    /// For the connections from now on.
-    void setCertificate(const QByteArray& pem)
-    {
-        QSslConfiguration tls = QSslConfiguration::defaultConfiguration();
-        tls.setLocalCertificate(QSslCertificate(pem, QSsl::Pem));
-        tls.setPrivateKey(QSslKey(GPSTest::PRIVATE_KEY_PEM, QSsl::Rsa, QSsl::Pem));
-        _server.setSslConfiguration(tls);
-    }
-
-    QString endpoint() const { return QStringLiteral("localhost:%1").arg(_server.serverPort()); }
-
-    QString uri() const { return QStringLiteral("rtsps://%1/test").arg(endpoint()); }
+    const std::unique_ptr<QTcpServer> _server;
 
 private:
     void _serve(QTcpSocket* client)
@@ -267,12 +266,41 @@ private:
         }
     }
 
-    QSslServer _server;
     QUdpSocket _rtp;
     QPointer<QTcpSocket> _client;
     QByteArray _received;
-    int _connections = 0;
     GstTest::FixtureRtpSender _sender;
+};
+
+/// The same over TLS. Every certificate of NTRIPTlsTestFixtures.h is for its key.
+class TlsRtspServer : public RtspServer
+{
+public:
+    explicit TlsRtspServer(const QByteArray& certificatePem)
+        : RtspServer(std::make_unique<QSslServer>())
+    {
+        setCertificate(certificatePem);
+        (void) QObject::connect(_sslServer(), &QSslServer::startedEncryptionHandshake, _sslServer(), [this] { ++_connections; });
+    }
+
+    /// Made so far, those that ended with the certificate too.
+    int connections() const { return _connections; }
+
+    /// For the connections from now on.
+    void setCertificate(const QByteArray& pem)
+    {
+        QSslConfiguration tls = QSslConfiguration::defaultConfiguration();
+        tls.setLocalCertificate(QSslCertificate(pem, QSsl::Pem));
+        tls.setPrivateKey(QSslKey(GPSTest::PRIVATE_KEY_PEM, QSsl::Rsa, QSsl::Pem));
+        _sslServer()->setSslConfiguration(tls);
+    }
+
+    QString uri() const { return QStringLiteral("rtsps://%1/test").arg(endpoint()); }
+
+private:
+    QSslServer* _sslServer() const { return static_cast<QSslServer*>(_server.get()); }
+
+    int _connections = 0;
 };
 
 }  // namespace
@@ -649,6 +677,40 @@ void VideoReceiverContractTest::_testStreamLossRestartPolicy()
     stream.stateSpy.clear();
     QVERIFY_NO_SIGNAL_WAIT(stream.stateSpy, kContractNoReconnectWindowMs);
     QCOMPARE(stream.errorSpy.count(), 1);
+}
+
+void VideoReceiverContractTest::_testSilentServerCountsAsLostOnce_data()
+{
+    addBackendRows();
+}
+
+void VideoReceiverContractTest::_testSilentServerCountsAsLostOnce()
+{
+    QFETCH(int, backend);
+    _ignoreBackendLogs();
+
+    RtspServer server;
+    QVERIFY(server.listen());
+    ContractStream stream(static_cast<ContractBackend>(backend), /*autoReconnect=*/true);
+    VideoReceiver::Config config = stream.receiver->config();
+    config.uri = server.uri();
+    stream.receiver->setConfig(config);
+    stream.receiver->setActive(true);
+    QVERIFY(stream.waitForDisplay());
+
+    // A frame after a silence as long as the timeout would have the receiver wait for as long again.
+    int lateFrames = 0;
+    QElapsedTimer sinceFrame;
+    sinceFrame.start();
+    (void) connect(stream.output->videoSink(), &QVideoSink::videoFrameChanged, stream.output, [&lateFrames, &sinceFrame](const QVideoFrame& frame) {
+        // An output that is cleared shows none.
+        if (frame.isValid() && std::chrono::milliseconds(sinceFrame.restart()) >= (kContractTimeout * 0.9)) {
+            ++lateFrames;
+        }
+    });
+    server.fallSilent();
+    QVERIFY(stream.waitForState(VideoReceiver::State::Reconnecting));
+    QCOMPARE(lateFrames, 0);
 }
 
 void VideoReceiverContractTest::_testLostPacketsDontFreezePicture_data()
