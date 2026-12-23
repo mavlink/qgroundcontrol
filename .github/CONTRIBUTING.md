@@ -37,7 +37,7 @@ Before you begin, please:
   the [CMake development guide](../cmake/README.md) for modules, presets, and focused tests
 - **Platforms**: Windows, macOS, Linux, Android, iOS
 - **IDE**: Qt Creator (recommended), VS Code, or your preferred IDE
-- **First-time setup**: `just setup` installs the system dependencies and the pinned Qt, then configures
+- **First-time setup**: `uvx --from rust-just just setup` installs the system dependencies and the pinned Qt, then configures
   and builds; `just qt` alone installs the Qt version from `build-config.json` into `~/Qt`
 - **Build/test/lint commands**: see [tools/README.md](../tools/README.md) for the `just configure` /
   `build` / `test` / `lint` / `check` workflow

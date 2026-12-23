@@ -63,7 +63,7 @@ manual = `workflow_dispatch`, all = those five; "(paths)" = path filter. Package
 | `ios.yml` | all | Device IPA, simulator boot test | TestFlight on tags |
 | `docker.yml` | PR, push, tag, manual | Builder images; containerized Linux and Android builds | GHCR on pushes, Docker Hub on tags |
 | `devcontainer.yml` | PR and `master` push (paths), tag, manual | Build and smoke-test the Dev Container image | `ghcr.io/mavlink/qgc-dev`: `latest` on `master`, `vX.Y.Z` on tags |
-| `vm-builds.yml` | PR and push (paths), manual | Builds inside the Multipass and Vagrant VMs | — |
+| `vm-builds.yml` | PR and push (paths), manual | Builds inside the Multipass and Vagrant VMs, and by the quick start on a bare Ubuntu | — |
 | `flatpak.yml` | manual | Flatpak build | — |
 | `_detect-changes.yml` | Called by the platform workflows and Docker | Change detection; Android and Docker matrices | — |
 | `build-results.yml` | Completion of a PR workflow | Build Results comment; inline Code Analysis review | PR comment, review |

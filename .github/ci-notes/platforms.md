@@ -146,6 +146,8 @@ and opens it through `devcontainer.json`. Only upstream pushes publish `ghcr.io/
 - `vm-builds.yml` builds in Multipass and Vagrant VMs on the `linux-x64-vm-builder` pool when VM
   provisioning inputs change. RunsOn reads `.github/runs-on.yml` from the default branch, so a PR
   cannot test a change to it.
+- **Quick Start** runs the developer guide's `just setup` in a bare Ubuntu container, so a package missing
+  from `just deps` fails there.
 - **Multipass** must run as root (snap confinement), which also means sources and the AppImage pass
   through root's home. The job is `continue-on-error` but still shows a failed check, so a snap
   store outage is allowed (`--allow-store-outage`) and skips the build.

@@ -1,7 +1,7 @@
 # QGroundControl Development Commands
 # Install (requires just >=1.48 for `set lazy`):
-#   uv run --frozen --project tools python tools/setup/install_python.py dev
-#   (recommended; pulls rust-just into tools/.venv)
+#   uvx --from rust-just just setup
+#   (recommended; also puts just into tools/.venv)
 #   brew install just / cargo install just
 # `apt install just` on Ubuntu ships 1.21 which is too old.
 
@@ -39,9 +39,8 @@ default:
 # Setup
 # ─────────────────────────────────────────────────────────────────────────────
 
-# Install system dependencies for the current host
+# Install what building needs on the current host
 deps:
-    @echo "Installing dependencies (requires sudo)..."
     {{ python }} ./tools/setup/install_dependencies {{ if host_os == "linux" { "--category build" } else { "" } }}
 
 # Install the Qt version build-config.json pins into ~/Qt unless configure already finds it (pass --dry-run to preview)
@@ -77,7 +76,12 @@ clean *ARGS:
 rebuild: clean configure build
 
 # Full setup: deps, Qt, configure, build
+[unix]
 setup: deps qt configure build
+
+# Full setup: Qt, configure, build (deps would install only optional tools, from an Administrator prompt)
+[windows]
+setup: qt configure build
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Quality

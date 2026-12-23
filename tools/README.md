@@ -9,11 +9,10 @@ Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then the 
 profile, which includes `just`, into `tools/.venv`:
 
 ```bash
-uv run --frozen --project tools python tools/setup/install_python.py dev
-. tools/.venv/bin/activate   # PowerShell: . tools/.venv/Scripts/Activate.ps1
+uvx --from rust-just just setup   # First time: deps + Qt + configure + build
+. tools/.venv/bin/activate        # PowerShell: . tools/.venv/Scripts/Activate.ps1
 
 just             # List all recipes
-just setup       # First time: deps + Qt + configure + build
 just build       # Incremental build
 just check       # lint + Python tooling tests + application tests; run before declaring done
 ```
@@ -77,7 +76,7 @@ cores), and `QT_DIR` override the build recipes.
 
 | Recipe           | Description                                                              |
 | ---------------- | ------------------------------------------------------------------------ |
-| `just deps`      | Install system build dependencies for this host (uses sudo)              |
+| `just deps`      | Install what building needs on this host (uses sudo on Linux)            |
 | `just qt [ARGS]` | Install the configured Qt into `~/Qt` unless found; `--dry-run` previews |
 | `just vscode`    | Install missing VS Code workspace files from tracked templates           |
 
@@ -338,7 +337,7 @@ uv run --frozen --project tools python tools/setup/read_config.py --get qt.versi
 | `install_dependencies --platform debian`  | Linux (Debian/Ubuntu) | Build dependencies via apt                                             |
 | `install_dependencies --platform fedora`  | Linux (Fedora/RHEL)   | Build dependencies via dnf                                             |
 | `install_dependencies --platform arch`    | Linux (Arch)          | Build dependencies via pacman                                          |
-| `install_dependencies --platform macos`   | macOS                 | Build dependencies via Homebrew                                        |
+| `install_dependencies --platform macos`   | macOS                 | CMake, Ninja, `just` and ccache into `tools/.venv`                     |
 | `install_dependencies --platform windows` | Windows (as Admin)    | Installs on request: `--msvc`, `--msvc-arm64`, `--nsis`, `--vulkan`    |
 | `install_uv.py`                           | Linux, macOS          | Install the required uv release when `uv` is not on `PATH`             |
 | `install_python.py`                       | All                   | Install locked [Python tool groups](#python-environment)               |
@@ -349,10 +348,11 @@ uv run --frozen --project tools python tools/setup/read_config.py --get qt.versi
 | `build_android_openssl.py`                | Android               | Cross-compile OpenSSL; configure builds only the build type's variant  |
 | `build_clazy.py`                          | Linux                 | Build CI's pinned Clazy (`--prefix .cache/clazy`, then add its `bin/`) |
 | `install_analysis_tools.py`               | Debian 13+/Ubuntu 24+ | Install CI's analysis LLVM, clang-tidy, and Clazy                      |
-| `install_ccache.py`                       | Linux                 | Install the ccache release pinned in `build-config.json`               |
+| `install_ccache.py`                       | Linux, macOS          | Install the ccache release pinned in `build-config.json`               |
 
 For `install_dependencies` on Linux:
 
+- `--category build`, which `just deps` uses, leaves out the packaging and debugging tools.
 - `--category` limits the install (`core`, `qt`, `gstreamer`, `sdl`, `audio`, `misc`). On Debian, `android`
   adds the JDK for Gradle to `core`, and `gstreamer_build` and `gstreamer_build_android` hold what
   `build_gstreamer.py` needs; neither is in the full set.

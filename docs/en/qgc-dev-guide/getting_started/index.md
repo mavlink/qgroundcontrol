@@ -53,19 +53,17 @@ The sections that follow explain each step and the alternatives.
 
 ```sh
 git clone -j8 https://github.com/mavlink/qgroundcontrol.git && cd qgroundcontrol
-uv run --frozen --project tools python tools/setup/install_python.py dev   # just and the other developer tools
-. tools/.venv/bin/activate
-just setup   # System packages (uses sudo), Qt, configure and build
+uvx --from rust-just just setup   # System packages (uses sudo), Qt, configure and build
+. tools/.venv/bin/activate          # Puts just on your PATH
 just run
 ```
 
-**macOS** (with Xcode installed):
+**macOS** (with Xcode installed; Homebrew is not needed):
 
 ```sh
 git clone -j8 https://github.com/mavlink/qgroundcontrol.git && cd qgroundcontrol
-uv run --frozen --project tools python tools/setup/install_python.py dev   # just and the other developer tools
-. tools/.venv/bin/activate
-just setup   # Homebrew packages, Qt, configure and build
+uvx --from rust-just just setup   # ccache, Qt, configure and build
+. tools/.venv/bin/activate          # Puts just on your PATH
 just run
 ```
 
@@ -73,29 +71,27 @@ just run
 
 ```bat
 git clone -j8 https://github.com/mavlink/qgroundcontrol.git && cd qgroundcontrol
-uv run --frozen --project tools python tools/setup/install_python.py dev
+uvx --from rust-just just setup
 tools\.venv\Scripts\activate.bat
-just qt
-just configure
-just build
 just run
 ```
 
 - `just setup` runs `just deps` ([Install Additional Packages](#install-additional-packages)), `just qt` ([Install Qt](#install-qt)), `just configure` and `just build`.
 - `just qt` downloads 0.3 to 0.4 GB and installs about 2.2 GB on Linux, 2.4 GB on macOS and 3.5 GB on Windows (measured for Qt 6.12.0 in November 2026). It does nothing when `just configure` already finds Qt {{ $frontmatter.qt_version }}.
 - On Windows, `just` runs its recipes with `sh`, so the `sh` from Git for Windows (by default in `C:\Program Files\Git\bin`) must be on your `PATH`.
-  `just deps` is left out there because it needs an Administrator prompt and installs only optional tools: CMake downloads the GStreamer SDK when you configure.
+  `just setup` leaves `just deps` out there because it needs an Administrator prompt and installs only optional tools: CMake downloads the GStreamer SDK when you configure.
 
 #### Prerequisites
 
 - **[uv](https://docs.astral.sh/uv/)**: QGC's code generators and tools run on Python 3.12 in a locked environment in `tools/.venv`, which CMake creates with uv the first time you configure.
   uv downloads that Python if your system has none, so an older system Python (as on Ubuntu 22.04 or Debian 12) is not a problem.
-  Install uv by following the [uv installation guide](https://docs.astral.sh/uv/getting-started/installation/).
+  Install uv by following the [uv installation guide](https://docs.astral.sh/uv/getting-started/installation/); the `just` recipes need it.
+  If you only run CMake or Qt Creator, CMake downloads uv into `.cache/uv` when it finds none.
   The commands below start with `uv run --frozen --project tools python`, which runs a repository script on that Python; a `python3` that is 3.12 or newer can run the same scripts directly.
-- **CMake 3.28 or newer** and **Ninja**: the dependency scripts below install them on Linux and macOS, and the `just` recipes run CMake from the locked tool environment.
+- **CMake 3.28 or newer** and **Ninja**: the dependency script below installs them on Linux, and the `just` recipes run CMake from the locked tool environment.
   If you run `cmake`/`qt-cmake` yourself, make sure the `cmake` on your `PATH` is new enough. Ubuntu 24.04's package is; on older distributions, such as Ubuntu 22.04 or Debian 12, use the CMake from _Developer and Designer Tools_ in the Qt Online Installer or `pip install cmake`.
 - **[just](https://just.systems)** (recommended): the command runner used for the everyday build, test and lint commands.
-  Install it, together with prek (the pre-commit hook runner) and the other developer tools, into `tools/.venv`:
+  `uvx --from rust-just just setup` puts it into `tools/.venv` with the build tools. To add the other developer tools as well:
 
   ```sh
   uv run --frozen --project tools python tools/setup/install_python.py dev
@@ -149,11 +145,12 @@ Run the dependency script from the root of the cloned repository (`cd qgroundcon
 
 - **Linux** (Debian/Ubuntu, Fedora or Arch) and **macOS:** `uv run --frozen --project tools python tools/setup/install_dependencies` (or `just deps`).
   The platform is detected automatically; override it with `--platform debian|fedora|arch|macos`.
-  It installs system packages with apt, dnf or pacman (using `sudo`), or with Homebrew on macOS.
+  On Linux it installs system packages with apt, dnf or pacman (using `sudo`). `just deps` installs only what building and testing need (`--category build`); the script without a category adds the tools for AppImage packaging and debugging (such as `gdb` and `valgrind`), Android and CI.
+  On macOS it installs CMake, Ninja, `just` and ccache into `tools/.venv`.
 - **Windows:** `uv run --frozen --project tools python tools/setup/install_dependencies --platform windows`, from an Administrator prompt.
   It installs only what its flags ask for: `--nsis` installs NSIS (needed to build the installer), `--msvc` installs the Visual Studio 2022 Build Tools C++ workload, and `--vulkan` installs the Vulkan SDK.
 
-Useful options: `--dry-run` shows what would be installed, `--list` lists the packages by category, and on Linux `--category <name>` installs a single category (`core`, `qt`, `gstreamer`, `sdl`, `audio` or `misc`; on Debian/Ubuntu also `android`, which is `core` plus the JDK for Gradle).
+Useful options: `--dry-run` shows what would be installed, `--list` lists the packages by category, and on Linux `--category <name>` installs one category (`build`, `core`, `qt`, `gstreamer`, `sdl`, `audio` or `misc`; on Debian/Ubuntu also `android`, which is `core` plus the JDK for Gradle).
 
 ::: tip
 Android dependencies are best set up by following the Qt documentation: read [Qt 6 for Android](https://doc.qt.io/qt-6/android.html) carefully, then continue with [Getting Started with Qt 6 for Android](https://doc.qt.io/qt-6/android-getting-started.html).
@@ -191,7 +188,7 @@ just run         # Launch the application you just built
 just test        # Run the unit tests
 ```
 
-- `just setup` runs the whole first-time sequence: `just deps`, `just qt`, `just configure` and `just build`.
+- `just setup` runs the whole [first-time sequence](#quick-start).
 - `just release` configures and builds Release instead. `BUILD_TYPE` selects other build types, for example `BUILD_TYPE=RelWithDebInfo just configure build`.
 - `tools/configure.py` (which `just configure` runs) uses the `qt-cmake` from the newest Qt it finds under `~/Qt`, then `/opt/Qt` on Linux or `/Applications/Qt` on macOS; on Windows it looks in `C:\Qt` before `~/Qt`.
   Set `QT_ROOT_DIR` to a Qt kit directory, such as `~/Qt/{{ $frontmatter.qt_version }}/gcc_64`, to choose a different one.
@@ -275,6 +272,7 @@ To develop inside a container instead, see [VS Code Dev Container](../getting_st
 
 - **Android:** Install Qt for Android together with the matching desktop Qt (the _host_ Qt), plus the Android SDK, NDK and JDK versions listed under `android` in `build-config.json`.
   On Debian/Ubuntu, `uv run --frozen --project tools python tools/setup/install_dependencies --category android` installs the build tools and the matching OpenJDK.
+  On macOS, building for the x86 ABIs also needs `nasm`, for OpenSSL.
   The `Android` and `Android-debug` presets read `QT_TARGET_ROOT_DIR` (Qt for Android), `QT_HOST_PATH` (desktop Qt), `ANDROID_NDK` and `ANDROID_MIN_SDK` from the environment.
   The build produces an APK; `cmake --build <build-dir> --target aab` also builds an Android App Bundle.
 - **iOS** (macOS host with Xcode): Install Qt for iOS together with the matching macOS Qt.
@@ -284,7 +282,7 @@ To develop inside a container instead, see [VS Code Dev Container](../getting_st
 
 You can additionally create installation files for _QGroundControl_ from a Release build:
 
-- **Linux AppImage and macOS DMG:** run the install step:
+- **Linux AppImage and macOS DMG:** run the install step (for an AppImage, first run the dependency script without a category):
 
   ```sh
   cmake --install build --config Release
