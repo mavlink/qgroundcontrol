@@ -31,10 +31,10 @@ EpochAssembler::Epoch* EpochAssembler::find(uint32_t tow, GPSDecodeContext& cont
         }
         _finish(slot, context);
     }
-    Epoch& started = slot.emplace();
-    started.tow = tow;
-    started.receipt = now;
-    return &started;
+    slot = Epoch{};
+    slot->tow = tow;
+    slot->receipt = now;
+    return &*slot;
 }
 
 void EpochAssembler::expire(GPSDecodeContext& context)
