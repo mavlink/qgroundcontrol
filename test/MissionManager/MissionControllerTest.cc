@@ -284,6 +284,62 @@ void MissionControllerTest::_testLoiterTurnsDistance()
     QCOMPARE_TRUE_WAIT(_missionController->missionTotalDistance(), 0.0, TestTimeout::mediumMs());
 }
 
+void MissionControllerTest::_testDoJumpDistance()
+{
+    _initForVehicleType(MAV_AUTOPILOT_PX4, MAV_TYPE_FIXED_WING);
+
+    const QGeoCoordinate home = Coord::zurich();
+    _missionController->setHomePosition(home);
+
+    // Two waypoints 100 m apart along the same azimuth, then a jump back to the first. The
+    // home -> wp1 leg is not counted (no takeoff item), so each repetition adds the wp1 -> wp2
+    // and wp2 -> wp1 legs: R repeats total (2R + 1) legs.
+    const QGeoCoordinate wp1 = home.atDistanceAndAzimuth(100.0, 0.0);
+    const QGeoCoordinate wp2 = home.atDistanceAndAzimuth(200.0, 0.0);
+    _missionController->insertSimpleMissionItem(wp1, 1);
+    _missionController->insertSimpleMissionItem(wp2, 2);
+    SimpleMissionItem* jumpItem = qobject_cast<SimpleMissionItem*>(_missionController->insertSimpleMissionItem(wp2, 3));
+    QVERIFY(jumpItem);
+    jumpItem->setCommand(MAV_CMD_DO_JUMP);
+    jumpItem->missionItem().setParam1(1.0);  // Target wp1 (sequence 1)
+    jumpItem->missionItem().setParam2(0.0);  // No repeats: fly straight through
+
+    const double legDistance = wp1.distanceTo(wp2);
+    QVERIFY(legDistance > 0.0);
+
+    QCOMPARE_TRUE_WAIT(_missionController->missionTotalDistance(), legDistance, TestTimeout::mediumMs());
+
+    jumpItem->missionItem().setParam2(2.0);
+    QCOMPARE_TRUE_WAIT(_missionController->missionTotalDistance(), 5.0 * legDistance, TestTimeout::mediumMs());
+
+    // Editing the repeat count recalculates the totals live
+    jumpItem->missionItem().setParam2(3.0);
+    QCOMPARE_TRUE_WAIT(_missionController->missionTotalDistance(), 7.0 * legDistance, TestTimeout::mediumMs());
+}
+
+void MissionControllerTest::_testDoJumpInfiniteLoop()
+{
+    _initForVehicleType(MAV_AUTOPILOT_PX4, MAV_TYPE_FIXED_WING);
+
+    const QGeoCoordinate home = Coord::zurich();
+    _missionController->setHomePosition(home);
+
+    const QGeoCoordinate wp1 = home.atDistanceAndAzimuth(100.0, 0.0);
+    const QGeoCoordinate wp2 = home.atDistanceAndAzimuth(200.0, 0.0);
+    _missionController->insertSimpleMissionItem(wp1, 1);
+    _missionController->insertSimpleMissionItem(wp2, 2);
+    SimpleMissionItem* jumpItem = qobject_cast<SimpleMissionItem*>(_missionController->insertSimpleMissionItem(wp2, 3));
+    QVERIFY(jumpItem);
+    jumpItem->setCommand(MAV_CMD_DO_JUMP);
+    jumpItem->missionItem().setParam1(1.0);
+    jumpItem->missionItem().setParam2(-1.0);  // ArduPilot: repeat indefinitely
+
+    // The walk step cap keeps the recalc bounded, so an endless loop cannot hang the recalc
+    expectLogMessage("PlanManager.MissionFlightStatusCalculator", QtWarningMsg, QRegularExpression("step limit"));
+    QVERIFY_TRUE_WAIT(_missionController->missionTotalDistance() > 0.0, TestTimeout::mediumMs());
+    verifyExpectedLogMessage();
+}
+
 void MissionControllerTest::_testMissionReposition()
 {
     _initForFirmwareType(MAV_AUTOPILOT_PX4);

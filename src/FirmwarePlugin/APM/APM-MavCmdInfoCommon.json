@@ -39,6 +39,17 @@
             "paramRemove":  "2,3"
         },
         {
+            "id":           177,
+            "comment":      "MAV_CMD_DO_JUMP",
+            "param2": {
+                "comment":          "ArduPilot supports -1 to repeat indefinitely",
+                "label":            "Repeat",
+                "default":          10,
+                "decimalPlaces":    0,
+                "min":              -1
+            }
+        },
+        {
             "id":           178,
             "comment":      "MAV_CMD_DO_CHANGE_SPEED",
             "paramRemove":  "4"

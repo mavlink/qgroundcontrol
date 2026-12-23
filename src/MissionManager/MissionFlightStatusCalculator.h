@@ -1,5 +1,7 @@
 #pragma once
 
+#include <QtCore/QList>
+
 #include "MissionFlightStatus.h"
 
 class AppSettings;
@@ -41,6 +43,13 @@ private:
     void _addHoverTime(double hoverTime, double hoverDistance, int waypointIndex);
     void _addCruiseTime(double cruiseTime, double cruiseDistance, int waypointIndex);
     void _addTimeDistance(Vehicle* controllerVehicle, bool vtolInHover, double hoverTime, double cruiseTime, double extraTime, double distance, int seqNum);
+
+    /// Builds the order items are flown, following MAV_CMD_DO_JUMP control flow so repeated
+    /// segments (jump loops) are visited once per repetition. Without jumps this is list order.
+    QList<int> _buildFlightWalk(QmlObjectListModel* visualItems) const;
+
+    /// Returns the index of the visual item whose sequenceNumber matches, or -1 if none.
+    int _findItemIndexBySequenceNumber(QmlObjectListModel* visualItems, double sequenceNumber) const;
 
     MissionFlightStatus_t _status{};
     double _minAMSLAltitude = 0;

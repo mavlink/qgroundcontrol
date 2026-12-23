@@ -1614,6 +1614,14 @@ void MissionController::_initVisualItem(VisualMissionItem* visualItem)
             connect(simpleItem, &SimpleMissionItem::loiterDistanceChanged, this, &MissionController::_recalcMissionFlightStatusSignal, Qt::QueuedConnection);
             // The altitude frame drives segmentTypeForPair, and segment type is immutable once created
             connect(simpleItem, &SimpleMissionItem::altitudeFrameChanged, this, &MissionController::_recalcFlightPathSegmentsSignal, Qt::QueuedConnection);
+            // DO_JUMP target/repeat changes alter the flight walk, so recalc flight status when they change
+            auto recalcIfDoJump = [this, simpleItem]() {
+                if (simpleItem->mavCommand() == MAV_CMD_DO_JUMP) {
+                    emit _recalcMissionFlightStatusSignal();
+                }
+            };
+            connect(&simpleItem->missionItem()._param1Fact, &Fact::valueChanged, this, recalcIfDoJump);
+            connect(&simpleItem->missionItem()._param2Fact, &Fact::valueChanged, this, recalcIfDoJump);
         } else {
             qWarning() << "isSimpleItem == true, yet not SimpleMissionItem";
         }
