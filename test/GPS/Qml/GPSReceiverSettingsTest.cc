@@ -2030,13 +2030,13 @@ void GPSReceiverSettingsTest::_horizontalAccuracyLabel()
     QVERIFY(accuracy);
     QVERIFY(accuracy->property("visible").toBool());
     QCOMPARE(accuracy->property("label").toString(), QStringLiteral("Horizontal accuracy"));
-    QCOMPARE(accuracy->property("labelText").toString(), QStringLiteral("5.1 m"));
-    QVERIFY(panel->setProperty("horizontalAccuracy", 0));
-    QCOMPARE(accuracy->property("labelText").toString(), QStringLiteral("0.0 m"));
+    QCOMPARE(accuracy->property("labelText").toString(), QStringLiteral("5.10 m"));
+    QVERIFY(panel->setProperty("horizontalAccuracy", 0.014));
+    QCOMPARE(accuracy->property("labelText").toString(), QStringLiteral("0.01 m"));
     // The accuracy follows the application's distance units.
     units->setRawValue(UnitsSettings::HorizontalDistanceUnitsFeet);
     QVERIFY(panel->setProperty("horizontalAccuracy", 5.1));
-    QCOMPARE(accuracy->property("labelText").toString(), QStringLiteral("16.7 ft"));
+    QCOMPARE(accuracy->property("labelText").toString(), QStringLiteral("16.73 ft"));
     // An unknown accuracy is not shown.
     QVERIFY(panel->setProperty("horizontalAccuracy", qInf()));
     QVERIFY(!accuracy->property("visible").toBool());

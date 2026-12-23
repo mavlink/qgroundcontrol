@@ -277,7 +277,7 @@ void GPSIndicatorTest::_pageVehicleMeasurements()
     QVERIFY(gps->telemetryAvailable());
     gps->hdop()->setRawValue(0.8);
     gps->vdop()->setRawValue(1.2);
-    gps->horizontalAccuracy()->setRawValue(2.5);
+    gps->horizontalAccuracy()->setRawValue(0.014);
     gps->verticalAccuracy()->setRawValue(4.5);
     GPSTest::QmlWindowFixture window;
     GPSTest::QmlEngine engine;
@@ -292,8 +292,8 @@ void GPSIndicatorTest::_pageVehicleMeasurements()
     QCOMPARE(hdop->property("labelText").toString(), gps->hdop()->cookedValueString());
     QCOMPARE(vdop->property("labelText").toString(), gps->vdop()->cookedValueString());
     // Each accuracy follows its application distance units.
-    QCOMPARE(horizontal->property("labelText").toString(), QStringLiteral("2.5 m"));
-    QCOMPARE(vertical->property("labelText").toString(), QStringLiteral("14.8 ft"));
+    QCOMPARE(horizontal->property("labelText").toString(), QStringLiteral("0.01 m"));
+    QCOMPARE(vertical->property("labelText").toString(), QStringLiteral("14.76 ft"));
 
     // Values the vehicle does not report are hidden.
     gps->horizontalAccuracy()->setRawValue(qQNaN());

@@ -36,14 +36,14 @@
     "name":             "horizontalAccuracy",
     "shortDesc": "Horizontal Accuracy",
     "type":             "double",
-    "decimalPlaces":    1,
+    "decimalPlaces":    2,
     "units":            "m"
 },
 {
     "name":             "verticalAccuracy",
     "shortDesc": "Vertical Accuracy",
     "type":             "double",
-    "decimalPlaces":    1,
+    "decimalPlaces":    2,
     "units":            "vertical m"
 },
 {

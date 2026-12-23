@@ -68,6 +68,6 @@ QGCGroupBox {
         visible:   root.showCoordinates && root.gcsPosition.isValid
                    && Number.isFinite(root.horizontalAccuracy) && root.horizontalAccuracy >= 0
         label:     qsTr("Horizontal accuracy")
-        labelText: QGroundControl.unitsConversion.metersToAppSettingsHorizontalDistanceUnitsString(root.horizontalAccuracy, 1)
+        labelText: QGroundControl.unitsConversion.metersToAppSettingsHorizontalDistanceUnitsString(root.horizontalAccuracy, 2)
     }
 }
