@@ -18,7 +18,7 @@ from ci.cache.cache_plan import (
     scoped_save_policy,
 )
 from ci.cache.cpm_helper import compute_gstreamer_fingerprint
-from qgc_tools.configure_inputs import compute_cpm_fingerprint
+from qgc_tools.configure_inputs import compute_check_fingerprint, compute_cpm_fingerprint
 
 from ..._helpers import read_github_file
 
@@ -137,7 +137,7 @@ def test_pull_request_keys_match_the_previous_action(workspace, monkeypatch) -> 
         "QGC_MOCCACHE_KEY": "",
         "QGC_PR_CACHE_SAVE_MIN_MISSES": "20",
         "QGC_CHECK_RESULT_CACHE_DIR": f"{workspace.as_posix()}/.cache/ccache/qgc-configure-checks",
-        "QGC_CHECK_RESULT_CACHE_SALT": f"cpm={fingerprint},image=",
+        "QGC_CHECK_RESULT_CACHE_SALT": f"checks={compute_check_fingerprint(workspace.resolve())},image=",
         "QGC_CHECK_RESULTS_KEY": f"{checks}7-1",
     }
     assert (workspace / ".cache/ccache").is_dir()
@@ -507,7 +507,7 @@ def test_runner_image_salts_reused_check_results(workspace, env, image) -> None:
     assert inputs.runner_image == image
 
     salt = plan(workspace, runner_image=image).env["QGC_CHECK_RESULT_CACHE_SALT"]
-    assert salt == f"cpm={compute_cpm_fingerprint(workspace.resolve())},image={image}"
+    assert salt == f"checks={compute_check_fingerprint(workspace.resolve())},image={image}"
 
 
 @pytest.mark.usefixtures("gh_output")

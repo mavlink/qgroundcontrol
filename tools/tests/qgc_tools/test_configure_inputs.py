@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import subprocess
 from typing import TYPE_CHECKING
 
@@ -10,10 +11,14 @@ from qgc_tools.configure_inputs import (
     INCLUDE_PATH_VARIABLES,
     PACKAGE_INVENTORIES,
     SYSROOT_PACKAGE_LIST,
+    _configures_dependency,
     check_result_cache_args,
+    compute_check_fingerprint,
     compute_cpm_fingerprint,
     system_header_digest,
 )
+
+from .._helpers import REPO_ROOT
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -70,6 +75,54 @@ def test_fingerprint_ignores_build_scripts_without_dependency_declarations(tmp_p
 
     declaring.write_text("CPMAddPackage(NAME lib VERSION 2)\n")
     assert compute_cpm_fingerprint(tmp_path) != before
+
+
+def test_check_fingerprint_follows_only_what_decides_check_results(tmp_path):
+    (tmp_path / ".github").mkdir()
+    (tmp_path / "cmake").mkdir()
+    (tmp_path / "src").mkdir()
+    config = tmp_path / ".github/build-config.json"
+    archive = tmp_path / "src/Archive.cmake"
+    params = tmp_path / "src/Params.cmake"
+    options = tmp_path / "cmake/CustomOptions.cmake"
+    pins = {
+        "qt": {"version": "6.12.0"},
+        "gstreamer": {"version": {"sdk": "1.28.9"}},
+        "android": {"ndk_full_version": "27.2"},
+        "tools": {"ccache": "1"},
+    }
+
+    def fingerprint(changed_pins: dict | None = None) -> str:
+        config.write_text(json.dumps(pins | (changed_pins or {})))
+        return compute_check_fingerprint(tmp_path)
+
+    archive.write_text("CPMAddPackage(NAME archive VERSION 1)\n")
+    params.write_text("CPMAddPackage(NAME params VERSION 1 DOWNLOAD_ONLY YES)\n")
+    options.write_text("option(QGC_FEATURE OFF)\n")
+    (tmp_path / "CMakeLists.txt").write_text("project(QGC)\n")
+    before = fingerprint()
+
+    params.write_text("CPMAddPackage(NAME params VERSION 2 DOWNLOAD_ONLY YES)\n")
+    options.write_text("option(QGC_FEATURE ON)\n")
+    (tmp_path / "CMakeLists.txt").write_text("project(QGroundControl)\n")
+    assert fingerprint({"tools": {"ccache": "2"}}) == before
+
+    for changed in (
+        {"qt": {"version": "6.12.1"}},
+        {"gstreamer": {"version": {"sdk": "1.30.0"}}},
+        {"android": {"ndk_full_version": "28.0"}},
+    ):
+        assert fingerprint(changed) != before
+    archive.write_text("CPMAddPackage(NAME archive VERSION 2)\n")
+    updated = fingerprint()
+    assert updated != before
+    (tmp_path / "src/archive.patch").write_text("a patch\n")
+    assert fingerprint() != updated
+
+
+def test_root_build_script_declares_no_dependency() -> None:
+    """It changes often, and every change would discard the configure-check results."""
+    assert not _configures_dependency(REPO_ROOT / "CMakeLists.txt")
 
 
 class _FakeInventory:
@@ -154,7 +207,7 @@ def test_developer_check_results_follow_everything_that_can_change_them(
     seen.append(check_result_cache_args(source))
     (include / "unpackaged.h").write_text("")
     seen.append(check_result_cache_args(source))
-    (source / "cmake/CustomOptions.cmake").write_text("set(TAG two)\n")
+    (source / "cmake/Library.cmake").write_text("CPMAddPackage(NAME library VERSION 2)\n")
     seen.append(check_result_cache_args(source))
     assert len({args[1] for args in seen}) == len(seen)
 

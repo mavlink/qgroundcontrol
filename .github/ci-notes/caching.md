@@ -64,12 +64,13 @@ Who saves (with the default `save-cache: auto`):
   ccache archive under `qgc-lto/` (`qgc_enable_lto_cache` in `cmake/Helpers.cmake`), so their links
   regenerate code only for modules that changed. It adds about 150 MB to an Android archive.
 - Configure-check results (`check_include_file` and similar) ride in the ccache archive under
-  `qgc-configure-checks/` (`cmake/modules/CheckResultCache.cmake`). They are salted with the CPM
-  fingerprint, runner image, installed system packages, and include paths, because probes of
-  system headers can change without a toolchain or flag change. In a Docker build, the packages are
+  `qgc-configure-checks/` (`cmake/modules/CheckResultCache.cmake`). They are salted with
+  the dependency declarations, patches, and Qt, GStreamer and NDK pins (`compute_check_fingerprint`),
+  runner image, installed system packages, and include paths, because probes of system headers can
+  change without a toolchain or flag change. Other pins and options don't discard them. In a Docker build, the packages are
   the image's, including those unpacked into the aarch64 sysroot.
   - A pull request also saves them on their own (`configure-checks-v1-*`, a few KB): most save no
-    compiler cache, so one that edits a dependency, preset, or pin reran every check on each push.
+    compiler cache, so one that edits a dependency or such a pin reran every check on each push.
     Jobs with `save-cache: false`, such as analysis shards after the first, only restore them.
 
 ## Release Tags

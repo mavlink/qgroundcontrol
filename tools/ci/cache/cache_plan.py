@@ -27,7 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import _bootstrap as _bootstrap
 from common.gh_actions import append_github_env, write_github_output
-from qgc_tools.configure_inputs import compute_cpm_fingerprint
+from qgc_tools.configure_inputs import compute_check_fingerprint, compute_cpm_fingerprint
 from qgc_tools.release_tag_check import is_release_tag
 
 from ci.cache.build_cache_artifact import CACHE_ROOTS, artifact_name
@@ -242,7 +242,7 @@ def ccache_environment(workspace: Path, max_size: str) -> dict[str, str]:
 
 
 def check_result_cache_environment(
-    ccache_dir: str, cpm_fingerprint: str, runner_image: str
+    ccache_dir: str, check_fingerprint: str, runner_image: str
 ) -> dict[str, str]:
     """Return the settings that let a fresh configure reuse saved configure-check results.
 
@@ -252,7 +252,7 @@ def check_result_cache_environment(
     """
     return {
         "QGC_CHECK_RESULT_CACHE_DIR": f"{ccache_dir}/{CHECK_RESULT_CACHE_SUBDIR}",
-        "QGC_CHECK_RESULT_CACHE_SALT": f"cpm={cpm_fingerprint},image={runner_image}",
+        "QGC_CHECK_RESULT_CACHE_SALT": f"checks={check_fingerprint},image={runner_image}",
     }
 
 
@@ -332,7 +332,7 @@ def plan_caches(inputs: CacheInputs, workspace: Path) -> CachePlan:
             environment["QGC_LTO_CACHE_DIR"] = f"{environment['CCACHE_DIR']}/{LTO_CACHE_SUBDIR}"
         environment.update(
             check_result_cache_environment(
-                environment["CCACHE_DIR"], fingerprint, inputs.runner_image
+                environment["CCACHE_DIR"], compute_check_fingerprint(root), inputs.runner_image
             )
         )
         # A pull request often saves no compiler cache, so one that changes the fingerprint would

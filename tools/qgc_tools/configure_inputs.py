@@ -1,22 +1,29 @@
 """Hashes of what a CMake configure depends on beyond the settings CMake itself knows.
 
-They key CI's dependency cache and the configure-check results that CI and ``tools/configure.py``
-reuse (``cmake/modules/CheckResultCache.cmake``).
+``compute_cpm_fingerprint`` keys CI's dependency cache. ``compute_check_fingerprint`` keys the
+configure-check results that CI and ``tools/configure.py`` reuse
+(``cmake/modules/CheckResultCache.cmake``).
 """
 
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import re
 import shutil
 import subprocess
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterable
 
 __all__ = [
     "SYSROOT_PACKAGE_LIST",
     "check_result_cache_args",
+    "compute_check_fingerprint",
     "compute_cpm_fingerprint",
     "planned_check_result_cache_args",
     "system_header_digest",
@@ -40,6 +47,10 @@ _DEPENDENCY_DECLARATION = re.compile(
     rb"^[^#\n]*\b(?:CPMAddPackage|CPMDeclarePackage|CPMFindPackage|FetchContent_Declare)\s*\(",
     re.MULTILINE,
 )
+_DOWNLOAD_ONLY = re.compile(rb"^[^#\n]*\bDOWNLOAD_ONLY\s+(?:YES|TRUE|ON)\b", re.MULTILINE)
+# The build-config.json pins that decide which headers configure checks find. The compiler, flags and
+# deployment targets are in the fingerprint CMake computes itself.
+_CHECKED_PINS = (("qt", "version"), ("gstreamer", "version"), ("android", "ndk_full_version"))
 
 
 def _declares_dependency(path: Path) -> bool:
@@ -47,6 +58,44 @@ def _declares_dependency(path: Path) -> bool:
         return _DEPENDENCY_DECLARATION.search(path.read_bytes()) is not None
     except OSError:
         return False
+
+
+def _configures_dependency(path: Path) -> bool:
+    """Whether a file declares a dependency whose own CMake code runs, and so its checks."""
+    try:
+        content = path.read_bytes()
+    except OSError:
+        return False
+    return len(_DEPENDENCY_DECLARATION.findall(content)) > len(_DOWNLOAD_ONLY.findall(content))
+
+
+def _dependency_files(root: Path, is_input: Callable[[Path], bool]) -> list[Path]:
+    """Return every source patch, and the CMake files below the root that ``is_input`` accepts."""
+    files: list[Path] = []
+    for directory in ("cmake", "src", "test"):
+        base = root / directory
+        if base.exists():
+            files.extend(base.rglob("*.patch"))
+            for pattern in ("CMakeLists.txt", "*.cmake"):
+                files.extend(path for path in base.rglob(pattern) if is_input(path))
+    return files
+
+
+def _hash_files(root: Path, files: Iterable[Path]) -> hashlib._Hash:
+    digest = hashlib.sha256()
+    for rel_path in sorted({path.relative_to(root).as_posix() for path in files if path.is_file()}):
+        try:
+            content = (root / rel_path).read_bytes()
+        except OSError:
+            continue
+        content = content.replace(b"\r\n", b"\n").replace(
+            b"\r", b"\n"
+        )  # Windows autocrlf parity for shared keys.
+        digest.update(rel_path.encode("utf-8"))
+        digest.update(b"\0")
+        digest.update(content)
+        digest.update(b"\0")
+    return digest
 
 
 def compute_cpm_fingerprint(root: Path) -> str:
@@ -73,32 +122,22 @@ def compute_cpm_fingerprint(root: Path) -> str:
     if presets.exists():
         candidates.extend(presets.glob("*.json"))
 
-    for directory in ("cmake", "src", "test"):
-        base = root / directory
-        if base.exists():
-            candidates.extend(base.rglob("*.patch"))
-            for pattern in ("CMakeLists.txt", "*.cmake"):
-                candidates.extend(
-                    path for path in base.rglob(pattern) if _declares_dependency(path)
-                )
+    candidates.extend(_dependency_files(root, _declares_dependency))
+    return _hash_files(root, candidates).hexdigest()
 
-    dep_files = [path for path in candidates if path.is_file()]
 
-    digest = hashlib.sha256()
-    rel_paths = sorted({path.relative_to(root).as_posix() for path in dep_files})
-    for rel_path in rel_paths:
-        path = root / rel_path
-        try:
-            content = path.read_bytes()
-        except OSError:
-            continue
-        content = content.replace(b"\r\n", b"\n").replace(
-            b"\r", b"\n"
-        )  # Windows autocrlf parity for shared CPM keys.
-        digest.update(rel_path.encode("utf-8"))
-        digest.update(b"\0")
-        digest.update(content)
-        digest.update(b"\0")
+def compute_check_fingerprint(root: Path) -> str:
+    """Hash what decides how dependencies run their configure checks: declarations, patches, pins.
+
+    Narrower than the CPM fingerprint, because rerunning the checks costs a job one to two minutes:
+    tool pins, presets, option defaults, and packages that are only downloaded take no part. CMake's
+    own fingerprint covers the QGC options and flags that the first three set.
+    """
+    digest = _hash_files(root, _dependency_files(root, _configures_dependency))
+    config_file = root / ".github/build-config.json"
+    config = json.loads(config_file.read_text(encoding="utf-8")) if config_file.is_file() else {}
+    pins = [config.get(section, {}).get(key) for section, key in _CHECKED_PINS]
+    digest.update(json.dumps(pins, sort_keys=True).encode())
     return digest.hexdigest()
 
 
@@ -164,7 +203,7 @@ def check_result_cache_args(source_dir: Path) -> list[str]:
         if path.exists()
     ]
     salt = (
-        f"cpm={compute_cpm_fingerprint(source_dir)},system={system_header_digest()},"
+        f"checks={compute_check_fingerprint(source_dir)},system={system_header_digest()},"
         f"local={_digest(local)}"
     )
     return [
