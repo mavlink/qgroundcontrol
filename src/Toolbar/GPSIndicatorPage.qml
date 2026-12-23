@@ -183,6 +183,7 @@ ToolIndicatorPage {
                 Layout.minimumWidth: 0
                 sourceEditable: false
                 showCoordinates: false
+                receiversShownElsewhere: true
             }
         }
     }

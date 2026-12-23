@@ -9,5 +9,7 @@ class GNSSPageTest : public UnitTest
 private slots:
     void _chartsReceiverHistory();
     void _choosesReceiverInUse();
+    void _showsSatellitesOfReceiver();
+    void _opensAtSatellites();
     void _deletesRecordings();
 };

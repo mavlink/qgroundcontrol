@@ -54,6 +54,7 @@ qt_add_qml_module(
         Receiver/GPSReceiverSurveyProgress.qml
         Receiver/GPSSiteAverager.qml
         Receiver/GPSSiteSaveButton.qml
+        Satellites/GPSConstellationCounts.qml
         Satellites/GPSConstellationPalette.qml
         Satellites/GPSSatelliteCharts.qml
         Satellites/GPSSatelliteView.qml

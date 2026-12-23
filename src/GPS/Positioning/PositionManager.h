@@ -35,6 +35,7 @@ class PositionManager : public QObject
     QML_UNCREATABLE("Created by QGroundControl")
 
     // clang-format off
+    Q_PROPERTY(SelectedSource selectedSource                READ selectedSource                NOTIFY selectionChanged                     FINAL)
     Q_PROPERTY(QString        selectedSourceName            READ selectedSourceName            NOTIFY selectionChanged                     FINAL)
     Q_PROPERTY(QString        sourceStatusText              READ sourceStatusText              NOTIFY selectionChanged                     FINAL)
     Q_PROPERTY(QString        satellitesText                READ satellitesText                NOTIFY satellitesTextChanged                FINAL)

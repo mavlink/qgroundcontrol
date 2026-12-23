@@ -26,9 +26,18 @@ QGCGroupBox {
     readonly property bool _showSurveyPrompt: root._ownSurvey && root.facts.canSaveCurrentBasePosition
     readonly property bool _surveySaved: root.facts.currentBasePositionSaved
 
+    function _showSignals() {
+        if (mainWindow.allowViewSwitch()) {
+            mainWindow.closeIndicatorDrawer()
+            mainWindow.showAnalyzeTool("qrc:/qml/QGroundControl/GPS/Analyze/GNSSPage.qml", { initialReceiver: root.receiver, showSatellites: true })
+        }
+    }
+
     heading: qsTr("GNSS Receiver Status")
     visible: root._connected || root.receiver.canDisconnect || root.receiver.surveyDecisionRequired
              || root.receiver.errorMessage.length > 0 || root.showWhenDisconnected
+
+    QGCPalette { id: statusPalette }
 
     /// A status Fact, labelled with its description.
     component FactRow: LabelledLabel {
@@ -204,16 +213,11 @@ QGCGroupBox {
         onStartBaseRequested: (site) => QGroundControl.gpsManager.startBaseAtSite(site)
     }
 
-    FactRow {
-        objectName: "rtkSatellitesInView"
-        fact: root.facts.numSatellites
-        visible: root._connected && root.facts.numSatellites.value >= 0
-    }
-
-    FactRow {
-        objectName: "rtkSatellitesUsed"
-        fact: root.facts.numSatellitesUsed
-        visible: root._connected && root.facts.numSatellitesUsed.value >= 0
+    GPSWrappingRow {
+        objectName: "rtkSatellites"
+        label: qsTr("Satellites")
+        labelText: root.receiver.satellitesText
+        visible: root._connected && labelText !== ""
     }
 
     FactRow {
@@ -238,9 +242,30 @@ QGCGroupBox {
         receiver: root.receiver
     }
 
-    GPSSatelliteView {
-        objectName: "gpsSatelliteView"
-        facts: root.facts
+    ColumnLayout {
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+        spacing: ScreenTools.defaultFontPixelHeight / 3
         visible: root._connected && root.facts.constellations.length > 0
+
+        RowLayout {
+            Layout.fillWidth: true
+
+            GPSNoteLabel {
+                text: qsTr("Used / In view")
+                color: statusPalette.textSecondary
+            }
+
+            QGCButton {
+                objectName: "gpsShowSignals"
+                visible: root.facts.satellites.length > 0
+                text: qsTr("Signals")
+                onClicked: root._showSignals()
+            }
+        }
+
+        GPSConstellationCounts {
+            facts: root.facts
+        }
     }
 }

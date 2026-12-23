@@ -11,13 +11,31 @@ GPSHistoryChart {
     id: root
 
     readonly property list<gpsFixPeriod> _periods: root.history.fixPeriods(root._at(root.tick))
-    /// By GPSFixQuality. A static fix is a position the receiver was given, and an extrapolated one is not measured.
-    readonly property var _heights: [0, 0.15, 0.35, 0.55, 0.7, 0.85, 1, 0.55, 0.35]
-
     property gpsFixPeriod _noPeriod
 
     /// Gives a fix type as text.
     required property var fixName
+
+    function _barHeight(fixType: int): real {
+        switch (fixType) {
+        case GPSFixQuality.NoFix:
+            return 0.15
+        case GPSFixQuality.Fix2D:
+        case GPSFixQuality.Extrapolated: // not measured
+            return 0.35
+        case GPSFixQuality.Fix3D:
+        case GPSFixQuality.Static: // a position the receiver was given
+            return 0.55
+        case GPSFixQuality.Differential:
+            return 0.7
+        case GPSFixQuality.RTKFloat:
+            return 0.85
+        case GPSFixQuality.RTKFixed:
+            return 1
+        default:
+            return 0
+        }
+    }
 
     metric: -1
 
@@ -31,13 +49,13 @@ GPSHistoryChart {
 
             required property int index
             readonly property gpsFixPeriod period: index < root._periods.length ? root._periods[index] : root._noPeriod
-            readonly property bool noFix: period.fixType <= 1
+            readonly property bool noFix: period.fixType <= GPSFixQuality.NoFix
 
             objectName: "gpsFixPeriod"
             x: parent.width * (1 - period.startedAgo / root.seconds)
             // The gap separates periods of the same height.
             width: Math.max(1, parent.width * (period.startedAgo - period.endedAgo) / root.seconds - 2)
-            height: parent.height * (root._heights[period.fixType] ?? 0)
+            height: parent.height * root._barHeight(period.fixType)
             anchors.bottom: parent.bottom
             color: noFix ? timelinePalette.colorRed : timelinePalette.colorBlue
 
@@ -45,7 +63,7 @@ GPSHistoryChart {
                 anchors.centerIn: parent
                 visible: implicitWidth + ScreenTools.defaultFontPixelWidth <= bar.width && implicitHeight <= bar.height
                 text: root.fixName(bar.period.fixType)
-                color: "white"
+                color: timelinePalette.accentText
                 font.pointSize: ScreenTools.smallFontPointSize
             }
         }

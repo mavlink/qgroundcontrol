@@ -14,9 +14,13 @@ AnalyzePage {
 
     property GPSReceiver mainReceiver: QGroundControl.gpsManager.receiver
     property GPSReceiver positionReceiver: QGroundControl.gpsManager.positionReceiver
+    /// The receiver to show first; one in use by default.
+    property GPSReceiver initialReceiver
+    /// Open at the satellites rather than at the top.
+    property bool showSatellites: false
 
     pageComponent: historyComponent
-    pageDescription: qsTr("Shows how the ground station's GNSS receiver has performed over the last minutes, and records its data.")
+    pageDescription: qsTr("Shows how the ground station's GNSS receiver has performed over the last minutes and the satellites it receives, and records its data.")
     allowPopout: true
 
     // The controls this page is made of use it.
@@ -27,20 +31,29 @@ AnalyzePage {
 
         QGCFlickable {
             id: page
+            objectName: "gnssPage"
 
             readonly property bool _positionReceiverUsed: root.positionReceiver.hasReceiver || !root.positionReceiver.solutionHistory.empty
             readonly property bool _mainReceiverUsed: root.mainReceiver.hasReceiver || !root.mainReceiver.solutionHistory.empty
-            /// Undefined until the user chooses.
-            property var _choice
-            readonly property int _receiverIndex: page._choice ?? (page._positionReceiverUsed && !page._mainReceiverUsed ? 1 : 0)
+            /// The index of the chosen receiver, or -1.
+            property int _choice: [root.mainReceiver, root.positionReceiver].indexOf(root.initialReceiver)
+            readonly property int _receiverIndex: page._choice >= 0 ? page._choice : (page._positionReceiverUsed && !page._mainReceiverUsed ? 1 : 0)
             readonly property GPSReceiver receiver: page._receiverIndex === 1 ? root.positionReceiver : root.mainReceiver
             readonly property GPSSolutionHistory history: page.receiver.solutionHistory
             readonly property list<int> _ranges: [5, 10, 30]
             readonly property int seconds: page._ranges[rangePicker.currentIndex] * 60
             property int tick: 0
             property real cursorAgo: -1
+            /// Keeps the satellites in view while the page takes its layout, until the user scrolls.
+            property bool _followsSatellites: root.showSatellites
             readonly property gpsSolutionReading _reading: page._readingAt(page.tick, page.cursorAgo)
             readonly property real _metersFactor: QGroundControl.unitsConversion.metersToAppSettingsHorizontalDistanceUnits(1)
+
+            function _scrollToSatellites(): void {
+                if (page._followsSatellites && satellites.visible) {
+                    page.contentY = Math.max(0, Math.min(satellites.y, page.contentHeight - page.height))
+                }
+            }
 
             /// The reading under the cursor, or the latest. Passing the tick makes a binding follow it.
             function _readingAt(tick: int, cursorAgo: real): gpsSolutionReading {
@@ -76,6 +89,9 @@ AnalyzePage {
             contentWidth: width
             contentHeight: content.height
             clip: true
+            onMovementStarted: page._followsSatellites = false
+            onHeightChanged: page._scrollToSatellites()
+            onContentHeightChanged: page._scrollToSatellites()
 
             component Chart: GPSHistoryChart {
                 history: page.history
@@ -189,6 +205,19 @@ AnalyzePage {
                         minimumTop: 100
                         format: page._rateText
                         valueText: page._known(page._reading.correctionBytesPerSecond, page._rateText)
+                    }
+                }
+
+                QGCGroupBox {
+                    id: satellites
+                    objectName: "gnssSatellites"
+                    Layout.fillWidth: true
+                    heading: qsTr("Satellites")
+                    visible: page.receiver.facts.telemetryAvailable && page.receiver.facts.constellations.length > 0
+                    onYChanged: page._scrollToSatellites()
+
+                    GPSSatelliteView {
+                        facts: page.receiver.facts
                     }
                 }
 

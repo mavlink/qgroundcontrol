@@ -107,7 +107,6 @@ void GPSIndicatorTest::_pageFitsWidth()
     RTKSettingsFixture settings(gpsReceiverManufacturerForType(GPSType::quectel));
     QVERIFY(!GPSManager::instance()->receiver()->hasReceiver());
     AppReceiver base;
-    GPSReceiverFactGroup* const facts = base.facts();
 
     GPSTest::QmlWindowFixture window(width, 800);
     GPSTest::QmlEngine engine;
@@ -121,28 +120,21 @@ void GPSIndicatorTest::_pageFitsWidth()
     QVERIFY(item->width() <= width + 1);
 
     auto* status = page->findChild<QQuickItem*>(QStringLiteral("rtkReceiverStatus"));
-    auto* satellites = page->findChild<QQuickItem*>(QStringLiteral("rtkSatellitesInView"));
-    auto* usage = page->findChild<QQuickItem*>(QStringLiteral("rtkSatellitesUsed"));
-    QVERIFY(status && satellites && usage);
+    auto* satellites = page->findChild<QQuickItem*>(QStringLiteral("rtkSatellites"));
+    QVERIFY(status && satellites);
     QVERIFY(status->isVisible());
     const QString disconnectedText = status->property("text").toString();
     QVERIFY(!disconnectedText.isEmpty());
     QVERIFY(!satellites->isVisible());
-    QVERIFY(!usage->isVisible());
     QVERIFY(status->mapRectToItem(item, status->boundingRect()).right() <= width + 1);
 
     QVERIFY(base.connect());
-    facts->numSatellites()->setRawValue(12);
-    facts->numSatellitesUsed()->setRawValue(7);
-    facts->numSatellites()->sendDeferredValueChangedSignal();
-    facts->numSatellitesUsed()->sendDeferredValueChangedSignal();
-    QVERIFY(satellites->isVisible() && usage->isVisible());
+    base.satellites({.inView = 12, .used = 7});
+    QVERIFY(satellites->isVisible());
+    QCOMPARE(satellites->property("labelText").toString(), QStringLiteral("7 used, 12 in view"));
     QVERIFY(status->property("text").toString() != disconnectedText);
     base.disconnect();
-    // Values left from the receiver are hidden while it is disconnected.
-    facts->numSatellites()->setRawValue(12);
-    facts->numSatellitesUsed()->setRawValue(7);
-    QVERIFY(status->isVisible() && !satellites->isVisible() && !usage->isVisible());
+    QVERIFY(status->isVisible() && !satellites->isVisible());
     QCOMPARE(status->property("text").toString(), disconnectedText);
     QVERIFY(item->height() > 0);
 

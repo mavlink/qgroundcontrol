@@ -70,8 +70,7 @@ struct SatelliteDrawer
             return false;
         }
         view->setParentItem(viewport->property("contentItem").value<QQuickItem*>());
-        auto* toggle = view->findChild<QQuickItem*>(QStringLiteral("gpsSatelliteViewToggle"));
-        if (!window.show(viewport) || !toggle || !toggle->setProperty("checked", true) || !window.waitForPolish()) {
+        if (!window.show(viewport) || !window.waitForPolish()) {
             return false;
         }
         usedOnly = view->findChild<QQuickItem*>(QStringLiteral("gpsSatellitesUsedOnly"));

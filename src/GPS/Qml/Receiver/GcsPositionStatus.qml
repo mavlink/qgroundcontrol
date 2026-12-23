@@ -15,6 +15,8 @@ QGCGroupBox {
     /// Offer the source selector; read-only summaries show only the source in use.
     property bool sourceEditable: true
     property bool showCoordinates: true
+    /// The receivers' own status, with their satellites, is beside this one.
+    property bool receiversShownElsewhere: false
 
     property geoCoordinate gcsPosition: root._positionManager.gcsPosition
     /// In meters; unknown when negative or not finite.
@@ -44,6 +46,7 @@ QGCGroupBox {
     GPSWrappingRow {
         objectName: "gcsPositionSatellites"
         visible:   labelText !== ""
+                   && !(root.receiversShownElsewhere && root._positionManager.selectedSource === PositionManager.SelectedSource.Receiver)
         label:     qsTr("Satellites")
         labelText: root._positionManager.satellitesText
     }

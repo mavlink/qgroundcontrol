@@ -24,7 +24,9 @@
 #include "GPSReceiverRecorder.h"
 #include "GPSSettingsBindings.h"
 #include "GPSSiteAveraging.h"
+#include "GPSSourceHealth.h"
 #include "ManualScheduler.h"
+#include "PositionManager.h"
 #include "Qml/Support/GPSPanelFixtures.h"
 #include "RTCM/Support/RTCMTestFrames.h"
 #include "RTKSettings.h"
@@ -32,6 +34,7 @@
 #include "Receiver/Support/ScriptedReceiverWorker.h"
 #include "SettingsManager.h"
 #include "Support/GPSQmlTestHelpers.h"
+#include "Support/GPSTestHelpers.h"
 #include "Support/RTKTestSites.h"
 #include "UnitsSettings.h"
 
@@ -880,7 +883,7 @@ void GPSReceiverSettingsTest::_surveyResult()
     AppReceiver base;
     QVERIFY(base.connect());
     base.facts()->fixType()->setRawValue(static_cast<int>(GPSFixQuality::Fix3D));
-    base.facts()->numSatellitesUsed()->setRawValue(12);
+    base.satellites({.used = 12});
     base.facts()->antennaState()->setRawValue(static_cast<int>(GPSIntegrityReport::AntennaState::Ok));
 
     constexpr int width = 200;
@@ -908,7 +911,7 @@ void GPSReceiverSettingsTest::_surveyResult()
     verifyLabelFits(item, QStringLiteral("512.25 m"), width);
     qreal bottom = 0;
     for (const auto* name : {"rtkFixType", "rtkSurveyDuration", "rtkSurveyAccuracy", "rtkSurveyLatitude", "rtkSurveyLongitude", "rtkSurveyHeight", "rtkSurveyCompletePrompt",
-                             "rtkSurveySaveButton", "rtkSatellitesUsed", "rtkAntenna"}) {
+                             "rtkSurveySaveButton", "rtkSatellites", "rtkAntenna"}) {
         auto* field = row(name);
         QVERIFY2(field && field->isVisible(), name);
         const auto bounds = field->mapRectToItem(item, field->boundingRect());
@@ -2040,6 +2043,15 @@ void GPSReceiverSettingsTest::_horizontalAccuracyLabel()
     // This device reports no satellites.
     auto* satellites = panel->findChild<QObject*>(QStringLiteral("gcsPositionSatellites"));
     QVERIFY(satellites);
+    QVERIFY(!satellites->property("visible").toBool());
+
+    // A receiver's own status can show its satellites instead.
+    ManualScheduler scheduler;
+    GPSSourceHealth receiver(nullptr, &scheduler);
+    const GPSTest::ScopedPositionSource binding(*GPSManager::instance()->positionManager(), receiver);
+    receiver.updateSatellites({.inView = 12, .used = 7});
+    QVERIFY(satellites->property("visible").toBool());
+    QVERIFY(panel->setProperty("receiversShownElsewhere", true));
     QVERIFY(!satellites->property("visible").toBool());
 }
 

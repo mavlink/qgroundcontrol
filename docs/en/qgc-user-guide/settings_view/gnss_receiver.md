@@ -50,19 +50,8 @@ In the GNSS indicator or the receiver settings, **Used / In view** shows how man
 A dash means the receiver did not report that count.
 The base and the separate position receiver each show their own satellites.
 
-Choose **Show signals** to inspect individual satellites when the receiver supplies details.
-Select a constellation count to show that system in both charts. Select it again to show all systems.
-The checkbox below the constellation counts limits the charts to satellites the receiver confirms it used in the fix.
-Each receiver has its own filters. The match count shows how many satellites meet the filters out of all satellites with reported details.
-The charts show the first 128 matches. Filtering leaves the receiver and constellation totals unchanged.
-
-- The sky plot shows north at the top and east on the right. The outer circle is the horizon, the inner rings mark 30° and 60° elevation, and the center is directly overhead.
-- Each bar shows the strongest reported signal for that satellite in dB-Hz. The signal list includes satellites below the horizon and those without a reported direction. The sky plot omits both.
-- Filled symbols mark satellites used in the fix. Hollow circles mark unused satellites. A square marker and a question mark after the satellite code indicate unknown usage.
-- Select a bar or sky marker to see the satellite's constellation, number, signal, azimuth, elevation, and use. Select it again to clear the selection.
-- Press **Tab** to reach the signal bars. Use the arrow keys to move between bars and **Enter** or **Space** to select a satellite or clear its selection.
-
-If a receiver reports totals without individual satellite details, the status shows the totals and hides **Show signals**.
+Select **Signals** to see the sky plot and the signal of each satellite in [Analyze > GNSS Receiver](../analyze_view/gnss_receiver.md#satellites).
+If a receiver reports totals without individual satellite details, the button is hidden.
 
 ## GNSS Receiver {#receiver}
 

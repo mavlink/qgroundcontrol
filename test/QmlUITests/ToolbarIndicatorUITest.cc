@@ -20,6 +20,7 @@
 #include "MockLink.h"
 #include "MultiVehicleManager.h"
 #include "QGCPalette.h"
+#include "Qml/Support/GPSPanelFixtures.h"
 #include "RemoteIDSettings.h"
 #include "SettingsManager.h"
 #include "Vehicle.h"
@@ -622,6 +623,22 @@ void ToolbarIndicatorUITest::_testRemoteIDLocationErrorLeadsToItsSettings()
                         QTRY_VERIFY_WITH_TIMEOUT(!findVisibleText(section, error), TestTimeout::mediumMs());
                     });
     verifyExpectedLogMessage();
+}
+
+void ToolbarIndicatorUITest::_testGPSSignalsOpenAnalyzePage()
+{
+    GPSTest::AppReceiver base;
+    QVERIFY_NO_FAILURE(startUI());
+    QVERIFY(base.connect());
+    base.satellites(
+        {.inView = 1, .used = 1, .constellations = {{GPSConstellation::GPS, 1, 1}}, .satellites = {{GPSConstellation::GPS, 5, 90, 45, true, 38, GPSSatellite::Use::Used}}});
+
+    QVERIFY(clickButton(QStringLiteral("toolbar_gpsIndicator")));
+    QVERIFY(clickButton(QStringLiteral("gpsShowSignals")));
+    QVERIFY(findVisibleItem(_rootItem, QStringLiteral("gnssSatellites")));
+    QVERIFY(findVisibleItem(_rootItem, QStringLiteral("gpsSatelliteBar")));
+    QVERIFY(verifyChecked(QStringLiteral("analyzeButton_GNSS Receiver"), true, QStringLiteral("opened from the indicator")));
+    QTRY_VERIFY_WITH_TIMEOUT(!findVisibleItem(_rootItem, QStringLiteral("gpsShowSignals"), 0), TestTimeout::mediumMs());
 }
 
 void ToolbarIndicatorUITest::_testVehicleMessagesMarkReadAndClear()

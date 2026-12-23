@@ -148,8 +148,11 @@ ApplicationWindow {
         toolDrawer.visible      = true
     }
 
-    function showAnalyzeTool() {
+    function showAnalyzeTool(pageUrl = "", pageProperties = {}) {
         showTool(qsTr("Analyze Tools"), "qrc:/qml/QGroundControl/AnalyzeView/AnalyzeView.qml", "/qmlimages/Analyze.svg")
+        if (pageUrl !== "") {
+            toolDrawerLoader.item.showPage(pageUrl, pageProperties)
+        }
     }
 
     function showVehicleConfig() {
@@ -791,7 +794,7 @@ ApplicationWindow {
 
     // Called by AnalyzeView to create an analyze page item owned by mainWindow.
     // The caller sets the visual parent to panelContainer after creation.
-    function createAnalyzePage(source) {
+    function createAnalyzePage(source, properties = {}) {
         if (_inPanelAnalyzePage) {
             _inPanelAnalyzePage.destroy()
             _inPanelAnalyzePage = null
@@ -801,7 +804,7 @@ ApplicationWindow {
             console.warn("createAnalyzePage failed source:", source, "errorString:", component.errorString())
             return null
         }
-        _inPanelAnalyzePage = component.createObject(mainWindow)
+        _inPanelAnalyzePage = component.createObject(mainWindow, properties)
         return _inPanelAnalyzePage
     }
 

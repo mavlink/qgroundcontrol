@@ -124,6 +124,7 @@ GPSReceiver::GPSReceiver(QObject* parent, RuntimeScheduler* scheduler, const Dep
     , _solutionHistory(new GPSSolutionHistory(_scheduler, this))
 {
     qCDebug(GPSReceiverLog) << this;
+    connect(_positionHealth, &GPSSourceHealth::satellitesChanged, this, &GPSReceiver::satellitesTextChanged);
     // A silent receiver stays connected, so its last solution must not remain on display.
     connect(_positionHealth, &GPSSourceHealth::positionChanged, this, [this]() {
         if (_positionHealth->state() == GPSSourceHealth::State::Stale) {
@@ -678,6 +679,11 @@ QString GPSReceiver::detectedReceiver() const
         return {};
     }
     return activeRole() == RTKSettings::Passive ? gpsInputProtocolName(*detected) : gpsReceiverName(*detected);
+}
+
+QString GPSReceiver::satellitesText() const
+{
+    return _positionHealth->satellites().text();
 }
 
 RTKSettings::ReceiverRole GPSReceiver::activeRole() const

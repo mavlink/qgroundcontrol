@@ -96,6 +96,7 @@ class GPSReceiver : public QObject, private GPSReceiverConnector
     Q_PROPERTY(bool                        surveyOverdue            READ surveyOverdue                                              NOTIFY statusTextChanged               FINAL)
     Q_PROPERTY(bool                        fixedBaseMismatch        READ fixedBaseMismatch                                          NOTIFY receiverChanged                 FINAL)
     Q_PROPERTY(QString                     correctionOutputWarning  READ correctionOutputWarning                                    NOTIFY receiverChanged                 FINAL)
+    Q_PROPERTY(QString                     satellitesText           READ satellitesText                                             NOTIFY satellitesTextChanged           FINAL)
     /// The configured receiver supports the selected base mode; a passive receiver has none to support.
     Q_PROPERTY(bool                        baseModeSupported        READ baseModeSupported                                          NOTIFY configurationChanged            FINAL)
     /// Connect may start the configured receiver: a selected receiver type, base mode and connection it supports.
@@ -197,6 +198,9 @@ public:
     /// receiver's output carries, such as "u-blox (UBX)" or "NMEA"; empty until detected.
     QString detectedReceiver() const;
 
+    /// How many satellites it uses and receives; empty when it reports neither.
+    QString satellitesText() const;
+
     QString summaryLabel() const;
 
     QString statusText() const;
@@ -247,6 +251,7 @@ signals:
     void serialDeviceRenamed(const QString& device);
     void summaryLabelChanged();
     void statusTextChanged();
+    void satellitesTextChanged();
 
 private slots:
     void _onSatelliteInfoUpdated(const GPSSatelliteReport& msg);

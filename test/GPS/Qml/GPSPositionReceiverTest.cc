@@ -206,15 +206,15 @@ void GPSPositionReceiverTest::_switchProtocolClearsDisplayedSolution()
     QVERIFY(detected->property("labelText").toString().contains(QStringLiteral("UBX")));
     QVERIFY(!section.receiver.errorMessage().isEmpty());
     QVERIFY(section.shows("gpsReceiverError"));
-    QTRY_VERIFY_WITH_TIMEOUT(section.shows("rtkSatellitesUsed"), TestTimeout::mediumMs());
+    QTRY_VERIFY_WITH_TIMEOUT(section.shows("rtkFixType"), TestTimeout::mediumMs());
     worker->detected(GPSType::ublox);
-    QVERIFY(section.shows("rtkSatellitesInView") && section.shows("rtkJamming") && section.shows("rtkFixType"));
+    QVERIFY(section.shows("rtkSatellites") && section.shows("rtkJamming") && section.shows("rtkFixType"));
 
     // The driver's empty count precedes detection. The new label must not wait a tick for the old rows to disappear.
     worker->satellites({});
     worker->detected(GPSType::passive);
     QCOMPARE(detected->property("labelText").toString(), QStringLiteral("NMEA"));
-    QVERIFY(!section.shows("rtkSatellitesUsed") && !section.shows("rtkSatellitesInView"));
+    QVERIFY(!section.shows("rtkSatellites"));
     QVERIFY(!section.shows("rtkJamming") && !section.shows("rtkFixType"));
     QVERIFY(!section.receiver.facts()->receiverWarning());
     QVERIFY(section.receiver.errorMessage().isEmpty());
