@@ -60,7 +60,8 @@ Who saves (with the default `save-cache: auto`):
 - Configure-check results (`check_include_file` and similar) ride in the ccache archive under
   `qgc-configure-checks/` (`cmake/modules/CheckResultCache.cmake`). They are salted with the CPM
   fingerprint, runner image, installed system packages, and include paths, because probes of
-  system headers can change without a toolchain or flag change. sccache pilot legs rerun the checks.
+  system headers can change without a toolchain or flag change. In a Docker build, the packages are
+  the image's, including those unpacked into the aarch64 sysroot. sccache pilot legs rerun the checks.
   - A pull request also saves them on their own (`configure-checks-v1-*`, a few KB): most save no
     compiler cache, so one that edits a dependency, preset, or pin reran every check on each push.
 
@@ -137,7 +138,7 @@ return to ccache.
 | pre-commit (`prek-v1-*`) | prek hook environments keyed on `.pre-commit-config.yaml`, with fallback. A push that misses prepares every hook except TruffleHog and the Renovate validator, then saves; PRs only restore |
 | lychee | `.lycheecache`, three-day entries; fork PRs only restore |
 | Docker BuildKit layers | `type=gha,version=2`, scoped by variant and target; on RunsOn stored in S3 through [Magic Cache](https://runs-on.com/docs/performance/caching/docker/). PRs don't export |
-| Docker application builds | The shared `cache` action with keys per image variant and compiler. The workspace mount exposes `.cache/{ccache,moccache,CPM}`; only cache budgets, the eviction age, statistics settings, and release-tag disables are forwarded from the host |
+| Docker application builds | The shared `cache` action with keys per image variant and compiler. The workspace mount exposes `.cache/{ccache,moccache,CPM}`; only cache budgets, the eviction age, statistics settings, release-tag disables, and the configure-check results' location and salt are forwarded from the host |
 | Code Analysis results | Saved by `master` pushes, restored read-only elsewhere. Keys cover tool, arguments, config, compile commands, and dependency contents. Failures are never stored; entries unused for 14 days or beyond 256 MiB are pruned. To force a recompute, bump `analysis-results-v1` |
 
 Not cached on purpose. When GitHub's 10 GB is full, every new cache evicts another, so one there

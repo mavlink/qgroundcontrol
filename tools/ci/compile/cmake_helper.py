@@ -74,7 +74,7 @@ from qgc_tools.compiler_cache import (
     sccache_facts,
     sccache_stats,
 )
-from qgc_tools.configure_inputs import system_header_digest
+from qgc_tools.configure_inputs import planned_check_result_cache_args
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -423,12 +423,7 @@ def cmd_configure(args: argparse.Namespace) -> int:
     if cache_program := os.environ.get("QGC_CACHE_PROGRAM"):
         extra_args.append(f"-DQGC_CACHE_PROGRAM:FILEPATH={cache_program}")
     # The cache action points this into the restored compiler cache (CheckResultCache.cmake).
-    if check_results := os.environ.get("QGC_CHECK_RESULT_CACHE_DIR"):
-        salt = os.environ.get("QGC_CHECK_RESULT_CACHE_SALT", "")
-        extra_args += [
-            f"-DQGC_CHECK_RESULT_CACHE_DIR:PATH={check_results}",
-            f"-DQGC_CHECK_RESULT_CACHE_SALT:STRING={salt},system={system_header_digest()}",
-        ]
+    extra_args += planned_check_result_cache_args()
 
     config = CMakeConfig(
         source_dir=REPO_ROOT,

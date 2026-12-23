@@ -54,9 +54,10 @@ def test_cache_action_reads_only_plan_outputs_the_planner_writes(plan) -> None:
 
 
 def test_configure_check_results_are_saved_and_restored_where_cmake_keeps_them(plan) -> None:
-    steps = [*get_steps(load_action("cache")), *get_steps(load_action("cmake-configure"))]
+    actions = ("cache", "cmake-configure", "docker")
+    steps = [step for action in actions for step in get_steps(load_action(action))]
     paths = [step["with"]["path"] for step in steps if "configure-check" in step.get("name", "")]
-    assert len(paths) == 2
+    assert len(paths) == len(actions)
     directory = plan().env["QGC_CHECK_RESULT_CACHE_DIR"]
     assert all(directory.endswith(f"/{path}") for path in paths)
 

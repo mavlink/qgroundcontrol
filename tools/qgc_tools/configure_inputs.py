@@ -14,7 +14,13 @@ import subprocess
 import sys
 from pathlib import Path
 
-__all__ = ["check_result_cache_args", "compute_cpm_fingerprint", "system_header_digest"]
+__all__ = [
+    "SYSROOT_PACKAGE_LIST",
+    "check_result_cache_args",
+    "compute_cpm_fingerprint",
+    "planned_check_result_cache_args",
+    "system_header_digest",
+]
 
 INCLUDE_PATH_VARIABLES = ("INCLUDE", "CPATH", "C_INCLUDE_PATH", "CPLUS_INCLUDE_PATH")
 PACKAGE_INVENTORIES = (
@@ -25,6 +31,9 @@ PACKAGE_INVENTORIES = (
 HOMEBREW_CELLARS = (Path("/opt/homebrew/Cellar"), Path("/usr/local/Cellar"))
 # Where software that no package manager knows about is usually installed.
 LOCAL_INSTALL_DIRS = tuple(Path("/usr/local") / name for name in ("include", "lib", "lib64"))
+# Written by deploy/docker/install_sysroot_aarch64.py, which extracts the packages: dpkg does not
+# list them.
+SYSROOT_PACKAGE_LIST = "qgc-packages.txt"
 
 # A dependency declaration outside a comment
 _DEPENDENCY_DECLARATION = re.compile(
@@ -104,6 +113,10 @@ def _package_inventory() -> list[str]:
     for cellar in HOMEBREW_CELLARS:
         if cellar.is_dir():
             packages += sorted(path.relative_to(cellar).as_posix() for path in cellar.glob("*/*"))
+    if sysroot := os.environ.get("SYSROOT"):
+        package_list = Path(sysroot) / SYSROOT_PACKAGE_LIST
+        if package_list.is_file():
+            packages += package_list.read_text(encoding="utf-8").splitlines()
     return packages
 
 
@@ -120,6 +133,18 @@ def system_header_digest() -> str:
     """
     variables = [f"{name}={os.environ.get(name, '')}" for name in INCLUDE_PATH_VARIABLES]
     return _digest(variables + _package_inventory())
+
+
+def planned_check_result_cache_args() -> list[str]:
+    """Return the CMake arguments for the results cache that CI planned (``ci/cache/cache_plan.py``)."""
+    directory = os.environ.get("QGC_CHECK_RESULT_CACHE_DIR")
+    if not directory:
+        return []
+    salt = os.environ.get("QGC_CHECK_RESULT_CACHE_SALT", "")
+    return [
+        f"-DQGC_CHECK_RESULT_CACHE_DIR:PATH={directory}",
+        f"-DQGC_CHECK_RESULT_CACHE_SALT:STRING={salt},system={system_header_digest()}",
+    ]
 
 
 def check_result_cache_args(source_dir: Path) -> list[str]:

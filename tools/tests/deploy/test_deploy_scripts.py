@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from qgc_tools.configure_inputs import SYSROOT_PACKAGE_LIST
 
 from .._helpers import REPO_ROOT, completed, load_script
 
@@ -148,6 +149,7 @@ def test_sysroot_packages_come_only_from_the_cross_arm64_category(module, monkey
     assert query[query.index("--category") + 1] == "cross_arm64"
     (depends,) = (command for command in commands if command[0] == "apt-cache")
     assert [arg for arg in depends if ":" in arg] == ["libfoo-dev:arm64", "libbar:arm64"]
+    assert (tmp_path / "sysroot" / SYSROOT_PACKAGE_LIST).read_text() == "libfoo-dev.deb\n"
 
 
 def test_missing_container_sdk_stops_before_building(module, monkeypatch):
@@ -377,6 +379,32 @@ def test_docker_forwards_budgets_but_not_host_paths(module, monkeypatch, tmp_pat
     assert "QGC_CCACHE_EVICT_OLDER_THAN=3d" in calls[0]
     assert not any("/host/" in arg for arg in calls[0])
     assert f"{tmp_path}:/project/source" in calls[0]
+
+
+def test_container_configure_reuses_check_results_kept_in_the_checkout(
+    module, monkeypatch, tmp_path
+):
+    host = module("deploy/docker/run_docker.py")
+    container = module("deploy/docker/entrypoint.py")
+    monkeypatch.setenv("SOURCE_DIR", str(tmp_path))
+    monkeypatch.setenv("QGC_CHECK_RESULT_CACHE_DIR", str(tmp_path / ".cache/ccache/checks"))
+    monkeypatch.setenv("QGC_CHECK_RESULT_CACHE_SALT", "cpm=abc")
+    for name in ("ANDROID_SDK_ROOT", "SYSROOT"):
+        monkeypatch.delenv(name, raising=False)
+    calls = []
+    monkeypatch.setattr(host.subprocess, "run", lambda command, **kwargs: calls.append(command))
+    monkeypatch.setattr("qgc_tools.configure_inputs.system_header_digest", lambda: "0123abcd")
+    host.run_image("builder", "Release")
+    run = calls.pop()
+    for name in ("QGC_CHECK_RESULT_CACHE_DIR", "QGC_CHECK_RESULT_CACHE_SALT"):
+        (value,) = (arg for arg in run if arg.startswith(f"{name}="))
+        monkeypatch.setenv(name, value.partition("=")[2])
+
+    container.build("Release")
+    assert {
+        "-DQGC_CHECK_RESULT_CACHE_DIR:PATH=/project/source/.cache/ccache/checks",
+        "-DQGC_CHECK_RESULT_CACHE_SALT:STRING=cpm=abc,system=0123abcd",
+    } <= set(calls[0])
 
 
 def test_docker_turns_the_launchers_off_in_the_container_for_a_release_tag(

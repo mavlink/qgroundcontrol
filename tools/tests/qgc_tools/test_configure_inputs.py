@@ -9,6 +9,7 @@ import pytest
 from qgc_tools.configure_inputs import (
     INCLUDE_PATH_VARIABLES,
     PACKAGE_INVENTORIES,
+    SYSROOT_PACKAGE_LIST,
     check_result_cache_args,
     compute_cpm_fingerprint,
     system_header_digest,
@@ -119,6 +120,18 @@ def test_system_header_digest_tracks_include_paths_and_homebrew(
     (cellar / "libusb/1.0.29").mkdir(parents=True)
     monkeypatch.setattr("qgc_tools.configure_inputs.HOMEBREW_CELLARS", (cellar,))
     assert system_header_digest() != windows_sdk
+
+
+def test_system_header_digest_tracks_packages_unpacked_into_a_sysroot(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _FakeInventory(monkeypatch, "dpkg-query", "libc6-dev=2.39\n")
+    monkeypatch.setenv("SYSROOT", str(tmp_path))
+    packages = tmp_path / SYSROOT_PACKAGE_LIST
+    packages.write_text("libudev-dev_255_arm64.deb\n")
+    before = system_header_digest()
+    packages.write_text("libudev-dev_256_arm64.deb\n")
+    assert system_header_digest() != before
 
 
 def test_developer_check_results_follow_everything_that_can_change_them(

@@ -135,6 +135,15 @@ runs:
         IMAGE: ${{ inputs.push-image || 'dronecode/qgroundcontrol' }}:${{ inputs.variant }}
       run: python3 "${GITHUB_WORKSPACE}/tools/ci/compile/docker_helper.py" run --image "$IMAGE" --build-type Release
 
+    # As in the cmake-configure action: only a pull request plans a key.
+    - name: Save configure-check results
+      if: ${{ !cancelled() && steps.application-build.outputs.check_results_saved == 'true' && env.QGC_CHECK_RESULTS_KEY != '' }}
+      continue-on-error: true
+      uses: actions/cache/save@v6
+      with:
+        path: .cache/ccache/qgc-configure-checks
+        key: ${{ env.QGC_CHECK_RESULTS_KEY }}
+
     - name: Report application build performance
       id: performance
       if: ${{ !cancelled() && steps.application-build.outcome != '' && steps.application-build.outcome != 'skipped' }}

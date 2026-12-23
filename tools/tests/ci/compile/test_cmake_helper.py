@@ -166,7 +166,7 @@ def test_configure_reuses_check_results_from_the_cache_plan(
 ) -> None:
     monkeypatch.setenv("QGC_CHECK_RESULT_CACHE_DIR", "/work/.cache/ccache/qgc-configure-checks")
     monkeypatch.setenv("QGC_CHECK_RESULT_CACHE_SALT", "cpm=abc,image=ubuntu24-20261019.1")
-    monkeypatch.setattr("ci.compile.cmake_helper.system_header_digest", lambda: "0123abcd")
+    monkeypatch.setattr("qgc_tools.configure_inputs.system_header_digest", lambda: "0123abcd")
 
     config = _run_configure(monkeypatch, venv_python, "--preset", "Linux")
 
