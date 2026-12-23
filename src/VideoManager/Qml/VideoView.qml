@@ -352,6 +352,8 @@ Item {
         MouseArea {
             anchors.fill:   parent
             onClicked:      root.videoManager.fullScreen = !root.videoManager.fullScreen
+            // Takes the second click of a double-click, which would toggle back.
+            onDoubleClicked: {}
         }
     }
 }

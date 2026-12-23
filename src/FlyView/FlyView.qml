@@ -80,7 +80,8 @@ Item {
             id:         videoControl
             pipView:    _pipView
             topInset:   toolbar.height
-            rightInset: mapHolder.width - (widgetLayer.x + _layerOccluders.topRight.x)
+            // The same in full screen, so that the full screen button stays under the finger.
+            rightInset: mapHolder.width - (widgetLayer.x + widgetLayer.width) + widgetLayer.topRightWidth
         }
 
         PipView {

@@ -29,6 +29,9 @@ Item {
     property bool   _layoutSpacing:         ScreenTools.defaultFontPixelWidth
     property bool   _showSingleVehicleUI:   true
 
+    /// Width of the widgets in the top right corner. Unlike their occluder, it stays while full screen video hides them.
+    readonly property real topRightWidth:   topRightPanel.inUse ? topRightPanel.width : topRightColumnLayout.width
+
     FlyViewOccluders {
         id:         _occluders
         pipView:    pipViewRect

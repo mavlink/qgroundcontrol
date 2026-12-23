@@ -213,6 +213,32 @@ void FlyViewCameraZoomUITest::_testPinchOnFullSizeVideoStepsZoom()
                     });
 }
 
+void FlyViewCameraZoomUITest::_testDoubleClickOnFullScreenButtonTogglesOnce()
+{
+    SettingsManager::instance()->videoSettings()->videoSource()->setRawValue(QString::fromLatin1(VideoSettings::videoSourceUDPH264));
+
+    runWithMockLink([] { return MockLink::startPX4MockLink(MockConfiguration::OptionEnableCamera); },
+                    [this](QPointer<MockLink>, Vehicle*) {
+                        QVERIFY_NO_FAILURE(_showVideoFullSize());
+                        const QQuickItem* const button = findVisibleItem(_rootItem, QStringLiteral("videoViewFullScreenButton"));
+                        QVERIFY(button);
+                        const auto buttonRect = [button] { return button->mapRectToScene(button->boundingRect()); };
+
+                        // Full screen hides the camera's controls, which the button is beside.
+                        const QQuickItem* const cameraControl = findVisibleItem(_rootItem, QStringLiteral("photoVideoControl_photoModeButton"));
+                        QVERIFY(cameraControl);
+                        QTRY_COMPARE_LT(buttonRect().right(), cameraControl->mapToScene(QPointF()).x());
+
+                        const QRectF rect = buttonRect();
+                        for (const bool fullScreen : {true, false}) {
+                            QTest::mouseDClick(_window, Qt::LeftButton, Qt::NoModifier, rect.center().toPoint());
+                            QCOMPARE(VideoManager::instance()->fullScreen(), fullScreen);
+                            QTRY_COMPARE(cameraControl->isVisible(), !fullScreen);
+                            QCOMPARE(buttonRect(), rect);
+                        }
+                    });
+}
+
 void FlyViewCameraZoomUITest::_testFullScreenReleasesVirtualJoysticks()
 {
     SettingsManager::instance()->videoSettings()->videoSource()->setRawValue(QString::fromLatin1(VideoSettings::videoSourceUDPH264));
