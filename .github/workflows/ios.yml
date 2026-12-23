@@ -176,6 +176,8 @@ jobs:
       - name: Upload simulator boot log
         id: boot-log
         if: ${{ !cancelled() && matrix.target == 'simulator' }}
+        # The log is only for reading; failing to store it says nothing about the test.
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: ios-boot-test

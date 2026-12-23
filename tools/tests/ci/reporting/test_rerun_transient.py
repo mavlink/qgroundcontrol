@@ -29,6 +29,7 @@ def _log(*lines: str, second: int = 15) -> str:
         (["##[error]Error: Failed to get ID token: connect ETIMEDOUT 1.2.3.4:443"], "connection failed"),
         (["read: connection reset by peer", "##[error]grype had a non-zero exit status"], "connection failed"),
         (["##[error]failed to authorize: DeadlineExceeded: context deadline exceeded"], "connection failed"),
+        (["##[error]Failed to CreateArtifact: Unable to make request: ENOTFOUND"], "DNS lookup failed"),
         (["##[error]nodename nor servname provided, or not known"], "DNS lookup failed"),
         (["##[error]\x1b[31mUnexpected HTTP response: 500"], "server error"),
         (["E: File has unexpected size. Mirror sync in progress?", "##[error]exit code 1"], "package mirror mid-sync"),

@@ -37,7 +37,7 @@ FAILED_CONCLUSIONS = {"failure", "timed_out"}
 CONTEXT_LINES = 40
 # Specific enough that a compile error, a failed test or a wrong checksum matches none of them.
 TRANSIENT_ERRORS = {
-    "DNS lookup failed": r"nodename nor servname|EAI_AGAIN|getaddrinfo ENOTFOUND"
+    "DNS lookup failed": r"nodename nor servname|EAI_AGAIN|\bENOTFOUND\b"
     r"|Temporary failure in name resolution|Could not resolve host",
     "connection failed": r"\bETIMEDOUT\b|\bECONNRESET\b|connection reset by peer"
     r"|TLS handshake timeout|\bi/o timeout\b|net/http: request canceled"
