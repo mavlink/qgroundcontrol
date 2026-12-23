@@ -3,8 +3,11 @@
 #include <QtQuick/QQuickItem>
 #include <QtTest/QTest>
 
+#include "GPSManager.h"
 #include "MockLink.h"
 #include "ParameterManager.h"
+#include "PositionManager.h"
+#include "Support/GPSTestHelpers.h"
 #include "Vehicle.h"
 
 UT_REGISTER_TEST(APMSensorsCalibrationUITest)
@@ -201,6 +204,58 @@ void APMSensorsCalibrationUITest::_testCompassCalibrationStartRejected()
             // Compass indicator still orange, accel green
             verifyAPMCalIndicators(/*compassGreen=*/false, /*accelGreen=*/true, "after rejected compass cal start");
         });
+}
+
+// ---------------------------------------------------------------------------
+// _testFastCompassCalibrationPosition
+//
+// The vehicle looks up the magnetic field at the position it is sent, or at its own for 0, 0.
+// ---------------------------------------------------------------------------
+void APMSensorsCalibrationUITest::_testFastCompassCalibrationPosition_data()
+{
+    QTest::addColumn<bool>("vehicleHasPosition");
+    QTest::newRow("vehicle-position") << true;
+    // MockLink's submarine reports no position.
+    QTest::newRow("gcs-position") << false;
+}
+
+void APMSensorsCalibrationUITest::_testFastCompassCalibrationPosition()
+{
+    QFETCH(const bool, vehicleHasPosition);
+    const QGeoCoordinate gcsPosition(-33.5, 151.25);
+
+    runWithMockLink([vehicleHasPosition] { return vehicleHasPosition ? MockLink::startAPMArduCopterMockLink() : MockLink::startAPMArduSubMockLink(); },
+                    [&](QPointer<MockLink> mockLink, Vehicle* vehicle) {
+                        GPSTest::PositionSource source;
+                        const GPSTest::ScopedPositionSource binding(*GPSManager::instance()->positionManager(), source);
+                        QGeoPositionInfo fix(gcsPosition, QDateTime::currentDateTimeUtc());
+                        fix.setAttribute(QGeoPositionInfo::HorizontalAccuracy, 3);
+                        source.publish(fix);
+                        QTRY_COMPARE_WITH_TIMEOUT(vehicle->coordinate().isValid(), vehicleHasPosition, TestTimeout::mediumMs());
+
+                        QVERIFY_NO_FAILURE(navigateToAPMSensorsPage());
+                        QVERIFY(clickButton(QStringLiteral("sensorsSetup_calibrateCompass")));
+                        QVERIFY(clickButtonScrolled(QStringLiteral("sensorsSetup_fastCompassCalibration"), QStringLiteral("popupDialog_flickable")));
+                        QCOMPARE(findVisibleItem(_rootItem, QStringLiteral("sensorsSetup_useGcsPosition"), 0) != nullptr, !vehicleHasPosition);
+                        if (!vehicleHasPosition) {
+                            // Without the ground station's position, the calibration waits for one.
+                            source.fail(QGeoPositionInfoSource::ClosedError);
+                            QVERIFY(verifyEnabled(QStringLiteral("popupDialog_acceptButton"), false, QStringLiteral("without a position")));
+                            fix.setTimestamp(QDateTime::currentDateTimeUtc());
+                            source.publish(fix);
+                            QVERIFY(verifyEnabled(QStringLiteral("popupDialog_acceptButton"), true, QStringLiteral("with a position")));
+                        }
+                        QVERIFY(clickButton(QStringLiteral("popupDialog_acceptButton")));
+
+                        QVERIFY_TRUE_WAIT(mockLink->receivedMavCommandCount(MAV_CMD_FIXED_MAG_CAL_YAW) == 1, TestTimeout::mediumMs());
+                        mavlink_message_t message{};
+                        QVERIFY(mockLink->lastReceivedMavCommand(MAV_CMD_FIXED_MAG_CAL_YAW, message));
+                        mavlink_command_long_t command{};
+                        mavlink_msg_command_long_decode(&message, &command);
+                        QCOMPARE(command.param3, vehicleHasPosition ? 0.f : static_cast<float>(gcsPosition.latitude()));
+                        QCOMPARE(command.param4, vehicleHasPosition ? 0.f : static_cast<float>(gcsPosition.longitude()));
+                        QVERIFY(clickButton(QStringLiteral("popupDialog_acceptButton")));
+                    });
 }
 
 // ---------------------------------------------------------------------------
