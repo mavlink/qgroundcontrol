@@ -135,7 +135,6 @@ return to ccache.
 | Qt SDKs (incl. Android, not iOS) | Host, target, arch, version, and a digest of modules, archive subset, and (except aqt) installer. Not saved for a reused preinstalled SDK, a fork PR, or a Copilot session |
 | apt `.deb`s | Distro, arch, month, package-list hash (`apt-debs-…`; a `category` install has its own family). Copilot sessions cannot save and use the `copilot-apt-debs` artifact ([runners.md](runners.md#copilot-agent-environments)) |
 | Gradle User Home | S3 backend only, because on GitHub's cache it evicted compiler caches (#14474). PRs save too. `build-setup` restores it before CPM and Qt: hashing `**/*.gradle*` afterwards fails on Windows at `android_openssl`'s directory symlinks |
-| Android emulator and system image | S3 backend only, because of its size (about 2 GB). API level and month (`android-emulator-v1-…`), with fallback to an older month, which sdkmanager updates. PRs and merge groups only restore |
 | Grype vulnerability database | S3 backend only, because Anchore publishes a new 240 MB one each day. The digest is the key (`grype-db-v6-…`). A scan starts from the newest copy and uses it, up to 5 days old, when Anchore's server fails |
 | pre-commit (`prek-v1-*`) | prek hook environments keyed on `.pre-commit-config.yaml`, with fallback. A push that misses prepares every hook except TruffleHog and the Renovate validator, then saves; PRs only restore |
 | lychee | `.lycheecache`, three-day entries; fork PRs only restore |
@@ -151,6 +150,7 @@ must save more time than the caches it pushes out (#14474):
 | iOS Qt kits (`UNCACHED_TARGETS` in `install_qt.py`) | They install in the 1-2 minutes their restore took, and held 4.5 GB, which evicted master's macOS GStreamer and Android CPM caches |
 | uv/Python and Gradle on GitHub's backend | They evict compiler caches; S3 has room for them |
 | Android SDK and NDK, npm packages | Dropped in #14474 to leave room for the compiler caches |
+| Android emulator and system image | Downloads in under a minute, and the boot test was cancelled in each run that restored them |
 | Android emulator AVD | Quick to create, and a saved snapshot can fail to load on another CPU type |
 | Flatpak, the Windows debug shell | Manual runs only, so a cache would usually be evicted before its next use |
 | Compiler and moc caches of a release tag | [Release tags](#release-tags) build everything from source |
