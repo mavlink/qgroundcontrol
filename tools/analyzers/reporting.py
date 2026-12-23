@@ -9,12 +9,11 @@ from __future__ import annotations
 import itertools
 import os
 import re
-import subprocess
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, TypedDict
 
 from common.analysis_diagnostics import DIAGNOSTICS_SUFFIX, MAX_CONTEXT_CHARS, MAX_MESSAGE_CHARS
-from common.git import changed_ranges, diff_base, pr_diff_refs, run_git
+from common.git import pull_request_changes, run_git
 from common.io import write_json
 
 from analyzers.base import AnalysisResult, AnalyzerBase
@@ -87,33 +86,6 @@ class ReportingAnalyzer(AnalyzerBase):
             )
         return found
 
-    def _changed_lines(self, files: set[str]) -> dict[str, list[tuple[int, int]] | None] | None:
-        """Map each of *files* that the pull request changed to its changed line ranges.
-
-        A None range list means the whole file is new. Returns None outside a pull request
-        (PR_HEAD_SHA unset) or without a usable diff base.
-        """
-        head = os.environ.get("PR_HEAD_SHA")
-        if not head:
-            return None
-        refs = pr_diff_refs(os.environ.get("PR_BASE_SHA"), head, cwd=self.repo_root)
-        if refs is None:
-            return None
-        try:
-            base = diff_base(*refs, cwd=self.repo_root)
-            if base is None:
-                return None
-            names = run_git(
-                "diff", "--name-only", "--no-renames", base, cwd=self.repo_root, check=True
-            ).stdout.splitlines()
-            return {
-                name: changed_ranges(name, base, cwd=self.repo_root)
-                for name in sorted(files.intersection(names))
-            }
-        except subprocess.CalledProcessError as exc:
-            print(f"Cannot diff {refs[0]}..{refs[1]}; changed lines are not reported: {exc}")
-            return None
-
     def _analyzed_commit(self) -> str:
         """Return the checked-out commit whose line numbers the diagnostics use, or ''.
 
@@ -142,7 +114,7 @@ class ReportingAnalyzer(AnalyzerBase):
         report: dict[str, Any] = {"tool": self.name, "shard": self.shard, "diagnostics": by_file}
         if commit := self._analyzed_commit():
             report["commit"] = commit
-        changed_lines = self._changed_lines(set(by_file))
+        changed_lines = pull_request_changes(set(by_file), cwd=self.repo_root)
         if changed_lines is not None:
             changed = {
                 file: [

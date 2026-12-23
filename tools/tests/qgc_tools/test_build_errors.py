@@ -12,6 +12,7 @@ from qgc_tools.build_errors import (
     MAX_LINE_CHARS,
     Diagnostic,
     cmake_errors,
+    compiler_warnings,
     parse_build_failure,
     repo_path,
 )
@@ -383,3 +384,23 @@ class TestRepoPath:
         )
         assert repo_path(str(tmp_path / "repository"), bases=(tmp_path,), repo_root=repo) == ""
         assert repo_path(str(tmp_path), bases=(tmp_path,), repo_root=repo) == ""
+
+
+def test_compiler_warnings_are_distinct_and_leave_out_errors_and_notes() -> None:
+    log = _log("""
+        [1/3] Building CXX object src/CMakeFiles/app.dir/Joystick.cc.o
+        In file included from /src/Joystick.cc:3:
+        /src/Joystick.h:41:9: \x1b[35mwarning: \x1b[munused variable 'x' [-Wunused-variable]
+           41 |     int x;
+              |         ^
+        /src/Joystick.cc:7:1: error: expected ';'
+        /src/Joystick.cc:7:1: note: to match this '{'
+        [2/3] Building CXX object src/CMakeFiles/app.dir/Vehicle.cc.o
+        /src/Joystick.h:41:9: warning: unused variable 'x' [-Wunused-variable]
+        /src/Vehicle.cc:12: warning: "FOO" redefined
+        ld: warning: libfoo.a has no symbols
+    """)
+    assert [(w.location, w.message) for w in compiler_warnings(log)] == [
+        ("/src/Joystick.h:41:9", "unused variable 'x' [-Wunused-variable]"),
+        ("/src/Vehicle.cc:12", '"FOO" redefined'),
+    ]

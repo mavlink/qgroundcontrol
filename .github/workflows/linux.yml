@@ -62,7 +62,6 @@ jobs:
       id-token: write
       attestations: write
       actions: read
-      checks: write
 
     strategy:
       fail-fast: false
@@ -107,7 +106,8 @@ jobs:
       - name: Checkout repo
         uses: actions/checkout@v7
         with:
-          fetch-depth: ${{ github.event_name == 'pull_request' && 1 || 0 }}
+          # A pull request's changed lines need its merge commit's parents.
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
           persist-credentials: false
 
       - name: Build Setup
@@ -132,7 +132,7 @@ jobs:
         id: build
         uses: ./.github/actions/cmake-build
         with:
-          reviewdog: ${{ github.event_name == 'pull_request' && 'true' || 'false' }}
+          annotate-warnings: 'true'
 
       # The Debug test legs are x64 only.
       - name: Run portable tests
