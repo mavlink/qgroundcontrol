@@ -44,7 +44,7 @@ reports its unexpanded name) or path-filtered workflows (they report nothing whe
 | Doxygen API Docs | `tools/configs/Doxyfile` | `doxygen tools/configs/Doxyfile` |
 | Dev Container | Image inputs, except lock-only changes | — |
 | Quick Start | What `just setup` runs: `justfile`, `tools/setup/`, presets, locked tools | [platforms.md](ci-notes/platforms.md#quick-start) |
-| VM Builds | `deploy/multipass/`, `deploy/vagrant/`, their installers, presets | [platforms.md](ci-notes/platforms.md#vm-builds) |
+| VM Builds | `deploy/multipass/`, `deploy/vagrant/`, their CI setup | [platforms.md](ci-notes/platforms.md#vm-builds) |
 | ClusterFuzzLite | `.clusterfuzzlite/`, `test/Fuzz/` | — |
 | Build Results | After a `pull_request` workflow above completes, except Dependency Review, Check Links, and Docs, whose status the next one refreshes | — |
 | Welcome, Cache Cleanup | A first pull request opened; a pull request closed | — |

@@ -156,8 +156,10 @@ from `just deps` fails there. It uses no caches, as on a first setup.
 ## VM Builds
 
 - `vm-builds.yml` builds in Multipass and Vagrant VMs on the `linux-x64-vm-builder` pool when VM
-  provisioning inputs change. RunsOn reads `.github/runs-on.yml` from the default branch, so a PR
-  cannot test a change to it.
+  provisioning inputs change. A PR builds them only for changes to `deploy/multipass/`,
+  `deploy/vagrant/`, or their CI setup; shared setup scripts, presets, and pins build them after
+  the merge, and [Quick Start](#quick-start) tries those on the PR. RunsOn reads
+  `.github/runs-on.yml` from the default branch, so a PR cannot test a change to it.
 - **Multipass** must run as root (snap confinement), which also means sources and the AppImage pass
   through root's home. The job is `continue-on-error` but still shows a failed check, so a snap
   store outage is allowed (`--allow-store-outage`) and skips the build.
