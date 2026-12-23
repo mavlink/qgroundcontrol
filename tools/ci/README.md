@@ -167,7 +167,7 @@ Dependency SBOM generation and vulnerability-scanner installation.
 | Script | Purpose | Used by |
 | --- | --- | --- |
 | `security/generate_cpm_sbom.py` | Generate a CycloneDX or SPDX SBOM from a CMake build directory's CPM package metadata. | `docker.yml`, `publish/attest_helper.py` |
-| `security/install_anchore_tool.py` | Install a pinned, verified Grype or Syft where Anchore's scan and SBOM actions look for it. | `docker.yml`, `actions/attest-and-upload`, `actions/scan-image` |
+| `security/install_anchore_tool.py` | Install a pinned, verified Grype or Syft where Anchore's scan and SBOM actions look for it. | `actions/attest-and-upload`, `actions/scan-image` |
 
 <!-- ci-script-index:end -->
 

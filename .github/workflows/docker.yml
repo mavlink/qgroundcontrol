@@ -193,30 +193,12 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Install Grype
+      - name: Scan CPM dependencies
         if: github.event_name != 'pull_request'
-        id: install-grype
-        timeout-minutes: 5
-        run: python3 tools/ci/security/install_anchore_tool.py grype
-
-      - name: Scan SBOM with Grype
-        if: github.event_name != 'pull_request'
-        id: grype
-        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        uses: ./.github/actions/scan-image
         with:
-          grype-version: ${{ steps.install-grype.outputs.version }}
           sbom: cpm-sbom.cdx.json
-          fail-build: false
-          severity-cutoff: high
-          only-fixed: true
-          output-format: sarif
-
-      - name: Upload Grype results to GitHub Security
-        if: github.event_name != 'pull_request'
-        uses: github/codeql-action/upload-sarif@v4
-        with:
-          sarif_file: ${{ steps.grype.outputs.sarif }}
-          category: 'grype-${{ matrix.platform }}'
+          category: grype-${{ matrix.platform }}
 
       - name: Scan builder image
         if: github.event_name != 'pull_request'

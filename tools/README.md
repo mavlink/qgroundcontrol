@@ -429,7 +429,7 @@ Both produce the same tree apart from install paths in patched text files (check
 ## Python Environment
 
 Dependency groups are defined in `tools/pyproject.toml`: `scripts`, `precommit`, `test`, `qt`, `coverage`,
-`build`, `dev` (default), `lint`, `terrain`, `simulation`, `release`, and `all`.
+`cmake`, `docs`, `build`, `dev` (default), `lint`, `terrain`, `simulation`, `release`, and `all`.
 `install_python.py --list-groups` prints their packages.
 
 - `dev` composes the build, Qt, lint, test, release, and simulation groups. `terrain` is left out because

@@ -1,21 +1,30 @@
 name: Scan image
-description: Write a container image's SBOM to image-sbom.cdx.json and upload its Grype findings to code scanning
+description: >-
+  Upload the Grype findings for a container image, whose SBOM it writes to image-sbom.cdx.json, or
+  for an existing SBOM to code scanning
 inputs:
   image:
-    description: Local image reference
-    required: true
+    description: Local image reference; or set sbom
+    required: false
+    default: ""
+  sbom:
+    description: SBOM file to scan instead of an image
+    required: false
+    default: ""
   category:
-    description: Code scanning category, unique per image
+    description: Code scanning category, unique per scan
     required: true
 runs:
   using: composite
   steps:
     - name: Install Syft
+      if: inputs.sbom == ''
       id: install-syft
       shell: bash
       run: python3 "${GITHUB_WORKSPACE}/tools/ci/security/install_anchore_tool.py" syft
 
     - name: Generate image SBOM
+      if: inputs.sbom == ''
       uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
       with:
         image: ${{ inputs.image }}
@@ -35,7 +44,7 @@ runs:
       uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
       with:
         grype-version: ${{ steps.install-grype.outputs.version }}
-        sbom: image-sbom.cdx.json
+        sbom: ${{ inputs.sbom || 'image-sbom.cdx.json' }}
         fail-build: false
         severity-cutoff: high
         only-fixed: true

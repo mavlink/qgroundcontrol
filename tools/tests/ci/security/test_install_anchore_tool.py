@@ -186,7 +186,7 @@ def test_every_scan_reuses_the_verified_tool(tool, action, version):
         assert scan["with"][f"{tool}-version"] == version
 
 
-def test_pull_requests_skip_the_image_scans():
+def test_pull_requests_skip_the_scans():
     scans = [
         step
         for _, _, steps in step_groups()
@@ -195,5 +195,6 @@ def test_pull_requests_skip_the_image_scans():
     ]
     assert scans
     assert {step["if"] for step in scans} == {"github.event_name != 'pull_request'"}
+    assert all(len({"image", "sbom"} & step["with"].keys()) == 1 for step in scans)
     categories = [step["with"]["category"] for step in scans]
     assert len(set(categories)) == len(categories)
