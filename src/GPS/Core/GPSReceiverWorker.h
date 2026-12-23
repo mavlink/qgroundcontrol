@@ -86,6 +86,9 @@ signals:
     /// The family a GPSType::automatic session detected, before it configures the receiver, or the protocol a passive
     /// session's input carries (GPSDriverSinks::onReceiverDetected).
     void receiverDetected(GPSType type);
+    /// The position setup that GPSReceiverConfig::setUpPosition asked for ended, before the session starts listening.
+    /// @a error says why it failed; the session goes on either way.
+    void positionSetupFinished(const QString& error);
     void baudProbeStarted(unsigned baud, unsigned index, unsigned count, GPSType family);
     /// NoData for a silent base, or why a passive receiver has no position. None on recovery.
     void inputProblem(GPSInputProblem problem);

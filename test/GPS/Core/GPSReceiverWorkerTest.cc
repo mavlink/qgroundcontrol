@@ -26,6 +26,7 @@
 #include "Protocols/Support/ReceiverBench.h"
 #include "Protocols/Support/SBFReceiverModel.h"
 #include "Protocols/Support/ScriptedReceiver.h"
+#include "Protocols/Support/UBXReceiverModel.h"
 #include "TCPGPSTransport.h"
 #ifndef QGC_NO_SERIAL_LINK
 #include "SerialPortManager.h"
@@ -481,6 +482,57 @@ void GPSReceiverWorkerTest::_passiveInputProblems()
     QVERIFY(silentUs <= durationUs(GPSReceiverWorker::USEFUL_DATA_TIMEOUT + GPSReceiverWorker::RECEIVE_TIMEOUT));
     QVERIFY(!detected.empty());
     QCOMPARE(detected.front(), protocol < 0 ? GPSType::passive : static_cast<GPSType>(protocol));
+}
+
+void GPSReceiverWorkerTest::_setsUpPositionBeforeListening_data()
+{
+    QTest::addColumn<bool>("ublox");
+    QTest::newRow("u-blox-base") << true;
+    QTest::newRow("another-receiver") << false;
+}
+
+void GPSReceiverWorkerTest::_setsUpPositionBeforeListening()
+{
+    QFETCH(bool, ublox);
+    GPSTestClock clock(GPSTestClock::START_US);
+    std::atomic_bool positions = false;
+    const auto createTransport = [&](GPSCancelToken cancelToken) -> std::unique_ptr<GPSTransport> {
+        if (!ublox) {
+            return std::make_unique<PassiveInputTransport>(std::move(cancelToken), clock, rtcmMessage(1005), positions);
+        }
+        auto transport = std::make_unique<ModelReceiver<UBXReceiverModel>>(std::move(cancelToken), clock, UBXReceiverModel::Receiver::F9P);
+        transport->model.timeMode = 2;
+        return transport;
+    };
+    GPSReceiverWorker worker(createTransport, GPSType::passive, {.baudRate = 115200, .setUpPosition = true}, nullptr, clock.source());
+    worker.setEndsWhenIdle(false);
+    QStringList steps;
+    connect(
+        &worker, &GPSReceiverWorker::positionSetupFinished, &worker, [&](const QString& error) { steps << (error.isEmpty() ? QStringLiteral("set up") : error); },
+        Qt::DirectConnection);
+    // The session listens as a passive one, whether or not the receiver could be set up.
+    connect(
+        &worker, &GPSReceiverWorker::receiverReady, &worker,
+        [&] {
+            steps << QStringLiteral("ready");
+            worker.stop();
+        },
+        Qt::DirectConnection);
+    QSignalSpy errors(&worker, &GPSReceiverWorker::connectionError);
+    const QString silent = QStringLiteral("No u-blox receiver answered at 115200 baud");
+    if (!ublox) {
+        expectLogMessage("GPS.GPSDriver", QtWarningMsg, QRegularExpression(silent));
+    }
+    worker.start();
+    const bool finished = worker.wait(TestTimeout::longDuration());
+    worker.stop();
+    QVERIFY(worker.wait(TestTimeout::longDuration()));
+    QVERIFY(finished);
+    if (!ublox) {
+        verifyExpectedLogMessage();
+    }
+    QCOMPARE(errors.size(), 0);
+    QCOMPARE(steps, QStringList({ublox ? QStringLiteral("set up") : silent, QStringLiteral("ready")}));
 }
 
 void GPSReceiverWorkerTest::_ancillaryTraffic_data()

@@ -49,6 +49,8 @@ struct GPSConfig
     GPSSurveyInspection* inspection = nullptr;
     /// A family that reads the model fails another one before its first write (GPSCommandChannel::acceptModel()).
     GPSKnownReceiver expected{};
+    /// Makes a u-blox receiver report its own position instead of configuring a base (GPSDriver::setUpPosition()).
+    bool positionOutput = false;
 
     /// The rate a family without a baud search runs the link at: @a requested, else detectedBaud, else @a fallback.
     [[nodiscard]] unsigned linkBaud(unsigned requested, unsigned fallback) const { return requested ? requested : detectedBaud ? detectedBaud : fallback; }

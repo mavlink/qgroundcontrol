@@ -108,6 +108,10 @@ bool Protocol::configure(GPSCommandChannel& channel, GPSConfig config, unsigned&
     if (!channel.acceptModel(identity.model, this->identity(), config.expected)) {
         return false;
     }
+    if (config.positionOutput) {
+        baud = detection.baud;
+        return _configurePositionOutput(channel);
+    }
     if (_baseStationUnsupported()) {
         const QString model = identity.model.isEmpty() ? QStringLiteral("This u-blox receiver") : QString::fromLatin1(identity.model);
         channel.failControl(QStringLiteral("%1 cannot run as an RTK base station").arg(model));
@@ -380,6 +384,53 @@ bool Protocol::_configureBase(GPSCommandChannel& channel)
     }
     const auto timeMode = Wire::encode(Plan::legacySurveyIn(*survey));
     return _sendAcknowledged(channel, Msg::CFG_TMODE3, timeMode) && _setMessageRateAcknowledged(channel, Plan::LEGACY_SURVEY_STATUS);
+}
+
+std::optional<uint32_t> Protocol::_readSetting(GPSCommandChannel& channel, uint32_t key, const QByteArray& label)
+{
+    const auto result = _readValues(channel, {"UBX-CFG-VALGET " + label, Plan::CONFIG_TIMEOUT, false}, std::span(&key, 1));
+    if (result.succeeded()) {
+        return static_cast<uint32_t>(_controller.readback().values[0].value);
+    }
+    if (result.outcome != GPSCommandOutcome::Rejected) {
+        channel.failControl(QStringLiteral("Could not read the u-blox %1").arg(QString::fromLatin1(label)));
+    }
+    return std::nullopt;
+}
+
+bool Protocol::_configurePositionOutput(GPSCommandChannel& channel)
+{
+    if (!_identity.protocol27) {
+        channel.failControl(QCoreApplication::translate("GPSReceiver", "This u-blox receiver is too old to set up here"));
+        return false;
+    }
+    if (_readSetting(channel, Cfg::TMODE_MODE.id, "time mode").value_or(0) != 0) {
+        if (!_disableTimeMode(channel)) {
+            return false;
+        }
+        (void) _transactValset(channel, Plan::disableRTCMOutput());
+    }
+    const auto model = channel.failed() ? std::nullopt : _readSetting(channel, Cfg::NAVSPG_DYNMODEL.id, "motion model");
+    if (channel.failed()) {
+        return false;
+    }
+    if (model == Plan::STATIONARY_DYNAMIC_MODEL && !_transactValset(channel, Plan::portableNavigation()).succeeded()) {
+        return false;
+    }
+    (void) _transactValset(channel, Plan::correctionInput());
+    bool enabled = false;
+    for (const auto port : {UBX::MsgOutPort::UART1, UBX::MsgOutPort::USB}) {
+        const auto output = Plan::positionOutput(port);
+        // The first batch is what a position needs.
+        if (_transactValset(channel, output.front()).succeeded()) {
+            enabled = true;
+            (void) _transactValset(channel, output.back());
+        }
+    }
+    if (!enabled) {
+        channel.failControl(QCoreApplication::translate("GPSReceiver", "The u-blox receiver did not accept position output"));
+    }
+    return enabled && !channel.failed();
 }
 
 bool Protocol::_configureFixedBase(GPSCommandChannel& channel, const GPSBaseStationConfig::Fixed& fixed)

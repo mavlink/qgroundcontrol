@@ -113,13 +113,21 @@ std::optional<GPSSurveyInspection> GPSDriver::inspectSurvey()
     return status;
 }
 
-bool GPSDriver::_configure(GPSSurveyInspection* inspection)
+bool GPSDriver::setUpPosition()
 {
+    const bool done = _configure(nullptr, true);
+    _state->runtime.reset();
+    return done;
+}
+
+bool GPSDriver::_configure(GPSSurveyInspection* inspection, bool positionOutput)
+{
+    const bool configuresBase = !inspection && !positionOutput;
     const auto clearSurveyAction = qScopeGuard([this] { _config.surveyAction = GPSSurveyAction::Protect; });
     _state = std::make_unique<State>();
-    if (inspection) {
+    if (!configuresBase) {
         if (_type != GPSType::ublox) {
-            _state->configurationError = QStringLiteral("Survey inspection requires a u-blox base");
+            _state->configurationError = inspection ? QStringLiteral("Survey inspection requires a u-blox base") : QStringLiteral("Position setup requires a u-blox receiver");
             return false;
         }
         if (_config.baudRate && !gpsValidExplicitBaudRate(_config.baudRate)) {
@@ -131,7 +139,7 @@ bool GPSDriver::_configure(GPSSurveyInspection* inspection)
         qCWarning(GPSDriverLog) << error;
         return false;
     }
-    if (!inspection && _type != GPSType::passive) {
+    if (configuresBase && _type != GPSType::passive) {
         const auto& mode = _config.base.mode;
         if (std::holds_alternative<GPSBaseStationConfig::Fixed>(mode)) {
             qCDebug(GPSDriverLog) << "Fixed base configured";
@@ -215,7 +223,8 @@ bool GPSDriver::_configure(GPSSurveyInspection* inspection)
          .surveyAction = _config.surveyAction,
          .preferredBaud = _config.preferred.family == _type ? _config.preferred.baud : 0,
          .inspection = inspection,
-         .expected = _config.expected},
+         .expected = _config.expected,
+         .positionOutput = positionOutput},
         baudrate, {});
 }
 

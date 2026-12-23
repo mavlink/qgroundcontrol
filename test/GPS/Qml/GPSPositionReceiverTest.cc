@@ -228,6 +228,36 @@ void GPSPositionReceiverTest::_switchProtocolClearsDisplayedSolution()
     QVERIFY(!section.receiver.errorMessage().isEmpty());
 }
 
+void GPSPositionReceiverTest::_setsUpPositionAfterConfirmation()
+{
+    Section section;
+    section.receiver.facts()->setLiveUpdates(true);
+    section.useTcp();
+    section.settings.enabled()->setRawValue(true);
+    QVERIFY2(section.create(), qPrintable(section.engine.lastError()));
+    QVERIFY(section.receiver.connectReceiver());
+    auto& workers = section.scripted.workers;
+    workers.current()->ready();
+    workers.current()->position(fixReport(GPSFixQuality::Fix3D));
+    QVERIFY(!section.shows("gpsSetUpPosition"));
+    // A receiver that was a base holds its position.
+    workers.current()->position(fixReport(GPSFixQuality::Static));
+    QVERIFY(section.shows("gpsSetUpPosition"));
+
+    MessageDialog dialog;
+    auto* const button = section.find("gpsSetUpPosition");
+    QVERIFY(QMetaObject::invokeMethod(button, "click"));
+    QVERIFY(dialog.cancel());
+    QVERIFY(!workers.current()->stopped());
+    QVERIFY(QMetaObject::invokeMethod(button, "click"));
+    QVERIFY(dialog.accept());
+    QVERIFY(!section.receiver.hasReceiver());
+    workers.finishRetired();
+    QTRY_COMPARE_WITH_TIMEOUT(workers.count(), 2, TestTimeout::shortMs());
+    QVERIFY(workers.current()->capturedConfig().setUpPosition);
+    QVERIFY(!section.shows("gpsSetUpPosition"));
+}
+
 void GPSPositionReceiverTest::_settingsDuringReconnect_data()
 {
     QTest::addColumn<bool>("disable");

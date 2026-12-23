@@ -109,6 +109,16 @@ void GPSReceiverWorker::_runSession()
             emit dataReceived(QByteArray(reinterpret_cast<const char*>(bytes.data()), static_cast<qsizetype>(bytes.size())));
         }
     };
+    if (_type == GPSType::passive && _config.setUpPosition) {
+        // The rate the receiver was last heard at saves a search. Without one, the receiver is polled at every rate.
+        const uint32_t baud = _config.baudRate ? _config.baudRate : _config.preferred.baud;
+        GPSDriver setup(GPSType::ublox, *transport, {.baudRate = baud}, {}, _clock, observer);
+        const bool done = setup.setUpPosition();
+        if (cancelToken.isCancelled()) {
+            return;
+        }
+        emit positionSetupFinished(done ? QString() : setup.configurationError());
+    }
     GPSDriver driver(_type, *transport, _config, std::move(sinks), _clock, std::move(observer));
 
     if (!driver.configure()) {

@@ -99,6 +99,11 @@ public:
     /// Polls a u-blox base without configuring it or starting a streaming session.
     [[nodiscard]] std::optional<GPSSurveyInspection> inspectSurvey();
 
+    /// Makes a u-blox receiver report its own position: leaves base mode, turns position output on and accepts RTCM
+    /// corrections. Changes only the running configuration, never the saved one or the baud rate, and does not start
+    /// a streaming session.
+    [[nodiscard]] bool setUpPosition();
+
     /// Failures take precedence over reports in the same cycle; receiving before a successful configure() is
     /// InvalidArgument.
     [[nodiscard]] GPSReceiveResult receiveOutcome(std::chrono::milliseconds timeout);
@@ -114,7 +119,7 @@ public:
     [[nodiscard]] QString receiverIdentity() const;
 
 private:
-    bool _configure(GPSSurveyInspection* inspection);
+    bool _configure(GPSSurveyInspection* inspection, bool positionOutput = false);
     bool _configureDetected(GPSRuntimeIO io, GPSRuntimeObserver observer, unsigned baudrate);
     /// @a detected describes the detection that chose @a family; empty for a configured type.
     bool _configureFamily(const GPSReceiverFamily& family, GPSRuntimeIO io, GPSRuntimeObserver observer, const GPSConfig& config, unsigned baudrate, const QString& detected);

@@ -52,6 +52,9 @@ private slots:
     void _receivesSelectedCorrections();
     void _passiveInputStatus_data();
     void _passiveInputStatus();
+    void _canSetUpPosition_data();
+    void _canSetUpPosition();
+    void _setsUpPositionOnce();
     void _openFailureNamesCause();
     void _outputOverflowWarning_data();
     void _outputOverflowWarning();

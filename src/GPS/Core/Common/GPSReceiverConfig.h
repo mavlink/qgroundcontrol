@@ -109,8 +109,8 @@ struct GPSKnownReceiver
     [[nodiscard]] bool matchesModel(const QString& model) const { return identity.isEmpty() || model.isEmpty() || identity == model || identity.startsWith(model + u' '); }
 };
 
-/// One connection's receiver request. GPSType::passive receives NMEA/RTCM without issuing receiver configuration
-/// commands; every other type configures an RTK base.
+/// One connection's receiver request. GPSType::passive receives the output the receiver already sends, unless
+/// setUpPosition asks to turn it on first; every other type configures an RTK base.
 struct GPSReceiverConfig
 {
     GPSBaseStationConfig base{};
@@ -121,6 +121,8 @@ struct GPSReceiverConfig
     GPSSurveyAction surveyAction = GPSSurveyAction::Protect;
     GPSReceiverHint preferred{};
     GPSKnownReceiver expected{};
+    /// Before listening, a passive session makes a u-blox receiver report its own position (GPSDriver::setUpPosition()).
+    bool setUpPosition = false;
 };
 
 enum class GPSReceiverConfigError

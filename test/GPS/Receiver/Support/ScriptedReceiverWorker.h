@@ -94,6 +94,12 @@ public:
         deliverQueuedCalls();
     }
 
+    void positionSetup(const QString& error)
+    {
+        emit positionSetupFinished(error);
+        deliverQueuedCalls();
+    }
+
     void fail(GPSConnectionError error, const QString& detail = {})
     {
         emit connectionError(error, detail);

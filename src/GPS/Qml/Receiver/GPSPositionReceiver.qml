@@ -63,7 +63,7 @@ QGCGroupBox {
     GPSDescriptionLabel {
         objectName: "positionReceiverOutputNote"
         visible: root._inUse && root._editable
-        text: qsTr("Use the manufacturer's tool to enable NMEA, u-blox UBX or Septentrio SBF position output.")
+        text: qsTr("Use the manufacturer's tool to enable NMEA, u-blox UBX or Septentrio SBF position output. If a u-blox receiver reports no position, QGroundControl can set it up once connected.")
               + (connection.serialVisible ? " " + qsTr("Choose a baud rate or let Auto listen for up to 20 seconds.") : "")
     }
 

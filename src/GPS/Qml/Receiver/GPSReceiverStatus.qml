@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 
 import QGroundControl
@@ -57,6 +58,20 @@ QGCGroupBox {
         visible: text.length > 0
         warning: true
         text: root.receiver.errorMessage
+    }
+
+    QGCButton {
+        objectName: "gpsSetUpPosition"
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+        wrapMode: Text.Wrap
+        visible: root.receiver.canSetUpPosition
+        text: qsTr("Set up as position receiver")
+        onClicked: QGroundControl.showMessageDialog(root, text,
+                                                    qsTr("This works with u-blox receivers. QGroundControl turns on position output and lets the receiver use corrections. "
+                                                         + "A receiver that is set up as a base stops being one, and its survey is lost. "
+                                                         + "The receiver's saved settings stay the same and return when you turn it off and on."),
+                                                    Dialog.Ok | Dialog.Cancel, () => root.receiver.setUpPosition())
     }
 
     QGCButton {
@@ -221,7 +236,7 @@ QGCGroupBox {
         objectName: "gpsSiteAverager"
         averaging: root.receiver.siteAveraging
         showCoordinates: !root.collapseSurveyPosition
-        // The position receiver is never configured, and UDP cannot configure one.
+        // The position receiver is never a base, and UDP cannot configure one.
         canStartBase: root.receiver === QGroundControl.gpsManager.receiver && root.receiver.effectiveConnectionType !== RTKSettings.Udp
         visible: root._connected && needed
         onStartBaseRequested: (site) => QGroundControl.gpsManager.startBaseAtSite(site)

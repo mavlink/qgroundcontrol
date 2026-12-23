@@ -59,6 +59,8 @@ struct GPSReceiverConnectionOptions
 {
     bool allowPersistentChanges = false;
     GPSSurveyAction surveyAction = GPSSurveyAction::Protect;
+    /// Set a passive u-blox receiver up to report its position first (GPSReceiverConfig::setUpPosition).
+    bool setUpPosition = false;
 };
 
 /// Creates a receiver session's worker; tests inject scripted workers.

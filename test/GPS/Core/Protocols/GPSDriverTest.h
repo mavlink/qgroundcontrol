@@ -29,6 +29,8 @@ private slots:
     void _surveyInspection();
     void _ubloxRoleTransition_data();
     void _ubloxRoleTransition();
+    void _setUpPosition_data();
+    void _setUpPosition();
     void _cancelFixedBaseCheck_data();
     void _cancelFixedBaseCheck();
     void _invalidConfiguration_data();

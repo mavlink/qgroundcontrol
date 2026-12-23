@@ -1567,6 +1567,98 @@ void GPSReceiverTest::_passiveInputStatus()
     QVERIFY(receiver.facts()->telemetryAvailable());
 }
 
+void GPSReceiverTest::_canSetUpPosition_data()
+{
+    QTest::addColumn<GPSInputProblem>("problem");
+    QTest::addColumn<GPSFixQuality>("fix");
+    QTest::addColumn<GPSType>("protocol");
+    QTest::addColumn<bool>("forward");
+    QTest::addColumn<RTKSettings::ConnectionType>("connection");
+    QTest::addColumn<bool>("expected");
+    const auto row = [](const char* name, GPSInputProblem problem, GPSFixQuality fix, GPSType protocol, bool forward, RTKSettings::ConnectionType connection, bool expected) {
+        QTest::newRow(name) << problem << fix << protocol << forward << connection << expected;
+    };
+    using Problem = GPSInputProblem;
+    using Fix = GPSFixQuality;
+    row("held-position", Problem::None, Fix::Static, GPSType::ublox, false, RTKSettings::Tcp, true);
+    row("no-position", Problem::NoPositions, Fix::Unknown, GPSType::ublox, false, RTKSettings::Tcp, true);
+    row("silent", Problem::NoData, Fix::Unknown, GPSType::passive, false, RTKSettings::Tcp, true);
+    row("working", Problem::None, Fix::Fix3D, GPSType::ublox, false, RTKSettings::Tcp, false);
+    row("not-gnss", Problem::NotGNSS, Fix::Unknown, GPSType::passive, false, RTKSettings::Tcp, false);
+    row("septentrio", Problem::NoPositions, Fix::Unknown, GPSType::septentrio, false, RTKSettings::Tcp, false);
+    // It may be a base on purpose.
+    row("forwarding-base", Problem::None, Fix::Static, GPSType::ublox, true, RTKSettings::Tcp, false);
+    row("udp-only-receives", Problem::None, Fix::Static, GPSType::ublox, false, RTKSettings::Udp, false);
+}
+
+void GPSReceiverTest::_canSetUpPosition()
+{
+    QFETCH(GPSInputProblem, problem);
+    QFETCH(GPSFixQuality, fix);
+    QFETCH(GPSType, protocol);
+    QFETCH(bool, forward);
+    QFETCH(RTKSettings::ConnectionType, connection);
+    QFETCH(bool, expected);
+    ScriptedGPSReceiver harness;
+    GPSReceiver& receiver = harness.receiver;
+    auto configuration = receiverConfiguration(kPassiveManufacturer);
+    configuration.forwardReceiverRtcm = forward;
+    useTcp(configuration);
+    configuration.connectionType = connection;
+    configuration.udpPort = 2947;
+    receiver.setConfiguration(configuration);
+    QVERIFY(receiver.connectReceiver());
+    auto* const worker = harness.workers.current();
+    worker->ready();
+    worker->detected(protocol);
+    if (fix != GPSFixQuality::Unknown) {
+        worker->position(fixReport(fix));
+    }
+    worker->input(problem);
+    QCOMPARE(receiver.canSetUpPosition(), expected);
+    QCOMPARE(receiver.setUpPosition(), expected);
+    QCOMPARE(worker->stopped(), expected);
+}
+
+void GPSReceiverTest::_setsUpPositionOnce()
+{
+    ScriptedGPSReceiver harness;
+    GPSReceiver& receiver = harness.receiver;
+    auto configuration = receiverConfiguration(kPassiveManufacturer);
+    configuration.forwardReceiverRtcm = false;
+    useTcp(configuration);
+    receiver.setConfiguration(configuration);
+    auto& workers = harness.workers;
+    QVERIFY(receiver.connectReceiver());
+    QVERIFY(!workers.current()->capturedConfig().setUpPosition);
+    workers.current()->ready();
+    workers.current()->input(GPSInputProblem::NoData);
+
+    // The new session waits until the old one has released the connection.
+    QVERIFY(receiver.setUpPosition());
+    QCOMPARE(workers.count(), 1);
+    workers.finishRetired();
+    QTRY_COMPARE_WITH_TIMEOUT(workers.count(), 2, TestTimeout::shortMs());
+    QCOMPARE(workers.current()->type(), GPSType::passive);
+    QVERIFY(workers.current()->capturedConfig().setUpPosition);
+    workers.current()->opened();
+    QCOMPARE(receiver.statusText(), QStringLiteral("Configuring receiver..."));
+
+    // The reason it failed stays next to the input problem, until the receiver reports a position.
+    workers.current()->positionSetup(QStringLiteral("No u-blox receiver answered at 38400 baud"));
+    workers.current()->ready();
+    workers.current()->input(GPSInputProblem::NoData);
+    QVERIFY(receiver.errorMessage().startsWith(QStringLiteral("Could not set up the receiver to report its position: No u-blox receiver answered at 38400 baud.\n")));
+    workers.current()->input(GPSInputProblem::None);
+    QVERIFY(receiver.errorMessage().isEmpty());
+
+    // Connecting again only listens.
+    receiver.disconnectReceiver();
+    QVERIFY(receiver.connectReceiver());
+    QCOMPARE(workers.count(), 3);
+    QVERIFY(!workers.current()->capturedConfig().setUpPosition);
+}
+
 void GPSReceiverTest::_openFailureNamesCause()
 {
     ScriptedGPSReceiver harness;

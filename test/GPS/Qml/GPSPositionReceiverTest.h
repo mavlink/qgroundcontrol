@@ -13,6 +13,7 @@ private slots:
     void _forgetsSavedDevice();
     void _connectsAndDisconnectsFromSection();
     void _switchProtocolClearsDisplayedSolution();
+    void _setsUpPositionAfterConfirmation();
     void _settingsDuringReconnect_data();
     void _settingsDuringReconnect();
     void _dropDownShowsStatusWhileInUse();

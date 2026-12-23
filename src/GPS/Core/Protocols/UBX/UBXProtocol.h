@@ -158,6 +158,9 @@ private:
     bool _configureJammingDetection(GPSCommandChannel& channel);
     bool _configureLegacyDevice(GPSCommandChannel& channel);
     bool _configureBase(GPSCommandChannel& channel);
+    bool _configurePositionOutput(GPSCommandChannel& channel);
+    /// The value of a setting, or nullopt when the receiver has no such setting. A missing answer fails the channel.
+    std::optional<uint32_t> _readSetting(GPSCommandChannel& channel, uint32_t key, const QByteArray& label);
     bool _configureFixedBase(GPSCommandChannel& channel, const GPSBaseStationConfig::Fixed& fixed);
     GPSFixedBaseCheck _checkFixedBase(GPSCommandChannel& channel, const GPSEllipsoidPosition& position);
     bool _disableTimeMode(GPSCommandChannel& channel, Plan::NakPolicy policy = Plan::NakPolicy::Fail);

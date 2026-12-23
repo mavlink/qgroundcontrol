@@ -170,6 +170,8 @@ signals:
     void receiverDetected(GPSType type);
     /// NoData for a silent base, or why a passive receiver has no position. None on recovery.
     void inputProblem(GPSInputProblem problem);
+    /// GPSReceiverWorker::positionSetupFinished().
+    void positionSetupFinished(const QString& error);
     /// The worker failed or exited; the owner ends the session.
     void ended(GPSConnectionError error, const QString& detail);
 

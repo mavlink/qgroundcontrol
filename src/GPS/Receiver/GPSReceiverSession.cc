@@ -201,6 +201,7 @@ bool GPSReceiverSession::start(const GPSReceiverWorkerFactory& factory, GPSRecei
     relay(&GPSReceiverWorker::baudProbeStarted, &GPSReceiverSession::_onBaudProbe);
     relay(&GPSReceiverWorker::receiverDetected, &GPSReceiverSession::_onDetected);
     relay(&GPSReceiverWorker::inputProblem, &GPSReceiverSession::inputProblem);
+    relay(&GPSReceiverWorker::positionSetupFinished, &GPSReceiverSession::positionSetupFinished);
     worker->start();
     return true;
 }
@@ -291,10 +292,10 @@ void GPSReceiverSession::_onBaudProbe(unsigned baud, unsigned index, unsigned co
 
 void GPSReceiverSession::_onTransportOpened()
 {
-    if (_connection.type == GPSType::automatic || (_connection.type == GPSType::passive && !_connection.config.baudRate)) {
-        _detectionStartMs = _scheduler->nowMs();
-    } else if (_connection.type != GPSType::passive) {
+    if (_connection.type == GPSType::passive ? _connection.config.setUpPosition : _connection.type != GPSType::automatic) {
         _configurationStartMs = _scheduler->nowMs();
+    } else if (_connection.type == GPSType::automatic || !_connection.config.baudRate) {
+        _detectionStartMs = _scheduler->nowMs();
     }
     emit transportOpened();
 }

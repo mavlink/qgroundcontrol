@@ -722,6 +722,76 @@ void GPSDriverTest::_ubloxRoleTransition()
     QVERIFY(receiver.wireValid);
 }
 
+void GPSDriverTest::_setUpPosition_data()
+{
+    using Receiver = UBXReceiverModel::Receiver;
+    QTest::addColumn<Receiver>("model");
+    QTest::addColumn<unsigned>("timeMode");
+    QTest::addColumn<unsigned>("motionModel");
+    QTest::addColumn<QList<uint32_t>>("unsupported");
+    QTest::addColumn<QString>("error");
+    const QList<uint32_t> usbOutput{UBX::Cfg::MSGOUT_UBX_NAV_PVT.port(UBX::MsgOutPort::USB).id};
+    const QList<uint32_t> noRtk{UBX::Cfg::TMODE_MODE.id, UBX::Cfg::UART1INPROT_RTCM3X.id};
+    const QList<uint32_t> noOutput = usbOutput + QList<uint32_t>{UBX::Cfg::MSGOUT_UBX_NAV_PVT.port(UBX::MsgOutPort::UART1).id};
+    QTest::newRow("fixed-base") << Receiver::F9P << 2u << 2u << QList<uint32_t>() << QString();
+    QTest::newRow("survey-base") << Receiver::F9P << 1u << 2u << QList<uint32_t>() << QString();
+    // A motion model the user chose stays.
+    QTest::newRow("no-output") << Receiver::F9P << 0u << 4u << QList<uint32_t>() << QString();
+    QTest::newRow("without-rtk") << Receiver::M9N << 0u << 0u << noRtk << QString();
+    QTest::newRow("without-usb") << Receiver::M10 << 0u << 0u << noRtk + usbOutput << QString();
+    QTest::newRow("output-rejected") << Receiver::F9P << 0u << 0u << noOutput << QStringLiteral("did not accept position output");
+    QTest::newRow("too-old") << Receiver::M8PBase << 2u << 2u << QList<uint32_t>() << QStringLiteral("too old");
+}
+
+void GPSDriverTest::_setUpPosition()
+{
+    using namespace UBX;
+    QFETCH(UBXReceiverModel::Receiver, model);
+    QFETCH(unsigned, timeMode);
+    QFETCH(unsigned, motionModel);
+    QFETCH(QList<uint32_t>, unsupported);
+    QFETCH(QString, error);
+    GPSTestClock clock(GPSTestClock::START_US);
+    ModelReceiver<UBXReceiverModel> transport(clock, model);
+    auto& receiver = transport.model;
+    receiver.timeMode = timeMode;
+    receiver.navigationModel = motionModel;
+    receiver.currentSettings[Cfg::NAVSPG_DYNMODEL.id] = motionModel;
+    receiver.unsupportedKeys.assign(unsupported.cbegin(), unsupported.cend());
+    const uint32_t stationOutput = Cfg::MSGOUT_RTCM_3X_TYPE1005.port(MsgOutPort::USB).id;
+    receiver.currentSettings[stationOutput] = 1;
+    GPSDriver driver(GPSType::ublox, transport, {}, {}, clock.source());
+    if (!error.isEmpty()) {
+        expectLogMessage("GPS.GPSDriver", QtWarningMsg, QRegularExpression(error));
+    }
+    QCOMPARE(driver.setUpPosition(), error.isEmpty());
+    QVERIFY2(driver.configurationError().contains(error), qPrintable(driver.configurationError()));
+    // It only prepares the receiver, for a passive session to listen to.
+    QCOMPARE(driver.receiveOutcome(0ms).error, GPSProtocolError::InvalidArgument);
+    QCOMPARE(receiver.resetCommands, 0);
+    QVERIFY(receiver.wireValid);
+    if (model == UBXReceiverModel::Receiver::M8PBase) {
+        verifyExpectedLogMessage();
+        QCOMPARE(receiver.configurationWrites, 0u);
+        return;
+    }
+    QCOMPARE(receiver.timeMode, 0u);
+    QCOMPARE(receiver.modes.size(), timeMode ? 1 : 0);
+    QCOMPARE(receiver.navigationModel, motionModel == 2 ? 0u : motionModel);
+    // Only a base has corrections of its own to stop.
+    QCOMPARE(receiver.currentSettings[stationOutput], timeMode ? 0u : 1u);
+    if (!error.isEmpty()) {
+        verifyExpectedLogMessage();
+        return;
+    }
+    for (const auto port : {MsgOutPort::UART1, MsgOutPort::USB}) {
+        const auto output = Cfg::MSGOUT_UBX_NAV_PVT.port(port).id;
+        QCOMPARE(receiver.currentSettings[output], unsupported.contains(output) ? 0u : 1u);
+    }
+    QCOMPARE(receiver.currentSettings[Cfg::USBINPROT_RTCM3X.id], unsupported.isEmpty() ? 1u : 0u);
+    QVERIFY(!receiver.currentSettings.contains(Cfg::UART1_BAUDRATE.id));
+}
+
 void GPSDriverTest::_cancelFixedBaseCheck_data()
 {
     QTest::addColumn<UBXReceiverModel::Receiver>("model");

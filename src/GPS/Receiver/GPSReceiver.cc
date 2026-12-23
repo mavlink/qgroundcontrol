@@ -260,6 +260,7 @@ GPSReceiver::ReceiverState GPSReceiver::_receiverState() const
             .forwardingCorrections = forwardingCorrections(),
             .fixedBaseMismatch = fixedBaseMismatch(),
             .takesCorrections = takesCorrections(),
+            .canSetUpPosition = canSetUpPosition(),
             .correctionOutputWarning = correctionOutputWarning()};
 }
 
@@ -315,6 +316,8 @@ void GPSReceiver::_emitChanges()
 void GPSReceiver::_resetStatus()
 {
     _outputOverflowUs = 0;
+    _positionSetupError.clear();
+    _inputProblem = GPSInputProblem::None;
     _clearOutputOverflowWarning();
     _updateCorrectionUse({});
     _siteAveraging->reset();
@@ -372,7 +375,11 @@ void GPSReceiver::_clearStaleSolution()
 
 QString GPSReceiver::errorMessage() const
 {
-    return _errorMessage.isEmpty() ? _outputOverflowWarning : _errorMessage;
+    const QString& problem = _errorMessage.isEmpty() ? _outputOverflowWarning : _errorMessage;
+    if (_positionSetupError.isEmpty() || problem.isEmpty()) {
+        return _positionSetupError + problem;
+    }
+    return _positionSetupError + QLatin1Char('\n') + problem;
 }
 
 void GPSReceiver::_updateOutputOverflow(uint64_t receiptUs)
@@ -450,6 +457,10 @@ void GPSReceiver::_onReceiverDetected()
 
 void GPSReceiver::_onInputProblem(GPSInputProblem problem)
 {
+    _inputProblem = problem;
+    if (problem == GPSInputProblem::None) {
+        _positionSetupError.clear();
+    }
     _setError(GPSReceiverMessages::inputProblem(problem, _session ? _session->detectedType() : std::nullopt, activeEndpoint(), forwardingCorrections(), _positionOnly));
     _emitChanges();
 }
@@ -744,6 +755,17 @@ GPSReceiverPresentation GPSReceiver::activePresentation() const
     return gpsReceiverPresentation(_activeManufacturer());
 }
 
+bool GPSReceiver::canSetUpPosition() const
+{
+    // A receiver whose RTCM is forwarded may be a base set up on purpose, which this would end.
+    if (!hasReceiver() || !_session->ready() || activeRole() != RTKSettings::Passive || forwardingCorrections() || effectiveConnectionType() == RTKSettings::Udp ||
+        _session->detectedType() == GPSType::septentrio) {
+        return false;
+    }
+    const bool noPosition = _inputProblem != GPSInputProblem::None && _inputProblem != GPSInputProblem::NotGNSS;
+    return noPosition || gpsFixQualityFromValue(_facts->fixType()->rawValue().toInt()) == GPSFixQuality::Static;
+}
+
 bool GPSReceiver::surveyIdentityUnverified() const
 {
     return surveyDecisionRequired() && effectiveConnectionType() == RTKSettings::Serial && !_serial->hasUniqueSerialNumber(_surveyEndpoint);
@@ -754,20 +776,29 @@ bool GPSReceiver::connectReceiver()
     return _connectConfigured(GPSSurveyAction::Protect);
 }
 
-void GPSReceiver::restart()
+bool GPSReceiver::setUpPosition()
+{
+    if (!canSetUpPosition()) {
+        return false;
+    }
+    _restart(true);
+    return true;
+}
+
+void GPSReceiver::_restart(bool setUpPosition)
 {
     const QPointer<GPSReceiverWorker> worker = _session ? _session->worker() : QPointer<GPSReceiverWorker>();
     disconnectReceiver();
     if (!worker) {
-        (void) connectReceiver();
+        (void) _connectConfigured(GPSSurveyAction::Protect, setUpPosition);
         return;
     }
     _restartPending = true;
     connect(
         worker, &QObject::destroyed, this,
-        [this]() {
+        [this, setUpPosition]() {
             if (_restartPending) {
-                (void) connectReceiver();
+                (void) _connectConfigured(GPSSurveyAction::Protect, setUpPosition);
             }
         },
         Qt::QueuedConnection);
@@ -814,7 +845,7 @@ void GPSReceiver::retryNow()
     _emitChanges();
 }
 
-bool GPSReceiver::_connectConfigured(GPSSurveyAction action)
+bool GPSReceiver::_connectConfigured(GPSSurveyAction action, bool setUpPosition)
 {
     _restartPending = false;
     if (_destroying || _shuttingDown) {
@@ -844,7 +875,7 @@ bool GPSReceiver::_connectConfigured(GPSSurveyAction action)
         _emitChanges();
         return false;
     }
-    const bool connected = _connection->connectConfigured({.allowPersistentChanges = allowed, .surveyAction = action});
+    const bool connected = _connection->connectConfigured({.allowPersistentChanges = allowed, .surveyAction = action, .setUpPosition = setUpPosition});
     _emitChanges();
     return connected;
 }
@@ -959,6 +990,7 @@ bool GPSReceiver::_connectReceiver(GPSType type, GPSReceiverWorker::TransportFac
     const GPSReceiverMemory memory = _memory(passive, sourceInstance, serialAlias);
     const auto previous = type == GPSType::automatic || !baudRate ? memory.detection(type) : GPSReceiverMemory::Detection{};
     config.preferred = previous.hint;
+    config.setUpPosition = passive && options.setUpPosition;
     if (!passive && _connection->reconnecting()) {
         // A receiver without a serial number is only known by its USB port, where another one may be plugged in now.
         config.expected = memory.base(type);
@@ -1009,6 +1041,13 @@ bool GPSReceiver::_connectReceiver(GPSType type, GPSReceiverWorker::TransportFac
     connect(session, &GPSReceiverSession::rtcmPositionUpdated, this, &GPSReceiver::_emitChanges);
     connect(session, &GPSReceiverSession::receiverDetected, this, &GPSReceiver::_onReceiverDetected);
     connect(session, &GPSReceiverSession::inputProblem, this, &GPSReceiver::_onInputProblem);
+    connect(session, &GPSReceiverSession::positionSetupFinished, this, [this](const QString& error) {
+        if (!error.isEmpty()) {
+            //: %1 is the reason, such as "No u-blox receiver answered at 38400 baud"
+            _positionSetupError = tr("Could not set up the receiver to report its position: %1.").arg(error);
+        }
+        _emitChanges();
+    });
     connect(session, &GPSReceiverSession::ended, this, [this, memory, previous](GPSConnectionError error, const QString& detail) {
         if (error == GPSConnectionError::DetectionFailed) {
             memory.detectionMissed(previous);

@@ -280,7 +280,7 @@ The comparison clears when the base disconnects, after five seconds without corr
 ### Passive Receiver {#passive}
 
 An external GNSS receiver connected over serial, TCP or UDP can provide the ground station position.
-The _Passive_ role uses the receiver's existing output without configuring it. QGC sends it nothing unless you turn on **Send corrections to this receiver**:
+The _Passive_ role uses the receiver's existing output without configuring it. QGC sends it nothing unless you turn on **Send corrections to this receiver** or select [Set up as position receiver](#set_up_position):
 
 - The receiver may output standard NMEA, u-blox UBX or Septentrio SBF; QGC identifies the protocol from the data and shows it as _Detected_ in the receiver status.
   When a receiver sends both NMEA and a binary protocol, positions come from the one recognized first, until it stops reporting positions.
@@ -314,7 +314,22 @@ Check the device, baud rate and whether another program is using the receiver. F
 A u-blox receiver that QGC configured as a base station keeps its USB NMEA output, so it also works as a passive receiver afterwards.
 Until you turn the receiver off and on, its position stays fixed at the base position. QGC shows that as _Static (fixed)_ when the receiver's UBX output is also on, as it is after QGC set up the base.
 _QGroundControl_ then does not use the position for the map, _Follow Me_ or _Remote ID_. With _Best available_ selected as the [source](#gcs_position), it uses this device's position instead.
+To use the receiver for its own position without turning it off, [set it up as a position receiver](#set_up_position).
 A base whose RTCM is forwarded is expected to stay in place, so its position still counts as the ground station's.
+
+#### Set Up as Position Receiver {#set_up_position}
+
+**Set up as position receiver** appears in the receiver status when a connected passive receiver reports no position, or is still set up as a base.
+It works with u-blox receivers of generation 9 and later (protocol version 27 and later) over serial or TCP. QGroundControl:
+
+- turns off base mode, which ends a survey, and the base's correction output
+- replaces the _stationary_ motion model of a base with the default one
+- turns on position and satellite output, and lets the receiver use [corrections](#send_corrections)
+
+The changes are temporary. The receiver's saved settings and its baud rate stay the same, and return when you turn it off and on.
+If base mode is saved in the receiver, turn it off with the manufacturer's software instead.
+The button is hidden while **Forward receiver RTCM** is on, because that receiver may be a base on purpose.
+A receiver that sends nothing at all is only connected with its baud rate selected, not with **Auto**.
 
 A separate _NMEA GPS Device_ from an earlier version becomes a passive receiver, unless RTK GPS auto-connect had been turned on explicitly or an RTK receiver's serial device was saved.
 In that case the RTK base station stays the receiver; select the NMEA device again with the _Passive_ role to use it instead.

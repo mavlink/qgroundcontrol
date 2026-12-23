@@ -100,6 +100,8 @@ class GPSReceiver : public QObject, private GPSReceiverConnector
     Q_PROPERTY(QString                     correctionAge            READ correctionAge                                              NOTIFY correctionUseChanged            FINAL)
     /// Set while the receiver is sent corrections but reports a position without them.
     Q_PROPERTY(QString                     correctionUseWarning     READ correctionUseWarning                                       NOTIFY correctionUseChanged            FINAL)
+    /// Whether setUpPosition() may help: the passive receiver reports no position, or one it holds as a base.
+    Q_PROPERTY(bool                        canSetUpPosition         READ canSetUpPosition                                           NOTIFY receiverChanged                 FINAL)
     Q_PROPERTY(QString                     satellitesText           READ satellitesText                                             NOTIFY satellitesTextChanged           FINAL)
     /// The configured receiver supports the selected base mode; a passive receiver has none to support.
     Q_PROPERTY(bool                        baseModeSupported        READ baseModeSupported                                          NOTIFY configurationChanged            FINAL)
@@ -166,7 +168,10 @@ public:
     Q_INVOKABLE void disconnectReceiver();
     /// Disconnects, then connects as configured by then, once the old worker has released its port. Connecting or
     /// disconnecting before that cancels it.
-    void restart();
+    void restart() { _restart(false); }
+    /// Reconnects the passive receiver and makes it, if it is a u-blox one, report its own position until it is turned
+    /// off. A base stops being one and loses its survey, so ask the user first. False when canSetUpPosition() is.
+    Q_INVOKABLE bool setUpPosition();
     /// Runs tick() every POLL_INTERVAL until shutdown(), skipping ticks while @a suspended returns true.
     void startConnectionPolling(std::function<bool()> suspended = {});
     /// One step of automatic connection: connections due, reconnections, and USB discovery.
@@ -233,6 +238,8 @@ public:
     /// The connected receiver is sent the corrections selected for vehicles.
     bool takesCorrections() const;
 
+    bool canSetUpPosition() const;
+
     bool persistentChangesAllowed() const { return _persistentChangesAllowed; }
 
     /// Granting permission only lasts until the configuration changes, a session starts or ends, or it is used.
@@ -288,6 +295,7 @@ private:
         bool forwardingCorrections = false;
         bool fixedBaseMismatch = false;
         bool takesCorrections = false;
+        bool canSetUpPosition = false;
         QString correctionOutputWarning;
         bool operator==(const ReceiverState&) const = default;
     };
@@ -332,7 +340,8 @@ private:
 
     /// What is remembered about a serial device, by its USB identity or persistent name, or about the @a sourceInstance.
     GPSReceiverMemory _memory(bool passive, const QString& sourceInstance, const QString& serialDevice) const;
-    bool _connectConfigured(GPSSurveyAction action);
+    bool _connectConfigured(GPSSurveyAction action, bool setUpPosition = false);
+    void _restart(bool setUpPosition);
     bool _connectReceiver(GPSType type, GPSReceiverWorker::TransportFactory transportFactory, const QString& sourceInstance, uint32_t baudRate,
                           GPSReceiverConnectionOptions options, const QString& endpoint, const QString& serialAlias = {});
     void _endSession(GPSConnectionError error, const QString& detail, bool portRemoved);
@@ -375,6 +384,9 @@ private:
     QString _diagnosticKey;
     GPSReceiverHistory _history;
     QString _errorMessage;
+    /// Why this session could not set the receiver up to report its position.
+    QString _positionSetupError;
+    GPSInputProblem _inputProblem = GPSInputProblem::None;
     QString _outputOverflowWarning;
     uint64_t _outputOverflowUs = 0;
     std::optional<GPSCorrectionAge> _correctionAge;
