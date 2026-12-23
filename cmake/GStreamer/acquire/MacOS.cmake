@@ -3,6 +3,19 @@
 
 include_guard(GLOBAL)
 
+# Expands <pkg> with pkgutil --expand-full into <expanded_dir> and fails configure unless that yields package payloads.
+function(_qgc_gst_pkgutil_expand_and_validate pkg expanded_dir label)
+    message(STATUS "Expanding GStreamer ${label} package...")
+    execute_process(COMMAND pkgutil --expand-full "${pkg}" "${expanded_dir}" RESULT_VARIABLE _pkgutil_rc)
+    if(NOT _pkgutil_rc EQUAL 0)
+        message(FATAL_ERROR "pkgutil failed to expand GStreamer ${label} .pkg (exit code: ${_pkgutil_rc})")
+    endif()
+    file(GLOB _payloads "${expanded_dir}/*.pkg/Payload")
+    if(NOT _payloads)
+        message(FATAL_ERROR "pkgutil expanded GStreamer ${label} package but no payloads were found in ${expanded_dir}")
+    endif()
+endfunction()
+
 # _qgc_gst_macos_extract(<staging> <runtime_pkg;devel_pkg>)
 # qgc_gst_acquire_sdk extractor: expands both .pkg files into <staging> and merges their payloads into the flat SDK
 # root <staging>/root, which is all it leaves there. The static libraries (3.2 of the 4 GB of 1.28.8) stay out: QGC
