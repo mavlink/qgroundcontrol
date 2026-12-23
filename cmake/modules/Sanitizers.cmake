@@ -344,17 +344,8 @@ if(NOT WIN32)
             message(STATUS "Using Valgrind suppressions: ${QGC_VALGRIND_SUPP}")
         endif()
 
-        # CTest memcheck configuration and targets (require QGC_BUILD_TESTING)
+        # CTest memcheck targets (require QGC_BUILD_TESTING); qgc_set_memcheck_options() sets Valgrind's options.
         if(QGC_BUILD_TESTING)
-            set(MEMORYCHECK_COMMAND "${VALGRIND_EXECUTABLE}")
-            set(MEMORYCHECK_TYPE Valgrind)
-            set(MEMORYCHECK_SUPPRESSIONS_FILE ${QGC_VALGRIND_SUPP})
-            set(MEMORYCHECK_COMMAND_OPTIONS
-                "--tool=memcheck" "--leak-check=full" "--show-leak-kinds=definite,possible" "--track-origins=yes" "--trace-children=yes" "--error-exitcode=1"
-                "--gen-suppressions=all" "--num-callers=50"
-                CACHE STRING "Valgrind command options"
-            )
-
             if(EXISTS "${CMAKE_SOURCE_DIR}/cmake/CTestCustom.cmake.in")
                 configure_file("${CMAKE_SOURCE_DIR}/cmake/CTestCustom.cmake.in" "${CMAKE_BINARY_DIR}/CTestCustom.cmake" @ONLY)
             endif()

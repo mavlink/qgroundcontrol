@@ -202,6 +202,29 @@ function(qgc_config_clang_tidy)
 endfunction()
 
 # ----------------------------------------------------------------------------
+# qgc_set_memcheck_options
+# Sets how `ctest -T memcheck` (the check-memcheck targets) runs Valgrind. Call it before include(CTest), which writes
+# the options to DartConfiguration.tcl. CTest splits them at spaces: a list would reach Valgrind as one argument.
+# ----------------------------------------------------------------------------
+function(qgc_set_memcheck_options)
+    # Older QGC versions cached a list.
+    if(NOT MEMORYCHECK_COMMAND_OPTIONS OR MEMORYCHECK_COMMAND_OPTIONS MATCHES ";")
+        string(
+            CONCAT _options "--tool=memcheck --leak-check=full --show-leak-kinds=definite,possible --track-origins=yes "
+                   "--trace-children=yes --error-exitcode=1 --gen-suppressions=all --num-callers=50"
+        )
+        set(MEMORYCHECK_COMMAND_OPTIONS
+            "${_options}"
+            PARENT_SCOPE
+        )
+    endif()
+    set(MEMORYCHECK_SUPPRESSIONS_FILE
+        "${CMAKE_SOURCE_DIR}/tools/debuggers/valgrind.supp"
+        PARENT_SCOPE
+    )
+endfunction()
+
+# ----------------------------------------------------------------------------
 # qgc_enable_pie
 # Enables Position Independent Executables (PIE) for improved security
 # Note: MSVC/Windows uses ASLR instead of PIE (enabled by default)

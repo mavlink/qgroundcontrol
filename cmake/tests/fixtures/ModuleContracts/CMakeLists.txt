@@ -588,6 +588,19 @@ if(TEST_CASE MATCHES "^helpers-")
                 message(FATAL_ERROR "Cached clang-tidy ${_cached}: expected '${_kept}', got '${CMAKE_CXX_CLANG_TIDY}'")
             endif()
         endforeach()
+    elseif(TEST_CASE STREQUAL "helpers-memcheck-options")
+        # An older configure cached a list, which CTest would pass to Valgrind as one argument.
+        set(MEMORYCHECK_COMMAND_OPTIONS
+            "--tool=memcheck" "--leak-check=full"
+            CACHE STRING "" FORCE
+        )
+        qgc_set_memcheck_options()
+        include(CTest)
+        file(STRINGS "${CMAKE_BINARY_DIR}/DartConfiguration.tcl" _options REGEX "^MemoryCheckCommandOptions: ")
+        file(STRINGS "${CMAKE_BINARY_DIR}/DartConfiguration.tcl" _suppressions REGEX "^MemoryCheckSuppressionFile: ")
+        if(NOT _options MATCHES ": --tool=memcheck --leak-check=full " OR NOT _suppressions MATCHES "/valgrind.supp$")
+            message(FATAL_ERROR "CTest would not run Valgrind with QGC's options:\n${_options}\n${_suppressions}")
+        endif()
     elseif(TEST_CASE STREQUAL "helpers-ccache-pch")
         if(CMAKE_HOST_WIN32)
             return()

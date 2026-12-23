@@ -9,7 +9,7 @@ entry point for normal builds.
 | Path | Purpose |
 | --- | --- |
 | `*.cmake` | Build options (`CustomOptions.cmake`), shared helpers (`Helpers.cmake`), the compiler, moc and rcc launchers (`Launchers.cmake`), and test registration (`QGCTest.cmake`) |
-| `*.in` | Template configured into the build directory: `CTestCustom.cmake.in` (Valgrind memcheck) |
+| `*.in` | Template configured into the build directory: `CTestCustom.cmake.in` (test and output filters) |
 | `GStreamer/` | GStreamer discovery, download, validation, installation, and pure-CMake tests |
 | `install/` | Runtime deployment and package assembly |
 | `modules/` | Reusable project modules and dependency helpers |
