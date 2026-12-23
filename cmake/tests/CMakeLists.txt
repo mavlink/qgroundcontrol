@@ -61,6 +61,13 @@ if(NOT CMAKE_HOST_WIN32)
             LABELS "CMake;Unit"
             FAIL_REGULAR_EXPRESSION "ASSERT|FATAL_ERROR|CMake Error"
     )
+    add_test(NAME CMake.HostEnvironment COMMAND "${CMAKE_COMMAND}" -P "${CMAKE_CURRENT_SOURCE_DIR}/test_host_environment.cmake")
+    set_tests_properties(
+        CMake.HostEnvironment
+        PROPERTIES
+            LABELS "CMake;Unit"
+            FAIL_REGULAR_EXPRESSION "ASSERT|FATAL_ERROR|CMake Error"
+    )
 endif()
 add_test(NAME CMake.DownloadHelper COMMAND "${CMAKE_COMMAND}" -P "${CMAKE_CURRENT_SOURCE_DIR}/test_download_helper.cmake")
 set_tests_properties(

@@ -117,6 +117,9 @@ if(QGC_USE_CACHE)
     qgc_config_caching()
 endif()
 
+include(HostEnvironment)
+qgc_skip_ccache_links()
+
 # ----------------------------------------------------------------------------
 # Project Declaration
 # ----------------------------------------------------------------------------
@@ -180,6 +183,7 @@ include(GitSparseCheckout)
 # ----------------------------------------------------------------------------
 # Toolchain Configuration (Compiler, Linker, Build Settings)
 # ----------------------------------------------------------------------------
+qgc_warn_ccache_compiler()
 include(Toolchain)
 
 # ----------------------------------------------------------------------------
