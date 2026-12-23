@@ -70,7 +70,8 @@ Platforms:
 {platforms}
 
 Categories (Linux only; the default is every one up to misc):
-  build       The default set without packaging and debugging tools; what `just deps` installs
+  build       The default set without packaging and debugging tools, and with CMake, Ninja and
+              ccache in tools/.venv only; what `just deps` installs
   core        Build tools (cmake, ninja, git, etc.)
   qt          Qt6 development libraries
   gstreamer   GStreamer multimedia

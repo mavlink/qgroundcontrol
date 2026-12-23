@@ -70,17 +70,18 @@ function(qgc_config_caching)
         unset(QGC_CACHE_PROGRAM CACHE)
     endif()
     # Allow presets to prefer a specific backend via QGC_CACHE_BACKEND
-    if(QGC_CACHE_BACKEND)
-        find_program(QGC_CACHE_PROGRAM NAMES "${QGC_CACHE_BACKEND}" VALIDATOR _qgc_verify_cache_tool)
-    endif()
-    if(NOT QGC_CACHE_PROGRAM)
-        # install_dependencies puts ccache in the tools environment on macOS.
-        find_program(
-            QGC_CACHE_PROGRAM
-            NAMES ccache sccache
-            PATHS "$ENV{QGC_PYTHON_ENV}/bin" "${CMAKE_SOURCE_DIR}/tools/.venv/bin" VALIDATOR _qgc_verify_cache_tool
-        )
-    endif()
+    foreach(_names IN ITEMS "${QGC_CACHE_BACKEND}" "ccache;sccache")
+        if(_names)
+            # The pinned ccache that `just deps` puts in the tools environment goes ahead of the host's.
+            find_program(
+                QGC_CACHE_PROGRAM
+                NAMES ${_names}
+                PATHS "$ENV{QGC_PYTHON_ENV}/bin" "${CMAKE_SOURCE_DIR}/tools/.venv/bin" VALIDATOR _qgc_verify_cache_tool
+                NO_DEFAULT_PATH
+            )
+            find_program(QGC_CACHE_PROGRAM NAMES ${_names} VALIDATOR _qgc_verify_cache_tool)
+        endif()
+    endforeach()
 
     if(QGC_CACHE_PROGRAM)
         get_filename_component(_cache_tool "${QGC_CACHE_PROGRAM}" NAME_WE)

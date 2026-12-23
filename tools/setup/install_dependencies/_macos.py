@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import subprocess
-
 from . import _common as _c
 
 
@@ -13,21 +11,8 @@ def install_macos(dry_run: bool = False) -> bool:
     Xcode provides Git and the compiler. At configure time CMake downloads create-dmg and the GStreamer
     SDK, and reads the SDK with the environment's pkgconf.
     """
-    from qgc_tools.python_env import environment_path
-    from setup import install_ccache
-
     _c.log_info("Installing macOS dependencies...")
-    if not _c.install_build_tools(dry_run):
-        return False
-
-    prefix = environment_path()
-    if dry_run:
-        print(f"  Would install the pinned ccache into {prefix}")
-        return True
-    try:
-        install_ccache.install(prefix)
-    except (OSError, KeyError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
-        _c.log_error(f"Installing ccache failed: {error}")
+    if not _c.install_build_tools(dry_run) or not _c.install_ccache(dry_run):
         return False
 
     print("\nmacOS dependencies installed successfully!")

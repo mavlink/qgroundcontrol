@@ -77,6 +77,8 @@ def install_debian(dry_run: bool = False, category: str | None = None) -> bool:
 
     if (desktop or category in ("core", "android")) and not _c.install_build_tools(dry_run):
         return False
+    if category == "build" and not _c.install_ccache(dry_run):
+        return False
 
     if desktop:
         print("\nCleaning up...")

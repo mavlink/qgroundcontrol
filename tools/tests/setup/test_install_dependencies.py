@@ -222,8 +222,8 @@ def test_build_category_is_the_default_set_without_packaging_and_debugging_tools
     assert set(get_packages(platform)) - set(build) == NOT_NEEDED_TO_BUILD & set(
         get_packages(platform)
     )
-    assert {"git", "ccache", "mold"} <= set(build)
-    assert not {"gdb", "valgrind", "patchelf"} & set(build)
+    assert {"git", "mold"} <= set(build)
+    assert not {"gdb", "valgrind", "patchelf", "ccache", "cmake"} & set(build)
 
 
 def test_build_exclusions_name_real_packages() -> None:
@@ -241,11 +241,14 @@ def test_install_debian_desktop_sets_enable_universe_and_build_tools(category) -
         patch.object(_debian._c, "run_apt_install_with_retry", return_value=True) as apt,
         patch.object(_debian._c, "check_apt_package_available", return_value=True),
         patch.object(_debian._c, "install_build_tools", return_value=True) as build_tools,
+        patch.object(_debian._c, "install_ccache", return_value=True) as ccache,
         patch.object(_debian._c, "run_command", return_value=True),
     ):
         assert _debian.install_debian(category=category) is True
     assert apt.call_args.args[0] == get_packages("debian", category)
     assert (universe.called, build_tools.called) == (desktop, desktop)
+    # The other sets install the distribution's.
+    assert ccache.called is (category == "build")
 
 
 @pytest.mark.parametrize("ccache_error", [None, RuntimeError("bad checksum")])
@@ -642,6 +645,7 @@ def test_install_windows_dispatch_invokes_msvc_and_nsis() -> None:
     nsis.assert_called_once_with(False)
 
 
+@pytest.mark.parametrize("category", [None, "build"])
 @pytest.mark.parametrize(
     ("platform", "refresh", "clean"),
     [
@@ -649,17 +653,21 @@ def test_install_windows_dispatch_invokes_msvc_and_nsis() -> None:
         ("arch", ["pacman", "-Syu", "--noconfirm"], ["pacman", "-Sc", "--noconfirm"]),
     ],
 )
-def test_install_linux_refreshes_installs_builds_then_cleans(platform, refresh, clean) -> None:
+def test_install_linux_refreshes_installs_builds_then_cleans(
+    platform, refresh, clean, category
+) -> None:
     installer = MagicMock(return_value=True)
     manager = _linux.PACKAGE_MANAGERS[platform]
     with (
         patch.dict(_linux.PACKAGE_MANAGERS, {platform: manager._replace(install=installer)}),
         patch.object(_linux._c, "install_build_tools", return_value=True) as build_tools,
+        patch.object(_linux._c, "install_ccache", return_value=True) as ccache,
         patch.object(_linux._c, "run_command", return_value=True) as run_command,
     ):
-        assert _linux.install_linux(platform) is True
-    installer.assert_called_once_with(get_packages(platform), False, sudo=True)
+        assert _linux.install_linux(platform, category=category) is True
+    installer.assert_called_once_with(get_packages(platform, category), False, sudo=True)
     build_tools.assert_called_once_with(False)
+    assert ccache.called is (category == "build")
     assert [entry.args[0] for entry in run_command.call_args_list] == [
         *([refresh] if refresh else []),
         clean,

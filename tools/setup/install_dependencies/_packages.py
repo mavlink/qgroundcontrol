@@ -385,10 +385,13 @@ ARCH_PACKAGES: dict[str, list[str]] = {
 }
 
 # In the default set, but not needed to build and test QGC: AppImage packaging, debugging, Android's x86
-# OpenSSL (nasm), and what CI, the Docker images and the VMs use. The "build" category leaves them out.
+# OpenSSL (nasm), what CI, the Docker images and the VMs use, and the build tools that tools/.venv
+# has at their pinned versions. The "build" category leaves them out.
 NOT_NEEDED_TO_BUILD = frozenset(
     {
         "appstream",
+        "ccache",
+        "cmake",
         "file",
         "fuse-libs",
         "fuse2",
@@ -398,6 +401,8 @@ NOT_NEEDED_TO_BUILD = frozenset(
         "libfuse2",
         "libtool",
         "nasm",
+        "ninja",
+        "ninja-build",
         "patchelf",
         "rpm-build",
         "rsync",

@@ -48,6 +48,8 @@ def install_linux(platform: str, dry_run: bool = False, category: str | None = N
     desktop = category in (None, "build")
     if (desktop or category == "core") and not _c.install_build_tools(dry_run):
         return False
+    if category == "build" and not _c.install_ccache(dry_run):
+        return False
 
     if desktop:
         print("\nCleaning up...")

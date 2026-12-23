@@ -222,6 +222,23 @@ def install_build_tools(dry_run: bool = False) -> bool:
     return True
 
 
+def install_ccache(dry_run: bool = False) -> bool:
+    """Install the pinned ccache into the tools environment, where configure looks for it first."""
+    from qgc_tools.python_env import environment_path
+    from setup import install_ccache as ccache
+
+    prefix = environment_path()
+    if dry_run:
+        print(f"  Would install the pinned ccache into {prefix}")
+        return True
+    try:
+        ccache.install(prefix)
+    except (OSError, KeyError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
+        log_error(f"Installing ccache failed: {error}")
+        return False
+    return True
+
+
 def check_apt_package_available(package: str) -> bool:
     """Check if an apt package has an installation candidate (not merely referenced)."""
     result = subprocess.run(

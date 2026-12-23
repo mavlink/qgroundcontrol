@@ -3,7 +3,7 @@
 Install the ccache release that .github/build-config.json pins (`tools.ccache`) on Linux or macOS, as
 CI's runners use it, after verifying the release archive's SHA-256. The devcontainer image installs
 it to /usr/local/bin, ahead of the distribution's older ccache on PATH; install_dependencies puts it
-in tools/.venv on macOS.
+in tools/.venv on macOS, and on Linux for a developer's machine (`just deps`).
 
 Usage:
     install_ccache.py [--prefix /usr/local]

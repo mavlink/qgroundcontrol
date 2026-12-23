@@ -88,8 +88,8 @@ just run
   Install uv by following the [uv installation guide](https://docs.astral.sh/uv/getting-started/installation/); the `just` recipes need it.
   If you only run CMake or Qt Creator, CMake downloads uv into `.cache/uv` when it finds none.
   The commands below start with `uv run --frozen --project tools python`, which runs a repository script on that Python; a `python3` that is 3.12 or newer can run the same scripts directly.
-- **CMake 3.28 or newer** and **Ninja**: the dependency script below installs them on Linux, and the `just` recipes run CMake from the locked tool environment.
-  If you run `cmake`/`qt-cmake` yourself, make sure the `cmake` on your `PATH` is new enough. Ubuntu 24.04's package is; on older distributions, such as Ubuntu 22.04 or Debian 12, use the CMake from _Developer and Designer Tools_ in the Qt Online Installer or `pip install cmake`.
+- **CMake 3.28 or newer** and **Ninja**: the `just` recipes run both from the locked tool environment.
+  If you run `cmake`/`qt-cmake` yourself, activate that environment (`. tools/.venv/bin/activate`), or make sure the `cmake` on your `PATH` is new enough. Ubuntu 24.04's package is; on older distributions, such as Ubuntu 22.04 or Debian 12, use the CMake from _Developer and Designer Tools_ in the Qt Online Installer or `pip install cmake`.
 - **[just](https://just.systems)** (recommended): the command runner used for the everyday build, test and lint commands.
   `uvx --from rust-just just setup` puts it into `tools/.venv` with the build tools. To add the other developer tools as well:
 
@@ -146,7 +146,7 @@ Run the dependency script from the root of the cloned repository (`cd qgroundcon
 - **Linux** (Debian/Ubuntu, Fedora or Arch) and **macOS:** `uv run --frozen --project tools python tools/setup/install_dependencies` (or `just deps`).
   The platform is detected automatically; override it with `--platform debian|fedora|arch|macos`.
   On Linux it installs system packages with apt, dnf or pacman (using `sudo`). `just deps` installs only what building and testing need (`--category build`); the script without a category adds the tools for AppImage packaging and debugging (such as `gdb` and `valgrind`), Android and CI.
-  On macOS it installs CMake, Ninja, `just` and ccache into `tools/.venv`.
+  On macOS, and with `just deps` on Linux, CMake, Ninja, `just` and ccache go into `tools/.venv`.
 - **Windows:** `uv run --frozen --project tools python tools/setup/install_dependencies --platform windows`, from an Administrator prompt.
   It installs only what its flags ask for: `--nsis` installs NSIS (needed to build the installer), `--msvc` installs the Visual Studio 2022 Build Tools C++ workload, and `--vulkan` installs the Vulkan SDK.
 
@@ -303,8 +303,8 @@ You can additionally create installation files for _QGroundControl_ from a Relea
 QGC uses two build caches, both enabled automatically at configure time and stored in the source
 tree so they survive build directory deletion:
 
-- **ccache** caches compiler output (`.cache/ccache/`). Used if `ccache` is installed and on your `PATH`
-  (the Linux and macOS dependency scripts install it); `sccache` is used instead if only it is found,
+- **ccache** caches compiler output (`.cache/ccache/`). The one `just deps` puts into `tools/.venv` is used first,
+  then the one on your `PATH`; `sccache` is used instead if only it is found,
   with precompiled headers turned off because sccache can reuse a stale GCC precompiled header.
 - **moccache** caches Qt moc output (`.cache/moccache/`). QGC has a large number of moc-processed
   headers, so on clean builds, branch switches, and rebuilds after deleting the build directory a
