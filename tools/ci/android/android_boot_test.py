@@ -15,6 +15,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from datetime import datetime, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
@@ -31,6 +32,8 @@ ADB_PROBE_TIMEOUT_SECONDS = 20
 ADB_READY_TIMEOUT_SECONDS = 60
 # Failure reports read logcat even when the device never became ready.
 LOGCAT_TIMEOUT_SECONDS = 60
+# logd can deliver a line after newer ones, so each poll reads this far back again.
+LOGCAT_OVERLAP = timedelta(seconds=10)
 # Bounds every other command, so a frozen emulator fails the test before the workflow step times out.
 ADB_COMMAND_TIMEOUT_SECONDS = 60
 # Installing the APK takes about 40 s in CI.
@@ -205,6 +208,13 @@ def _extract_logcat_timestamp(line: str) -> str | None:
     return match.group("timestamp")
 
 
+def _logcat_overlap_start(timestamp: str) -> str:
+    """Return the logcat time LOGCAT_OVERLAP before *timestamp*."""
+    # Logcat prints no year; a leap year accepts every date.
+    start = datetime.strptime(f"2000-{timestamp}", "%Y-%m-%d %H:%M:%S.%f") - LOGCAT_OVERLAP
+    return start.strftime("%m-%d %H:%M:%S.%f")[:-3]
+
+
 def logcat_pid(line: str) -> int | None:
     match = _LOGCAT_PID_PATTERN.match(line)
     return int(match.group("pid")) if match else None
@@ -234,49 +244,28 @@ class LogcatPoller:
 
     def __init__(self) -> None:
         self._last_timestamp = ""
-        self._seen_lines_at_last_timestamp: set[str] = set()
+        self._seen_lines: set[str] = set()
         self._all_lines: list[str] = []
 
     def poll(self) -> tuple[str, str]:
         cmd = ["adb", "logcat", "-d", "-v", "time"]
         if self._last_timestamp:
-            cmd.extend(["-T", self._last_timestamp])
+            cmd.extend(["-T", _logcat_overlap_start(self._last_timestamp)])
 
         result = run_command(cmd)
         if result.returncode != 0:
-            content = "\n".join(self._all_lines)
-            return content, ""
+            return "\n".join(self._all_lines), ""
 
         new_lines: list[str] = []
-        latest_timestamp = self._last_timestamp
-        latest_timestamp_lines = set(self._seen_lines_at_last_timestamp)
-
         for line in output_text(result.stdout).splitlines():
-            timestamp = _extract_logcat_timestamp(line)
-            if timestamp and self._last_timestamp and timestamp < self._last_timestamp:
+            if line in self._seen_lines:
                 continue
-            if timestamp == self._last_timestamp and line in self._seen_lines_at_last_timestamp:
-                continue
-
+            self._seen_lines.add(line)
             new_lines.append(line)
-            if not timestamp:
-                continue
+            self._last_timestamp = max(self._last_timestamp, _extract_logcat_timestamp(line) or "")
 
-            if not latest_timestamp or timestamp > latest_timestamp:
-                latest_timestamp = timestamp
-                latest_timestamp_lines = {line}
-            elif timestamp == latest_timestamp:
-                latest_timestamp_lines.add(line)
-
-        if new_lines:
-            self._all_lines.extend(new_lines)
-        if latest_timestamp:
-            self._last_timestamp = latest_timestamp
-            self._seen_lines_at_last_timestamp = latest_timestamp_lines
-
-        content = "\n".join(self._all_lines)
-        delta = "\n".join(new_lines)
-        return content, delta
+        self._all_lines.extend(new_lines)
+        return "\n".join(self._all_lines), "\n".join(new_lines)
 
 
 def get_process_table() -> str:
@@ -587,9 +576,11 @@ def main(argv: list[str] | None = None) -> int:
     final_notice = None
     final_logcat = ""
     final_log_pattern = app_log_pattern
+    earlier_logs = ""
 
     for attempt in range(1, args.launch_retries + 1):
         print(f"Starting boot test attempt {attempt}/{args.launch_retries}...")
+        adb_hung = False
         try:
             passed, message, notice, logcat_content, log_pattern = run_boot_attempt(
                 package_name=args.package,
@@ -603,11 +594,12 @@ def main(argv: list[str] | None = None) -> int:
         except subprocess.TimeoutExpired as error:
             passed, message, notice = False, adb_timeout_message(error), None
             logcat_content, log_pattern = "", app_log_pattern
+            adb_hung = True
 
         if passed:
             # A crash at exit is QGC's, not the emulator's, so a new attempt must not hide it.
             crashes, logcat_content = watch_app_exit(logcat_content, args.exit_timeout)
-            write_log(args.log_output, logcat_content)
+            write_log(args.log_output, earlier_logs + logcat_content)
             if crashes:
                 gh_error("\n".join([EXIT_CRASH_MESSAGE, *crashes[:MAX_CRASH_REPORT_LINES]]))
                 print_log_group(logcat_content, crash_log_pattern)
@@ -627,12 +619,15 @@ def main(argv: list[str] | None = None) -> int:
             gh_warning(
                 f"{final_error_message} on attempt {attempt}/{args.launch_retries}; retrying..."
             )
+            # The next attempt clears logcat. A hung adb would only use up the step's time.
+            attempt_log = logcat_content if adb_hung else read_logcat() or logcat_content
+            earlier_logs += f"{attempt_log}\n===== Attempt {attempt + 1} =====\n"
             time.sleep(2)
 
     if not final_logcat:
         final_logcat = read_logcat()
 
-    write_log(args.log_output, final_logcat)
+    write_log(args.log_output, earlier_logs + final_logcat)
     gh_error("\n".join([final_error_message, *boot_test_report(final_logcat)]))
     if final_notice:
         gh_notice(final_notice)

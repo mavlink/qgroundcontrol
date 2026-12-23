@@ -39,11 +39,14 @@ def test_app_running_from_process_table_matches_package_and_suffix() -> None:
     assert mod.app_running_from_process_table("org.mavlink.missing", process_table) is False
 
 
-def test_logcat_poller_only_emits_new_lines_for_repeated_timestamp_window() -> None:
+def test_logcat_poller_emits_each_line_once_even_when_it_arrives_late() -> None:
     responses = iter(
         [
-            _cp(b"02-24 10:00:00.000 I/Tag( 1): one\n02-24 10:00:00.001 I/Tag( 1): two\n"),
-            _cp(b"02-24 10:00:00.001 I/Tag( 1): two\n02-24 10:00:00.002 I/Tag( 1): three\n"),
+            _cp(b"03-01 00:00:05.000 I/Tag( 1): one\n03-01 00:00:05.200 I/Tag( 1): two\n"),
+            _cp(
+                b"03-01 00:00:05.200 I/Tag( 1): two\n03-01 00:00:05.100 I/Tag( 1): late\n"
+                b"03-01 00:00:05.300 I/Tag( 1): three\n"
+            ),
         ]
     )
     observed_cmds: list[list[str]] = []
@@ -57,12 +60,13 @@ def test_logcat_poller_only_emits_new_lines_for_repeated_timestamp_window() -> N
         content1, delta1 = poller.poll()
         content2, delta2 = poller.poll()
 
-    assert "one" in content1
-    assert "two" in delta1
-    assert "three" in delta2
-    assert "two" not in delta2
-    assert content2.splitlines()[-1].endswith("three")
-    assert observed_cmds[1][-2:] == ["-T", "02-24 10:00:00.001"]
+    def messages(content: str) -> list[str]:
+        return [line.rsplit(" ", 1)[-1] for line in content.splitlines()]
+
+    assert messages(content1) == messages(delta1) == ["one", "two"]
+    assert messages(delta2) == ["late", "three"]
+    assert messages(content2) == ["one", "two", "late", "three"]
+    assert observed_cmds[1][-2:] == ["-T", "02-29 23:59:55.200"]
 
 
 _APP_PATTERN = re.compile(r"QGroundControl")
@@ -332,6 +336,7 @@ def test_failure_annotation_quotes_the_boot_test_report(
         patch.object(mod, "install_with_retries", return_value=True),
         patch.object(mod, "grant_all_files_access") as grant,
         patch.object(mod, "run_boot_attempt", return_value=attempt) as run_attempt,
+        patch.object(mod, "read_logcat", return_value="first attempt's whole logcat"),
         patch.object(mod.time, "sleep", lambda *_: None),
     ):
         exit_code = mod.main(["--apk", "qgc.apk", "--log-output", str(tmp_path / "boot.log")])
@@ -346,7 +351,9 @@ def test_failure_annotation_quotes_the_boot_test_report(
         "10-31 03:21:22.449 E/QGroundControl( 1234): Critical: Simple boot test failed - Main - "
         "(main:48)\n"
     ) in out
-    assert (tmp_path / "boot.log").read_text() == logcat
+    assert (tmp_path / "boot.log").read_text() == (
+        f"first attempt's whole logcat\n===== Attempt 2 =====\n{logcat}"
+    )
 
 
 # Logcat lines in LogcatPoller's `-v time` format from QGC's crash at exit on the emulator.
