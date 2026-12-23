@@ -11,6 +11,7 @@
 #include <QtCore/QtTypes>
 
 #include "RtpJitterMeter.h"
+#include "RtpSequenceTracker.h"
 
 /// Puts the frames of an H.264 (RFC 6184) or H.265 (RFC 7798) RTP stream together, each as soon as its last packet is
 /// there. FFmpeg's own RTP demuxer leaves that to its parser, which knows that a frame is complete only when the next
@@ -22,6 +23,7 @@
 ///
 /// Packets that arrive out of order are put in order: a missing one is waited for as long as the constructor says. Of a
 /// frame that lost packets, what the decoder can use is given out: a NAL unit cut short keeps the part ahead of the gap.
+/// A sender that starts over is followed from its second packet on, as RtpSequenceTracker has it, with the first.
 ///
 /// Threading: none of its own.
 class RtpFrameAssembler
@@ -71,6 +73,8 @@ private:
         TimePoint arrival;
     };
 
+    /// Takes @p packet now, or holds it while one ahead of it is waited for.
+    void _add(qint64 sequence, Packet packet);
     /// Takes the held packets that follow the last one taken.
     void _takeHeld();
     void _take(qint64 sequence, const Packet& packet);
@@ -86,8 +90,10 @@ private:
 
     const bool _h265;
     const std::chrono::milliseconds _reorderWait;
-    std::optional<quint32> _source;
-    /// Of the last packet taken, counted on beyond 16 bits.
+    RtpSequenceTracker _sequence{kClockRate};
+    /// The last packet that was astray: the first one of a sender that started over, if the next goes on from it.
+    Packet _astray;
+    /// Of the last packet taken, as _sequence extends it.
     std::optional<qint64> _lastSequence;
     std::optional<quint32> _lastTimestamp;
     bool _lastMarked = false;

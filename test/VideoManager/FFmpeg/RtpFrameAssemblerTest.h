@@ -19,6 +19,8 @@ private slots:
     void _testLostPackets();
     void _testParameterSetsGoWithNextFrame();
     void _testSenderStartsOver();
+    void _testStrayPacketsChangeNothing_data();
+    void _testStrayPacketsChangeNothing();
     void _testSkipsWhatIsNoRtpOfTheStream();
     void _testDamagedPackets_data();
     void _testDamagedPackets();

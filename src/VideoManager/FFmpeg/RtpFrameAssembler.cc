@@ -11,9 +11,6 @@
 namespace {
 
 constexpr qsizetype kRtpHeaderBytes = 12;
-/// A step of the sequence numbers beyond these is a sender that started over (RFC 3550, appendix A.1).
-constexpr int kMaxRtpDropout = 3000;
-constexpr int kMaxRtpMisorder = 100;
 /// More packets than arrive while one is waited for, unless it never comes.
 constexpr std::size_t kMaxHeldRtpPackets = 4096;
 /// Beyond any frame: what grows larger is no video.
@@ -98,29 +95,31 @@ void RtpFrameAssembler::push(QByteArrayView datagram, TimePoint arrival)
     if (!rtp) {
         return;
     }
-    if (_source && (*_source != rtp->source)) {
+    Packet packet{.timestamp = rtp->timestamp, .marker = rtp->marker, .payload = rtp->payload.toByteArray(), .arrival = arrival};
+    switch (_sequence.place(rtp->sequence, rtp->timestamp, rtp->source)) {
+    case RtpSequenceTracker::Place::Repeated:
+        return;
+    case RtpSequenceTracker::Place::Astray:
+        _astray = std::move(packet);
+        return;
+    case RtpSequenceTracker::Place::StartsOver:
         _startOver();
+        _add(_sequence.first(), std::exchange(_astray, {}));
+        break;
+    case RtpSequenceTracker::Place::InSequence:
+        break;
     }
-    _source = rtp->source;
+    _add(_sequence.last(), std::move(packet));
+}
 
-    int step = 1;
-    if (_lastSequence) {
-        step = static_cast<qint16>(static_cast<quint16>(rtp->sequence - static_cast<quint16>(*_lastSequence)));
-        if ((step > kMaxRtpDropout) || (step < -kMaxRtpMisorder)) {
-            _startOver();
-            step = 1;
-        } else if (step <= 0) {
-            // A duplicate, or too late: its frame went on without it.
-            return;
-        }
-    }
-    const qint64 sequence = _lastSequence ? (*_lastSequence + step) : rtp->sequence;
-    if (_held.contains(sequence)) {
+void RtpFrameAssembler::_add(qint64 sequence, Packet packet)
+{
+    if (_lastSequence && (sequence <= *_lastSequence)) {
+        // Too late: its frame went on without it.
         return;
     }
-    _jitter.note(rtp->timestamp, std::chrono::nanoseconds(arrival.time_since_epoch()).count());
-    Packet packet{.timestamp = rtp->timestamp, .marker = rtp->marker, .payload = rtp->payload.toByteArray(), .arrival = arrival};
-    if ((step > 1) && (_reorderWait > std::chrono::milliseconds::zero())) {
+    _jitter.note(packet.timestamp, std::chrono::nanoseconds(packet.arrival.time_since_epoch()).count());
+    if (_lastSequence && (sequence > (*_lastSequence + 1)) && (_reorderWait > std::chrono::milliseconds::zero())) {
         (void) _held.try_emplace(sequence, std::move(packet));
         if (_held.size() > kMaxHeldRtpPackets) {
             _take(_held.begin()->first, _held.begin()->second);

@@ -285,15 +285,54 @@ void RtpFrameAssemblerTest::_testSenderStartsOver()
     RtpFrameAssembler frames(false, 80ms);
     Sender sender;
     frames.push(sender.packet(kH264First, true), at(0));
-    // Another sender's sequence numbers say nothing about lost packets: none is waited for.
+    // Another sender's sequence numbers say nothing about lost packets, nor do those of one that kept its name, once
+    // they are far off: none is waited for. Its first packet, which may have been a stray one, isn't lost either.
     Sender restarted{.sequence = static_cast<quint16>(sender.sequence + 5), .timestamp = 1, .source = 8};
-    sendMarkedFrames(frames, restarted, 1);
-    QVERIFY(!frames.deadline());
-    // Nor do those of one that kept its name, once they are far off.
-    restarted.sequence -= 20000;
-    frames.push(restarted.packet(kH264First, true), at(0));
+    frames.push(restarted.packet(kH264First), at(0));
+    frames.push(restarted.packet(kH264Other, true), at(0));
     QVERIFY(!frames.deadline());
     QCOMPARE(takeAll(frames), QList<QByteArray>{kStart + kH264First});
+    restarted.nextFrame();
+    restarted.sequence -= 20000;
+    frames.push(restarted.packet(kH264First), at(0));
+    frames.push(restarted.packet(kH264Other, true), at(0));
+    QVERIFY(!frames.deadline());
+    QCOMPARE(takeAll(frames), QList<QByteArray>{kStart + kH264First + kStart + kH264Other});
+    restarted.nextFrame();
+    frames.push(restarted.packet(kH264First, true), at(0));
+    QCOMPARE(takeAll(frames), QList<QByteArray>{kStart + kH264First + kStart + kH264Other});
+    QCOMPARE(frames.packetsLost(), quint64(0));
+}
+
+void RtpFrameAssemblerTest::_testStrayPacketsChangeNothing_data()
+{
+    QTest::addColumn<quint32>("source");
+    QTest::addColumn<int>("ahead");
+
+    const quint32 own = Sender().source;
+    QTest::newRow("another sender's") << (own + 1) << 0;
+    QTest::newRow("far ahead") << own << 20000;
+    QTest::newRow("far behind") << own << -20000;
+}
+
+void RtpFrameAssemblerTest::_testStrayPacketsChangeNothing()
+{
+    QFETCH(quint32, source);
+    QFETCH(int, ahead);
+
+    RtpFrameAssembler frames(false, 80ms);
+    Sender sender;
+    sendMarkedFrames(frames, sender);
+    const quint64 received = frames.packetsReceived();
+    Sender stray{.sequence = static_cast<quint16>(sender.sequence + ahead), .timestamp = 1, .source = source};
+    // One that is alone isn't a sender that started over, not even amid a frame.
+    frames.push(sender.packet(kH264First), at(0));
+    frames.push(stray.packet(kH264First, true), at(0));
+    frames.push(sender.packet(kH264Other, true), at(0));
+    QCOMPARE(takeAll(frames), QList<QByteArray>{kStart + kH264First + kStart + kH264Other});
+    QVERIFY(!frames.deadline());
+    QCOMPARE(frames.packetsReceived(), received + 2);
+    QCOMPARE(frames.packetsLost(), quint64(0));
 }
 
 void RtpFrameAssemblerTest::_testSkipsWhatIsNoRtpOfTheStream()
@@ -355,12 +394,15 @@ void RtpFrameAssemblerTest::_testDamagedPackets()
 
     // None of it stays behind when a sender starts over.
     Sender restarted{.source = 8};
-    frames.push(restarted.packet(slice, true), at(20000));
-    restarted.nextFrame();
+    const auto sendFrames = [&] {
+        for (int i = 0; i < 2; ++i) {
+            frames.push(restarted.packet(slice, true), at(20000));
+            restarted.nextFrame();
+        }
+    };
+    sendFrames();
     (void) takeAll(frames);
-    frames.push(restarted.packet(slice, true), at(20000));
-    restarted.nextFrame();
-    frames.push(restarted.packet(slice, true), at(20000));
+    sendFrames();
     QCOMPARE(takeAll(frames), (QList<QByteArray>{kStart + slice, kStart + slice}));
 }
 

@@ -14,6 +14,8 @@ target_sources(
         H265FrameOrder.h
         H26xBitReader.h
         H26xNal.h
+        RtpSequenceTracker.cc
+        RtpSequenceTracker.h
         StreamCertificateCheck.cc
         StreamCertificateCheck.h
         StreamCertificateTrust.cc
