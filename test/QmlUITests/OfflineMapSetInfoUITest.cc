@@ -5,11 +5,9 @@
 #include <QtTest/QTest>
 
 #include "Fact.h"
-#include "FlightMapSettings.h"
 #include "GeoMapCamera.h"
 #include "QGCCachedTileSet.h"
 #include "QGCMapEngineManager.h"
-#include "SettingsManager.h"
 #include "UnitTestTileGenerator.h"
 
 UT_REGISTER_TEST(OfflineMapSetInfoUITest)
@@ -182,7 +180,7 @@ void OfflineMapSetInfoUITest::_setOfAMapThatForbidsDownloadsCanOnlyBeDeleted()
 {
     SeededTileSet spec;
     spec.name = uniqueSetName(QStringLiteral("UITest Forbidden"));
-    spec.mapType = QStringLiteral("Street Map");
+    spec.mapType = QStringLiteral("OpenStreetMap");
     spec.savedTileCount = 0;
     QVERIFY(seedTileSet(spec) != 0);
 
@@ -226,9 +224,7 @@ void OfflineMapSetInfoUITest::_elevationSetKeepsImagery()
     QVERIFY(editor);
 
     // Elevation tiles are not pictures: the editor keeps the regular map imagery over the set's region
-    FlightMapSettings* const fmSettings = SettingsManager::instance()->flightMapSettings();
-    const QString flightMapType = fmSettings->mapProvider()->rawValue().toString() + QStringLiteral(" ") + fmSettings->mapType()->rawValue().toString();
-    QCOMPARE(editor->property("mapType").toString(), flightMapType);
+    QCOMPARE(editor->property("mapType").toString(), QGCMapEngineManager::instance()->chosenMap());
     QVERIFY(verifyVisibility(QStringLiteral("offlineMapEditor_boundary"), true, QStringLiteral("set region")));
 
     stopUI();

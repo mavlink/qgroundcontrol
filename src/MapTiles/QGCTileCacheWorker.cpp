@@ -276,14 +276,15 @@ void QGCCacheWorker::_getTileSets(QGCMapTask* mtask)
         set->blockSignals(true);
 
         set->setId(rec.setID);
-        set->setMapTypeStr(rec.mapTypeStr);
+        set->setType(UrlFactory::providerTypeFromCacheId(rec.type));
+        // By its permanent id, as a map can have another name than when the set was saved
+        set->setMapTypeStr(set->type().isEmpty() ? rec.mapTypeStr : set->type());
         set->setTopleftLat(rec.topleftLat);
         set->setTopleftLon(rec.topleftLon);
         set->setBottomRightLat(rec.bottomRightLat);
         set->setBottomRightLon(rec.bottomRightLon);
         set->setMinZoom(rec.minZoom);
         set->setMaxZoom(rec.maxZoom);
-        set->setType(UrlFactory::providerTypeFromCacheId(rec.type));
         set->setTotalTileCount(rec.numTiles);
         set->setDefaultSet(rec.defaultSet);
         set->setCreationDate(QDateTime::fromSecsSinceEpoch(static_cast<qint64>(rec.date)));

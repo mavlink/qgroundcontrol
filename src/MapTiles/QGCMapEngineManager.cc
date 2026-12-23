@@ -16,6 +16,8 @@
 #include "Compression.h"
 #include "CompressionJob.h"
 #include "ElevationMapProvider.h"
+#include "Fact.h"
+#include "FlightMapSettings.h"
 #include "GenericMapProvider.h"
 #include "QGCCachedTileSet.h"
 #include "QGCFileHelper.h"
@@ -25,6 +27,7 @@
 #include "QGCMapTasks.h"
 #include "QGCMapUrlEngine.h"
 #include "QmlObjectListModel.h"
+#include "SettingsManager.h"
 
 using namespace Qt::StringLiterals;
 
@@ -62,6 +65,12 @@ QGCMapEngineManager::QGCMapEngineManager(QObject* parent)
     (void) qmlRegisterUncreatableType<QGCMapEngineManager>("QGroundControl.QGCMapEngineManager", 1, 0, "QGCMapEngineManager", "Reference only");
 
     (void) connect(getQGCMapEngine(), &QGCMapEngine::updateTotals, this, &QGCMapEngineManager::_updateTotals, Qt::UniqueConnection);
+
+    _repairMapSettings();
+    _updateChosenMap();
+    FlightMapSettings* const settings = SettingsManager::instance()->flightMapSettings();
+    (void) connect(settings->mapProvider(), &Fact::rawValueChanged, this, &QGCMapEngineManager::_updateChosenMap);
+    (void) connect(settings->mapType(), &Fact::rawValueChanged, this, &QGCMapEngineManager::_updateChosenMap);
 }
 
 QGCMapEngineManager::~QGCMapEngineManager()
@@ -263,14 +272,52 @@ QString QGCMapEngineManager::loadSetting(const QString& key, const QString& defa
 
 QStringList QGCMapEngineManager::mapTypeList(const QString& provider)
 {
-    QStringList mapStringList = UrlFactory::getProviderTypes();
-    mapStringList = mapStringList.filter(QRegularExpression(provider));
+    // A map is named "<provider> <type>"
+    const QString prefix = provider + u' ';
+    QStringList types;
+    for (const QString& map : _imageryMapList()) {
+        if (map.startsWith(prefix)) {
+            types.append(map.sliced(prefix.size()));
+        }
+    }
+    return types;
+}
 
-    static const QRegularExpression providerType = QRegularExpression(uR"(^([^\ ]*) (.*)$)"_s);
-    (void) mapStringList.replaceInStrings(providerType, "\\2");
-    (void) mapStringList.removeDuplicates();
+QString QGCMapEngineManager::_mapOfSettings()
+{
+    FlightMapSettings* const settings = SettingsManager::instance()->flightMapSettings();
+    const QString provider = settings->mapProvider()->rawValue().toString();
+    // Without types, the setting still has the one of the provider before
+    return mapTypeList(provider).isEmpty() ? provider : (provider + u' ' + settings->mapType()->rawValue().toString());
+}
 
-    return mapStringList;
+void QGCMapEngineManager::_repairMapSettings()
+{
+    Fact* const providerFact = SettingsManager::instance()->flightMapSettings()->mapProvider();
+    if (providerFact->rawValue().toString() == "Street"_L1) {
+        providerFact->setRawValue(QStringLiteral("OpenStreetMap"));
+    }
+    if (_imageryMapList().contains(_mapOfSettings())) {
+        return;
+    }
+
+    Fact* const typeFact = SettingsManager::instance()->flightMapSettings()->mapType();
+    const QStringList types = mapTypeList(providerFact->rawValue().toString());
+    if (types.isEmpty()) {
+        providerFact->setRawValue(providerFact->rawDefaultValue());
+        typeFact->setRawValue(typeFact->rawDefaultValue());
+    } else {
+        typeFact->setRawValue(types.constFirst());
+    }
+}
+
+void QGCMapEngineManager::_updateChosenMap()
+{
+    const QString map = _mapOfSettings();
+    if ((map != _chosenMap) && _imageryMapList().contains(map)) {
+        _chosenMap = map;
+        emit chosenMapChanged();
+    }
 }
 
 void QGCMapEngineManager::deleteTileSet(QGCCachedTileSet* tileSet)
@@ -610,15 +657,20 @@ QStringList QGCMapEngineManager::mapList()
     return types;
 }
 
+QStringList QGCMapEngineManager::_imageryMapList()
+{
+    QStringList maps;
+    for (const SharedMapProvider& provider : UrlFactory::getProviders()) {
+        if (!provider->isElevationProvider()) {
+            maps.append(provider->getMapName());
+        }
+    }
+    return maps;
+}
+
 QStringList QGCMapEngineManager::mapProviderList()
 {
-    QStringList mapStringList = UrlFactory::getProviderTypes();
-    // Elevation providers are not imagery
-    const QStringList elevationStringList = UrlFactory::getElevationProviderTypes();
-    for (const QString& elevationProviderName : elevationStringList) {
-        (void) mapStringList.removeAll(elevationProviderName);
-    }
-
+    QStringList mapStringList = _imageryMapList();
     static const QRegularExpression providerType = QRegularExpression(uR"(^([^\ ]*) (.*)$)"_s);
     (void) mapStringList.replaceInStrings(providerType, "\\1");
     (void) mapStringList.removeDuplicates();

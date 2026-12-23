@@ -108,7 +108,7 @@ void UrlFactoryTest::_testCacheIdsArePermanent()
         {QStringLiteral("Japan-GSI Contour"), 31},   {QStringLiteral("Japan-GSI Seamless"), 32},
         {QStringLiteral("Japan-GSI Anaglyph"), 33},  {QStringLiteral("Japan-GSI Slope"), 34},
         {QStringLiteral("Japan-GSI Relief"), 35},    {QStringLiteral("LINZ Basemap"), 36},
-        {QStringLiteral("Street Map"), 37},          {QStringLiteral("OpenAIP"), 38},
+        {QStringLiteral("OpenStreetMap"), 37},       {QStringLiteral("OpenAIP"), 38},
         {QStringLiteral("CustomURL Custom"), 39},    {QStringLiteral("Copernicus"), 40},
         {QStringLiteral("Terrarium"), 41},           {QStringLiteral("QGC Terrain"), 42},
         {QStringLiteral("MBTiles Imported"), 43},

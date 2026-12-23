@@ -4,8 +4,8 @@ Centralized map configuration — provider selection, offline tile management, A
 
 ## Map Provider
 
-- **Provider** — select the map tile provider (e.g., Bing, Google, Stamen, Mapbox, Esri, Eniro, VWorld)
-- **Type** — map type for the selected provider (e.g., Hybrid, Satellite, Street, Terrain)
+- **Provider** — select the map tile provider (e.g., Bing, Google, Stamen, Mapbox, Esri, Eniro, VWorld, OpenStreetMap)
+- **Type** — map type for the selected provider (e.g., Hybrid, Satellite, Street, Terrain). Not shown for a provider with a single map, such as OpenStreetMap and OpenAIP
 
 Google and Bing maps have their labels in the [language](general.md#language) of QGroundControl. Tiles that are already cached keep the language they were downloaded in. To replace them after changing the language, delete the **Default Tile Set** below, and download your own tile sets again.
 

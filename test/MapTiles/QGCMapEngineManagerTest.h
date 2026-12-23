@@ -20,4 +20,8 @@ private slots:
     void _tileSetsDeletedForTheirDataVersionLeaveTheList();
     void _deletingATileSetStopsItsDownload();
     void _clearingTheCacheLeavesTileSetsAndTheirDownloads();
+    void _providerAndTypeSelectEveryMap();
+    void _chosenMapFollowsSettingsThatNameAMap();
+    void _savedSettingsThatNameNoMapAreRepaired_data();
+    void _savedSettingsThatNameNoMapAreRepaired();
 };

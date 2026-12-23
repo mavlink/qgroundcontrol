@@ -298,7 +298,7 @@ void MapProviderTest::_testOfflineTileSetsAreOfMapsThatAllowThem()
 {
     QStringList downloadable = UrlFactory::getProviderTypes();
     // The policy of its servers forbids it
-    QVERIFY(downloadable.removeOne(QStringLiteral("Street Map")));
+    QVERIFY(downloadable.removeOne(QStringLiteral("OpenStreetMap")));
     // Has no server
     QVERIFY(downloadable.removeOne(QStringLiteral("MBTiles Imported")));
     QCOMPARE(QGCMapEngineManager::mapList(), downloadable);
@@ -313,7 +313,7 @@ void MapProviderTest::_testRequestIdentity_data()
     QTest::addColumn<bool>("hasReferer");
 
     // Refuses a request that poses as a browser, or as one of its own web site
-    QTest::newRow("OpenStreetMap") << QStringLiteral("Street Map") << true << false;
+    QTest::newRow("OpenStreetMap") << QStringLiteral("OpenStreetMap") << true << false;
     // Answers 403 to a browser
     QTest::newRow("TianDiTu") << QStringLiteral("TianDiTu Satellite") << true << true;
     QTest::newRow("Bing") << QStringLiteral("Bing Road") << false << true;

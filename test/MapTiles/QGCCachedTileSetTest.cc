@@ -332,7 +332,7 @@ void QGCCachedTileSetTest::_testSetOfAMapThatForbidsDownloadsStartsNone()
 {
     // As earlier versions left them, with tiles still to download
     QGCCachedTileSet tileSet(QStringLiteral("test"));
-    tileSet.setType(QStringLiteral("Street Map"));
+    tileSet.setType(QStringLiteral("OpenStreetMap"));
     tileSet.setTotalTileCount(1);
 
     expectLogMessage("MapTiles.QGCCachedTileSet", QtWarningMsg, QRegularExpression(QStringLiteral("must not be downloaded")));

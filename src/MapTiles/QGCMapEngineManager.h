@@ -36,6 +36,7 @@ class QGCMapEngineManager : public QObject
     Q_PROPERTY(int                 actionProgress READ   actionProgress                        NOTIFY actionProgressChanged)
     Q_PROPERTY(int                 selectedCount  READ   selectedCount                         NOTIFY selectedCountChanged)
     Q_PROPERTY(QmlObjectListModel* tileSets       READ   tileSets                              NOTIFY tileSetsChanged)
+    Q_PROPERTY(QString             chosenMap      READ   chosenMap                             NOTIFY chosenMapChanged)
     Q_PROPERTY(QString             errorMessage   READ   errorMessage                          NOTIFY errorMessageChanged)
     Q_PROPERTY(QString             tileCountStr   READ   tileCountStr                          NOTIFY tileCountChanged)
     Q_PROPERTY(QString             tileSizeStr    READ   tileSizeStr                           NOTIFY tileSizeChanged)
@@ -81,6 +82,7 @@ public:
     Q_INVOKABLE void updateForCurrentView(double lon0, double lat0, double lon1, double lat1, int minZoom, int maxZoom, const QString& mapName);
 
     Q_INVOKABLE static QString loadSetting(const QString& key, const QString& defaultValue);
+    /// The types of a provider's maps. None for a provider whose only map has the provider's name.
     Q_INVOKABLE static QStringList mapTypeList(const QString& provider);
     Q_INVOKABLE static void saveSetting(const QString& key, const QString& value);
 
@@ -100,6 +102,10 @@ public:
     int selectedCount() const;
 
     QmlObjectListModel* tileSets() { return _tileSets; }
+
+    /// Name of the map that the user chose. The settings hold it as a provider and a type, which are set one after the
+    /// other: while they name no map, the one chosen before stays.
+    QString chosenMap() const { return _chosenMap; }
 
     QString errorMessage() const { return _errorMessage; }
 
@@ -140,6 +146,7 @@ public:
 
 signals:
     void actionProgressChanged();
+    void chosenMapChanged();
     void errorMessageChanged();
     void fetchElevationChanged();
     void freeDiskSpaceChanged();
@@ -167,6 +174,14 @@ private slots:
     void _handleExtractionProgress(qreal progress);
 
 private:
+    /// The maps that can be shown: every one but the elevation
+    static QStringList _imageryMapList();
+    /// Name of the map of the provider and type in the settings, which may be of none
+    static QString _mapOfSettings();
+    /// Makes saved settings that name no map name one: the first of their provider, or else the default. In
+    /// earlier versions the provider of OpenStreetMap was "Street".
+    static void _repairMapSettings();
+    void _updateChosenMap();
     /// @param anew true to list new objects for every set, as when the cache was replaced or reset
     void _fetchTileSets(bool anew);
     /// Loads every tile set anew: for when their ids no longer stand for the same sets
@@ -192,6 +207,7 @@ private:
     int _maxZoom = 0;
     int _actionProgress = 0;
     quint64 _setID = UINT64_MAX;
+    QString _chosenMap;
     QString _errorMessage;
     bool _fetchElevation = true;
     bool _importReplace = false;

@@ -118,7 +118,7 @@ class OpenStreetMapProvider : public MapProvider
 {
 public:
     OpenStreetMapProvider()
-        : MapProvider(QStringLiteral("Street Map"), QString(), QStringLiteral("png"), QGC_AVERAGE_TILE_SIZE, MapProvider::StreetMap)
+        : MapProvider(QStringLiteral("OpenStreetMap"), QString(), QStringLiteral("png"), QGC_AVERAGE_TILE_SIZE, MapProvider::StreetMap)
     {}
 
     const char* userAgent() const final { return "QGroundControl"; }

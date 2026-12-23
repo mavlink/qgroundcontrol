@@ -11,16 +11,20 @@
 
 #include "ArchiveFixtures.h"
 #include "ElevationMapProvider.h"
+#include "Fact.h"
 #include "FileFixtures.h"
 #include "Fixtures/CannedNetwork.h"
+#include "FlightMapSettings.h"
 #include "MBTilesTestFile.h"
 #include "QGCCachedTileSet.h"
 #include "QGCMapEngine.h"
 #include "QGCMapEngineManager.h"
 #include "QGCMapTasks.h"
+#include "QGCMapUrlEngine.h"
 #include "QGCTileCacheDatabase.h"
 #include "QmlObjectListModel.h"
 #include "ScriptedTerrainDataMonitor.h"
+#include "SettingsManager.h"
 #include "UnitTest.h"
 #include "UnitTestTileGenerator.h"
 
@@ -511,6 +515,89 @@ void QGCMapEngineManagerTest::_clearingTheCacheLeavesTileSetsAndTheirDownloads()
     }
     QTRY_VERIFY_WITH_TIMEOUT(listed->complete(), TestTimeout::mediumMs());
     waitForTileCache();
+}
+
+void QGCMapEngineManagerTest::_providerAndTypeSelectEveryMap()
+{
+    // A word in the names of maps, but no provider
+    QCOMPARE(QGCMapEngineManager::mapTypeList(QStringLiteral("Street")), QStringList());
+
+    QStringList selectable;
+    for (const QString& provider : QGCMapEngineManager::mapProviderList()) {
+        const QStringList types = QGCMapEngineManager::mapTypeList(provider);
+        if (types.isEmpty()) {
+            selectable.append(provider);
+        }
+        for (const QString& type : types) {
+            selectable.append(provider + u' ' + type);
+        }
+    }
+    QStringList maps = UrlFactory::getProviderTypes();
+    for (const QString& elevation : UrlFactory::getElevationProviderTypes()) {
+        (void) maps.removeAll(elevation);
+    }
+    selectable.sort();
+    maps.sort();
+    QCOMPARE(selectable, maps);
+}
+
+void QGCMapEngineManagerTest::_chosenMapFollowsSettingsThatNameAMap()
+{
+    FlightMapSettings* const settings = SettingsManager::instance()->flightMapSettings();
+    settings->mapProvider()->setRawValue(QStringLiteral("Bing"));
+    settings->mapType()->setRawValue(QStringLiteral("Hybrid"));
+    const QGCMapEngineManager manager;
+    QSignalSpy chosenMapSpy(&manager, &QGCMapEngineManager::chosenMapChanged);
+
+    // The settings page sets the provider, then the type. There is no map "CustomURL Hybrid"
+    settings->mapProvider()->setRawValue(QStringLiteral("CustomURL"));
+    QCOMPARE(manager.chosenMap(), QStringLiteral("Bing Hybrid"));
+    settings->mapType()->setRawValue(QStringLiteral("Custom"));
+    QCOMPARE(manager.chosenMap(), QStringLiteral("CustomURL Custom"));
+    QCOMPARE(chosenMapSpy.count(), 1);
+
+    // Has no types: the one of the provider before stays set
+    settings->mapProvider()->setRawValue(QStringLiteral("OpenAIP"));
+    QCOMPARE(manager.chosenMap(), QStringLiteral("OpenAIP"));
+    QCOMPARE(chosenMapSpy.count(), 2);
+
+    // Terrain is no map to look at
+    settings->mapProvider()->setRawValue(QString::fromLatin1(QGCTerrainElevationProvider::kProviderKey));
+    QCOMPARE(manager.chosenMap(), QStringLiteral("OpenAIP"));
+    QCOMPARE(chosenMapSpy.count(), 2);
+}
+
+void QGCMapEngineManagerTest::_savedSettingsThatNameNoMapAreRepaired_data()
+{
+    QTest::addColumn<QString>("provider");
+    QTest::addColumn<QString>("type");
+    QTest::addColumn<QString>("repairedProvider");
+    QTest::addColumn<QString>("repairedType");  // empty if the provider has no types
+
+    QTest::newRow("OpenStreetMap, as earlier versions saved it") << QStringLiteral("Street") << QStringLiteral("Street Map") << QStringLiteral("OpenStreetMap") << QString();
+    QTest::newRow("a provider that is gone") << QStringLiteral("No Such Provider") << QStringLiteral("Map") << QStringLiteral("Bing") << QStringLiteral("Hybrid");
+    QTest::newRow("they name a map") << QStringLiteral("Esri") << QStringLiteral("Terrain") << QStringLiteral("Esri") << QStringLiteral("Terrain");
+}
+
+void QGCMapEngineManagerTest::_savedSettingsThatNameNoMapAreRepaired()
+{
+    QFETCH(QString, provider);
+    QFETCH(QString, type);
+    QFETCH(QString, repairedProvider);
+    QFETCH(QString, repairedType);
+
+    FlightMapSettings* const settings = SettingsManager::instance()->flightMapSettings();
+    settings->mapProvider()->setRawValue(provider);
+    settings->mapType()->setRawValue(type);
+
+    const QGCMapEngineManager manager;
+    QCOMPARE(settings->mapProvider()->rawValue().toString(), repairedProvider);
+    if (repairedType.isEmpty()) {
+        QCOMPARE(manager.chosenMap(), repairedProvider);
+    } else {
+        QCOMPARE(settings->mapType()->rawValue().toString(), repairedType);
+        QCOMPARE(manager.chosenMap(), repairedProvider + u' ' + repairedType);
+    }
 }
 
 UT_REGISTER_TEST(QGCMapEngineManagerTest)

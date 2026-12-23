@@ -233,8 +233,16 @@ void QGCCacheWorkerTest::_testFetchElevationTileMissServesSyntheticTerrain()
 
 void QGCCacheWorkerTest::_testFetchTileSets()
 {
+    const QString databasePath = tempFilePath("tile_sets.db");
+    {
+        QGCTileCacheDatabase db(databasePath);
+        QVERIFY(db.init());
+        QVERIFY(db.connectDB());
+        // The name that the map had in earlier versions
+        QVERIFY(db.createTileSet(QStringLiteral("Older Set"), QStringLiteral("Street Map"), 10.021, 10.02, 10.02, 10.021, 5, 5, QStringLiteral("OpenStreetMap"), 1).has_value());
+    }
     QGCCacheWorker worker;
-    worker.setDatabaseFile(tempFilePath("tile_sets.db"));
+    worker.setDatabaseFile(databasePath);
     QVERIFY(_startWorker(worker));
 
     // Wait for updateTotals after the fetch task completes to know all sets were emitted
@@ -249,9 +257,11 @@ void QGCCacheWorkerTest::_testFetchTileSets()
     QTRY_VERIFY_WITH_TIMEOUT(taskDone, TestTimeout::mediumMs());
     disconnect(totalsConn);
 
-    QCOMPARE(sets.size(), 1);
+    QCOMPARE(sets.size(), 2);
     QVERIFY(sets[0]->defaultSet());
     QCOMPARE(sets[0]->name(), QStringLiteral("Default Tile Set"));
+    QCOMPARE(sets[1]->name(), QStringLiteral("Older Set"));
+    QCOMPARE(sets[1]->mapTypeStr(), QStringLiteral("OpenStreetMap"));
     qDeleteAll(sets);
 
     worker.stop();

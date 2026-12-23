@@ -22,13 +22,12 @@ GeoMapView {
     rotationGesturesEnabled: false
     sharedHeading: false
     saveSharedView: false
-    mapType: _fmSettings.mapProvider.rawValue + " " + _fmSettings.mapType.rawValue
+    mapType: QGroundControl.mapEngineManager.chosenMap
 
     property var tileSet: null
 
     property var _settingsManager: QGroundControl.settingsManager
     property var _settings: _settingsManager.offlineMapsSettings
-    property var _fmSettings: _settingsManager.flightMapSettings
 
     property bool isMapInteractive: false
     property bool _showPreview: true
@@ -76,7 +75,7 @@ GeoMapView {
     }
 
     function addNewSet() {
-        mapType = _fmSettings.mapProvider.rawValue + " " + _fmSettings.mapType.rawValue
+        mapType = QGroundControl.mapEngineManager.chosenMap
         // The view picks another map if this one cannot be downloaded
         _addNewSetViewObject = addNewSetViewComponent.createObject(_map)
         isMapInteractive = true
