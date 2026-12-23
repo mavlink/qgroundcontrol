@@ -41,6 +41,7 @@ def configuration():
         ("appimage", "linuxdeploy"),
         ("qt", "modules"),
         ("tools", "grype"),
+        ("tools", "syft"),
     ],
 )
 def test_consumed_fields_are_required(section, key):

@@ -179,6 +179,77 @@ function(qgc_generate_test_labels target)
 endfunction()
 
 # ----------------------------------------------------------------------------
+# Valgrind Tests
+# ----------------------------------------------------------------------------
+
+# Adds a registered test, run as the remaining arguments, to the list of the check-memcheck targets. They have a list of
+# their own because a test's TIMEOUT overrides `ctest --timeout`, and Valgrind needs several times as long.
+function(_qgc_add_memcheck_test name timeout)
+    if(NOT VALGRIND_EXECUTABLE)
+        return()
+    endif()
+    math(EXPR _timeout "${timeout} * ${QGC_VALGRIND_TIMEOUT_MULTIPLIER}")
+    _qgc_function_timeout(_function_timeout_ms ${_timeout})
+    list(JOIN ARGN "]==] [==[" _command)
+    set(_test "add_test(${name} [==[${_command}]==])\nset_tests_properties(${name} PROPERTIES TIMEOUT ${_timeout} WORKING_DIRECTORY [==[${CMAKE_BINARY_DIR}]==]")
+    foreach(
+        _property IN
+        ITEMS
+            ENVIRONMENT
+            ENVIRONMENT_MODIFICATION
+            FAIL_REGULAR_EXPRESSION
+            LABELS
+            PROCESSORS
+            RESOURCE_LOCK
+            SKIP_REGULAR_EXPRESSION
+    )
+        get_test_property(${name} ${_property} _value)
+        if(_value)
+            string(REGEX REPLACE "QTEST_FUNCTION_TIMEOUT=[0-9]+" "QTEST_FUNCTION_TIMEOUT=${_function_timeout_ms}" _value "${_value}")
+            string(APPEND _test " ${_property} [==[${_value}]==]")
+        endif()
+    endforeach()
+    set_property(GLOBAL APPEND_STRING PROPERTY QGC_MEMCHECK_TESTS "${_test})\n")
+endfunction()
+
+# Writes the list where the check-memcheck targets (Sanitizers.cmake) run ctest.
+function(_qgc_generate_memcheck_tests)
+    get_property(_tests GLOBAL PROPERTY QGC_MEMCHECK_TESTS)
+    if(_tests)
+        set(_directory "${CMAKE_BINARY_DIR}/memcheck/$<CONFIG>")
+        file(
+            GENERATE
+            OUTPUT "${_directory}/CTestTestfile.cmake"
+            CONTENT "${_tests}"
+        )
+        file(
+            GENERATE
+            OUTPUT "${_directory}/CTestCustom.cmake"
+            INPUT "${CMAKE_BINARY_DIR}/CTestCustom.cmake"
+        )
+        # `ctest -T` reads the tests of the BuildDirectory named here, not of its --test-dir.
+        file(READ "${CMAKE_BINARY_DIR}/DartConfiguration.tcl" _configuration)
+        string(REGEX REPLACE "(\nBuildDirectory: )[^\n]*" "\\1${_directory}" _configuration "${_configuration}")
+        file(
+            GENERATE
+            OUTPUT "${_directory}/DartConfiguration.tcl"
+            CONTENT "${_configuration}"
+        )
+    endif()
+endfunction()
+cmake_language(DEFER DIRECTORY "${CMAKE_SOURCE_DIR}" CALL _qgc_generate_memcheck_tests)
+
+# Qt Test aborts when a test function runs this long, and the stacks are printed. That must come before CTest kills
+# the suite without a trace, but after a wait of TestTimeout::longMs(), a minute on CI, has reported its failure.
+function(_qgc_function_timeout out_var timeout)
+    math(EXPR _milliseconds "${timeout} * 1000 / 2 + 5000")
+    set(${out_var}
+        ${_milliseconds}
+        PARENT_SCOPE
+    )
+endfunction()
+
+# ----------------------------------------------------------------------------
 # add_qgc_test()
 # ----------------------------------------------------------------------------
 # Registers a test with CTest and configures properties.
@@ -258,7 +329,7 @@ function(add_qgc_test test_name)
         set(_timeout ${QGC_TEST_TIMEOUT_DEFAULT})
     endif()
 
-    set(_base_test_env "QT_LOGGING_RULES=*.debug=false")
+    set(_base_test_env "")
     if(NOT QGC_TEST_ONSCREEN)
         # Offscreen plugin + software Quick backend; LIBGL_ALWAYS_SOFTWARE forces the
         # GLX path (under xvfb, see cmake_helper.py) onto Mesa llvmpipe, no GPU needed.
@@ -278,10 +349,8 @@ function(add_qgc_test test_name)
         endforeach()
     endif()
 
-    # Qt Test aborts when a test function runs this long, and the stacks are printed. That must come before CTest kills
-    # the suite without a trace, but after a wait of TestTimeout::longMs(), a minute on CI, has reported its failure.
     if(_timeout GREATER 0)
-        math(EXPR _function_timeout_ms "${_timeout} * 1000 / 2 + 5000")
+        _qgc_function_timeout(_function_timeout_ms ${_timeout})
         list(APPEND _base_test_env "QTEST_FUNCTION_TIMEOUT=${_function_timeout_ms}")
     endif()
 
@@ -346,6 +415,8 @@ function(add_qgc_test test_name)
         if(ARG_RESOURCE_LOCK)
             set_tests_properties(${_ctest_name} PROPERTIES RESOURCE_LOCK "${ARG_RESOURCE_LOCK}")
         endif()
+
+        _qgc_add_memcheck_test(${_ctest_name} ${_timeout} ${_ctest_command})
     endforeach()
 
 endfunction()

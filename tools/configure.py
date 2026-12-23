@@ -20,6 +20,7 @@ from pathlib import Path
 import _bootstrap as _bootstrap
 from common.file_traversal import find_repo_root
 from qgc_tools.cmake_configure import CMakeConfig, configure
+from qgc_tools.configure_inputs import check_result_cache_args
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -105,14 +106,16 @@ def main(argv: list[str] | None = None) -> int:
     if source_dir == Path(".") and Path(__file__).parent.name == "tools":
         source_dir = find_repo_root(Path(__file__))
 
+    source_dir = source_dir.resolve()
     config = CMakeConfig(
-        source_dir=source_dir.resolve(),
+        source_dir=source_dir,
         build_dir=args.build_dir,
         build_type=args.build_type or "Debug",
         preset=args.preset,
         use_qt_cmake=not args.no_qt_cmake,
         qt_root=args.qt_root,
-        extra_args=args.extra_args,
+        # First, so an explicit -D wins.
+        extra_args=[*check_result_cache_args(source_dir), *args.extra_args],
     )
 
     return configure(config)

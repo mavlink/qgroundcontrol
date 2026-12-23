@@ -41,8 +41,9 @@ constexpr const char* kX264Encoder = "x264enc tune=zerolatency speed-preset=ultr
 constexpr const char* kH265Encoder = "x265enc tune=zerolatency speed-preset=ultrafast bitrate=2000 key-int-max=30 option-string=pools=none";
 
 // A tone as uncompressed RTP audio (L16), which the rtp plugin both pays and depays, so no audio codec is needed.
+// Too quiet to hear, as the tests play it on the host's audio device, but not zero: silence may be sent as gap buffers.
 constexpr const char* kTestAudio =
-    "audiotestsrc is-live=true wave=sine ! audio/x-raw,rate=8000,channels=1 ! audioconvert ! "
+    "audiotestsrc is-live=true wave=sine volume=0.0001 ! audio/x-raw,rate=8000,channels=1 ! audioconvert ! "
     "rtpL16pay name=pay1 pt=97";
 
 bool isRtsp(MockVideoStreamServer::StreamType type)

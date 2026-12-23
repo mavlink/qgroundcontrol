@@ -4,8 +4,9 @@
 # their try_compile runs: about 650, mostly libarchive and SDL3, which dominate a fresh configure.
 #
 # CI sets QGC_CHECK_RESULT_CACHE_DIR inside the restored compiler cache and salts the fingerprint
-# with the dependency declarations, runner image, and installed system packages. A developer build
-# tree already keeps its results in CMakeCache.txt and does not need this.
+# with the dependency declarations, runner image, and installed system packages. tools/configure.py
+# (`just configure`) keeps a developer's results in .cache/configure-checks, salted alike, for
+# `just rebuild` and further build directories; `just clean --cache` drops them.
 #
 # Result files are CMake scripts. Like ccache objects, they are trusted only within the cache
 # scope that produced them.

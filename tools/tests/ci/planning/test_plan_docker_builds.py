@@ -8,6 +8,7 @@ import sys
 from typing import TYPE_CHECKING
 
 import pytest
+from ci.planning import plan_docker_builds
 from ci.planning.plan_docker_builds import (
     load_variants,
     needs_full_matrix,
@@ -30,6 +31,7 @@ if TYPE_CHECKING:
         {"selector": "unknown"},
         {"target": None},
         {"ci_variant": ""},
+        {"artifact_pattern": "", "package_pattern": ""},
     ],
 )
 def test_variant_loader_rejects_invalid_fields(tmp_path: Path, change: dict) -> None:
@@ -103,7 +105,7 @@ def test_plan_builds_pull_request_filters_by_changes():
             "target": "linux",
             "variant": "linux-2204",
             "build_args": _LINUX_2204_BUILD_ARGS,
-            "artifact_pattern": "QGroundControl-*.AppImage",
+            "artifact_pattern": "",
             "package_pattern": "*.deb",
             "push_target": "",
         },
@@ -112,7 +114,7 @@ def test_plan_builds_pull_request_filters_by_changes():
             "target": "linux",
             "variant": "linux-2604",
             "build_args": _LINUX_2604_BUILD_ARGS,
-            "artifact_pattern": "QGroundControl-*.AppImage",
+            "artifact_pattern": "",
             "package_pattern": "*.deb",
             "push_target": "",
         },
@@ -121,7 +123,7 @@ def test_plan_builds_pull_request_filters_by_changes():
             "target": "linux",
             "variant": "linux-debian",
             "build_args": _LINUX_DEBIAN_BUILD_ARGS,
-            "artifact_pattern": "QGroundControl-*.AppImage",
+            "artifact_pattern": "",
             "package_pattern": "*.deb",
             "push_target": "",
         },
@@ -130,7 +132,7 @@ def test_plan_builds_pull_request_filters_by_changes():
             "target": "linux",
             "variant": "linux-fedora",
             "build_args": _LINUX_FEDORA_BUILD_ARGS,
-            "artifact_pattern": "QGroundControl-*.AppImage",
+            "artifact_pattern": "",
             "package_pattern": "*.rpm",
             "push_target": "",
         },
@@ -139,7 +141,7 @@ def test_plan_builds_pull_request_filters_by_changes():
             "target": "linux",
             "variant": "linux-arch",
             "build_args": _LINUX_ARCH_BUILD_ARGS,
-            "artifact_pattern": "QGroundControl-*.AppImage",
+            "artifact_pattern": "",
             "package_pattern": "*.pkg.tar.zst",
             "push_target": "",
         },
@@ -241,8 +243,6 @@ def test_application_pr_uses_representative_docker_variants():
         ["cmake/CPack.cmake"],
         [".github/build-config.json"],
         ["tools/setup/install_dependencies/_debian.py"],
-        ["src/CMakeLists.txt"],
-        ["src/Vehicle/CMakeLists.txt"],
         [".github/actions/docker/action.yml"],
         ["tools/uv.lock"],
         ["tools/.python-version"],
@@ -250,6 +250,36 @@ def test_application_pr_uses_representative_docker_variants():
 )
 def test_toolchain_and_unknown_diffs_use_full_matrix(files):
     assert needs_full_matrix(files)
+
+
+_SOURCE_LIST = "qt_add_library(Geo STATIC\n    Geo.cc\n)\n"
+_PACKAGE = "CPMAddPackage(\n    NAME geo\n    VERSION {}\n    OPTIONS $<IF:$<BOOL:1>,(a),(b)>\n)\n"
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "full"),
+    [
+        (_SOURCE_LIST, _SOURCE_LIST.replace("Geo.cc", "Geo.cc\n    New.cc"), False),
+        (_PACKAGE.format(1) + _SOURCE_LIST, _PACKAGE.format(1), False),
+        (_PACKAGE.format(1) + _SOURCE_LIST, _SOURCE_LIST + _PACKAGE.format(1), False),
+        (_PACKAGE.format(1), _PACKAGE.format(2), True),
+        (_PACKAGE.format(1), _PACKAGE.format(1).replace("(b)", "(c)"), True),
+        ("", _PACKAGE.format(1), True),
+        ("find_package(Qt6 COMPONENTS Core)\n", "find_package(Qt6 COMPONENTS Quick)\n", True),
+        ("pkg_check_modules(A a)\n", "", True),
+    ],
+)
+def test_source_cmake_files_use_full_matrix_when_a_dependency_changes(
+    monkeypatch, before, after, full
+):
+    monkeypatch.setattr(plan_docker_builds, "get_changed_contents", lambda paths: (before, after))
+    for path in ("src/Utilities/Geo/CMakeLists.txt", "src/Utilities/Geo/GeographicLib.cmake"):
+        assert needs_full_matrix([path]) is full
+
+
+def test_source_cmake_files_with_unknown_contents_use_full_matrix(monkeypatch):
+    monkeypatch.setattr(plan_docker_builds, "get_changed_contents", lambda paths: None)
+    assert needs_full_matrix(["src/Vehicle/CMakeLists.txt"])
 
 
 @pytest.mark.parametrize(

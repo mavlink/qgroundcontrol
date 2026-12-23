@@ -101,13 +101,17 @@ jobs:
           target: ${{ matrix.target }}
           variant: ${{ matrix.variant }}
           build-args: ${{ matrix.build_args }}
+          create-appimage: ${{ matrix.artifact_pattern != '' }}
           # PR builds run PR-controlled Dockerfiles and dependencies; keep the Docker Hub token off them.
           docker-username: ${{ github.event_name != 'pull_request' && secrets.DOCKERHUB_USERNAME || '' }}
           docker-token: ${{ github.event_name != 'pull_request' && secrets.DOCKERHUB_TOKEN || '' }}
           push-image: ${{ matrix.push_target }}
 
+      # Only Ubuntu 24.04, the variant local builds default to, makes an AppImage: linux.yml builds
+      # the released one, and the others exist to test their distribution's native package.
       - name: Find build artifact
         id: artifact
+        if: matrix.artifact_pattern != ''
         run: >-
           python3 "${GITHUB_WORKSPACE}/tools/ci/packaging/find_artifact.py"
           --build-dir "${{ github.workspace }}/build"
@@ -118,6 +122,7 @@ jobs:
       # Per-distro artifact: `variant` keys the name so the parallel matrix entries
       # (linux, linux-debian, linux-fedora, linux-arch, ...) don't collide.
       - name: Upload build artifact
+        if: matrix.artifact_pattern != ''
         uses: actions/upload-artifact@v7
         with:
           name: qgroundcontrol-${{ matrix.variant }}
@@ -126,8 +131,8 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      # Native distro package (.deb/.rpm/.pkg.tar.zst) alongside the AppImage on
-      # x86_64 Linux variants; empty package_pattern (aarch64, Android) skips both.
+      # Native distro package (.deb/.rpm/.pkg.tar.zst) on x86_64 Linux variants; aarch64 and
+      # Android have an empty package_pattern.
       - name: Find native package
         id: package
         if: matrix.package_pattern != ''
@@ -193,58 +198,18 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Install Grype
+      - name: Scan CPM dependencies
         if: github.event_name != 'pull_request'
-        id: install-grype
-        timeout-minutes: 5
-        run: python3 tools/ci/security/install_grype.py
-
-      - name: Scan SBOM with Grype
-        if: github.event_name != 'pull_request'
-        id: grype
-        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        uses: ./.github/actions/scan-image
         with:
-          grype-version: ${{ steps.install-grype.outputs.version }}
           sbom: cpm-sbom.cdx.json
-          fail-build: false
-          severity-cutoff: high
-          only-fixed: true
-          output-format: sarif
-
-      - name: Upload Grype results to GitHub Security
-        if: github.event_name != 'pull_request'
-        uses: github/codeql-action/upload-sarif@v4
-        with:
-          sarif_file: ${{ steps.grype.outputs.sarif }}
-          category: 'grype-${{ matrix.platform }}'
-
-      - name: Generate builder image SBOM
-        if: github.event_name != 'pull_request'
-        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
-        with:
-          image: ${{ steps.docker-build.outputs.image }}
-          format: cyclonedx-json
-          output-file: image-sbom.cdx.json
-          upload-artifact: false
-          upload-release-assets: false
+          category: grype-${{ matrix.platform }}
 
       - name: Scan builder image
         if: github.event_name != 'pull_request'
-        id: grype-image
-        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        uses: ./.github/actions/scan-image
         with:
-          grype-version: ${{ steps.install-grype.outputs.version }}
-          sbom: image-sbom.cdx.json
-          fail-build: false
-          severity-cutoff: high
-          only-fixed: true
-          output-format: sarif
-
-      - name: Upload image scan to GitHub Security
-        if: github.event_name != 'pull_request'
-        uses: github/codeql-action/upload-sarif@v4
-        with:
-          sarif_file: ${{ steps.grype-image.outputs.sarif }}
+          image: ${{ steps.docker-build.outputs.image }}
           category: grype-image-${{ matrix.variant }}
 
       - name: Save published image digest

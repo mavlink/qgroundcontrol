@@ -5,8 +5,8 @@ Ccache helper for CI: install compiler tools and plan build cache saves.
 Subcommands:
     install    Install the pinned compiler tools for this runner (ccache; mold and the
                sccache pilot on Linux)
-    save-plan  Decide which compiler and moc caches save-build-cache saves, pack the
-               snapshot artifact, and mark the job's caches saved
+    save-plan  Decide which compiler and moc caches save-build-cache saves, drop their
+               unused entries, pack the snapshot artifact, and mark the job's caches saved
 
 The build's cache hit rates are part of the job summary's Build section
 (cmake_helper.py build).
@@ -45,9 +45,11 @@ from common.net import fetch_release_member
 from common.platform import host_arch, is_linux, is_macos, is_windows
 from common.proc import run_captured
 from common.tool_version import probe_version, version_prefix_matches
+from moccache.trim import evict_unused
 from qgc_tools.compiler_cache import ccache_stats
 
 from ci.cache.build_cache_artifact import pack_snapshot
+from ci.cache.cache_plan import UNUSED_ENTRY_SECONDS
 
 # ---------------------------------------------------------------------------
 # Install
@@ -250,6 +252,17 @@ def save_decisions(
     return decisions[0], decisions[1]
 
 
+def evict_unused_objects(age: str) -> None:
+    """Drop the ccache objects unused for ``age`` (e.g. ``1d``) so they are not uploaded again."""
+    if not age or shutil.which("ccache") is None:
+        return
+    result = run_captured(["ccache", "--evict-older-than", age])
+    if result.returncode != 0:
+        gh_warning(f"Could not evict unused ccache objects: {result.stderr.strip()}")
+        return
+    print(f"Evicted ccache objects unused for {age}:\n{result.stdout.strip()}")
+
+
 class SavePlan(NamedTuple):
     artifact_path: str
     ccache_key: str
@@ -339,6 +352,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=env_flag("QGC_BUILD_CACHE_ARTIFACT"),
         help="Pack a snapshot for upload as a workflow artifact",
     )
+    plan.add_argument(
+        "--evict-older-than",
+        default=env_default("QGC_CCACHE_EVICT_OLDER_THAN"),
+        help="Drop ccache objects unused for this long before a save (e.g. 1d; empty: keep all)",
+    )
 
     return parser.parse_args(argv)
 
@@ -358,6 +376,12 @@ def main(argv: list[str] | None = None) -> int:
             args.docker_report,
             args.moccache_dir,
         )
+        # A Docker build evicts in its container, which has the ccache that wrote the objects.
+        if decisions[0] and args.docker_report is None:
+            evict_unused_objects(args.evict_older_than)
+        if decisions[1]:
+            removed = evict_unused(args.moccache_dir, UNUSED_ENTRY_SECONDS)
+            print(f"Evicted {removed} unused moc cache entries")
         plan = plan_save(
             decisions,
             ccache_key=args.ccache_key,

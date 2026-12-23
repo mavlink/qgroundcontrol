@@ -121,16 +121,16 @@ COPY .github/build-config.json /tmp/.github/
 COPY tools/_bootstrap.py /tmp/tools/
 COPY tools/common/ /tmp/tools/common/
 COPY tools/qgc_tools/ /tmp/tools/qgc_tools/
-COPY tools/setup/read_config.py tools/setup/install_qt.py /tmp/tools/setup/
+COPY tools/setup/install_android.py tools/setup/install_qt.py /tmp/tools/setup/
 COPY tools/setup/qt_installer/ /tmp/tools/setup/qt_installer/
 COPY tools/setup/install_dependencies/ /tmp/tools/setup/install_dependencies/
-COPY deploy/docker/install_android_sdk.sh /tmp/deploy/docker/
 RUN python3 /tmp/tools/setup/install_dependencies --platform debian --category android && \
-    bash /tmp/deploy/docker/install_android_sdk.sh /etc/profile.d/qgc-android.sh && \
+    python3 /tmp/tools/setup/install_android.py --accept-licenses --system-jdk \
+        --sdk-root /opt/android-sdk --env-file /etc/profile.d/qgc-android.sh && \
     for kit in android_arm64_v8a android_armv7 android_x86_64; do \
         python3 /tmp/tools/setup/install_qt.py install --from-config --host all_os --target android --arch "${kit}" --outdir /opt/Qt || exit 1; \
     done && \
-    rm -rf /var/lib/apt/lists/* /tmp/tools /tmp/.github /tmp/deploy
+    rm -rf /var/lib/apt/lists/* /tmp/tools /tmp/.github
 
 FROM linux AS devcontainer-android-arm64
 
@@ -212,8 +212,10 @@ RUN python3 /tmp/tools/setup/install_dependencies --platform debian --category a
 
 ENV ANDROID_SDK_ROOT=/opt/android-sdk
 ENV ANDROID_HOME=$ANDROID_SDK_ROOT
-COPY deploy/docker/install_android_sdk.sh /tmp/deploy/docker/
-RUN bash /tmp/deploy/docker/install_android_sdk.sh /etc/profile.d/qgc.sh
+COPY tools/setup/install_android.py /tmp/tools/setup/
+# The profile script sorts before qgc.sh, whose PATH below uses its variables.
+RUN python3 /tmp/tools/setup/install_android.py --accept-licenses --system-jdk \
+        --sdk-root "$ANDROID_SDK_ROOT" --env-file /etc/profile.d/qgc-android.sh
 
 ENV QT_PATH="/opt/Qt"
 ENV QT_HOST="linux"
@@ -228,9 +230,9 @@ RUN python3 /tmp/tools/setup/install_qt.py install --from-config --host "$QT_HOS
     echo "export QT_ROOT_DIR_ARM64=$QT_PATH/$QT_VERSION/$QT_TARGET_ARCH_ARM64" >> /etc/profile.d/qgc.sh && \
     echo "export QT_HOST_PATH=$QT_PATH/$QT_VERSION/$QT_HOST_DIR" >> /etc/profile.d/qgc.sh
 
-RUN echo 'export PATH=$JAVA_HOME/bin:/usr/lib/ccache:$QT_HOST_PATH/bin:$QT_ROOT_DIR_ARM64/bin:$PATH:$ANDROID_SDK_ROOT/tools:$ANDROID_SDK_ROOT/platform-tools:$ANDROID_SDK_ROOT/cmdline-tools/latest/bin:$ANDROID_BUILD_TOOLS_DIR:$ANDROID_NDK_ROOT' >> /etc/profile.d/qgc.sh
+RUN echo 'export PATH=$JAVA_HOME/bin:$QT_HOST_PATH/bin:$QT_ROOT_DIR_ARM64/bin:$PATH:$ANDROID_SDK_ROOT/tools:$ANDROID_SDK_ROOT/platform-tools:$ANDROID_SDK_ROOT/cmdline-tools/latest/bin:$ANDROID_BUILD_TOOLS_DIR:$ANDROID_NDK_ROOT' >> /etc/profile.d/qgc.sh
 
-RUN rm -rf /tmp/tools /tmp/.github /tmp/deploy
+RUN rm -rf /tmp/tools /tmp/.github
 COPY deploy/docker/entrypoint.sh deploy/docker/entrypoint.py /
 ENTRYPOINT ["/bin/bash", "-l", "/entrypoint.sh"]
 CMD ["Release"]

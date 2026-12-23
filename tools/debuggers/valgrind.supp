@@ -51,6 +51,15 @@
    fun:*QFactoryLoader*
 }
 
+# QtDBus keeps each compound type that it registers until exit
+{
+   Qt_QDBus_registerComplexDBusType
+   Memcheck:Leak
+   match-leak-kinds: definite
+   fun:_Znwm
+   fun:*registerComplexDBusType*
+}
+
 # Qt font database initialization
 {
    Qt_QFontDatabase
@@ -148,6 +157,17 @@
    fun:g_malloc*
    ...
    fun:g_type_*
+}
+
+# Allocated once, when the library is loaded
+{
+   GLib_library_constructor
+   Memcheck:Leak
+   match-leak-kinds: definite
+   fun:malloc
+   fun:g_malloc
+   obj:*/libglib-2.0.so*
+   fun:call_init*
 }
 
 # ============================================================================

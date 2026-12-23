@@ -73,7 +73,7 @@ runs:
         INPUT_SAVE_CACHE: ${{ inputs.save-cache }}
         PR_NUMBER: ${{ github.event.pull_request.number }}
         COMPILER_CACHE_HASH: ${{ hashFiles('.github/build-config.json', 'tools/configs/ccache.conf') }}
-        MOC_CACHE_HASH: ${{ hashFiles('.github/build-config.json', 'cmake/Helpers.cmake', 'tools/moccache/*.py', 'tools/moccache_launcher.py') }}
+        MOC_CACHE_HASH: ${{ hashFiles('.github/build-config.json', 'cmake/Launchers.cmake', 'tools/moccache/*.py', 'tools/moccache_launcher.py') }}
         GST_SDK_FILES_HASH: ${{ hashFiles('cmake/GStreamer/Packages.cmake', 'cmake/GStreamer/Acquire.cmake', 'cmake/GStreamer/acquire/*.cmake') }}
       run: python3 "${GITHUB_WORKSPACE}/tools/ci/cache/cache_plan.py"
 
@@ -106,16 +106,26 @@ runs:
         key: ${{ steps.plan.outputs.ccache_key }}
         restore-keys: ${{ steps.plan.outputs.ccache_restore_keys }}
 
+    # Adds what this pull request's earlier runs measured to the results in the compiler cache.
+    - name: Restore configure-check results
+      if: steps.plan.outputs.check_results_key != ''
+      continue-on-error: true
+      uses: actions/cache/restore@v6
+      with:
+        path: .cache/ccache/qgc-configure-checks
+        key: ${{ steps.plan.outputs.check_results_key }}
+        restore-keys: ${{ steps.plan.outputs.check_results_restore_keys }}
+
     # moccache entries are content-addressed and basedir-normalized, so they
     # are safe to share across build types and branches; keys exist only for
     # platform scoping, implementation versioning, and eviction.
     #
-    # The saved key ends in build type + variant + key-suffix + run id + attempt so every saving job
+    # The saved key holds build type + variant + key-suffix + run id + attempt so every saving job
     # (including matrix legs sharing host/target and re-run attempts) writes a
     # fresh cache (an exact-key hit would otherwise freeze the cache: new
     # entries from jobs like linux-emulator or custom builds would never be
-    # saved back). Lookups go through the restore-keys prefixes, and each save
-    # includes the restored entries, so caches converge over successive runs.
+    # saved back). Lookups go through the restore-keys prefixes, the job's own
+    # leg first, and each save includes the restored entries.
     # MOCCACHE_MAX_SIZE (set by the launcher) bounds growth via LRU trim.
     - name: Restore moc output (moccache)
       id: moccache

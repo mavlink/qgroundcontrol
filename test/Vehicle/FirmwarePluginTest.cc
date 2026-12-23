@@ -1,9 +1,16 @@
 #include "FirmwarePluginTest.h"
 
+#include <memory>
+
+#include <QtCore/QFile>
+#include <QtCore/QJsonDocument>
+#include <QtCore/QJsonObject>
 #include <QtCore/QString>
 
 #include "APMFirmwarePlugin.h"
 #include "ArduCopterFirmwarePlugin.h"
+#include "ArduPlaneFirmwarePlugin.h"
+#include "ArduRoverFirmwarePlugin.h"
 #include "ArduSubFirmwarePlugin.h"
 #include "FirmwarePlugin.h"
 #include "Vehicle.h"
@@ -160,6 +167,89 @@ void FirmwarePluginTest::_pressureOffsetMonotonic()
     QCOMPARE(sea, 0.0);
     QVERIFY(midAltitude < sea);
     QVERIFY(highAltitude < midAltitude);
+}
+
+namespace {
+
+/// Parameters of a bundled ArduPilot metadata file by name, or empty when the file is not bundled
+QJsonObject apmParamMetaData(const QString& vehicle, int minorVersion)
+{
+    QFile file(QStringLiteral(":/FirmwarePlugin/APM/APMParameterFactMetaData.%1.4.%2.json").arg(vehicle).arg(minorVersion));
+    if (!file.open(QIODevice::ReadOnly)) {
+        return {};
+    }
+
+    QJsonObject params;
+    const QJsonObject groups = QJsonDocument::fromJson(file.readAll()).object();
+    for (const QJsonValue& group : groups) {
+        const QJsonObject groupParams = group.toObject();
+        for (auto it = groupParams.constBegin(); it != groupParams.constEnd(); ++it) {
+            params.insert(it.key(), it.value());
+        }
+    }
+    return params;
+}
+
+std::unique_ptr<FirmwarePlugin> apmFirmwarePlugin(const QString& vehicle)
+{
+    if (vehicle == QStringLiteral("Copter")) {
+        return std::make_unique<ArduCopterFirmwarePlugin>();
+    }
+    if (vehicle == QStringLiteral("Plane")) {
+        return std::make_unique<ArduPlaneFirmwarePlugin>();
+    }
+    if (vehicle == QStringLiteral("Rover")) {
+        return std::make_unique<ArduRoverFirmwarePlugin>();
+    }
+    return std::make_unique<ArduSubFirmwarePlugin>();
+}
+
+}  // namespace
+
+void FirmwarePluginTest::_apmRemapEntriesAreStraightRenames_data()
+{
+    QTest::addColumn<QString>("vehicle");
+
+    QTest::newRow("copter") << QStringLiteral("Copter");
+    QTest::newRow("plane") << QStringLiteral("Plane");
+    QTest::newRow("rover") << QStringLiteral("Rover");
+    QTest::newRow("sub") << QStringLiteral("Sub");
+}
+
+// A remapped name is read and written with the new name's metadata, so the old parameter must hold the same kind of value
+void FirmwarePluginTest::_apmRemapEntriesAreStraightRenames()
+{
+    QFETCH(QString, vehicle);
+
+    const std::unique_ptr<FirmwarePlugin> plugin = apmFirmwarePlugin(vehicle);
+    const FirmwarePlugin::remapParamNameMinorVersionRemapMap_t minorVersionRemaps = plugin->paramNameRemapMajorVersionMap().value(4);
+    QVERIFY(!minorVersionRemaps.isEmpty());
+
+    for (auto minorIt = minorVersionRemaps.constBegin(); minorIt != minorVersionRemaps.constEnd(); ++minorIt) {
+        const int renamedIn = minorIt.key();
+        const QJsonObject renamedParams = apmParamMetaData(vehicle, renamedIn);
+        QVERIFY2(!renamedParams.isEmpty(), qPrintable(QStringLiteral("no metadata for %1 4.%2").arg(vehicle).arg(renamedIn)));
+
+        QJsonObject previousParams;
+        for (int minor = renamedIn - 1; (minor >= 0) && previousParams.isEmpty(); minor--) {
+            previousParams = apmParamMetaData(vehicle, minor);
+        }
+        QVERIFY2(!previousParams.isEmpty(), qPrintable(QStringLiteral("no metadata for %1 before 4.%2").arg(vehicle).arg(renamedIn)));
+
+        const FirmwarePlugin::remapParamNameMap_t& remap = minorIt.value();
+        for (auto it = remap.constBegin(); it != remap.constEnd(); ++it) {
+            const QString entry = QStringLiteral("%1 4.%2 %3 <- %4").arg(vehicle).arg(renamedIn).arg(it.key(), it.value());
+            QVERIFY2(renamedParams.contains(it.key()), qPrintable(entry + QStringLiteral(": new name missing")));
+            QVERIFY2(previousParams.contains(it.value()), qPrintable(entry + QStringLiteral(": old name missing")));
+            QVERIFY2(!renamedParams.contains(it.value()), qPrintable(entry + QStringLiteral(": old name still present")));
+
+            const QJsonObject renamed = renamedParams.value(it.key()).toObject();
+            const QJsonObject previous = previousParams.value(it.value()).toObject();
+            for (const QString& field : {QStringLiteral("Units"), QStringLiteral("Values"), QStringLiteral("Bitmask")}) {
+                QVERIFY2(renamed.value(field) == previous.value(field), qPrintable(entry + QStringLiteral(": %1 differs").arg(field)));
+            }
+        }
+    }
 }
 
 UT_REGISTER_TEST(FirmwarePluginTest)

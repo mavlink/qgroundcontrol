@@ -12,7 +12,6 @@ on:
       - '.editorconfig'
       - '.pre-commit-config.yaml'
       - '.qmllint.ini'
-      - '.vale.ini'
       - 'ruff.toml'
       - 'pyrightconfig.json'
       - 'CMakeLists.txt'
@@ -40,6 +39,7 @@ on:
       - 'src/Vehicle/FactGroups/VehicleGPSFactGroup.h'
       - 'src/FactSystem/factmetadata.schema.json'
       - 'src/VideoManager/GStreamer/README.md'
+      - 'docs/.nvmrc'
       - 'docs/.vitepress/config.mjs'
       - 'docs/en/qgc-user-guide/getting_started/download_and_install.md'
   push:
@@ -84,6 +84,7 @@ jobs:
             CMakeLists.txt
             CMakePresets.json
             cmake
+            docs/.nvmrc
             docs/.vitepress/config.mjs
             docs/en/qgc-user-guide/getting_started/download_and_install.md
             justfile
@@ -150,7 +151,7 @@ jobs:
             .github
             cmake/GStreamer/PluginPolicy.cmake
             cmake/Helpers.cmake
-            cmake/ccache-launcher.cmd.in
+            cmake/Launchers.cmake
             deploy/docker/Dockerfile
             src/**/*.VehicleConfig.json
             tools

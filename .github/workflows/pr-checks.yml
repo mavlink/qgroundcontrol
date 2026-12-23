@@ -72,7 +72,7 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
-      # Non-blocking, unlike the title check: labels and the XL notice are advisory.
+      # Non-blocking, unlike the title check: labels are advisory.
       - name: Label PR by size
         continue-on-error: true
         env:

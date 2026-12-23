@@ -18,6 +18,7 @@ list(
 )
 
 include(Helpers)
+include(Launchers)
 
 # ----------------------------------------------------------------------------
 # Default Build Type
@@ -113,9 +114,14 @@ include(Git)
 # ----------------------------------------------------------------------------
 # Compiler Caching Configuration
 # ----------------------------------------------------------------------------
+qgc_forget_cached_launchers()
 if(QGC_USE_CACHE)
     qgc_config_caching()
 endif()
+
+include(HostEnvironment)
+qgc_warn_build_environment()
+qgc_skip_ccache_links()
 
 # ----------------------------------------------------------------------------
 # Project Declaration
@@ -154,6 +160,7 @@ include(GNUInstallDirs)
 include(FetchContent)
 include(CMakePrintHelpers)
 if(QGC_BUILD_TESTING OR QGC_BUILD_PORTABLE_TESTS)
+    qgc_set_memcheck_options()
     include(CTest)
     enable_testing()
 endif()
@@ -180,6 +187,7 @@ include(GitSparseCheckout)
 # ----------------------------------------------------------------------------
 # Toolchain Configuration (Compiler, Linker, Build Settings)
 # ----------------------------------------------------------------------------
+qgc_warn_ccache_compiler()
 include(Toolchain)
 
 # ----------------------------------------------------------------------------
@@ -188,6 +196,12 @@ include(Toolchain)
 include(PythonVenv)
 find_package(Python3 ${QGC_PYTHON_VERSION} REQUIRED COMPONENTS Interpreter)
 include(QGCQmlCodegen)
+
+# Set before a dependency looks for pkg-config itself: on macOS it could find the tools environment's launcher.
+if(CMAKE_HOST_APPLE)
+    include(ApplePkgConfig)
+    qgc_find_apple_pkg_config(PKG_CONFIG_EXECUTABLE)
+endif()
 
 # ----------------------------------------------------------------------------
 # Output Directories
@@ -312,27 +326,6 @@ qgc_config_rcc_launcher()
 
 qt_standard_project_setup(REQUIRES ${QGC_QT_MINIMUM_VERSION} SUPPORTS_UP_TO ${QGC_QT_MAXIMUM_VERSION} I18N_SOURCE_LANGUAGE en)
 
-# ----------------------------------------------------------------------------
-# Qt Policies (Enable modern Qt6 behaviors)
-# ----------------------------------------------------------------------------
-qt_policy(
-    SET
-    QTP0001
-    NEW # Modern resource handling
-    SET
-    QTP0002
-    NEW # New behavior for QML module URI
-    SET
-    QTP0003
-    NEW # Better QML type registration
-    SET
-    QTP0004
-    NEW # Improved translation handling
-    SET
-    QTP0005
-    NEW # Enhanced deployment handling
-)
-
 if(QT_QML_NO_CACHEGEN)
     add_compile_definitions(QT_QML_NO_CACHEGEN)
 endif()
@@ -417,12 +410,6 @@ qt_add_resources(
     BASE "${CMAKE_SOURCE_DIR}/resources"
     FILES
         ${QGC_APP_RESOURCES}
-)
-
-set_target_properties(
-    ${CMAKE_PROJECT_NAME}
-    PROPERTIES
-        ADDITIONAL_CLEAN_FILES "${CMAKE_BINARY_DIR}/ccache-launcher"
 )
 
 include(Sanitizers)

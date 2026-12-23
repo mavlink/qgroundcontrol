@@ -9,14 +9,13 @@ coverage:
 
   # No project or patch check on pull requests. Both were informational, and Codecov sometimes
   # left one of them "in progress" for good, which read as a workflow that was still running.
-  # Its pull request comment and the Build Results comment carry the numbers, and linux.yml
-  # enforces the thresholds (verify_coverage_thresholds.py).
+  # The Build Results comment carries the numbers, and linux.yml enforces the thresholds
+  # (verify_coverage_thresholds.py).
   status: false
 
-comment:
-  layout: "reach,diff,flags,tree,footer"
-  require_base: false
-  require_head: false
+# The Build Results comment links to Codecov for the changed lines. Codecov's own percentage counts
+# partly covered lines as missed, so the two comments disagreed.
+comment: false
 
 # gcovr reports only src/ and test/ (cmake/modules/Coverage.cmake)
 ignore:

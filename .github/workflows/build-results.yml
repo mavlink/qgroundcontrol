@@ -15,8 +15,6 @@ on:
       - Android
       - iOS
       - pre-commit-required
-      - pre-commit-required-wip
-      - pre-commit-optional
       - Code Analysis
       - CI Scripts
       - ClusterFuzzLite

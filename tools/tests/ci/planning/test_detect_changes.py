@@ -71,6 +71,22 @@ def test_pull_request_builds_only_relevant_changes(
     assert _should_build() is expected
 
 
+def test_changed_contents_hold_the_whole_file_from_before_and_after(
+    event: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    filler = "".join(f"# {line}\n" for line in range(50))
+    path = "src/CMakeLists.txt"
+    before, after = (f"CPMAddPackage(\n{filler}VERSION {n})" for n in (1, 2))
+    commit_files(tmp_path, {path: before + "\n"}, "before")
+    event.setenv("PR_BASE_SHA", git(tmp_path, "rev-parse", "HEAD"))
+    commit_files(tmp_path, {path: after + "\n", "src/other.cc": "x\n"}, "after")
+    contents = detect_changes.get_changed_contents([path])
+    assert contents is not None
+    assert contents[0].endswith(before)
+    assert contents[1].endswith(after)
+    assert "x" not in contents[1].splitlines()
+
+
 def test_pull_request_with_unknown_diff_builds(
     event: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

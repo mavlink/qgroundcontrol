@@ -45,10 +45,13 @@ def install_linux(platform: str, dry_run: bool = False, category: str | None = N
     if not manager.install(packages, dry_run, sudo=True):
         return False
 
-    if (not category or category == "core") and not _c.install_build_tools(dry_run):
+    desktop = category in (None, "build")
+    if (desktop or category == "core") and not _c.install_build_tools(dry_run):
+        return False
+    if category == "build" and not _c.install_ccache(dry_run):
         return False
 
-    if not category:
+    if desktop:
         print("\nCleaning up...")
         _c.run_command(manager.clean, dry_run, sudo=True)
 

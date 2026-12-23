@@ -22,14 +22,9 @@ Reading and validating `build-config.json`:
 
 ## CMake, Ninja, and Qt in CI
 
-- CI build jobs use `build.cmake_version` and `build.ninja_version`, installed by `build-setup` with
-  `lukka/get-cmake` after `setup-python` so they precede any CMake in `tools/.venv`.
-  `install-dependencies` installs neither, nor ccache and mold, which `cache` pins.
-- get-cmake resolves versions from the catalog in its release, so the CMake pin cannot exceed the
-  action's version
-  (`test_build_tools_contract.py::test_pinned_cmake_is_in_the_get_cmake_catalog_and_meets_the_minimum`).
-- Local `just` recipes use the `build` group's CMake, Ninja, and just. Renovate updates that lock and
-  the CI pin separately, so `test_cmake_version_alignment.py` ties only their major version.
+- CI build jobs and local `just` recipes use the CMake and Ninja of the `cmake` group in
+  `tools/uv.lock`, which `build-setup` always installs. `install-dependencies` installs neither, nor
+  ccache and mold, which `cache` pins.
 - `qt-install` installs Qt with QGC's installer (`tools/setup/qt_installer`, standard library plus
   `cmake -E tar`); `QGC_QT_INSTALLER` selects the aqtinstall fallback. It needs CMake already
   installed ([tools/README.md](../../tools/README.md#qt-installer)).
@@ -97,11 +92,13 @@ and what it would not cover.
   Android template pins these per Qt release, and newer ones can break it. Update them with Qt,
   following `<Qt>/<android kit>/src/android/templates/build.gradle` and `src/3rdparty/gradle`.
 - **Pins with SHA-256 digests** (`build-config.json` `tools`, Android OpenSSL (held to the 3.5 LTS
-  series), linuxdeploy, appimagetool, iOS CA bundle): add the new digests to the PR by hand.
+  series), linuxdeploy, appimagetool, iOS CA bundle): Renovate changes only the version, so run
+  `just update-tool <name>` on the PR's branch and push the digests. Dependency Review's
+  `Verify Pinned Checksums` job fails until they match the published ones; most of these tools are
+  not downloaded on PRs, so nothing else would.
 - **iOS CA bundle** (`gstreamer.ca_bundle_url`, the trust root for `rtsps://` on iOS): Renovate reads
-  dates from <https://curl.se/docs/caextract.html> and changes the URL. Set
-  `gstreamer.ca_bundle_sha256` to the hash in `<new URL>.sha256` and check it with
-  `curl -fsSL <new URL> | sha256sum`. Android takes its bundle from the GStreamer SDK.
+  dates from <https://curl.se/docs/caextract.html> and changes the URL; `just update-tool ca_bundle`
+  sets the digest. Android takes its bundle from the GStreamer SDK.
 
 ### Not updated by Renovate
 
@@ -113,5 +110,5 @@ and what it would not cover.
 
 Ubuntu base images take digest updates only, because each variant is named for its release; a
 base-image bump also updates the build args in `tools/tests/ci/planning/test_plan_docker_builds.py`.
-`test_build_tools_contract.py::test_schema_requires_the_pins_and_renovate_tracks_them` keeps the
+`test_build_tools_contract.py::test_renovate_tracks_every_pin` keeps the
 tracked `build-config.json` set in sync.

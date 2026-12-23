@@ -74,70 +74,31 @@ ArduPlaneFirmwarePlugin::ArduPlaneFirmwarePlugin(QObject* parent)
     updateAvailableFlightModes(availableFlightModes);
 
     if (!_remapParamNameIntialized) {
-        // ArduPilot 4.7: QuadPlane parameter renames and SI unit conversion
+        // ArduPilot 4.7 renames. Only names whose value carries over unchanged belong here: a rename that also
+        // changed units, scale or meaning (Q_WP_SPEED -> Q_WP_SPD, ARMING_CHECK -> ARMING_SKIPCHK, ...) must be read by its real name.
         FirmwarePlugin::remapParamNameMap_t& remapV4_7 = _remapParamName[4][7];
 
         // clang-format off
-        // Attitude controller
-        remapV4_7["Q_A_ANGLE_MAX"]       = QStringLiteral("Q_ANGLE_MAX");
-        remapV4_7["Q_A_ACC_R_MAX"]       = QStringLiteral("Q_A_ACCEL_R_MAX");
-        remapV4_7["Q_A_ACC_P_MAX"]       = QStringLiteral("Q_A_ACCEL_P_MAX");
-        remapV4_7["Q_A_ACC_Y_MAX"]       = QStringLiteral("Q_A_ACCEL_Y_MAX");
-        remapV4_7["Q_A_RATE_WPY_MAX"]    = QStringLiteral("Q_A_SLEW_YAW");
+        remapV4_7["Q_P_NE_VEL_P"]    = QStringLiteral("Q_P_VELXY_P");
+        remapV4_7["Q_P_NE_VEL_I"]    = QStringLiteral("Q_P_VELXY_I");
+        remapV4_7["Q_P_NE_VEL_D"]    = QStringLiteral("Q_P_VELXY_D");
+        remapV4_7["Q_P_NE_VEL_FLTE"] = QStringLiteral("Q_P_VELXY_FLTE");
+        remapV4_7["Q_P_NE_VEL_FLTD"] = QStringLiteral("Q_P_VELXY_FLTD");
+        remapV4_7["Q_P_NE_VEL_FF"]   = QStringLiteral("Q_P_VELXY_FF");
 
-        // Loiter
-        remapV4_7["Q_LOIT_SPEED_MS"]     = QStringLiteral("Q_LOIT_SPEED");
-        remapV4_7["Q_LOIT_ACC_MAX_M"]    = QStringLiteral("Q_LOIT_ACC_MAX");
-        remapV4_7["Q_LOIT_BRK_ACC_M"]    = QStringLiteral("Q_LOIT_BRK_ACCEL");
-        remapV4_7["Q_LOIT_BRK_JRK_M"]    = QStringLiteral("Q_LOIT_BRK_JERK");
+        remapV4_7["Q_P_D_VEL_P"]     = QStringLiteral("Q_P_VELZ_P");
+        remapV4_7["Q_P_D_VEL_I"]     = QStringLiteral("Q_P_VELZ_I");
+        remapV4_7["Q_P_D_VEL_D"]     = QStringLiteral("Q_P_VELZ_D");
+        remapV4_7["Q_P_D_VEL_FLTE"]  = QStringLiteral("Q_P_VELZ_FLTE");
+        remapV4_7["Q_P_D_VEL_FF"]    = QStringLiteral("Q_P_VELZ_FF");
 
-        // Pilot
-        remapV4_7["Q_PILOT_SPD_UP"]      = QStringLiteral("Q_PILOT_SPEED_UP");
-        remapV4_7["Q_PILOT_SPD_DN"]      = QStringLiteral("Q_PILOT_SPEED_DN");
-        remapV4_7["Q_PILOT_TKO_ALT_M"]   = QStringLiteral("Q_PILOT_TKOFF_ALT");
+        remapV4_7["Q_P_D_ACC_FLTD"]  = QStringLiteral("Q_P_ACCZ_FLTD");
+        remapV4_7["Q_P_D_ACC_FLTE"]  = QStringLiteral("Q_P_ACCZ_FLTE");
+        remapV4_7["Q_P_D_ACC_FLTT"]  = QStringLiteral("Q_P_ACCZ_FLTT");
+        remapV4_7["Q_P_D_ACC_FF"]    = QStringLiteral("Q_P_ACCZ_FF");
+        remapV4_7["Q_P_D_ACC_SMAX"]  = QStringLiteral("Q_P_ACCZ_SMAX");
 
-        // Position controller: Q_P_VELXY_* -> Q_P_NE_VEL_*
-        remapV4_7["Q_P_NE_VEL_P"]        = QStringLiteral("Q_P_VELXY_P");
-        remapV4_7["Q_P_NE_VEL_I"]        = QStringLiteral("Q_P_VELXY_I");
-        remapV4_7["Q_P_NE_VEL_D"]        = QStringLiteral("Q_P_VELXY_D");
-        remapV4_7["Q_P_NE_VEL_IMAX"]     = QStringLiteral("Q_P_VELXY_IMAX");
-        remapV4_7["Q_P_NE_VEL_FLTE"]     = QStringLiteral("Q_P_VELXY_FLTE");
-        remapV4_7["Q_P_NE_VEL_FLTD"]     = QStringLiteral("Q_P_VELXY_FLTD");
-        remapV4_7["Q_P_NE_VEL_FF"]       = QStringLiteral("Q_P_VELXY_FF");
-
-        // Position controller: Q_P_VELZ_* -> Q_P_D_VEL_*
-        remapV4_7["Q_P_D_VEL_P"]         = QStringLiteral("Q_P_VELZ_P");
-        remapV4_7["Q_P_D_VEL_I"]         = QStringLiteral("Q_P_VELZ_I");
-        remapV4_7["Q_P_D_VEL_D"]         = QStringLiteral("Q_P_VELZ_D");
-        remapV4_7["Q_P_D_VEL_IMAX"]      = QStringLiteral("Q_P_VELZ_IMAX");
-        remapV4_7["Q_P_D_VEL_FLTE"]      = QStringLiteral("Q_P_VELZ_FLTE");
-        remapV4_7["Q_P_D_VEL_FF"]        = QStringLiteral("Q_P_VELZ_FF");
-
-        // Position controller: Q_P_ACCZ_* -> Q_P_D_ACC_*
-        remapV4_7["Q_P_D_ACC_P"]         = QStringLiteral("Q_P_ACCZ_P");
-        remapV4_7["Q_P_D_ACC_I"]         = QStringLiteral("Q_P_ACCZ_I");
-        remapV4_7["Q_P_D_ACC_D"]         = QStringLiteral("Q_P_ACCZ_D");
-        remapV4_7["Q_P_D_ACC_IMAX"]      = QStringLiteral("Q_P_ACCZ_IMAX");
-        remapV4_7["Q_P_D_ACC_FLTD"]      = QStringLiteral("Q_P_ACCZ_FLTD");
-        remapV4_7["Q_P_D_ACC_FLTE"]      = QStringLiteral("Q_P_ACCZ_FLTE");
-        remapV4_7["Q_P_D_ACC_FLTT"]      = QStringLiteral("Q_P_ACCZ_FLTT");
-        remapV4_7["Q_P_D_ACC_FF"]        = QStringLiteral("Q_P_ACCZ_FF");
-        remapV4_7["Q_P_D_ACC_SMAX"]      = QStringLiteral("Q_P_ACCZ_SMAX");
-
-        // Waypoint navigation
-        remapV4_7["Q_WP_ACC"]            = QStringLiteral("Q_WP_ACCEL");
-        remapV4_7["Q_WP_ACC_CNR"]        = QStringLiteral("Q_WP_ACCEL_C");
-        remapV4_7["Q_WP_ACC_Z"]          = QStringLiteral("Q_WP_ACCEL_Z");
-        remapV4_7["Q_WP_RADIUS_M"]       = QStringLiteral("Q_WP_RADIUS");
-        remapV4_7["Q_WP_SPD"]            = QStringLiteral("Q_WP_SPEED");
-        remapV4_7["Q_WP_SPD_DN"]         = QStringLiteral("Q_WP_SPEED_DN");
-        remapV4_7["Q_WP_SPD_UP"]         = QStringLiteral("Q_WP_SPEED_UP");
-
-        // EKF
-        remapV4_7["EK3_FLOW_MAX"]        = QStringLiteral("EK3_MAX_FLOW");
-
-        // Common
-        remapV4_7["ARMING_SKIPCHK"]      = QStringLiteral("ARMING_CHECK");
+        remapV4_7["EK3_FLOW_MAX"]    = QStringLiteral("EK3_MAX_FLOW");
         // clang-format on
 
         _remapParamNameIntialized = true;

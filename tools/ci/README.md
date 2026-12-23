@@ -28,16 +28,15 @@ directories.
 
 ### `android/`
 
-Android SDK setup, build retry, and emulator smoke tests.
+Android SDK setup and emulator smoke tests.
 
 | Script | Purpose | Used by |
 | --- | --- | --- |
 | `android/android_apk_check.py` | Check the native libraries an Android APK ships. | `android.yml` |
 | `android/android_boot_test.py` | Run Android emulator boot smoke test for QGroundControl. | `actions/android-emulator-test` |
-| `android/android_build_retry.py` | Retry an Android build after a known intermittent Qt deployment-settings JSON truncation. Exits non-zero if the original failure was unrelated, so non-retriable errors surface fast. | `android.yml` |
 | `android/android_collect_diagnostics.py` | Collect Android emulator failure diagnostics for upload as a CI artifact. | `actions/android-emulator-test` |
 | `android/android_lint.py` | Run Android Lint on the Gradle project that androiddeployqt generated and report its errors. | `android.yml` |
-| `android/android_sdk_helper.py` | Install the Android SDK platform, build tools and NDK, retrying failed sdkmanager downloads. Exports the NDK paths to later steps and runs the Gradle wrapper once; `debug-keystore` instead creates the throwaway signing key for builds that have no release keystore. | `android.yml`, `actions/build-setup` |
+| `android/android_sdk_helper.py` | Install the pinned Android SDK and NDK into $ANDROID_SDK_ROOT with setup/install_android.py. Exports their paths to later steps and runs the Gradle wrapper once; `debug-keystore` instead creates the throwaway signing key for builds that have no release keystore. | `android.yml`, `actions/build-setup` |
 
 ### `cache/`
 
@@ -47,9 +46,9 @@ Compiler, moc, CPM, and GitHub Actions cache planning and maintenance.
 | --- | --- | --- |
 | `cache/build_cache_artifact.py` | Retain compiler caches outside GitHub's shared dependency-cache eviction pool. | `actions/cache`, `cache/cache_plan.py`, `cache/ccache_helper.py`, `cache/gh_cache_cleanup.py` |
 | `cache/cache_backend.py` | Detect the Actions cache backend for setup-python and export it to $GITHUB_ENV. | `actions/setup-python` |
-| `cache/cache_plan.py` | Plan the cache action: save policy, cache scope, keys, and job environment. | `actions/cache` |
+| `cache/cache_plan.py` | Plan the cache action: save policy, cache scope, keys, and job environment. | `actions/cache`, `cache/ccache_helper.py` |
 | `cache/ccache_helper.py` | Ccache helper for CI: install compiler tools and plan build cache saves. | `actions/cache`, `actions/save-build-cache` |
-| `cache/cpm_helper.py` | CPM helper for CI: dependency fingerprints, cache paths, and runner image seeds. | `actions/cache`, `cache/cache_plan.py` |
+| `cache/cpm_helper.py` | CPM helper for CI: the GStreamer SDK fingerprint, cache paths, and runner image seeds. | `actions/cache`, `cache/cache_plan.py` |
 | `cache/gh_cache_cleanup.py` | List and optionally delete GitHub Actions caches and superseded compiler-cache snapshots. | `cache-cleanup.yml` |
 
 ### `compile/`
@@ -87,6 +86,7 @@ Locate, validate, and boot-test packaged build outputs.
 | `packaging/appimage_container_boot.py` | Boot-test an AppImage in a clean container of a distribution it supports. | `linux.yml` |
 | `packaging/artifact_link.py` | Link an uploaded workflow artifact from the job summary. | `android.yml`, `ios.yml`, `actions/android-emulator-test`, `actions/cmake-build`, `actions/cmake-configure`, `actions/run-unit-tests`, `actions/verify-executable` |
 | `packaging/artifact_report.py` | Report a package's contents against master's artifact and check it for GPL-licensed GStreamer. | `actions/artifact-report` |
+| `packaging/check_notarization.py` | Fail early when Apple refuses to notarize for the signing account. | `macos.yml` |
 | `packaging/find_artifact.py` | Find exactly one build artifact by glob pattern and emit its path. | `android.yml`, `docker.yml` |
 | `packaging/macho_bundle_audit.py` | Audit a macOS app bundle's code signature and the libraries its Mach-O files load. | `packaging/verify_executable.py` |
 | `packaging/pe_dependency_audit.py` | Check that every DLL an installed Windows QGroundControl imports ships with it or is part of Windows. | `windows.yml` |
@@ -132,16 +132,17 @@ Build-results comments and reviews, job summaries, size and coverage reports, an
 | Script | Purpose | Used by |
 | --- | --- | --- |
 | `reporting/analysis_review.py` | Post a pull request's Code Analysis findings on its changed lines as one inline review. | `build-results.yml` |
-| `reporting/collect_build_status.py` | Collect the latest platform, pre-commit, Code Analysis, and other workflow status for a head SHA. | `build-results.yml` |
+| `reporting/collect_build_status.py` | Collect the latest platform, pre-commit, Code Analysis, and other workflow status for a head SHA. | `build-results.yml`, `reporting/rerun_transient.py` |
 | `reporting/download_artifacts.py` | Download build artifacts from completed platform workflow runs. | `build-results.yml` |
 | `reporting/generate_build_results_comment.py` | Generate the Build Results PR comment. | `build-results.yml` |
 | `reporting/gh_pr_size_label.py` | Apply the size/* label for a pull request's changed lines. | `pr-checks.yml` |
 | `reporting/junit_report.py` | Summarize CTest JUnit results in the job summary and annotate failed and slow tests. | `actions/run-unit-tests`, `reporting/generate_build_results_comment.py` |
 | `reporting/report_context.py` | Resolve a completed pull_request build's PR, and publish its build-results comment. | `build-results.yml`, `reporting/analysis_review.py` |
+| `reporting/rerun_transient.py` | Rerun a master push build's failed jobs once when all of them failed for a transient reason. | `rerun-transient.yml` |
 | `reporting/setup_summary.py` | Write the job summary's Setup section for build-setup. | `actions/build-setup` |
 | `reporting/size_analysis.py` | Analyze binary size using bloaty and standard tools. | `linux.yml` |
 | `reporting/verify_coverage_thresholds.py` | Verify a gcovr JSON coverage summary meets line and branch coverage thresholds. | `linux.yml` |
-| `reporting/workflow_runs.py` | Shared helpers for selecting and grouping GitHub workflow runs. | `reporting/analysis_review.py`, `reporting/collect_build_status.py`, `reporting/download_artifacts.py`, `reporting/generate_build_results_comment.py`, `reporting/report_context.py` |
+| `reporting/workflow_runs.py` | Shared helpers for selecting and grouping GitHub workflow runs. | `reporting/analysis_review.py`, `reporting/collect_build_status.py`, `reporting/download_artifacts.py`, `reporting/generate_build_results_comment.py`, `reporting/report_context.py`, `reporting/rerun_transient.py` |
 
 ### `runner/`
 
@@ -166,7 +167,7 @@ Dependency SBOM generation and vulnerability-scanner installation.
 | Script | Purpose | Used by |
 | --- | --- | --- |
 | `security/generate_cpm_sbom.py` | Generate a CycloneDX or SPDX SBOM from a CMake build directory's CPM package metadata. | `docker.yml`, `publish/attest_helper.py` |
-| `security/install_grype.py` | Install verified Linux Grype assets into the scan action's runner tool cache. | `devcontainer.yml`, `docker.yml` |
+| `security/install_anchore_tool.py` | Install a pinned, verified Grype or Syft where Anchore's scan and SBOM actions look for it. | `actions/attest-and-upload`, `actions/scan-image` |
 
 <!-- ci-script-index:end -->
 

@@ -263,8 +263,6 @@ leak:libgstlibav
 leak:libx265
 # libsrt, which gst-libav's FFmpeg loads: an allocation of its static initializers is reported now and then.
 leak:libsrt
-leak:QGCCorePlugin::QGCCorePlugin
-leak:QGCOptions::QGCOptions
 leak:AirframeComponentAirframes::insert
 leak:PX4AirframeLoader::loadAirframeMetaData
 "
@@ -346,56 +344,33 @@ if(NOT WIN32)
             message(STATUS "Using Valgrind suppressions: ${QGC_VALGRIND_SUPP}")
         endif()
 
-        # CTest memcheck configuration and targets (require QGC_BUILD_TESTING)
+        # CTest memcheck targets (require QGC_BUILD_TESTING); qgc_set_memcheck_options() sets Valgrind's options.
         if(QGC_BUILD_TESTING)
-            set(MEMORYCHECK_COMMAND "${VALGRIND_EXECUTABLE}")
-            set(MEMORYCHECK_TYPE Valgrind)
-            set(MEMORYCHECK_SUPPRESSIONS_FILE ${QGC_VALGRIND_SUPP})
-            set(MEMORYCHECK_COMMAND_OPTIONS
-                "--tool=memcheck" "--leak-check=full" "--show-leak-kinds=definite,possible" "--track-origins=yes" "--trace-children=yes" "--error-exitcode=1"
-                "--gen-suppressions=all" "--num-callers=50"
-                CACHE STRING "Valgrind command options"
-            )
-
             if(EXISTS "${CMAKE_SOURCE_DIR}/cmake/CTestCustom.cmake.in")
                 configure_file("${CMAKE_SOURCE_DIR}/cmake/CTestCustom.cmake.in" "${CMAKE_BINARY_DIR}/CTestCustom.cmake" @ONLY)
             endif()
-
-            math(EXPR QGC_VALGRIND_TIMEOUT "${QGC_VALGRIND_TIMEOUT_MULTIPLIER} * 100")
 
             # ====================================================================
             # Valgrind Memcheck Targets
             # ====================================================================
 
-            add_custom_target(
-                check-memcheck
-                COMMAND "${CMAKE_CTEST_COMMAND}" --build-config "$<CONFIG>" -T memcheck --output-on-failure --timeout ${QGC_VALGRIND_TIMEOUT}
-                WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
-                USES_TERMINAL
-                COMMENT "Running tests under Valgrind memcheck"
-                VERBATIM
-            )
-            add_dependencies(check-memcheck ${CMAKE_PROJECT_NAME})
-
-            add_custom_target(
-                check-memcheck-unit
-                COMMAND "${CMAKE_CTEST_COMMAND}" --build-config "$<CONFIG>" -T memcheck -L Unit --output-on-failure --timeout ${QGC_VALGRIND_TIMEOUT}
-                WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
-                USES_TERMINAL
-                COMMENT "Running unit tests under Valgrind memcheck"
-                VERBATIM
-            )
-            add_dependencies(check-memcheck-unit ${CMAKE_PROJECT_NAME})
-
-            add_custom_target(
-                check-memcheck-quick
-                COMMAND "${CMAKE_CTEST_COMMAND}" --build-config "$<CONFIG>" -T memcheck -LE "Slow|Integration" --output-on-failure --timeout ${QGC_VALGRIND_TIMEOUT}
-                WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
-                USES_TERMINAL
-                COMMENT "Running quick tests under Valgrind memcheck"
-                VERBATIM
-            )
-            add_dependencies(check-memcheck-quick ${CMAKE_PROJECT_NAME})
+            cmake_host_system_information(RESULT _logical_cores QUERY NUMBER_OF_LOGICAL_CORES)
+            # Half the cores: under Valgrind a test keeps a core busy and needs about a gigabyte.
+            math(EXPR _memcheck_jobs "(${_logical_cores} + 1) / 2")
+            # <target>|<ctest label filter>
+            foreach(_memcheck IN ITEMS "check-memcheck|" "check-memcheck-unit|-L;Unit" "check-memcheck-quick|-LE;Slow|Integration")
+                string(REGEX MATCH "^([^|]+)[|](.*)$" _ "${_memcheck}")
+                set(_memcheck_target ${CMAKE_MATCH_1})
+                add_custom_target(
+                    ${_memcheck_target}
+                    COMMAND "${CMAKE_CTEST_COMMAND}" --test-dir "${CMAKE_BINARY_DIR}/memcheck/$<CONFIG>" -T memcheck ${CMAKE_MATCH_2} --no-tests=error --output-on-failure
+                            --parallel ${_memcheck_jobs}
+                    USES_TERMINAL
+                    COMMENT "Running tests under Valgrind memcheck"
+                    VERBATIM
+                )
+                add_dependencies(${_memcheck_target} ${CMAKE_PROJECT_NAME})
+            endforeach()
         endif()
 
         # ========================================================================

@@ -1300,6 +1300,34 @@ wheels = [
 ]
 
 [[package]]
+name = "nodejs-wheel"
+version = "24.19.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "nodejs-wheel-binaries" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/23/4e/90211cc219742505baea0cbaac86d18fd9cc78b89e4a8695b05238ef5446/nodejs_wheel-24.19.0.tar.gz", hash = "sha256:ff479430d3ed9b964e7c44dce7a8b40aaa58c7fe8466acc883195477a93f0c44", size = 2968, upload-time = "2026-08-19T21:47:18.844Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ae/94/b29c133f65bb75e62b27f8a88237d70ec46b1a471ca356d66bad1111e542/nodejs_wheel-24.19.0-py3-none-any.whl", hash = "sha256:9bec7369a0b364e041bd129be385fdb29fb77efb7a8fbf0eb35752e8f841a9a8", size = 3986, upload-time = "2026-08-19T21:46:40.072Z" },
+]
+
+[[package]]
+name = "nodejs-wheel-binaries"
+version = "24.19.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/c0/76/7e97195e14346598565a0de4ca8bdbd5e634b3fb5b1ba590b7b1b89f8a63/nodejs_wheel_binaries-24.19.0.tar.gz", hash = "sha256:db217eef8cab8551667863379b08db4d9067403f6cbbe87481eb40edceb8aa9b", size = 8058, upload-time = "2026-08-19T21:47:19.671Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/8c/52/0774b52c7be8151ad9d5aff44edc100c3f13d6d8eb3765f63ffa40e69fe8/nodejs_wheel_binaries-24.19.0-py2.py3-none-macosx_13_0_arm64.whl", hash = "sha256:e12cbfd69089504e42fb14194ce734a9dcf3eb38c820ca63dd511d36fb964e9c", size = 56047203, upload-time = "2026-08-19T21:46:43.448Z" },
+    { url = "https://files.pythonhosted.org/packages/67/3a/4fdbbfecf2c23d52c0e3f68de7f7c1b3c97a26d328c69c5f6c49c48e340e/nodejs_wheel_binaries-24.19.0-py2.py3-none-macosx_13_0_x86_64.whl", hash = "sha256:1c890adf4b7e6556ccc1ca66c866bb81884b6c9a581dee4e530dc7f78fb9d514", size = 56219459, upload-time = "2026-08-19T21:46:48.45Z" },
+    { url = "https://files.pythonhosted.org/packages/5f/a8/0147149415195c59b8a72a594916bfb80d6be4d586f9fbfda313889e0efc/nodejs_wheel_binaries-24.19.0-py2.py3-none-manylinux_2_28_aarch64.whl", hash = "sha256:4e029dadfae1295876063c96b236f673487e8c27379fe146c1e2250283520227", size = 60588256, upload-time = "2026-08-19T21:46:53.298Z" },
+    { url = "https://files.pythonhosted.org/packages/f4/89/6631d0982353da1bb7bc00bb1988f702822c62b42634f57999ee53b5c337/nodejs_wheel_binaries-24.19.0-py2.py3-none-manylinux_2_28_x86_64.whl", hash = "sha256:4196a947bcc883f2003ab101762d729f3e99b5e86b75bd09151563403e2eceb8", size = 61123607, upload-time = "2026-08-19T21:46:58.117Z" },
+    { url = "https://files.pythonhosted.org/packages/32/a2/fa30f0841e4602995782e124359f9b910c7b481d98decf61ef0b2fc3ebfb/nodejs_wheel_binaries-24.19.0-py2.py3-none-musllinux_1_2_aarch64.whl", hash = "sha256:352e048ab4dd35e7de5f338d1cc4fcbf77a0e93da30bf7336a8217ee246b31d7", size = 62632842, upload-time = "2026-08-19T21:47:03.42Z" },
+    { url = "https://files.pythonhosted.org/packages/18/01/22d97ca72213f66cc386ee638db30c2e62757fdf761c6029074bced83d1c/nodejs_wheel_binaries-24.19.0-py2.py3-none-musllinux_1_2_x86_64.whl", hash = "sha256:28d078b2ced9e2069516e652dc4b1380e7a1a7f2d3934eccd1611586d283ba4c", size = 63250653, upload-time = "2026-08-19T21:47:07.938Z" },
+    { url = "https://files.pythonhosted.org/packages/88/d1/e3be8fa327a795bcaf7a19cd84299e338a7bce32ff0665fdce9cfa22573c/nodejs_wheel_binaries-24.19.0-py2.py3-none-win_amd64.whl", hash = "sha256:67e3abeb9c3830cae8c8487ae8a2af7cc27dfa75af06145cee5ca7d1857c81bd", size = 42448503, upload-time = "2026-08-19T21:47:12.093Z" },
+    { url = "https://files.pythonhosted.org/packages/1d/37/34cf28ba1691a060174948a9927fe61091982d6048b2e403071a9acce443/nodejs_wheel_binaries-24.19.0-py2.py3-none-win_arm64.whl", hash = "sha256:d9074c665ea68b04e183d82482c86dc907d3a9bd15eb6cf85542cb785266bb36", size = 40090155, upload-time = "2026-08-19T21:47:16.032Z" },
+]
+
+[[package]]
 name = "numpy"
 version = "2.5.5"
 source = { registry = "https://pypi.org/simple" }
@@ -1464,6 +1492,19 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/8e/ed/d504165ef79af6fafe25c76726cf30f544cc236002f7ed054f1d51adc4ff/pillow-13.0.0-pp312-pypy312_pp80-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:93ff9c9c3663ce23aaa5d0b6b6abac55359e2a0c06c7e30f3771829af816be63", size = 5464358, upload-time = "2026-10-16T22:18:02.779Z" },
     { url = "https://files.pythonhosted.org/packages/7b/fe/a10aba5503ca13e9e009b8bd0a1a4ce5584bdce246245fd6f3a83701369c/pillow-13.0.0-pp312-pypy312_pp80-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:e65dd6e75de67b2362a4fa3e16aa627595f65054dc4ec73d64680c84d592fa61", size = 6043514, upload-time = "2026-10-16T22:18:04.538Z" },
     { url = "https://files.pythonhosted.org/packages/c0/37/66b12dc476041fe523bca29c9d58fbf1ea92a4eaf73acfb9e993948f1191/pillow-13.0.0-pp312-pypy312_pp80-win_amd64.whl", hash = "sha256:567f20f1c75897d7663830da6ea8af719e03d712b1d9ee7f813319f9ece42e5a", size = 7366030, upload-time = "2026-10-16T22:18:06.638Z" },
+]
+
+[[package]]
+name = "pkgconf"
+version = "3.0.7.post0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "colorama", marker = "os_name == 'nt'" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/d1/fe/95bf0093f0f1bf02ca9aa935c73a8757863cdfdcd8f7d750d83e10d8d154/pkgconf-3.0.7.post0.tar.gz", hash = "sha256:26db22dbba85a818604ff49260c98748af9ded2d145eb6688dbc6ace055a1668", size = 293578, upload-time = "2026-09-22T02:51:34.002Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/df/ea/3d7f83f95f53190d1b9abb9f67b5dfdc3ece092110a0bc1fc60115dcfad9/pkgconf-3.0.7.post0-py3-none-macosx_10_9_x86_64.whl", hash = "sha256:3a688f02e12602b4a2be79d9a54ed598d5c44fc2fe042a7501aae53054e4688d", size = 65321, upload-time = "2026-09-22T02:51:14.861Z" },
+    { url = "https://files.pythonhosted.org/packages/bf/67/fcd20a9e78fd6bba952e982a86e98e0240a95a216143eab389cbef045d43/pkgconf-3.0.7.post0-py3-none-macosx_11_0_arm64.whl", hash = "sha256:47cbf6889d84297b9a4e1741ae016daa4e198f3ec8bab7ce74554cc50b77cce4", size = 63377, upload-time = "2026-09-22T02:51:16.091Z" },
 ]
 
 [[package]]
@@ -1967,10 +2008,15 @@ build = [
     { name = "meson" },
     { name = "ninja" },
     { name = "packaging" },
+    { name = "pkgconf", marker = "sys_platform == 'darwin'" },
     { name = "pre-commit" },
     { name = "prek" },
     { name = "pyyaml" },
     { name = "rust-just" },
+]
+cmake = [
+    { name = "cmake" },
+    { name = "ninja" },
 ]
 coverage = [
     { name = "defusedxml" },
@@ -1979,6 +2025,7 @@ coverage = [
     { name = "jinja2" },
     { name = "lxml" },
     { name = "packaging" },
+    { name = "pkgconf", marker = "sys_platform == 'darwin'" },
 ]
 dev = [
     { name = "aqtinstall" },
@@ -1996,6 +2043,7 @@ dev = [
     { name = "meson" },
     { name = "ninja" },
     { name = "packaging" },
+    { name = "pkgconf", marker = "sys_platform == 'darwin'" },
     { name = "pre-commit" },
     { name = "prek" },
     { name = "pymavlink" },
@@ -2010,6 +2058,9 @@ dev = [
     { name = "rust-just" },
     { name = "syrupy" },
 ]
+docs = [
+    { name = "nodejs-wheel" },
+]
 lint = [
     { name = "clang-format" },
     { name = "defusedxml" },
@@ -2019,6 +2070,7 @@ lint = [
     { name = "jsonschema" },
     { name = "lxml" },
     { name = "packaging" },
+    { name = "pkgconf", marker = "sys_platform == 'darwin'" },
     { name = "pyright" },
     { name = "ruff" },
 ]
@@ -2034,6 +2086,7 @@ qt = [
     { name = "jinja2" },
     { name = "lxml" },
     { name = "packaging" },
+    { name = "pkgconf", marker = "sys_platform == 'darwin'" },
 ]
 release = [
     { name = "git-cliff" },
@@ -2044,6 +2097,7 @@ scripts = [
     { name = "jinja2" },
     { name = "lxml" },
     { name = "packaging" },
+    { name = "pkgconf", marker = "sys_platform == 'darwin'" },
 ]
 simulation = [
     { name = "pymavlink" },
@@ -2062,7 +2116,9 @@ test = [
     { name = "jinja2" },
     { name = "jsonschema" },
     { name = "lxml" },
+    { name = "ninja" },
     { name = "packaging" },
+    { name = "pkgconf", marker = "sys_platform == 'darwin'" },
     { name = "pytest" },
     { name = "pytest-randomly" },
     { name = "pytest-subprocess" },
@@ -2085,10 +2141,15 @@ build = [
     { name = "meson" },
     { name = "ninja" },
     { name = "packaging", specifier = ">=24" },
+    { name = "pkgconf", marker = "sys_platform == 'darwin'", specifier = ">=3.0" },
     { name = "pre-commit" },
     { name = "prek", specifier = "==0.6.1" },
     { name = "pyyaml", specifier = ">=6" },
     { name = "rust-just", specifier = ">=1.55.1" },
+]
+cmake = [
+    { name = "cmake", specifier = ">=3.28,<5" },
+    { name = "ninja" },
 ]
 coverage = [
     { name = "defusedxml", specifier = ">=0.7.1" },
@@ -2097,11 +2158,11 @@ coverage = [
     { name = "jinja2", specifier = ">=3.1" },
     { name = "lxml", specifier = ">=5" },
     { name = "packaging", specifier = ">=24" },
+    { name = "pkgconf", marker = "sys_platform == 'darwin'", specifier = ">=3.0" },
 ]
 dev = [
     { name = "aqtinstall", git = "https://github.com/miurahr/aqtinstall?rev=6f0f842da47c744cdc814cd94da9828d934d7bf0" },
     { name = "clang-format", specifier = "==23.1.5" },
-    { name = "cmake" },
     { name = "cmake", specifier = ">=3.28,<5" },
     { name = "defusedxml", specifier = ">=0.7.1" },
     { name = "fastcrc", marker = "platform_machine != 'ARM64'", specifier = ">=0.3" },
@@ -2115,6 +2176,7 @@ dev = [
     { name = "meson" },
     { name = "ninja" },
     { name = "packaging", specifier = ">=24" },
+    { name = "pkgconf", marker = "sys_platform == 'darwin'", specifier = ">=3.0" },
     { name = "pre-commit" },
     { name = "prek", specifier = "==0.6.1" },
     { name = "pymavlink" },
@@ -2129,6 +2191,7 @@ dev = [
     { name = "rust-just", specifier = ">=1.55.1" },
     { name = "syrupy", specifier = ">=6.1" },
 ]
+docs = [{ name = "nodejs-wheel", specifier = ">=24,<25" }]
 lint = [
     { name = "clang-format", specifier = "==23.1.5" },
     { name = "defusedxml", specifier = ">=0.7.1" },
@@ -2138,6 +2201,7 @@ lint = [
     { name = "jsonschema", specifier = ">=4.23" },
     { name = "lxml", specifier = ">=5" },
     { name = "packaging", specifier = ">=24" },
+    { name = "pkgconf", marker = "sys_platform == 'darwin'", specifier = ">=3.0" },
     { name = "pyright", specifier = "==1.1.414" },
     { name = "ruff", specifier = "==0.17.7" },
 ]
@@ -2153,6 +2217,7 @@ qt = [
     { name = "jinja2", specifier = ">=3.1" },
     { name = "lxml", specifier = ">=5" },
     { name = "packaging", specifier = ">=24" },
+    { name = "pkgconf", marker = "sys_platform == 'darwin'", specifier = ">=3.0" },
 ]
 release = [{ name = "git-cliff", specifier = "==2.14.2" }]
 scripts = [
@@ -2161,6 +2226,7 @@ scripts = [
     { name = "jinja2", specifier = ">=3.1" },
     { name = "lxml", specifier = ">=5" },
     { name = "packaging", specifier = ">=24" },
+    { name = "pkgconf", marker = "sys_platform == 'darwin'", specifier = ">=3.0" },
 ]
 simulation = [{ name = "pymavlink" }]
 terrain = [
@@ -2170,14 +2236,16 @@ terrain = [
     { name = "rasterio", specifier = ">=1.4" },
 ]
 test = [
-    { name = "cmake" },
+    { name = "cmake", specifier = ">=3.28,<5" },
     { name = "defusedxml", specifier = ">=0.7.1" },
     { name = "fastcrc", marker = "platform_machine != 'ARM64'", specifier = ">=0.3" },
     { name = "hypothesis", specifier = ">=6.168" },
     { name = "jinja2", specifier = ">=3.1" },
     { name = "jsonschema", specifier = ">=4.23" },
     { name = "lxml", specifier = ">=5" },
+    { name = "ninja" },
     { name = "packaging", specifier = ">=24" },
+    { name = "pkgconf", marker = "sys_platform == 'darwin'", specifier = ">=3.0" },
     { name = "pytest" },
     { name = "pytest-randomly", specifier = ">=5.0" },
     { name = "pytest-subprocess", specifier = ">=1.6" },

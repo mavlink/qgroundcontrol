@@ -6,7 +6,7 @@ if(NOT QGC_MODULE_DIR)
     message(FATAL_ERROR "QGC_MODULE_DIR is required")
 endif()
 
-include("${QGC_MODULE_DIR}/Helpers.cmake")
+include("${QGC_MODULE_DIR}/Launchers.cmake")
 
 # qgc_config_moccache only needs an existing moc path; CMake stands in for it.
 add_executable(Qt6::moc IMPORTED)

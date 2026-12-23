@@ -9,11 +9,10 @@ Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then the 
 profile, which includes `just`, into `tools/.venv`:
 
 ```bash
-uv run --frozen --project tools python tools/setup/install_python.py dev
-. tools/.venv/bin/activate   # PowerShell: . tools/.venv/Scripts/Activate.ps1
+uvx --from rust-just just setup   # First time: deps + Qt + configure + build
+. tools/.venv/bin/activate        # PowerShell: . tools/.venv/Scripts/Activate.ps1
 
 just             # List all recipes
-just setup       # First time: deps + Qt + configure + build
 just build       # Incremental build
 just check       # lint + Python tooling tests + application tests; run before declaring done
 ```
@@ -30,6 +29,7 @@ tools/
 ├── build_profile.py         # Summarize Ninja and Clang time-trace build hotspots
 ├── check_deps.py            # Check for outdated dependencies
 ├── ci_script_index.py       # Generate the CI script index in ci/README.md from module docstrings
+├── ci_timing.py             # CI job, queue and step times and cache hit rates over recent runs
 ├── clean.py                 # Clean build artifacts and caches
 ├── configure.py             # CMake configuration wrapper
 ├── coverage_report.py       # Code coverage reports
@@ -39,6 +39,7 @@ tools/
 ├── terrain_tiles.py         # Terrarium elevation tiles from Copernicus GLO-30 (GeoMap)
 ├── update_gstreamer.py      # Pin a GStreamer SDK release (versions and package checksums) in build-config.json
 ├── update_px4_metadata.py   # Refresh the bundled PX4 airframe and parameter metadata
+├── update_tool.py           # Set or check the tool versions and digests pinned in build-config.json
 ├── validate_cmake_presets.py # CMake presets against the locked cmake package's schema (hook)
 ├── validate_configs.py      # Cross-field checks for build-config.json and link exceptions
 ├── pyproject.toml, uv.lock  # Locked Python tooling groups
@@ -49,12 +50,16 @@ tools/
 ├── configs/                 # Tool configuration files
 │   ├── ccache.conf          # ccache configuration
 │   ├── cliff.toml           # git-cliff release-notes sections (just release-notes)
+│   ├── cmake-format.yaml   # cmake-format and cmake-lint settings
 │   ├── Doxyfile             # Doxygen API docs, run from the repository root
 │   ├── editorconfig-checker.json # editorconfig-checker exclusions and relaxed checks
 │   ├── gersemirc.yaml       # gersemi CMake formatter trial (manual hook)
 │   ├── lychee.toml          # Link checker settings and dated URL exceptions
 │   ├── trufflehog-exclude.txt # Paths the trufflehog pre-commit hook skips
-│   └── yamlfmt.yaml         # yamlfmt YAML formatter trial (manual hook)
+│   ├── typos.toml           # Spell checker words and exclusions
+│   ├── vale.ini             # Vale prose linter (manual hook)
+│   ├── yamlfmt.yaml         # yamlfmt YAML formatter trial (manual hook)
+│   └── yamllint.yml         # YAML lint rules
 ├── debuggers/               # Debugger formatters, profiling, Android memory capture, Valgrind suppressions
 ├── generators/              # Code generation (MAVLink enums, config/settings QML)
 ├── moccache/                # Content-addressed cache for Qt moc (AUTOMOC wrapper)
@@ -73,22 +78,24 @@ cores), and `QT_DIR` override the build recipes.
 
 ### Setup
 
-| Recipe           | Description                                                              |
-| ---------------- | ------------------------------------------------------------------------ |
-| `just deps`      | Install system build dependencies for this host (uses sudo)              |
-| `just qt [ARGS]` | Install the configured Qt into `~/Qt` unless found; `--dry-run` previews |
-| `just vscode`    | Install missing VS Code workspace files from tracked templates           |
+| Recipe                    | Description                                                               |
+| ------------------------- | ------------------------------------------------------------------------- |
+| `just deps`               | Install what building needs on this host (uses sudo on Linux)             |
+| `just qt [ARGS]`          | Install the configured Qt into `~/Qt` unless found; `--dry-run` previews  |
+| `just android-deps [ABI]` | Install the pinned Android SDK, NDK, JDK and Qt kit (Linux x86_64, macOS) |
+| `just vscode`             | Install missing VS Code workspace files from tracked templates            |
 
 ### Build
 
-| Recipe              | Description                                                   |
-| ------------------- | ------------------------------------------------------------- |
-| `just configure`    | Configure with the `default*` CMake preset for the build type |
-| `just build`        | Incremental build                                             |
-| `just release`      | Configure and build Release (testing disabled)                |
-| `just clean [ARGS]` | Clean the build directory ([clean.py](#cleanpy) flags)        |
-| `just rebuild`      | `clean` + `configure` + `build`                               |
-| `just setup`        | `deps` + `qt` + `configure` + `build`                         |
+| Recipe              | Description                                                    |
+| ------------------- | -------------------------------------------------------------- |
+| `just configure`    | Configure with the `default*` CMake preset for the build type  |
+| `just build`        | Incremental build                                              |
+| `just release`      | Configure and build Release (testing disabled)                 |
+| `just android`      | Configure and build the APK with what `android-deps` installed |
+| `just clean [ARGS]` | Clean the build directory ([clean.py](#cleanpy) flags)         |
+| `just rebuild`      | `clean` + `configure` + `build`                                |
+| `just setup`        | `deps` + `qt` + `configure` + `build`                          |
 
 ### Quality
 
@@ -111,11 +118,12 @@ cores), and `QT_DIR` override the build recipes.
 
 ### Run & Deploy
 
-| Recipe        | Description                                          |
-| ------------- | ---------------------------------------------------- |
-| `just run`    | Launch the built `QGroundControl` binary             |
-| `just docs`   | Build the VitePress docs site (`npm run docs:build`) |
-| `just docker` | Build the `ubuntu` Docker variant                    |
+| Recipe                  | Description                                           |
+| ----------------------- | ----------------------------------------------------- |
+| `just run`              | Launch the built `QGroundControl` binary              |
+| `just docs`             | Build the VitePress docs site with the locked Node.js |
+| `just docker`           | Build the `ubuntu` Docker variant                     |
+| `just container [ARGS]` | Run a recipe in the Dev Container image (Linux)       |
 
 ### Utilities
 
@@ -125,6 +133,7 @@ cores), and `QT_DIR` override the build recipes.
 | `just check-deps`               | Check dependency and tool versions ([check_deps.py](#check_depspy))      |
 | `just check-gstreamer`          | Find the latest GStreamer patch common to all SDK platforms              |
 | `just update-gstreamer VERSION` | Pin a GStreamer SDK release ([update_gstreamer.py](#update_gstreamerpy)) |
+| `just update-tool NAME`         | Pin a tool release and its digests ([update_tool.py](#update_toolpy))    |
 | `just translations [--check]`   | Update [translation sources](translations/README.md)                     |
 | `just distclean`                | Clean build, caches, generated files, and `node_modules/`                |
 | `just validate-configs`         | Check [build settings](#centralized-configuration) and link exceptions   |
@@ -137,10 +146,12 @@ Use the scripts directly for flags a recipe doesn't expose; `--help` lists them.
 root with `tools/.venv` activated, or prefix with `uv run --frozen --project tools --group dev`.
 
 `tools/configure.py` (behind `just configure`) needs the Qt kit's `qt-cmake`. It takes it from `--qt-root`
-(`QT_DIR` for `just`), `QT_ROOT_DIR`, or the newest standard Qt install (`~/Qt`, then `/opt/Qt` on Linux or
-`/Applications/Qt` on macOS; `C:/Qt`, then `~/Qt` on Windows). Use `--no-qt-cmake` only with an explicit
-target toolchain, as Android CI does. It configures into the preset's `binaryDir`, where
-`cmake --build --preset` and `ctest --preset` look; `-B` overrides it. Presets are described in
+(`QT_DIR` for `just`), `QT_ROOT_DIR`, or a standard Qt install, the pinned version before the newest (`~/Qt`,
+then `/opt/Qt` on Linux or `/Applications/Qt` on macOS; `C:/Qt`, then `~/Qt` on Windows). Use `--no-qt-cmake`
+only with an explicit target toolchain, as Android CI does. It configures into the preset's `binaryDir`, where
+`cmake --build --preset` and `ctest --preset` look; `-B` overrides it. A fresh configure reuses the compiler
+checks of earlier ones from `.cache/configure-checks` until a system package, dependency, or `/usr/local` changes;
+pass `-- -DQGC_CHECK_RESULT_CACHE_DIR=` to run them all. Presets are described in
 [cmake/README.md](../cmake/README.md); put machine-local paths in `CMakeUserPresets.json`.
 
 ## Development Scripts
@@ -266,6 +277,13 @@ python tools/check_deps.py --gstreamer   # Latest patch common to all SDK platfo
 pin: configure holds SDK downloads to these checksums, and `mirror-gstreamer.yml` copies the packages to S3
 once the change reaches `master`.
 
+### update_tool.py
+
+`just update-tool grype 0.124.0` sets a pin's version and the SHA-256 digests published for it in
+`.github/build-config.json`. Without a version it writes the digests of the pinned one: run that on a Renovate
+pull request, which changes only the version. `python tools/update_tool.py --check` compares every pin, as the
+Dependency Review workflow does when one changes.
+
 ### API documentation (Doxygen)
 
 ```bash
@@ -296,6 +314,15 @@ CI script, or changing what runs it; the Python tests run `--check`.
 python tools/ci_script_index.py
 ```
 
+### ci_timing.py
+
+Reports CI job, queue and step times, and with `--caches` the cache hit rates, over recent runs. Needs an
+authenticated `gh`.
+
+```bash
+python tools/ci_timing.py -w windows.yml --branch master --event push --caches
+```
+
 ### PX4 metadata
 
 `update_px4_metadata.py` refreshes the bundled PX4 airframe (`AirframeFactMetaData.xml`) and parameter
@@ -319,7 +346,7 @@ uv run --frozen --project tools python tools/setup/read_config.py --get qt.versi
 | `install_dependencies --platform debian`  | Linux (Debian/Ubuntu) | Build dependencies via apt                                             |
 | `install_dependencies --platform fedora`  | Linux (Fedora/RHEL)   | Build dependencies via dnf                                             |
 | `install_dependencies --platform arch`    | Linux (Arch)          | Build dependencies via pacman                                          |
-| `install_dependencies --platform macos`   | macOS                 | Build dependencies via Homebrew                                        |
+| `install_dependencies --platform macos`   | macOS                 | CMake, Ninja, `just` and ccache into `tools/.venv`                     |
 | `install_dependencies --platform windows` | Windows (as Admin)    | Installs on request: `--msvc`, `--msvc-arm64`, `--nsis`, `--vulkan`    |
 | `install_uv.py`                           | Linux, macOS          | Install the required uv release when `uv` is not on `PATH`             |
 | `install_python.py`                       | All                   | Install locked [Python tool groups](#python-environment)               |
@@ -330,10 +357,11 @@ uv run --frozen --project tools python tools/setup/read_config.py --get qt.versi
 | `build_android_openssl.py`                | Android               | Cross-compile OpenSSL; configure builds only the build type's variant  |
 | `build_clazy.py`                          | Linux                 | Build CI's pinned Clazy (`--prefix .cache/clazy`, then add its `bin/`) |
 | `install_analysis_tools.py`               | Debian 13+/Ubuntu 24+ | Install CI's analysis LLVM, clang-tidy, and Clazy                      |
-| `install_ccache.py`                       | Linux                 | Install the ccache release pinned in `build-config.json`               |
+| `install_ccache.py`                       | Linux, macOS          | Install the ccache release pinned in `build-config.json`               |
 
 For `install_dependencies` on Linux:
 
+- `--category build`, which `just deps` uses, leaves out the packaging and debugging tools.
 - `--category` limits the install (`core`, `qt`, `gstreamer`, `sdl`, `audio`, `misc`). On Debian, `android`
   adds the JDK for Gradle to `core`, and `gstreamer_build` and `gstreamer_build_android` hold what
   `build_gstreamer.py` needs; neither is in the full set.
@@ -408,7 +436,7 @@ Both produce the same tree apart from install paths in patched text files (check
 ## Python Environment
 
 Dependency groups are defined in `tools/pyproject.toml`: `scripts`, `precommit`, `test`, `qt`, `coverage`,
-`build`, `dev` (default), `lint`, `terrain`, `simulation`, `release`, and `all`.
+`cmake`, `docs`, `build`, `dev` (default), `lint`, `terrain`, `simulation`, `release`, and `all`.
 `install_python.py --list-groups` prints their packages.
 
 - `dev` composes the build, Qt, lint, test, release, and simulation groups. `terrain` is left out because

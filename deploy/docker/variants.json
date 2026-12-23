@@ -21,7 +21,7 @@
       "selector": "linux",
       "target": "linux",
       "image": "qgc-ubuntu-2204-docker",
-      "artifact_pattern": "QGroundControl-*.AppImage",
+      "artifact_pattern": "",
       "package_pattern": "*.deb",
       "build_args": {
         "BASE_REF": "public.ecr.aws/docker/library/ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb",
@@ -38,7 +38,7 @@
       "selector": "linux",
       "target": "linux",
       "image": "qgc-ubuntu-2604-docker",
-      "artifact_pattern": "QGroundControl-*.AppImage",
+      "artifact_pattern": "",
       "package_pattern": "*.deb",
       "build_args": {
         "BASE_REF": "public.ecr.aws/docker/library/ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd"
@@ -51,7 +51,7 @@
       "selector": "linux",
       "target": "linux",
       "image": "qgc-debian-docker",
-      "artifact_pattern": "QGroundControl-*.AppImage",
+      "artifact_pattern": "",
       "package_pattern": "*.deb",
       "build_args": {
         "BASE_REF": "public.ecr.aws/docker/library/debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e",
@@ -65,7 +65,7 @@
       "selector": "linux",
       "target": "linux",
       "image": "qgc-fedora-docker",
-      "artifact_pattern": "QGroundControl-*.AppImage",
+      "artifact_pattern": "",
       "package_pattern": "*.rpm",
       "build_args": {
         "BASE_REF": "public.ecr.aws/docker/library/fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c",
@@ -80,7 +80,7 @@
       "selector": "linux",
       "target": "linux",
       "image": "qgc-arch-docker",
-      "artifact_pattern": "QGroundControl-*.AppImage",
+      "artifact_pattern": "",
       "package_pattern": "*.pkg.tar.zst",
       "build_args": {
         "BASE_REF": "public.ecr.aws/docker/library/archlinux:base@sha256:7ce4d7b3fadf988721f261c0905557907eaa30f6edc3ada279b0515cdfe567bc",

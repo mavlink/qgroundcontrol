@@ -169,33 +169,13 @@ jobs:
 
       - name: Build
         id: build
-        continue-on-error: ${{ matrix.emulator }}
         timeout-minutes: 75
         # Disable Gradle daemon on CI — Windows runners hang for 30+ min after BUILD SUCCESSFUL waiting for daemon shutdown.
         env:
           GRADLE_OPTS: -Dorg.gradle.daemon=false
         uses: ./.github/actions/cmake-build
         with:
-          parallel-jobs: ${{ matrix.emulator && '2' || '' }}
           output-file: qgc-build.log
-
-      - name: Retry Build (emulator JSON truncation recovery)
-        id: build-retry
-        if: ${{ matrix.emulator && steps.build.outcome == 'failure' }}
-        shell: bash
-        run: |
-          python3 "${GITHUB_WORKSPACE}/tools/ci/android/android_build_retry.py" \
-            --build-dir "${{ runner.temp }}/build" \
-            --build-type "${BUILD_TYPE}"
-
-      - name: Save recovered build caches
-        if: steps.build-retry.outcome == 'success'
-        uses: ./.github/actions/save-build-cache
-
-      # `failure()` is required: build's continue-on-error makes outcome alone insufficient.
-      - name: Annotate emulator build retry failure
-        if: ${{ failure() && matrix.emulator && steps.build.outcome == 'failure' && steps.build-retry.outcome == 'failure' }}
-        run: echo "::error::Android emulator build failed (initial + retry). See logs for the truncation root cause."
 
       - name: Upload build log on failure
         if: ${{ failure() && steps.build.outcome == 'failure' }}
@@ -204,7 +184,6 @@ jobs:
           name: android-${{ matrix.host }}-build-log
           path: |
             ${{ runner.temp }}/build/qgc-build.log
-            ${{ runner.temp }}/build/qgc-build-retry.log
             ${{ runner.temp }}/build/CMakeFiles/CMakeConfigureLog.yaml
             ${{ runner.temp }}/build/.ninja_log
             ${{ runner.temp }}/build/android-QGroundControl-deployment-settings.json
@@ -292,6 +271,8 @@ jobs:
 
       - name: Emulator Boot Test
         if: ${{ matrix.emulator }}
+        # Takes about 2 minutes, but the emulator does not always exit when told to
+        timeout-minutes: 15
         uses: ./.github/actions/android-emulator-test
         with:
           apk-path: ${{ runner.temp }}/build/${{ env.PACKAGE }}.apk

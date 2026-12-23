@@ -14,6 +14,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from common.proc import run_with_retry
+
 PRIVATE_ROOT = "opt/QGroundControl"
 PRIVATE_LIBRARY_DIRS = ("lib", "lib64")
 REQUIRED_PATHS = {
@@ -28,6 +32,8 @@ EXPECTED_LAUNCHER_TARGET = "../../opt/QGroundControl/bin/QGroundControl"
 EXPECTED_PACKAGE_NAME = "qgroundcontrol"
 ARCH_PACKAGE_METADATA = {".BUILDINFO", ".INSTALL", ".MTREE", ".PKGINFO"}
 RPM_PACKAGE_METADATA_ROOT = "usr/lib/.build-id"
+# apt's own retries re-read a mirror that is mid-sync at once; its sync takes a minute or so.
+INDEX_RETRY_SECONDS = 60
 SEMANTIC_VERSION_PREFIX = re.compile(r"^(\d+)\.(\d+)\.(\d+)(?:\D.*)?$")
 
 
@@ -256,12 +262,12 @@ def inspect_package(package: Path) -> tuple[str, str, list[str]]:
 def package_manager_commands(package: Path, package_name: str) -> tuple[list[str], list[str]]:
     """Return install and remove commands, refreshing the package index where needed."""
     if package.name.endswith(".deb"):
-        subprocess.run(["apt-get", "update"], check=True)
+        run_with_retry(["apt-get", "update"], retry_backoff_seconds=INDEX_RETRY_SECONDS)
         return ["apt-get", "install", "-y", str(package)], ["apt-get", "remove", "-y", package_name]
     if package.name.endswith(".rpm"):
         return ["dnf", "install", "-y", str(package)], ["dnf", "remove", "-y", package_name]
     if package.name.endswith(".pkg.tar.zst"):
-        subprocess.run(["pacman", "-Sy", "--noconfirm"], check=True)
+        run_with_retry(["pacman", "-Sy", "--noconfirm"], retry_backoff_seconds=INDEX_RETRY_SECONDS)
         return (
             ["pacman", "-U", "--noconfirm", str(package)],
             ["pacman", "-R", "--noconfirm", package_name],

@@ -12,6 +12,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 from common.build_config import get_build_config_value  # re-exported for submodules
@@ -76,8 +77,14 @@ def has_command(cmd: str) -> bool:
 
 
 def get_apt_install_command(packages: list[str]) -> list[str]:
-    """Build apt-get install command."""
+    """Build apt-get install command, which takes a package's defaults instead of asking.
+
+    tzdata, for one, asks for the time zone where none is set, as in a container, and would wait forever in CI.
+    """
     return [
+        # An argument, because sudo does not pass the variable on.
+        "env",
+        "DEBIAN_FRONTEND=noninteractive",
         "apt-get",
         *APT_BASE_OPTIONS,
         "install",
@@ -97,6 +104,18 @@ def get_apt_update_command() -> list[str]:
         "-y",
         "-qq",
     ]
+
+
+def run_apt_update_with_retry(dry_run: bool = False, sudo: bool = False) -> bool:
+    """Refresh the package lists, trying again a minute after a failure.
+
+    apt's own Acquire::Retries re-reads a mirror that is mid-sync at once and gets the same mismatch.
+    """
+    if run_command(get_apt_update_command(), dry_run, sudo=sudo):
+        return True
+    print("  apt update failed; retrying in 60s")
+    time.sleep(60)
+    return run_command(get_apt_update_command(), dry_run, sudo=sudo)
 
 
 def _install_with_retry(
@@ -209,32 +228,21 @@ def install_build_tools(dry_run: bool = False) -> bool:
     return True
 
 
-def _brew_installed_formulae() -> set[str]:
-    """Return the set of currently installed Homebrew formulae names."""
-    result = subprocess.run(
-        ["brew", "list", "--formula", "-1"],
-        capture_output=True,
-        text=True,
-    )
-    if result.returncode != 0:
-        return set()
-    return {line.strip() for line in result.stdout.splitlines() if line.strip()}
+def install_ccache(dry_run: bool = False) -> bool:
+    """Install the pinned ccache into the tools environment, where configure looks for it first."""
+    from qgc_tools.python_env import environment_path
+    from setup import install_ccache as ccache
 
-
-def get_brew_install_command(packages: list[str]) -> list[str]:
-    """Build brew install command, filtering out packages already installed.
-
-    `brew install <already-installed>` emits a noisy "already installed and
-    up-to-date" warning per package. Pre-filtering with `brew list` is
-    cheaper than parsing the warnings and keeps CI logs clean.
-    """
-    if not packages:
-        return ["true"]  # nothing to do; keep run_command happy
-    installed = _brew_installed_formulae()
-    missing = [p for p in packages if p not in installed]
-    if not missing:
-        return ["true"]
-    return ["brew", "install", "--quiet", *missing]
+    prefix = environment_path()
+    if dry_run:
+        print(f"  Would install the pinned ccache into {prefix}")
+        return True
+    try:
+        ccache.install(prefix)
+    except (OSError, KeyError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
+        log_error(f"Installing ccache failed: {error}")
+        return False
+    return True
 
 
 def check_apt_package_available(package: str) -> bool:
@@ -355,7 +363,6 @@ __all__ = [
     "download_file",
     "get_apt_install_command",
     "get_apt_update_command",
-    "get_brew_install_command",
     "get_build_config_value",
     "get_dnf_install_command",
     "has_command",
@@ -366,6 +373,7 @@ __all__ = [
     "log_info",
     "log_warn",
     "run_apt_install_with_retry",
+    "run_apt_update_with_retry",
     "run_captured",
     "run_command",
     "run_dnf_install_with_retry",

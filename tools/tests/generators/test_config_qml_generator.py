@@ -224,8 +224,13 @@ class TestRealPageDefinitions:
 
     @pytest.mark.parametrize(
         "json_path",
-        sorted((REPO_ROOT / "src").rglob("*.VehicleConfig.json")),
-        ids=lambda p: p.name,
+        sorted((REPO_ROOT / "src").rglob("*.VehicleConfig.json"))
+        or [
+            pytest.param(
+                None, marks=pytest.mark.skip(reason="no VehicleConfig.json pages in the repository")
+            )
+        ],
+        ids=lambda p: p.name if p else "none",
     )
     def test_real_page_loads(self, json_path: Path):
         page = load_page_def(json_path)

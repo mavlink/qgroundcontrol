@@ -5,8 +5,7 @@ from __future__ import annotations
 import re
 import reprlib
 
-# "noremap." is ParameterManager's prefix for bypassing firmware-version name remapping
-_PARAM_NAME_RE = re.compile(r"(?:noremap\.)?[A-Za-z0-9_]+")
+_PARAM_NAME_RE = re.compile(r"[A-Za-z0-9_]+")
 
 # Clamp offending-value reprs so a huge JSON fragment can't balloon the error message
 _repr = reprlib.Repr()
@@ -85,7 +84,6 @@ def require_param_name(value: object, context: str, source: object) -> str:
         )
     if value and not _PARAM_NAME_RE.fullmatch(value):
         raise ValueError(
-            f"{source}: {context} must contain only letters, digits, and underscores "
-            f"(optionally prefixed with 'noremap.'): {clamped_repr(value)}"
+            f"{source}: {context} must contain only letters, digits, and underscores: {clamped_repr(value)}"
         )
     return value

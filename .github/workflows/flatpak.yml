@@ -38,6 +38,8 @@ jobs:
         with:
           bundle: QGroundControl.flatpak
           manifest-path: deploy/linux/org.mavlink.qgroundcontrol.flatpak.yml
+          # A rare manual build: its cache would push the compiler caches out of GitHub's 10 GB and
+          # usually be evicted itself before the next run.
           cache: false
 
       - name: Upload Flatpak

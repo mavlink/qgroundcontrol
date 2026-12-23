@@ -84,15 +84,21 @@ jobs:
           fetch-depth: ${{ github.event_name == 'pull_request' && 1 || 0 }}
           persist-credentials: false
 
+      # An expired Apple agreement would otherwise fail the job only after the whole build.
+      - name: Check notarization account
+        if: env.MACOS_SIGN == 'true'
+        env:
+          QGC_MACOS_NOTARIZATION_USERNAME: ${{ secrets.MACOS_NOTARIZATION_USERNAME }}
+          QGC_MACOS_NOTARIZATION_PASSWORD: ${{ secrets.MACOS_NOTARIZATION_PASSWORD }}
+          QGC_MACOS_NOTARIZATION_TEAM_ID: ${{ secrets.MACOS_NOTARIZATION_TEAM_ID }}
+        run: python3 tools/ci/packaging/check_notarization.py
+
       - name: Build Setup
         uses: ./.github/actions/build-setup
         with:
           qt-host: mac
           qt-arch: clang_64
           build-type: ${{ matrix.build_type }}
-
-      - name: Install Dependencies
-        uses: ./.github/actions/install-dependencies
 
       - name: CMake configure
         uses: ./.github/actions/cmake-configure

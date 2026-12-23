@@ -20,7 +20,6 @@ on:
       - 'deploy/docker/Dockerfile'
       - 'deploy/docker/entrypoint.py'
       - 'deploy/docker/entrypoint.sh'
-      - 'deploy/docker/install_android_sdk.sh'
       - 'deploy/docker/lib/**'
       - 'deploy/docker/qgc-android.sh'
       - 'deploy/docker/smoke_devcontainer.py'
@@ -33,6 +32,7 @@ on:
       - 'tools/setup/build_gstreamer.py'
       - 'tools/setup/gstreamer/**'
       - 'tools/setup/install_analysis_tools.py'
+      - 'tools/setup/install_android.py'
       - 'tools/setup/install_ccache.py'
       - 'tools/setup/install_dependencies/**'
       - 'tools/setup/install_qt.py'
@@ -51,7 +51,6 @@ on:
       - 'deploy/docker/Dockerfile'
       - 'deploy/docker/entrypoint.py'
       - 'deploy/docker/entrypoint.sh'
-      - 'deploy/docker/install_android_sdk.sh'
       - 'deploy/docker/lib/**'
       - 'deploy/docker/qgc-android.sh'
       - 'deploy/docker/smoke_devcontainer.py'
@@ -63,6 +62,7 @@ on:
       - 'tools/setup/build_gstreamer.py'
       - 'tools/setup/gstreamer/**'
       - 'tools/setup/install_analysis_tools.py'
+      - 'tools/setup/install_android.py'
       - 'tools/setup/install_ccache.py'
       - 'tools/setup/install_dependencies/**'
       - 'tools/setup/install_qt.py'
@@ -223,39 +223,11 @@ jobs:
           runCmd: qtpaths --qt-version && test -f .vscode/settings.json
 
       # Pushes and manual runs inventory and scan the image; pull requests skip it.
-      - name: Generate image SBOM
-        if: github.event_name != 'pull_request'
-        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
-        with:
-          image: qgc-dev:ci
-          format: cyclonedx-json
-          output-file: image-sbom.cdx.json
-          upload-artifact: false
-          upload-release-assets: false
-
-      - name: Install Grype
-        if: github.event_name != 'pull_request'
-        id: install-grype
-        timeout-minutes: 5
-        run: python3 tools/ci/security/install_grype.py
-
       - name: Scan image
         if: github.event_name != 'pull_request'
-        id: grype
-        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        uses: ./.github/actions/scan-image
         with:
-          grype-version: ${{ steps.install-grype.outputs.version }}
-          sbom: image-sbom.cdx.json
-          fail-build: false
-          severity-cutoff: high
-          only-fixed: true
-          output-format: sarif
-
-      - name: Upload image scan to GitHub Security
-        if: github.event_name != 'pull_request'
-        uses: github/codeql-action/upload-sarif@v4
-        with:
-          sarif_file: ${{ steps.grype.outputs.sarif }}
+          image: qgc-dev:ci
           category: grype-image-devcontainer-${{ matrix.arch }}
 
       - name: Login to GHCR

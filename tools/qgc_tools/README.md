@@ -8,6 +8,7 @@ Reusable repository policy; CLI and platform entry points call it.
 - `build_errors.py`: extracts the errors that explain a failed configure or build.
 - `compiler_cache.py`: ccache and sccache statistics.
 - `cmake_configure.py`: configure-preset selection and `qt-cmake` invocation.
+- `configure_inputs.py`: hashes of what a configure depends on outside CMake, which key caches of its results.
 - `python_env.py`: locked dependency profiles and environment resolution.
 - `docker_variants.py`: the Docker variant manifest and builder-image push target.
 - `release_tag_check.py`: whether a tag is a `vX.Y.Z` release tag on a `Stable*` branch.

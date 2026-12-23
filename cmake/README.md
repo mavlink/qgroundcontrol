@@ -8,8 +8,8 @@ entry point for normal builds.
 
 | Path | Purpose |
 | --- | --- |
-| `*.cmake` | Build options (`CustomOptions.cmake`), shared helpers (`Helpers.cmake`), and test registration (`QGCTest.cmake`) |
-| `*.in` | Templates configured into the build directory: `CTestCustom.cmake.in` (Valgrind memcheck) and `ccache-launcher.cmd.in` (Windows ccache launcher) |
+| `*.cmake` | Build options (`CustomOptions.cmake`), shared helpers (`Helpers.cmake`), the compiler, moc and rcc launchers (`Launchers.cmake`), and test registration (`QGCTest.cmake`) |
+| `*.in` | Template configured into the build directory: `CTestCustom.cmake.in` (test and output filters) |
 | `GStreamer/` | GStreamer discovery, download, validation, installation, and pure-CMake tests |
 | `install/` | Runtime deployment and package assembly |
 | `modules/` | Reusable project modules and dependency helpers |
@@ -82,7 +82,7 @@ launcher is newer than its output.
 `modules/PythonVenv.cmake` points `Python3_EXECUTABLE` at the tools environment (`tools/.venv`, or `QGC_PYTHON_ENV`).
 When the environment is missing or fails `install_python.py scripts --check` (which includes an interpreter older than
 `requires-python`), it runs the installer through uv, which supplies the Python named in `tools/.python-version`; the
-host needs uv but no particular `python3`. `QGC_AUTO_PYTHON_VENV=OFF` turns that off: an existing environment is used
+host needs no particular `python3`, and without uv configure downloads the pinned release into `.cache/uv`. `QGC_AUTO_PYTHON_VENV=OFF` turns that off: an existing environment is used
 as is, and without one configure looks for a system Python of at least that version.
 
 `QGC_USE_LLD_LINK` (default `OFF`) links MSVC builds with `lld-link` through `CMAKE_LINKER_TYPE` (CMake 3.29+). It
@@ -91,6 +91,10 @@ and multi-config builds, which keep `link.exe`. CMake must find `lld-link` when 
 `cl.exe` or on `PATH`: install LLVM, or add `VC\Tools\Llvm\x64\bin` from Visual Studio's "C++ Clang tools"), or take
 it from `-DCMAKE_LINKER_LLD=<path>` on a fresh configure; otherwise configure keeps `link.exe`.
 
+`QGC_USE_RELEASE_QT` (default `OFF`) links MSVC Debug builds to the release Qt and C++ runtime, as Debug builds on
+other platforms do. QGC's own code stays a Debug build; Qt's internal assertions and the debug runtime's heap and
+iterator checks are lost. Change it only on a fresh configure.
+
 Run the CMake lint hooks on the files you change:
 
 ```bash
@@ -98,7 +102,7 @@ prek run cmake-format --files path/to/file.cmake
 prek run cmake-lint --files path/to/file.cmake
 ```
 
-`cmake-format` and `cmake-lint` use the 180-column limit in [`.cmake-format.yaml`](../.cmake-format.yaml).
+`cmake-format` and `cmake-lint` use the 180-column limit in [`tools/configs/cmake-format.yaml`](../tools/configs/cmake-format.yaml).
 The optional `gersemi` formatter also uses 180 columns, configured in
 [`tools/configs/gersemirc.yaml`](../tools/configs/gersemirc.yaml).
 

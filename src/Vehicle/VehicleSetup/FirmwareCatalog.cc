@@ -59,6 +59,7 @@ const QMap<uint32_t, QString> kPX4BoardNames{
     {31, "nxp_fmurt1062-v1_default"},
     {37, "nxp_mr-tropic_default"},
     {85, "freefly_can-rtk-gps_default"},
+    {110, "syro_fmu-v6x_default"},
     {120, "cubepilot_cubeyellow_default"},
     {136, "mro_x21-777_default"},
     {139, "holybro_durandal-v1_default"},

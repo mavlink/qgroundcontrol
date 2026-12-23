@@ -1,6 +1,8 @@
 # Generated Vehicle Config Pages
 
-This page explains how the Vehicle Setup pages (Power, Safety, etc.) are generated from JSON definitions and how to extend them.
+This page explains how a Vehicle Setup page can be generated from JSON definitions and how to add one.
+No page uses the generator at the moment: the PX4 and ArduPilot setup pages are hand-written QML built from row
+definitions, and CMake only runs the generator once a `*.VehicleConfig.json` page exists.
 
 For the complete JSON schema reference see [tools/generators/config_qml/README.md](https://github.com/mavlink/qgroundcontrol/blob/master/tools/generators/config_qml/README.md).
 
@@ -11,7 +13,7 @@ The generation pipeline is:
 1. **JSON page definitions** in `src/AutoPilotPlugins/APM/VehicleConfig/*.VehicleConfig.json`
 2. **Python generator** in `tools/generators/config_qml/` (`model.py` loads the JSON, `emit.py` renders QML)
 3. **Generated QML** in `build/src/AutoPilotPlugins/APM/generated/`
-4. **C++ component class** (e.g. `APMPowerComponent`) loads the generated QML via `setupSource()`
+4. **C++ component class** loads the generated QML via `setupSource()`
 
 At build time, CMake runs the generator for the ArduPilot plugin and places generated QML files in the build tree.
 Those files are compiled into the `QGroundControl.AutoPilotPlugins.APM` QML module.
@@ -21,8 +23,6 @@ Those files are compiled into the `QGroundControl.AutoPilotPlugins.APM` QML modu
 Generation is configured in the ArduPilot plugin's `CMakeLists.txt`:
 
 - `src/AutoPilotPlugins/APM/CMakeLists.txt` — target `GenerateConfigQmlAPM`
-
-PX4 setup pages are hand-written QML built from row definitions, so PX4 has no generation target.
 
 Each runs:
 

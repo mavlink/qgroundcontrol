@@ -10,7 +10,11 @@
     "min_sdk": "28",
     "build_tools": "36.0.0",
     "cmdline_tools": "14742923",
-    "cmdline_tools_sha256": "04453066b540409d975c676d781da1477479dde3761310f1a7eb92a1dfb15af7",
+    "cmdline_tools_sha256": {
+      "linux": "04453066b540409d975c676d781da1477479dde3761310f1a7eb92a1dfb15af7",
+      "mac": "ed304c5ede3718541e4f978e4ae870a4d853db74af6c16d920588d48523b9dee",
+      "win": "cc610ccbe83faddb58e1aa68e8fc8743bb30aa5e83577eceb4cc168dae95f9ee"
+    },
     "ndk_version": "r30",
     "ndk_full_version": "30.0.16248370",
     "java_version": "21",
@@ -25,8 +29,6 @@
   },
   "build": {
     "cmake_minimum_version": "3.28",
-    "cmake_version": "4.5.1",
-    "ninja_version": "1.13.2",
     "platform_workflows": "Linux,Windows,MacOS,Android,iOS"
   },
   "gstreamer": {
@@ -236,8 +238,20 @@
       "repository": "anchore/grype",
       "version": "0.122.1",
       "sha256": {
-        "x86_64": "f1ba7e2917ee1395618de20a98da0aa7c0fb1788927797651047c50502a37538",
-        "aarch64": "819e5be3d9516432fedb7b6b56df7306c3a16607606dfc05826eefbb00e471da"
+        "linux-x86_64": "f1ba7e2917ee1395618de20a98da0aa7c0fb1788927797651047c50502a37538",
+        "linux-aarch64": "819e5be3d9516432fedb7b6b56df7306c3a16607606dfc05826eefbb00e471da"
+      }
+    },
+    "syft": {
+      "repository": "anchore/syft",
+      "version": "1.57.2",
+      "sha256": {
+        "linux-x86_64": "ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b",
+        "linux-aarch64": "8efe605309c98798e1ee0cffdcf8c05ca26819b4cd44c0b03650f1e963e9bdb6",
+        "darwin-x86_64": "73c6100bc43fbcc1c99aed3428d859c6289c4076be7e296dde7e427324c15908",
+        "darwin-aarch64": "38afbcc03a9d9afac2d7572432fd2c435e051e03930582ea90f4710ffb515224",
+        "windows-x86_64": "0a10e03ffd124c304fd7e7491262dba2e5f68eb12378b106d7525146675b2e3a",
+        "windows-aarch64": "7f3cace29c2a7d2478de834aaa42663b8dbf82c9e8abc6a0917b437584ea54e1"
       }
     },
     "packer": {
@@ -267,6 +281,26 @@
       "version": "1.6.0",
       "sha256": {
         "linux-x86_64": "afbb05054712228bfde56ed388f634706e123c2be39290f0c86c1e336a31fa12"
+      }
+    },
+    "uv": {
+      "repository": "astral-sh/uv",
+      "sha256": {
+        "linux-x86_64": "0bfe1e1319fcf977189b2cae1e39de6525f9412714a580b5c6d209d03e7dceab",
+        "linux-aarch64": "9c7ffc5ef480251577f6388ef1c09b5d717a61df5b23bdbd03ebf63ee9102767",
+        "windows-x86_64": "acd56d3aa1f34368c52f7f5d3230abdf3e17f43247c396c0096821f5219b5c6c",
+        "windows-aarch64": "3992b7145b046670430ef0b7797c6df30072f934c944cc3cd0ef67630eef2055",
+        "darwin-x86_64": "75e3ab5a3697d6dcc63c1a164d22e1737b7f3d14f81ee0a139eae6727f95def5",
+        "darwin-aarch64": "fd5de59c5e2bb987ee79ecfc4176973a0ad0befa8a8833e2dbf09a17678a6c21"
+      }
+    },
+    "jdk": {
+      "repository": "adoptium/temurin21-binaries",
+      "tag": "jdk-21.0.13.1+2",
+      "sha256": {
+        "linux-x86_64": "bb8a93f9ae6e7a693b2b721e85dbeff26ae1a77447985a8d7afcdd9c7cf6222e",
+        "darwin-x86_64": "1b5eff1741bb83d32e2e19aade71452bb42e40f047c01d3e178d438304c9a26d",
+        "darwin-aarch64": "48067f2b7c958ed104a9d8a5749be7d25220b0a356b4d2d1bcfaab3e16ad0b14"
       }
     },
     "bloaty": {

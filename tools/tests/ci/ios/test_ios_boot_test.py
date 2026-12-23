@@ -106,6 +106,28 @@ def test_missing_runtime_fails():
         select_device({"devices": {}})
 
 
+@pytest.mark.parametrize(
+    ("arch", "runtime"), [("x86_64", "iOS-18-5"), ("arm64", "iOS-26-2"), ("", "iOS-26-2")]
+)
+def test_simulator_runtime_supports_the_app_architecture(app, tmp_path, simulator, arch, runtime):
+    process, responses = simulator
+    newest = "com.apple.CoreSimulator.SimRuntime.iOS-26-2"
+    ((supported, phones),) = DEVICES["devices"].items()
+    devices = {"devices": {newest: phones, supported: phones}}
+    runtimes = {
+        "runtimes": [
+            {"identifier": newest, "supportedArchitectures": ["arm64"]},
+            {"identifier": supported, "supportedArchitectures": ["arm64", "x86_64"]},
+        ]
+    }
+    responses[("list", "devices", "available", "--json")] = (json.dumps(devices), "")
+    responses[("list", "runtimes", "--json")] = (json.dumps(runtimes), "")
+
+    boot_test(app, tmp_path / "log", arch=arch)
+    (create,) = (command for command in commands(process) if command[0] == "create")
+    assert create[-1].endswith(runtime)
+
+
 def _self_test_failure(milliseconds: int) -> str:
     return f"GStreamer self-test failed 4 check(s) in {milliseconds} ms\nSimple boot test failed\n"
 

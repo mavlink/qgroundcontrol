@@ -11,6 +11,7 @@ runs:
       with:
         msystem: MSYS
         install: tmate
+        # Only hand-started debugging installs this, so a cache would take space and rarely be used.
         cache: false
 
     - name: Open SSH debug session
