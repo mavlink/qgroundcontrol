@@ -42,7 +42,7 @@ default:
 # Install system dependencies for the current host
 deps:
     @echo "Installing dependencies (requires sudo)..."
-    {{ python }} ./tools/setup/install_dependencies
+    {{ python }} ./tools/setup/install_dependencies {{ if host_os == "linux" { "--category build" } else { "" } }}
 
 # Install the Qt version build-config.json pins into ~/Qt unless configure already finds it (pass --dry-run to preview)
 qt *ARGS:

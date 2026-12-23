@@ -63,8 +63,9 @@ def install_debian(dry_run: bool = False, category: str | None = None) -> bool:
         print(f"Unknown category: {category}")
         return False
 
-    # The full set includes universe packages; categories need only main.
-    if not category and not enable_universe(dry_run):
+    # The full and build sets include universe packages; the other categories need only main.
+    desktop = category in (None, "build")
+    if desktop and not enable_universe(dry_run):
         return False
     if not _c.run_apt_update_with_retry(dry_run, sudo=True):
         return False
@@ -74,10 +75,10 @@ def install_debian(dry_run: bool = False, category: str | None = None) -> bool:
     if not _c.run_apt_install_with_retry(packages, dry_run, sudo=True):
         return False
 
-    if (not category or category in ("core", "android")) and not _c.install_build_tools(dry_run):
+    if (desktop or category in ("core", "android")) and not _c.install_build_tools(dry_run):
         return False
 
-    if not category:
+    if desktop:
         print("\nCleaning up...")
         _c.run_command(["apt-get", "clean"], dry_run, sudo=True)
 

@@ -72,7 +72,8 @@ def parse_args(args: list[str] | None = None) -> argparse.Namespace:
 Platforms:
 {platforms}
 
-Categories (Linux only):
+Categories (Linux only; the default is every one up to misc):
+  build       The default set without packaging and debugging tools; what `just deps` installs
   core        Build tools (cmake, ninja, git, etc.)
   qt          Qt6 development libraries
   gstreamer   GStreamer multimedia

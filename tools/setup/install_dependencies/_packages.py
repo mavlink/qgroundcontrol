@@ -394,6 +394,30 @@ MACOS_PACKAGES: list[str] = [
     "nasm",
 ]
 
+# In the default set, but not needed to build and test QGC: AppImage packaging, debugging, Android's x86
+# OpenSSL (nasm), and what CI, the Docker images and the VMs use. The "build" category leaves them out.
+NOT_NEEDED_TO_BUILD = frozenset(
+    {
+        "appstream",
+        "file",
+        "fuse-libs",
+        "fuse2",
+        "fuse3",
+        "gdb",
+        "gettext",
+        "libfuse2",
+        "libtool",
+        "nasm",
+        "patchelf",
+        "rpm-build",
+        "rsync",
+        "unzip",
+        "valgrind",
+        "wget",
+        "zsync",
+    }
+)
+
 # --platform's packages by category; macOS has one uncategorized Homebrew list, Windows none.
 PACKAGE_TABLES: dict[str, dict[str, list[str]]] = {
     "debian": DEBIAN_PACKAGES,
@@ -423,9 +447,12 @@ def get_packages(platform: str, category: str | None = None) -> list[str]:
 
     Debian's "android" is core plus Gradle's JDK. Qt's Android host tools link only QtCore, QtQml
     and QtNetwork, so the desktop Qt, GStreamer and audio libraries are not needed.
+    "build" is the default set without NOT_NEEDED_TO_BUILD, for a developer's machine.
     """
     if platform == "debian" and category == "android":
         return [*DEBIAN_PACKAGES["core"], debian_jdk_package()]
+    if category == "build":
+        return [package for package in get_packages(platform) if package not in NOT_NEEDED_TO_BUILD]
     table = PACKAGE_TABLES[platform]
     if category:
         return list(table.get(category, []))
@@ -459,6 +486,7 @@ __all__ = [
     "DEBIAN_PACKAGES",
     "FEDORA_PACKAGES",
     "MACOS_PACKAGES",
+    "NOT_NEEDED_TO_BUILD",
     "OPTIONAL_DEBIAN_PACKAGES",
     "PACKAGE_NAME_RE",
     "PACKAGE_TABLES",

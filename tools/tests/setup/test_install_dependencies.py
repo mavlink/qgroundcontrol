@@ -24,6 +24,7 @@ from setup.install_dependencies._debian import drop_unavailable_optional
 from setup.install_dependencies._packages import (
     DEBIAN_PACKAGES,
     MACOS_PACKAGES,
+    NOT_NEEDED_TO_BUILD,
     PACKAGE_TABLES,
     debian_jdk_package,
     get_debian_packages,
@@ -219,6 +220,38 @@ class TestEnableUniverse:
             ["add-apt-repository", "-y", "-n", "universe"], False, sudo=True
         )
         assert apt.called is not has_add_apt_repository
+
+
+@pytest.mark.parametrize("platform", ["debian", "fedora", "arch"])
+def test_build_category_is_the_default_set_without_packaging_and_debugging_tools(platform) -> None:
+    build = get_packages(platform, "build")
+    assert set(get_packages(platform)) - set(build) == NOT_NEEDED_TO_BUILD & set(
+        get_packages(platform)
+    )
+    assert {"git", "ccache", "mold"} <= set(build)
+    assert not {"gdb", "valgrind", "patchelf"} & set(build)
+
+
+def test_build_exclusions_name_real_packages() -> None:
+    assert {p for name in ("debian", "fedora", "arch") for p in get_packages(name)} >= (
+        NOT_NEEDED_TO_BUILD
+    )
+
+
+@pytest.mark.parametrize("category", [None, "build", "qt"])
+def test_install_debian_desktop_sets_enable_universe_and_build_tools(category) -> None:
+    desktop = category != "qt"
+    with (
+        patch.object(_debian, "enable_universe", return_value=True) as universe,
+        patch.object(_debian._c, "run_apt_update_with_retry", return_value=True),
+        patch.object(_debian._c, "run_apt_install_with_retry", return_value=True) as apt,
+        patch.object(_debian._c, "check_apt_package_available", return_value=True),
+        patch.object(_debian._c, "install_build_tools", return_value=True) as build_tools,
+        patch.object(_debian._c, "run_command", return_value=True),
+    ):
+        assert _debian.install_debian(category=category) is True
+    assert apt.call_args.args[0] == get_packages("debian", category)
+    assert (universe.called, build_tools.called) == (desktop, desktop)
 
 
 def test_get_macos_packages() -> None:
