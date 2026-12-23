@@ -37,9 +37,9 @@ DOCS_PATHSPECS = ("docs/en/*.md", "docs/en/**/*.md")
 # Changing these rechecks every English page, so new rules apply to unchanged pages too.
 DOCS_FULL_SCAN_PATHSPECS = (
     ".pre-commit-config.yaml",
-    ".vale.ini",
+    "tools/configs/vale.ini",
     ".markdownlint*",
-    ".typos.toml",
+    "tools/configs/typos.toml",
     "tools/pre_commit.py",
 )
 # Manual-stage validators that download pinned tools.

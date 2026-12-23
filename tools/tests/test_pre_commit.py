@@ -229,8 +229,8 @@ ENGLISH_PAGES = ["docs/en/guide/new page.md", "docs/en/index.md"]
 @pytest.mark.parametrize(
     ("changed", "expected"),
     [
-        (".typos.toml", ENGLISH_PAGES),
-        (".vale.ini", ENGLISH_PAGES),
+        ("tools/configs/typos.toml", ENGLISH_PAGES),
+        ("tools/configs/vale.ini", ENGLISH_PAGES),
         (".markdownlint.yaml", ENGLISH_PAGES),
         (".markdownlintignore", ENGLISH_PAGES),
         (".pre-commit-config.yaml", ENGLISH_PAGES),
@@ -367,7 +367,10 @@ def test_docs_hooks_exist_and_vale_syncs_before_linting() -> None:
     vale = [(repo, hook) for repo, hook in hooks if hook["id"] == "vale"]
     assert {repo for repo, _ in vale} == {"https://github.com/errata-ai/vale"}
     (sync, lint) = (hook for _, hook in vale)
-    assert (sync.get("alias"), sync["entry"]) == ("vale-sync", "vale sync")
+    assert (sync.get("alias"), sync["entry"]) == (
+        "vale-sync",
+        "vale --config=tools/configs/vale.ini sync",
+    )
     assert "alias" not in lint
     assert lint["verbose"] is True
 

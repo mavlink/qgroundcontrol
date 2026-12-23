@@ -50,12 +50,16 @@ tools/
 ├── configs/                 # Tool configuration files
 │   ├── ccache.conf          # ccache configuration
 │   ├── cliff.toml           # git-cliff release-notes sections (just release-notes)
+│   ├── cmake-format.yaml   # cmake-format and cmake-lint settings
 │   ├── Doxyfile             # Doxygen API docs, run from the repository root
 │   ├── editorconfig-checker.json # editorconfig-checker exclusions and relaxed checks
 │   ├── gersemirc.yaml       # gersemi CMake formatter trial (manual hook)
 │   ├── lychee.toml          # Link checker settings and dated URL exceptions
 │   ├── trufflehog-exclude.txt # Paths the trufflehog pre-commit hook skips
-│   └── yamlfmt.yaml         # yamlfmt YAML formatter trial (manual hook)
+│   ├── typos.toml           # Spell checker words and exclusions
+│   ├── vale.ini             # Vale prose linter (manual hook)
+│   ├── yamlfmt.yaml         # yamlfmt YAML formatter trial (manual hook)
+│   └── yamllint.yml         # YAML lint rules
 ├── debuggers/               # Debugger formatters, profiling, Android memory capture, Valgrind suppressions
 ├── generators/              # Code generation (MAVLink enums, config/settings QML)
 ├── moccache/                # Content-addressed cache for Qt moc (AUTOMOC wrapper)

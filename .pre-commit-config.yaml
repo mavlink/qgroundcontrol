@@ -250,6 +250,7 @@ repos:
     rev: v1.38.0
     hooks:
       - id: yamllint
+        args: [-c, tools/configs/yamllint.yml]
 
   # Vendor config schema validation (validate-configs checks .github/build-config.json)
   - repo: https://github.com/python-jsonschema/check-jsonschema
@@ -284,7 +285,7 @@ repos:
         exclude: ^(translations/|docs/(zh|ko|tr|ru|ja|de|es|fa|fr|he|uk)/|CHANGELOG\.md)
 
   # Prose linting (documentation quality)
-  # The sync hook downloads the Packages declared in .vale.ini into the gitignored
+  # The sync hook downloads the Packages declared in tools/configs/vale.ini into the gitignored
   # .github/styles/ before vale runs; without it vale has no styles and no-ops.
   # Both hooks share one built environment and the `vale` id, so `prek run vale`
   # syncs then lints; the `vale-sync` alias selects or skips only the sync.
@@ -295,13 +296,13 @@ repos:
         alias: vale-sync
         stages: [manual]
         name: vale sync (download styles)
-        entry: vale sync
-        files: ^(docs/en/|\.vale\.ini$)
+        entry: vale --config=tools/configs/vale.ini sync
+        files: ^(docs/en/|tools/configs/vale\.ini$)
         pass_filenames: false
       - id: vale
         stages: [manual]
         files: ^docs/en/
-        args: ['--no-exit']  # Don't fail on warnings, just report
+        args: [--config=tools/configs/vale.ini, '--no-exit']  # Don't fail on warnings, just report
         verbose: true  # Findings exit 0, and pre-commit hides passing hooks' output
 
   # Spell checking (report-only, doesn't auto-fix)
@@ -309,7 +310,8 @@ repos:
     rev: v1.53.0
     hooks:
       - id: typos
-        args: ['--force-exclude']  # Honor .typos.toml exclusions for explicit pre-commit paths
+        # --force-exclude applies the config's exclusions to the paths pre-commit passes.
+        args: [--config, tools/configs/typos.toml, '--force-exclude']
         files: \.(md|markdown|txt|rst)$|^docs/
 
   # Formatter trials: manual-stage checks that never rewrite files.
@@ -347,7 +349,7 @@ repos:
 
       - id: cmake-format
         name: cmake-format (check)
-        entry: cmake-format --check
+        entry: cmake-format --config-files=tools/configs/cmake-format.yaml --check
         language: python
         additional_dependencies: ['cmakelang==0.6.13', 'pyyaml==6.0.4']
         files: (CMakeLists\.txt|\.cmake)$
@@ -355,7 +357,7 @@ repos:
 
       - id: cmake-lint
         name: cmake-lint
-        entry: cmake-lint
+        entry: cmake-lint --config-files=tools/configs/cmake-format.yaml
         language: python
         additional_dependencies: ['cmakelang==0.6.13', 'pyyaml==6.0.4']
         files: (CMakeLists\.txt|\.cmake)$

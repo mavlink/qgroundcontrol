@@ -12,7 +12,6 @@ on:
       - '.editorconfig'
       - '.pre-commit-config.yaml'
       - '.qmllint.ini'
-      - '.vale.ini'
       - 'ruff.toml'
       - 'pyrightconfig.json'
       - 'CMakeLists.txt'

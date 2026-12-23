@@ -1,5 +1,5 @@
 # yamlfmt trial: the manual-stage `yamlfmt` hook runs `yamlfmt -lint`; yamllint remains the
-# enforced YAML check. Settings follow .yamllint.yml: no document start marker (document-start is
+# enforced YAML check. Settings follow yamllint.yml: no document start marker (document-start is
 # disabled), two-space indented sequences, at most 200 columns, and comments padded by two spaces
 # (yamllint requires at least one).
 exclude:

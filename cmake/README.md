@@ -102,7 +102,7 @@ prek run cmake-format --files path/to/file.cmake
 prek run cmake-lint --files path/to/file.cmake
 ```
 
-`cmake-format` and `cmake-lint` use the 180-column limit in [`.cmake-format.yaml`](../.cmake-format.yaml).
+`cmake-format` and `cmake-lint` use the 180-column limit in [`tools/configs/cmake-format.yaml`](../tools/configs/cmake-format.yaml).
 The optional `gersemi` formatter also uses 180 columns, configured in
 [`tools/configs/gersemirc.yaml`](../tools/configs/gersemirc.yaml).
 

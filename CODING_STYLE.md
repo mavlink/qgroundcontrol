@@ -43,8 +43,8 @@ For complete worked examples, see the reference files:
   - **C++**: `.clang-format` sets the limit. Protect intentional formatting with `// clang-format off` and
     `// clang-format on` when clang-format would otherwise remove it.
   - **QML**: `.qmlformat.ini` sets the limit for qmlformat, whose check is currently manual.
-  - **CMake**: `.cmake-format.yaml` sets the limit. Protect intentional formatting with `# cmake-format: off` and
-    `# cmake-format: on` when needed.
+  - **CMake**: `tools/configs/cmake-format.yaml` sets the limit. Protect intentional formatting with
+    `# cmake-format: off` and `# cmake-format: on` when needed.
 - **Avoid overengineering**: Prefer the smallest focused solution that satisfies current requirements.
   Do not add abstractions, extensibility, or speculative handling without a concrete need.
 
