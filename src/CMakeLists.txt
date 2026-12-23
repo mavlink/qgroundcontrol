@@ -187,8 +187,8 @@ set_target_properties(
         OUTPUT_NAME ${CMAKE_PROJECT_NAME}
 )
 
-# Helper STATIC libs declare their own tailored PCH: clang rejects a shared one built with definitions the library lacks,
-# so only a header with minimal dependencies can be shared (see _qgc_reuse_qml_pch).
+# Helper STATIC libs declare their own tailored PCH; REUSE_FROM is impractical
+# because clang's PCH validator requires matching link-set-derived defines.
 target_precompile_headers(${CMAKE_PROJECT_NAME} PRIVATE pch.h)
 
 # Side-effect-free (no qt_add_qml_module / qt_add_resources / static-init registration) — link-interface
