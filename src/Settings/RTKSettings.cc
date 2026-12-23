@@ -1,20 +1,12 @@
 #include "RTKSettings.h"
 
 #include <algorithm>
-#include <cmath>
-#include <limits>
-#include <optional>
 #include <utility>
 
-#include <QtCore/QJsonArray>
-#include <QtCore/QJsonDocument>
-#include <QtCore/QJsonObject>
 #include <QtCore/QScopedValueRollback>
 #include <QtCore/QSettings>
 
 #include "AutoConnectSettings.h"
-#include "GPSProtocolMath.h"
-#include "GPSReceiverConfig.h"
 #include "QGCLoggingCategory.h"
 
 QGC_LOGGING_CATEGORY(RTKSettingsLog, "GPS.Settings.RTKSettings")
@@ -108,92 +100,12 @@ void migrateLegacySettings()
     settings.endGroup();
 }
 
-// The keys of a saved base site.
-constexpr QLatin1StringView kSiteName("name");
-constexpr QLatin1StringView kSiteLatitude("latitude");
-constexpr QLatin1StringView kSiteLongitude("longitude");
-constexpr QLatin1StringView kSiteAltitude("altitude");
-constexpr QLatin1StringView kSiteAccuracy("accuracy");
-constexpr QLatin1StringView kSiteAntennaHeight("antennaHeight");
-
-bool validBasePosition(const RTKBaseSite& site)
-{
-    if (!std::isfinite(site.antennaHeight) || site.antennaHeight < 0. || site.antennaHeight > 100.) {
-        return false;
-    }
-    if (site.accuracy < 0. || site.accuracy > (std::numeric_limits<float>::max)()) {
-        return false;
-    }
-    const GPSBaseStationConfig::Fixed fixed{.position = {site.latitude, site.longitude, site.antennaAltitude()}, .accuracyMeters = static_cast<float>(site.accuracy)};
-    return gpsValidateBaseStationConfig({.mode = fixed}) == GPSReceiverConfigError::None;
-}
-
-bool validBaseSite(const RTKBaseSite& site)
-{
-    return !site.name.isEmpty() && site.name.size() <= RTKSettings::MaxBaseSiteNameLength &&
-        std::ranges::none_of(site.name, [](QChar ch) { return ch.category() == QChar::Other_Control; }) && validBasePosition(site);
-}
-
-/// The site a saved entry holds; empty for an entry that is not a valid site.
-std::optional<RTKBaseSite> baseSiteFromJson(const QJsonValue& entry)
-{
-    const QJsonObject object = entry.toObject();
-    const QJsonValue name = object.value(kSiteName);
-    const QJsonValue latitude = object.value(kSiteLatitude);
-    const QJsonValue longitude = object.value(kSiteLongitude);
-    const QJsonValue altitude = object.value(kSiteAltitude);
-    const QJsonValue accuracy = object.value(kSiteAccuracy);
-    const QJsonValue antennaHeight = object.value(kSiteAntennaHeight);
-    if (!antennaHeight.isUndefined() && !antennaHeight.isDouble()) {
-        return std::nullopt;
-    }
-    if (!name.isString() || !latitude.isDouble() || !longitude.isDouble() || !altitude.isDouble() || !accuracy.isDouble()) {
-        return std::nullopt;
-    }
-    const RTKBaseSite site{
-        .name = name.toString().trimmed(),
-        .latitude = latitude.toDouble(),
-        .longitude = longitude.toDouble(),
-        .altitude = altitude.toDouble(),
-        .accuracy = accuracy.toDouble(),
-        .antennaHeight = antennaHeight.toDouble()};
-    return validBaseSite(site) ? std::optional(site) : std::nullopt;
-}
-
-QJsonObject baseSiteToJson(const RTKBaseSite& site)
-{
-    return {{kSiteName, site.name},         {kSiteLatitude, site.latitude}, {kSiteLongitude, site.longitude},
-            {kSiteAltitude, site.altitude}, {kSiteAccuracy, site.accuracy}, {kSiteAntennaHeight, site.antennaHeight}};
-}
-
 bool addOrReplaceSite(QList<RTKBaseSite>& sites, const RTKBaseSite& site)
 {
-    if (!validBaseSite(site)) {
-        return false;
-    }
-    const auto existing = std::ranges::find(sites, site.name, &RTKBaseSite::name);
-    if (existing != sites.end()) {
-        *existing = site;
-    } else if (sites.size() < RTKSettings::MaxBaseSites) {
-        sites.append(site);
-    } else {
-        return false;
-    }
-    return true;
+    return site.valid() && SavedList::addOrReplace(sites, site, RTKSettings::MaxBaseSites);
 }
 
 }  // namespace
-
-bool RTKBaseSite::unusualHeight() const
-{
-    return GPSProtocolMath::exceedsDistanceLimit(-altitude, 1000.) || GPSProtocolMath::exceedsDistanceLimit(antennaAltitude(), 10000.);
-}
-
-bool RTKBaseSite::matchesPosition(const RTKBaseSite& other) const
-{
-    return latitude == other.latitude && longitude == other.longitude && altitude == other.altitude && static_cast<float>(accuracy) == static_cast<float>(other.accuracy) &&
-        antennaHeight == other.antennaHeight;
-}
 
 DECLARE_SETTINGGROUP(RTK, "RTK")
 {
@@ -218,7 +130,7 @@ bool RTKSettings::setFixedBasePosition(RTKBaseSite site)
 {
     site.name = site.name.trimmed();
     if (site.name.isEmpty()) {
-        return validBasePosition(site) && _writeBasePosition(&site, nullptr);
+        return site.validPosition() && _writeBasePosition(&site, nullptr);
     }
     auto sites = _baseSites;
     return addOrReplaceSite(sites, site) && _writeBasePosition(&site, &sites);
@@ -255,7 +167,7 @@ bool RTKSettings::useBaseSite(const QString& siteName)
 bool RTKSettings::removeBaseSite(const QString& siteName)
 {
     QList<RTKBaseSite> sites = _baseSites;
-    if (sites.removeIf([&siteName](const RTKBaseSite& site) { return site.name == siteName; }) == 0) {
+    if (!SavedList::remove(sites, siteName)) {
         return false;
     }
     return _writeBasePosition(nullptr, &sites);
@@ -263,23 +175,7 @@ bool RTKSettings::removeBaseSite(const QString& siteName)
 
 void RTKSettings::_loadBaseSites()
 {
-    const QString saved = savedBaseSites()->rawValue().toString();
-    const QJsonDocument document = QJsonDocument::fromJson(saved.toUtf8());
-    const QJsonArray entries = document.array();
-    QList<RTKBaseSite> sites;
-    for (const auto& entry : entries) {
-        const std::optional<RTKBaseSite> site = baseSiteFromJson(entry);
-        if (site && sites.size() < MaxBaseSites && std::ranges::find(sites, site->name, &RTKBaseSite::name) == sites.cend()) {
-            sites.append(*site);
-        }
-    }
-    // The entries hold the base station's location, so the log only counts them.
-    if (!saved.isEmpty() && !document.isArray()) {
-        qCWarning(RTKSettingsLog) << "Ignoring saved base sites because the value is not a JSON array";
-    } else if (sites.size() != entries.size()) {
-        qCWarning(RTKSettingsLog) << "Dropped" << entries.size() - sites.size() << "of" << entries.size() << "saved base sites: not a valid site, a repeated name, or more than"
-                                  << static_cast<int>(MaxBaseSites);
-    }
+    auto sites = SavedList::fromJson<RTKBaseSite>(savedBaseSites()->rawValue().toString(), MaxBaseSites, RTKSettingsLog(), "base sites");
     if (sites != _baseSites) {
         _baseSites = std::move(sites);
         emit baseSitesChanged();
@@ -307,12 +203,7 @@ bool RTKSettings::_writeBasePosition(const RTKBaseSite* position, const QList<RT
         };
     }
     if (sites) {
-        QJsonArray entries;
-        for (const auto& site : *sites) {
-            entries.append(baseSiteToJson(site));
-        }
-        const QString json = sites->isEmpty() ? QString() : QString::fromUtf8(QJsonDocument(entries).toJson(QJsonDocument::Compact));
-        fields.append(Field{savedBaseSites(), json});
+        fields.append(Field{savedBaseSites(), SavedList::toJson(*sites)});
     }
     for (const auto& field : std::as_const(fields)) {
         field.fact->setRawValue(field.value);
@@ -329,6 +220,7 @@ bool RTKSettings::_writeBasePosition(const RTKBaseSite* position, const QList<RT
 
 DECLARE_SETTINGSFACT(RTKSettings, receiverRole)
 DECLARE_SETTINGSFACT(RTKSettings, forwardReceiverRtcm)
+DECLARE_SETTINGSFACT(RTKSettings, sendCorrections)
 DECLARE_SETTINGSFACT(RTKSettings, baseReceiverManufacturers)
 DECLARE_SETTINGSFACT(RTKSettings, surveyInAccuracyLimit)
 DECLARE_SETTINGSFACT(RTKSettings, surveyInMinObservationDuration)
@@ -339,6 +231,7 @@ DECLARE_SETTINGSFACT(RTKSettings, tcpPort)
 DECLARE_SETTINGSFACT(RTKSettings, udpPort)
 DECLARE_SETTINGSFACT(RTKSettings, autoConnect)
 DECLARE_SETTINGSFACT(RTKSettings, gcsPositionSource)
+DECLARE_SETTINGSFACT(RTKSettings, gcsHeadingOffset)
 DECLARE_SETTINGSFACT(RTKSettings, serialDevice)
 DECLARE_SETTINGSFACT(RTKSettings, serialBaudRate)
 DECLARE_SETTINGSFACT(RTKSettings, useFixedBasePosition)

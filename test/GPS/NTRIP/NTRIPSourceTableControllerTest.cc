@@ -15,7 +15,7 @@
 #include "ManualScheduler.h"
 #include "NTRIP/Support/NTRIPTestHelpers.h"
 #include "NTRIP/Support/ScriptedNTRIPCaster.h"
-#include "NTRIPConfiguration.h"
+#include "NTRIPConnectionConfig.h"
 #include "NTRIPHttpCodec.h"
 #include "NTRIPHttpSession.h"
 #include "NTRIPSourceTable.h"

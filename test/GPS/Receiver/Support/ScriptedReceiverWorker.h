@@ -58,6 +58,12 @@ public:
         deliverQueuedCalls();
     }
 
+    void data(const QByteArray& bytes)
+    {
+        emit dataReceived(bytes);
+        deliverQueuedCalls();
+    }
+
     void position(const GPSPositionReport& report)
     {
         emit positionUpdated(report);
@@ -85,6 +91,12 @@ public:
     void input(GPSInputProblem problem)
     {
         emit inputProblem(problem);
+        deliverQueuedCalls();
+    }
+
+    void positionSetup(const QString& error)
+    {
+        emit positionSetupFinished(error);
         deliverQueuedCalls();
     }
 

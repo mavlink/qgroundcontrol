@@ -55,7 +55,6 @@ struct GPSReceiverDescriptor
     SurveyDuration surveyDuration = SurveyDuration::Unavailable;
     bool configurableSurveyDuration = false;
     bool fixedBaseAccuracy = false;
-    bool restartOnConnect = false;
     bool surveyMaySavePosition = false;
 };
 
@@ -107,7 +106,6 @@ struct GPSReceiverPresentation
     Q_PROPERTY(bool acceptedObservationTime   MEMBER acceptedObservationTime   FINAL)
     Q_PROPERTY(bool reportsSurveyDuration     MEMBER reportsSurveyDuration     FINAL)
     Q_PROPERTY(bool persistentConfiguration   MEMBER persistentConfiguration   FINAL)
-    Q_PROPERTY(bool restartOnConnect          MEMBER restartOnConnect          FINAL)
     Q_PROPERTY(bool surveyMaySavePosition     MEMBER surveyMaySavePosition     FINAL)
     // clang-format on
 
@@ -128,7 +126,6 @@ public:
     bool acceptedObservationTime = false;
     bool reportsSurveyDuration = false;
     bool persistentConfiguration = false;
-    bool restartOnConnect = false;
     bool surveyMaySavePosition = false;
 
     bool operator==(const GPSReceiverPresentation&) const = default;

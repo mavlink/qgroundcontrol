@@ -1,6 +1,7 @@
 #include "GPSReceiverWorker.h"
 
 #include <algorithm>
+#include <span>
 #include <utility>
 
 #include "GPSDeadline.h"
@@ -103,6 +104,21 @@ void GPSReceiverWorker::_runSession()
     // Timestamp decoded traffic independently of the stricter navigation liveness check.
     GPSDriverObserver observer;
     observer.decoded = [this](const GPSProtocolEvent&) { recordDecodedMessage(static_cast<qint64>(_clock.nowUs() / 1000)); };
+    observer.received = [this](std::span<const uint8_t> bytes) {
+        if (reportsData()) {
+            emit dataReceived(QByteArray(reinterpret_cast<const char*>(bytes.data()), static_cast<qsizetype>(bytes.size())));
+        }
+    };
+    if (_type == GPSType::passive && _config.setUpPosition) {
+        // The rate the receiver was last heard at saves a search. Without one, the receiver is polled at every rate.
+        const uint32_t baud = _config.baudRate ? _config.baudRate : _config.preferred.baud;
+        GPSDriver setup(GPSType::ublox, *transport, {.baudRate = baud}, {}, _clock, observer);
+        const bool done = setup.setUpPosition();
+        if (cancelToken.isCancelled()) {
+            return;
+        }
+        emit positionSetupFinished(done ? QString() : setup.configurationError());
+    }
     GPSDriver driver(_type, *transport, _config, std::move(sinks), _clock, std::move(observer));
 
     if (!driver.configure()) {
@@ -113,6 +129,18 @@ void GPSReceiverWorker::_runSession()
     }
     if (cancelToken.isCancelled()) {
         return;
+    }
+    // Runs on this thread while a read waits, and never after the transport is gone.
+    QObject correctionContext;
+    if (_type == GPSType::passive) {
+        (void) connect(
+            this, &GPSReceiverWorker::correctionQueued, &correctionContext,
+            [link = transport.get(), dropped = false](const QByteArray& frame) mutable {
+                if (!link->queueCorrection(frame) && !std::exchange(dropped, true)) {
+                    qCWarning(GPSReceiverWorkerLog) << "The link to the receiver is too slow for all corrections; leaving some out";
+                }
+            },
+            Qt::QueuedConnection);
     }
     emit receiverReady(driver.receiverIdentity(), driver.configuredBaudRate());
 

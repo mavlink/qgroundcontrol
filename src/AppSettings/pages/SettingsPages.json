@@ -61,7 +61,7 @@
         {
             "name": "RTK Corrections",
             "qml": "RTKCorrectionsSettings.qml",
-            "icon": "qrc:/InstrumentValueIcons/globe.svg",
+            "icon": "qrc:/InstrumentValueIcons/station.svg",
             "pageDefinition": "RTKCorrections.SettingsUI.json"
         },
         {

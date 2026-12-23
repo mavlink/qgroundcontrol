@@ -227,7 +227,8 @@ struct QuectelReceiverModel : public ScriptedReceiver::Model
             reply = "$PQTMCFGMSGRATE,OK*29\r\n";
         } else if (command.starts_with("PQTMCFGMSGRATE,R,")) {
             const auto values = command.substr(std::string("PQTMCFGMSGRATE,R,").size());
-            reply = nmeaSentence("PQTMCFGMSGRATE,OK," + rates.at(values.substr(0, values.find(','))));
+            const auto rate = rates.find(values.substr(0, values.find(',')));
+            reply = nmeaSentence(rate == rates.end() ? "PQTMCFGMSGRATE,ERROR,1" : "PQTMCFGMSGRATE,OK," + rate->second);
         } else {
             return violation("Unexpected Quectel command: " + command);
         }

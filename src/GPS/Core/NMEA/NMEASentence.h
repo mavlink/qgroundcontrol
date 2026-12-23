@@ -38,9 +38,11 @@ constexpr size_t GGA_ALTITUDE_UNITS = 10;
 constexpr size_t GGA_GEOID_SEPARATION = 11;
 constexpr size_t GGA_GEOID_UNITS = 12;
 constexpr size_t GGA_MIN_FIELDS = GGA_GEOID_UNITS + 1;
+constexpr size_t GGA_CORRECTION_AGE = GGA_GEOID_UNITS + 1;
 // GNS shares the GGA coordinates, satellite count, HDOP and altitude, but omits the unit fields.
 constexpr size_t GNS_MODE = 6;
 constexpr size_t GNS_GEOID_SEPARATION = 10;
+constexpr size_t GNS_CORRECTION_AGE = 11;
 constexpr size_t GNS_MIN_FIELDS = 13;  ///< Through the reference station ID, which may be empty.
 constexpr size_t RMC_STATUS = 2;
 constexpr size_t RMC_LATITUDE = 3;
@@ -69,6 +71,10 @@ constexpr size_t VTG_TRUE_COURSE = 1;
 constexpr size_t VTG_SPEED_KNOTS = 5;
 constexpr size_t VTG_SPEED_KMH = 7;
 constexpr size_t VTG_MIN_FIELDS = VTG_SPEED_KMH + 1;
+// HDT and THS share their layout: the heading, then the letter T or a mode.
+constexpr size_t HEADING_TRUE = 1;
+constexpr size_t THS_MODE = 2;
+constexpr size_t HEADING_MIN_FIELDS = THS_MODE + 1;
 constexpr size_t ZDA_DAY = 2;
 constexpr size_t ZDA_MONTH = 3;
 constexpr size_t ZDA_YEAR = 4;
@@ -214,6 +220,8 @@ struct Fix
     double hdop = NAN;
     unsigned quality = GgaQuality::INVALID;
     std::optional<unsigned> satellitesUsed = std::nullopt;
+    /// Seconds, with a quality that uses corrections.
+    std::optional<double> correctionAge = std::nullopt;
 };
 
 using GGA = Fix;
@@ -262,6 +270,9 @@ struct VTG
 };
 
 [[nodiscard]] std::optional<VTG> vtg(const Sentence& input);
+
+/// The heading of an HDT or THS sentence in degrees from true north, NaN when the receiver reports that it has none.
+[[nodiscard]] std::optional<double> trueHeading(const Sentence& input);
 
 struct ZDA
 {

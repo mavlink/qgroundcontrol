@@ -15,6 +15,4 @@ private slots:
     void _selection();
     void _filters_data();
     void _filters();
-    void _dualReceivers_data();
-    void _dualReceivers();
 };

@@ -52,6 +52,7 @@ inline constexpr MessageId NAV_TIMEGPS{MsgClass::NAV, 0x20};
 inline constexpr MessageId NAV_SVINFO{MsgClass::NAV, 0x30};
 inline constexpr MessageId NAV_SAT{MsgClass::NAV, 0x35};
 inline constexpr MessageId NAV_SVIN{MsgClass::NAV, 0x3b};
+inline constexpr MessageId NAV_RELPOSNED{MsgClass::NAV, 0x3c};
 inline constexpr MessageId NAV_EOE{MsgClass::NAV, 0x61};
 inline constexpr MessageId RXM_SFRBX{MsgClass::RXM, 0x13};
 inline constexpr MessageId RXM_RAWX{MsgClass::RXM, 0x15};
@@ -104,6 +105,7 @@ inline constexpr std::pair<MessageId, std::string_view> MESSAGE_NAMES[] = {
     {Msg::RTCM3_1077, "RTCM3-1077"},         {Msg::RTCM3_1084, "RTCM3-1084"},       {Msg::RTCM3_1087, "RTCM3-1087"},
     {Msg::RTCM3_1094, "RTCM3-1094"},         {Msg::RTCM3_1097, "RTCM3-1097"},       {Msg::RTCM3_1124, "RTCM3-1124"},
     {Msg::RTCM3_1127, "RTCM3-1127"},         {Msg::RTCM3_1230, "RTCM3-1230"},       {Msg::CFG_RST, "UBX-CFG-RST"},
+    {Msg::NAV_RELPOSNED, "UBX-NAV-RELPOSNED"},
 };
 // clang-format on
 

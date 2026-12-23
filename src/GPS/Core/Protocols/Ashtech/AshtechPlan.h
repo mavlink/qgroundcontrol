@@ -82,10 +82,10 @@ inline constexpr std::array RTCM_OUTPUTS{
     RTCMOutput{"$PASHS,RT3,1013,{port},ON,1"},                                                                     // system parameters
     RTCMOutput{"$PASHS,RT3,1029,{port},ON,1"},                                                                     // ASCII message
     RTCMOutput{"$PASHS,RT3,1230,{port},ON", "$PASHS,RT3,1230,{port},OFF", GPSCorrectionConstellation::GLONASS},    // GLONASS code-phase biases
-    // The u-blox base messages; possibly redundant for these receivers.
-    RTCMOutput{"$PASHS,RT3,1005,{port},ON,1"},
-    RTCMOutput{"$PASHS,RT3,1077,{port},ON,1"},
-    RTCMOutput{"$PASHS,RT3,1087,{port},ON,1", "$PASHS,RT3,1087,{port},OFF", GPSCorrectionConstellation::GLONASS},
+    // Copies of 1006, 1074 and 1084 that earlier versions of QGroundControl turned on.
+    RTCMOutput{"$PASHS,RT3,1005,{port},OFF"},
+    RTCMOutput{"$PASHS,RT3,1077,{port},OFF"},
+    RTCMOutput{"$PASHS,RT3,1087,{port},OFF"},
 };
 
 /// A NAK rejects any command.

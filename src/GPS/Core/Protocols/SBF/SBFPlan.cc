@@ -65,4 +65,17 @@ GPSCommandSequence base(QByteArrayView port, const GPSBaseStationConfig& base)
     return result;
 }
 
+GPSCommandSequence status(QByteArrayView port)
+{
+    const QByteArray name = port.toByteArray();
+    GPSCommandSequence result;
+    // One command each, because a receiver without one of these blocks rejects the whole command.
+    add(result, "setSBFOutput, Stream1, " + name + ", +ReceiverStatus, msec500", {.required = false});
+    add(result, "setSBFOutput, Stream1, " + name + ", +RFStatus, msec500", {.required = false});
+    // The last stream, as the first ones are more likely to be in use on another connection.
+    add(result, "setNMEAOutput, Stream10, " + name + ", GSV+GSA, sec1", {.required = false});
+    add(result, "setDataInOut, " + name + ", , +NMEA", {.required = false});
+    return result;
+}
+
 }  // namespace SBF::Plan

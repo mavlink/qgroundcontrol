@@ -96,6 +96,18 @@ void GPSCommandChannel::failNoAnswer(std::span<const unsigned> rates)
                               : QStringLiteral("No %1 receiver answered at %2 baud").arg(receiver, gpsRateList(rates)));
 }
 
+bool GPSCommandChannel::acceptModel(const QByteArray& model, const QString& identity, const GPSKnownReceiver& expected)
+{
+    if (expected.matchesModel(QString::fromUtf8(model))) {
+        return true;
+    }
+    if (!failed()) {
+        failControl(GPSProtocolError::DifferentReceiver);
+        setErrorDetail(gpsDifferentReceiverText(identity, expected));
+    }
+    return false;
+}
+
 GPSCommandOutcome GPSCommandChannel::failureOutcome() const
 {
     switch (_error) {
@@ -107,6 +119,7 @@ GPSCommandOutcome GPSCommandChannel::failureOutcome() const
     case GPSProtocolError::Protocol:
     case GPSProtocolError::InvalidArgument:
     case GPSProtocolError::ConsentRequired:
+    case GPSProtocolError::DifferentReceiver:
         return GPSCommandOutcome::TransportError;
     }
     return GPSCommandOutcome::TransportError;

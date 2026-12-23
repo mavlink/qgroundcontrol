@@ -8,10 +8,10 @@
 #include <QtCore/QDateTime>
 #include <QtCore/QList>
 #include <QtCore/QObject>
+#include <QtCore/QSet>
 #include <QtCore/QString>
-#include <QtCore/QStringList>
 
-#include "NTRIPConfiguration.h"
+#include "NTRIPConnectionConfig.h"
 #include "NTRIPError.h"
 #include "NTRIPHttpCodec.h"
 #include "ScheduledTask.h"
@@ -21,40 +21,20 @@ class QSslSocket;
 class QTcpSocket;
 class RuntimeScheduler;
 
-/// The casters found to take only NTRIP version 1 requests, by host, port and TLS. The sessions that share one ask
-/// such a caster in that form at once, instead of finding it out again on every connection. A caster is remembered
-/// once it accepts a version 1 request. It is forgotten when it does not accept one, answering it with anything else
-/// or closing it unanswered, and when it accepts a version 2 request: the next exchange then starts in version 2 form
-/// again. A failure that says nothing of the caster, such as a lost network or a timeout, leaves it remembered.
-class NTRIPCasterVersions : public QObject
+/// The casters found to take only NTRIP version 1 requests, by host, port and TLS, while the application runs. The
+/// sessions that share one ask such a caster in that form at once, instead of finding it out again on every connection.
+/// A caster is remembered once it accepts a version 1 request. It is forgotten when it does not accept one, answering
+/// it with anything else or closing it unanswered, and when it accepts a version 2 request. A failure that says nothing
+/// of the caster, such as a lost network or a timeout, leaves it remembered.
+class NTRIPCasterVersions
 {
-    Q_OBJECT
-
 public:
-    /// The most casters remembered. For another one, the caster that accepted a version 1 request longest ago is
-    /// forgotten.
-    static constexpr qsizetype MAX_CASTERS = 16;
-
     [[nodiscard]] NTRIPVersion versionFor(const NTRIPConnectionConfig& caster) const;
     /// Remembers that @a caster accepted a version 1 request, or forgets it for Version2.
     void setVersion(const NTRIPConnectionConfig& caster, NTRIPVersion version);
 
-    /// The remembered casters as one line of text, which restore() reads: their URLs, the latest last, with a space
-    /// between them.
-    [[nodiscard]] QString saved() const;
-    /// Remembers the casters of @a saved in place of the present ones: the last MAX_CASTERS of them, each once.
-    void restore(const QString& saved);
-
-signals:
-    /// saved() changed.
-    void changed();
-
 private:
-    /// Keeps the last MAX_CASTERS of @a casters and announces a change.
-    void _remember(const QStringList& casters);
-
-    /// The latest last.
-    QStringList _version1Casters;
+    QSet<QString> _version1Casters;
 };
 
 /// One HTTP exchange with a caster over TCP or TLS, shared by the correction stream and source-table fetches: it sends
@@ -106,8 +86,6 @@ signals:
     void certificatePinned(const QString& pin);
     /// The caster accepted the request; its body follows.
     void responseStarted();
-    /// Incoming bytes including HTTP headers and framing, before decoding.
-    void dataReceived(qint64 bytes);
     /// Body bytes, with the scheduler time at which the bytes carrying them arrived.
     void bodyReceived(const QByteArray& body, qint64 receivedAtMs);
     /// A socket, TLS or HTTP failure, including an error status with the caster's explanation.

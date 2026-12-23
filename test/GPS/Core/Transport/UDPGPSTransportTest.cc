@@ -8,6 +8,7 @@
 #include <QtNetwork/QUdpSocket>
 
 #include "GPSCancellation.h"
+#include "Transport/Support/UnreachableProxy.h"
 #include "Transport/Support/UnusedUdpPort.h"
 #include "UDPGPSTransport.h"
 
@@ -120,6 +121,14 @@ void UDPGPSTransportTest::_receiveOnlyLink()
     QCOMPARE(written.acceptedBytes, 0);
     std::array<uint8_t, 8> buffer{};
     QCOMPARE(transport.read(buffer, 0ms).status, GPSReadStatus::TimedOut);
+}
+
+void UDPGPSTransportTest::_listensDespiteProxy()
+{
+    const UnreachableProxy proxy;
+    GPSCancelSource stop;
+    UDPGPSTransport transport(0, stop.token());
+    QCOMPARE(transport.open().status, GPSOpenStatus::Opened);
 }
 
 void UDPGPSTransportTest::_cancelledRead()

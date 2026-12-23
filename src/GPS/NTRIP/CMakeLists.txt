@@ -1,7 +1,7 @@
 # ============================================================================
 # NTRIP Module
-# NTRIP caster client: connection lifecycle, correction stream, GGA reports and source tables. HTTP/ is the library
-# QGCNTRIPHttp, which builds without the application.
+# NTRIP caster client: connection lifecycle, correction stream, GGA reports, saved casters and source tables. HTTP/ is
+# the library QGCNTRIPHttp, which builds without the application.
 # ============================================================================
 
 add_subdirectory(HTTP)
@@ -10,6 +10,8 @@ target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE QGCNTRIPHttp)
 target_sources(
     ${CMAKE_PROJECT_NAME}
     PRIVATE
+        NTRIPCasterSelector.cc
+        NTRIPCasterSelector.h
         NTRIPConnectionStats.cc
         NTRIPConnectionStats.h
         NTRIPGgaReporter.cc
@@ -18,6 +20,8 @@ target_sources(
         NTRIPHttpTransport.h
         NTRIPManager.cc
         NTRIPManager.h
+        NTRIPSavedCaster.cc
+        NTRIPSavedCaster.h
         NTRIPSourceTable.cc
         NTRIPSourceTable.h
         NTRIPSourceTableController.cc

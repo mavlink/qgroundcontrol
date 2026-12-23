@@ -29,6 +29,12 @@ inline constexpr time_t UTC_PLAUSIBILITY_FLOOR_SECS = static_cast<time_t>(123456
     return value * 1e-7;
 }
 
+/// The nearest value in 1e-7 degree units; @a degrees must be a valid latitude or longitude.
+[[nodiscard]] inline int32_t degreesToE7(double degrees)
+{
+    return static_cast<int32_t>(std::llround(degrees * 1e7));
+}
+
 [[nodiscard]] constexpr double metersFromMillimeters(int32_t value)
 {
     return value / 1000.0;

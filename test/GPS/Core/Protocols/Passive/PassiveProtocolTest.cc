@@ -4,6 +4,7 @@
 #include <array>
 #include <chrono>
 #include <cmath>
+#include <limits>
 #include <string>
 #include <utility>
 #include <vector>
@@ -15,6 +16,7 @@
 #include "Protocols/Support/GPSProtocolTestBase.h"
 #include "Protocols/Support/ReceiverBench.h"
 #include "Protocols/Support/SBFReceiverModel.h"
+#include "Protocols/Support/UnicoreReceiverModel.h"
 
 using namespace std::chrono_literals;
 using namespace GPSTest;
@@ -475,6 +477,111 @@ void protocolSwitch(GPSTestClock& clock)
     QCOMPARE(receiver.writes, 0);
 }
 
+/// The oracles serialized these fixtures; synthetic_fixtures.py names the cases.
+void heading(GPSTestClock& clock)
+{
+    struct Expected
+    {
+        const char* file;
+        std::vector<double> degrees;
+        std::vector<double> accuracies;
+    };
+
+    constexpr double NONE = std::numeric_limits<double>::quiet_NaN();
+    const Expected fixtures[] = {
+        {"synthetic-heading.nmea", {123.45, NONE, 234.56, 234.56, NONE, NONE, NONE}, {NONE, NONE, NONE, NONE, NONE, NONE, NONE}},
+        {"synthetic-heading.ubx", {123.45677, NONE, NONE, NONE, NONE}, {0.43209, NONE, NONE, NONE, NONE}},
+        {"synthetic-heading.sbf", {270, 270, 270, NONE, NONE, 270}, {NONE, 1.5, NONE, NONE, NONE, NONE}},
+    };
+    for (const auto& expected : fixtures) {
+        Receiver receiver(clock);
+        const auto bytes = fixtureBytes(expected.file);
+        QVERIFY(bytes);
+        receiver.consume(*bytes);
+        const auto headings = receiver.reports<GPSHeadingReport>();
+        QCOMPARE(headings.size(), expected.degrees.size());
+        for (size_t index = 0; index < headings.size(); ++index) {
+            QVERIFY2(matches(headings[index].degrees, expected.degrees[index]), expected.file);
+            QVERIFY2(matches(headings[index].accuracyDegrees, expected.accuracies[index]), expected.file);
+        }
+        QVERIFY(receiver.reports<GPSDecodedPosition>().empty());
+        QCOMPARE(receiver.writes, 0);
+    }
+
+    // Unicore's own log, of a baseline with fixed ambiguities, a float one and none.
+    Receiver unicore(clock);
+    const auto logged = [&unicore](const char* solution) {
+        unicore.events.clear();
+        unicore.feed(unicoreNative("UNIHEADINGA", std::string(solution) + ",2.7889,296.7233,-25.7710,0.0000,0.1127,0.1812,\"999\",49,37,37,0,3,00,1,51"));
+        return unicore.reports<GPSHeadingReport>();
+    };
+    const auto fixed = logged("SOL_COMPUTED,L1_INT");
+    QCOMPARE(fixed.size(), 1);
+    QCOMPARE(fixed[0].degrees, 296.7233);
+    QCOMPARE(fixed[0].accuracyDegrees, 0.1127);
+    QCOMPARE(unicore.inputs(), std::vector<GPSType>{GPSType::passive});
+    for (const char* solution : {"SOL_COMPUTED,NARROW_FLOAT", "INSUFFICIENT_OBS,NONE", "INSUFFICIENT_OBS,L1_INT"}) {
+        const auto lost = logged(solution);
+        QVERIFY2(lost.size() == 1 && std::isnan(lost[0].degrees), solution);
+    }
+
+    // A malformed sentence says nothing about the heading.
+    Receiver receiver(clock);
+    for (const auto* body : {"GNHDT,360.1,T", "GNHDT,-1,T", "GNHDT,x,T", "GNHDT", "GNTHS,90"}) {
+        receiver.feed(nmeaSentence(body));
+    }
+    QVERIFY(receiver.reports<GPSHeadingReport>().empty());
+}
+
+void correctionAge(GPSTestClock& clock)
+{
+    using Age = std::optional<GPSCorrectionAge>;
+    const std::pair<const char*, std::vector<Age>> fixtures[] = {
+        {"synthetic-correction-age.ubx",
+         {std::nullopt, GPSCorrectionAge{0, 1}, GPSCorrectionAge{2, 5}, GPSCorrectionAge{90, 120}, GPSCorrectionAge{120, std::numeric_limits<double>::infinity()}}},
+        {"synthetic-correction-age.sbf", {std::nullopt, GPSCorrectionAge::exactly(0), GPSCorrectionAge::exactly(1.23)}},
+        {"synthetic-correction-age.nmea", {std::nullopt, GPSCorrectionAge::exactly(1.2), std::nullopt}},
+    };
+    for (const auto& [file, expected] : fixtures) {
+        Receiver receiver(clock);
+        const auto bytes = fixtureBytes(file);
+        QVERIFY(bytes);
+        receiver.consume(*bytes);
+        std::vector<Age> ages;
+        for (const auto& fix : receiver.reports<GPSDecodedPosition>()) {
+            ages.push_back(fix.navigation.correctionAge);
+        }
+        QVERIFY2(ages == expected, file);
+    }
+}
+
+/// A u-blox base reports its held position as an ordinary fix in NMEA; only its UBX output tells them apart.
+void heldPosition(GPSTestClock& clock)
+{
+    Receiver receiver(clock);
+    auto timeOnly = ubxFix3D();
+    timeOnly[20] = 5;
+    const auto fixAfter = [&](const char* quality) {
+        receiver.clock.advanceBy(1000000);
+        receiver.feed(nmeaSentence(std::string("GPGGA,,4807.038,N,01131.000,E,") + quality + ",08,0.9,545.4,M,46.9,M,,"));
+        return receiver.position.navigation.fixType;
+    };
+    QCOMPARE(fixAfter("1"), GPSFixQuality::Fix3D);
+    receiver.consume(ubxNavigationEpoch(timeOnly, 1000));
+    QCOMPARE(fixAfter("1"), GPSFixQuality::Static);
+    QVERIFY(std::abs(receiver.position.navigation.latitudeDegrees - 48.1173) < 1e-8);
+    QCOMPARE(receiver.inputs(), std::vector<GPSType>{GPSType::passive});
+    // Losing the position is still reported.
+    QCOMPARE(fixAfter("0"), GPSFixQuality::NoFix);
+    // Set up as a rover again, or its UBX output turned off, the receiver measures its position.
+    receiver.consume(ubxNavigationEpoch(ubxFix3D(), 4000));
+    QCOMPARE(fixAfter("1"), GPSFixQuality::Fix3D);
+    receiver.consume(ubxNavigationEpoch(timeOnly, 5000));
+    QCOMPARE(fixAfter("1"), GPSFixQuality::Static);
+    receiver.clock.advanceBy(Passive::SOURCE_TIMEOUT);
+    QCOMPARE(fixAfter("1"), GPSFixQuality::Fix3D);
+}
+
 /// Without a rate, the receiver's is found by listening at each usual rate for 2.2 s, and nothing is written.
 void listensForRate(GPSTestClock& clock)
 {
@@ -587,6 +694,9 @@ constexpr GPSTest::ProtocolScenario SCENARIOS[] = {
     {"gns-satellite-boundary", gnsSatelliteBoundary},
     {"satellite-batch-deadline", satelliteBatchDeadline},
     {"protocol-switch", protocolSwitch},
+    {"held-position", heldPosition},
+    {"heading", heading},
+    {"correction-age", correctionAge},
 };
 
 }  // namespace

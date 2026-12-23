@@ -20,6 +20,8 @@
 #include "MockLink.h"
 #include "MultiVehicleManager.h"
 #include "QGCPalette.h"
+#include "Qml/Support/GPSPanelFixtures.h"
+#include "RemoteIDSettings.h"
 #include "SettingsManager.h"
 #include "Vehicle.h"
 
@@ -39,6 +41,23 @@ QQuickItem* findChecklistButton(QQuickItem* item, const QString& name)
     }
     for (QQuickItem* const child : item->childItems()) {
         if (QQuickItem* const found = findChecklistButton(child, name)) {
+            return found;
+        }
+    }
+    return nullptr;
+}
+
+/// Finds a visible item showing exactly \a text.
+QQuickItem* findVisibleText(QQuickItem* item, const QString& text)
+{
+    if (!item || !item->isVisible()) {
+        return nullptr;
+    }
+    if (item->property("text").toString() == text) {
+        return item;
+    }
+    for (QQuickItem* const child : item->childItems()) {
+        if (QQuickItem* const found = findVisibleText(child, text)) {
             return found;
         }
     }
@@ -573,6 +592,53 @@ void ToolbarIndicatorUITest::_testIndicatorDrawerClosesOnVehicleDisconnect()
                         disconnectMockLink(mockLink);
                         QVERIFY2(!findVisibleItem(_rootItem, drawerName, 0), "Indicator drawer still open after the vehicle disconnected");
                     });
+}
+
+// A red operator location flag says why, and opens the location section, where the reason is repeated
+void ToolbarIndicatorUITest::_testRemoteIDLocationErrorLeadsToItsSettings()
+{
+    RemoteIDSettings* const settings = SettingsManager::instance()->remoteIDSettings();
+    settings->region()->setRawValue(static_cast<int>(RemoteIDSettings::RegionOperation::FAA));
+    settings->locationType()->setRawValue(static_cast<int>(RemoteIDSettings::LocationType::FIXED));
+    const QString error = QStringLiteral("The FAA region requires Live GNSS, not a fixed location");
+    expectLogMessage("Vehicle.RemoteIDManager", QtWarningMsg, QRegularExpression(error));
+
+    runWithMockLink([] { return MockLink::startPX4MockLink(); },
+                    [&](QPointer<MockLink>, Vehicle*) {
+                        const QString indicatorName = QStringLiteral("toolbar_remoteIDIndicator");
+                        QQuickItem* const indicator = findVisibleItem(_rootItem, indicatorName, TestTimeout::mediumMs());
+                        QVERIFY2(indicator, "Remote ID indicator not visible");
+                        QVERIFY(_clickItemAt(indicator, 0.5, 0.5, indicatorName));
+                        QVERIFY(findVisibleItem(_rootItem, QStringLiteral("remoteIDLocationError"), TestTimeout::mediumMs()));
+                        QVERIFY(verifyText(QStringLiteral("remoteIDLocationError"), error, QStringLiteral("FAA region, fixed location")));
+
+                        QVERIFY(clickButton(QStringLiteral("remoteIDLocationFlag")));
+                        QQuickItem* const section = findVisibleItem(_rootItem, QStringLiteral("settingsGroup_GroundStationLocation"), TestTimeout::mediumMs());
+                        QVERIFY2(section, "Location settings not shown");
+                        QVERIFY2(!findVisibleItem(_rootItem, QStringLiteral("settingsGroup_Region"), 0), "Other Remote ID settings shown instead of the location section");
+                        QVERIFY2(findVisibleText(section, error), "Location settings do not repeat the reason");
+
+                        settings->region()->setRawValue(static_cast<int>(RemoteIDSettings::RegionOperation::EU));
+                        settings->latitudeFixed()->setRawValue(47);
+                        QTRY_VERIFY_WITH_TIMEOUT(!findVisibleText(section, error), TestTimeout::mediumMs());
+                    });
+    verifyExpectedLogMessage();
+}
+
+void ToolbarIndicatorUITest::_testGPSSignalsOpenAnalyzePage()
+{
+    GPSTest::AppReceiver base;
+    QVERIFY_NO_FAILURE(startUI());
+    QVERIFY(base.connect());
+    base.satellites(
+        {.inView = 1, .used = 1, .constellations = {{GPSConstellation::GPS, 1, 1}}, .satellites = {{GPSConstellation::GPS, 5, 90, 45, true, 38, GPSSatellite::Use::Used}}});
+
+    QVERIFY(clickButton(QStringLiteral("toolbar_gpsIndicator")));
+    QVERIFY(clickButton(QStringLiteral("gpsShowSignals")));
+    QVERIFY(findVisibleItem(_rootItem, QStringLiteral("gnssSatellites")));
+    QVERIFY(findVisibleItem(_rootItem, QStringLiteral("gpsSatelliteBar")));
+    QVERIFY(verifyChecked(QStringLiteral("analyzeButton_GNSS Receiver"), true, QStringLiteral("opened from the indicator")));
+    QTRY_VERIFY_WITH_TIMEOUT(!findVisibleItem(_rootItem, QStringLiteral("gpsShowSignals"), 0), TestTimeout::mediumMs());
 }
 
 void ToolbarIndicatorUITest::_testVehicleMessagesMarkReadAndClear()

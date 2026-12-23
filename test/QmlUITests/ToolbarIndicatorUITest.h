@@ -35,6 +35,8 @@ private slots:
     void _testRebootRequiredIndicator_data();
     void _testRebootRequiredIndicator();
     void _testIndicatorDrawerClosesOnVehicleDisconnect();
+    void _testRemoteIDLocationErrorLeadsToItsSettings();
+    void _testGPSSignalsOpenAnalyzePage();
     void _testVehicleMessagesMarkReadAndClear();
     void _testMockLinkBootStatusTextShowsNonCriticalIndicator();
     void _testChecklistBadgeShownBesideOtherProblems();

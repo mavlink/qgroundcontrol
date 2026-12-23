@@ -24,6 +24,7 @@
 #include "ManualScheduler.h"
 #include "NMEASentence.h"
 #include "NTRIP/Support/MockNTRIPTransport.h"
+#include "NTRIP/Support/NTRIPTestBase.h"
 #include "NTRIPManager.h"
 #include "NTRIPSettings.h"
 #include "NTRIPVehicleGgaSource.h"
@@ -94,6 +95,8 @@ void GPSManagerTest::_positionManagerLifecycle()
     QVERIFY(positions->sourceStatus() != Status::NoSource);
     sourceSetting->setRawValue(static_cast<int>(Mode::ReceiverOnly));
     QCOMPARE(positions->configuration().sourceMode, Mode::ReceiverOnly);
+    SettingsManager::instance()->rtkSettings()->gcsHeadingOffset()->setRawValue(90);
+    QCOMPARE(positions->configuration().headingOffsetDegrees, 90);
 
     manager.shutdown();
     sourceSetting->setRawValue(static_cast<int>(Mode::Automatic));
@@ -139,6 +142,7 @@ struct DualReceivers
         position->connectionType()->setRawValue(RTKSettings::Tcp);
         position->tcpHost()->setRawValue(QStringLiteral("position.test"));
         position->tcpPort()->setRawValue(2102);
+        position->sendCorrections()->setRawValue(true);
 
         positions->setPlatformSourceFactory([this](QObject*) { return &device; });
         manager.receiver()->setWorkerFactory(baseWorkers.workerFactory());
@@ -296,7 +300,34 @@ void GPSManagerTest::_positionReceiverGivesGcsPosition()
     QCOMPARE(pair.positions->selectedSourceName(), PositionManager::tr("GNSS receiver"));
 }
 
-void GPSManagerTest::_positionReceiverIgnoresCorrections()
+void GPSManagerTest::_gcsSatellitesFollowReceiver()
+{
+    DualReceivers pair(Mode::ReceiverOnly);
+    QVERIFY(pair.startBase());
+    pair.baseWorkers.current()->satellites({.inView = 14, .used = 9});
+    QCOMPARE(pair.positions->satellitesText(), QStringLiteral("9 used, 14 in view"));
+
+    QVERIFY(pair.enablePosition());
+    QVERIFY(pair.positions->satellitesText().isEmpty());
+    pair.reporting = true;
+    pair.report();
+    const GPSSatelliteReport weak{.inView = 2, .used = 0, .satellites = {{.signalDbHz = 20}, {.signalDbHz = 30}}};
+    pair.positionWorkers.current()->satellites(weak);
+    QCOMPARE(pair.positions->satellitesText(), QStringLiteral("0 used, 2 in view; weak signal"));
+
+    // A silent receiver's satellites are out of date.
+    pair.reporting = false;
+    QVERIFY(pair.runFor(GPSSourceHealth::FRESHNESS_TIMEOUT));
+    QVERIFY(pair.positions->satellitesText().isEmpty());
+
+    pair.positionWorkers.current()->satellites(weak);
+    QVERIFY(!pair.positions->satellitesText().isEmpty());
+    pair.position->enabled()->setRawValue(false);
+    QCOMPARE(pair.positions->satellitesText(), QStringLiteral("9 used, 14 in view"));
+    pair.positionWorkers.finishRetired();
+}
+
+void GPSManagerTest::_positionReceiverOnlyTakesCorrections()
 {
     DualReceivers pair;
     QVERIFY(pair.startBase());
@@ -313,9 +344,40 @@ void GPSManagerTest::_positionReceiverIgnoresCorrections()
     pair.positionWorkers.current()->rtcm(frame, pair.scheduler.nowMs());
     QVERIFY(pair.scheduler.advanceBy(1s));
     QCOMPARE(corrections->state(), GPSCorrectionManager::State::Waiting);
+    // The base's corrections also make the position receiver a rover.
+    QSignalSpy sent(pair.positionWorkers.current(), &GPSReceiverWorker::correctionQueued);
     pair.baseWorkers.current()->rtcm(frame, pair.scheduler.nowMs());
+    QCOMPARE(sent.size(), 1);
     QVERIFY(pair.scheduler.advanceBy(1s));
     QCOMPARE(corrections->state(), GPSCorrectionManager::State::Fresh);
+}
+
+void GPSManagerTest::_receiverStartsVehicleOnlyNtrip_data()
+{
+    QTest::addColumn<bool>("sendCorrections");
+    QTest::newRow("takes-corrections") << true;
+    QTest::newRow("position-only") << false;
+}
+
+void GPSManagerTest::_receiverStartsVehicleOnlyNtrip()
+{
+    QFETCH(bool, sendCorrections);
+    DualReceivers pair;
+    pair.position->sendCorrections()->setRawValue(sendCorrections);
+    auto* const ntrip = pair.manager.ntrip();
+    const GPSTest::NTRIPAttempts attempts(*ntrip, true);
+    ntrip->setConfiguration(GPSTest::vehicleGateConfiguration());
+    QVERIFY(pair.startBase());
+    QCOMPARE(ntrip->statusMessage(), GPSTest::kWaitingForVehicle);
+
+    // The base gives corrections and takes none; only the position receiver can want them.
+    QVERIFY(pair.enablePosition());
+    QCOMPARE(attempts.hosts.size(), sendCorrections ? 1 : 0);
+    QCOMPARE(ntrip->connectionStatus(), sendCorrections ? NTRIPManager::ConnectionStatus::Connected : NTRIPManager::ConnectionStatus::Reconnecting);
+
+    pair.position->enabled()->setRawValue(false);
+    QVERIFY(pair.runFor(GPSTest::VEHICLE_HOLD));
+    QCOMPARE(ntrip->statusMessage(), GPSTest::kWaitingForVehicle);
 }
 
 void GPSManagerTest::_positionReceiverReconnects_data()
@@ -610,15 +672,84 @@ void GPSManagerTest::_discoveryLeavesPositionReceiverDevice()
 #endif
 }
 
+void GPSManagerTest::_startBaseAtSite()
+{
+    DualReceivers pair;
+    auto* const rtk = SettingsManager::instance()->rtkSettings();
+    for (Fact* const fact : {rtk->savedBaseSites(), rtk->fixedBasePositionLatitude(), rtk->fixedBasePositionLongitude(), rtk->fixedBasePositionAltitude(),
+                             rtk->fixedBasePositionAccuracy(), rtk->fixedBaseAntennaHeight()}) {
+        fact->setRawValue(fact->rawDefaultValue());
+    }
+    rtk->receiverRole()->setRawValue(RTKSettings::Passive);
+    const QString site = QStringLiteral("Field");
+    QVERIFY(rtk->saveBaseSite({.name = site, .latitude = kBase, .longitude = 8, .altitude = 500, .accuracy = 0.05}));
+    QVERIFY(pair.scheduler.advanceBy(GPSReceiver::POLL_INTERVAL));
+    QCOMPARE(pair.baseWorkers.count(), 1);
+    QCOMPARE(pair.baseWorkers.current()->type(), GPSType::passive);
+    pair.baseWorkers.current()->ready();
+
+    // Without the site or a way to configure the receiver, everything stays as it was.
+    QVERIFY(!pair.manager.startBaseAtSite(QStringLiteral("Other")));
+    rtk->connectionType()->setRawValue(RTKSettings::Udp);
+    QVERIFY(!pair.manager.startBaseAtSite(site));
+    rtk->connectionType()->setRawValue(RTKSettings::Tcp);
+    QCOMPARE(rtk->receiverRole()->rawValue().toInt(), static_cast<int>(RTKSettings::Passive));
+    QCOMPARE(rtk->fixedBasePosition().latitude, 0.0);
+    QVERIFY(pair.manager.receiver()->hasReceiver());
+
+    // The base starts once the passive session has released its connection.
+    QVERIFY(pair.manager.startBaseAtSite(site));
+    QCOMPARE(rtk->receiverRole()->rawValue().toInt(), static_cast<int>(RTKSettings::ConfiguredBase));
+    QVERIFY(!pair.manager.receiver()->hasReceiver());
+    pair.baseWorkers.finishRetired();
+    QTRY_COMPARE(pair.baseWorkers.count(), 2);
+    QCOMPARE(pair.baseWorkers.current()->type(), GPSType::ublox);
+    const auto* const fixed = std::get_if<GPSBaseStationConfig::Fixed>(&pair.baseWorkers.current()->capturedConfig().base.mode);
+    QVERIFY(fixed);
+    QCOMPARE(fixed->position.latitudeDegrees, kBase);
+    QCOMPARE(fixed->position.altitudeMeters, 500.0);
+
+    // Disconnecting before then cancels the start.
+    pair.baseWorkers.current()->ready();
+    QVERIFY(!pair.manager.baseStartFailed());
+    QVERIFY(pair.manager.startBaseAtSite(site));
+    pair.manager.receiver()->disconnectReceiver();
+    pair.baseWorkers.finishRetired();
+    QCoreApplication::processEvents();
+    QCOMPARE(pair.baseWorkers.count(), 2);
+
+    // A receiver that cannot be a base goes back to being passive.
+    rtk->receiverRole()->setRawValue(RTKSettings::Passive);
+    QVERIFY(pair.manager.receiver()->connectReceiver());
+    pair.baseWorkers.current()->ready();
+    QSignalSpy failures(&pair.manager, &GPSManager::baseStartFailedChanged);
+    QVERIFY(pair.manager.startBaseAtSite(site));
+    pair.baseWorkers.finishRetired();
+    QTRY_COMPARE(pair.baseWorkers.count(), 4);
+    QVERIFY(!pair.manager.baseStartFailed());
+    expectLogMessage("GPS.Receiver.GPSReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("detection failed")));
+    pair.baseWorkers.current()->fail(GPSConnectionError::DetectionFailed);
+    verifyExpectedLogMessage();
+    QVERIFY(pair.manager.baseStartFailed());
+    pair.baseWorkers.finishRetired();
+    pair.manager.returnToPassive();
+    QCOMPARE(rtk->receiverRole()->rawValue().toInt(), static_cast<int>(RTKSettings::Passive));
+    QVERIFY(!pair.manager.baseStartFailed());
+    QTRY_COMPARE(pair.baseWorkers.count(), 5);
+    QCOMPARE(pair.baseWorkers.current()->type(), GPSType::passive);
+    QCOMPARE(failures.size(), 2);
+}
+
 void GPSManagerTest::_vehicleGpsTracking()
 {
     ManualScheduler scheduler;
     NTRIPVehicleGgaSource source(&scheduler);
     Vehicle first(MAV_AUTOPILOT_PX4, MAV_TYPE_QUADROTOR);
     Vehicle second(MAV_AUTOPILOT_PX4, MAV_TYPE_QUADROTOR);
-    const auto report = [](Vehicle& vehicle, uint8_t fixType) {
+    const auto report = [](Vehicle& vehicle, uint8_t fixType, uint8_t satellites = 17) {
         vehicle.gpsFactGroup()->handleMessage(
-            &vehicle, GPSTest::gpsRawMessage({.latitudeE7 = 470000000, .longitudeE7 = 80000000, .altitudeMm = 123456, .fixType = fixType, .eph = 120}));
+            &vehicle,
+            GPSTest::gpsRawMessage({.latitudeE7 = 470000000, .longitudeE7 = 80000000, .altitudeMm = 123456, .fixType = fixType, .eph = 120, .satellitesVisible = satellites}));
     };
     const auto observation = [&source]() { return source.gpsObservation(); };
 
@@ -632,6 +763,11 @@ void GPSManagerTest::_vehicleGpsTracking()
     QCOMPARE(accepted->altitudeDatum, GPSAltitudeDatum::MeanSeaLevel);
     QCOMPARE(accepted->fixQuality, GPSObservation::FixQuality::RTKFixed);
     QCOMPARE(accepted->horizontalDop, 1.2);
+    QCOMPARE(accepted->satellitesUsed, 17);
+    report(first, GPS_FIX_TYPE_RTK_FIXED, UINT8_MAX);
+    accepted = observation();
+    QVERIFY(accepted);
+    QVERIFY(!accepted->satellitesUsed);
 
     // Reports go stale without an update, and a report without a fix is not used.
     QVERIFY(scheduler.advanceBy(GPSSourceHealth::FRESHNESS_TIMEOUT - std::chrono::milliseconds(1)));

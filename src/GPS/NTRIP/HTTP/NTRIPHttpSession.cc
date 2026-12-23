@@ -1,6 +1,5 @@
 #include "NTRIPHttpSession.h"
 
-#include <algorithm>
 #include <utility>
 
 #include <QtCore/QPointer>
@@ -8,7 +7,7 @@
 #include <QtNetwork/QSslSocket>
 #include <QtNetwork/QTcpSocket>
 
-#include "NTRIPConfiguration.h"
+#include "NTRIPConnectionConfig.h"
 #include "NTRIPTlsPolicy_p.h"
 #include "QGCLoggingCategory.h"
 #include "QGCNetworkClient.h"
@@ -24,45 +23,10 @@ NTRIPVersion NTRIPCasterVersions::versionFor(const NTRIPConnectionConfig& caster
 void NTRIPCasterVersions::setVersion(const NTRIPConnectionConfig& caster, NTRIPVersion version)
 {
     const QString endpoint = caster.url(false).toString();
-    QStringList casters = _version1Casters;
-    casters.removeAll(endpoint);
     if (version == NTRIPVersion::Version1) {
-        casters.append(endpoint);
-    }
-    _remember(casters);
-}
-
-QString NTRIPCasterVersions::saved() const
-{
-    return _version1Casters.join(QLatin1Char(' '));
-}
-
-void NTRIPCasterVersions::restore(const QString& saved)
-{
-    QStringList casters;
-    const QStringList endpoints = saved.simplified().split(QLatin1Char(' '), Qt::SkipEmptyParts);
-    for (const QString& caster : endpoints) {
-        const QUrl url(caster);
-        if (!url.isValid() || url.host().isEmpty() || url.port() < 1 || !url.userInfo().isEmpty() || url.hasQuery() || url.hasFragment() || url.path() != QStringLiteral("/") ||
-            (url.scheme() != QStringLiteral("http") && url.scheme() != QStringLiteral("https"))) {
-            continue;
-        }
-        const QString endpoint = url.toString();
-        casters.removeAll(endpoint);
-        casters.append(endpoint);
-        if (casters.size() > MAX_CASTERS) {
-            casters.removeFirst();
-        }
-    }
-    _remember(casters);
-}
-
-void NTRIPCasterVersions::_remember(const QStringList& casters)
-{
-    const QStringList latest = casters.last((std::min) (casters.size(), MAX_CASTERS));
-    if (latest != _version1Casters) {
-        _version1Casters = latest;
-        emit changed();
+        _version1Casters.insert(endpoint);
+    } else {
+        _version1Casters.remove(endpoint);
     }
 }
 
@@ -240,11 +204,6 @@ void NTRIPHttpSession::_read()
         if (bytes.isEmpty()) {
             break;
         }
-        emit dataReceived(bytes.size());
-        current = self && !_ended;
-        if (!current) {
-            break;
-        }
         _receive(bytes, receivedAtMs);
         current = self && !_ended;
     }
@@ -300,9 +259,6 @@ void NTRIPHttpSession::_publish(const NTRIPHttpDecoder::Result& result, qint64 r
         // The form the caster accepted is the one to ask it in next.
         if (_casterVersions) {
             _casterVersions->setVersion(_config, _version);
-            if (!self || _ended) {
-                return;
-            }
         }
         emit responseStarted();
         if (!self || _ended) {
@@ -317,12 +273,8 @@ void NTRIPHttpSession::_publish(const NTRIPHttpDecoder::Result& result, qint64 r
     }
     if (result.failure) {
         // A caster that refuses a version 1 request, or closes it unanswered, may take the version 2 form by now.
-        // Saved, it would otherwise be asked in version 1 form for ever.
         if (_casterVersions && _version == NTRIPVersion::Version1 && !_accepted) {
             _casterVersions->setVersion(_config, NTRIPVersion::Version2);
-            if (!self || _ended) {
-                return;
-            }
         }
         _end();
         emit failed(*result.failure);

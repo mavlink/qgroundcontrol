@@ -8,6 +8,8 @@ configure configured=1 baud=0->115200 failure=none ready=1 elapsed=0ms
     text "UNLOGALL THISPORT\r\n"
   write "VERSION" 9 acknowledged required
     text "VERSION\r\n"
+  write "FIX NONE" 10 acknowledged optional
+    text "FIX NONE\r\n"
   write "POSAVE ON" 12 acknowledged required
     text "POSAVE ON \r\n"
   write "LOG GPGGA 1" 14 acknowledged required

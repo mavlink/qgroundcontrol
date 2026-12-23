@@ -21,6 +21,22 @@
 
 QGC_LOGGING_CATEGORY(GPSReceiverSessionLog, "GPS.Receiver.GPSReceiverSession")
 
+namespace {
+
+/// The separation the receiver reports near @a base. Without a fix a receiver can report heights for another place.
+std::optional<double> geoidSeparationAt(const GPSEllipsoidPosition& base, const GPSNavigationValues& navigation)
+{
+    constexpr double MAXIMUM_DISTANCE_METERS = 1000;
+    const QGeoCoordinate reported(navigation.latitudeDegrees, navigation.longitudeDegrees);
+    const double separation = navigation.altitudeEllipsoidMeters - navigation.altitudeMslMeters;
+    if (!reported.isValid() || !std::isfinite(separation) || QGCGeo::geodesicDistance({base.latitudeDegrees, base.longitudeDegrees}, reported) > MAXIMUM_DISTANCE_METERS) {
+        return std::nullopt;
+    }
+    return separation;
+}
+
+}  // namespace
+
 void GPSBaseStationState::applySurvey(const GPSSurveyReport& report)
 {
     if (!mode) {
@@ -104,10 +120,42 @@ void GPSReceiverSession::markCorrectionsInterrupted()
 
 void GPSReceiverSession::registerCorrections(GPSCorrectionManager* manager)
 {
-    if (_retired || !_connection.forwardsCorrections || !manager) {
+    if (_retired || !manager) {
         return;
     }
-    _correction = manager->openSource(GPSCorrectionSettings::LocalReceiver, _connection.sourceInstance);
+    if (_connection.forwardsCorrections) {
+        _correction = manager->openSource(GPSCorrectionSettings::LocalReceiver, _connection.sourceInstance);
+    }
+    if (_connection.receivesCorrections) {
+        (void) connect(manager, &GPSCorrectionManager::correctionRouted, this, [this](GPSCorrectionSettings::CorrectionSource source, const QByteArray& frame) {
+            const bool ownOutput = source == GPSCorrectionSettings::LocalReceiver && _connection.forwardsCorrections;
+            if (!_retired && _worker && !ownOutput) {
+                if (correctionsSentFor() == std::chrono::milliseconds::zero()) {
+                    _sendingSinceMs = _scheduler->nowMs();
+                }
+                _lastSentMs = _scheduler->nowMs();
+                _worker->sendCorrection(frame);
+            }
+        });
+    }
+}
+
+std::chrono::milliseconds GPSReceiverSession::correctionsSentFor() const
+{
+    constexpr std::chrono::milliseconds MAX_PAUSE{10000};
+    const qint64 now = _scheduler->nowMs();
+    if (!_lastSentMs || std::chrono::milliseconds(now - *_lastSentMs) > MAX_PAUSE) {
+        return std::chrono::milliseconds::zero();
+    }
+    return std::chrono::milliseconds(now - _sendingSinceMs);
+}
+
+void GPSReceiverSession::setReportsData(bool reportsData)
+{
+    _reportsData = reportsData;
+    if (_worker) {
+        _worker->setReportsData(reportsData);
+    }
 }
 
 bool GPSReceiverSession::start(const GPSReceiverWorkerFactory& factory, GPSReceiverWorker::TransportFactory transportFactory)
@@ -121,6 +169,7 @@ bool GPSReceiverSession::start(const GPSReceiverWorkerFactory& factory, GPSRecei
         return false;
     }
     GPSReceiverWorker* const worker = _worker;
+    worker->setReportsData(_reportsData);
     worker->setEndsWhenIdle(_connection.role == RTKSettings::ConfiguredBase);
     (void) connect(
         worker, &GPSReceiverWorker::finished, this,
@@ -141,6 +190,7 @@ bool GPSReceiverSession::start(const GPSReceiverWorkerFactory& factory, GPSRecei
             },
             Qt::QueuedConnection);
     };
+    relay(&GPSReceiverWorker::dataReceived, &GPSReceiverSession::dataReceived);
     relay(&GPSReceiverWorker::rtcmDataReceived, &GPSReceiverSession::_forwardCorrection);
     relay(&GPSReceiverWorker::satelliteInfoUpdated, &GPSReceiverSession::satelliteInfoUpdated);
     relay(&GPSReceiverWorker::positionUpdated, &GPSReceiverSession::positionUpdated);
@@ -151,6 +201,7 @@ bool GPSReceiverSession::start(const GPSReceiverWorkerFactory& factory, GPSRecei
     relay(&GPSReceiverWorker::baudProbeStarted, &GPSReceiverSession::_onBaudProbe);
     relay(&GPSReceiverWorker::receiverDetected, &GPSReceiverSession::_onDetected);
     relay(&GPSReceiverWorker::inputProblem, &GPSReceiverSession::inputProblem);
+    relay(&GPSReceiverWorker::positionSetupFinished, &GPSReceiverSession::positionSetupFinished);
     worker->start();
     return true;
 }
@@ -189,13 +240,20 @@ GPSObservation GPSReceiverSession::observation(const GPSPositionReport& report, 
     const quint64 positionUs = report.navigation.timestampUs ? report.navigation.timestampUs : receivedAtUs;
     // A configured base position can supply the GCS position without a measured fix.
     const auto& nav = report.navigation;
-    if (ready() && _firstFixMs < 0 && nav.fixType >= GPSFixQuality::Fix2D && nav.fixType <= GPSFixQuality::RTKFixed &&
+    if (ready() && _firstFixMs < 0 && nav.fixType >= GPSFixQuality::Fix2D && nav.fixType <= GPSFixQuality::Static &&
         MonotonicClock::fresh(positionUs, receivedAtUs, GPSPositionReport::FRESHNESS_TIMEOUT) && QGeoCoordinate(nav.latitudeDegrees, nav.longitudeDegrees).isValid()) {
         _firstFixMs = std::max<qint64>(0, static_cast<qint64>(positionUs / 1000) - _readyMs);
     }
+    if (_base.position && !_base.geoidSeparationMeters) {
+        _base.geoidSeparationMeters = geoidSeparationAt(_base.position->first, nav);
+    }
     auto observation = _base.position
-        ? GPSObservation::fromSurveyedPosition(_base.position->first, _base.position->second, receivedAtUs)
+        ? GPSObservation::fromSurveyedPosition(_base.position->first, _base.position->second, receivedAtUs, _base.geoidSeparationMeters)
         : GPSObservation::fromNavigation(report.navigation, positionUs);
+    if (observation.fixQuality == GPSFixQuality::Static && _connection.forwardsCorrections) {
+        // A base that supplies corrections is meant to hold its position, like one configured here.
+        observation.fixQuality = GPSFixQuality::Fix3D;
+    }
     observation.sessionId = _sessionId;
     return observation;
 }
@@ -234,10 +292,10 @@ void GPSReceiverSession::_onBaudProbe(unsigned baud, unsigned index, unsigned co
 
 void GPSReceiverSession::_onTransportOpened()
 {
-    if (_connection.type == GPSType::automatic || (_connection.type == GPSType::passive && !_connection.config.baudRate)) {
-        _detectionStartMs = _scheduler->nowMs();
-    } else if (_connection.type != GPSType::passive) {
+    if (_connection.type == GPSType::passive ? _connection.config.setUpPosition : _connection.type != GPSType::automatic) {
         _configurationStartMs = _scheduler->nowMs();
+    } else if (_connection.type == GPSType::automatic || !_connection.config.baudRate) {
+        _detectionStartMs = _scheduler->nowMs();
     }
     emit transportOpened();
 }
@@ -319,7 +377,7 @@ QStringList GPSReceiverSession::unexpectedConstellations() const
     QStringList names;
     const auto check = [&](GPSCorrectionConstellation setting, GPSConstellation system) {
         if (disabled.testFlag(setting) && _rtcmOutput.repeatedObservations(system, now, GPSCorrectionSelector::FRESHNESS_TIMEOUT)) {
-            names.append(GPSCorrectionManager::constellationName(system));
+            names.append(gpsConstellationName(system));
         }
     };
     check(GPSCorrectionConstellation::GLONASS, GPSConstellation::GLONASS);

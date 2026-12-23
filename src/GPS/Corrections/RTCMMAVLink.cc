@@ -16,6 +16,9 @@
 #include "Vehicle.h"
 #include "VehicleGPSFactGroup.h"
 #include "VehicleLinkManager.h"
+#ifndef QGC_NO_SERIAL_LINK
+#include "SerialLink.h"
+#endif
 
 QGC_LOGGING_CATEGORY(RTCMMAVLinkLog, "GPS.Corrections.RTCMMavlink")
 static_assert(RTCMMAVLinkPacket::kFragmentLen == MAVLINK_MSG_GPS_RTCM_DATA_FIELD_DATA_LEN);
@@ -24,11 +27,18 @@ namespace {
 
 bool acceptsCorrections(const std::shared_ptr<LinkInterface>& link)
 {
-    if (!link || !link->isConnected() || link->isLogReplay()) {
-        return false;
+    return link && link->isConnected() && RTCMMAVLink::acceptsCorrections(link->linkConfiguration().get());
+}
+
+qint32 serialBaud([[maybe_unused]] const LinkConfiguration* config)
+{
+#ifndef QGC_NO_SERIAL_LINK
+    const auto* const serial = qobject_cast<const SerialConfiguration*>(config);
+    if (serial && !serial->usbDirect()) {
+        return serial->baud();
     }
-    const auto config = link->linkConfiguration();
-    return config && !config->isHighLatency();
+#endif
+    return 0;
 }
 
 auto makeOutput(const std::shared_ptr<LinkInterface>& link)
@@ -78,7 +88,8 @@ QList<RTCMMAVLink::Output> correctionOutputs(GPSCorrectionSettings::CorrectionVe
         }
         const auto [entry, inserted] = links.tryEmplace(link.get(), outputs.size());
         if (inserted) {
-            outputs.append({.send = makeOutput(link)});
+            const auto config = link->linkConfiguration();
+            outputs.append({.send = makeOutput(link), .linkName = config->name(), .baud = serialBaud(config.get()), .link = link.get()});
         }
         auto* gps = vehicle->gpsFactGroup();
         const int fix = gps && gps->telemetryAvailable() ? gps->lock()->rawValue().toInt() : GPS_FIX_TYPE_NO_GPS;
@@ -100,6 +111,11 @@ RTCMMAVLink::~RTCMMAVLink()
     qCDebug(RTCMMAVLinkLog) << this;
 }
 
+bool RTCMMAVLink::acceptsCorrections(const LinkConfiguration* config)
+{
+    return config && config->type() != LinkConfiguration::TypeLogReplay && !config->isHighLatency();
+}
+
 bool RTCMMAVLink::activeLinkShared() const
 {
     if (_vehicles != GPSCorrectionSettings::ActiveVehicle) {
@@ -111,7 +127,7 @@ bool RTCMMAVLink::activeLinkShared() const
         return false;
     }
     const auto link = active->vehicleLinkManager()->primaryLink().lock();
-    if (!acceptsCorrections(link)) {
+    if (!::acceptsCorrections(link)) {
         return false;
     }
     // A vehicle can hear the broadcast even when it uses this link only as a backup.
@@ -130,7 +146,7 @@ void RTCMMAVLink::setOutputProvider(OutputProvider provider)
     _outputProvider = std::move(provider);
 }
 
-RTCMMAVLink::Submission RTCMMAVLink::submitToOutputs(QByteArrayView data)
+RTCMMAVLink::Submission RTCMMAVLink::submitToOutputs(QByteArrayView data, std::chrono::milliseconds now)
 {
     Submission submitted;
     if (data.isEmpty()) {
@@ -139,7 +155,15 @@ RTCMMAVLink::Submission RTCMMAVLink::submitToOutputs(QByteArrayView data)
     const auto packed = RTCMMAVLinkPacket::pack(data, _sequenceId);
     _sequenceId = packed.nextSequenceId;
     const auto destinations = outputs();
+    if (!destinations.isEmpty()) {
+        constexpr quint64 PACKET_OVERHEAD = MAVLINK_NUM_NON_PAYLOAD_BYTES + MAVLINK_MSG_ID_GPS_RTCM_DATA_LEN - MAVLINK_MSG_GPS_RTCM_DATA_FIELD_DATA_LEN;
+        submitted.lineBytes = static_cast<quint64>(data.size()) + packed.packets.size() * PACKET_OVERHEAD;
+    }
+    _limiter.beginFrame(data);
     for (const auto& output : destinations) {
+        if (!_limiter.admit(output.link, output.baud, submitted.lineBytes, now)) {
+            continue;
+        }
         bool complete = true;
         for (const auto& packet : packed.packets) {
             if (!output.send || !output.send(packet)) {

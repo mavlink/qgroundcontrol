@@ -35,6 +35,8 @@ Failure failureOf(GPSProtocolError error)
         return Failure::InvalidArgument;
     case GPSProtocolError::ConsentRequired:
         return Failure::ConsentRequired;
+    case GPSProtocolError::DifferentReceiver:
+        return Failure::DifferentReceiver;
     }
     return Failure::Protocol;
 }

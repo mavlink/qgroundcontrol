@@ -19,6 +19,7 @@ private slots:
     void _passiveFirstReports();
     void _passiveSwitchClearsSatellites();
     void _passiveSwitchClearsIntegrity();
+    void _heading();
     void _fixedTrimbleCorrectionsDuringActivation();
     void _rtcmActivationRejected();
     void _configurationDeadline_data();
@@ -28,6 +29,8 @@ private slots:
     void _surveyInspection();
     void _ubloxRoleTransition_data();
     void _ubloxRoleTransition();
+    void _setUpPosition_data();
+    void _setUpPosition();
     void _cancelFixedBaseCheck_data();
     void _cancelFixedBaseCheck();
     void _invalidConfiguration_data();
@@ -36,6 +39,8 @@ private slots:
     void _nativeConfigurationRejectedBeforeIo();
     void _automaticDetection_data();
     void _automaticDetection();
+    void _expectedReceiver_data();
+    void _expectedReceiver();
     void _automaticFemtoFixedBase();
     void _automaticDetectionCancelled();
     void _detectionFailure();

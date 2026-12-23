@@ -211,90 +211,22 @@ void NTRIPHttpSessionTest::_answeredRequestIsNotRepeated()
     QCOMPARE(failure.detail, disconnectedBeforeResponse());
     deliverQueuedCalls();
     QCOMPARE(spy.count("failed"), 1);
-    QCOMPARE(spy.count("dataReceived"), 1);
-    QCOMPARE(spy.argument<qint64>("dataReceived"), qint64(1));
     QVERIFY(spy.notEmitted("certificatePinned", "responseStarted", "bodyReceived", "finished"));
 }
 
-void NTRIPHttpSessionTest::_casterVersionsKeepTheLatestCasters()
+void NTRIPHttpSessionTest::_casterVersionsAreByEndpoint()
 {
-    const auto caster = [](qsizetype number) { return connectionConfig(2101 + static_cast<int>(number)); };
-    const qsizetype most = NTRIPCasterVersions::MAX_CASTERS;
     NTRIPCasterVersions versions;
-    QSignalSpy changes(&versions, &NTRIPCasterVersions::changed);
-    for (qsizetype number = 0; number < most; ++number) {
-        versions.setVersion(caster(number), NTRIPVersion::Version1);
-    }
-    QCOMPARE(changes.size(), most);
-    QCOMPARE(versions.saved().split(QLatin1Char(' ')).size(), most);
-
-    // A caster that accepts another version 1 request is the latest one again, which the latest one already is.
-    versions.setVersion(caster(most - 1), NTRIPVersion::Version1);
-    QCOMPARE(changes.size(), most);
-    versions.setVersion(caster(0), NTRIPVersion::Version1);
-    QCOMPARE(changes.size(), most + 1);
-
-    // One more than are kept: the caster that accepted such a request longest ago makes room.
-    versions.setVersion(caster(most), NTRIPVersion::Version1);
-    QCOMPARE(changes.size(), most + 2);
-    QCOMPARE(versions.versionFor(caster(1)), NTRIPVersion::Version2);
-    for (const qsizetype kept : {qsizetype(0), qsizetype(2), most}) {
-        QCOMPARE(versions.versionFor(caster(kept)), NTRIPVersion::Version1);
-    }
-    QCOMPARE(versions.saved().split(QLatin1Char(' ')).size(), most);
-
-    // Forgetting a caster that is not remembered changes nothing.
-    versions.setVersion(caster(1), NTRIPVersion::Version2);
-    QCOMPARE(changes.size(), most + 2);
+    versions.setVersion(connectionConfig(2101), NTRIPVersion::Version1);
+    QCOMPARE(versions.versionFor(connectionConfig(2102)), NTRIPVersion::Version2);
 
     // The caster is its host, port and TLS: neither the mountpoint nor the account.
-    auto other = caster(0);
+    auto other = connectionConfig(2101);
     other.mountpoint = QStringLiteral("OTHER");
     other.username = QStringLiteral("user");
     QCOMPARE(versions.versionFor(other), NTRIPVersion::Version1);
     other.useTls = true;
     QCOMPARE(versions.versionFor(other), NTRIPVersion::Version2);
-}
-
-void NTRIPHttpSessionTest::_casterVersionsAreSavedAndRestored_data()
-{
-    QTest::addColumn<QString>("saved");
-    QTest::addColumn<QString>("restored");
-    const QString plain = QStringLiteral("http://127.0.0.1:2101/");
-    const QString tls = QStringLiteral("https://caster.example.com:443/");
-    QTest::newRow("none") << QString() << QString();
-    QTest::newRow("invalid") << QStringLiteral("bad http://user:pass@example.org:80/ https://example.org:443/MOUNT") << QString();
-    QTest::newRow("as-saved") << plain + QLatin1Char(' ') + tls << plain + QLatin1Char(' ') + tls;
-    QTest::newRow("canonical-host") << tls + QLatin1Char(' ') + plain + QStringLiteral(" https://CASTER.example.com:443/") << plain + QLatin1Char(' ') + tls;
-    QTest::newRow("expanded-ipv6") << QStringLiteral("http://[0:0:0:0:0:0:0:1]:2101/") << QStringLiteral("http://[::1]:2101/");
-    // What another hand wrote: each caster once, where it was named last.
-    QTest::newRow("spaces-and-repeats") << QStringLiteral("  ") + plain + QStringLiteral("   ") + tls + QStringLiteral("\n") + plain +
-            QLatin1Char(' ') << tls + QLatin1Char(' ') + plain;
-    QStringList many;
-    for (int port = 1; port <= NTRIPCasterVersions::MAX_CASTERS + 4; ++port) {
-        many.append(QStringLiteral("http://caster.example.com:%1/").arg(port));
-    }
-    QTest::newRow("more-than-are-kept") << many.join(QLatin1Char(' ')) << many.last(NTRIPCasterVersions::MAX_CASTERS).join(QLatin1Char(' '));
-}
-
-void NTRIPHttpSessionTest::_casterVersionsAreSavedAndRestored()
-{
-    QFETCH(QString, saved);
-    QFETCH(QString, restored);
-    NTRIPCasterVersions versions;
-    versions.setVersion(connectionConfig(4000), NTRIPVersion::Version1);
-    QSignalSpy changes(&versions, &NTRIPCasterVersions::changed);
-    versions.restore(saved);
-    QCOMPARE(versions.saved(), restored);
-    QCOMPARE(changes.size(), 1);
-    // The casters restored take the place of the ones remembered.
-    QCOMPARE(versions.versionFor(connectionConfig(4000)), NTRIPVersion::Version2);
-    QCOMPARE(versions.versionFor(connectionConfig(2101)), restored.contains(QStringLiteral("127.0.0.1:2101")) ? NTRIPVersion::Version1 : NTRIPVersion::Version2);
-
-    // What was saved is restored as it is.
-    versions.restore(versions.saved());
-    QCOMPARE(versions.saved(), restored);
-    QCOMPARE(changes.size(), 1);
 }
 
 void NTRIPHttpSessionTest::_version1MemoryFollowsTheCaster_data()
@@ -318,7 +250,6 @@ void NTRIPHttpSessionTest::_version1MemoryFollowsTheCaster()
     const auto config = caster.connectionConfig();
     const auto versions = std::make_shared<NTRIPCasterVersions>();
     versions->setVersion(config, NTRIPVersion::Version1);
-    QSignalSpy changes(versions.get(), &NTRIPCasterVersions::changed);
     NTRIPHttpSession session;
     MultiSignalSpy spy;
     QVERIFY(spy.init(&session));
@@ -336,7 +267,6 @@ void NTRIPHttpSessionTest::_version1MemoryFollowsTheCaster()
     }
     // A caster that does not accept the request is asked in version 2 form next time; this request is not repeated.
     QCOMPARE(versions->versionFor(config), remembered ? NTRIPVersion::Version1 : NTRIPVersion::Version2);
-    QCOMPARE(changes.size(), remembered ? 0 : 1);
     QCOMPARE(caster.requestLines().size(), 1);
     session.abort();
 }
@@ -344,7 +274,6 @@ void NTRIPHttpSessionTest::_version1MemoryFollowsTheCaster()
 void NTRIPHttpSessionTest::_version1MemoryOutlastsLocalFailures()
 {
     const auto versions = std::make_shared<NTRIPCasterVersions>();
-    QSignalSpy changes(versions.get(), &NTRIPCasterVersions::changed);
 
     // A connection that is not made says nothing of the caster.
     {
@@ -374,7 +303,6 @@ void NTRIPHttpSessionTest::_version1MemoryOutlastsLocalFailures()
     QVERIFY(connection->waitForRequest().startsWith("GET /TEST HTTP/1.0\r\n"));
     session.abort();
     QCOMPARE(versions->versionFor(config), NTRIPVersion::Version1);
-    QCOMPARE(changes.size(), 2);
 }
 
 void NTRIPHttpSessionTest::_acceptedVersion2RequestForgetsVersion1()
@@ -391,8 +319,8 @@ void NTRIPHttpSessionTest::_acceptedVersion2RequestForgetsVersion1()
     QVERIFY(connection && connection->peer);
     QVERIFY(connection->waitForRequest().startsWith("GET /TEST HTTP/1.1\r\n"));
 
-    // The caster is remembered while the version 2 request is under way, as restored settings do. Its answer to that
-    // request is the later evidence.
+    // Another session remembers the caster while the version 2 request is under way. The answer to that request is the
+    // later evidence.
     versions->setVersion(config, NTRIPVersion::Version1);
     const QByteArray response = "HTTP/1.1 200 OK\r\n\r\n" + QByteArray(16, '\xd3');
     QCOMPARE(connection->write(response), response.size());

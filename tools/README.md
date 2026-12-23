@@ -509,7 +509,7 @@ python tools/debuggers/android_mem_capture.py --compare run-a.csv run-b.csv  # S
 | --- | --- |
 | [ci/](ci/README.md) | GitHub Actions entry points; tests in `tests/ci/`. See also the [CI overview](../.github/ci-overview.md) |
 | [analyzers/](analyzers/README.md) | `analyze.py` backends and the `activeVehicle()` null-check and `QT_TRANSLATE_NOOP` checks |
-| [simulation/](simulation/README.md) | Mock vehicle, ArduPilot and PX4 SITL helpers, mock NTRIP caster, virtual RC transmitter |
+| [simulation/](simulation/README.md) | Mock vehicle, ArduPilot and PX4 SITL helpers, mock NTRIP caster and GNSS receiver, RTK loopback, virtual RC transmitter |
 | [translations/](translations/README.md) | `lupdate`, JSON string extraction, pseudo-localization, placeholder check |
 | [terrain/](terrain/README.md) | `terrain_tiles.py`: elevation tiles for GeoMap (needs the `terrain` group) |
 | [generators/config_qml/](generators/config_qml/README.md), [settings_qml/](generators/settings_qml/README.md) | JSON schemas for QML pages CMake generates |

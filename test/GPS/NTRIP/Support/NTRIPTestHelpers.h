@@ -5,7 +5,7 @@
 #include <QtCore/QString>
 #include <QtTest/QSignalSpy>
 
-#include "NTRIPConfiguration.h"
+#include "NTRIPConnectionConfig.h"
 #include "NTRIPError.h"
 #include "RTCMFramer.h"
 

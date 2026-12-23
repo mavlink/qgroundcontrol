@@ -116,13 +116,19 @@ void GPSDecodedDataTest::_velocityValidity()
     source.velocityValid = valid;
     source.navigation.speedMetersPerSecond = speed;
     source.navigation.courseRadians = course;
+    source.navigation.courseAccuracyRadians = 0.25f;
+    source.navigation.velocityDownMetersPerSecond = -0.5f;
     const auto report = GPSDecodedData::position(source, {});
     if (valid) {
         QCOMPARE(report.navigation.speedMetersPerSecond, speed);
         QCOMPARE(report.navigation.courseRadians, course);
+        QCOMPARE(report.navigation.courseAccuracyRadians, 0.25f);
+        QCOMPARE(report.navigation.velocityDownMetersPerSecond, -0.5f);
     } else {
         QVERIFY(std::isnan(report.navigation.speedMetersPerSecond));
         QVERIFY(std::isnan(report.navigation.courseRadians));
+        QVERIFY(std::isnan(report.navigation.courseAccuracyRadians));
+        QVERIFY(std::isnan(report.navigation.velocityDownMetersPerSecond));
     }
 }
 
@@ -138,7 +144,7 @@ void GPSDecodedDataTest::_fixTypes_data()
     QTest::newRow("differential") << 4 << Fix::Differential;
     QTest::newRow("rtk-float") << 5 << Fix::RTKFloat;
     QTest::newRow("rtk-fixed") << 6 << Fix::RTKFixed;
-    QTest::newRow("reserved-7") << 7 << Fix::Unknown;
+    QTest::newRow("static") << 7 << Fix::Static;
     QTest::newRow("extrapolated") << 8 << Fix::Extrapolated;
     QTest::newRow("reserved-9") << 9 << Fix::Unknown;
     QTest::newRow("reserved-255") << 255 << Fix::Unknown;

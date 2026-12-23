@@ -58,8 +58,6 @@ public:
         emit connected();
     }
 
-    void simulateData(qint64 bytes) { emit dataReceived(bytes); }
-
     void simulateError(NTRIPError code, const QString& detail, std::chrono::milliseconds retryAfter = {}) { emit error(NTRIPFailure{code, detail, retryAfter}); }
 
     /// Like NTRIPHttpTransport, a stream reports connected() before its first frame and emits only valid frames.

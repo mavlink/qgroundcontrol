@@ -25,6 +25,7 @@ private slots:
     void _closingSourceDisarmsAlerts();
     void _lossFollowsQueuedFrames();
     void _noVehicleOutputFollowsSelection();
+    void _warnsWhenLinkIsTooSlow();
     void _tellsUserWhenVehiclesLoseCorrections();
     void _sourcesShareForwarder();
     void _udpOutputForwardsSelectedStream();
@@ -41,6 +42,8 @@ private slots:
     void _messageRateForLargeBatches();
     void _udpSettingsAndShutdown();
     void _udpInputRetriesUnavailablePort();
+    void _casterServesSelectedStream();
+    void _casterNeedsPassword();
     void _settingsOwnRouting_data();
     void _settingsOwnRouting();
 };

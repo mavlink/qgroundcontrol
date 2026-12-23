@@ -7,6 +7,7 @@
 
 #include <QtCore/QList>
 #include <QtCore/QObject>
+#include <QtCore/QString>
 
 #include "GPSReceiverConfig.h"
 #include "MonotonicClock.h"
@@ -24,6 +25,8 @@ enum class GPSFixQuality
     Differential = 4,
     RTKFloat = 5,
     RTKFixed = 6,
+    /// The receiver holds a surveyed or entered position, as a base does, instead of measuring one.
+    Static = 7,
     Extrapolated = 8,
 };
 Q_ENUM_NS(GPSFixQuality)
@@ -34,9 +37,7 @@ using GPSFixQuality = GPSFixQualities::GPSFixQuality;
 
 [[nodiscard]] constexpr GPSFixQuality gpsFixQualityFromValue(int value)
 {
-    return (value >= static_cast<int>(GPSFixQuality::Unknown) && value <= static_cast<int>(GPSFixQuality::RTKFixed)) || value == static_cast<int>(GPSFixQuality::Extrapolated)
-        ? static_cast<GPSFixQuality>(value)
-        : GPSFixQuality::Unknown;
+    return value >= static_cast<int>(GPSFixQuality::Unknown) && value <= static_cast<int>(GPSFixQuality::Extrapolated) ? static_cast<GPSFixQuality>(value) : GPSFixQuality::Unknown;
 }
 
 namespace GPSConstellations {
@@ -59,6 +60,9 @@ Q_ENUM_NS(GPSConstellation)
 }  // namespace GPSConstellations
 
 using GPSConstellation = GPSConstellations::GPSConstellation;
+
+/// Translated for display.
+[[nodiscard]] QString gpsConstellationName(GPSConstellation constellation);
 
 struct GPSIntegrityReport
 {
@@ -142,6 +146,18 @@ struct GPSIntegrityReport
     }
 };
 
+/// How old the corrections in a solution are, as a range because u-blox receivers report only that.
+struct GPSCorrectionAge
+{
+    double minimumSeconds = 0;
+    /// Equal to the minimum for an exact age, infinite for a range without an upper end.
+    double maximumSeconds = 0;
+
+    [[nodiscard]] static constexpr GPSCorrectionAge exactly(double seconds) { return {seconds, seconds}; }
+
+    bool operator==(const GPSCorrectionAge&) const = default;
+};
+
 struct GPSNavigationValues
 {
     using FixType = GPSFixQuality;
@@ -160,7 +176,26 @@ struct GPSNavigationValues
     // Unavailable when the producer rejects its velocity solution, even with a valid position fix.
     float speedMetersPerSecond = std::numeric_limits<float>::quiet_NaN();
     float courseRadians = std::numeric_limits<float>::quiet_NaN();
+    float courseAccuracyRadians = std::numeric_limits<float>::quiet_NaN();
+    float velocityDownMetersPerSecond = std::numeric_limits<float>::quiet_NaN();
+    /// GPSHeadingReport's heading while it is fresh. Unlike the course it is known without movement.
+    double headingDegrees = std::numeric_limits<double>::quiet_NaN();
+    double headingAccuracyDegrees = std::numeric_limits<double>::quiet_NaN();
     std::optional<uint8_t> satellitesUsed = std::nullopt;
+    /// Empty when the receiver reports no corrections, or does not report their age.
+    std::optional<GPSCorrectionAge> correctionAge = std::nullopt;
+};
+
+/// The direction between the antennas of a dual-antenna receiver, clockwise from true north.
+struct GPSHeadingReport
+{
+    /// Heading and position sentences arrive separately, so a heading outlives a late or lost one.
+    static constexpr std::chrono::milliseconds FRESHNESS_TIMEOUT{2000};
+
+    uint64_t timestampUs = 0;
+    /// NaN when the receiver reports that it has no heading.
+    double degrees = std::numeric_limits<double>::quiet_NaN();
+    double accuracyDegrees = std::numeric_limits<double>::quiet_NaN();
 };
 
 struct GPSPositionReport
@@ -178,14 +213,15 @@ struct GPSSatellite
     Q_GADGET
 
     // clang-format off
-    Q_PROPERTY(GPSConstellation constellation    MEMBER constellation    CONSTANT FINAL)
-    Q_PROPERTY(quint16          satelliteId      MEMBER id               CONSTANT FINAL)
-    Q_PROPERTY(quint16          azimuthDegrees   MEMBER azimuthDegrees   CONSTANT FINAL)
-    Q_PROPERTY(qint8            elevationDegrees MEMBER elevationDegrees CONSTANT FINAL)
-    Q_PROPERTY(bool             directionKnown   MEMBER directionKnown   CONSTANT FINAL)
-    Q_PROPERTY(quint8           signalDbHz       MEMBER signalDbHz       CONSTANT FINAL)
-    Q_PROPERTY(bool             used             READ   used             CONSTANT FINAL)
-    Q_PROPERTY(bool             useKnown         READ   useKnown         CONSTANT FINAL)
+    Q_PROPERTY(GPSConstellation constellation     MEMBER constellation     CONSTANT FINAL)
+    Q_PROPERTY(QString          constellationName READ   constellationName CONSTANT FINAL)
+    Q_PROPERTY(quint16          satelliteId       MEMBER id                CONSTANT FINAL)
+    Q_PROPERTY(quint16          azimuthDegrees    MEMBER azimuthDegrees    CONSTANT FINAL)
+    Q_PROPERTY(qint8            elevationDegrees  MEMBER elevationDegrees  CONSTANT FINAL)
+    Q_PROPERTY(bool             directionKnown    MEMBER directionKnown    CONSTANT FINAL)
+    Q_PROPERTY(quint8           signalDbHz        MEMBER signalDbHz        CONSTANT FINAL)
+    Q_PROPERTY(bool             used              READ   used              CONSTANT FINAL)
+    Q_PROPERTY(bool             useKnown          READ   useKnown          CONSTANT FINAL)
     // clang-format on
 
 public:
@@ -206,6 +242,7 @@ public:
     uint8_t signalDbHz = 0;  ///< Strongest reported C/N0, zero if unavailable.
     Use use = Use::Unknown;
 
+    QString constellationName() const { return gpsConstellationName(constellation); }
     bool used() const { return use == Use::Used; }
     bool useKnown() const { return use != Use::Unknown; }
 
@@ -240,9 +277,10 @@ struct GPSConstellationCount
     Q_GADGET
 
     // clang-format off
-    Q_PROPERTY(GPSConstellation constellation MEMBER constellation CONSTANT FINAL)
-    Q_PROPERTY(int              inView        MEMBER inView        CONSTANT FINAL)
-    Q_PROPERTY(int              used          READ   usedCount     CONSTANT FINAL)
+    Q_PROPERTY(GPSConstellation constellation     MEMBER constellation     CONSTANT FINAL)
+    Q_PROPERTY(QString          constellationName READ   constellationName CONSTANT FINAL)
+    Q_PROPERTY(int              inView            MEMBER inView            CONSTANT FINAL)
+    Q_PROPERTY(int              used              READ   usedCount         CONSTANT FINAL)
     // clang-format on
 
 public:
@@ -250,6 +288,7 @@ public:
     int inView = 0;
     std::optional<int> used = std::nullopt;
 
+    QString constellationName() const { return gpsConstellationName(constellation); }
     int usedCount() const { return used.value_or(-1); }
 
     bool operator==(const GPSConstellationCount&) const = default;
@@ -305,6 +344,8 @@ struct GPSFixedBaseCheck
 
     Result result = Result::Waiting;
     double distanceMeters = std::numeric_limits<double>::quiet_NaN();
+    /// Estimated accuracy of the measured position in three dimensions, like the distance; NaN when not reported.
+    double measuredAccuracyMeters = std::numeric_limits<double>::quiet_NaN();
 };
 
 struct GPSSurveyReport

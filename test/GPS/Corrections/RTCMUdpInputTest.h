@@ -11,6 +11,7 @@ private slots:
     void _testSocketErrors();
     void _testSenderInstanceNaming_data();
     void _testSenderInstanceNaming();
+    void _testListensDespiteProxy();
     void _testEmitsOneSignalPerFrame();
     void _testFrameSplitAcrossDatagrams();
     void _testInterleavedSenders();

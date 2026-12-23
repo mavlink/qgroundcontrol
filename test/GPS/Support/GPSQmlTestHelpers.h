@@ -2,17 +2,20 @@
 
 #include <functional>
 #include <memory>
+#include <utility>
 
 #include <QtCore/QDir>
 #include <QtCore/QFileInfo>
 #include <QtCore/QUrl>
 #include <QtCore/QVariantMap>
+#include <QtQml/QJSValue>
 #include <QtQml/QQmlComponent>
 #include <QtQuick/QQuickItem>
 #include <QtQuick/QQuickWindow>
 #include <QtQuickTest/quicktest.h>
 #include <QtTest/QTest>
 
+#include "QGroundControlQmlGlobal.h"
 #include "UnitTest.h"
 
 namespace GPSTest {
@@ -57,6 +60,37 @@ private:
     }
 
     QString _lastError;
+};
+
+/// Stands in for the main window, which shows the message dialogs QML asks for: keeps the latest request to answer it.
+class MessageDialog : public QObject
+{
+public:
+    MessageDialog()
+    {
+        auto* const global = UnitTest::sharedQmlEngine()->singletonInstance<QGroundControlQmlGlobal*>(QStringLiteral("QGroundControl"), QStringLiteral("QGroundControl"));
+        connect(global, &QGroundControlQmlGlobal::showMessageDialogRequested, this, [this](QObject*, const QString&, const QString& text, int, const QJSValue& accept) {
+            _text = text;
+            _accept = accept;
+        });
+    }
+
+    bool open() const { return _accept.isCallable(); }
+    QString text() const { return _text; }
+
+    /// Answers OK; false when no dialog is open. Accepting can ask again.
+    bool accept()
+    {
+        const QJSValue function = std::exchange(_accept, QJSValue());
+        return function.isCallable() && !function.call().isError();
+    }
+
+    /// Answers Cancel; false when no dialog is open.
+    bool cancel() { return std::exchange(_accept, QJSValue()).isCallable(); }
+
+private:
+    QString _text;
+    QJSValue _accept;
 };
 
 /// A window for QML items tested outside the main window, for assertions that need layout, polish or rendering.

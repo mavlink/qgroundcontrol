@@ -19,6 +19,8 @@ enum class GPSConnectionError
     ProtocolError = 5,
     /// The link opened, but no usable receiver family or baud rate was found.
     DetectionFailed = 6,
+    /// An automatic connection found another receiver than the saved base, and left it unchanged.
+    DifferentReceiver = 7,
 };
 Q_ENUM_NS(GPSConnectionError)
 

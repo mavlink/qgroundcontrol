@@ -161,6 +161,26 @@ ValsetBatch disableTimeMode()
     return {.items = {{Cfg::TMODE_MODE, 0}}};
 }
 
+ValsetBatch portableNavigation()
+{
+    return {.items = {{Cfg::NAVSPG_DYNMODEL, PORTABLE_DYNAMIC_MODEL}}};
+}
+
+ValsetBatch correctionInput()
+{
+    return {.policy = NakPolicy::Tolerate, .items = {{Cfg::UART1INPROT_RTCM3X, 1}, {Cfg::USBINPROT_RTCM3X, 1}}};
+}
+
+std::vector<ValsetBatch> positionOutput(MsgOutPort port)
+{
+    return {
+        {.policy = NakPolicy::Tolerate,
+         .items = {{Cfg::MSGOUT_UBX_NAV_PVT.port(port), 1}, {Cfg::MSGOUT_UBX_NAV_DOP.port(port), 1}, {Cfg::MSGOUT_UBX_NAV_SAT.port(port), BASE_SATELLITE_INFO_RATE}}},
+        // Not in all firmware.
+        {.policy = NakPolicy::Tolerate, .items = {{Cfg::MSGOUT_UBX_NAV_HPPOSLLH.port(port), 1}, {Cfg::MSGOUT_UBX_NAV_EOE.port(port), 1}}},
+    };
+}
+
 ValsetBatch surveyIn(const GPSBaseStationConfig::SurveyIn& survey)
 {
     return {.items = {{Cfg::TMODE_MODE, 1},

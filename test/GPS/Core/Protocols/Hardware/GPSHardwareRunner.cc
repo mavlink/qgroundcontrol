@@ -11,6 +11,7 @@
 #include <type_traits>
 #include <utility>
 #include <variant>
+#include <vector>
 
 #include <QtCore/QCommandLineParser>
 #include <QtCore/QCoreApplication>
@@ -344,10 +345,18 @@ QString parseOptions(QCommandLineParser& parser, Options& options)
     return {};
 }
 
-QJsonObject configurationEvidence(const GPSDriver& driver)
+/// Collects the result of every command into @a commands, which must outlive the driver.
+GPSDriverObserver recordCommands(std::vector<GPSConfigurationEvidence>& commands)
+{
+    GPSDriverObserver observer;
+    observer.commandFinished = [&commands](const GPSConfigurationEvidence& result) { commands.push_back(result); };
+    return observer;
+}
+
+QJsonObject configurationEvidence(const std::vector<GPSConfigurationEvidence>& results)
 {
     QJsonArray commands;
-    for (const auto& evidence : driver.configurationEvidence()) {
+    for (const auto& evidence : results) {
         QString outcome;
         switch (evidence.outcome) {
         case GPSCommandOutcome::Pending:
@@ -440,6 +449,8 @@ QString fixName(GPSFixQuality fix)
         return "rtk-float";
     case GPSFixQuality::RTKFixed:
         return "rtk-fixed";
+    case GPSFixQuality::Static:
+        return "static";
     case GPSFixQuality::Extrapolated:
         return "extrapolated";
     case GPSFixQuality::Unknown:
@@ -697,7 +708,8 @@ int run(const Options& options)
         if (evidence.open().status != GPSOpenStatus::Opened) {
             report.insert("detail", "Transport open failed or was cancelled");
         } else {
-            GPSDriver driver(options.family, evidence, options.config, {}, driverClock);
+            std::vector<GPSConfigurationEvidence> commands;
+            GPSDriver driver(options.family, evidence, options.config, {}, driverClock, recordCommands(commands));
             if (const auto status = driver.inspectSurvey()) {
                 inspected = true;
                 report.insert("identity", status->identity);
@@ -717,7 +729,7 @@ int run(const Options& options)
             } else {
                 report.insert("detail", driver.configurationError());
             }
-            report.insert("configuration_evidence", configurationEvidence(driver));
+            report.insert("configuration_evidence", configurationEvidence(commands));
         }
         operationDeadline.store(0);
         report.insert("wire_evidence", evidence.evidence());
@@ -823,10 +835,11 @@ int run(const Options& options)
                     {"fresh_survey_proven", false}});
             }
         };
-        GPSDriver driver(options.family, evidence, config, std::move(sinks), driverClock);
+        std::vector<GPSConfigurationEvidence> commands;
+        GPSDriver driver(options.family, evidence, config, std::move(sinks), driverClock, recordCommands(commands));
         const bool configured = driver.configure();
         checks.append(check("configure_return", configured ? "passed" : "failed", "Facade return value only, not independent confirmation of every requested setting"));
-        stage.insert("configuration_evidence", configurationEvidence(driver));
+        stage.insert("configuration_evidence", configurationEvidence(commands));
         if (!configured) {
             stage.insert("configuration_error", driver.configurationError());
             stage.insert("consent_required", driver.configurationNeedsConsent());

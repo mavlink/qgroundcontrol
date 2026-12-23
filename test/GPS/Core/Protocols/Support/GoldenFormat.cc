@@ -270,7 +270,7 @@ QString nameOf(Failure failure)
 
 QString nameOf(GPSFixQuality fix)
 {
-    return nameOf(fix, {"unknown", "none", "2d", "3d", "differential", "rtk-float", "rtk-fixed", nullptr, "extrapolated"});
+    return nameOf(fix, {"unknown", "none", "2d", "3d", "differential", "rtk-float", "rtk-fixed", "static", "extrapolated"});
 }
 
 QString nameOf(GPSConstellation constellation)
@@ -343,7 +343,7 @@ QString formatEvent(const Event& event)
             using Report = std::decay_t<decltype(report)>;
             if constexpr (std::is_same_v<Report, Position>) {
                 const auto& n = report.navigation;
-                return QStringList{
+                QStringList fields{
                     QStringLiteral("position fix=") + nameOf(n.fixType),
                     QStringLiteral("lat=") + decimal(n.latitudeDegrees, 8),
                     QStringLiteral("lon=") + decimal(n.longitudeDegrees, 8),
@@ -359,8 +359,11 @@ QString formatEvent(const Event& event)
                     QStringLiteral("utc=") + QString::number(n.utcTimeUs),
                     QStringLiteral("velocity=") + flag(report.velocityValid),
                     QStringLiteral("receipt=") + receipt(n.timestampUs),
+                };
+                if (n.correctionAge) {
+                    fields << QStringLiteral("correction-age=%1..%2").arg(decimal(n.correctionAge->minimumSeconds, 1), decimal(n.correctionAge->maximumSeconds, 1));
                 }
-                    .join(u' ');
+                return fields.join(u' ');
             } else if constexpr (std::is_same_v<Report, GPSIntegrityReport>) {
                 return QStringList{
                     QStringLiteral("integrity receipt=") + receipt(report.timestampUs),
@@ -370,6 +373,8 @@ QString formatEvent(const Event& event)
                     QStringLiteral("output-overflow=") + receipt(report.outputOverflowUs),
                 }
                     .join(u' ');
+            } else if constexpr (std::is_same_v<Report, GPSHeadingReport>) {
+                return QStringLiteral("heading degrees=%1 accuracy=%2 receipt=%3").arg(decimal(report.degrees, 5), decimal(report.accuracyDegrees, 5), receipt(report.timestampUs));
             } else if constexpr (std::is_same_v<Report, Satellites>) {
                 QStringList parts{QStringLiteral("satellites full=") + flag(report.fullSnapshot)};
                 for (const auto& system : report.systems) {

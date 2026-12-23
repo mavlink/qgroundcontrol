@@ -316,8 +316,14 @@ void GPSSourceHealthTest::_consumerPolicies()
     const auto projected = observation.projected(use);
     QVERIFY(projected);
     QCOMPARE(accepted->position, projected->position);
+    // Only a caster still takes the position a base holds, for corrections near it.
+    observation.fixQuality = GPSFixQuality::Static;
+    health.updateObservation(observation);
+    QVERIFY(health.positionHeld());
+    QCOMPARE(health.acceptedObservation(use).has_value(), use == GPSObservation::PositionUse::Gga);
     QVERIFY(scheduler.advanceBy(std::chrono::seconds(5)));
     QVERIFY(!health.acceptedObservation(use));
+    QVERIFY(!health.positionHeld());
 }
 
 void GPSSourceHealthTest::_ggaDoesNotRequireAccuracy()
@@ -525,6 +531,8 @@ void GPSSourceHealthTest::_navigationObservation()
     navigation.horizontalDop = 0.8f;
     navigation.speedMetersPerSecond = 2;
     navigation.courseRadians = -std::numbers::pi_v<float> / 2;
+    navigation.courseAccuracyRadians = std::numbers::pi_v<float> / 18;
+    navigation.velocityDownMetersPerSecond = -0.5f;
     navigation.satellitesUsed = 18;
     const auto observation = GPSObservation::fromNavigation(navigation, 1234);
     QVERIFY(observation.usable());
@@ -538,6 +546,21 @@ void GPSSourceHealthTest::_navigationObservation()
     QCOMPARE(observation.horizontalDop, std::optional<double>(0.8f));
     QCOMPARE(observation.satellitesUsed, std::optional<int>(18));
     QVERIFY(qAbs(observation.heading() - 270) < 1e-3);
+    QCOMPARE(observation.velocityDownMetersPerSecond, std::optional<double>(-0.5));
+    // A receiver that does not know its direction of travel reports a wide accuracy with it.
+    navigation.courseAccuracyRadians = std::numbers::pi_v<float>;
+    QVERIFY(qIsNaN(GPSObservation::fromNavigation(navigation, 1235).heading()));
+
+    // The antennas' heading is not the direction of travel.
+    QVERIFY(!observation.antennaHeadingDegrees);
+    navigation.headingDegrees = 12;
+    const auto turned = GPSObservation::fromNavigation(navigation, 1235);
+    QCOMPARE(turned.antennaHeadingDegrees, std::optional<double>(12));
+    QCOMPARE(turned.position.attribute(QGeoPositionInfo::Direction), observation.position.attribute(QGeoPositionInfo::Direction));
+    navigation.headingAccuracyDegrees = 30;
+    QVERIFY(GPSObservation::fromNavigation(navigation, 1235).antennaHeadingDegrees);
+    navigation.headingAccuracyDegrees = 31;
+    QVERIFY(!GPSObservation::fromNavigation(navigation, 1235).antennaHeadingDegrees);
 
     // NMEA receivers without GST report only DOP.
     navigation.fixType = GPSFixQuality::Differential;

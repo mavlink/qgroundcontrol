@@ -5,6 +5,7 @@
 #include <utility>
 
 #include <QtNetwork/QNetworkDatagram>
+#include <QtNetwork/QNetworkProxy>
 #include <QtNetwork/QUdpSocket>
 
 #include "QGCLoggingCategory.h"
@@ -25,6 +26,8 @@ GPSOpenResult UDPGPSTransport::open()
         return {GPSOpenStatus::Cancelled};
     }
     _socket = std::make_unique<QUdpSocket>();
+    // A SOCKS system proxy would take over the local port.
+    _socket->setProxy(QNetworkProxy::NoProxy);
     if (!_socket->bind(QHostAddress::Any, _port)) {
         qCWarning(UDPGPSTransportLog) << "Cannot listen for receiver data on UDP port" << _port << _socket->errorString();
         return {GPSOpenStatus::Error, _socket->errorString()};

@@ -67,8 +67,9 @@ GPSCommandSequence messageRates(std::span<const MessageRate> rates)
         }
         const QByteArray write = "PQTMCFGMSGRATE,W," + message + ',' + QByteArray::number(rate.rate) + suffix;
         const QByteArray read = "PQTMCFGMSGRATE,R," + message + suffix;
-        sequence.steps.emplace_back(command(write, acknowledgement(write)));
-        sequence.steps.emplace_back(command(read, rateReadback(rate)));
+        for (const auto& step : {command(write, acknowledgement(write)), command(read, rateReadback(rate))}) {
+            sequence.steps.emplace_back(step).step.required = rate.required;
+        }
     }
     return sequence;
 }

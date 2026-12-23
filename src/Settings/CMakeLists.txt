@@ -50,6 +50,7 @@ target_sources(
         RTKSettings.h
         NTRIPSettings.cc
         NTRIPSettings.h
+        SavedList.h
         SettingsGroup.cc
         SettingsGroup.h
         SettingsManager.cc

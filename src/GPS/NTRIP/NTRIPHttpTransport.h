@@ -6,7 +6,7 @@
 #include <QtCore/QPointer>
 #include <QtCore/QString>
 
-#include "NTRIPConfiguration.h"
+#include "NTRIPConnectionConfig.h"
 #include "NTRIPTransport.h"
 #include "RTCMFramer.h"
 #include "ScheduledTask.h"

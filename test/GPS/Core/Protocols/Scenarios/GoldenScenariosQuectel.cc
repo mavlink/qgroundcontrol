@@ -42,6 +42,8 @@ void addQuectel(Table& table)
     table.add(type, "wrong-module", "Identity reports an unqualified LG580P",
               receiver(2, SURVEY_BASE, [](QuectelBench& b) { b.model.identity = GPSTest::nmeaSentence("PQTMVERNO,LG580P03AANR01A03S,2024/04/30,10:53:07"); }), survey, stream);
     table.add(type, "message-rate-rejected", "Receiver rejects a required NMEA rate", fault(SURVEY_BASE, Fault::Reject, "PQTMCFGMSGRATE,W,GGA"), survey, stream);
+    table.add(
+        type, "glonass-biases-rejected", "Firmware before specification V1.3 rejects RTCM 1230", fault(SURVEY_BASE, Fault::Reject, "PQTMCFGMSGRATE,W,RTCM3-1230"), survey, stream);
     table.add(type, "survey-too-long", "Survey-in beyond 24 hours is not supported", receiver(2, SURVEY_BASE), surveyIn(15, 90000), stream);
 }
 

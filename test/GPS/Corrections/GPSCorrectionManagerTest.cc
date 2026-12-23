@@ -3,6 +3,8 @@
 #include <QtCore/QRegularExpression>
 #include <QtNetwork/QNetworkDatagram>
 #include <QtNetwork/QNetworkInterface>
+#include <QtNetwork/QTcpServer>
+#include <QtNetwork/QTcpSocket>
 #include <QtNetwork/QUdpSocket>
 #include <QtTest/QSignalSpy>
 
@@ -247,6 +249,46 @@ void GPSCorrectionManagerTest::_noVehicleOutputFollowsSelection()
     QCOMPARE(changed.size(), 4);
 }
 
+void GPSCorrectionManagerTest::_warnsWhenLinkIsTooSlow()
+{
+    using namespace std::chrono_literals;
+    CorrectionFixture fixture;
+    auto& corrections = fixture.corrections;
+    // Each second takes two full fragments and a terminator, each with 14 bytes of MAVLink framing: 402 bytes, or 4020
+    // baud, which is all that corrections may take of this rate.
+    const auto frame = rtcmMessage(1077, 352);
+    constexpr qint32 NEEDED_BAUD = 5025;
+    const auto stream = [&](std::chrono::seconds duration) { return fixture.streamFor(duration, {}, {frame}); };
+    fixture.links = {{.name = QStringLiteral("Fast"), .baud = NEEDED_BAUD}, {.name = QStringLiteral("Network")}};
+    QSignalSpy changed(&corrections, &GPSCorrectionManager::linkCapacityWarningChanged);
+
+    QVERIFY(stream(21s));
+    QCOMPARE(corrections.linkCapacityWarning(), QString());
+    fixture.links.append({.name = QStringLiteral("Slow"), .baud = 2500});
+    fixture.links.append({.name = QStringLiteral("Slower than needed"), .baud = NEEDED_BAUD - 1});
+    QVERIFY(stream(1s));
+    QVERIFY2(corrections.linkCapacityWarning().contains(QStringLiteral("201% of the capacity they have on link Slow at 2500 baud")), qPrintable(corrections.linkCapacityWarning()));
+    fixture.links.remove(2);
+    QVERIFY(stream(1s));
+    QVERIFY2(
+        corrections.linkCapacityWarning().contains(QStringLiteral("101% of the capacity they have on link Slower than needed")), qPrintable(corrections.linkCapacityWarning()));
+    fixture.links.removeLast();
+    QVERIFY(stream(1s));
+    QCOMPARE(corrections.linkCapacityWarning(), QString());
+
+    // A stale stream needs nothing, and a resumed one is judged only after a full window.
+    fixture.links.first().baud = NEEDED_BAUD - 1;
+    QVERIFY(stream(1s));
+    QVERIFY(!corrections.linkCapacityWarning().isEmpty());
+    QVERIFY(fixture.scheduler.advanceBy(GPSCorrectionSelector::FRESHNESS_TIMEOUT));
+    QCOMPARE(corrections.linkCapacityWarning(), QString());
+    QVERIFY(stream(9s));
+    QCOMPARE(corrections.linkCapacityWarning(), QString());
+    QVERIFY(stream(2s));
+    QVERIFY(!corrections.linkCapacityWarning().isEmpty());
+    QCOMPARE(changed.size(), 6);
+}
+
 void GPSCorrectionManagerTest::_tellsUserWhenVehiclesLoseCorrections()
 {
     using namespace std::chrono_literals;
@@ -450,6 +492,68 @@ void GPSCorrectionManagerTest::_udpInputRetriesUnavailablePort()
     corrections.setConfiguration({.udpInput = {.enabled = false, .port = port}, .udpOutput = {}});
     QCOMPARE(udpInputPort(corrections), 0);
     QCOMPARE(changes.size(), 3);
+}
+
+void GPSCorrectionManagerTest::_casterServesSelectedStream()
+{
+    QTcpServer holder;
+    QVERIFY(holder.listen(QHostAddress::Any, 0));
+    const quint16 port = holder.serverPort();
+    CorrectionFixture fixture;
+    GPSCorrectionManager& corrections = fixture.corrections;
+    QSignalSpy changes(&corrections, &GPSCorrectionManager::casterChanged);
+    const GPSCorrectionManager::Configuration enabled{.udpInput = {}, .udpOutput = {}, .caster = {.enabled = true, .port = port, .password = QStringLiteral("secret")}};
+
+    expectLogMessage("GPS.Corrections.GPSCorrectionManager", QtWarningMsg, QRegularExpression(QStringLiteral("NTRIP caster unavailable:.*%1").arg(port)));
+    corrections.setConfiguration(enabled);
+    verifyExpectedLogMessage();
+    QVERIFY(corrections.casterError().contains(QString::number(port)));
+    QVERIFY(!corrections.casterListening());
+    // Each tick retries; a repeated failure neither warns nor notifies again.
+    QVERIFY(advanceTick(fixture.scheduler));
+    QCOMPARE(changes.size(), 1);
+    holder.close();
+    QVERIFY(advanceTick(fixture.scheduler));
+    QVERIFY(corrections.casterError().isEmpty());
+    QVERIFY(corrections.casterListening());
+    QCOMPARE(changes.size(), 2);
+
+    QTcpSocket client;
+    client.connectToHost(QHostAddress::LocalHost, port);
+    client.write("GET /QGC HTTP/1.0\r\nAuthorization: Basic " + QByteArray("user:secret").toBase64() + "\r\n\r\n");
+    QTRY_COMPARE_WITH_TIMEOUT(corrections.casterClientCount(), 1, TestTimeout::mediumMs());
+    QCOMPARE(changes.size(), 3);
+
+    // Automatic routing prefers the local base, so NTRIP clients get the same stream as vehicles.
+    const auto local = corrections.openSource(GPSCorrectionSettings::LocalReceiver, {});
+    const QByteArray selected = rtcmMessage(1005, 20);
+    local->submit(selected, fixture.scheduler.nowMs());
+    fixture.submit(rtcmMessage(1077, 30));
+    const QByteArray expected = "ICY 200 OK\r\n\r\n" + selected;
+    QTRY_VERIFY_WITH_TIMEOUT(client.bytesAvailable() >= expected.size(), TestTimeout::mediumMs());
+
+    corrections.setConfiguration({});
+    QVERIFY(!corrections.casterListening());
+    QTRY_COMPARE_WITH_TIMEOUT(client.state(), QAbstractSocket::UnconnectedState, TestTimeout::mediumMs());
+    QCOMPARE(client.readAll(), expected);
+
+    corrections.setConfiguration(enabled);
+    QVERIFY(corrections.casterListening());
+    corrections.shutdown();
+    QVERIFY(!corrections.casterListening());
+}
+
+void GPSCorrectionManagerTest::_casterNeedsPassword()
+{
+    GPSCorrectionManager corrections;
+    QSignalSpy changes(&corrections, &GPSCorrectionManager::casterChanged);
+    corrections.setConfiguration({.udpInput = {}, .udpOutput = {}, .caster = {.enabled = true}});
+    QVERIFY(!corrections.casterListening());
+    QVERIFY(corrections.casterError().contains(QStringLiteral("password")));
+    QCOMPARE(changes.size(), 1);
+    corrections.setConfiguration({});
+    QVERIFY(corrections.casterError().isEmpty());
+    QCOMPARE(changes.size(), 2);
 }
 
 void GPSCorrectionManagerTest::_settingsOwnRouting_data()

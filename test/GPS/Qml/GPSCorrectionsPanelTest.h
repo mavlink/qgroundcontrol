@@ -10,6 +10,7 @@ class GPSCorrectionsPanelTest : public GPSTest::NTRIPTestBase
 
 private slots:
     void _correctionsStatusShowsStreamContent();
+    void _correctionsStatusShowsCaster();
     void _correctionsStatusShowsVehicles();
     void _correctionsStatusShowsSelectedStream();
     void _selectedMessageRates();
@@ -24,5 +25,7 @@ private slots:
     void _ntripMountpointLockedWhileActive();
     void _ntripLongStatusWrapsWithinPanel();
     void _ntripMountpointIsTheStreamsOwn();
+    void _ntripHidesStreamShownInCorrections_data();
+    void _ntripHidesStreamShownInCorrections();
     void _ntripMountpointButtonsAligned();
 };

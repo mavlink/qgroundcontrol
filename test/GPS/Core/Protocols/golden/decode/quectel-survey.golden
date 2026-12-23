@@ -5,3 +5,33 @@ file corpus/synthetic-quectel-base.nmea bytes=456
     survey active=0 valid=0 duration=0s accuracy=- lat=nan lon=nan alt=nan receipt=1
     survey active=0 valid=0 duration=0s accuracy=- lat=nan lon=nan alt=nan receipt=1
 file corpus/synthetic-quectel-fixed.nmea bytes=151
+file fixtures/lg290p-rtk.nmea bytes=1541
+    usage used=35 receipt=1
+    position fix=rtk-float lat=13.73183416 lon=100.64473590 msl=5.9690 ellipsoid=-24.8810 hacc=nan vacc=nan hdop=0.380 vdop=nan speed=nan course=nan used=35 utc=0 velocity=0 receipt=1 correction-age=0.2..0.2
+    usage used=35 receipt=1
+    position fix=rtk-fixed lat=13.73182827 lon=100.64473793 msl=4.2200 ellipsoid=-26.6300 hacc=nan vacc=nan hdop=0.380 vdop=nan speed=nan course=nan used=35 utc=0 velocity=0 receipt=1 correction-age=0.3..0.3
+    usage used=35 receipt=1
+    position fix=rtk-fixed lat=13.73182824 lon=100.64473789 msl=4.2310 ellipsoid=-26.6190 hacc=nan vacc=nan hdop=0.380 vdop=nan speed=0.0093 course=0.166330 used=35 utc=0 velocity=1 receipt=1 correction-age=0.4..0.4
+    usage used=35 receipt=1
+    position fix=rtk-fixed lat=13.73182823 lon=100.64473788 msl=4.2370 ellipsoid=-26.6130 hacc=nan vacc=nan hdop=0.380 vdop=nan speed=0.0072 course=0.166330 used=35 utc=0 velocity=1 receipt=1 correction-age=0.5..0.5
+file fixtures/lg290p-survey.gps bytes=3278
+    survey active=1 valid=0 duration=59s accuracy=0.1880 lat=13.73184610 lon=100.64474214 alt=-27.9971 receipt=1
+    survey active=0 valid=1 duration=60s accuracy=0.1870 lat=13.73184617 lon=100.64474225 alt=-28.0071 receipt=1
+    rtcm type=1005 size=25 fnv=cd2b2bf4 forwarded=1
+    rtcm type=1033 size=48 fnv=8ebb899c forwarded=1
+    rtcm type=1124 size=223 fnv=0d1d5880 forwarded=1
+    rtcm type=1074 size=119 fnv=38f8eaef forwarded=1
+    rtcm type=1084 size=80 fnv=f741fd78 forwarded=1
+    rtcm type=1094 size=135 fnv=19905814 forwarded=1
+    rtcm type=1114 size=69 fnv=7902c9da forwarded=1
+    rtcm type=1134 size=44 fnv=a5fc6b42 forwarded=1
+    survey active=0 valid=1 duration=60s accuracy=0.1870 lat=13.73184617 lon=100.64474225 alt=-28.0071 receipt=1
+    rtcm type=1005 size=25 fnv=cd2b2bf4 forwarded=1
+    rtcm type=1033 size=48 fnv=8ebb899c forwarded=1
+    rtcm type=1124 size=223 fnv=c6ba30e1 forwarded=1
+    rtcm type=1074 size=119 fnv=e22cbd9e forwarded=1
+    rtcm type=1084 size=80 fnv=c06d8968 forwarded=1
+    rtcm type=1094 size=135 fnv=1443ec21 forwarded=1
+    rtcm type=1114 size=69 fnv=8e05ff89 forwarded=1
+    rtcm type=1134 size=44 fnv=543b39f3 forwarded=1
+    expired survey active=0 valid=0 duration=0s accuracy=- lat=nan lon=nan alt=nan receipt=1

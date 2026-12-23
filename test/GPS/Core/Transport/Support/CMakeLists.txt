@@ -9,6 +9,7 @@ qt_add_library(
     GPSRecordingTransport.cc
     GPSRecordingTransport.h
     PseudoTerminal.h
+    UnreachableProxy.h
     UnusedUdpPort.h
 )
 target_compile_features(QGCGPSTestTransports PUBLIC cxx_std_20)

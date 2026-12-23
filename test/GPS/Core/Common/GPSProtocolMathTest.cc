@@ -51,6 +51,22 @@ void GPSProtocolMathTest::_ecefConversion()
     QVERIFY(std::abs(restored.altitudeMeters - position.altitudeMeters) < 0.00001f);
 }
 
+void GPSProtocolMathTest::_degreesE7_data()
+{
+    QTest::addColumn<int32_t>("value");
+    QTest::newRow("zero") << int32_t{0};
+    QTest::newRow("largest") << int32_t{1800000000};
+    QTest::newRow("smallest") << int32_t{-1800000000};
+    // Multiplying its degrees by 1e7 gives slightly less, which truncation would turn into -899999998.
+    QTest::newRow("rounded") << int32_t{-899999999};
+}
+
+void GPSProtocolMathTest::_degreesE7()
+{
+    QFETCH(int32_t, value);
+    QCOMPARE(GPSProtocolMath::degreesToE7(GPSProtocolMath::degreesFromE7(value)), value);
+}
+
 void GPSProtocolMathTest::_fixedBaseCheck_data()
 {
     using Result = GPSFixedBaseCheck::Result;

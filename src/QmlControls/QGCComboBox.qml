@@ -129,10 +129,13 @@ T.ComboBox {
         topMargin: 6
         bottomMargin: 6
 
-        readonly property point _controlPos:    control.mapToItem(null, 0, 0)
+        // Set on each opening: a binding to mapToItem() would not follow a control that moves within the window
+        property point          _controlPos
         readonly property real  _spaceBelow:    Math.max(0, control.Window.height - _controlPos.y - control.height - bottomMargin)
         readonly property real  _spaceAbove:    Math.max(0, _controlPos.y - topMargin)
         readonly property bool  _openAbove:     contentItem.implicitHeight > _spaceBelow && _spaceAbove > _spaceBelow
+
+        onAboutToShow: _controlPos = control.mapToItem(null, 0, 0)
 
         contentItem: ListView {
             clip: true

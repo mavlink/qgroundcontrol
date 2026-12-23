@@ -42,6 +42,11 @@ inline QString summary(const GPSDecodedPosition& report)
         .arg(int(report.velocityValid));
 }
 
+inline QString summary(const GPSHeadingReport& report)
+{
+    return QStringLiteral("heading t=%1 degrees=%2 accuracy=%3").arg(report.timestampUs).arg(summaryNumber(report.degrees), summaryNumber(report.accuracyDegrees));
+}
+
 inline QString summary(const GPSIntegrityReport& report)
 {
     return QStringLiteral("integrity t=%1 jam=%2/%3 spoof=%4/%5 antenna=%6/%7 overflow=%8")

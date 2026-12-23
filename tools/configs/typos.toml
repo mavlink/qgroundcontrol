@@ -22,6 +22,7 @@ SITL = "SITL"
 THR = "THR"
 LINZ = "LINZ"  # Land Information New Zealand
 LOD = "LOD"  # level of detail
+THS = "THS"  # NMEA true heading and status sentence
 PN = "PN"  # typos splits "PNGs" into "PN" + "Gs"
 optin = "optin"  # clang-analyzer-optin.* check names
 empy = "empy"  # Python package that ArduPilot's build needs

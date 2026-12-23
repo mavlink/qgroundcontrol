@@ -31,6 +31,8 @@ struct GPSBaseStationState
     std::optional<BaseModeDefinition::Mode> mode;
     /// Antenna position and its accuracy in meters once known; the receiver then reports only a time fix.
     std::optional<std::pair<GPSEllipsoidPosition, double>> position;
+    /// The geoid's height above the ellipsoid at the antenna. Kept once known, so rounding cannot move the base.
+    std::optional<double> geoidSeparationMeters;
     /// An independent measurement belongs to the connection that configured this site.
     std::optional<GPSFixedBaseCheck> fixedCheck;
     /// Assumed accuracy of a survey-in result that reports none.
@@ -62,6 +64,8 @@ public:
         RTKSettings::ReceiverRole role = RTKSettings::ConfiguredBase;
         /// The receiver's RTCM output is a correction source.
         bool forwardsCorrections = true;
+        /// The receiver is sent the corrections selected for vehicles; only a passive one takes them.
+        bool receivesCorrections = false;
         GPSReceiverConfig config{};
         /// Serial device whose removal ends the session; empty for network receivers.
         QString serialDevice;
@@ -75,8 +79,11 @@ public:
     ~GPSReceiverSession() override;
 
     void markCorrectionsInterrupted();
-    /// Forwards the receiver's RTCM as the local correction source when the connection asks for it.
+    /// Forwards the receiver's RTCM as the local correction source, and sends it the selected corrections, as the
+    /// connection asks.
     void registerCorrections(GPSCorrectionManager* manager);
+    /// Whether the receiver's bytes are reported with dataReceived().
+    void setReportsData(bool reportsData);
     /// Creates the worker, with a real worker for an empty @a factory, and starts it. False when none is created.
     bool start(const GPSReceiverWorkerFactory& factory, GPSReceiverWorker::TransportFactory transportFactory);
     /// Publishes @a producer as the position source of @a receiver. Registration observers may retire this session.
@@ -93,6 +100,11 @@ public:
     RTKSettings::ReceiverRole role() const { return _connection.role; }
 
     bool forwardsCorrections() const { return _connection.forwardsCorrections; }
+
+    bool receivesCorrections() const { return _connection.receivesCorrections; }
+
+    /// How long the receiver has been sent corrections without a long pause; zero when it is not being sent any.
+    std::chrono::milliseconds correctionsSentFor() const;
 
     /// A configured base sends compact (MSM4) observations.
     bool compactObservations() const { return _connection.config.base.compactObservations; }
@@ -143,6 +155,7 @@ public:
     GPSObservation observation(const GPSPositionReport& report, quint64 receivedAtUs);
 
 signals:
+    void dataReceived(const QByteArray& data);
     void satelliteInfoUpdated(const GPSSatelliteReport& report);
     void positionUpdated(const GPSPositionReport& report);
     /// Survey progress of a configured base.
@@ -157,6 +170,8 @@ signals:
     void receiverDetected(GPSType type);
     /// NoData for a silent base, or why a passive receiver has no position. None on recovery.
     void inputProblem(GPSInputProblem problem);
+    /// GPSReceiverWorker::positionSetupFinished().
+    void positionSetupFinished(const QString& error);
     /// The worker failed or exited; the owner ends the session.
     void ended(GPSConnectionError error, const QString& detail);
 
@@ -179,7 +194,10 @@ private:
     QPointer<GPSReceiverWorker> _worker;
     /// The receiver's registration as the local correction source.
     std::unique_ptr<GPSCorrectionSourceHandle> _correction;
-    GPSPositionSourceRegistration _position;
+    std::unique_ptr<GPSPositionSourceHandle> _position;
+    /// When the current run of corrections to the receiver started, and its latest one.
+    qint64 _sendingSinceMs = 0;
+    std::optional<qint64> _lastSentMs;
     QString _serialAlias;
     QString _identity;
     QString _baudProgress;
@@ -189,5 +207,6 @@ private:
     qint64 _readyMs = -1;
     qint64 _firstFixMs = -1;
     bool _awaitingPassiveInput = false;
+    bool _reportsData = false;
     bool _retired = false;
 };

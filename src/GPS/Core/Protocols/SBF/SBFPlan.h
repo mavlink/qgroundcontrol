@@ -36,4 +36,8 @@ inline constexpr std::chrono::milliseconds PROMPT_TIMEOUT{1000};
 /// Streams RTCM3 corrections and the PVTGeodetic survey status over @a port in the mode @a base selects.
 [[nodiscard]] GPSCommandSequence base(QByteArrayView port, const GPSBaseStationConfig& base);
 
+/// Adds the receiver's interference and antenna status to the output of @a port, and its satellites as NMEA. The base
+/// works without them, so each is optional.
+[[nodiscard]] GPSCommandSequence status(QByteArrayView port);
+
 }  // namespace SBF::Plan

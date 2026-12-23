@@ -209,6 +209,18 @@ void RemoteIDSettingsTest::_faaRegionForcesLiveLocation()
     QCOMPARE(settings->locationType()->rawValue().toInt(), static_cast<int>(RemoteIDSettings::LocationType::LIVE));
 }
 
+// The takeoff location is no longer offered, so a stored one becomes the live location it was already sending
+void RemoteIDSettingsTest::_unsupportedTakeoffLocationBecomesLive()
+{
+    Fact* const locationType = SettingsManager::instance()->remoteIDSettings()->locationType();
+    QVERIFY(!locationType->enumValues().contains(QVariant(static_cast<int>(RemoteIDSettings::LocationType::TAKEOFF))));
+    locationType->setRawValue(static_cast<int>(RemoteIDSettings::LocationType::TAKEOFF));
+
+    RemoteIDSettings reloaded;
+
+    QCOMPARE(reloaded.locationType()->rawValue().toInt(), static_cast<int>(RemoteIDSettings::LocationType::LIVE));
+}
+
 // Legacy single-fact storage migrates into the matching per-region fact and removes old keys
 void RemoteIDSettingsTest::_legacyOperatorIDMigration()
 {

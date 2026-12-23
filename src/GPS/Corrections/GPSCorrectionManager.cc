@@ -4,14 +4,20 @@
 #include <chrono>
 #include <utility>
 
+#include <QtCore/QtMath>
 #include <QtNetwork/QHostAddress>
 #include <QtNetwork/QNetworkInterface>
 
 #include "AppMessages.h"
 #include "AudioOutput.h"
+#include "GPSEllipsoidCoordinate.h"
+#include "LinkConfiguration.h"
+#include "MultiVehicleManager.h"
 #include "QGCLoggingCategory.h"
 #include "RTCMFramer.h"
 #include "RuntimeScheduler.h"
+#include "Vehicle.h"
+#include "VehicleLinkManager.h"
 
 QGC_LOGGING_CATEGORY(GPSCorrectionManagerLog, "GPS.Corrections.GPSCorrectionManager")
 
@@ -67,7 +73,9 @@ GPSCorrectionManager::GPSCorrectionManager(QObject* parent, RuntimeScheduler* sc
     , _refreshTask(_scheduler, this)
     , _tickTask(_scheduler, this)
     , _selectedRate([scheduler = _scheduler]() { return scheduler->nowUs(); })
+    , _lineRate([scheduler = _scheduler]() { return scheduler->nowUs(); }, LINE_RATE_WINDOW)
     , _udpInput(this, _scheduler)
+    , _caster(this, _scheduler)
     , _alerts{.showAlert = alerts.showAlert ? alerts.showAlert : QGC::showCriticalVehicleMessage, .speak = alerts.speak ? alerts.speak : speakCorrectionAlert}
 {
     qCDebug(GPSCorrectionManagerLog) << this;
@@ -76,9 +84,18 @@ GPSCorrectionManager::GPSCorrectionManager(QObject* parent, RuntimeScheduler* sc
             _udpSource->submit(data, receivedAtMs, sender);
         }
     });
+    connect(&_caster, &RTCMCaster::clientCountChanged, this, &GPSCorrectionManager::casterChanged);
+    if (auto* const vehicles = MultiVehicleManager::instance()) {
+        connect(vehicles, &MultiVehicleManager::activeVehicleChanged, this, &GPSCorrectionManager::_followActiveVehicle);
+        _followActiveVehicle(vehicles->activeVehicle());
+    }
     _tickTask.scheduleRepeating(std::chrono::seconds(1), [this]() {
         _retryUdpInput();
+        if (!_casterError.isEmpty()) {
+            _startCaster(_configuration->caster);
+        }
         _selectedRate.refresh();
+        _lineRate.refresh();
         _refresh(true);
     });
     _refresh();
@@ -109,6 +126,9 @@ void GPSCorrectionManager::setConfiguration(const Configuration& configuration)
     const bool inputNotified = inputChanged && (_applyUdpInput() || enabledChanged);
     // The output also depends on the input port, which it must not feed back into.
     const bool outputNotified = (inputChanged || previous->udpOutput != configuration.udpOutput) && _applyUdpOutput();
+    if (!previous || previous->caster != configuration.caster) {
+        _applyCaster(configuration.caster);
+    }
     _refresh();
     if (inputNotified) {
         emit udpInputChanged();
@@ -135,6 +155,38 @@ bool GPSCorrectionManager::_applyUdpOutput()
         }
     }
     return std::exchange(_udpOutputError, error) != error;
+}
+
+void GPSCorrectionManager::_applyCaster(const CasterConfiguration& caster)
+{
+    const bool wasListening = _caster.isListening();
+    const bool hadError = !_casterError.isEmpty();
+    _caster.stop();
+    _casterError.clear();
+    if (caster.enabled) {
+        _startCaster(caster);
+    } else if (wasListening || hadError) {
+        emit casterChanged();
+    }
+}
+
+void GPSCorrectionManager::_startCaster(const CasterConfiguration& caster)
+{
+    QString error;
+    if (caster.password.isEmpty()) {
+        error = tr("Set a password for the NTRIP caster.");
+    } else if (QString reason; !_caster.start(caster.port, caster.password, &reason)) {
+        //: %1 is a TCP port, %2 the system's reason
+        error = tr("The NTRIP caster cannot listen on TCP port %1: %2").arg(caster.port).arg(reason);
+    }
+    // The tick retries every second, so only a new reason is worth a warning.
+    if (std::exchange(_casterError, error) == error && !error.isEmpty()) {
+        return;
+    }
+    if (!error.isEmpty() && !caster.password.isEmpty()) {
+        qCWarning(GPSCorrectionManagerLog) << "NTRIP caster unavailable:" << error;
+    }
+    emit casterChanged();
 }
 
 bool GPSCorrectionManager::_applyUdpInput()
@@ -209,7 +261,10 @@ void GPSCorrectionManager::_submit(GPSCorrectionSettings::CorrectionSource sourc
         _messageHistory[RTCMFramer::frameMessageId(data)].record(receivedAtMs);
         _streamContent.record(data, receivedAtMs);
         _selectedRate.recordBytes(data.size());
-        const auto submitted = _rtcmMavlink.submitToOutputs(data);
+        const auto submitted = _rtcmMavlink.submitToOutputs(data, std::chrono::milliseconds(now));
+        // Close a finished window first, so that it does not count the epoch that starts the next one.
+        _lineRate.refresh();
+        _lineRate.recordBytes(static_cast<qsizetype>(submitted.lineBytes));
         _alertSource = source;
         _lossAlert.record(submitted.vehicles);
         if (submitted.complete || submitted.incomplete) {
@@ -221,6 +276,8 @@ void GPSCorrectionManager::_submit(GPSCorrectionSettings::CorrectionSource sourc
             emit vehicleBytesSubmittedChanged();
         }
         _forwardToUdpOutput(data);
+        _caster.send(data);
+        emit correctionRouted(source, data);
     }
     _scheduleRefresh();
 }
@@ -232,6 +289,7 @@ void GPSCorrectionManager::_trackStream(const GPSCorrectionStream& stream)
     }
     _trackedStream = stream;
     _selectedRate.resetRate();
+    _lineRate.resetRate();
     _messageHistory.clear();
     _streamContent.clear();
 }
@@ -336,6 +394,8 @@ void GPSCorrectionManager::_refresh(bool tick)
     const auto outputs = state == State::Fresh || monitor ? _rtcmMavlink.outputs() : QList<RTCMMAVLink::Output>{};
     const bool noOutput = state == State::Fresh && outputs.isEmpty();
     const bool outputChanged = std::exchange(_noVehicleOutput, noOutput) != noOutput;
+    const QString capacityWarning = state == State::Fresh ? _describeLinkCapacity(outputs) : QString();
+    const bool capacityChanged = std::exchange(_linkCapacityWarning, capacityWarning) != capacityWarning;
     const bool shared = !_shutdown && _rtcmMavlink.activeLinkShared();
     const bool sharedChanged = std::exchange(_activeLinkShared, shared) != shared;
     RTCMStationStatus status{.id = _streamContent.stationId(), .previousId = _streamContent.previousStationId()};
@@ -344,8 +404,7 @@ void GPSCorrectionManager::_refresh(bool tick)
         const std::chrono::milliseconds age{std::max<qint64>(0, now - _streamContent.positionAtMs())};
         status.positionAgeSeconds = std::chrono::duration_cast<std::chrono::seconds>(age).count();
         if (age < RTCMStreamContent::POSITION_TIMEOUT) {
-            const auto& position = station->position;
-            base = QGeoCoordinate(position.latitudeDegrees, position.longitudeDegrees, position.altitudeMeters);
+            base = gpsEllipsoidCoordinate(station->position);
             status.antennaHeightMeters = _streamContent.antennaHeightMeters(now).value_or(-1);
             status.positionChangeMeters = _streamContent.positionChangeMeters(now).value_or(-1);
             status.nonPhysical = station->nonPhysical;
@@ -371,6 +430,9 @@ void GPSCorrectionManager::_refresh(bool tick)
     if (outputChanged) {
         emit noVehicleOutputChanged();
     }
+    if (capacityChanged) {
+        emit linkCapacityWarningChanged();
+    }
     if (sharedChanged) {
         emit activeLinkSharedChanged();
     }
@@ -386,11 +448,63 @@ void GPSCorrectionManager::_refresh(bool tick)
     }
 }
 
+void GPSCorrectionManager::_followActiveVehicle(Vehicle* vehicle)
+{
+    disconnect(_primaryLinkConnection);
+    const auto* const links = vehicle ? vehicle->vehicleLinkManager() : nullptr;
+    if (links) {
+        _primaryLinkConnection = connect(links, &VehicleLinkManager::primaryLinkChanged, this, [this, links]() { _followActiveLink(links->primaryLinkConfiguration()); });
+    }
+    _followActiveLink(links ? links->primaryLinkConfiguration() : nullptr);
+}
+
+void GPSCorrectionManager::_followActiveLink(const LinkConfiguration* config)
+{
+    disconnect(_linkLatencyConnection);
+    if (config) {
+        _linkLatencyConnection = connect(config, &LinkConfiguration::highLatencyChanged, this, [this, config]() { _updateActiveLink(config); });
+    }
+    _updateActiveLink(config);
+}
+
+void GPSCorrectionManager::_updateActiveLink(const LinkConfiguration* config)
+{
+    const bool eligible = RTCMMAVLink::acceptsCorrections(config);
+    const bool highLatency = config && config->isHighLatency();
+    const bool eligibleChanged = std::exchange(_activeLinkEligible, eligible) != eligible;
+    if (std::exchange(_activeLinkHighLatency, highLatency) != highLatency || eligibleChanged) {
+        emit activeLinkChanged();
+    }
+}
+
+QString GPSCorrectionManager::_describeLinkCapacity(const QList<RTCMMAVLink::Output>& outputs) const
+{
+    const RTCMMAVLink::Output* slowest = nullptr;
+    for (const auto& output : outputs) {
+        if (output.baud > 0 && (!slowest || output.baud < slowest->baud)) {
+            slowest = &output;
+        }
+    }
+    if (!slowest) {
+        return {};
+    }
+    const double neededBaud = _lineRate.bytesPerSec() * RTCMLinkLimiter::LINE_BITS_PER_BYTE;
+    const double usableBaud = slowest->baud * RTCMLinkLimiter::CAPACITY_PERCENT / 100.0;
+    if (neededBaud <= usableBaud) {
+        return {};
+    }
+    const int percent = qCeil(100.0 * neededBaud / usableBaud);
+    //: %1 is a percentage above 100, %2 the name of a communication link, %3 its baud rate.
+    return tr("Corrections need %1% of the capacity they have on link %2 at %3 baud. Some are left out to keep vehicle commands on time. Use a faster link or a correction "
+              "stream with less data.")
+        .arg(QString::number(percent), slowest->linkName, QString::number(slowest->baud));
+}
+
 void GPSCorrectionManager::_refreshStreamContent(qint64 now)
 {
     QStringList constellations;
     for (const RTCMStreamContent::Observed& observed : _streamContent.observed(now)) {
-        const QString name = constellationName(observed.constellation);
+        const QString name = gpsConstellationName(observed.constellation);
         //: %1 is a satellite constellation, such as Galileo, and %2 the number of its satellites the corrections have
         //: observations of. The space between them is a no-break space.
         constellations.append(tr("%1\u00A0%2").arg(name).arg(observed.satellites));
@@ -414,29 +528,6 @@ void GPSCorrectionManager::_refreshStreamContent(qint64 now)
     if (std::exchange(_streamWarning, warning) != warning || contentChanged) {
         emit streamContentChanged();
     }
-}
-
-QString GPSCorrectionManager::constellationName(GPSConstellation constellation)
-{
-    switch (constellation) {
-    case GPSConstellation::GPS:
-        return tr("GPS");
-    case GPSConstellation::GLONASS:
-        return tr("GLONASS");
-    case GPSConstellation::Galileo:
-        return tr("Galileo");
-    case GPSConstellation::BeiDou:
-        return tr("BeiDou");
-    case GPSConstellation::QZSS:
-        return tr("QZSS");
-    case GPSConstellation::SBAS:
-        return tr("SBAS");
-    case GPSConstellation::NavIC:
-        return tr("NavIC");
-    case GPSConstellation::Unknown:
-        break;
-    }
-    return {};
 }
 
 void GPSCorrectionManager::_alertOnLoss(const QList<RTCMMAVLink::Output>& outputs, qint64 now)
@@ -487,6 +578,7 @@ void GPSCorrectionManager::shutdown()
     _refreshTask.cancel();
     _rtcmMavlink.setOutputProvider({});
     _udpOutput.stop();
+    _caster.stop();
     _udpSource.reset();
     _selector.shutdown();
     _udpInput.stop();

@@ -1,13 +1,18 @@
 #pragma once
 
+#include <chrono>
 #include <functional>
 
 #include <QtCore/QByteArrayView>
 #include <QtCore/QList>
+#include <QtCore/QString>
 
 #include "GPSCorrectionLossAlert.h"
 #include "GPSCorrectionSettings.h"
+#include "RTCMLinkLimiter.h"
 #include "RTCMMAVLinkPacket.h"
+
+class LinkConfiguration;
 
 class RTCMMAVLink
 {
@@ -18,16 +23,27 @@ public:
     {
         std::function<bool(const GPSRTCMPacket&)> send;
         QList<VehicleFix> vehicles{};
+        QString linkName{};
+        /// The serial line's rate; 0 for links without one, including direct USB, which ignores the setting.
+        qint32 baud = 0;
+        /// Tells links apart between frames; never dereferenced.
+        const void* link = nullptr;
     };
 
-    /// Queue admission per distinct link. A complete frame includes any required empty terminator.
+    /// Queue admission per distinct link. A complete frame includes any required empty terminator. A frame that a slow
+    /// link skips to keep up is neither complete nor incomplete.
     struct Submission
     {
         quint64 bytes = 0;
         quint64 complete = 0;
         quint64 incomplete = 0;
+        /// What the frame takes on each link, with its MAVLink framing; 0 without a link.
+        quint64 lineBytes = 0;
         QList<VehicleFix> vehicles;
     };
+
+    /// Whether corrections may go over a link with @a config: not for a log replay, a high-latency link or no link.
+    [[nodiscard]] static bool acceptsCorrections(const LinkConfiguration* config);
 
     using OutputProvider = std::function<QList<Output>()>;
 
@@ -45,12 +61,14 @@ public:
     quint64 totalBytesSubmitted() const { return _submittedBytes; }
 
     void setOutputProvider(OutputProvider provider);
-    /// Packs @a data once and submits its packets to each output, stopping at the first packet an output refuses.
-    Submission submitToOutputs(QByteArrayView data);
+    /// Packs @a data once and submits its packets to each output that keeps up at @a now, stopping at the first packet
+    /// an output refuses.
+    Submission submitToOutputs(QByteArrayView data, std::chrono::milliseconds now);
 
 private:
     GPSCorrectionSettings::CorrectionVehicles _vehicles = GPSCorrectionSettings::AllVehicles;
     OutputProvider _outputProvider;
+    RTCMLinkLimiter _limiter;
     quint64 _submittedBytes = 0;
     uint8_t _sequenceId = 0;
 };

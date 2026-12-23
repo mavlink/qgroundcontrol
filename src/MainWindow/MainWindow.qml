@@ -83,9 +83,6 @@ ApplicationWindow {
 
         // Set to a non-empty string to block navigation with a custom reason (e.g. during calibration)
         property string             navigationBlockedReason:        ""
-
-        // Property to manage RemoteID quick access to settings page
-        property bool               commingFromRIDIndicator:        false
     }
 
     /// Default color palette used throughout the UI
@@ -151,8 +148,11 @@ ApplicationWindow {
         toolDrawer.visible      = true
     }
 
-    function showAnalyzeTool() {
+    function showAnalyzeTool(pageUrl = "", pageProperties = {}) {
         showTool(qsTr("Analyze Tools"), "qrc:/qml/QGroundControl/AnalyzeView/AnalyzeView.qml", "/qmlimages/Analyze.svg")
+        if (pageUrl !== "") {
+            toolDrawerLoader.item.showPage(pageUrl, pageProperties)
+        }
     }
 
     function showVehicleConfig() {
@@ -172,10 +172,10 @@ ApplicationWindow {
         }
     }
 
-    function showSettingsTool(settingsPage = "") {
+    function showSettingsTool(settingsPage = "", settingsSection = "") {
         showTool(qsTr("Application Settings"), "qrc:/qml/QGroundControl/Controls/AppSettings.qml", "/res/QGCLogoWhite")
         if (settingsPage !== "") {
-            toolDrawerLoader.item.showSettingsPage(settingsPage)
+            toolDrawerLoader.item.showSettingsPage(settingsPage, settingsSection)
         }
     }
 
@@ -794,7 +794,7 @@ ApplicationWindow {
 
     // Called by AnalyzeView to create an analyze page item owned by mainWindow.
     // The caller sets the visual parent to panelContainer after creation.
-    function createAnalyzePage(source) {
+    function createAnalyzePage(source, properties = {}) {
         if (_inPanelAnalyzePage) {
             _inPanelAnalyzePage.destroy()
             _inPanelAnalyzePage = null
@@ -804,7 +804,7 @@ ApplicationWindow {
             console.warn("createAnalyzePage failed source:", source, "errorString:", component.errorString())
             return null
         }
-        _inPanelAnalyzePage = component.createObject(mainWindow)
+        _inPanelAnalyzePage = component.createObject(mainWindow, properties)
         return _inPanelAnalyzePage
     }
 

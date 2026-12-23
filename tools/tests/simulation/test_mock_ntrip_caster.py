@@ -47,6 +47,19 @@ def test_bad_crc_frame_keeps_layout_but_fails_crc() -> None:
     assert not _has_valid_crc(frame)
 
 
+def test_base_position_frame_layout() -> None:
+    frame = caster.make_rtcm_1005((1.0, -1.0, 6378137.0), station_id=0xABC)
+
+    assert len(frame) == len(RECEIVER_1005_FRAME)
+    assert _message_id(frame) == 1005
+    assert _has_valid_crc(frame)
+    bits = f"{int.from_bytes(frame[3:-3], 'big'):0152b}"
+    station, x, y, z = (
+        int(bits[slice(*at)], 2) for at in ((12, 24), (34, 72), (74, 112), (114, 152))
+    )
+    assert (station, x, y, z) == (0xABC, 10000, (1 << 38) - 10000, 63781370000)
+
+
 def test_rtcm_frame_rejects_oversized_payload() -> None:
     with pytest.raises(ValueError, match="too large"):
         caster.make_rtcm_frame(1005, bytes(1023))

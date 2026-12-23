@@ -7,5 +7,7 @@ configure configured=0 baud=0->115200 failure=protocol ready=0 elapsed=0ms
     text "UNLOGALL THISPORT\r\n"
   write "VERSION" 9 acknowledged required
     text "VERSION\r\n"
+  write "FIX NONE" 10 acknowledged optional
+    text "FIX NONE\r\n"
   write "POSAVE ON" 12 rejected required
     text "POSAVE ON \r\n"

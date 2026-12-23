@@ -39,6 +39,8 @@ configure configured=1 baud=0->460800 failure=none ready=1 elapsed=3002ms
     text "RTCM1074 1\r\n"
   write "RTCM1084 1" 12 acknowledged required
     text "RTCM1084 1\r\n"
+  write "RTCM1230 10" 13 acknowledged optional
+    text "RTCM1230 10\r\n"
   write "RTCM1094 1" 12 acknowledged required
     text "RTCM1094 1\r\n"
   write "RTCM1124 1" 12 acknowledged required

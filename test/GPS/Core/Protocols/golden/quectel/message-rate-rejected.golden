@@ -1,6 +1,6 @@
 about Receiver rejects a required NMEA rate
 request type=quectel role=rtk-base mode=survey-in accuracy=15.0000m duration=10s compact=0 persistent=0 baud=0
-configure configured=0 baud=0->460800 failure=protocol ready=0 elapsed=216ms
+configure configured=0 baud=0->460800 failure=protocol ready=0 elapsed=218ms
   identity "LG290P03AANR01A03S"
   error "LG290P NMEA output configuration/readback failed"
   baud 460800 configured
@@ -36,5 +36,9 @@ configure configured=0 baud=0->460800 failure=protocol ready=0 elapsed=216ms
     text "$PQTMCFGMSGRATE,W,RTCM3-107X,1,0*2F\r\n"
   write "PQTMCFGMSGRATE,R,RTCM3-107X,0" 35 readback-verified required
     text "$PQTMCFGMSGRATE,R,RTCM3-107X,0*37\r\n"
+  write "PQTMCFGMSGRATE,W,RTCM3-1230,1" 35 acknowledged optional
+    text "$PQTMCFGMSGRATE,W,RTCM3-1230,1*5D\r\n"
+  write "PQTMCFGMSGRATE,R,RTCM3-1230" 33 readback-verified optional
+    text "$PQTMCFGMSGRATE,R,RTCM3-1230*45\r\n"
   write "PQTMCFGMSGRATE,W,GGA,1" 28 rejected required
     text "$PQTMCFGMSGRATE,W,GGA,1*0A\r\n"

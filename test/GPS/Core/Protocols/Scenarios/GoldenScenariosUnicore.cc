@@ -23,6 +23,11 @@ void addUnicore(Table& table)
                   b.model.faultCommand = "MODE BASE";
               }),
               average, stream);
+    table.add(type, "glonass-biases-rejected", "Receiver rejects RTCM 1230", unicore([](UnicoreBench& b) {
+                  b.model.fault = GPSTest::UnicoreReceiverModel::Fault::Reject;
+                  b.model.faultCommand = "RTCM1230";
+              }),
+              average, stream);
     table.add(type, "short-write", "Transport accepts a truncated command",
               rules({GPSTest::writeFails("RTCM1074 1",
                                          [](const QByteArray& command) {

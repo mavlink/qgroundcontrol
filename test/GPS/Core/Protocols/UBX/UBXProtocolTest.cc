@@ -7,6 +7,7 @@
 #include <functional>
 #include <iterator>
 #include <limits>
+#include <numbers>
 #include <optional>
 #include <span>
 #include <string>
@@ -30,6 +31,7 @@
 #include "Protocols/Support/ScriptedReceiver.h"
 #include "Protocols/Support/UBXReceiverModel.h"
 #include "Protocols/fixtures/GPSFixtureExpectations.h"
+#include "Protocols/fixtures/UBXConfigKeyExpectations.h"
 #include "RTCMFramer.h"
 #include "UBX/UBXConfigKeys.h"
 #include "UBX/UBXFrame.h"
@@ -514,7 +516,7 @@ void navigationFixFlags(GPSTestClock& clock)
     using Fix = GPSPositionReport::FixType;
     constexpr std::array<Fix, 8> FIX_3D{Fix::Fix3D, Fix::Differential, Fix::RTKFloat, Fix::RTKFloat, Fix::RTKFixed, Fix::RTKFixed, Fix::Fix3D, Fix::Differential};
     // A time-only fix (5) is the held position of a base station in time mode.
-    constexpr std::array<Fix, 6> UNCORRECTED{Fix::NoFix, Fix::Extrapolated, Fix::Fix2D, Fix::Fix3D, Fix::Fix3D, Fix::Fix3D};
+    constexpr std::array<Fix, 6> UNCORRECTED{Fix::NoFix, Fix::Extrapolated, Fix::Fix2D, Fix::Fix3D, Fix::Fix3D, Fix::Static};
     for (const unsigned rawFix : {0U, 1U, 2U, 3U, 4U, 5U, 6U, 7U, 8U, 255U}) {
         for (unsigned flags = 0; flags <= UINT8_MAX; ++flags) {
             Fix expected = rawFix < UNCORRECTED.size() ? UNCORRECTED[rawFix] : Fix::Unknown;
@@ -533,7 +535,9 @@ void navigationFixFlags(GPSTestClock& clock)
             pvt[21] = static_cast<uint8_t>(flags);
             (void) LittleEndian::write<int32_t>(pvt, 24, 80000000);
             (void) LittleEndian::write<int32_t>(pvt, 28, 470000000);
+            (void) LittleEndian::write<int32_t>(pvt, 56, -1500);
             (void) LittleEndian::write<int32_t>(pvt, 60, 12000);
+            (void) LittleEndian::write<uint32_t>(pvt, 72, 4500000);
             QVERIFY(driver.decode(ubxFrame(Msg::NAV_PVT.value(), pvt)).events.empty());
             Bytes end(4);
             (void) LittleEndian::write<uint32_t>(end, 0, 1000);
@@ -544,6 +548,8 @@ void navigationFixFlags(GPSTestClock& clock)
             QCOMPARE(fix.velocityValid, (expected != Fix::NoFix && expected != Fix::Unknown));
             QVERIFY(fix.navigation.latitudeDegrees == 47 && fix.navigation.longitudeDegrees == 8);
             QVERIFY(std::abs(fix.navigation.speedMetersPerSecond - 12) < 1e-5f);
+            QVERIFY(std::abs(fix.navigation.velocityDownMetersPerSecond + 1.5f) < 1e-5f);
+            QVERIFY(std::abs(fix.navigation.courseAccuracyRadians - (std::numbers::pi_v<float> / 4)) < 1e-5f);
         }
     }
 }
@@ -1679,11 +1685,83 @@ void independentIntegrity(GPSTestClock& clock)
                 const auto& actual = std::get<GPSIntegrityReport>(decoded.events.front());
                 QCOMPARE(static_cast<unsigned>(actual.spoofing.state), expected.spoofing);
                 QCOMPARE(static_cast<unsigned>(actual.jamming.state), expected.jamming);
+                QCOMPARE(static_cast<unsigned>(actual.antenna.state), expected.antenna);
                 QCOMPARE_NE(actual.spoofing.timestampUs, 0);
                 QCOMPARE(actual.jamming.timestampUs != 0, expected.jamming != 0);
             }
         }
     }
+}
+
+void independentNavigation(GPSTestClock& clock)
+{
+    for (const auto& expected : GPSFixture::navigation) {
+        const auto epoch = fixtureBytes(FixtureSlice{expected.file, expected.offset, expected.size});
+        QVERIFY(epoch);
+        NavigationDecoder decoder(clock);
+        for (const auto byte : *epoch) {
+            decoder->consume({&byte, 1});
+        }
+        QCOMPARE(decoder.count<GPSDecodedPosition>(), 1);
+        const auto& actual = decoder.position.navigation;
+        QCOMPARE(static_cast<unsigned>(actual.fixType), expected.fix);
+        // The two round the receiver's nanoseconds differently.
+        QVERIFY(matches(static_cast<double>(actual.utcTimeUs), static_cast<double>(expected.utc), 1.5));
+        QCOMPARE(actual.satellitesUsed, expected.satellites);
+        QVERIFY(matches(actual.latitudeDegrees, expected.latitude, 1e-10));
+        QVERIFY(matches(actual.longitudeDegrees, expected.longitude, 1e-10));
+        QVERIFY(matches(actual.altitudeMslMeters, expected.msl));
+        QVERIFY(matches(actual.altitudeEllipsoidMeters, expected.ellipsoid));
+        QVERIFY(matches(actual.horizontalAccuracyMeters, expected.horizontalAccuracy));
+        QVERIFY(matches(actual.verticalAccuracyMeters, expected.verticalAccuracy));
+        QVERIFY(matches(actual.horizontalDop, expected.hdop));
+        QVERIFY(matches(actual.verticalDop, expected.vdop));
+        QVERIFY(matches(actual.speedMetersPerSecond, expected.speed));
+        QVERIFY(matches(actual.courseRadians, expected.course));
+        QVERIFY(matches(actual.courseAccuracyRadians, expected.courseAccuracy));
+        QVERIFY(matches(actual.velocityDownMetersPerSecond, expected.velocityDown));
+    }
+}
+
+void independentSurvey(GPSTestClock& clock)
+{
+    NavigationDecoder decoder(clock);
+    for (const auto& expected : GPSFixture::surveys) {
+        const auto status = fixtureBytes(FixtureSlice{"synthetic-survey.ubx", expected.offset, expected.size});
+        QVERIFY(status);
+        decoder->consume(*status);
+        const auto actual = decoder.latest<GPSSurveyReport>();
+        QCOMPARE(actual.duration.count(), expected.duration);
+        QCOMPARE(actual.valid, expected.valid);
+        QCOMPARE(actual.active, expected.active);
+        QVERIFY(actual.meanAccuracyMeters && matches(*actual.meanAccuracyMeters, expected.accuracy));
+        QVERIFY(matches(actual.position.latitudeDegrees, expected.latitude, 1e-10));
+        QVERIFY(matches(actual.position.longitudeDegrees, expected.longitude, 1e-10));
+        QVERIFY(matches(actual.position.altitudeMeters, expected.height));
+    }
+}
+
+/// The time mode commands match the same settings serialized by pyubx2.
+void independentBaseCommands(GPSTestClock&)
+{
+    namespace Plan = UBX::Plan;
+    const GPSBaseStationConfig::SurveyIn survey{.accuracyMeters = GPSFixture::surveyInAccuracy, .duration = std::chrono::seconds(GPSFixture::surveyInSeconds)};
+    const GPSBaseStationConfig::Fixed fixed{
+        .position = {GPSFixture::fixedBaseLatitude, GPSFixture::fixedBaseLongitude, GPSFixture::fixedBaseHeight},
+        .accuracyMeters = static_cast<float>(GPSFixture::fixedBaseAccuracy),
+    };
+    UBX::CheckedValsetBatch<Plan::VALSET_CAPACITY> valset;
+    for (const auto& item : Plan::fixedBase(fixed).items) {
+        QVERIFY(valset.append(item.key, item.value));
+    }
+    Bytes commands;
+    for (const auto& frame : {ubxFrame(Msg::CFG_TMODE3.value(), Wire::encode(Plan::legacySurveyIn(survey))),
+                              ubxFrame(Msg::CFG_TMODE3.value(), Wire::encode(Plan::legacyFixedBase(fixed))), ubxFrame(Msg::CFG_VALSET.value(), valset.payload())}) {
+        std::ranges::copy(frame, std::back_inserter(commands));
+    }
+    const auto expected = fixtureBytes("synthetic-base-commands.ubx");
+    QVERIFY(expected);
+    QCOMPARE(toByteArray(commands).toHex(), toByteArray(*expected).toHex());
 }
 
 void navigationEpochs(GPSTestClock& clock)
@@ -1741,6 +1819,30 @@ void navigationEpochs(GPSTestClock& clock)
         QCOMPARE(observations().size(), 5);
         QCOMPARE(observations().back().navigation.fixType, GPSPositionReport::FixType::RTKFixed);
         QVERIFY(std::abs(observations().back().navigation.latitudeDegrees - 53.4507228) < 1e-8);
+        // More than half a week ahead looks like an old epoch, until the previous timeline has gone silent.
+        constexpr uint32_t JUMPED_TOW = 400'000'000;
+        ubx.consume(timed(pvt, JUMPED_TOW));
+        ubx.consume(endEpoch(JUMPED_TOW));
+        QCOMPARE(observations().size(), 5);
+        clock.advanceBy(UBX::EpochAssembler::TIMELINE_TIMEOUT);
+        for (const uint32_t tow : {JUMPED_TOW + 1000, JUMPED_TOW + 2000}) {
+            ubx.consume(timed(pvt, tow));
+            ubx.consume(endEpoch(tow));
+        }
+        QCOMPARE(observations().size(), 7);
+        // A third epoch publishes the oldest of the two in progress, whichever arrived first; one older than both is left out.
+        constexpr uint32_t OLDEST_TOW = JUMPED_TOW + 3000;
+        ubx.consume(timed(pvt, OLDEST_TOW + 1000));
+        ubx.consume(timed(pvt, OLDEST_TOW));
+        ubx.consume(timed(dop, OLDEST_TOW));
+        QCOMPARE(observations().size(), 7);
+        ubx.consume(timed(pvt, OLDEST_TOW + 2000));
+        QCOMPARE(observations().size(), 8);
+        QVERIFY(std::abs(observations().back().navigation.horizontalDop - 0.58) < 1e-6);
+        ubx.consume(timed(pvt, OLDEST_TOW + 500));
+        QCOMPARE(observations().size(), 8);
+        ubx.consume(endEpoch(OLDEST_TOW + 2000));
+        QCOMPARE(observations().size(), 10);
     }
 }
 
@@ -1751,14 +1853,9 @@ void independentSequences(GPSTestClock& clock)
     const auto& position = decoder.position;
     const auto navigation = fixtureBytes("navigation.ubx");
     QVERIFY(navigation);
-    // Byte by byte; the recording's NAV-EOE publishes the epoch of its NAV-PVT.
     for (const auto byte : *navigation) {
         ubx.consume({&byte, 1});
     }
-    const auto& expectedPosition = GPSFixture::positions[0];
-    QVERIFY(std::abs(position.navigation.latitudeDegrees - expectedPosition.latitude) < 1e-8);
-    QVERIFY(std::abs(position.navigation.longitudeDegrees - expectedPosition.longitude) < 1e-8);
-    QVERIFY(std::abs(position.navigation.altitudeMslMeters - expectedPosition.altitude) < 1e-6);
     const auto satellites = decoder.latest<GPSDecodedSatellites>();
     size_t satelliteCount = 0;
     constexpr GPSConstellation systems[] = {GPSConstellation::GPS,     GPSConstellation::SBAS, GPSConstellation::Galileo, GPSConstellation::BeiDou,
@@ -2073,6 +2170,9 @@ constexpr GPSTest::ProtocolScenario SCENARIOS[] = {
     {"gps-l5-signal", gpsL5Signal},
     {"fixture-sequences", independentSequences},
     {"fixture-integrity", independentIntegrity},
+    {"fixture-navigation", independentNavigation},
+    {"fixture-survey", independentSurvey},
+    {"fixture-base-commands", independentBaseCommands},
     {"fixture-navigation-epochs", navigationEpochs},
     {"fixture-recorded-navigation", recordedNavigation},
 };
@@ -2169,12 +2269,15 @@ void UBXProtocolTest::_fixedBaseCheck()
     QVERIFY(wait != f.evidence().end() && !wait->required);
     const auto elapsed = std::chrono::microseconds(clock.nowUs() - started);
     const double apart = statuses[1].fixedCheck->distanceMeters;
+    const double accuracy = statuses[1].fixedCheck->measuredAccuracyMeters;
     if (result == Result::Unchecked) {
         QCOMPARE(wait->outcome, GPSCommandOutcome::TimedOut);
         QVERIFY(elapsed >= GPSFixedBaseCheck::WAIT && elapsed < GPSFixedBaseCheck::WAIT + 2s);
         QVERIFY(std::isnan(apart));
+        QVERIFY(std::isnan(accuracy));
     } else {
         QCOMPARE(wait->outcome, GPSCommandOutcome::ReadbackVerified);
+        QCOMPARE(accuracy, std::hypot(positions.last().horizontalAccuracyMm / 1000., positions.last().verticalAccuracyMm / 1000.));
         QVERIFY(elapsed < GPSFixedBaseCheck::WAIT);
         QVERIFY(result == Result::Plausible ? std::abs(apart - 20) < 0.001 : apart > 1000000);
     }
