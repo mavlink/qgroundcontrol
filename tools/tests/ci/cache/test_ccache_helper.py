@@ -483,7 +483,7 @@ class TestSavePlan:
         moccache = workspace / ".cache/moccache"
         (moccache / "stats.log").write_text("hit\tx.h\t1\t/b\t\n")
         now = time.time()
-        for name, age in (("aa/unused", ccache_helper.UNUSED_MOC_SECONDS + 60), ("bb/used", 60)):
+        for name, age in (("aa/unused", ccache_helper.UNUSED_ENTRY_SECONDS + 60), ("bb/used", 60)):
             manifest = moccache / name / "manifest"
             manifest.parent.mkdir(parents=True)
             manifest.write_text("")

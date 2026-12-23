@@ -38,10 +38,9 @@ Who saves (with the default `save-cache: auto`):
 - PR copies on GitHub storage cost upload time and, for CPM, evicted shared entries.
 - On S3, a PR skips a compiler or moc save when the build missed that cache fewer than 20 times
   (`PR_SAVE_MIN_MISSES`), because each save uploads a multi-GB archive.
-- Before a save, ccache objects unused for three days (`CCACHE_EVICT_OLDER_THAN`) are dropped, in the
-  container for Docker builds, and moc entries unused for as long (`UNUSED_MOC_SECONDS`), because
-  a save's time follows their file count. The build has just refreshed everything it used, so a
-  quiet week does not empty either cache.
+- Before a save, ccache objects and moc entries that the build did not use are dropped
+  (`UNUSED_ENTRY_SECONDS`), for Docker builds' objects in the container. One macOS build uses about
+  0.5 GB of what had grown to a 3 GB archive, and a restore reads only the newest one.
 - **Snapshots (GitHub storage only)**: `build_cache_artifact.py` keeps compiler/moc snapshots as
   workflow artifacts, outside the cache quota, so other cache writes cannot evict them.
   - Retention is seven days (one day left PRs cold whenever master was quiet);

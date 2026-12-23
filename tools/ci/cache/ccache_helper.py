@@ -49,6 +49,7 @@ from moccache.trim import evict_unused
 from qgc_tools.compiler_cache import ccache_stats
 
 from ci.cache.build_cache_artifact import pack_snapshot
+from ci.cache.cache_plan import UNUSED_ENTRY_SECONDS
 
 # ---------------------------------------------------------------------------
 # Install
@@ -170,11 +171,6 @@ def install_compiler_tools(runner_temp: Path | None, compiler_cache: str = "ccac
 _SHOW_STATS_MISSES = re.compile(r"^\s*(?:Misses:|cache miss)\s+(\d+)", re.MULTILINE)
 
 
-# A save reads every file of the moc cache, four or five per entry, which took Windows runners up
-# to two minutes. The build has just marked every entry it used, so a quiet week drops none of them.
-UNUSED_MOC_SECONDS = 3 * 24 * 60 * 60
-
-
 def should_save_cache(event_name: str, misses: int | None, min_misses: int) -> bool:
     """Pull requests skip re-uploading a cache that the build barely changed.
 
@@ -257,7 +253,7 @@ def save_decisions(
 
 
 def evict_unused_objects(age: str) -> None:
-    """Drop the ccache objects unused for ``age`` (e.g. ``3d``) so they are not uploaded again."""
+    """Drop the ccache objects unused for ``age`` (e.g. ``1d``) so they are not uploaded again."""
     if not age or shutil.which("ccache") is None:
         return
     result = run_captured(["ccache", "--evict-older-than", age])
@@ -359,7 +355,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     plan.add_argument(
         "--evict-older-than",
         default=env_default("QGC_CCACHE_EVICT_OLDER_THAN"),
-        help="Drop ccache objects unused for this long before a save (e.g. 3d; empty: keep all)",
+        help="Drop ccache objects unused for this long before a save (e.g. 1d; empty: keep all)",
     )
 
     return parser.parse_args(argv)
@@ -384,7 +380,7 @@ def main(argv: list[str] | None = None) -> int:
         if decisions[0] and args.docker_report is None:
             evict_unused_objects(args.evict_older_than)
         if decisions[1]:
-            removed = evict_unused(args.moccache_dir, UNUSED_MOC_SECONDS)
+            removed = evict_unused(args.moccache_dir, UNUSED_ENTRY_SECONDS)
             print(f"Evicted {removed} unused moc cache entries")
         plan = plan_save(
             decisions,
