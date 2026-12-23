@@ -787,6 +787,44 @@ def test_tests_that_passed_on_retry_are_flagged_not_failed(tmp_path: Path) -> No
     ) in comment
 
 
+def test_a_test_that_fails_the_same_way_in_several_suites_is_listed_once(tmp_path: Path) -> None:
+    env = write_scenario(tmp_path, "all-passed")
+    message = "FAIL!  : ATest::_a() 'valid' returned FALSE. ()\n"
+
+    def failed(name: str, output: str) -> tuple[str, str, float, str, str]:
+        return (name, "failed", 1.0, "Failed", output)
+
+    suites = {
+        "windows-integration": [failed("ATest", message)],
+        "linux-coverage-integration": [
+            failed("ATest", f"{message}   Loc: [/home/runner/ATest.cc(7)]\n"),
+            failed("B$(id)", "FAIL!  : BTest::_b() b\n"),
+        ],
+        "macos-integration": [failed("ATest", "FAIL!  : ATest::_c() another failure\n")],
+    }
+    write_files(
+        tmp_path,
+        {
+            f"artifacts/test-results-{suite}/junit.xml": junit_xml(cases, 1.0)
+            for suite, cases in suites.items()
+        },
+    )
+    comment = generate_comment(env, tmp_path, NOW)
+
+    assert "**Failed tests** (2 tests; 4 of " in comment
+    titles = re.findall(r"<summary>❌ (\S+) · (.*?)</summary>", comment)
+    assert sorted(titles)[:2] == [
+        ("ATest", "linux-coverage-integration, windows-integration"),
+        ("ATest", "macos-integration"),
+    ]
+    assert len(titles) == 3
+    # The fullest output stands for the group.
+    assert comment.count("_a() 'valid' returned FALSE") == 1
+    assert "Loc: [/home/runner/ATest.cc(7)]" in comment
+    # A pull request names its tests, so the command leaves out what a shell would run.
+    assert "Rerun locally: `ctest --test-dir build --output-on-failure -R '^(ATest)$'`" in comment
+
+
 def test_functions_skipped_in_tests_that_ran_are_counted(tmp_path: Path) -> None:
     env = write_scenario(tmp_path, "all-passed")
     output = "SKIP   : ATest::_a() No adapter\nTotals: 1 passed, 0 failed, 2 skipped, 0 blacklisted, 1ms\n"

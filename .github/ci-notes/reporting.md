@@ -42,8 +42,9 @@ after a failure is listed in [`actions/README.md`](../actions/README.md#action-n
 - **Coverage**: GCC's counters aren't atomic, for speed; gcovr tolerates the negative ones that threads
   or a known GCC bug leave, and reports discarded counters.
   - Codecov receives only the Cobertura `coverage.xml`, over OIDC (fork PRs upload tokenless). It
-    comments but posts no `codecov/project` or `codecov/patch` check (`.github/codecov.yml`), which
-    sometimes stayed "in progress" for good.
+    posts no comment and no `codecov/project` or `codecov/patch` check (`.github/codecov.yml`): its
+    percentage counts partly covered lines as missed, so it contradicted Build Results, which links to
+    it, and the checks sometimes stayed "in progress" for good.
   - The job summary, threshold check, and Build Results comment read gcovr's
     `coverage-summary.json`. `coverage_report.py` fails if the tests wrote no `.gcda` files.
   - `verify_coverage_thresholds.py --build-dir` reads thresholds from `CMakeCache.txt` and compares
@@ -83,7 +84,7 @@ enforces the lists.
   `COMMENT` review. A finding is never repeated, even after its line moves.
 - At most 10 comments per PR over all reviews
   (`tools/tests/ci/reporting/test_analysis_review.py::test_a_pull_request_gets_ten_finding_comments_over_all_its_reviews`);
-  errors are posted past that, at most 25 per review.
+  errors are posted past that, at most 25 per review and 2 compile errors per file.
 - Other warnings (`performance-*`, Clazy, and `bugprone-unchecked-optional-access`, which often
   misses that a value was checked) appear only in the comment.
 - Files the merge with the base branch changed are skipped, since line numbers can differ.

@@ -120,7 +120,7 @@
   - **pre-commit-required** · failed hooks: `clang-format`, `ruff check` · [log](https://github.com/mavlink/qgroundcontrol/actions/runs/9905/job/1)
   - **CI Scripts** · Test CI Scripts \(py3.12\): failed at [`Run CI script tests`](https://github.com/mavlink/qgroundcontrol/actions/runs/9911/job/1#step:8:1) · [log](https://github.com/mavlink/qgroundcontrol/actions/runs/9911/job/1)
   
-  **Failed tests** (3 of 1,318)
+  **Failed tests** (3 tests; 3 of 1,318 results)
   
   <details><summary>❌ MissionControllerTest · linux-coverage-unit</summary>
   
@@ -154,6 +154,8 @@
   ```
   
   </details>
+  
+  Rerun locally: `ctest --test-dir build --output-on-failure -R '^(MissionControllerTest|FTPManagerTest|VehicleLinkManagerTest)$'`
   
   <details><summary>Tests: 1,314 passed, 3 failed, 1 skipped in 6 suites; 1 added, 2 removed vs base</summary>
   
@@ -403,7 +405,7 @@
   
   - **Linux** · Test + Coverage linux\_gcc\_64 Debug: failed at [`Run and report tests`](https://github.com/mavlink/qgroundcontrol/actions/runs/9901/job/2#step:14:1) · [log](https://github.com/mavlink/qgroundcontrol/actions/runs/9901/job/2)
   
-  **Failed tests** (25 of 1,365)
+  **Failed tests** (25 tests; 25 of 1,365 results)
   
   <details><summary>❌ Flaky00Test · linux-coverage-unit</summary>
   
@@ -516,6 +518,8 @@
   </details>
   
   …and 15 more
+  
+  Rerun locally: `ctest --test-dir build --output-on-failure -R '^(Flaky00Test|Flaky01Test|Flaky02Test|Flaky03Test|Flaky04Test|Flaky05Test|Flaky06Test|Flaky07Test|Flaky08Test|Flaky09Test)$'`
   
   <details><summary>Tests: 1,339 passed, 25 failed, 1 skipped in 37 suites; 25 added, 78 removed vs base</summary>
   

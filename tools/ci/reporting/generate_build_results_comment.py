@@ -109,6 +109,10 @@ INPUT_PATHS = {
 }
 
 
+# CTest names that are safe to paste into a shell; reports come from pull request code.
+_TEST_NAME = re.compile(r"[\w.-]+")
+
+
 @dataclass(frozen=True)
 class Limits:
     """How much of each list the comment shows; smaller sets keep a large report under the cap."""
@@ -985,6 +989,23 @@ def _excerpt_block(case: JUnitCase, limits: Limits) -> str:
     return code_block("\n".join(lines) or "(no output captured)", "text")
 
 
+def _group_failures(cases: list[JUnitCase]) -> list[list[JUnitCase]]:
+    """Group the suites' results for a test that failed with the same message, in report order."""
+    groups: dict[tuple[str, str], list[JUnitCase]] = {}
+    for case in cases:
+        # Later lines hold paths, which differ between runners.
+        groups.setdefault((case.name, case.excerpt[0] if case.excerpt else ""), []).append(case)
+    return list(groups.values())
+
+
+def _rerun_line(names: list[str]) -> str:
+    """Return the local command for *names*, without any that the shell could interpret."""
+    tests = "|".join(dict.fromkeys(name for name in names if _TEST_NAME.fullmatch(name)))
+    if not tests:
+        return ""
+    return f"Rerun locally: {code_span(f"ctest --test-dir build --output-on-failure -R '^({tests})$'")}"
+
+
 def render_failures(report: Report, limits: Limits) -> str:
     job_lines: list[str] = []
     for entry in [*report.platforms, report.precommit_run, report.analysis_run, *report.others]:
@@ -1019,24 +1040,33 @@ def render_failures(report: Report, limits: Limits) -> str:
         parts.append("\n".join(job_lines))
     if failed_tests:
         total = sum(len(suite.cases) for suite in report.suites)
+        distinct = len({case.name for case in failed_tests})
         parts.append(
-            f"**Failed tests** ({format_count(len(failed_tests))} of {format_count(total)})"
+            f"**Failed tests** ({_plural(distinct, 'test')}; {format_count(len(failed_tests))}"
+            f" of {format_count(total)} results)"
         )
-        shown = failed_tests[: limits.failed_tests]
+        groups = _group_failures(failed_tests)
+        shown = groups[: limits.failed_tests]
+        suites = [", ".join(escape_text(case.suite) for case in group) for group in shown]
         if limits.excerpt_lines:
             parts += [
                 details(
-                    f"❌ {escape_text(case.name)} · {escape_text(case.suite)}",
-                    _excerpt_block(case, limits),
+                    f"❌ {escape_text(group[0].name)} · {names}",
+                    _excerpt_block(max(group, key=lambda case: len(case.excerpt)), limits),
                 )
-                for case in shown
+                for group, names in zip(shown, suites, strict=True)
             ]
         else:
             parts.append(
-                "\n".join(f"- {code_span(case.name)} · {escape_text(case.suite)}" for case in shown)
+                "\n".join(
+                    f"- {code_span(group[0].name)} · {names}"
+                    for group, names in zip(shown, suites, strict=True)
+                )
             )
-        if len(failed_tests) > len(shown):
-            parts.append(more_items(len(failed_tests) - len(shown)))
+        if len(groups) > len(shown):
+            parts.append(more_items(len(groups) - len(shown)))
+        if rerun := _rerun_line([group[0].name for group in shown]):
+            parts.append(rerun)
     return "\n\n".join(parts)
 
 
