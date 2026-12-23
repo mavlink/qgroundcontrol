@@ -32,6 +32,7 @@ public:
     DEFINE_SETTINGFACT(gridLines)
     DEFINE_SETTINGFACT(showTelemetryOverlay)
     DEFINE_SETTINGFACT(recordingFormat)
+    DEFINE_SETTINGFACT(saveTelemetrySubtitles)
     DEFINE_SETTINGFACT(maxVideoSize)
     DEFINE_SETTINGFACT(enableStorageLimit)
     /// For RTSP streams only: the others keep VideoReceiver::Config's timeout.

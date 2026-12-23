@@ -171,7 +171,7 @@
         },
         {
             "heading": "Local Video Storage",
-            "keywords": ["record", "recording format", "mp4", "mkv", "storage limit", "video file", "codec", "encoder", "quality"],
+            "keywords": ["record", "recording format", "mp4", "mkv", "storage limit", "video file", "codec", "encoder", "quality", "subtitle"],
             "showWhen": "!sourceDisabled",
             "controls": [
                 {
@@ -186,6 +186,9 @@
                     "setting": "videoSettings.uvcRecordingQuality",
                     "control": "combobox",
                     "showWhen": "recordingEncoded"
+                },
+                {
+                    "setting": "videoSettings.saveTelemetrySubtitles"
                 },
                 {
                     "setting": "videoSettings.enableStorageLimit"

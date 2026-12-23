@@ -162,6 +162,8 @@ device's gallery app.
 - **Recording Quality** (the same recordings) — Very Low / Low / Normal / High / Very High (default: High). A lower
   quality makes a smaller file. On Android these recordings are several times larger than the quality asks for, a defect
   in Qt 6.12: about 340 MB a minute for 1080p at High and 45 MB at Very Low on the tablet tested.
+- **Save Telemetry Subtitles** — save the telemetry as a [subtitle file](../fly_view/video_overlay.md) beside each
+  recording (default: on)
 - **Auto-Delete Saved Recordings** — automatically delete the oldest recordings when the storage limit is reached. The
   limit is checked when a recording starts and every minute while one runs. At a start it makes room first: the free
   space a recording needs is looked at once the oldest recordings are deleted. Files being recorded are kept, so a long

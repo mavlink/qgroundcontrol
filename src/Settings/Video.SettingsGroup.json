@@ -99,6 +99,15 @@
             "keywords": "record,recording format,mp4,mkv"
         },
         {
+            "name": "saveTelemetrySubtitles",
+            "shortDesc": "Saves the telemetry shown while recording as a subtitle file beside each video recording.",
+            "longDesc": "Saves the values of the telemetry bar as a subtitle file (.ass) beside each video recording, which players show over the video. A change applies from the next recording file.",
+            "type": "bool",
+            "default": true,
+            "label": "Save Telemetry Subtitles",
+            "keywords": "record,subtitle,telemetry,ass"
+        },
+        {
             "name": "maxVideoSize",
             "shortDesc": "Maximum disk space available for video recording storage.",
             "longDesc": "Maximum amount of disk space used by video recording.",

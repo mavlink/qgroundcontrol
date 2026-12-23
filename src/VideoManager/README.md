@@ -163,7 +163,8 @@ the keyframe interval of the GStreamer and FFmpeg receivers.
 4. FFmpeg: `FFmpeg/FFmpegVideoReceiver` follows a `Receiver/Recording/RecordingController` too, and
    `FFmpeg/FFmpegStreamRecorder` copies the stream's packets into each file with libavformat's muxers, on a thread of
    its own.
-5. `recordingStarted(file)` starts `Recording/SubtitleWriter` for that file, and `recordingFinished()` stops it.
+5. `recordingStarted(file)` starts `Recording/SubtitleWriter` for that file, unless `saveTelemetrySubtitles` is off, and
+   `recordingFinished()` stops it.
 6. `src/AnalyzeView/VideoRecordings` plays the recordings with their subtitles.
 
 ## Where settings come in
