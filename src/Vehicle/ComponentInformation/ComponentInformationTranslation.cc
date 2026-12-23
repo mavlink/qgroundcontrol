@@ -1,6 +1,7 @@
 #include "ComponentInformationTranslation.h"
 
 #include <QtCore/QDir>
+#include <QtCore/QFile>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QStandardPaths>
@@ -82,37 +83,30 @@ void ComponentInformationTranslation::onDownloadCompleted(bool success, const QS
 {
     disconnect(_cachedFileDownload, &QGCCachedFileDownload::finished, this, &ComponentInformationTranslation::onDownloadCompleted);
 
-    QString tsFileName = localFile;
-    bool deleteFile = false;
-    if (success && Compression::isCompressedFile(localFile)) {
-        tsFileName = QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation)).absoluteFilePath("qgc_translation_file_decompressed.ts");
-        if (const Compression::Outcome outcome = Compression::decompressFileToFile(localFile, tsFileName, nullptr, Compression::kMaxMetadataBytes); outcome) {
-            deleteFile = true;  // Mark for cleanup since we decompressed
-        } else {
-            const QString remoteFile = _cachedFileDownload->url().toString();
-            errorMsg = "Decompression of translation file failed: " + remoteFile + ": " + outcome.description();
+    QByteArray tsData;
+    if (success) {
+        if (const Compression::Outcome outcome = Compression::decompressFileToMemory(localFile, tsData, Compression::kMaxMetadataBytes); !outcome) {
+            errorMsg = "Could not read translation file: " + QGCNetworkHelper::redactedUrlForLogging(_cachedFileDownload->url()) + ": " + outcome.description();
         }
+        // The downloader keeps its own copy in its cache
+        (void) QFile::remove(localFile);
     }
 
     // Translate json file to new temp file
     QString translatedJsonFilename;
     if (errorMsg.isEmpty()) {
-        translatedJsonFilename = translateJsonUsingTS(_toTranslateJsonFile, tsFileName);
+        translatedJsonFilename = translateJsonUsingTS(_toTranslateJsonFile, tsData);
         if (translatedJsonFilename.isEmpty()) {
             errorMsg = "Failed to translate json file";
         }
     }
 
-    if (deleteFile) {
-        QFile(localFile).remove();
-    }
-
     emit downloadComplete(translatedJsonFilename, errorMsg);
 }
 
-QString ComponentInformationTranslation::translateJsonUsingTS(const QString& toTranslateJsonFile, const QString& tsFile)
+QString ComponentInformationTranslation::translateJsonUsingTS(const QString& toTranslateJsonFile, const QByteArray& tsData)
 {
-    qCDebug(ComponentInformationTranslationLog) << "Translating" << toTranslateJsonFile << "using" << tsFile;
+    qCDebug(ComponentInformationTranslationLog) << "Translating" << toTranslateJsonFile;
 
     // Open JSON and get the 'translation' object
     QString errorString;
@@ -136,16 +130,9 @@ QString ComponentInformationTranslation::translateJsonUsingTS(const QString& toT
         return "";
     }
 
-    // Open and parse TS file into a hash table
+    // Parse the TS data into a hash table
     QHash<QString, QString> translations;
-    QFile xmlFile(tsFile);
-    if (!xmlFile.open(QIODevice::ReadOnly)) {
-        qCWarning(ComponentInformationTranslationLog) << "Failed opening TS file";
-        return "";
-    }
-
-    QXmlStreamReader xml(xmlFile.readAll());
-    xmlFile.close();
+    QXmlStreamReader xml(tsData);
     if (xml.hasError()) {
         qCWarning(ComponentInformationTranslationLog) << "Badly formed TS (XML)" << xml.errorString();
         return "";
