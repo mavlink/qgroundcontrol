@@ -54,6 +54,7 @@ private:
     FrameDelays _teeDelays;
     /// As of the last sample().
     FrameDelays _teeDelaysAtSample;
-    /// The most packets sample() has reported lost for a source that counts its own.
+    /// The most packets sample() has reported received and lost for a source that counts its own.
+    quint64 _rtpPacketsReceived = 0;
     quint64 _rtpPacketsLost = 0;
 };

@@ -384,6 +384,23 @@ void GstVideoReceiverComponentsTest::_testStatsProbeCountsRtpPackets()
     QCOMPARE(push(makeRtcpSenderReport(550)), GST_FLOW_NOT_LINKED);
     QCOMPARE(push(makeRtpPacket(108, 54000, 600)), GST_FLOW_NOT_LINKED);
     QCOMPARE(sample(), Counted(7, 2));
+
+    // The packets count as they arrive, also while a jitter buffer has yet to push any of them.
+    GstElement* const jitterBuffer = gst_element_factory_make("rtpjitterbuffer", nullptr);
+    if (!jitterBuffer) {
+        QSKIP("This GStreamer install lacks rtpjitterbuffer");
+    }
+    QVERIFY(gst_bin_add(GST_BIN(source.get()), jitterBuffer));
+    QCOMPARE(sample(), Counted(7, 2));
+    // One that it drops is lost instead of received, but neither count shrinks: the next packet makes up for it.
+    const GStreamer::GstMessagePtr dropped =
+        GStreamer::adoptMessage(gst_message_new_element(GST_OBJECT(jitterBuffer), gst_structure_new("drop-msg", "num-drop-on-latency", G_TYPE_UINT, 1u, nullptr)));
+    PipelineStatsProbe::noteElementMessage(dropped.get());
+    QCOMPARE(sample(), Counted(7, 3));
+    QCOMPARE(push(makeRtpPacket(109, 63000, 700)), GST_FLOW_NOT_LINKED);
+    QCOMPARE(sample(), Counted(7, 3));
+    QCOMPARE(push(makeRtpPacket(110, 72000, 800)), GST_FLOW_NOT_LINKED);
+    QCOMPARE(sample(), Counted(8, 3));
 }
 
 void GstVideoReceiverComponentsTest::_testTagsDisplayOrientation_data()

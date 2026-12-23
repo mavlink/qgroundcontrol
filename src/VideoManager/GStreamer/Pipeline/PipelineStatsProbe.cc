@@ -145,14 +145,15 @@ void PipelineStatsProbe::sample(GstElement* source, GstElement* tee, std::option
         stats.rtxRecovered = static_cast<qint64>(jitterBuffers.rtxRecovered);
     }
     if (const std::optional<GStreamer::RtpPacketCounts> packets = GStreamer::rtpPacketCounts(source)) {
-        // The source's own count of the packets that never arrived, and those a jitter buffer had no use for: too late
-        // for it, or dropped to stay within its latency. A packet that arrives late is no longer lost, but the meter
-        // takes a counter that shrank for one that started again from zero: the count it is given only grows, and the
-        // next packets lost make up for the late one.
-        _rtpPacketsLost = std::max(_rtpPacketsLost, packets->packetsLost + jitterBuffers.packetsLate + jitterBuffers.packetsDroppedOnLatency);
-        // Of those that arrived, a jitter buffer passes on what it did not drop.
-        counters.rtp =
-            VideoStreamStatsMeter::RtpCounters{.packetsReceived = jitterBuffers.found ? jitterBuffers.packetsPushed : packets->packetsReceived, .packetsLost = _rtpPacketsLost};
+        // Those a jitter buffer had no use for are lost as well: too late for it, or dropped to stay within its latency.
+        // Received are the others that arrived, not those it pushed: it holds packets back for its latency, so a sample
+        // could count the losses among them alone. A packet that arrives late is no longer lost, but the meter takes a
+        // counter that shrank for one that started again from zero: the counts it is given only grow, and the next
+        // packets make up for the difference.
+        const quint64 packetsDropped = jitterBuffers.packetsLate + jitterBuffers.packetsDroppedOnLatency;
+        _rtpPacketsLost = std::max(_rtpPacketsLost, packets->packetsLost + packetsDropped);
+        _rtpPacketsReceived = std::max(_rtpPacketsReceived, packets->packetsReceived - std::min(packets->packetsReceived, packetsDropped));
+        counters.rtp = VideoStreamStatsMeter::RtpCounters{.packetsReceived = _rtpPacketsReceived, .packetsLost = _rtpPacketsLost};
         if (!jitterBuffers.found) {
             stats.jitterMs = packets->jitterMs;
         }
