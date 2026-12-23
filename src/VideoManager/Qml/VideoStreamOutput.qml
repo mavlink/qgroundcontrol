@@ -55,7 +55,7 @@ VideoOutput {
     orientation: root.stream.rotation
     mirrored: root.stream.mirrored
     endOfStreamPolicy: VideoOutput.KeepLastFrame
-    opacity: root.stream.decoding ? 1 : 0.5
+    opacity: (root.stream.decoding && !root.stream.frozen) ? 1 : 0.5
     // A forced ratio fills the output with the video, then scales it to the picture's size about the centre.
     fillMode: root.forcedAspectRatio > 0 ? VideoOutput.Stretch
                                          : (root.crop ? VideoOutput.PreserveAspectCrop : VideoOutput.PreserveAspectFit)

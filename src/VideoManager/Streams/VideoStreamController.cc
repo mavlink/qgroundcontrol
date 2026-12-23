@@ -2,6 +2,7 @@
 
 #include <utility>
 
+#include <QtMultimedia/QVideoSink>
 #include <QtQuick/QQuickItem>
 
 #include "Fact.h"
@@ -63,6 +64,9 @@ VideoStreamController::VideoStreamController(Role role, VideoSettings* videoSett
     _idleTimer.setSingleShot(true);
     _idleTimer.setInterval(kIdleGrace);
     (void) connect(&_idleTimer, &QTimer::timeout, this, &VideoStreamController::_onIdleTimeout);
+    _frozenTimer.setSingleShot(true);
+    _frozenTimer.setInterval(kFrozenAfter);
+    (void) connect(&_frozenTimer, &QTimer::timeout, this, [this] { _setFrozen(true); });
     if (ownReceiver) {
         setReceiver(ownReceiver);
         _hasOwnReceiver = true;
@@ -158,6 +162,7 @@ void VideoStreamController::setReceiver(VideoReceiver* receiver)
                 _decoded = true;
             }
             _updateReconnecting();
+            _watchFrames();
             emit decodingChanged();
         });
         (void) connect(_receiver, &VideoReceiver::stateChanged, this, &VideoStreamController::_onReceiverStateChanged);
@@ -221,6 +226,7 @@ void VideoStreamController::setReceiver(VideoReceiver* receiver)
         emit statsChanged();
     }
     _updateReconnecting();
+    _watchFrames();
     _updateInUse();
 }
 
@@ -438,6 +444,32 @@ void VideoStreamController::_updateReconnecting()
     }
 }
 
+void VideoStreamController::_watchFrames()
+{
+    (void) disconnect(_frameConnection);
+    _frozenTimer.stop();
+    _setFrozen(false);
+    QVideoSink* const sink = (decoding() && _videoOutput) ? _videoOutput->property("videoSink").value<QVideoSink*>() : nullptr;
+    if (!sink) {
+        return;
+    }
+    // Without the frame: one set on another thread would be held, with its decoder's buffer, until this thread runs.
+    _frameConnection = connect(sink, &QVideoSink::videoFrameChanged, this, [this] {
+        _frozenTimer.start();
+        _setFrozen(false);
+    });
+    _frozenTimer.start();
+}
+
+void VideoStreamController::_setFrozen(bool frozen)
+{
+    if (frozen != _frozen) {
+        _frozen = frozen;
+        qCDebug(VideoStreamControllerLog) << name() << "frozen" << frozen;
+        emit frozenChanged();
+    }
+}
+
 bool VideoStreamController::_inUse() const
 {
     return _videoOutput || _recordingRequested || recording();
@@ -492,6 +524,7 @@ void VideoStreamController::registerVideoOutput(QQuickItem* videoOutput)
     if (_receiver && !_displaySuspended) {
         _receiver->setVideoOutput(videoOutput);
     }
+    _watchFrames();
     _updateInUse();
 }
 

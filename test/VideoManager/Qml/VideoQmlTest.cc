@@ -836,6 +836,11 @@ void VideoQmlTest::_testTelemetryOverlayFollowsTelemetry()
     QVERIFY(overlay->isVisible());
     QVERIFY(showsText(view.get(), QStringLiteral("Alt: 10 m")));
 
+    // No new frame for a while: the old one doesn't pass for live.
+    QVERIFY(!showsText(view.get(), QStringLiteral("VIDEO FROZEN")));
+    _videoManager->primaryStream()->_frozenTimer.setInterval(1);
+    QTRY_VERIFY_WITH_TIMEOUT(showsText(view.get(), QStringLiteral("VIDEO FROZEN")), TestTimeout::shortMs());
+
     // The stream is lost: its last frame stays up, and the telemetry over it goes on.
     _primary->setDecoding(false);
     QVERIFY(_videoManager->primaryStream()->reconnecting());

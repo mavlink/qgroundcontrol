@@ -1196,6 +1196,38 @@ void VideoManagerTest::_testReceiverSetWhileOldOneGoes()
     QCOMPARE(videoSizeSpy.count(), 1);
 }
 
+void VideoManagerTest::_testFrozenUntilNextFrame()
+{
+    VideoStreamController* const stream = _videoManager->primaryStream();
+    QQmlEngine engine;
+    const std::unique_ptr<QQuickItem> output = VideoTestHelpers::createVideoOutput(engine);
+    QVERIFY(output);
+    const QImage picture = VideoTestHelpers::redTopLeftQuadrant();
+    stream->registerVideoOutput(output.get());
+    QVERIFY(!stream->_frozenTimer.isActive());
+
+    _primary->setState(VideoReceiver::State::Streaming);
+    _primary->setDecoding(true);
+    QVERIFY(stream->_frozenTimer.isActive());
+    QVERIFY(!stream->frozen());
+    stream->_frozenTimer.setInterval(1);
+    QTRY_VERIFY_WITH_TIMEOUT(stream->frozen(), TestTimeout::shortMs());
+
+    // The next frame ends it, and starts the wait for the one after.
+    stream->_frozenTimer.setInterval(VideoStreamController::kFrozenAfter);
+    VideoTestHelpers::showFrame(output.get(), picture);
+    QVERIFY(!stream->frozen());
+    QVERIFY(stream->_frozenTimer.isActive());
+
+    // A lost stream is told as such.
+    stream->_frozenTimer.setInterval(1);
+    QTRY_VERIFY_WITH_TIMEOUT(stream->frozen(), TestTimeout::shortMs());
+    _primary->setDecoding(false);
+    QVERIFY(!stream->frozen());
+    QVERIFY(!stream->_frozenTimer.isActive());
+    QVERIFY(stream->reconnecting());
+}
+
 void VideoManagerTest::_testReconnectingFollowsLostStream()
 {
     using State = VideoReceiver::State;

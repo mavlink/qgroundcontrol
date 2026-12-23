@@ -39,6 +39,7 @@ private slots:
     void _testCameraTransformTurnsItsPicture();
     void _testSourceErrorsReachUser();
     void _testReceiverSetWhileOldOneGoes();
+    void _testFrozenUntilNextFrame();
     void _testReconnectingFollowsLostStream();
     void _testLinkRegainedReconnectsStreams();
     void _testNetworkRegainedReconnectsStreams();
