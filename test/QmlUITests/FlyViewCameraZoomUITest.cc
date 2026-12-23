@@ -3,6 +3,7 @@
 #include <QtGui/QPointingDevice>
 #include <QtQuick/QQuickItem>
 #include <QtQuick/QQuickWindow>
+#include <QtQuickTest/quicktest.h>
 #include <QtTest/QSignalSpy>
 #include <QtTest/QTest>
 
@@ -218,7 +219,7 @@ void FlyViewCameraZoomUITest::_testDoubleClickOnFullScreenButtonTogglesOnce()
     SettingsManager::instance()->videoSettings()->videoSource()->setRawValue(QString::fromLatin1(VideoSettings::videoSourceUDPH264));
 
     runWithMockLink([] { return MockLink::startPX4MockLink(MockConfiguration::OptionEnableCamera); },
-                    [this](QPointer<MockLink>, Vehicle*) {
+                    [this](QPointer<MockLink>, Vehicle* vehicle) {
                         QVERIFY_NO_FAILURE(_showVideoFullSize());
                         const QQuickItem* const button = findVisibleItem(_rootItem, QStringLiteral("videoViewFullScreenButton"));
                         QVERIFY(button);
@@ -227,7 +228,11 @@ void FlyViewCameraZoomUITest::_testDoubleClickOnFullScreenButtonTogglesOnce()
                         // Full screen hides the camera's controls, which the button is beside.
                         const QQuickItem* const cameraControl = findVisibleItem(_rootItem, QStringLiteral("photoVideoControl_photoModeButton"));
                         QVERIFY(cameraControl);
-                        QTRY_COMPARE_LT(buttonRect().right(), cameraControl->mapToScene(QPointF()).x());
+                        // The controls of the vehicle's cameras are wider than those before them, once they are laid out.
+                        QGCCameraManager* const cameraManager = vehicle->cameraManager();
+                        QTRY_COMPARE_GE(cameraManager->cameras()->count(), 2);
+                        QVERIFY(QQuickTest::qWaitForPolish(_window));
+                        QCOMPARE_LT(buttonRect().right(), cameraControl->mapToScene(QPointF()).x());
 
                         const QRectF rect = buttonRect();
                         for (const bool fullScreen : {true, false}) {
@@ -236,6 +241,14 @@ void FlyViewCameraZoomUITest::_testDoubleClickOnFullScreenButtonTogglesOnce()
                             QTRY_COMPARE(cameraControl->isVisible(), !fullScreen);
                             QCOMPARE(buttonRect(), rect);
                         }
+
+                        // Controls that change their width while full screen hides them move the button only afterwards.
+                        VideoManager::instance()->setFullScreen(true);
+                        cameraManager->setCurrentCamera(1 - cameraManager->currentCamera());
+                        QVERIFY(QQuickTest::qWaitForPolish(_window));
+                        QCOMPARE(buttonRect(), rect);
+                        VideoManager::instance()->setFullScreen(false);
+                        QTRY_VERIFY(buttonRect() != rect);
                     });
 }
 

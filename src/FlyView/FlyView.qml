@@ -80,8 +80,14 @@ Item {
             id:         videoControl
             pipView:    _pipView
             topInset:   toolbar.height
-            // The same in full screen, so that the full screen button stays under the finger.
-            rightInset: mapHolder.width - (widgetLayer.x + widgetLayer.width) + widgetLayer.topRightWidth
+
+            // Held in full screen, so that the full screen button stays under the finger, also while the widgets it
+            // hides change their size.
+            Binding on rightInset {
+                when:           !QGroundControl.videoManager.fullScreen
+                value:          mapHolder.width - (widgetLayer.x + widgetLayer.width) + widgetLayer.topRightWidth
+                restoreMode:    Binding.RestoreNone
+            }
         }
 
         PipView {
