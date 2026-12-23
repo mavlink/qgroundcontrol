@@ -218,13 +218,19 @@ def _list_dmg(package: Path, work_dir: Path) -> dict[str, int]:
         return _walk(mount_point)
 
 
-def _list_appimage(package: Path, work_dir: Path) -> dict[str, int]:
+def extract_appimage(package: Path, work_dir: Path) -> Path:
+    """Extract *package* into *work_dir* and return the directory that holds its files."""
     work_dir.mkdir(parents=True, exist_ok=True)
     package.chmod(package.stat().st_mode | stat.S_IXUSR)
     _run_tool([str(package.resolve()), "--appimage-extract"], cwd=work_dir)
     root = work_dir / "squashfs-root"
     if not root.is_dir():
         raise RuntimeError(f"{package.name} --appimage-extract wrote no squashfs-root")
+    return root
+
+
+def _list_appimage(package: Path, work_dir: Path) -> dict[str, int]:
+    root = extract_appimage(package, work_dir)
     files = _walk(root)
     shutil.rmtree(root, ignore_errors=True)
     return files

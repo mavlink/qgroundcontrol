@@ -647,6 +647,17 @@ def _run_main(monkeypatch, tmp_path, result, *args):
     return verify_executable.main(["--binary-path", str(binary), *args])
 
 
+@pytest.mark.parametrize(
+    ("exe_type", "audited", "expected"),
+    [("appimage", True, 0), ("appimage", False, 1), ("binary", False, 0)],
+)
+def test_appimage_with_unsupported_library_versions_fails(
+    monkeypatch, tmp_path, exe_type, audited, expected
+):
+    monkeypatch.setattr(verify_executable, "audit_appimage", lambda _package: audited)
+    assert _run_main(monkeypatch, tmp_path, (0, "booted\n"), "--type", exe_type) == expected
+
+
 def test_failure_summary_names_the_crash_and_shows_the_end_of_the_output(
     monkeypatch, tmp_path, gh_summary
 ):
