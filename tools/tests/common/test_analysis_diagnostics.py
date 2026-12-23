@@ -91,6 +91,8 @@ def test_changed_findings_skip_malformed_rows_and_keep_exact_paths(tmp_path: Pat
         # clang-tidy joins a check's enabled aliases.
         ("clang-tidy", "warning", "cert-err09-cpp,bugprone-throw-by-value", True),
         ("clang-tidy", "warning", "performance-unnecessary-value-param", False),
+        ("clang-tidy", "warning", "bugprone-unchecked-optional-access", False),
+        ("clang-tidy", "error", "bugprone-unchecked-optional-access", True),
         ("clang-tidy", "warning", "modernize-use-nodiscard", False),
         ("clang-tidy", "warning", "not-bugprone-x", False),
         ("clazy", "warning", "-Wclazy-range-loop-detach", False),

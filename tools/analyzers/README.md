@@ -16,8 +16,17 @@ are off because here they report ordinary code:
 | `bugprone-throwing-static-initialization` | Static Qt objects and logging categories |
 | `performance-enum-size` | Enums wider than a byte, including QML and MAVLink ones |
 | `clang-analyzer-cplusplus.NewDeleteLeaks` | QObjects that their parent deletes |
+| `bugprone-reserved-identifier` | Names with a leading underscore |
+| `bugprone-switch-missing-default-case`, `bugprone-unhandled-code-paths` | Switches over the message IDs a class handles |
+| `bugprone-branch-clone` | Cases that share a body |
+| `bugprone-multi-level-implicit-pointer-conversion` | C calls that take a `void*` |
+| `clang-analyzer-optin.core.EnumCastOutOfRange` | Combined flags of a C or Qt enum |
+| `clang-analyzer-optin.performance.Padding` | Structs ordered for reading |
 
 `bugprone-easily-swappable-parameters` and `bugprone-exception-escape` are off too.
+`bugprone-narrowing-conversions` skips conversions to floating point and from Qt and standard container
+sizes. Clazy leaves out `non-pod-global-static` (logging categories) and `no-module-include` (the
+`QtQmlIntegration` include).
 
 Style follows [CODING_STYLE.md](../../CODING_STYLE.md), not clang-tidy. `readability-*`, `modernize-*`,
 `cppcoreguidelines-*`, and `misc-include-cleaner` are off; they were 90% of a full scan's 24,187 warnings
