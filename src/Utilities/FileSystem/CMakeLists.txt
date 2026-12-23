@@ -15,7 +15,7 @@ target_link_libraries(
     PUBLIC
         QGCConcurrency
         Qt6::Core
-    PRIVATE QGCLogging
+    PRIVATE QGCLoggingCategory
 )
 
 target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE QGCFileSystem)

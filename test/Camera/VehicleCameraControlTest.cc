@@ -5,11 +5,14 @@
 
 #include <QtCore/QDir>
 #include <QtCore/QFile>
+#include <QtCore/QFileInfo>
 #include <QtCore/QScopeGuard>
 #include <QtCore/QTemporaryDir>
 #include <QtTest/QSignalSpy>
 
 #include "AppSettings.h"
+#include "FTPManager.h"
+#include "FileFixtures.h"
 #include "LinkManager.h"
 #include "MavlinkCameraControlInterface.h"
 #include "MockConfiguration.h"
@@ -30,8 +33,30 @@ public:
 
     QString cacheFile() const { return _cacheFile; }
 
-    bool paramComplete() const { return _paramComplete; }
+    QByteArray offlineDefinition;
+
+protected:
+    QByteArray _readOfflineDefinition() override { return offlineDefinition; }
 };
+
+/// A definition whose only parameter is not a setting: setup does not wait for the camera to send its value
+QByteArray cameraDefinition(const QByteArray& model)
+{
+    return "<mavlinkcamera><definition version=\"1\"><model>" + model +
+        "</model><vendor>Acme</vendor></definition><parameters><parameter name=\"CAM_X\" type=\"uint32\" default=\"0\" control=\"0\">"
+        "<description>X</description></parameter></parameters></mavlinkcamera>";
+}
+
+/// A camera whose definition is not on the MockLink vehicle: the download fails, unless the test completes it first
+mavlink_camera_information_t cameraWithMissingDefinition(const char* path)
+{
+    mavlink_camera_information_t info{};
+    memcpy(info.vendor_name, "Acme", 5);
+    memcpy(info.model_name, "Cam", 4);
+    const QByteArray uri = QStringLiteral("mftp://[;comp=%1]%2").arg(MAV_COMP_ID_AUTOPILOT1).arg(QLatin1StringView(path)).toUtf8();
+    memcpy(info.cam_definition_uri, uri.constData(), static_cast<size_t>(uri.size()));
+    return info;
+}
 
 MockConfiguration* newMockConfiguration(const QString& name)
 {
@@ -266,10 +291,9 @@ void VehicleCameraControlTest::_testFtpDefinitionDownloadRefusedFallsBack()
 void VehicleCameraControlTest::_testFtpDefinitionDownloadIsSavedAsCacheFile_data()
 {
     QTest::addColumn<QString>("vehiclePath");
-    QTest::addColumn<QString>("compressedSuffix");
 
-    QTest::newRow("plain") << QStringLiteral("/general.json") << QString();
-    QTest::newRow("xz") << QStringLiteral("/general.json.xz") << QStringLiteral(".xz");
+    QTest::newRow("plain") << QStringLiteral("/general.json");
+    QTest::newRow("xz") << QStringLiteral("/general.json.xz");
 }
 
 void VehicleCameraControlTest::_testFtpDefinitionDownloadIsSavedAsCacheFile()
@@ -278,7 +302,6 @@ void VehicleCameraControlTest::_testFtpDefinitionDownloadIsSavedAsCacheFile()
     // so nothing else writes it. Its name, minus any compression suffix, therefore has to be
     // _cacheFile, or the next connect never finds it and downloads it again.
     QFETCH(QString, vehiclePath);
-    QFETCH(QString, compressedSuffix);
 
     QVERIFY_NO_FAILURE(_connectVehicle(newMockConfiguration(QStringLiteral("CameraFtpCacheNameTest"))));
 
@@ -317,9 +340,78 @@ void VehicleCameraControlTest::_testFtpDefinitionDownloadIsSavedAsCacheFile()
     QVERIFY(served.open(QIODevice::ReadOnly));
     QCOMPARE(cached.readAll(), served.readAll());
 
-    if (!compressedSuffix.isEmpty()) {
-        QVERIFY2(QFile::exists(expectedCacheFile + compressedSuffix), qPrintable(expectedCacheFile + compressedSuffix));
+    // Nor does a compressed download stay beside it
+    QCOMPARE(QDir(cacheDir).entryList(QDir::Files), QStringList{QFileInfo(expectedCacheFile).fileName()});
+}
+
+void VehicleCameraControlTest::_testGzipFtpDefinitionIsCached()
+{
+    QVERIFY_NO_FAILURE(_connectVehicle(newMockConfiguration(QStringLiteral("CameraFtpGzipTest"))));
+    const auto restoreSavePath = overrideSavePath(tempDirPath());
+
+    const mavlink_camera_information_t info = cameraWithMissingDefinition("/missing.xml.gz");
+    auto camera = std::make_unique<CameraControlProbe>(&info, _vehicle, MAV_COMP_ID_CAMERA6);
+
+    // MockLink serves no gzip file. Such a download has the name of the cache: only .xz and .lzma are kept in it
+    const QByteArray definition = cameraDefinition("Downloaded");
+    const QString cacheFile = camera->cacheFile();
+    QVERIFY(TestFixtures::writeFile(cacheFile, TestFixtures::gzipMember(definition)));
+    emit _vehicle->ftpManager()->downloadComplete(cacheFile, QString());
+
+    QTRY_VERIFY_WITH_TIMEOUT(camera->paramComplete(), TestTimeout::longMs());
+    QCOMPARE(camera->modelName(), QStringLiteral("Downloaded"));
+    QCOMPARE(TestFixtures::readFile(cacheFile), definition);
+    QCOMPARE(QFileInfo(cacheFile).dir().entryList(QDir::Files), QStringList{QFileInfo(cacheFile).fileName()});
+}
+
+void VehicleCameraControlTest::_testOfflineDefinitionIsNotCached()
+{
+    QVERIFY_NO_FAILURE(_connectVehicle(newMockConfiguration(QStringLiteral("CameraOfflineDefinitionTest"))));
+    const auto restoreSavePath = overrideSavePath(tempDirPath());
+
+    const mavlink_camera_information_t info = cameraWithMissingDefinition("/missing.xml");
+    expectLogMessage("Camera.VehicleCameraControl", QtWarningMsg, QRegularExpression(QStringLiteral("ftp download failed")));
+    auto camera = std::make_unique<CameraControlProbe>(&info, _vehicle, MAV_COMP_ID_CAMERA6);
+    camera->offlineDefinition = cameraDefinition("Offline");
+
+    QTRY_VERIFY_WITH_TIMEOUT(camera->paramComplete(), TestTimeout::longMs());
+    verifyExpectedLogMessage();
+    QCOMPARE(camera->modelName(), QStringLiteral("Offline"));
+    // The next connection would take it for the camera's own
+    QVERIFY(!QFile::exists(camera->cacheFile()));
+}
+
+void VehicleCameraControlTest::_testUnusableFtpDefinitionDoesNotStallSetup_data()
+{
+    QTest::addColumn<bool>("downloaded");
+    QTest::addColumn<QString>("warning");
+
+    QTest::newRow("not on the vehicle") << false << "Camera definition ftp download failed";
+    QTest::newRow("damaged") << true << "Inflate of compressed xml failed";
+}
+
+void VehicleCameraControlTest::_testUnusableFtpDefinitionDoesNotStallSetup()
+{
+    QFETCH(bool, downloaded);
+    QFETCH(QString, warning);
+
+    QVERIFY_NO_FAILURE(_connectVehicle(newMockConfiguration(QStringLiteral("CameraFtpUnusableTest"))));
+    const auto restoreSavePath = overrideSavePath(tempDirPath());
+
+    const mavlink_camera_information_t info = cameraWithMissingDefinition("/missing.xml.xz");
+
+    expectLogMessage("Camera.VehicleCameraControl", QtWarningMsg, QRegularExpression(warning));
+    auto camera = std::make_unique<CameraControlProbe>(&info, _vehicle, MAV_COMP_ID_CAMERA6);
+    QVERIFY(!camera->paramComplete());
+    if (downloaded) {
+        // MockLink serves no damaged file, so the download that has just started is reported as complete with one
+        const QString damaged = writeTempFile(QStringLiteral("damaged.xml.xz"), QByteArray::fromHex("fd377a585a00") + "damaged");
+        emit _vehicle->ftpManager()->downloadComplete(damaged, QString());
+        QVERIFY(!QFile::exists(damaged));
     }
+
+    QTRY_VERIFY_WITH_TIMEOUT(camera->paramComplete(), TestTimeout::longMs());
+    verifyExpectedLogMessage();
 }
 
 void VehicleCameraControlTest::initTestCase()

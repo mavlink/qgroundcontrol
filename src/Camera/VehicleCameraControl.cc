@@ -14,14 +14,15 @@
 
 #include "AppMessages.h"
 #include "AppSettings.h"
+#include "Compression.h"
 #include "FTPManager.h"
 #include "LinkInterface.h"
 #include "MAVLinkProtocol.h"
 #include "MissionCommandTree.h"
 #include "QGCCameraIO.h"
 #include "QGCCameraManager.h"
-#include "QGCCompression.h"
 #include "QGCCorePlugin.h"
+#include "QGCFileHelper.h"
 #include "QGCFormat.h"
 #include "QGCLoggingCategory.h"
 #include "QGCNetworkHelper.h"
@@ -2354,48 +2355,74 @@ void VehicleCameraControl::_ftpDownloadComplete(const QString& fileName, const Q
 
     disconnect(_vehicle->ftpManager(), &FTPManager::downloadComplete, this, &VehicleCameraControl::_ftpDownloadComplete);
 
-    QString outputFileName = QGCCompression::decompressIfNeeded(fileName);
-    if (outputFileName.isEmpty()) {
-        qCWarning(VehicleCameraControlLog) << "Inflate of compressed xml failed" << fileName;
+    QByteArray bytes;
+    if (errorMsg.isEmpty()) {
+        bytes = _readFtpDefinition(fileName);
+    } else {
+        qCWarning(VehicleCameraControlLog) << "Camera definition ftp download failed:" << errorMsg;
+    }
+    // Also without a definition: the camera waits for this to finish its setup
+    emit dataReady(bytes);
+}
+
+QByteArray VehicleCameraControl::_readFtpDefinition(const QString& fileName)
+{
+    if (Compression::isCompressedFile(fileName)) {
+        QByteArray bytes;
+        const Compression::Outcome outcome = Compression::decompressFileToMemory(fileName, bytes, Compression::kMaxMetadataBytes);
+        // Before the cache is written, which can have the name of the download
+        (void) QFile::remove(fileName);
+        if (!outcome) {
+            qCWarning(VehicleCameraControlLog) << "Inflate of compressed xml failed" << fileName << outcome.description();
+            return {};
+        }
+        _cached = QGCFileHelper::atomicWrite(_cacheFile, bytes);
+        return bytes;
     }
 
-    QFile xmlFile(outputFileName);
+    QFile xmlFile(fileName);
 
     if (!xmlFile.exists()) {
         qCDebug(VehicleCameraControlLog) << "No camera definition file present after ftp download completed";
-        return;
+        return {};
     }
     if (!xmlFile.open(QIODevice::ReadOnly)) {
         qWarning() << "Could not read downloaded camera definition file: " << fileName;
-        return;
+        return {};
     }
 
     _cached = true;
-    QByteArray bytes = xmlFile.readAll();
-    emit dataReady(bytes);
+    return xmlFile.readAll();
 }
 
 void VehicleCameraControl::_dataReady(QByteArray data)
 {
-    if (data.size()) {
+    if (data.isEmpty()) {
+        qCDebug(VehicleCameraControlLog) << "No camera definition received, trying to search on our own...";
+        data = _readOfflineDefinition();
+        // Keeps it out of the cache, so that the next connection asks the camera for its own again
+        _cached = true;
+    }
+    if (!data.isEmpty()) {
         qCDebug(VehicleCameraControlLog) << "Parsing camera definition";
         _loadCameraDefinitionFile(data);
-    } else {
-        qCDebug(VehicleCameraControlLog) << "No camera definition received, trying to search on our own...";
-        QFile definitionFile;
-        if (QGCCorePlugin::instance()->getOfflineCameraDefinitionFile(_modelName, definitionFile)) {
-            qCDebug(VehicleCameraControlLog) << "Found offline definition file for: " << _modelName << ", loading: " << definitionFile.fileName();
-            if (definitionFile.open(QIODevice::ReadOnly)) {
-                QByteArray newData = definitionFile.readAll();
-                _loadCameraDefinitionFile(newData);
-            } else {
-                qCDebug(VehicleCameraControlLog) << "error opening offline definition file for: " << _modelName;
-            }
-        } else {
-            qCDebug(VehicleCameraControlLog) << "No offline camera definition file found";
-        }
     }
     _initWhenReady();
+}
+
+QByteArray VehicleCameraControl::_readOfflineDefinition()
+{
+    QFile definitionFile;
+    if (!QGCCorePlugin::instance()->getOfflineCameraDefinitionFile(_modelName, definitionFile)) {
+        qCDebug(VehicleCameraControlLog) << "No offline camera definition file found";
+        return {};
+    }
+    qCDebug(VehicleCameraControlLog) << "Found offline definition file for: " << _modelName << ", loading: " << definitionFile.fileName();
+    if (!definitionFile.open(QIODevice::ReadOnly)) {
+        qCDebug(VehicleCameraControlLog) << "error opening offline definition file for: " << _modelName;
+        return {};
+    }
+    return definitionFile.readAll();
 }
 
 void VehicleCameraControl::_paramDone()

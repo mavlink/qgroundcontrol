@@ -1,35 +1,36 @@
 # ============================================================================
 # Compression Utilities Unit Tests
-# Tests for QGCCompression (format detection, ZIP, GZIP, XZ)
+# QGCCompression: file kind detection, single streams, archive extraction, and the job
 # ============================================================================
 
+target_sources(
+    QGCUnitTests
+    PRIVATE
+        ArchiveFixtures.cc
+        ArchiveFixtures.h
+        Fuzz/BidAgreement.cc
+        Fuzz/BidAgreement.h
+)
+
 target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+
+# BidAgreement compares a private rule of QGCCompression with libarchive itself, and the extraction test checks
+# EntrySpellings directly
+include(${CMAKE_CURRENT_SOURCE_DIR}/Fuzz/BidAgreement.cmake)
+qgc_add_bid_agreement(QGCUnitTests ${CMAKE_CURRENT_SOURCE_DIR}/Fuzz/BidAgreement.cc ${CMAKE_CURRENT_SOURCE_DIR}/QGCArchiveExtractionTest.cc)
 
 # ----------------------------------------------------------------------------
 # Test Data Resources
 # ----------------------------------------------------------------------------
 
-# Core test files (always included)
-set(_compression_test_files manifest.json.gz manifest.json.xz manifest.json.zip manifest.json.7z manifest.json.zst)
-
-# Optional format test files
-if(QGC_ENABLE_BZIP2)
-    list(APPEND _compression_test_files manifest.json.bz2)
-endif()
-if(QGC_ENABLE_LZ4)
-    list(APPEND _compression_test_files manifest.json.lz4)
-endif()
-
-qt_add_resources(
-    ${CMAKE_PROJECT_NAME} "UtilitiesTest_CompressionTest_res"
-    PREFIX "/unittest"
-    FILES
-        ${_compression_test_files}
-)
+include(${CMAKE_CURRENT_SOURCE_DIR}/CompressionTestResources.cmake)
+qgc_add_compression_test_resources(${CMAKE_PROJECT_NAME})
 
 add_qgc_test_suites(
-    QGCArchiveModelTest
+    QGCArchiveExtractionTest
+    QGCCompressionJobTest
     QGCCompressionTest
-    QGCStreamingDecompressionTest
     LABELS Unit Utilities
 )
+
+add_subdirectory(Fuzz)

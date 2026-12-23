@@ -55,7 +55,7 @@ still run `Flaky` and `Network` tests.
 A few strong tests beat many redundant ones.
 
 - One behavior per test, one reason to fail. Fold permutations into a data-driven test (`_data()` + `QFETCH`, as in
-  `Utilities/Compression/QGCCompressionTest.cc` `_testFormatDetection`).
+  `Utilities/Compression/QGCCompressionTest.cc` `_testKindFromName`).
 - Test observable behavior, not private state or call order; prioritize edge cases and failure paths; don't test Qt or
   the standard library.
 - If you can't name the regression a test catches, don't add it. Before extending a suite, read it and consolidate into
@@ -264,6 +264,20 @@ build/Debug/QGCGPSHardwareRunner --action inspect --model f9p --fault survey-run
 The runner uses a scripted receiver unless given a serial or TCP transport, which opens real hardware. `inspect` only
 sends queries: it never starts streaming or changes settings. Configuring physical hardware requires
 `--allow-reconfigure`, and discarding an existing survey also `--allow-survey-restart`.
+
+### Compression fuzzers
+
+`test/Utilities/Compression/Fuzz/Standalone` builds `QGCCompression` with every optional format, without the
+application. ClusterFuzzLite runs its two libFuzzer harnesses on pull requests. To run one, with Clang:
+
+```bash
+cmake -S test/Utilities/Compression/Fuzz/Standalone -B build-fuzz -G Ninja -DCMAKE_C_COMPILER=clang \
+  -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_PREFIX_PATH=<Qt>/gcc_64 -DCMAKE_RUNTIME_OUTPUT_DIRECTORY="$PWD/build-fuzz/bin" \
+  -DQGC_COMPRESSION_LIBFUZZER=ON
+cmake --build build-fuzz
+build-fuzz/bin/qgc_compression_fuzz_smoke test/Utilities/Compression --write-corpus build-fuzz/seeds
+build-fuzz/bin/qgc_compression_extraction_fuzzer -max_total_time=60 build-fuzz/seeds
+```
 
 ### Manual test plans
 

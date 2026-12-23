@@ -5,6 +5,7 @@
 
 add_subdirectory(Audio)
 add_subdirectory(Compression)
+add_subdirectory(Concurrency)
 add_subdirectory(Database)
 add_subdirectory(FileSystem)
 add_subdirectory(Geo)

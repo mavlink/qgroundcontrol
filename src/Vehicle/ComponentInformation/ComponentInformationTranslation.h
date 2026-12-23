@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QtCore/QByteArray>
 #include <QtCore/QHash>
 #include <QtCore/QJsonObject>
 #include <QtCore/QObject>
@@ -24,7 +25,9 @@ public:
     /// @return true: Asynchronous download has started, false: Download initialization failed
     bool downloadAndTranslate(const QString& summaryJsonFile, const QString& toTranslateJsonFile, int maxCacheAgeSec, const QString& componentName);
 
-    QString translateJsonUsingTS(const QString& toTranslateJsonFile, const QString& tsFile);
+    /// @param tsData Content of a translation file (.ts)
+    /// @return Path of the translated file, empty on failure
+    QString translateJsonUsingTS(const QString& toTranslateJsonFile, const QByteArray& tsData);
 
 signals:
     void downloadComplete(QString translatedJsonTempFile, QString errorMsg);

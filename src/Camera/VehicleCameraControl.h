@@ -235,6 +235,8 @@ protected:
     virtual void _requestTrackingStatus();
     virtual QGCVideoStreamInfo* _findStream(uint8_t streamID, bool report = true);
     virtual QGCVideoStreamInfo* _findStream(const QString name);
+    /// @return The definition that the application has for this model of camera, empty if it has none
+    virtual QByteArray _readOfflineDefinition();
 
 protected slots:
     virtual void _initWhenReady();
@@ -271,6 +273,8 @@ private:
     void _httpRequest(const QString& url);
     void _handleDefinitionFile(const QString& url);
     void _ftpDownloadComplete(const QString& fileName, const QString& errorMsg);
+    /// @return The camera definition in a file downloaded over FTP, empty if it cannot be read
+    QByteArray _readFtpDefinition(const QString& fileName);
     /// Asks the camera to stop the streams it transmits that are neither the current one nor an extra one, then to
     /// start those of them it doesn't transmit: one command at a time, the next once the camera answered the last.
     void _syncStreams();

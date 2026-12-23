@@ -4,10 +4,10 @@
 #include "ComponentInformationCache.h"
 #include "ComponentInformationManager.h"
 #include "ComponentInformationTranslation.h"
+#include "Compression.h"
 #include "FTPManager.h"
 #include "FirmwarePlugin.h"
 #include "QGCCachedFileDownload.h"
-#include "QGCCompression.h"
 #include "QGCLoggingCategory.h"
 #include "QGCNetworkHelper.h"
 #include "Vehicle.h"
@@ -21,6 +21,7 @@
 #include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QStandardPaths>
+#include <QtCore/QTemporaryFile>
 
 QGC_LOGGING_CATEGORY(RequestMetaDataTypeStateMachineLog, "ComponentInformation.RequestMetaDataTypeStateMachine")
 
@@ -525,10 +526,25 @@ void RequestMetaDataTypeStateMachine::_requestFile(CompletionWaitState* state, c
 
 QString RequestMetaDataTypeStateMachine::_downloadCompleteJsonWorker(const QString& fileName, const QString& cacheFileTag, bool crcValid)
 {
-    const QString tempPath = QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation)).absoluteFilePath(cacheFileTag);
-    QString outputFileName = QGCCompression::decompressIfNeeded(fileName, tempPath);
-    if (outputFileName.isEmpty()) {
-        qCWarning(RequestMetaDataTypeStateMachineLog) << "Inflate of compressed json failed" << cacheFileTag;
+    QString outputFileName = fileName;
+    if (Compression::isCompressedFile(fileName)) {
+        QByteArray json;
+        const Compression::Outcome outcome = Compression::decompressFileToMemory(fileName, json, Compression::kMaxMetadataBytes);
+        // The HTTP downloader keeps its own copy in its cache
+        (void) QFile::remove(fileName);
+        if (!outcome) {
+            qCWarning(RequestMetaDataTypeStateMachineLog) << "Inflate of compressed json failed" << cacheFileTag << outcome.description();
+            return {};
+        }
+        // Under a name that no other QGC uses, as two of them can ask vehicles for the same file
+        QTemporaryFile jsonFile(QDir::temp().filePath(QStringLiteral("qgc_metadata_XXXXXX.json")));
+        if (!jsonFile.open() || (jsonFile.write(json) != json.size()) || !jsonFile.flush()) {
+            qCWarning(RequestMetaDataTypeStateMachineLog) << "Could not write the inflated json" << cacheFileTag << jsonFile.errorString();
+            return {};
+        }
+        // Moved into the cache below, or removed once it has been read (_completeRequest())
+        jsonFile.setAutoRemove(false);
+        outputFileName = jsonFile.fileName();
     }
 
     if (crcValid) {

@@ -56,6 +56,33 @@ QString joinPath(const QString& dir, const QString& name);
 ///         that is "." or "..", or starts with a drive specifier ("C:") or a colon
 QString safeFileName(const QString& nameOrPath);
 
+/// Whether a path is a directory or below it, going by the names: symbolic links are not resolved
+/// @param directoryPath Absolute and clean (QDir::cleanPath), which can be the root of a file system or a drive
+/// @param path Absolute and clean
+bool isInDirectory(const QString& directoryPath, const QString& path);
+
+/// Longest file name, in bytes of UTF-8, that every system writes
+constexpr qsizetype kMaxFileNameBytes = 255;
+
+/// What keeps some system from writing a file of a name as it is
+enum class FileNameIssue
+{
+    None,                ///< Every system writes it as it is
+    Empty,
+    ForbiddenCharacter,  ///< A control character (below U+0020), one of < > : " | ? *, which Windows does not allow,
+                         ///< or a separator, / or backslash
+    TrailingDotOrSpace,  ///< Which Windows drops. Also "." and ".."
+    DeviceName,          ///< A device name of Windows, which opens the device: CON, PRN, AUX, NUL, COM0 to COM9, LPT0
+                         ///< to LPT9 (also with a superscript 1, 2 or 3), CONIN$, CONOUT$, in any case, also with an
+                         ///< extension and with spaces before it ("nul.txt", "aux .log")
+    TooLong              ///< More than kMaxFileNameBytes bytes in UTF-8
+};
+
+/// What keeps some system from writing a file named @a name, one component of a path, as it is, or
+/// FileNameIssue::None. The first issue in the order of FileNameIssue is given. A name that starts with a dot or a
+/// space, or holds U+007F, is written as it is everywhere. The extraction of an archive applies it
+FileNameIssue fileNameIssue(QStringView name);
+
 /// Ensure directory exists, creating it if necessary
 /// @param path Directory path to ensure exists
 /// @return true if directory exists or was created successfully
@@ -102,7 +129,7 @@ bool hasSufficientDiskSpace(const QString& path, qint64 requiredBytes, double ma
 
 /// Get available disk space at a path
 /// @param path Directory or file path to query
-/// @return Available bytes, or -1 if unable to determine
+/// @return Available bytes, or -1 if unable to determine, also for a volume that tells no size of its own
 qint64 availableDiskSpace(const QString& path);
 
 // ============================================================================

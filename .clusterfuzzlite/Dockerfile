@@ -21,6 +21,34 @@ RUN set -eux; \
     git -C "$SRC/mavlink" checkout --detach FETCH_HEAD; \
     git -C "$SRC/mavlink" submodule update --init --depth=1 pymavlink
 
+# The compression fuzzers link Qt Core, which needs GLib, and build without the application
+# hadolint ignore=DL3008
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libglib2.0-0t64 ninja-build \
+    && rm -rf /var/lib/apt/lists/*
+COPY .github/build-config.json $SRC/qgroundcontrol/.github/build-config.json
+COPY tools/_bootstrap.py $SRC/qgroundcontrol/tools/_bootstrap.py
+COPY tools/common $SRC/qgroundcontrol/tools/common
+COPY tools/qgc_tools $SRC/qgroundcontrol/tools/qgc_tools
+COPY tools/setup/install_qt.py $SRC/qgroundcontrol/tools/setup/install_qt.py
+COPY tools/setup/qt_installer $SRC/qgroundcontrol/tools/setup/qt_installer
+RUN set -eux; \
+    config="$SRC/qgroundcontrol/.github/build-config.json"; \
+    version="$(uv run --no-project python -c 'import json, sys; print(json.load(open(sys.argv[1]))["qt"]["version"])' "$config")"; \
+    uv run --no-project python "$SRC/qgroundcontrol/tools/setup/install_qt.py" install --version "$version" \
+        --arch linux_gcc_64 --archives "qtbase icu" --outdir /opt/qt; \
+    ln -s "/opt/qt/$version/gcc_64" /opt/qt/current
+ENV QT_ROOT_DIR=/opt/qt/current
+
+COPY cmake/CompilerWarnings.cmake $SRC/qgroundcontrol/cmake/CompilerWarnings.cmake
+COPY cmake/Helpers.cmake $SRC/qgroundcontrol/cmake/Helpers.cmake
+COPY cmake/modules/CPM.cmake $SRC/qgroundcontrol/cmake/modules/CPM.cmake
+COPY src/Utilities/Logging/Category $SRC/qgroundcontrol/src/Utilities/Logging/Category
+COPY src/Utilities/Concurrency $SRC/qgroundcontrol/src/Utilities/Concurrency
+COPY src/Utilities/FileSystem $SRC/qgroundcontrol/src/Utilities/FileSystem
+COPY src/Utilities/Compression $SRC/qgroundcontrol/src/Utilities/Compression
+COPY test/Utilities/Compression $SRC/qgroundcontrol/test/Utilities/Compression
+
 COPY .clusterfuzzlite/build.py $SRC/build.py
 COPY .clusterfuzzlite/build.sh $SRC/build.sh
 WORKDIR $SRC/qgroundcontrol

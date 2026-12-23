@@ -1,5 +1,7 @@
 #pragma once
 
+#include <memory>
+
 #include <QtQmlIntegration/QtQmlIntegration>
 
 #include "QGCMapTaskBase.h"
@@ -7,8 +9,13 @@
 
 class QGCCachedTileSet;
 class QGCImportTileTask;
-class QGCCompressionJob;
+namespace Compression {
+
+struct Outcome;
+
+}
 class QNetworkAccessManager;
+class QTemporaryDir;
 class QmlObjectListModel;
 
 class QGCMapEngineManager : public QObject
@@ -50,14 +57,14 @@ public:
     };
     Q_ENUM(ImportAction)
 
+    /// Exports the selected tile sets to a file. A path without the extension of tile sets gets it.
+    /// @return true if the export started
     Q_INVOKABLE bool exportSets(const QString& path = QString());
     Q_INVOKABLE bool findName(const QString& name) const;
     Q_INVOKABLE bool importSets(const QString& path = QString());
 
-    /// Import tile sets from an archive file (.zip, .tar.gz, etc.)
-    /// If the path is an archive, it will be extracted first, then imported.
-    /// @param archivePath Path to the archive file
-    /// @return true if import/extraction started successfully
+    /// Imports the tile database in an archive, which must hold exactly one. importSets() calls it for an archive.
+    /// @return true if the extraction started
     Q_INVOKABLE bool importArchive(const QString& archivePath);
     Q_INVOKABLE QString getUniqueName() const;
     Q_INVOKABLE void deleteTileSet(QGCCachedTileSet* tileSet);
@@ -147,8 +154,8 @@ public slots:
 
 private slots:
     void _actionCompleted();
-
-    void _actionProgressHandler(int percentage) { setActionProgress(percentage); }
+    /// An import or export ended with an error
+    void _actionFailed(QGCMapTask::TaskType type, const QString& error);
 
     void _importLeftOutTiles(quint64 count, const QStringList& setNames);
 
@@ -159,7 +166,6 @@ private slots:
     void _tileSetSaved(QGCCachedTileSet* set);
     void _updateTotals(quint32 totaltiles, quint64 totalsize, quint32 defaulttiles, quint64 defaultsize);
     void _handleExtractionProgress(qreal progress);
-    void _handleExtractionFinished(bool success);
 
 private:
     /// @param anew true to list new objects for every set, as when the cache was replaced or reset
@@ -167,8 +173,13 @@ private:
     /// Loads every tile set anew: for when their ids no longer stand for the same sets
     void _reloadTileSets();
     QGCCachedTileSet* _listedTileSet(quint64 setID) const;
-    /// An import of a tile cache file, connected as every import is. Not queued yet.
-    QGCImportTileTask* _newImportTask(const QString& path);
+    void _handleExtractionFinished(const Compression::Outcome& outcome, const std::shared_ptr<QTemporaryDir>& extractionDir);
+    /// Queues the import of a tile cache file
+    /// @param extractionDir Directory that the file was extracted into, removed once the import has ended
+    bool _startImport(const QString& path, const std::shared_ptr<QTemporaryDir>& extractionDir = {});
+    /// Queues the task of an import or export. The action ends with an error if it cannot be queued, or fails
+    bool _startAction(QGCMapTask* task);
+    void _endActionWithError(const QString& message);
 
     QmlObjectListModel* _tileSets = nullptr;
     QGCTileSet _imageSet;
@@ -185,8 +196,6 @@ private:
     QString _errorMessage;
     bool _fetchElevation = true;
     bool _importReplace = false;
-    QGCCompressionJob* _extractionJob = nullptr;
-    QString _extractionOutputDir;
     QNetworkAccessManager* _tileSetNetworkManager = nullptr;  ///< Test seam, see setTileSetNetworkManagerForTest
 
     static constexpr const char* kQmlOfflineMapKeyName = "QGCOfflineMap";

@@ -15,7 +15,7 @@ Download map tiles for use without an internet connection. You can create multip
 
 - **Add New Set** — opens a full-screen map where you drag to the area of interest, set the name and zoom range, then click **Download** to cache the tiles
 - **Tile set list** — shows all downloaded tile sets with name, tile count, size, and status
-- **Import** — load a previously exported tile set file (append to or replace existing tiles)
+- **Import** — load a previously exported tile set file, or a ZIP archive that contains one (append to or replace existing tiles)
 - **Export** — save selected tile sets to a file for transfer to another device
 
 ### Offline Terrain Elevation

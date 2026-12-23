@@ -5,6 +5,7 @@
 #include <QtQuick/QQuickItem>
 #include <QtTest/QTest>
 
+#include "ArchiveFixtures.h"
 #include "FileFixtures.h"
 #include "QGCCachedTileSet.h"
 #include "QGCFileDialogController.h"
@@ -12,8 +13,24 @@
 
 UT_REGISTER_TEST(OfflineMapImportExportUITest)
 
+void OfflineMapImportExportUITest::_exportedSetRoundTripsThroughImport_data()
+{
+    QTest::addColumn<bool>("zipped");
+
+    QTest::newRow("as exported") << false;
+    QTest::newRow("zipped") << true;
+}
+
 void OfflineMapImportExportUITest::_exportedSetRoundTripsThroughImport()
 {
+    QFETCH(bool, zipped);
+
+    // The test skips the file dialog itself, which would show only the files that its filters name
+    const auto dialogOffersZip = [this]() {
+        const QQuickItem* const dialog = findItem(_rootItem, QStringLiteral("offlineMaps_fileDialog"));
+        return dialog && dialog->property("nameFilters").toStringList().join(' ').contains(QStringLiteral("*.zip"));
+    };
+
     SeededTileSet spec;
     spec.name = uniqueSetName(QStringLiteral("UITest Export"));
     const quint64 setID = seedTileSet(spec);
@@ -33,6 +50,7 @@ void OfflineMapImportExportUITest::_exportedSetRoundTripsThroughImport()
     QVERIFY(acceptDialog());
     QTRY_COMPARE_WITH_TIMEOUT(manager->importAction(), QGCMapEngineManager::ImportAction::ActionDone, TestTimeout::longMs());
     QVERIFY2(QFile::exists(exportPath), "exported file not written");
+    QVERIFY(!dialogOffersZip());
     QVERIFY2(manager->errorMessage().isEmpty(), qPrintable(manager->errorMessage()));
 
     // Gone after a delete, the set comes back through the import
@@ -46,10 +64,16 @@ void OfflineMapImportExportUITest::_exportedSetRoundTripsThroughImport()
     QVERIFY(waitForDialog(QStringLiteral("Import TileSets")));
     QVERIFY(clickButton(QStringLiteral("offlineMaps_importReplaceRadio")));
     QTRY_COMPARE_WITH_TIMEOUT(manager->property("importReplace").toBool(), true, TestTimeout::mediumMs());
-    QGCFileDialogController::setTestNextFileForAccept(exportPath);
+    QString importPath = exportPath;
+    if (zipped) {
+        importPath =
+            writeTempFile(QStringLiteral("exported_sets.zip"), ArchiveFixtures::makeZip({{.name = "exported_sets.qgctiledb", .data = TestFixtures::readFile(exportPath)}}));
+    }
+    QGCFileDialogController::setTestNextFileForAccept(importPath);
     QVERIFY(acceptDialog());
     QTRY_COMPARE_WITH_TIMEOUT(manager->importAction(), QGCMapEngineManager::ImportAction::ActionDone, TestTimeout::longMs());
     QVERIFY2(manager->errorMessage().isEmpty(), qPrintable(manager->errorMessage()));
+    QVERIFY(dialogOffersZip());
 
     QGCCachedTileSet* imported = nullptr;
     QTRY_VERIFY2_WITH_TIMEOUT((imported = listedSetByName(spec.name)) != nullptr, "imported set not listed", TestTimeout::mediumMs());

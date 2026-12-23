@@ -116,6 +116,8 @@ loading the whole SDK hung or crashed QGC.
   running Unit tests except `StockUI`. It is also the only build with `QGC_GST_ENABLE_GPU_PATHS=OFF`.
 - ClusterFuzzLite runs on PRs only, with the seed corpus, so a reproducible crash fails the PR even
   if it predates it.
+- Its images are Ubuntu 24.04, which the Qt that the compression fuzzers link needs. The image that
+  runs them has no Qt, so `build.py` ships the libraries they load beside them.
 
 ### Android
 

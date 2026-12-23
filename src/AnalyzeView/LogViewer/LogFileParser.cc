@@ -5,11 +5,10 @@
 #include <iterator>
 #include <limits>
 
-#include <QtConcurrent/QtConcurrent>
 #include <QtCore/QFileInfo>
-#include <QtCore/QFutureWatcher>
-#include <QtCore/QPointer>
+#include <QtCore/QThreadPool>
 
+#include "BackgroundJob.h"
 #include "LogParseResultPrivate.h"
 #include "LogViewerDataFlashParser.h"
 #include "LogViewerParamMetaData.h"
@@ -78,16 +77,16 @@ bool _onGroundAt(const QVector<QPointF>& groundStateSteps, double timestampSecon
     return (next != groundStateSteps.cbegin()) && !qFuzzyIsNull(std::prev(next)->y());
 }
 
-LogParseResult _parseFile(const QString& filePath, const ProgressCallback& progressCallback = nullptr, const CancelToken& cancelToken = nullptr)
+LogParseResult _parseFile(const QString& filePath, const ProgressCallback& progressCallback = nullptr, const CancelCheck& isCancelled = nullptr)
 {
     const QString suffix = QFileInfo(filePath).suffix().toLower();
 
     if (suffix == QStringLiteral("bin") || suffix == QStringLiteral("log")) {
-        return DataFlashParser::parseFile(filePath, progressCallback, cancelToken);
+        return DataFlashParser::parseFile(filePath, progressCallback, isCancelled);
     }
 
     if (suffix == QStringLiteral("ulg")) {
-        return ULogParser::parseFile(filePath, progressCallback, cancelToken);
+        return ULogParser::parseFile(filePath, progressCallback, isCancelled);
     }
 
     const QString fileTypeDescription = suffix.isEmpty() ? LogFileParser::tr("no extension") : QStringLiteral(".%1").arg(suffix);
@@ -116,7 +115,6 @@ LogFileParser::~LogFileParser()
 
 bool LogFileParser::parseFile(const QString& filePath)
 {
-    ++_parseRequestId;
     clear();
     const LogParseResult result = _parseFile(filePath);
     if (!result.ok) {
@@ -132,55 +130,36 @@ void LogFileParser::startParsingAsync(const QString& filePath)
 {
     clear();  // cancels any in-flight parse, resets data
 
-    _cancelToken = std::make_shared<std::atomic<bool>>(false);
-    const quint64 requestId = ++_parseRequestId;
     _parsing = true;
     emit parsingChanged();
 
-    // Use QPointer so the background thread's invokeMethod posts are safe even if
-    // this object is destroyed before all pending events are drained from the queue.
-    QPointer<LogFileParser> self(this);
-    auto progressCallback = [self, requestId](float v) {
-        if (!self) {
-            return;
-        }
-        QMetaObject::invokeMethod(
-            self.data(),
-            [self, requestId, v]() {
-                if (!self || requestId != self->_parseRequestId) {
-                    return;
-                }
-                self->_parseProgress = v;
-                emit self->parseProgressChanged();
-            },
-            Qt::QueuedConnection);
-    };
-
-    auto* watcher = new QFutureWatcher<LogParseResult>(this);
-    (void) connect(watcher, &QFutureWatcher<LogParseResult>::finished, this, [this, watcher, filePath, requestId]() {
-        const LogParseResult result = watcher->result();
-        watcher->deleteLater();
-
-        if (requestId != _parseRequestId) {
-            return;
-        }
-
-        _parseProgress = 1.f;
+    _parseJob = BackgroundJob::start(
+        this, QThreadPool::globalInstance(),
+        [filePath](BackgroundJob::Control& control) {
+            return _parseFile(filePath, [&control](float progress) { control.setProgress(progress); }, [&control]() { return control.isCancelled(); });
+        },
+        [this, filePath](const LogParseResult& result) { _onParsed(filePath, result); });
+    (void) connect(_parseJob, &BackgroundJob::progressChanged, this, [this](qreal progress) {
+        _parseProgress = static_cast<float>(progress);
         emit parseProgressChanged();
-        _parsing = false;
-        emit parsingChanged();
-
-        if (!result.ok) {
-            _setParseError(result.errorMessage);
-            emit parseFileFinished(filePath, false, result.errorMessage);
-            return;
-        }
-
-        _applyResult(result);
-        emit parseFileFinished(filePath, true, QString());
     });
+}
 
-    watcher->setFuture(QtConcurrent::run([filePath, progressCallback, cancelToken = _cancelToken]() { return _parseFile(filePath, progressCallback, cancelToken); }));
+void LogFileParser::_onParsed(const QString& filePath, const LogParseResult& result)
+{
+    _parseProgress = 1.f;
+    emit parseProgressChanged();
+    _parsing = false;
+    emit parsingChanged();
+
+    if (!result.ok) {
+        _setParseError(result.errorMessage);
+        emit parseFileFinished(filePath, false, result.errorMessage);
+        return;
+    }
+
+    _applyResult(result);
+    emit parseFileFinished(filePath, true, QString());
 }
 
 void LogFileParser::_applyResult(const LogParseResult& result)
@@ -243,9 +222,8 @@ void LogFileParser::_applyResult(const LogParseResult& result)
 void LogFileParser::clear()
 {
     if (_parsing) {
-        ++_parseRequestId;
-        if (_cancelToken) {
-            _cancelToken->store(true, std::memory_order_relaxed);
+        if (_parseJob) {
+            _parseJob->cancel();
         }
         _parsing = false;
         emit parsingChanged();

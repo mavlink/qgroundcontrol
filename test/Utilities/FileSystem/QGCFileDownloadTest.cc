@@ -8,8 +8,8 @@
 #include <QtCore/QRegularExpression>
 #include <QtTest/QSignalSpy>
 
+#include "Compression.h"
 #include "LocalHttpTestServer.h"
-#include "QGCCompression.h"
 #include "QGCFileDownload.h"
 #include "QGCFileHelper.h"
 
@@ -408,7 +408,7 @@ void QGCFileDownloadTest::_testAutoDecompressUncompressedFile()
 void QGCFileDownloadTest::_testDownloadAndExtractZip()
 {
     // Integration test: Download a ZIP archive and extract it
-    // This tests the full workflow of QGCFileDownload + QGCCompression
+    // This tests the full workflow of QGCFileDownload + Compression
     QGCFileDownload* const downloader = new QGCFileDownload(this);
     QString resultLocalFile;
     QString resultErrorMsg;
@@ -426,13 +426,9 @@ void QGCFileDownloadTest::_testDownloadAndExtractZip()
     // Verify download succeeded
     QVERIFY2(resultErrorMsg.isEmpty(), qPrintable(resultErrorMsg));
     QVERIFY2(QFile::exists(resultLocalFile), qPrintable("Downloaded file doesn't exist: " + resultLocalFile));
-    // Create temp directory for extraction
     const QString extractDir = tempDirPath() + "/extract_zip";
-    QDir().mkpath(extractDir);
-    QVERIFY(!extractDir.isEmpty());
-    // Extract the downloaded archive using QGCCompression
-    const bool extractResult = QGCCompression::extractArchive(resultLocalFile, extractDir);
-    QVERIFY2(extractResult, qPrintable("Extraction failed: " + QGCCompression::lastErrorString()));
+    const Compression::Outcome extracted = Compression::extractArchive(resultLocalFile, extractDir);
+    QVERIFY2(extracted, qPrintable("Extraction failed: " + extracted.description()));
     // Verify extracted content
     const QString extractedFile = extractDir + "/manifest.json";
     QVERIFY2(QFile::exists(extractedFile), qPrintable("Extracted file doesn't exist: " + extractedFile));

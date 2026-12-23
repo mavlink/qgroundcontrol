@@ -12,7 +12,7 @@
 void ComponentInformationTranslationTest::_basic_test()
 {
     QString translationJson = ":/unittest/TranslationTest.json";
-    QString translationTs = ":/unittest/TranslationTest_de_DE.ts";
+    const QByteArray translationTs = TestFixtures::readFile(QStringLiteral(":/unittest/TranslationTest_de_DE.ts"));
     ComponentInformationTranslation* translation = new ComponentInformationTranslation(this, new QGCCachedFileDownload("", this));
     QString tempFilename = translation->translateJsonUsingTS(translationJson, translationTs);
     QVERIFY(!tempFilename.isEmpty());
@@ -214,22 +214,41 @@ void ComponentInformationTranslationTest::_onDownloadCompletedFailurePropagatesE
     QCOMPARE(args.at(1).toString(), QStringLiteral("simulated failure"));
 }
 
-void ComponentInformationTranslationTest::_onDownloadCompletedMissingTsPropagatesError_test()
+void ComponentInformationTranslationTest::_downloadedTranslationIsReadAndRemoved_data()
 {
+    QTest::addColumn<QByteArray>("download");
+    QTest::addColumn<QString>("error");
+
+    const QByteArray ts = TestFixtures::readFile(QStringLiteral(":/unittest/TranslationTest_de_DE.ts"));
+    const QByteArray compressed = TestFixtures::gzipMember(ts);
+    QTest::newRow("plain") << ts << "";
+    QTest::newRow("compressed") << compressed << "";
+    QTest::newRow("truncated") << compressed.first(compressed.size() / 2) << "Could not read translation file";
+    QTest::newRow("missing") << QByteArray() << "Could not read translation file";
+}
+
+void ComponentInformationTranslationTest::_downloadedTranslationIsReadAndRemoved()
+{
+    QFETCH(QByteArray, download);
+    QFETCH(QString, error);
+
     QGCCachedFileDownload cachedDownloader(tempDirPath(), this);
     ComponentInformationTranslation translation(this, &cachedDownloader);
     translation._toTranslateJsonFile = QStringLiteral(":/unittest/TranslationTest.json");
+    const QString downloadPath = download.isEmpty() ? tempFilePath(QStringLiteral("translation.ts")) : writeTempFile(QStringLiteral("translation.ts"), download);
 
     QSignalSpy completeSpy(&translation, &ComponentInformationTranslation::downloadComplete);
-
-    expectLogMessage("ComponentInformation.ComponentInformationTranslation", QtWarningMsg, QRegularExpression("Failed opening TS file"));
-    translation.onDownloadCompleted(true, tempFilePath(QStringLiteral("missing.ts")), QString(), false);
-    verifyExpectedLogMessage();
+    translation.onDownloadCompleted(true, downloadPath, QString(), false);
     QCOMPARE(completeSpy.count(), 1);
 
-    const QList<QVariant> args = completeSpy.first();
-    QVERIFY(args.at(0).toString().isEmpty());
-    QVERIFY(!args.at(1).toString().isEmpty());
+    const QString translatedPath = completeSpy.first().at(0).toString();
+    const QString errorMsg = completeSpy.first().at(1).toString();
+    QVERIFY2(error.isEmpty() ? errorMsg.isEmpty() : errorMsg.startsWith(error), qPrintable(errorMsg));
+    QCOMPARE(translatedPath.isEmpty(), !error.isEmpty());
+    if (error.isEmpty()) {
+        QVERIFY(TestFixtures::readFile(translatedPath).contains("TRANSLATED"));
+    }
+    QVERIFY(!QFile::exists(downloadPath));
 }
 
 UT_REGISTER_TEST_LIGHTWEIGHT(ComponentInformationTranslationTest)

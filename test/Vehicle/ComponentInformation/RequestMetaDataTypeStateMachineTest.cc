@@ -3,6 +3,7 @@
 #include <QtCore/QDir>
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QFile>
+#include <QtCore/QFileInfo>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
@@ -30,6 +31,7 @@
 #include "MockLink.h"
 #include "MockLinkFTP.h"
 #include "MultiVehicleManager.h"
+#include "ProcessFixtures.h"
 #include "QGCLoggingCategoryManager.h"
 #include "RequestMetaDataTypeStateMachine.h"
 #include "UnitTest.h"
@@ -286,6 +288,42 @@ void RequestMetaDataTypeStateMachineTest::_requestUsesCachedMetadataForParameter
     FactMetaData* metadata = param->factMetaDataForName(QStringLiteral("CACHE_HIT_PARAM"), FactMetaData::valueTypeFloat);
     QVERIFY(metadata);
     QCOMPARE(metadata->shortDescription(), QStringLiteral("Loaded from cache"));
+}
+
+// The metadata of every vehicle would otherwise pile up in the temporary directory
+void RequestMetaDataTypeStateMachineTest::_compressedMetadataLeavesNoTemporaryFiles()
+{
+    auto* manager = vehicle()->compInfoManager();
+    QVERIFY(manager);
+    QVERIFY_TRUE_WAIT(!manager->inProgress(), TestTimeout::mediumMs());
+    auto* param = manager->compInfoParam(MAV_COMP_ID_AUTOPILOT1);
+    QVERIFY(param);
+
+    // A directory of its own, as other tests run at the same time
+#ifdef Q_OS_WIN
+    constexpr const char* kTempVariable = "TMP";
+#else
+    constexpr const char* kTempVariable = "TMPDIR";
+#endif
+    const TestFixtures::EnvVarFixture restoreTemp(kTempVariable);
+    QVERIFY(qputenv(kTempVariable, QFile::encodeName(tempDirPath())));
+    QCOMPARE(QFileInfo(QDir::tempPath()).canonicalFilePath(), QFileInfo(tempDirPath()).canonicalFilePath());
+    // On macOS, test mode moves this one below the home folder, to a path that does not exist
+    const QString downloadDirPath = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
+    QVERIFY(QDir().mkpath(downloadDirPath));
+
+    const uint32_t crc = QRandomGenerator::global()->generate() | 1U;
+    param->setUriMetaData(QStringLiteral("mftp://[;comp=1]parameter.json.xz"), crc);
+
+    RequestMetaDataTypeStateMachine requestMachine(manager, this);
+    QSignalSpy completeSpy(&requestMachine, &RequestMetaDataTypeStateMachine::requestComplete);
+    requestMachine.request(param);
+    QTRY_COMPARE_WITH_TIMEOUT(completeSpy.count(), 1, TestTimeout::longMs());
+
+    const QString cachedPath = manager->fileCache().access(QString::asprintf("%08x_%02i_%i", crc, static_cast<int>(param->type), 0));
+    QCOMPARE(TestFixtures::readFile(cachedPath), TestFixtures::readFile(QStringLiteral(":MockLink/Parameter.MetaData.json")));
+    QCOMPARE(QDir(downloadDirPath).entryList(QDir::Files), QStringList());
+    QCOMPARE(QDir(tempDirPath()).entryList(QDir::Files), QStringList());
 }
 
 // A metadata download that is clearly not going to finish in a sane time must be abandoned early: it sits in
