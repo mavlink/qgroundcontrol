@@ -195,7 +195,7 @@ void GStreamerEnvironmentTest::_testPrivateRegistryKeepsUserRegistry()
 
 void GStreamerEnvironmentTest::_testSystemGStreamerKeepsDefaultRegistry()
 {
-#ifdef Q_OS_LINUX
+#if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
     if (QFileInfo::exists(QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("../lib/gstreamer-1.0")))) {
         QSKIP("The test binary runs from a bundle with its own GStreamer plugins");
     }
