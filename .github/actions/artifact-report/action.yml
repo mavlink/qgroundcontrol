@@ -15,6 +15,10 @@ inputs:
     description: "Package or contents size change, in percent either way, above which the report warns"
     required: false
     default: "10"
+  contents-only:
+    description: "true when this build compresses the package differently from master's: compare only the contents"
+    required: false
+    default: "false"
 
 runs:
   using: composite
@@ -29,3 +33,4 @@ runs:
         INPUT_PACKAGE: ${{ inputs.package }}
         INPUT_ARTIFACT_NAME: ${{ inputs.artifact-name }}
         INPUT_SIZE_THRESHOLD: ${{ inputs.size-threshold }}
+        INPUT_CONTENTS_ONLY: ${{ inputs.contents-only }}

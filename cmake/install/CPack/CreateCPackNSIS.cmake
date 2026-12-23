@@ -232,7 +232,13 @@ string(CONFIGURE "${_qgc_nsis_delete_icons}" CPACK_NSIS_DELETE_ICONS_EXTRA @ONLY
 # ----------------------------------------------------------------------------
 # Installer Options
 # ----------------------------------------------------------------------------
-set(CPACK_NSIS_COMPRESSOR "/SOLID /FINAL lzma")
+if(QGC_NSIS_COMPRESS)
+    set(CPACK_NSIS_COMPRESSOR "/SOLID /FINAL lzma")
+else()
+    # NSIS ignores SetCompress in solid mode.
+    set(CPACK_NSIS_COMPRESSOR "/FINAL zlib")
+    set(CPACK_NSIS_DEFINES "  SetCompress off")
+endif()
 set(CPACK_NSIS_ENABLE_UNINSTALL_BEFORE_INSTALL OFF)
 set(CPACK_NSIS_MODIFY_PATH OFF)
 set(CPACK_NSIS_DISPLAY_NAME "${CMAKE_PROJECT_NAME}")

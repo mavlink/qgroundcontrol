@@ -43,6 +43,10 @@ inputs:
       so the Publish Builds workflow requires it. Empty when there is none
     required: false
     default: ''
+  compression-level:
+    description: 'zlib level of the uploaded artifact, 0 to 9; packages are normally compressed already'
+    required: false
+    default: '0'
 
 runs:
   using: composite
@@ -122,4 +126,4 @@ runs:
           ${{ steps.prepare.outputs.dependency-sbom }}
           ${{ steps.prepare.outputs.companion }}
         retention-days: ${{ github.event_name == 'pull_request' && '7' || '30' }}
-        compression-level: 0
+        compression-level: ${{ inputs.compression-level }}

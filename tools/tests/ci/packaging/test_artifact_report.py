@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import sys
 import zipfile
@@ -232,6 +233,24 @@ def test_size_changes_warn_beyond_the_threshold(capsys, threshold, new_size, war
         f"::warning title=Artifact size change::{message.replace('%', '%25')}"
         for message in expected
     ]
+
+
+def test_a_package_compressed_unlike_masters_compares_only_its_contents(
+    github, tmp_path, gh_summary, capsys, monkeypatch
+) -> None:
+    baseline = _apk(tmp_path / "baseline.apk", {"assets/old.qml": b"x" * 50})
+    github.add(_run(), ARTIFACT, {"QGroundControl.apk": baseline.read_bytes()})
+    package = _apk(tmp_path / "QGroundControl.apk", {"assets/old.qml": os.urandom(5000)})
+    monkeypatch.setenv("INPUT_CONTENTS_ONLY", "true")
+
+    assert _main(package) == 0
+
+    out = capsys.readouterr().out
+    assert "package size changed" not in out
+    assert "contents size changed +" in out
+    assert re.search(
+        r"^\| Package \|.*\| not compared \|$", gh_summary.read_text(encoding="utf-8"), re.MULTILINE
+    )
 
 
 def test_contents_size_change_warns_too(capsys) -> None:

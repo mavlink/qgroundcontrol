@@ -129,6 +129,7 @@ jobs:
             -DQGC_BUILD_PORTABLE_TESTS=${{ matrix.variant != 'arm64-cross' && 'ON' || 'OFF' }}
             -DQGC_ENABLE_GST_VIDEOSTREAMING=${{ matrix.gstreamer && 'ON' || 'OFF' }}
             -DQGC_CPACK_GENERATOR=NSIS
+            -DQGC_NSIS_COMPRESS=${{ github.event_name == 'pull_request' && 'OFF' || 'ON' }}
             -DQGC_USE_LLD_LINK=${{ env.BUILD_TYPE == 'Debug' && 'ON' || 'OFF' }}
             ${{ matrix.variant == 'arm64-cross' && format('-DQT_HOST_PATH={0}', steps.build-setup.outputs.host_qt_root_dir) || '' }}
 
@@ -167,6 +168,7 @@ jobs:
         with:
           package: ${{ runner.temp }}/build/${{ matrix.package }}.exe
           artifact-name: ${{ matrix.package }}
+          contents-only: ${{ github.event_name == 'pull_request' }}
 
       - name: Install, upgrade, and verify installer
         if: env.BUILD_TYPE == 'Release' && matrix.variant != 'arm64-cross'
@@ -229,6 +231,8 @@ jobs:
           artifact-name: ${{ matrix.package }}.exe
           package-name: ${{ matrix.package }}
           subject-name: ${{ matrix.package }}-windows
+          # A pull request's installer is not compressed.
+          compression-level: ${{ github.event_name == 'pull_request' && '6' || '0' }}
           publish: ${{ matrix.variant != 'arm64-cross' }}
           job-id: ${{ job.check_run_id }}
           companion-path: ${{ github.ref_type == 'tag' && matrix.variant != 'arm64-cross' && format('{0}/build/{1}-symbols.zip', runner.temp, matrix.package) || '' }}

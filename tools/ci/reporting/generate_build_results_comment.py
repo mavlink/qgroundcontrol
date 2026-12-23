@@ -70,6 +70,8 @@ MAX_COMMENT_CHARS = 60_000
 # SIZE_WARN_MIN_BYTES, is flagged.
 SIZE_WARN_PERCENT = 1.0
 SIZE_WARN_MIN_BYTES = 1024 * 1024
+# windows.yml leaves a pull request's installers uncompressed, so their size is not comparable.
+UNCOMPRESSED_PR_ARTIFACTS = "QGroundControl-installer-"
 # A test is slower than in the base build when both thresholds are exceeded. From SLOW_TOGETHER_COUNT
 # slower tests in one suite on, the cause is likely shared, or the runner slower.
 SLOW_WARN_PERCENT = 25.0
@@ -536,7 +538,7 @@ def load_sizes(env: Mapping[str, str], base_dir: Path) -> list[ArtifactSize]:
                     clip(name),
                     clip(artifact.get("workflow", "")),
                     size,
-                    baseline.get(name),
+                    None if name.startswith(UNCOMPRESSED_PR_ARTIFACTS) else baseline.get(name),
                     run_id=_int(artifact.get("run_id")),
                     artifact_id=_int(artifact.get("artifact_id")),
                     expires=str(artifact.get("expires_at") or "")[:10],
@@ -1367,7 +1369,8 @@ def render_sizes(report: Report, limits: Limits) -> str:
     if any(item.delta is not None for item in report.sizes):
         note = (
             f"Changes are against base {base}; only artifacts with the same name are compared "
-            f"(PR Android builds are single-ABI). ⚠️ marks growth above {SIZE_WARN_PERCENT:g}% "
+            f"(PR Android builds are single-ABI), except Windows installers, which PRs leave "
+            f"uncompressed. ⚠️ marks growth above {SIZE_WARN_PERCENT:g}% "
             f"and {format_bytes(SIZE_WARN_MIN_BYTES)}."
         )
     else:
