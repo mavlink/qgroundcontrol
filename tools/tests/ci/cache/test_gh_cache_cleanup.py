@@ -409,6 +409,18 @@ def test_pr_generation_cleanup_still_applies_storage_pressure() -> None:
     assert projected == 6000 * 1024 * 1024
 
 
+def test_storage_pressure_spares_a_pull_requests_newest_check_results() -> None:
+    older, newest = (
+        mod.CacheUsage(f"configure-checks-v1-mac-ios-pr-42-{run}-1", "refs/pull/42/merge", 8529, "")
+        for run in (99, 100)
+    )
+    large = _usage("unprotected", 9500)
+    victims, _total, _projected = mod.select_prune_victims(
+        [newest, older, large], keep_mb=6500, high_water_mb=9000, protect=mod.DEFAULT_PROTECT
+    )
+    assert victims == [older, large]
+
+
 def test_select_prune_victims_never_evicts_protected() -> None:
     caches = [
         _usage("ccache-linux", 6000),

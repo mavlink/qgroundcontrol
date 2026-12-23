@@ -158,8 +158,9 @@ must save more time than the caches it pushes out (#14474):
 It cleans GitHub storage only, not RunsOn's S3.
 
 - **Scheduled**: above the storage threshold, evicts least recently used archives but protects the
-  latest default-branch generation of each build and dependency cache family, prek, and lychee. At
-  any size it drops superseded PR compiler and moc caches.
+  latest default-branch generation of each build and dependency cache family, prek, and lychee,
+  and spares caches under 1 MiB. At any size it drops superseded PR compiler, moc, and
+  configure-check caches.
 - **PR closed**: deletes every cache under `refs/pull/<number>/merge`.
 - **Manual**: dry run by default (`dry-run: false` deletes). `mode: wipe` covers every cache of the
   selected branch, or of all branches.
