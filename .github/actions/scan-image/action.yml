@@ -34,12 +34,35 @@ runs:
         upload-artifact: false
         upload-release-assets: false
 
+    # As in setup-python, which not every caller runs.
+    - name: Detect Actions cache backend
+      if: env.QGC_ACTIONS_CACHE_BACKEND == ''
+      uses: actions/github-script@v9
+      with:
+        script: await exec.exec('python3', ['tools/ci/cache/cache_backend.py'])
+
+    # The last build's vulnerability database, for when Anchore's server fails. Only on RunsOn's S3
+    # backend: a new 240 MB copy each day would push compiler caches out of GitHub's.
+    - name: Restore vulnerability database
+      id: database-cache
+      if: env.QGC_ACTIONS_CACHE_BACKEND == 's3'
+      continue-on-error: true
+      uses: actions/cache/restore@v6
+      with:
+        path: ${{ runner.temp }}/grype-db.tar.zst
+        # Never an exact match, so the newest copy is restored.
+        key: grype-db-v6-newest
+        restore-keys: grype-db-v6-
+
     - name: Install Grype
       id: install-grype
       shell: bash
-      run: python3 "${GITHUB_WORKSPACE}/tools/ci/security/install_anchore_tool.py" grype
+      run: >-
+        python3 "${GITHUB_WORKSPACE}/tools/ci/security/install_anchore_tool.py" grype
+        --database "${RUNNER_TEMP}/grype-db.tar.zst"
 
     - name: Scan image
+      if: steps.install-grype.outputs.database == 'true'
       id: grype
       uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
       with:
@@ -49,8 +72,22 @@ runs:
         severity-cutoff: high
         only-fixed: true
         output-format: sarif
+      env:
+        # Already as current as it could be made.
+        GRYPE_DB_AUTO_UPDATE: 'false'
+
+    - name: Save vulnerability database
+      if: >-
+        env.QGC_ACTIONS_CACHE_BACKEND == 's3' && steps.install-grype.outputs.digest != '' &&
+        steps.database-cache.outputs.cache-matched-key != format('grype-db-v6-{0}', steps.install-grype.outputs.digest)
+      continue-on-error: true
+      uses: actions/cache/save@v6
+      with:
+        path: ${{ runner.temp }}/grype-db.tar.zst
+        key: grype-db-v6-${{ steps.install-grype.outputs.digest }}
 
     - name: Upload image scan to GitHub Security
+      if: steps.install-grype.outputs.database == 'true'
       uses: github/codeql-action/upload-sarif@v4
       with:
         sarif_file: ${{ steps.grype.outputs.sarif }}

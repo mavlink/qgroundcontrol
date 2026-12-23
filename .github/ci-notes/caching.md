@@ -136,6 +136,7 @@ return to ccache.
 | apt `.deb`s | Distro, arch, month, package-list hash (`apt-debs-…`; a `category` install has its own family). Copilot sessions cannot save and use the `copilot-apt-debs` artifact ([runners.md](runners.md#copilot-agent-environments)) |
 | Gradle User Home | S3 backend only, because on GitHub's cache it evicted compiler caches (#14474). PRs save too. `build-setup` restores it before CPM and Qt: hashing `**/*.gradle*` afterwards fails on Windows at `android_openssl`'s directory symlinks |
 | Android emulator and system image | S3 backend only, because of its size (about 2 GB). API level and month (`android-emulator-v1-…`), with fallback to an older month, which sdkmanager updates. PRs and merge groups only restore |
+| Grype vulnerability database | S3 backend only, because Anchore publishes a new 240 MB one each day. The digest is the key (`grype-db-v6-…`). A scan starts from the newest copy and uses it, up to 5 days old, when Anchore's server fails |
 | pre-commit (`prek-v1-*`) | prek hook environments keyed on `.pre-commit-config.yaml`, with fallback. A push that misses prepares every hook except TruffleHog and the Renovate validator, then saves; PRs only restore |
 | lychee | `.lycheecache`, three-day entries; fork PRs only restore |
 | Docker BuildKit layers | `type=gha,version=2`, scoped by variant and target; on RunsOn stored in S3 through [Magic Cache](https://runs-on.com/docs/performance/caching/docker/). PRs don't export |

@@ -3,26 +3,33 @@
 
 Both actions use a copy in the runner tool cache; otherwise they download one without retrying.
 Grype's vulnerability database is downloaded here too, because the scan does not retry it either.
+When Anchore's server fails, the copy that --database holds from an earlier build is used. Without
+one the `database` output is false and the scan is skipped: findings never fail a build, so an
+outage at Anchore should not keep an image from being published.
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
+from http.client import HTTPException
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import _bootstrap as _bootstrap
 from common.build_config import PinnedRelease, pinned_release
-from common.gh_actions import write_github_output
-from common.net import fetch_release_member
+from common.gh_actions import gh_warning, write_github_output
+from common.net import download_file, fetch_bytes, fetch_release_member
 from common.platform import host_arch, is_macos, is_windows
-from common.proc import run_with_retry
+
+# The databases that the pinned Grype reads; each day has a new one.
+DATABASE_URL = "https://grype.anchore.io/databases/v6"
 
 
 def install(tool: str, pin: PinnedRelease, tool_cache: Path) -> Path:
@@ -58,23 +65,63 @@ def install(tool: str, pin: PinnedRelease, tool_cache: Path) -> Path:
     return binary
 
 
+def _download_database(archive: Path) -> str:
+    """Bring *archive* up to Anchore's current database and return that one's SHA-256."""
+    listing = json.loads(fetch_bytes(f"{DATABASE_URL}/latest.json", timeout=30))
+    digest = str(listing["checksum"]).removeprefix("sha256:")
+    # 240 MB, usually within a minute.
+    download_file(
+        f"{DATABASE_URL}/{listing['path']}", archive, expected_sha256=digest, time_limit=300
+    )
+    return digest
+
+
+def prepare_database(grype: Path, archive: Path) -> dict[str, str]:
+    """Load Grype's vulnerability database and return the step outputs that describe it.
+
+    *archive* may hold a copy from an earlier build, which is used when Anchore's server fails.
+    `digest` is set only for an archive that is known to be current.
+    """
+    status = [str(grype), "db", "status"]
+    if subprocess.run(status, capture_output=True, timeout=60).returncode == 0:
+        return {"database": "true"}  # An earlier scan in this job loaded it.
+    archive.parent.mkdir(parents=True, exist_ok=True)
+    outputs = {}
+    try:
+        outputs["digest"] = _download_database(archive)
+    except (HTTPException, KeyError, OSError, RuntimeError, ValueError) as error:
+        if not archive.is_file():
+            gh_warning(f"Not scanned: Grype's vulnerability database did not download ({error})")
+            return {"database": "false"}
+        print(f"Using the saved database, as the current one did not download: {error}")
+    try:
+        subprocess.run([str(grype), "db", "import", str(archive)], check=True, timeout=300)
+        # Fails for a database older than Grype accepts, 5 days.
+        subprocess.run(status, check=True, timeout=60)
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
+        gh_warning(f"Not scanned: Grype's vulnerability database is not usable ({error})")
+        return {"database": "false"}
+    return {"database": "true", **outputs}
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument("tool", choices=("grype", "syft"))
     parser.add_argument("--tool-cache", type=Path, default=os.environ.get("RUNNER_TOOL_CACHE"))
+    parser.add_argument("--database", type=Path, help="Grype database archive to use and update")
     args = parser.parse_args(argv)
     if args.tool_cache is None:
         parser.error("--tool-cache or RUNNER_TOOL_CACHE is required")
     pin = pinned_release(args.tool)
     binary = install(args.tool, pin, args.tool_cache)
+    outputs = {"version": pin.version, "cmd": str(binary)}
     if args.tool == "grype":
-        # Two attempts fit the workflow steps' five minutes.
-        run_with_retry(
-            [str(binary), "db", "update"], max_attempts=2, retry_backoff_seconds=10, timeout=120
-        )
-    write_github_output({"version": pin.version, "cmd": str(binary)})
+        if args.database is None:
+            parser.error("grype needs --database")
+        outputs |= prepare_database(binary, args.database)
+    write_github_output(outputs)
     return 0
 
 
