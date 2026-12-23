@@ -444,6 +444,8 @@ int QGCMapEngineManager::selectedCount() const
 
 bool QGCMapEngineManager::importSets(const QString& path)
 {
+    // Without a signal, which would open the error dialog. The same error as last time is then reported again
+    _errorMessage.clear();
     if ((_importAction == ImportAction::ActionImporting) || (_importAction == ImportAction::ActionExporting)) {
         setErrorMessage(tr("Another import or export is in progress"));
         return false;
@@ -465,6 +467,8 @@ bool QGCMapEngineManager::importSets(const QString& path)
 bool QGCMapEngineManager::exportSets(const QString& path)
 {
     setImportAction(ImportAction::ActionNone);
+    // Without a signal, which would open the error dialog. The same error as last time is then reported again
+    _errorMessage.clear();
 
     if (path.isEmpty()) {
         return false;
@@ -497,9 +501,20 @@ bool QGCMapEngineManager::exportSets(const QString& path)
         return false;
     }
 
+    // Some file dialogs return the name as it was typed, and the import dialog lists only files with the extension
+    QString exportPath = path;
+    if (QFileInfo(path).suffix().compare(QLatin1StringView(AppSettings::tilesetFileExtension), Qt::CaseInsensitive) != 0) {
+        exportPath += u'.' + QLatin1StringView(AppSettings::tilesetFileExtension);
+        // The dialog asked about replacing the file with the typed name, not this one
+        if (QFileInfo::exists(exportPath)) {
+            setErrorMessage(tr("The file %1 already exists. Export to another name.").arg(exportPath));
+            return false;
+        }
+    }
+
     setImportAction(ImportAction::ActionExporting);
 
-    QGCExportTileTask* task = new QGCExportTileTask(records, path);
+    QGCExportTileTask* task = new QGCExportTileTask(records, exportPath);
     (void) connect(task, &QGCExportTileTask::actionCompleted, this, &QGCMapEngineManager::_actionCompleted);
     (void) connect(task, &QGCExportTileTask::actionProgress, this, &QGCMapEngineManager::setActionProgress);
     return _startAction(task);

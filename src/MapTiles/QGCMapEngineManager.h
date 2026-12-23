@@ -57,6 +57,8 @@ public:
     };
     Q_ENUM(ImportAction)
 
+    /// Exports the selected tile sets to a file. A path without the extension of tile sets gets it.
+    /// @return true if the export started
     Q_INVOKABLE bool exportSets(const QString& path = QString());
     Q_INVOKABLE bool findName(const QString& name) const;
     Q_INVOKABLE bool importSets(const QString& path = QString());

@@ -231,6 +231,53 @@ void QGCMapEngineManagerTest::_failedImportOrExportEnds()
     QVERIFY(!manager.errorMessage().isEmpty());
 }
 
+void QGCMapEngineManagerTest::_exportAddsMissingExtension_data()
+{
+    QTest::addColumn<QString>("name");
+    QTest::addColumn<QString>("exportedName");
+
+    QTest::newRow("no extension") << "world" << "world.qgctiledb";
+    QTest::newRow("another extension") << "world.v2" << "world.v2.qgctiledb";
+    QTest::newRow("extension") << "world.qgctiledb" << "world.qgctiledb";
+    QTest::newRow("extension in capitals") << "WORLD.QGCTILEDB" << "WORLD.QGCTILEDB";
+}
+
+void QGCMapEngineManagerTest::_exportAddsMissingExtension()
+{
+    QFETCH(QString, name);
+    QFETCH(QString, exportedName);
+
+    getQGCMapEngine()->ensureInitialized();
+    QGCMapEngineManager manager;
+    const auto cleanup = qScopeGuard([&manager]() { deleteLoadedTileSets(manager); });
+    manager.loadTileSets();
+    waitForTileCache();
+    manager.selectAll();
+
+    const QDir dir(tempFilePath(QStringLiteral("export")));
+    QVERIFY(dir.mkpath(QStringLiteral(".")));
+    QVERIFY(manager.exportSets(dir.filePath(name)));
+    QTRY_COMPARE_WITH_TIMEOUT(manager.importAction(), QGCMapEngineManager::ImportAction::ActionDone, TestTimeout::mediumMs());
+    QVERIFY2(manager.errorMessage().isEmpty(), qPrintable(manager.errorMessage()));
+    QCOMPARE(dir.entryList(QDir::Files), QStringList{exportedName});
+
+    // Only a file that the user named is replaced
+    const QByteArray other("another export");
+    QVERIFY(TestFixtures::writeFile(dir.filePath(exportedName), other));
+    const bool named = (name == exportedName);
+    const QSignalSpy errors(&manager, &QGCMapEngineManager::errorMessageChanged);
+    QCOMPARE(manager.exportSets(dir.filePath(name)), named);
+    if (named) {
+        QTRY_COMPARE_WITH_TIMEOUT(manager.importAction(), QGCMapEngineManager::ImportAction::ActionDone, TestTimeout::mediumMs());
+    } else {
+        QVERIFY2(manager.errorMessage().contains(QStringLiteral("already exists")), qPrintable(manager.errorMessage()));
+        // The dialog opens on the signal, also for the same error again
+        QVERIFY(!manager.exportSets(dir.filePath(name)));
+        QCOMPARE(errors.count(), 2);
+    }
+    QCOMPARE(TestFixtures::readFile(dir.filePath(exportedName)) == other, !named);
+}
+
 void QGCMapEngineManagerTest::_importTellsTheUserOfTerrainItLeftOut()
 {
     const QString importPath = tempFilePath(QStringLiteral("other.db"));
