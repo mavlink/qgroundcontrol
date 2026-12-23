@@ -19,13 +19,10 @@ CONFIG = {
     "qt": {"version": "6.12.0", "modules": "qtlocation qtserialport qtsensors"},
     "android": {"platform": "36", "min_sdk": "28", "cmdline_tools": "147", "java_version": "21"},
     "apple": {"xcode_version": "26.1", "xcode_ios_version": "26.2"},
-    "build": {"cmake_version": "4.4.2", "ninja_version": "1.13.2"},
 }
 TOOL_OUTPUTS = {
     "qt_modules": "qtlocation qtserialport qtsensors",
     "qt_modules_ios": "qtlocation qtsensors",
-    "cmake_version": "4.4.2",
-    "ninja_version": "1.13.2",
     "java_version": "21",
     "cmdline_tools": "147",
     "android_platform": "36",

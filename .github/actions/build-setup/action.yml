@@ -83,22 +83,11 @@ runs:
       with:
         remove-android: ${{ inputs.mode != 'android' }}
 
+    # The cmake group has the CMake and Ninja that local builds use; the environment comes first on PATH.
     - id: python
       uses: ./.github/actions/setup-python
       with:
-        groups: ${{ inputs.python-groups }}
-
-    # The one CMake and Ninja for CI builds. After setup-python, so they precede the CMake and
-    # Ninja that the build and dev groups add to tools/.venv (local development keeps those).
-    - id: cmake
-      uses: lukka/get-cmake@a1a8216777d3cbbf5602c73b9ddd3e98257ecdc4 # v4.5.1
-      with:
-        cmakeVersion: ${{ steps.plan.outputs.cmake_version }}
-        ninjaVersion: ${{ steps.plan.outputs.ninja_version }}
-        # Copilot sessions (event "dynamic") cannot write the cache, and the input covers both
-        # restore and save; they download the two binaries instead.
-        useCloudCache: ${{ github.event_name != 'dynamic' }}
-        useLocalCache: false
+        groups: ${{ inputs.python-groups }},cmake
 
     # setup-gradle needs the java executable, which RunsOn's Windows image does not provide.
     - name: Setup Java Environment
@@ -270,8 +259,6 @@ runs:
         QT_ANDROID_ARM64_V8A_SOURCE: ${{ steps.qt-android-arm64.outputs.source }}
         QT_ANDROID_ARMV7_SOURCE: ${{ steps.qt-android-armv7.outputs.source }}
         QT_ANDROID_X86_64_SOURCE: ${{ steps.qt-android-x86_64.outputs.source }}
-        CMAKE_VERSION: ${{ steps.plan.outputs.cmake_version }}
-        NINJA_VERSION: ${{ steps.plan.outputs.ninja_version }}
         XCODE_VERSION: ${{ steps.plan.outputs.xcode_version }}
         JDK_VERSION: ${{ steps.java.outputs.version }}
         JDK_REQUESTED: ${{ steps.plan.outputs.java_version }}

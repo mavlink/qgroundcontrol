@@ -2014,6 +2014,10 @@ build = [
     { name = "pyyaml" },
     { name = "rust-just" },
 ]
+cmake = [
+    { name = "cmake" },
+    { name = "ninja" },
+]
 coverage = [
     { name = "defusedxml" },
     { name = "fastcrc", marker = "platform_machine != 'ARM64'" },
@@ -2112,6 +2116,7 @@ test = [
     { name = "jinja2" },
     { name = "jsonschema" },
     { name = "lxml" },
+    { name = "ninja" },
     { name = "packaging" },
     { name = "pkgconf", marker = "sys_platform == 'darwin'" },
     { name = "pytest" },
@@ -2142,6 +2147,10 @@ build = [
     { name = "pyyaml", specifier = ">=6" },
     { name = "rust-just", specifier = ">=1.55.1" },
 ]
+cmake = [
+    { name = "cmake", specifier = ">=3.28,<5" },
+    { name = "ninja" },
+]
 coverage = [
     { name = "defusedxml", specifier = ">=0.7.1" },
     { name = "fastcrc", marker = "platform_machine != 'ARM64'", specifier = ">=0.3" },
@@ -2154,7 +2163,6 @@ coverage = [
 dev = [
     { name = "aqtinstall", git = "https://github.com/miurahr/aqtinstall?rev=6f0f842da47c744cdc814cd94da9828d934d7bf0" },
     { name = "clang-format", specifier = "==23.1.5" },
-    { name = "cmake" },
     { name = "cmake", specifier = ">=3.28,<5" },
     { name = "defusedxml", specifier = ">=0.7.1" },
     { name = "fastcrc", marker = "platform_machine != 'ARM64'", specifier = ">=0.3" },
@@ -2228,13 +2236,14 @@ terrain = [
     { name = "rasterio", specifier = ">=1.4" },
 ]
 test = [
-    { name = "cmake" },
+    { name = "cmake", specifier = ">=3.28,<5" },
     { name = "defusedxml", specifier = ">=0.7.1" },
     { name = "fastcrc", marker = "platform_machine != 'ARM64'", specifier = ">=0.3" },
     { name = "hypothesis", specifier = ">=6.168" },
     { name = "jinja2", specifier = ">=3.1" },
     { name = "jsonschema", specifier = ">=4.23" },
     { name = "lxml", specifier = ">=5" },
+    { name = "ninja" },
     { name = "packaging", specifier = ">=24" },
     { name = "pkgconf", marker = "sys_platform == 'darwin'", specifier = ">=3.0" },
     { name = "pytest" },

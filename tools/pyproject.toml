@@ -32,8 +32,8 @@ test = [
   "syrupy>=6.1",
   "jsonschema>=4.23",
   "pyyaml>=6",
-  # Ships the presets schema test_validate_cmake_presets.py validates against; build sets the range.
-  "cmake",
+  # Ships the presets schema test_validate_cmake_presets.py validates against.
+  {include-group = "cmake"},
 ]
 qt = [
   {include-group = "scripts"},
@@ -74,17 +74,19 @@ dev = [
   {include-group = "release"},
   {include-group = "simulation"},
 ]
+# What configures and builds QGC, in CI too (build-setup). The floor is the project's minimum CMake.
+cmake = [
+  "cmake>=3.28,<5",
+  "ninja",
+]
 # The devcontainer's /opt/qgc-venv syncs only scripts, qt and build, so build keeps prek, gcovr and
 # just; install_dependencies installs build on Linux.
 build = [
   {include-group = "scripts"},
+  {include-group = "cmake"},
   {include-group = "precommit"},
   {include-group = "coverage"},
-  # The lock stays on the major of CI's build.cmake_version (.github/build-config.json), so local builds
-  # meet the same policies; the floor is the project's minimum CMake.
-  "cmake>=3.28,<5",
   "meson",
-  "ninja",
   "rust-just>=1.55.1",
 ]
 lint = [

@@ -120,8 +120,6 @@ def plan_setup(inputs: SetupInputs, config: Mapping[str, Any]) -> SetupPlan:
         "msvc_arch": msvc_arch(inputs.qt_arch) if inputs.mode == "desktop" else "",
         "xcode_version": value("apple.xcode_ios_version" if ios else "apple.xcode_version"),
         **{output: str(abi in abis).lower() for abi, output in ANDROID_ABIS.items()},
-        "cmake_version": value("build.cmake_version"),
-        "ninja_version": value("build.ninja_version"),
         "java_version": value("android.java_version"),
         "cmdline_tools": value("android.cmdline_tools"),
         "android_platform": value("android.platform"),

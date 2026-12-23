@@ -3,7 +3,7 @@ description: Setup Python with uv for fast dependency installation
 
 inputs:
   groups:
-    description: 'Dependency groups to install (comma-separated: scripts, precommit, test, qt, coverage, build, lint, terrain, release, dev, all)'
+    description: 'Dependency groups to install (comma-separated: scripts, precommit, test, qt, coverage, cmake, build, lint, terrain, release, dev, all)'
     required: false
     default: 'scripts'
 
