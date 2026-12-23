@@ -1,5 +1,6 @@
 #include "RemoteIDManagerTest.h"
 
+#include <algorithm>
 #include <chrono>
 #include <optional>
 
@@ -337,8 +338,11 @@ void RemoteIDManagerTest::_gpsAltitudePolicy()
     if (!usable || notGeodetic) {
         verifyExpectedLogMessage();
     }
-    // The warning is given once, not on every message.
+    // The altitude warning is given once, not on every message. UnitTest ignores it, so count it.
     QVERIFY(QMetaObject::invokeMethod(manager, "_sendMessages", Qt::DirectConnection));
+    const auto messages = capturedLogMessages();
+    QCOMPARE(std::ranges::count_if(messages, [](const TestLogMessage& message) { return message.message.contains(QStringLiteral("not a WGS84 ellipsoid height")); }),
+             notGeodetic ? 1 : 0);
     const double acceptedAltitude = qIsFinite(ellipsoid) ? ellipsoid : altitude;
     const float expectedAltitude = usable && qIsFinite(acceptedAltitude) ? float(acceptedAltitude) : -1000.0f;
     QTRY_VERIFY_WITH_TIMEOUT(
