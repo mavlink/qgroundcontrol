@@ -561,33 +561,35 @@ void VideoReceiverContractTest::_testFollowsDisplayOrientation()
     const QString file = tempFilePath(QStringLiteral("oriented.h264"));
     QVERIFY(GstTest::writeOriented(QString::fromLatin1(GstTest::kH264Stream), file, degrees, mirrored, later));
 
-    ContractStream stream(static_cast<ContractBackend>(backend), /*autoReconnect=*/false, file);
-    QVERIFY2(stream.sender.error().isEmpty(), qPrintable(stream.sender.error()));
-    // Otherwise decoded in software, on every test host alike.
-    stream.receiver->setDisplayConfig({.conversionElement = {}, .disablePixelAspectRatio = false, .gpuZeroCopy = hardware});
     // Of every frame shown from the first oriented one on, as only the keyframes, one in five, carry the orientation. A
     // receiver that opens its port amid the sender's first keyframe can miss that one's.
     int frames = 0;
     int asTold = 0;
-    int asCoded = 0;
+    QList<bool> asCoded;
+    // Ends before them, as it still reports a frame then.
+    ContractStream stream(static_cast<ContractBackend>(backend), /*autoReconnect=*/false, file);
+    QVERIFY2(stream.sender.error().isEmpty(), qPrintable(stream.sender.error()));
+    // Otherwise decoded in software, on every test host alike.
+    stream.receiver->setDisplayConfig({.conversionElement = {}, .disablePixelAspectRatio = false, .gpuZeroCopy = hardware});
     (void) connect(stream.output->videoSink(), &QVideoSink::videoFrameChanged, this, [&](const QVideoFrame& frame) {
         const bool oriented = frame.isValid() && (frame.rotation() == rotation) && (frame.mirrored() == mirrored);
         if (oriented || (frames > 0)) {
             ++frames;
             asTold += oriented ? 1 : 0;
-            asCoded += ((frame.rotation() == QtVideo::Rotation::None) && !frame.mirrored()) ? 1 : 0;
+            asCoded.append((frame.rotation() == QtVideo::Rotation::None) && !frame.mirrored());
         }
     });
     stream.receiver->setActive(true);
     QVERIFY(stream.waitForState(VideoReceiver::State::Connecting));
     QVERIFY(stream.sender.start(stream.port));
-    QVERIFY_TRUE_WAIT(frames >= 12, TestTimeout::mediumMs());
     if (cancelled) {
-        // Turned for the first two frames of each five, so for half of twelve at most.
-        QCOMPARE(asTold + asCoded, frames);
-        QVERIFY2(asCoded >= asTold, qPrintable(QStringLiteral("%1 of %2 frames as coded").arg(asCoded).arg(frames)));
+        // Turned for the first two frames of each five. Any ten in a row will do, as a slow host drops frames at first.
+        const auto turnedInTime = [&asCoded] { return (asCoded.size() >= 10) && (asCoded.last(10).count(true) == 6); };
+        QVERIFY_TRUE_WAIT(turnedInTime(), TestTimeout::mediumMs());
+        QCOMPARE(asTold + asCoded.count(true), frames);
         return;
     }
+    QVERIFY_TRUE_WAIT(frames >= 12, TestTimeout::mediumMs());
     QCOMPARE(asTold, frames);
     QCOMPARE(stream.receiver->pictureOriented(), (degrees != 0) || mirrored);
     QVERIFY_TRUE_WAIT(stream.receiver->videoSize() == ((degrees == 90) ? kContractFrameSize.transposed() : kContractFrameSize), TestTimeout::mediumMs());
@@ -667,7 +669,7 @@ void VideoReceiverContractTest::_testLostPacketsDontFreezePicture()
     QFETCH(QString, scheme);
     QFETCH(QString, resource);
     _ignoreBackendLogs();
-    // A decoder that is slow to start has the display queue drop frames, and the keyframe this asks for is held here.
+    // On a busy host the display queue drops frames, and the keyframe this asks for is held here.
     ignoreLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^No keyframe within")));
 
     ContractStream stream(static_cast<ContractBackend>(backend), /*autoReconnect=*/false, resource);
@@ -683,6 +685,8 @@ void VideoReceiverContractTest::_testLostPacketsDontFreezePicture()
         const int framesSent = stream.sender.frames();
         return UnitTest::waitForCondition([&stream, framesSent, count] { return stream.sender.frames() >= (framesSent + count); }, TestTimeout::mediumDuration(), u"frames sent");
     };
+    // Past the frames a decoder that is slow to start has the display queue drop, and the keyframe they are followed by.
+    QVERIFY(waitForSentFrames(GstTest::kStreamFrameRate));
     stream.sender.holdKeyframes(true);
     stream.sender.dropPackets(3);
     QVERIFY(waitForSentFrames(10));
@@ -692,15 +696,15 @@ void VideoReceiverContractTest::_testLostPacketsDontFreezePicture()
 
     // The picture goes on without a keyframe to mend it.
     QSignalSpy shown(stream.output->videoSink(), &QVideoSink::videoFrameChanged);
-    if (resource == QLatin1StringView(GstTest::kH265Stream)) {
-        if (static_cast<ContractBackend>(backend) == ContractBackend::QtMultimedia) {
-            QEXPECT_FAIL("", "Qt defect, seen in Qt 6.12.1: no H.265 picture that refers to a lost one is shown", Continue);
-        } else if (stream.receiver->stats().decoder.startsWith(QLatin1StringView("vtdec"))) {
-            QEXPECT_FAIL("", "Apple's VideoToolbox drops every H.265 picture that refers to a lost one", Continue);
-        }
+    const bool h265 = (resource == QLatin1StringView(GstTest::kH265Stream));
+    if (h265 && (static_cast<ContractBackend>(backend) == ContractBackend::QtMultimedia)) {
+        QEXPECT_FAIL("", "Qt defect, seen in Qt 6.12.1: no H.265 picture that refers to a lost one is shown", Continue);
     }
-    // Not a QTRY macro, which checks twice: QEXPECT_FAIL covers the first check only.
-    QVERIFY(QTest::qWaitFor([&shown] { return shown.count() >= 10; }, TestTimeout::mediumMs()));
+    // Apple's VideoToolbox drops every H.265 picture that refers to a lost one in hardware, and shows them in software.
+    if (!h265 || !stream.receiver->stats().decoder.startsWith(QLatin1StringView("vtdec"))) {
+        // Not a QTRY macro, which checks twice: QEXPECT_FAIL covers the first check only.
+        QVERIFY(QTest::qWaitFor([&shown] { return shown.count() >= 10; }, TestTimeout::mediumMs()));
+    }
 
     // A keyframe mends it.
     stream.sender.holdKeyframes(false);
