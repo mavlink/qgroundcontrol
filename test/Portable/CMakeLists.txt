@@ -122,6 +122,9 @@ target_link_libraries(ChecksumsTest PRIVATE QGCChecksums)
 qgc_add_portable_test(WireFieldsTest ../Utilities/Parsing/Wire/WireFieldsTest)
 target_link_libraries(WireFieldsTest PRIVATE QGCWire)
 
+qgc_add_portable_test(BackgroundJobTest ../Utilities/Concurrency/BackgroundJobTest)
+target_link_libraries(BackgroundJobTest PRIVATE QGCConcurrency)
+
 qgc_add_portable_test(ExponentialBackoffTest ../Utilities/Timing/ExponentialBackoffTest)
 target_link_libraries(ExponentialBackoffTest PRIVATE QGCTiming)
 

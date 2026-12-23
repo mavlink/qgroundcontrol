@@ -1,12 +1,10 @@
 #include "QGCCompressionJobTest.h"
 
-#include <atomic>
 #include <memory>
 #include <stdexcept>
 
 #include <QtCore/QFileInfo>
 #include <QtCore/QPointer>
-#include <QtCore/QSemaphore>
 #include <QtCore/QThread>
 #include <QtCore/QThreadPool>
 #include <QtTest/QSignalSpy>
@@ -21,15 +19,6 @@ namespace {
 
 /// Limit of what the decompression jobs of these tests write, which is a few KiB
 constexpr qint64 kCompressionJobTestMaxBytes = 1024 * 1024;
-
-/// What _testDeletedWhileRunning shares with the worker, which may outlive the test function if the test fails
-struct QGCCompressionJobTestHeldWorker
-{
-    QSemaphore held;     ///< Released by the worker once it is in the callback
-    QSemaphore proceed;  ///< Lets the worker leave the callback
-    std::atomic_int calls{0};
-    std::atomic_bool inCallback{false};
-};
 
 }  // namespace
 
@@ -72,7 +61,7 @@ void QGCCompressionJobTest::_testExtraction()
     QObject context;
     QList<Compression::Outcome> outcomes;
     QThread* callbackThread = nullptr;
-    QPointer<CompressionJob> job;
+    QPointer<BackgroundJob> job;
     qreal progressAtCallback = -1.0;
     const Compression::ExtractOptions options{.filter = filter, .progress = [progressContinues](qint64, qint64) { return progressContinues; }};
     job = CompressionJob::startExtraction(&context, archivePath, outputDir, options, [&](const Compression::Outcome& outcome) {
@@ -82,7 +71,7 @@ void QGCCompressionJobTest::_testExtraction()
     });
     QVERIFY(job);
     QCOMPARE(job->parent(), &context);
-    QSignalSpy progressSpy(job.data(), &CompressionJob::progressChanged);
+    QSignalSpy progressSpy(job.data(), &BackgroundJob::progressChanged);
 
     QTRY_VERIFY_WITH_TIMEOUT(job.isNull(), TestTimeout::mediumMs());
     QCOMPARE(outcomes.size(), 1);
@@ -123,7 +112,7 @@ void QGCCompressionJobTest::_testExtractionFilterThrows()
 
     QObject context;
     QList<Compression::Outcome> outcomes;
-    const QPointer<CompressionJob> job = CompressionJob::startExtraction(
+    const QPointer<BackgroundJob> job = CompressionJob::startExtraction(
         &context, QStringLiteral(":/unittest/tree.zip"), outputDir, {.filter = [standardException](const Compression::ArchiveEntry& entry) -> bool {
             // Thrown after a file and a directory have been written
             if (entry.name == "data/values.json") {
@@ -178,7 +167,7 @@ void QGCCompressionJobTest::_testDecompression()
     QObject context;
     QList<Compression::Outcome> outcomes;
     QThread* callbackThread = nullptr;
-    const QPointer<CompressionJob> job = CompressionJob::startDecompression(&context, inputPath, outputPath, maxBytes, [&](const Compression::Outcome& outcome) {
+    const QPointer<BackgroundJob> job = CompressionJob::startDecompression(&context, inputPath, outputPath, maxBytes, [&](const Compression::Outcome& outcome) {
         outcomes.append(outcome);
         callbackThread = QThread::currentThread();
     });
@@ -211,9 +200,9 @@ void QGCCompressionJobTest::_testDecompressionProgressOfUnknownSize()
 
     QObject context;
     QList<Compression::Outcome> outcomes;
-    const QPointer<CompressionJob> job = CompressionJob::startDecompression(
+    const QPointer<BackgroundJob> job = CompressionJob::startDecompression(
         &context, inputPath, tempFilePath(QStringLiteral("zeros.bin")), 4 * 1024 * 1024, [&outcomes](const Compression::Outcome& outcome) { outcomes.append(outcome); });
-    QSignalSpy progressSpy(job.data(), &CompressionJob::progressChanged);
+    QSignalSpy progressSpy(job.data(), &BackgroundJob::progressChanged);
     QTRY_VERIFY_WITH_TIMEOUT(job.isNull(), TestTimeout::mediumMs());
     QCOMPARE(outcomes.size(), 1);
     QCOMPARE(outcomes.first().error, Compression::Error::SizeLimitExceeded);
@@ -258,10 +247,10 @@ void QGCCompressionJobTest::_testCancelledWhileRunning()
     QObject context;
     bool calledBack = false;
     const auto done = [&calledBack](const Compression::Outcome&) { calledBack = true; };
-    const QPointer<CompressionJob> job =
+    const QPointer<BackgroundJob> job =
         extract ? CompressionJob::startExtraction(&context, inputPath, outputPath, {}, done) : CompressionJob::startDecompression(&context, inputPath, outputPath, 0, done);
     qreal firstProgress = 0.0;
-    connect(job.data(), &CompressionJob::progressChanged, this, [&job, &firstProgress](qreal progress) {
+    connect(job.data(), &BackgroundJob::progressChanged, this, [&job, &firstProgress](qreal progress) {
         if (qFuzzyIsNull(firstProgress)) {
             firstProgress = progress;
             job->cancel();
@@ -274,73 +263,6 @@ void QGCCompressionJobTest::_testCancelledWhileRunning()
     QVERIFY(firstProgress < 1.0);
     QVERIFY(!calledBack);
     QCOMPARE(ArchiveFixtures::entriesBelow(tempDirPath()), QStringList{inputName});
-}
-
-// The destructor of a job returns only once its worker has stopped: no callback of the caller is left running with
-// what it captured, and what the operation had written is removed before the caller removes more
-void QGCCompressionJobTest::_testDeletedWhileRunning()
-{
-    const QString outputDir = tempFilePath(QStringLiteral("output"));
-    const QString archivePath =
-        writeTempFile(QStringLiteral("two.zip"), ArchiveFixtures::makeZip({{.name = "first.txt", .data = QByteArray(600, 'a')}, {.name = "second.txt", .data = "second"}}));
-
-    // The progress callback of the caller holds the worker at its second call, which follows the data of the first
-    // file, until the context is being destroyed. Then it cancels the extraction, whose output the worker removes
-    const auto worker = std::make_shared<QGCCompressionJobTestHeldWorker>();
-    auto context = std::make_unique<QObject>();
-    connect(context.get(), &QObject::destroyed, this, [worker]() { worker->proceed.release(); });
-    bool calledBack = false;
-    const QPointer<CompressionJob> job = CompressionJob::startExtraction(
-        context.get(), archivePath, outputDir,
-        {.progress =
-             [worker](qint64, qint64) {
-                 if (++worker->calls != 2) {
-                     return true;
-                 }
-                 worker->inCallback = true;
-                 worker->held.release();
-                 worker->proceed.acquire();
-                 worker->inCallback = false;
-                 return false;
-             }},
-        [&calledBack](const Compression::Outcome&) { calledBack = true; });
-    QVERIFY(worker->held.tryAcquire(1, TestTimeout::mediumMs()));
-    QVERIFY(QFileInfo::exists(outputDir + QStringLiteral("/first.txt")));
-
-    context.reset();
-
-    // No event is handled in between: the destructor waited for the worker
-    QVERIFY(job.isNull());
-    QVERIFY(!worker->inCallback);
-    QVERIFY(!QFileInfo::exists(outputDir));
-    QVERIFY(!calledBack);
-}
-
-// The callback may delete the job through its context. The job has let go of the callback by then: destroyed with
-// the job, the callback would lose what it captured while it runs
-void QGCCompressionJobTest::_testCallbackDeletesContext()
-{
-    auto context = std::make_unique<QObject>();
-    // Held by the test and by the callback
-    const auto captured = std::make_shared<int>(0);
-    long holdersAfterDelete = 0;
-    int calls = 0;
-    const QPointer<CompressionJob> job = CompressionJob::startExtraction(
-        context.get(), ArchiveFixtures::zipResource, tempFilePath(QStringLiteral("output")), {}, [captured, &context, &holdersAfterDelete, &calls](const Compression::Outcome&) {
-            // Read first, for the case that the callback is destroyed while it runs
-            std::unique_ptr<QObject>& owner = context;
-            long& holders = holdersAfterDelete;
-            int& count = calls;
-            const std::weak_ptr<int> watched = captured;
-
-            owner.reset();
-            holders = watched.use_count();
-            ++count;
-        });
-
-    QTRY_VERIFY_WITH_TIMEOUT(job.isNull(), TestTimeout::mediumMs());
-    QCOMPARE(calls, 1);
-    QCOMPARE(holdersAfterDelete, 2L);
 }
 
 void QGCCompressionJobTest::_testEndedWithoutCallback_data()
@@ -378,7 +300,7 @@ void QGCCompressionJobTest::_testEndedWithoutCallback()
     auto context = std::make_unique<QObject>();
     bool calledBack = false;
     const auto done = [&calledBack](const Compression::Outcome&) { calledBack = true; };
-    const QPointer<CompressionJob> job = extract
+    const QPointer<BackgroundJob> job = extract
         ? CompressionJob::startExtraction(context.get(), ArchiveFixtures::zipResource, outputPath, {}, done)
         : CompressionJob::startDecompression(context.get(), inputPath, outputPath, kCompressionJobTestMaxBytes, done);
 
@@ -417,7 +339,7 @@ void QGCCompressionJobTest::_testRunsBesideGlobalPool()
 
     QObject context;
     QList<Compression::Outcome> outcomes;
-    const QPointer<CompressionJob> job = CompressionJob::startExtraction(
+    const QPointer<BackgroundJob> job = CompressionJob::startExtraction(
         &context, ArchiveFixtures::zipResource, tempFilePath(QStringLiteral("output")), {}, [&outcomes](const Compression::Outcome& outcome) { outcomes.append(outcome); });
 
     QTRY_VERIFY_WITH_TIMEOUT(job.isNull(), TestTimeout::mediumMs());

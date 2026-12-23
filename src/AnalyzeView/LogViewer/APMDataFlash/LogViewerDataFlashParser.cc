@@ -392,7 +392,7 @@ void _appendEvent(QVariantList& events, double timestampSecs, const QString& typ
 
 namespace DataFlashParser {
 
-LogParseResult parseFile(const QString& filePath, const ProgressCallback& progressCallback, const CancelToken& cancelToken)
+LogParseResult parseFile(const QString& filePath, const ProgressCallback& progressCallback, const CancelCheck& isCancelled)
 {
     LogParseResult result;
     result.sourceType = LogParseResult::SourceType::APMDataFlash;
@@ -485,7 +485,7 @@ LogParseResult parseFile(const QString& filePath, const ProgressCallback& progre
     const auto parseRecord = [&](uint8_t msgType, const char* payload, int payloadSize, const APMDataFlashUtility::MessageFormat& fmt) {
         const QMap<QString, QVariant> values = APMDataFlashUtility::parseMessage(payload, payloadSize, fmt);
         if (values.isEmpty()) {
-            return !cancelToken || !cancelToken->load(std::memory_order_relaxed);
+            return !isCancelled || !isCancelled();
         }
         const double timestampSecs = _extractTimestampSeconds(values);
         if (timestampSecs >= 0.0) {
@@ -598,11 +598,11 @@ LogParseResult parseFile(const QString& filePath, const ProgressCallback& progre
                 plottableFieldSet.insert(fieldName);
             }
         }
-        return !cancelToken || !cancelToken->load(std::memory_order_relaxed);
+        return !isCancelled || !isCancelled();
     };
     APMDataFlashUtility::iterateMessages(bytes.constData(), bytes.size(), formats, parseRecord, progressCallback);
 
-    if (cancelToken && cancelToken->load(std::memory_order_relaxed)) {
+    if (isCancelled && isCancelled()) {
         return result;  // cancelled; ok remains false
     }
 

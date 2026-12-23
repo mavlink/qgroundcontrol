@@ -32,9 +32,10 @@ include(CompressionLibraries.cmake)
 
 target_link_libraries(
     QGCCompression
-    PUBLIC Qt6::Core
+    PUBLIC
+        Qt6::Core
+        QGCConcurrency
     PRIVATE
-        Qt6::Concurrent
         LibArchive::LibArchive
         ZLIB::ZLIB
         LibLZMA::LibLZMA

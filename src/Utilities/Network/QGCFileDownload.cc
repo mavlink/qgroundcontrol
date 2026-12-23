@@ -543,5 +543,5 @@ void QGCFileDownload::_startDecompression()
 
     _decompressionJob = CompressionJob::startDecompression(this, _localPath, decompressedPath, Compression::kDefaultMaxDecompressedFileBytes,
                                                            [this, decompressedPath](const Compression::Outcome& outcome) { _onDecompressionFinished(outcome, decompressedPath); });
-    connect(_decompressionJob, &CompressionJob::progressChanged, this, &QGCFileDownload::decompressionProgress);
+    connect(_decompressionJob, &BackgroundJob::progressChanged, this, &QGCFileDownload::decompressionProgress);
 }

@@ -13,9 +13,9 @@
 
 #include "QGCNetworkHelper.h"
 
+class BackgroundJob;
 class QNetworkAccessManager;
 class QAbstractNetworkCache;
-class CompressionJob;
 namespace Compression {
 
 struct Outcome;
@@ -225,7 +225,7 @@ private:
 
     QNetworkAccessManager* _networkManager = nullptr;
     QNetworkReply* _currentReply = nullptr;
-    QPointer<CompressionJob> _decompressionJob;
+    QPointer<BackgroundJob> _decompressionJob;
     QSaveFile* _outputFile = nullptr;
     std::unique_ptr<QCryptographicHash> _receivedHash;
 

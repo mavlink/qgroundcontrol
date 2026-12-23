@@ -12,7 +12,7 @@
 
 namespace ULogParser {
 
-LogParseResult parseFile(const QString& filePath, const ProgressCallback& progressCallback, const CancelToken& cancelToken)
+LogParseResult parseFile(const QString& filePath, const ProgressCallback& progressCallback, const CancelCheck& isCancelled)
 {
     LogParseResult result;
 
@@ -68,8 +68,8 @@ LogParseResult parseFile(const QString& filePath, const ProgressCallback& progre
         const qint64 chunk = (remaining < kChunkSize) ? remaining : kChunkSize;
         reader.readChunk(reinterpret_cast<const uint8_t*>(raw) + offset, static_cast<size_t>(chunk));
         offset += chunk;
-        if (cancelToken && cancelToken->load(std::memory_order_relaxed)) {
-            return result;  // cancelled; result.ok is false, discarded by requestId guard
+        if (isCancelled && isCancelled()) {
+            return result;  // cancelled; result.ok is false, and the job drops the result
         }
         if (progressCallback) {
             progressCallback(static_cast<float>(offset) / static_cast<float>(fileSize));

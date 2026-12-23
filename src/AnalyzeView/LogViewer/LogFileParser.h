@@ -1,12 +1,10 @@
 #pragma once
 
-#include <atomic>
-#include <memory>
-
 #include <QtCore/QDateTime>
 #include <QtCore/QHash>
 #include <QtCore/QObject>
 #include <QtCore/QPointF>
+#include <QtCore/QPointer>
 #include <QtCore/QString>
 #include <QtCore/QStringList>
 #include <QtCore/QVariant>
@@ -15,6 +13,8 @@
 #include <QtCore/QtGlobal>
 #include <QtPositioning/QGeoCoordinate>
 #include <QtQmlIntegration/QtQmlIntegration>
+
+class BackgroundJob;
 
 /// \brief Unified log file parser for both DataFlash (.bin/.log) and PX4 ULog (.ulg) files.
 ///
@@ -130,6 +130,7 @@ signals:
 
 private:
     void _setParseError(const QString& error);
+    void _onParsed(const QString& filePath, const struct LogParseResult& result);
     void _applyResult(const struct LogParseResult& result);
 
     bool _parseComplete = false;
@@ -146,11 +147,10 @@ private:
     double _minTimestamp = -1.0;
     double _maxTimestamp = -1.0;
     int _sampleCount = 0;
-    quint64 _parseRequestId = 0;
     QDateTime _startTime;
     bool _parsing = false;
     float _parseProgress = 0.f;
-    std::shared_ptr<std::atomic<bool>> _cancelToken;
+    QPointer<BackgroundJob> _parseJob;
 
     QStringList _modeNames;
     QHash<QString, int> _modeColorCache;

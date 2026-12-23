@@ -657,10 +657,10 @@ bool QGCMapEngineManager::importArchive(const QString& archivePath)
     setActionProgress(0);
 
     const auto filter = [](const Compression::ArchiveEntry& entry) { return !entry.isDirectory && isTileDatabaseName(entry.name); };
-    const CompressionJob* const job = CompressionJob::startExtraction(
+    const BackgroundJob* const job = CompressionJob::startExtraction(
         this, archivePath, extractionDir->path(), {.filter = filter},
         [this, extractionDir](const Compression::Outcome& outcome) { _handleExtractionFinished(outcome, extractionDir); });
-    connect(job, &CompressionJob::progressChanged, this, &QGCMapEngineManager::_handleExtractionProgress);
+    connect(job, &BackgroundJob::progressChanged, this, &QGCMapEngineManager::_handleExtractionProgress);
     return true;
 }
 

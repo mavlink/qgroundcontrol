@@ -2,9 +2,7 @@
 
 #include <utility>
 
-#include <QtConcurrent/QtConcurrentRun>
 #include <QtCore/QCoreApplication>
-#include <QtCore/QPromise>
 #include <QtCore/QThreadPool>
 
 #include "Compression.h"
@@ -14,8 +12,8 @@ QGC_LOGGING_CATEGORY(CompressionJobLog, "Utilities.CompressionJob")
 
 namespace {
 
-/// The pool of CompressionJob. Two threads: an operation is bound by the disk, so more would not make the jobs
-/// faster, and a second one lets a short decompression run beside a long extraction
+/// Two threads: an operation is bound by the disk, so more would not make the jobs faster, and a second one lets a
+/// short decompression run beside a long extraction
 class CompressionJobThreadPool : public QThreadPool
 {
 public:
@@ -28,132 +26,87 @@ public:
 
 Q_GLOBAL_STATIC(CompressionJobThreadPool, compressionJobThreadPool)
 
-}  // namespace
-
-CompressionJob::CompressionJob(QObject* context, Callback done)
-    : QObject(context)
-    , _done(std::move(done))
+/// Progress of an operation, from 0.0 to 1.0
+qreal progressOf(qint64 bytesProcessed, qint64 totalBytes)
 {
-    // Connected before the future is set, as Qt asks
-    connect(&_watcher, &QFutureWatcher<Compression::Outcome>::progressValueChanged, this, &CompressionJob::_onProgressValueChanged);
-    connect(&_watcher, &QFutureWatcher<Compression::Outcome>::finished, this, &CompressionJob::_onFutureFinished);
-}
-
-CompressionJob::~CompressionJob()
-{
-    _watcher.cancel();
-    _watcher.waitForFinished();
-}
-
-CompressionJob* CompressionJob::startExtraction(QObject* context, const QString& archivePath, const QString& outputDirectoryPath, Compression::ExtractOptions options,
-                                                Callback done)
-{
-    qCDebug(CompressionJobLog) << "Extracting" << archivePath << "to" << outputDirectoryPath;
-
-    auto* const job = new CompressionJob(context, std::move(done));
-    job->_start([archivePath, outputDirectoryPath, options = std::move(options)](const Compression::ProgressCallback& progress) {
-        Compression::ExtractOptions jobOptions = options;
-        jobOptions.progress = [&progress, &callerProgress = options.progress](qint64 bytesProcessed, qint64 totalBytes) {
-            return progress(bytesProcessed, totalBytes) && (!callerProgress || callerProgress(bytesProcessed, totalBytes));
-        };
-        return Compression::extractArchive(archivePath, outputDirectoryPath, jobOptions);
-    });
-    return job;
-}
-
-CompressionJob* CompressionJob::startDecompression(QObject* context, const QString& inputPath, const QString& outputPath, qint64 maxBytes, Callback done)
-{
-    qCDebug(CompressionJobLog) << "Decompressing" << inputPath << "to" << outputPath;
-
-    auto* const job = new CompressionJob(context, std::move(done));
-    job->_start([inputPath, outputPath, maxBytes](const Compression::ProgressCallback& progress) {
-        return Compression::decompressFileToFile(inputPath, outputPath, progress, maxBytes);
-    });
-    return job;
-}
-
-QThreadPool* CompressionJob::threadPool()
-{
-    return compressionJobThreadPool();
-}
-
-void CompressionJob::cancel()
-{
-    qCDebug(CompressionJobLog) << "Cancelling the operation";
-    _watcher.cancel();
-}
-
-void CompressionJob::_onProgressValueChanged(int progressValue)
-{
-    const qreal progress = static_cast<qreal>(progressValue) / 100.0;
-    if (!qFuzzyCompare(_progress, progress)) {
-        _progress = progress;
-        emit progressChanged(_progress);
+    if (totalBytes > 0) {
+        return static_cast<qreal>(bytesProcessed) / static_cast<qreal>(totalBytes);
     }
+    // Unknown total: grows towards one half
+    const qreal megabytes = static_cast<qreal>(bytesProcessed) / 1048576.0;
+    return 0.5 * (1.0 - (1.0 / (1.0 + megabytes)));
 }
 
-void CompressionJob::_onFutureFinished()
+/// Run an operation, which receives a progress callback that returns false once the job is cancelled
+BackgroundJob* startJob(QObject* context, std::function<Compression::Outcome(const Compression::ProgressCallback&)> operation, CompressionJob::Callback done)
 {
-    deleteLater();
-    // Also if cancel() came too late to stop the operation. A future that is cancelled may have no result
-    if (_watcher.isCanceled()) {
-        qCDebug(CompressionJobLog) << "Operation cancelled";
-        return;
-    }
-
-    // An operation that succeeded has reported progress 1.0 by now: the worker sets the value that ends the range,
-    // which a future always passes on, before its result
-    const Compression::Outcome outcome = _watcher.result();
-    qCDebug(CompressionJobLog) << "Operation finished:" << outcome.error << outcome.message;
-
-    // Taken out first: the callback may delete the job through its context
-    const Callback done = std::exchange(_done, nullptr);
-    if (done) {
-        done(outcome);
-    }
-}
-
-void CompressionJob::_start(Work work)
-{
-    // QtConcurrent passes in the promise of the returned future, through which progress is reported
-    auto run = [work = std::move(work)](QPromise<Compression::Outcome>& promise) {
-        promise.setProgressRange(0, 100);
-
-        const auto progressCallback = [&promise](qint64 bytesProcessed, qint64 totalBytes) -> bool {
-            if (promise.isCanceled()) {
+    const auto work = [operation = std::move(operation)](BackgroundJob::Control& control) {
+        const auto progressCallback = [&control](qint64 bytesProcessed, qint64 totalBytes) {
+            if (control.isCancelled()) {
                 return false;
             }
-
-            int progressValue = 0;
-            if (totalBytes > 0) {
-                progressValue = static_cast<int>((bytesProcessed * 100) / totalBytes);
-            } else if (bytesProcessed > 0) {
-                // Unknown total: asymptotic progress
-                const double normalized = static_cast<double>(bytesProcessed) / 1048576.0;
-                progressValue = static_cast<int>(50.0 * (1.0 - (1.0 / (1.0 + normalized))));
-            }
-
-            promise.setProgressValue(progressValue);
+            control.setProgress(progressOf(bytesProcessed, totalBytes));
             return true;
         };
 
         Compression::Outcome outcome{.error = Compression::Error::InternalError, .message = QCoreApplication::translate("Compression", "Internal error")};
         try {
-            outcome = work(progressCallback);
+            outcome = operation(progressCallback);
         } catch (const std::exception& e) {
             // An exception thrown by an entry filter ends its extraction
             qCDebug(CompressionJobLog) << "Exception during compression operation:" << e.what();
             outcome.detail = QString::fromUtf8(e.what());
         } catch (...) {
-            // Also what is no std::exception: an exception that leaves this function is thrown again where the
-            // result is read, on the thread of the job
+            // Also what is no std::exception: the work of a job must not throw
             qCDebug(CompressionJobLog) << "Exception of an unknown type during compression operation";
         }
 
         if (outcome) {
-            promise.setProgressValue(100);
+            control.setProgress(1.0);
         }
-        promise.addResult(outcome);
+        return outcome;
     };
-    _watcher.setFuture(QtConcurrent::run(threadPool(), std::move(run)));
+    return BackgroundJob::start(context, CompressionJob::threadPool(), work, [done = std::move(done)](const Compression::Outcome& outcome) {
+        qCDebug(CompressionJobLog) << "Operation finished:" << outcome.error << outcome.message;
+        if (done) {
+            done(outcome);
+        }
+    });
 }
+
+}  // namespace
+
+namespace CompressionJob {
+
+BackgroundJob* startExtraction(QObject* context, const QString& archivePath, const QString& outputDirectoryPath, Compression::ExtractOptions options, Callback done)
+{
+    qCDebug(CompressionJobLog) << "Extracting" << archivePath << "to" << outputDirectoryPath;
+
+    return startJob(
+        context,
+        [archivePath, outputDirectoryPath, options = std::move(options)](const Compression::ProgressCallback& progress) {
+            Compression::ExtractOptions jobOptions = options;
+            jobOptions.progress = [&progress, &callerProgress = options.progress](qint64 bytesProcessed, qint64 totalBytes) {
+                return progress(bytesProcessed, totalBytes) && (!callerProgress || callerProgress(bytesProcessed, totalBytes));
+            };
+            return Compression::extractArchive(archivePath, outputDirectoryPath, jobOptions);
+        },
+        std::move(done));
+}
+
+BackgroundJob* startDecompression(QObject* context, const QString& inputPath, const QString& outputPath, qint64 maxBytes, Callback done)
+{
+    qCDebug(CompressionJobLog) << "Decompressing" << inputPath << "to" << outputPath;
+
+    return startJob(
+        context,
+        [inputPath, outputPath, maxBytes](const Compression::ProgressCallback& progress) { return Compression::decompressFileToFile(inputPath, outputPath, progress, maxBytes); },
+        std::move(done));
+}
+
+QThreadPool* threadPool()
+{
+    return compressionJobThreadPool();
+}
+
+}  // namespace CompressionJob

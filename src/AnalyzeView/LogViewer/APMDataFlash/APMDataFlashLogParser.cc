@@ -4,9 +4,7 @@
 #include <cmath>
 #include <limits>
 
-#include <QtConcurrent/QtConcurrent>
 #include <QtCore/QFile>
-#include <QtCore/QFutureWatcher>
 #include <QtCore/QHash>
 #include <QtCore/QSet>
 
@@ -739,7 +737,6 @@ APMDataFlashLogParser::~APMDataFlashLogParser()
 
 bool APMDataFlashLogParser::parseFile(const QString& filePath)
 {
-    ++_parseRequestId;  // Invalidate any in-flight async parse results.
     clear();
     const ParseResult result = _parseDataFlashFile(filePath);
     if (!result.ok) {
@@ -774,58 +771,6 @@ bool APMDataFlashLogParser::parseFile(const QString& filePath)
     emit parseCompleteChanged();
     qCDebug(APMDataFlashLogParserLog) << "Parsed fields" << _availableFields.count() << "parameters" << _parameters.count() << "events" << _events.count();
     return true;
-}
-
-void APMDataFlashLogParser::parseFileAsync(const QString& filePath)
-{
-    const quint64 requestId = ++_parseRequestId;
-    clear();
-
-    auto* watcher = new QFutureWatcher<ParseResult>(this);
-    (void) connect(watcher, &QFutureWatcher<ParseResult>::finished, this, [this, watcher, filePath, requestId]() {
-        const ParseResult result = watcher->result();
-        watcher->deleteLater();
-
-        if (requestId != _parseRequestId) {
-            // A newer parse request has superseded this result.
-            return;
-        }
-
-        if (!result.ok) {
-            _setParseError(result.errorMessage);
-            emit parseFileFinished(filePath, false, result.errorMessage);
-            return;
-        }
-
-        _availableFields = result.availableFields;
-        _plottableFields = result.plottableFields;
-        _parameters = result.parameters;
-        _events = result.events;
-        _messages = result.messages;
-        _modeSegments = result.modeSegments;
-        _fieldSamples = result.fieldSamples;
-        _sampleCount = result.sampleCount;
-        _detectedVehicleType = result.detectedVehicleType;
-        emit availableFieldsChanged();
-        emit plottableFieldsChanged();
-        emit parametersChanged();
-        emit eventsChanged();
-        emit messagesChanged();
-        emit modeSegmentsChanged();
-        emit detectedVehicleTypeChanged();
-        if (_minTimestamp != result.minTimestamp || _maxTimestamp != result.maxTimestamp) {
-            _minTimestamp = result.minTimestamp;
-            _maxTimestamp = result.maxTimestamp;
-            emit timeRangeChanged();
-        }
-        emit sampleCountChanged();
-
-        _parseComplete = true;
-        emit parseCompleteChanged();
-        emit parseFileFinished(filePath, true, QString());
-    });
-
-    watcher->setFuture(QtConcurrent::run([filePath]() { return _parseDataFlashFile(filePath); }));
 }
 
 void APMDataFlashLogParser::clear()
