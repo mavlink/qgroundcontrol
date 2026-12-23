@@ -31,13 +31,15 @@ Who saves (with the default `save-cache: auto`):
 
 | Run | GitHub storage | S3 |
 | --- | --- | --- |
-| Pull request | No compiler, moc, CPM, or GStreamer SDK saves, only configure-check results; restores the default branch's | Saves to its PR scope, forks included |
+| Pull request | Compiler and moc caches as a snapshot only, and configure-check results; no CPM or GStreamer SDK saves. Restores its own snapshot, else the default branch's | Saves to its PR scope, forks included |
 | Merge queue | No saves (the ref is deleted, so nothing could restore them) | No saves |
 | Other events | Saves | Saves |
 
-- PR copies on GitHub storage cost upload time and, for CPM, evicted shared entries.
-- On S3, a PR skips a compiler or moc save when the build missed that cache fewer than 20 times
-  (`PR_SAVE_MIN_MISSES`), because each save uploads a multi-GB archive.
+- PR copies in GitHub's cache would evict shared entries, so a PR whose snapshot upload fails saves
+  nothing. Without snapshots, a PR that changes compile flags compiled from scratch on every push:
+  25 to 44 minutes for the macOS Release leg, which takes 5 when warm.
+- A PR skips a compiler or moc save when the build missed that cache fewer than 20 times
+  (`PR_SAVE_MIN_MISSES`), because each save uploads an archive of up to several GB.
 - Before a save, ccache objects and moc entries that the build did not use are dropped
   (`UNUSED_ENTRY_SECONDS`), for Docker builds' objects in the container. One macOS build uses about
   0.5 GB of what had grown to a 3 GB archive, and a restore reads only the newest one.
