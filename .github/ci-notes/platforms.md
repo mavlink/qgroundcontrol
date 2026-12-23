@@ -145,7 +145,8 @@ loading the whole SDK hung or crashed QGC.
 `devcontainer.yml` builds the `devcontainer` target natively for amd64 and arm64, smoke-tests it,
 and opens it through `devcontainer.json`. Only upstream pushes publish `ghcr.io/mavlink/qgc-dev`:
 `latest` from `master`, and `vX.Y.Z` from a [release tag](#release-tags) on a `Stable*` branch.
-`.devcontainer/devcontainer.json` reuses the published layers as a build cache.
+`.devcontainer/devcontainer.json` reuses the published layers as a build cache. Pull requests scan
+the image only when they change `scan-image`, `install_anchore_tool.py`, or the Grype or Syft pin.
 
 ## Quick Start
 
