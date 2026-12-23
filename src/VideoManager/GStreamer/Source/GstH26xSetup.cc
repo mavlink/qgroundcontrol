@@ -192,6 +192,24 @@ GstPadProbeReturn noteKeyframe([[maybe_unused]] GstPad* pad, GstPadProbeInfo* in
     return GST_PAD_PROBE_OK;
 }
 
+/// Sends a keyframe request that reaches a parser's src pad on from its sink pad. The parser would keep it, without a
+/// lock, until the next keyframe (GStreamer 1.28.9): one from another thread meanwhile frees what the streaming thread
+/// is reading.
+GstPadProbeReturn passKeyframeRequestAroundParser(GstPad* pad, GstPadProbeInfo* info, [[maybe_unused]] gpointer data)
+{
+    GstEvent* const event = GST_PAD_PROBE_INFO_EVENT(info);
+    if (!gst_video_event_is_force_key_unit(event)) {
+        return GST_PAD_PROBE_OK;
+    }
+    const GstElementPtr parser = adoptElement(gst_pad_get_parent_element(pad));
+    const GstPadPtr sinkPad = parser ? adoptPad(gst_element_get_static_pad(parser.get(), "sink")) : nullptr;
+    if (!sinkPad) {
+        return GST_PAD_PROBE_DROP;
+    }
+    (void) gst_pad_push_event(sinkPad.get(), event);
+    return GST_PAD_PROBE_HANDLED;
+}
+
 }  // namespace
 
 bool startsAccessUnit(GstBuffer* buffer, bool h265)
@@ -215,6 +233,9 @@ void configureH26xParser(GstElement* element)
     const char* factoryName = factoryNameOf(GST_OBJECT_CAST(element));
     if ((g_strcmp0(factoryName, "h264parse") == 0) || (g_strcmp0(factoryName, "h265parse") == 0)) {
         g_object_set(element, "config-interval", -1, nullptr);
+        if (const GstPadPtr srcPad = adoptPad(gst_element_get_static_pad(element, "src"))) {
+            (void) gst_pad_add_probe(srcPad.get(), GST_PAD_PROBE_TYPE_EVENT_UPSTREAM, passKeyframeRequestAroundParser, nullptr, nullptr);
+        }
     }
 }
 

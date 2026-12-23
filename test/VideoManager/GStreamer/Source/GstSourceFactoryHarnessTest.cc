@@ -1,6 +1,7 @@
 #include "GstSourceFactoryHarnessTest.h"
 
 #include <algorithm>
+#include <utility>
 
 #include <gst/check/gstharness.h>
 #include <gst/gst.h>
@@ -10,6 +11,7 @@
 #include <QtCore/QScopeGuard>
 #include <QtCore/QtEndian>
 
+#include "GStreamerHelpers.h"
 #include "GStreamerTestHelpers.h"
 #include "GstH26xSetup.h"
 #include "GstScoped.h"
@@ -239,6 +241,65 @@ void GstSourceFactoryHarnessTest::_testRepeatsKeyframeRequests()
         sent.append((count == 0) ? ' ' : static_cast<char>('0' + count));
     }
     QCOMPARE(sent, requests);
+}
+
+void GstSourceFactoryHarnessTest::_testKeyframeRequestGoesAroundParser_data()
+{
+    QTest::addColumn<QString>("resource");
+    QTest::addColumn<QByteArray>("codec");
+
+    QTest::newRow("h264") << QString::fromLatin1(GstTest::kH264Stream) << QByteArray("h264");
+    QTest::newRow("h265") << QString::fromLatin1(GstTest::kH265Stream) << QByteArray("h265");
+}
+
+void GstSourceFactoryHarnessTest::_testKeyframeRequestGoesAroundParser()
+{
+    QFETCH(QString, resource);
+    QFETCH(QByteArray, codec);
+
+    QString error;
+    const QList<GstTest::AccessUnit> units = GstTest::loadAccessUnits(resource, &error);
+    QVERIFY2(units.size() > 6, qPrintable(error));
+    QVERIFY(units.at(5).keyframe);
+
+    GstHarness* const parser = gst_harness_new((codec + "parse").constData());
+    const auto teardownParser = qScopeGuard([parser] { gst_harness_teardown(parser); });
+    GStreamer::SourceFactory::configureH26xParser(parser->element);
+    gst_harness_set_src_caps_str(parser, ("video/x-" + codec + ",stream-format=byte-stream,alignment=au").constData());
+    const auto push = [parser, &units](qsizetype index) {
+        GstBuffer* const buffer = gst_buffer_new_memdup(units.at(index).bytes.constData(), static_cast<gsize>(units.at(index).bytes.size()));
+        GST_BUFFER_PTS(buffer) = static_cast<GstClockTime>(index) * (GST_SECOND / GstTest::kStreamFrameRate);
+        return gst_harness_push(parser, buffer);
+    };
+    // The keyframe requests among the events that @p pull takes off the harness, and of those the ones for all headers.
+    const auto countRequests = [parser](GstEvent* (*pull)(GstHarness*) ) {
+        std::pair<int, int> count;
+        while (GstEvent* const event = pull(parser)) {
+            gboolean allHeaders = FALSE;
+            if (gst_video_event_is_force_key_unit(event)) {
+                ++count.first;
+                (void) gst_structure_get_boolean(gst_event_get_structure(event), "all-headers", &allHeaders);
+            }
+            count.second += allHeaders ? 1 : 0;
+            gst_event_unref(event);
+        }
+        return count;
+    };
+    for (qsizetype i = 0; i < 3; ++i) {
+        QCOMPARE(push(i), GST_FLOW_OK);
+    }
+    (void) countRequests(&gst_harness_try_pull_upstream_event);
+
+    const GStreamer::GstPadPtr sink = GStreamer::adoptPad(GST_PAD(gst_object_ref(parser->sinkpad)));
+    GStreamer::requestKeyframe(sink.get());
+    QCOMPARE(countRequests(&gst_harness_try_pull_upstream_event), std::make_pair(1, 1));
+
+    // A parser that kept the request would announce the next keyframe downstream.
+    for (qsizetype i = 3; i < 7; ++i) {
+        QCOMPARE(push(i), GST_FLOW_OK);
+    }
+    QVERIFY(gst_harness_buffers_received(parser) >= 6);
+    QCOMPARE(countRequests(&gst_harness_try_pull_event).first, 0);
 }
 
 UT_REGISTER_TEST(GstSourceFactoryHarnessTest)
