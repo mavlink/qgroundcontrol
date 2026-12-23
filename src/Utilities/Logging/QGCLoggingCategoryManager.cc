@@ -202,6 +202,10 @@ void QGCLoggingCategoryManager::_categoryFilter(QLoggingCategory* category)
         if (categoryName.startsWith(QLatin1String("qt.qml.connections"))) {
             category->setEnabled(QtDebugMsg, false);
             category->setEnabled(QtWarningMsg, false);
+        } else if (categoryName == QLatin1String("qt.multimedia.ffmpeg.mediadataholder")) {
+            // Qt defect, seen in Qt 6.12.1: with it, the player has FFmpeg print each stream's URL to stderr, with the
+            // user name and password in it.
+            category->setEnabled(QtInfoMsg, false);
         }
         return;
     }
