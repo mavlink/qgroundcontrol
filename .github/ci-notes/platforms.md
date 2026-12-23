@@ -40,6 +40,8 @@ settings, publishing, and signing. The [CI overview](../ci-overview.md) has the 
   Every caller names a preset.
 - Windows Debug builds use `lld-link` when available (`QGC_USE_LLD_LINK`). Release keeps `link.exe`, because
   lld-link cannot link IPO (`/GL`) objects.
+- The Windows Debug test leg links the release Qt and C++ runtime (`QGC_USE_RELEASE_QT`). With the debug ones its tests
+  took over four times as long as on Linux, whose Qt is always a release build.
 - All Windows matrices must use the same MSVC generation (`test_cmake_presets.py`).
 
 ## Tests

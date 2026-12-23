@@ -35,7 +35,8 @@
       "cacheVariables": {
         "QGC_ENABLE_GST_VIDEOSTREAMING": "ON",
         "QGC_UNITY_BUILD": "ON",
-        "QGC_USE_LLD_LINK": "ON"
+        "QGC_USE_LLD_LINK": "ON",
+        "QGC_USE_RELEASE_QT": "ON"
       }
     },
     {

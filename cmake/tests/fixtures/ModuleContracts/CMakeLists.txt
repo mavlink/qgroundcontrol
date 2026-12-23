@@ -581,6 +581,38 @@ if(TEST_CASE MATCHES "^helpers-")
         qgc_expect_msvc_linker("" ON GNU OFF "${_fake_lld}")
         qgc_expect_msvc_linker("" ON MSVC ON "${_fake_lld}")
         qgc_expect_msvc_linker("" ON MSVC OFF lld-link)
+    elseif(TEST_CASE STREQUAL "helpers-msvc-runtime")
+        set(CMAKE_BUILD_TYPE Debug)
+        # Compares what a Debug build gets: the runtime, Qt with its two configurations, and a library with none.
+        function(qgc_expect_msvc_runtime release_qt expected)
+            # cmake-lint: disable=C0103
+            set(QGC_USE_RELEASE_QT ${release_qt})
+            qgc_set_msvc_runtime()
+            add_library(Qt${release_qt} STATIC IMPORTED)
+            set_target_properties(
+                Qt${release_qt}
+                PROPERTIES
+                    IMPORTED_CONFIGURATIONS "RELWITHDEBINFO;DEBUG"
+                    IMPORTED_LOCATION_RELWITHDEBINFO /Qt6Core
+                    IMPORTED_LOCATION_DEBUG /Qt6Cored
+            )
+            add_library(Plain${release_qt} STATIC IMPORTED)
+            set_target_properties(
+                Plain${release_qt}
+                PROPERTIES
+                    IMPORTED_LOCATION /plain
+            )
+            # Only the generator resolves these, so a mismatch names a target that does not exist, which fails it.
+            set(_actual "${CMAKE_MSVC_RUNTIME_LIBRARY} $<TARGET_FILE:Qt${release_qt}> $<TARGET_FILE:Plain${release_qt}>")
+            file(
+                GENERATE
+                OUTPUT "${CMAKE_BINARY_DIR}/release-qt-${release_qt}.txt"
+                CONTENT "${_actual} $<TARGET_FILE:$<IF:$<STREQUAL:${_actual},${expected}>,Plain${release_qt},WrongRuntimeOrQt>>"
+                CONDITION $<CONFIG:Debug>
+            )
+        endfunction()
+        qgc_expect_msvc_runtime(ON "MultiThreadedDLL /Qt6Core /plain")
+        qgc_expect_msvc_runtime(OFF "MultiThreadedDebugDLL /Qt6Cored /plain")
     elseif(TEST_CASE STREQUAL "helpers-cpm-missing")
         qgc_require_cpm_added(Example)
     elseif(TEST_CASE STREQUAL "helpers-cpm-invalid-name")

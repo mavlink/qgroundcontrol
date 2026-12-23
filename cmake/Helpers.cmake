@@ -585,6 +585,32 @@ function(qgc_set_msvc_linker)
 endfunction()
 
 # ----------------------------------------------------------------------------
+# qgc_set_msvc_runtime
+# Selects the DLL C++ runtime of MSVC builds. With QGC_USE_RELEASE_QT a Debug build takes the release runtime and the
+# release Qt together, because the two runtimes cannot be mixed. Call before the first find_package(): imported
+# targets copy the configuration mapping when they are created.
+# ----------------------------------------------------------------------------
+function(qgc_set_msvc_runtime)
+    if(NOT QGC_USE_RELEASE_QT)
+        set(CMAKE_MSVC_RUNTIME_LIBRARY
+            "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL"
+            PARENT_SCOPE
+        )
+        return()
+    endif()
+    set(CMAKE_MSVC_RUNTIME_LIBRARY
+        "MultiThreadedDLL"
+        PARENT_SCOPE
+    )
+    # The empty last entry keeps imported targets without configurations usable.
+    set(CMAKE_MAP_IMPORTED_CONFIG_DEBUG
+        "RelWithDebInfo;Release;"
+        PARENT_SCOPE
+    )
+    message(STATUS "QGC: Debug builds link the release Qt and C++ runtime")
+endfunction()
+
+# ----------------------------------------------------------------------------
 # qgc_enable_pie
 # Enables Position Independent Executables (PIE) for improved security
 # Note: MSVC/Windows uses ASLR instead of PIE (enabled by default)

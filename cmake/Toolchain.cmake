@@ -110,7 +110,7 @@ elseif(MSVC)
     # Release PDB beside the exe symbolizes CI crash dumps; installs exclude it. /DEBUG would
     # otherwise drop the /OPT:REF and /OPT:ICF size optimizations.
     add_link_options("$<$<CONFIG:Release>:/DEBUG:FULL;/OPT:REF;/OPT:ICF>")
-    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL")
+    qgc_set_msvc_runtime()
     # Runs after qgc_enable_ipo(), whose /GL objects lld-link cannot link.
     qgc_set_msvc_linker()
 endif()

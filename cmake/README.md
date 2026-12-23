@@ -91,6 +91,10 @@ and multi-config builds, which keep `link.exe`. CMake must find `lld-link` when 
 `cl.exe` or on `PATH`: install LLVM, or add `VC\Tools\Llvm\x64\bin` from Visual Studio's "C++ Clang tools"), or take
 it from `-DCMAKE_LINKER_LLD=<path>` on a fresh configure; otherwise configure keeps `link.exe`.
 
+`QGC_USE_RELEASE_QT` (default `OFF`) links MSVC Debug builds to the release Qt and C++ runtime, as Debug builds on
+other platforms do. QGC's own code stays a Debug build; Qt's internal assertions and the debug runtime's heap and
+iterator checks are lost. Change it only on a fresh configure.
+
 Run the CMake lint hooks on the files you change:
 
 ```bash

@@ -76,6 +76,7 @@ unset(_qgc_debug_build)
 option(QGC_ENABLE_CLANG_TIDY "Enable clang-tidy static analysis during build" OFF)
 option(QGC_TIME_TRACE "Emit per-TU Clang -ftime-trace JSON for build profiling (Clang only)" OFF)
 option(QGC_SPLIT_DWARF "Use -gsplit-dwarf + --gdb-index for faster Debug links (Linux/Android ELF only; marginal win with mold)" OFF)
+option(QGC_USE_RELEASE_QT "Link MSVC Debug builds to the release Qt and C++ runtime, several times faster to run" OFF)
 option(QGC_USE_LLD_LINK "Link MSVC builds without IPO (Debug, RelWithDebInfo) with lld-link (CMake 3.29+)" OFF)
 
 # ============================================================================
