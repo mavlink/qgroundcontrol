@@ -25,7 +25,7 @@ justfile's `set lazy`; Ubuntu's `apt install just` is too old.
 ```text
 tools/
 ├── _bootstrap.py            # Import bootstrap for entry scripts (tools/ on sys.path, CI debug hooks)
-├── analyze.py               # Static analysis and formatting (clang-format, clang-tidy, clazy, qmllint, qmlformat)
+├── analyze.py               # Static analysis and formatting (clang-format, clang-tidy, clazy, cppcheck, qmllint, qmlformat)
 ├── build_profile.py         # Summarize Ninja and Clang time-trace build hotspots
 ├── check_deps.py            # Check for outdated dependencies
 ├── ci_script_index.py       # Generate the CI script index in ci/README.md from module docstrings
@@ -51,6 +51,7 @@ tools/
 │   ├── ccache.conf          # ccache configuration
 │   ├── cliff.toml           # git-cliff release-notes sections (just release-notes)
 │   ├── cmake-format.yaml   # cmake-format and cmake-lint settings
+│   ├── cppcheck.h          # Macros that cppcheck cannot parse without a definition
 │   ├── Doxyfile             # Doxygen API docs, run from the repository root
 │   ├── editorconfig-checker.json # editorconfig-checker exclusions and relaxed checks
 │   ├── gersemirc.yaml       # gersemi CMake formatter trial (manual hook)
@@ -169,8 +170,8 @@ python tools/analyze.py --tool clang-tidy --fix src/Vehicle/   # Apply clang-tid
 python tools/analyze.py --tool clang-tidy --tool clazy --cache-dir .cache/analysis-results
 ```
 
-Other `--tool` values: `qmllint`, `qmlformat` (check only), `vehicle-null-check`,
-`qt-translate-noop-check`.
+Other `--tool` values: `cppcheck` (needs no build), `qmllint`, `qmlformat` (check only),
+`vehicle-null-check`, `qt-translate-noop-check`.
 
 - **File selection:** without paths or `--all`, files changed since the merge base with the default branch
   (or `PR_BASE_SHA`), including uncommitted and untracked ones; with no usable base, every file.
@@ -183,8 +184,8 @@ Other `--tool` values: `qmllint`, `qmlformat` (check only), `vehicle-null-check`
   `cmake --build <dir> --target qgc-analysis-headers` (IWYU also needs `autogen`).
 - **CI's toolchain:** `tools/setup/install_analysis_tools.py` installs it (without IWYU); then
   `source .cache/analysis-tools/env.sh`.
-- **QML:** `--tool qmllint --qml-build` checks against `<build-dir>/qml` after a build, so missing imports,
-  properties, and types are errors.
+- **QML:** `--tool qmllint --qml-build` checks against `<build-dir>/qml` after a build, so it also reports
+  missing imports, properties, and types.
 
 Output files, profiling, and fix behavior are in [analyzers/README.md](analyzers/README.md); CI sharding
 and caching in the [Code Analysis notes](../.github/ci-notes/platforms.md#code-analysis).

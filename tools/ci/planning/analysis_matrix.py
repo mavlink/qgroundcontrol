@@ -67,6 +67,7 @@ FULL_SCAN_INPUTS = (
     "tools/analyzers/clazy.py",
     "tools/analyzers/compiler.py",
     "tools/analyzers/dependencies.py",
+    "tools/analyzers/reporting.py",
     "tools/analyzers/result_cache.py",
     "tools/common/analysis_diagnostics.py",
     "tools/setup/build_clazy.py",

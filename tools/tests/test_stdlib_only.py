@@ -25,6 +25,7 @@ PRE_SETUP_PYTHON_SCRIPTS: tuple[str, ...] = (
     "deploy/docker/smoke_devcontainer.py",  # runs inside the devcontainer image it tests
     "deploy/multipass/run_multipass.py",
     "deploy/vagrant/run_vagrant.py",
+    "tools/analyze.py",  # analysis.yml's cppcheck job
     "tools/ci/cache/gh_cache_cleanup.py",
     "tools/ci/gstreamer/mirror_gstreamer.py",
     "tools/ci/planning/analysis_matrix.py",
@@ -90,6 +91,7 @@ STDLIB_ONLY_SCRIPTS = sorted(
 # Packages behind those scripts, under tools/; every module is probed, not only those the script
 # imports today.
 STDLIB_ONLY_PACKAGES: tuple[str, ...] = (
+    "analyzers",  # analyze.py
     "moccache",  # moccache_launcher.py
     "setup.gstreamer",  # build_gstreamer.py
 )

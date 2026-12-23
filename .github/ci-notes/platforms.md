@@ -182,7 +182,9 @@ from `just deps` fails there. It uses no caches, as on a first setup.
 - PRs get up to four shards, one per 50 estimated compilation units; configuration changes scan
   everything. Header changes include dependents via `clang-scan-deps`.
 - Compiler analysis builds only `qgc-analysis-headers`; it does not compile or link QGC.
-  `qmllint` does a full build. The sanitizers run in `linux.yml`.
+  A dispatched `qmllint` does a full build; on PRs it runs after the build of the coverage leg in
+  `linux.yml`, on the changed QML files. The sanitizers run in `linux.yml` too.
+- cppcheck is a job of its own on PRs: it needs no build and scans `src/` in seconds.
 - clang-tidy is a PyPI wheel pinned by version and SHA-256 in `build-config.json`
   (`analysis.clang_tidy_*`). Clazy and `clang-scan-deps` follow `llvm_version`.
 - Warnings are advisory; errors, missing tools, invalid databases, and timeouts fail the job.

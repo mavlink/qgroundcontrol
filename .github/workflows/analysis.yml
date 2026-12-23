@@ -31,6 +31,7 @@ on:
       - 'tools/analyzers/clazy.py'
       - 'tools/analyzers/compiler.py'
       - 'tools/analyzers/dependencies.py'
+      - 'tools/analyzers/reporting.py'
       - 'tools/analyzers/result_cache.py'
       - 'tools/common/analysis_diagnostics.py'
       - 'tools/setup/build_clazy.py'
@@ -125,6 +126,47 @@ jobs:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: python3 tools/ci/planning/analysis_matrix.py
+
+  # cppcheck reads the sources alone, so it needs none of the analyze job's setup.
+  cppcheck:
+    name: cppcheck Analysis
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      # The merge commit and its parents hold the changed lines.
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Install cppcheck
+        run: python3 tools/ci/runner/apt_install_retry.py --update --label cppcheck cppcheck
+
+      - name: Run cppcheck
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          mkdir -p "${RUNNER_TEMP}/build"
+          python3 tools/analyze.py --tool cppcheck --build-dir "${RUNNER_TEMP}/build" --step-summary --advisory
+
+      - name: Upload Output
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: cppcheck-output
+          path: |
+            ${{ runner.temp }}/build/*-timings.json
+            ${{ runner.temp }}/build/*-diagnostics.json
+          if-no-files-found: ignore
+          retention-days: 7
 
   analyze:
     name: ${{ join(matrix.tools, ' + ') }} Analysis${{ matrix.shard_count > 1 && format(' ({0}/{1})', matrix.shard, matrix.shard_count) || '' }}

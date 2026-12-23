@@ -28,6 +28,11 @@ are off because here they report ordinary code:
 sizes. Clazy leaves out `non-pod-global-static` (logging categories) and `no-module-include` (the
 `QtQmlIntegration` include).
 
+`cppcheck.py` reports cppcheck's errors and warnings, without `dangerousTypeCast` (C casts), `duplInheritedMember`
+(QObject members that hide a base class's), `noCopyConstructor` and `noOperatorEq` (private structs that nothing
+copies), and `virtualCallInConstructor`. When it reports `unknownMacro`, define the macro in
+[`cppcheck.h`](../configs/cppcheck.h).
+
 Style follows [CODING_STYLE.md](../../CODING_STYLE.md), not clang-tidy. `readability-*`, `modernize-*`,
 `cppcoreguidelines-*`, and `misc-include-cleaner` are off; they were 90% of a full scan's 24,187 warnings
 (November 2026) and hid the rest. To try other checks on a file:
@@ -44,7 +49,7 @@ review comments ([reporting notes](../../.github/ci-notes/reporting.md#build-res
 
 ## Compiler Analysis Output
 
-clang-tidy and Clazy write to the build directory:
+clang-tidy and Clazy write to the build directory (cppcheck and `qmllint --qml-build` only the two JSON reports):
 
 | File | Contents |
 | --- | --- |

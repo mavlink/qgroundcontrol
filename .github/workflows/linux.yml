@@ -307,9 +307,11 @@ jobs:
         with:
           show_costs: summary
 
+      # A pull request's merge commit and its parents hold the lines that qmllint reports on.
       - name: Checkout repo
         uses: actions/checkout@v7
         with:
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}
           persist-credentials: false
 
       - name: Build Setup
@@ -398,6 +400,30 @@ jobs:
       - name: Check translation extraction
         if: ${{ !cancelled() && matrix.mode == 'coverage' }}
         run: python3 "${GITHUB_WORKSPACE}/tools/translations/qgc_lupdate.py" --check
+
+      # Only a finished build has the types that QML files use. Findings are warnings in the PR comment.
+      - name: Run qmllint
+        id: qmllint
+        if: >-
+          ${{ !cancelled() && steps.build.outcome == 'success' && matrix.mode == 'coverage' &&
+          github.event_name == 'pull_request' }}
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: >-
+          python3 "${GITHUB_WORKSPACE}/tools/analyze.py" --tool qmllint --qml-build
+          --build-dir "${RUNNER_TEMP}/build" --step-summary --advisory
+
+      - name: Upload qmllint output
+        if: ${{ !cancelled() && steps.qmllint.outcome == 'success' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: qmllint-output
+          path: |
+            ${{ runner.temp }}/build/qmllint-timings.json
+            ${{ runner.temp }}/build/qmllint-diagnostics.json
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Run normally excluded tests
         id: excluded
