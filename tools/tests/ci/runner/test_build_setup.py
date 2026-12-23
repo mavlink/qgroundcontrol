@@ -17,14 +17,13 @@ pytestmark = pytest.mark.windows
 
 CONFIG = {
     "qt": {"version": "6.12.0", "modules": "qtlocation qtserialport qtsensors"},
-    "android": {"platform": "36", "min_sdk": "28", "cmdline_tools": "147", "java_version": "21"},
+    "android": {"platform": "36", "min_sdk": "28", "java_version": "21"},
     "apple": {"xcode_version": "26.1", "xcode_ios_version": "26.2"},
 }
 TOOL_OUTPUTS = {
     "qt_modules": "qtlocation qtserialport qtsensors",
     "qt_modules_ios": "qtlocation qtsensors",
     "java_version": "21",
-    "cmdline_tools": "147",
     "android_platform": "36",
 }
 NO_ABIS = {"android_arm64": "false", "android_armv7": "false", "android_x86_64": "false"}

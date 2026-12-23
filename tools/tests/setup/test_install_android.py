@@ -17,6 +17,7 @@ JDK = CONFIG["tools"]["jdk"]
 @pytest.fixture
 def linux(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(mod, "is_macos", lambda: False)
+    monkeypatch.setattr(mod, "is_windows", lambda: False)
     monkeypatch.setattr(mod, "is_linux", lambda: True)
     monkeypatch.setattr(mod, "host_arch", lambda: "x86_64")
 
@@ -63,39 +64,82 @@ def test_jdk_is_downloaded_once(linux, tmp_path, monkeypatch, macos: bool) -> No
     ]
 
 
-def test_command_line_tools_follow_the_pin(linux, tmp_path, monkeypatch) -> None:
+@pytest.mark.parametrize(
+    ("host", "program"), [("linux", "sdkmanager"), ("mac", "sdkmanager"), ("win", "sdkmanager.bat")]
+)
+def test_command_line_tools_follow_the_pin(
+    linux, tmp_path, monkeypatch, host: str, program: str
+) -> None:
+    monkeypatch.setattr(mod, "is_macos", lambda: host == "mac")
+    monkeypatch.setattr(mod, "is_windows", lambda: host == "win")
     calls: list[tuple[str, str]] = []
     monkeypatch.setattr(mod, "fetch_release_member", _fetch(calls))
     (sdkmanager,) = {mod.install_command_line_tools(tmp_path) for _ in range(2)}
+    assert sdkmanager.name == program
     assert sdkmanager.stat().st_mode & 0o111
-    assert [digest for _, digest in calls] == [CONFIG["android"]["cmdline_tools_sha256"]["linux"]]
+    ((url, digest),) = calls
+    assert f"/commandlinetools-{host}-" in url
+    assert digest == CONFIG["android"]["cmdline_tools_sha256"][host]
 
     (tmp_path / "cmdline-tools/latest/.qgc-version").write_text("older")
     mod.install_command_line_tools(tmp_path)
     assert len(calls) == 2
 
 
-@pytest.mark.parametrize("accept", [False, True])
-def test_licenses_are_accepted_unseen_only_on_request(tmp_path, accept: bool) -> None:
-    def accept_license(command: list[str], **kwargs) -> subprocess.CompletedProcess[str]:
-        assert (kwargs["input"] or "").startswith("y\n") is accept
-        if accept:
-            (tmp_path / "licenses").mkdir()
-            (tmp_path / "licenses/android-sdk-license").write_text("")
-        return subprocess.CompletedProcess(command, 0)
+@pytest.fixture
+def sdkmanager(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> list[list[str]]:
+    """Stand in for a working sdkmanager with accepted licenses; returns its package requests."""
+    requests: list[list[str]] = []
 
-    with (
-        patch.object(mod, "install_command_line_tools", return_value=Path("sdkmanager")),
-        patch.object(mod.subprocess, "run", side_effect=accept_license),
-        patch.object(mod, "run_with_retry") as install,
-    ):
-        if accept:
-            mod.install_sdk(tmp_path, Path("/jdk"), accept)
-            assert f"ndk;{CONFIG['android']['ndk_full_version']}" in install.call_args.args[0]
-        else:
-            with pytest.raises(RuntimeError, match="was not accepted"):
-                mod.install_sdk(tmp_path, Path("/jdk"), accept)
-            install.assert_not_called()
+    def install(command: list[str], **kwargs) -> None:
+        requests.append(command[2:])
+        if command[2].startswith("ndk;"):
+            # A failed first attempt leaves files that sdkmanager would not replace.
+            ndk = mod.ndk_path(tmp_path)
+            ndk.mkdir(parents=True)
+            (ndk / "partial").write_text("")
+            kwargs["before_retry"]()
+            assert not ndk.exists()
+            ndk.mkdir()
+
+    (tmp_path / "licenses").mkdir()
+    (tmp_path / "licenses/android-sdk-license").write_text("")
+    monkeypatch.setattr(mod, "install_command_line_tools", lambda sdk: Path("sdkmanager"))
+    monkeypatch.setattr(mod.subprocess, "run", lambda *args, **kwargs: None)
+    monkeypatch.setattr(mod, "run_with_retry", install)
+    return requests
+
+
+def test_sdk_installs_the_pinned_packages_and_retries_the_ndk_from_scratch(
+    sdkmanager, tmp_path
+) -> None:
+    android = CONFIG["android"]
+    assert mod.install_sdk(tmp_path, Path("/jdk"), accept_licenses=True) == mod.ndk_path(tmp_path)
+    assert sdkmanager == [
+        [
+            "platform-tools",
+            f"platforms;android-{android['platform']}",
+            f"build-tools;{android['build_tools']}",
+        ],
+        [f"ndk;{android['ndk_full_version']}"],
+    ]
+
+
+def test_a_missing_ndk_is_an_error(sdkmanager, tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(mod, "run_with_retry", lambda *args, **kwargs: None)
+    with pytest.raises(RuntimeError, match="without installing"):
+        mod.install_sdk(tmp_path, Path("/jdk"), accept_licenses=True)
+
+
+@pytest.mark.parametrize("accept", [False, True])
+def test_licenses_are_accepted_unseen_only_on_request(tmp_path, monkeypatch, accept: bool) -> None:
+    answers: list[str | None] = []
+    monkeypatch.setattr(mod, "install_command_line_tools", lambda sdk: Path("sdkmanager"))
+    monkeypatch.setattr(mod.subprocess, "run", lambda *a, **kw: answers.append(kw["input"]))
+    # Nothing recorded an acceptance, so neither may go on to install packages.
+    with pytest.raises(RuntimeError, match="was not accepted"):
+        mod.install_sdk(tmp_path, Path("/jdk"), accept)
+    assert [(answer or "").startswith("y\n") for answer in answers] == [accept]
 
 
 @pytest.mark.parametrize("present", [False, True])

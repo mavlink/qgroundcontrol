@@ -36,7 +36,7 @@ Android SDK setup and emulator smoke tests.
 | `android/android_boot_test.py` | Run Android emulator boot smoke test for QGroundControl. | `actions/android-emulator-test` |
 | `android/android_collect_diagnostics.py` | Collect Android emulator failure diagnostics for upload as a CI artifact. | `actions/android-emulator-test` |
 | `android/android_lint.py` | Run Android Lint on the Gradle project that androiddeployqt generated and report its errors. | `android.yml` |
-| `android/android_sdk_helper.py` | Install the Android SDK platform, build tools and NDK, retrying failed sdkmanager downloads. Exports the NDK paths to later steps and runs the Gradle wrapper once; `debug-keystore` instead creates the throwaway signing key for builds that have no release keystore. | `android.yml`, `actions/build-setup` |
+| `android/android_sdk_helper.py` | Install the pinned Android SDK and NDK into $ANDROID_SDK_ROOT with setup/install_android.py. Exports their paths to later steps and runs the Gradle wrapper once; `debug-keystore` instead creates the throwaway signing key for builds that have no release keystore. | `android.yml`, `actions/build-setup` |
 
 ### `cache/`
 

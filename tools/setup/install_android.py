@@ -3,7 +3,7 @@
 
 `just android-deps` keeps them in .cache/android, adds Qt for one ABI beside the desktop Qt, and
 writes env.sh there, which `just android` reads. The container images install the SDK alone and use
-the distribution's JDK. Google's licenses are shown for acceptance unless --accept-licenses is given.
+the distribution's JDK; CI does too, on Windows as well, through android_sdk_helper.py. Google's licenses are shown for acceptance unless --accept-licenses is given.
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ import _bootstrap as _bootstrap
 from common.build_config import find_build_config, load_build_config
 from common.logging import log_error, log_info, log_ok
 from common.net import fetch_release_member
-from common.platform import host_arch, is_linux, is_macos
+from common.platform import host_arch, is_linux, is_macos, is_windows
 from common.proc import run_with_retry
 from common.qt import find_qt_tool
 from setup.install_qt import install_qt
@@ -83,9 +83,10 @@ def install_command_line_tools(sdk: Path) -> Path:
     """Install the pinned command-line tools unless they are there, and return sdkmanager."""
     android = load_build_config()["android"]
     version = android["cmdline_tools"]
-    host = "mac" if is_macos() else "linux"
+    host = "mac" if is_macos() else "win" if is_windows() else "linux"
     latest = sdk / "cmdline-tools/latest"
-    sdkmanager = latest / "bin/sdkmanager"
+    program = "sdkmanager.bat" if is_windows() else "sdkmanager"
+    sdkmanager = latest / "bin" / program
     # Google's own metadata names a revision, not the build number that the pin is.
     marker = latest / ".qgc-version"
     if marker.is_file() and marker.read_text(encoding="utf-8") == version:
@@ -95,21 +96,25 @@ def install_command_line_tools(sdk: Path) -> Path:
         fetch_release_member(
             f"https://dl.google.com/android/repository/commandlinetools-{host}-{version}_latest.zip",
             android["cmdline_tools_sha256"][host],
-            "cmdline-tools/bin/sdkmanager",
+            f"cmdline-tools/bin/{program}",
             Path(staging),
         )
         tools = Path(staging) / "cmdline-tools"
         # zipfile drops the executable bits.
-        for program in (tools / "bin").iterdir():
-            program.chmod(0o755)
+        for script in (tools / "bin").iterdir():
+            script.chmod(0o755)
         (tools / marker.name).write_text(version, encoding="utf-8")
         shutil.rmtree(latest, ignore_errors=True)
         tools.rename(latest)
     return sdkmanager
 
 
-def install_sdk(sdk: Path, java_home: Path, accept_licenses: bool) -> None:
-    """Install platform-tools, the platform, the build tools and the NDK into *sdk*."""
+def ndk_path(sdk: Path) -> Path:
+    return sdk / "ndk" / load_build_config()["android"]["ndk_full_version"]
+
+
+def install_sdk(sdk: Path, java_home: Path, accept_licenses: bool) -> Path:
+    """Install platform-tools, the platform, the build tools and the NDK; return the NDK's path."""
     android = load_build_config()["android"]
     command = [str(install_command_line_tools(sdk)), f"--sdk_root={sdk}"]
     env = {**os.environ, "JAVA_HOME": str(java_home)}
@@ -123,19 +128,29 @@ def install_sdk(sdk: Path, java_home: Path, accept_licenses: bool) -> None:
     )
     if not (sdk / "licenses/android-sdk-license").is_file():
         raise RuntimeError("the Android SDK license was not accepted (see --accept-licenses)")
-    run_with_retry(
-        [
-            *command,
-            "platform-tools",
-            f"platforms;android-{android['platform']}",
-            f"build-tools;{android['build_tools']}",
-            f"ndk;{android['ndk_full_version']}",
-        ],
-        env=env,
-        max_attempts=3,
-        retry_backoff_seconds=15,
-        timeout=1800,
+    ndk = ndk_path(sdk)
+
+    def remove_partial_ndk() -> None:
+        if ndk.exists():
+            shutil.rmtree(ndk)
+
+    base = (
+        "platform-tools",
+        f"platforms;android-{android['platform']}",
+        f"build-tools;{android['build_tools']}",
     )
+    for packages, before_retry in ((base, None), ((f"ndk;{ndk.name}",), remove_partial_ndk)):
+        run_with_retry(
+            [*command, *packages],
+            env=env,
+            max_attempts=3,
+            retry_backoff_seconds=15,
+            before_retry=before_retry,
+            timeout=1800,
+        )
+    if not ndk.is_dir():
+        raise RuntimeError(f"sdkmanager reported success without installing {ndk}")
+    return ndk
 
 
 def install_qt_kit(abi: str, qt_root: Path | None) -> dict[str, str]:
@@ -156,7 +171,7 @@ def install_qt_kit(abi: str, qt_root: Path | None) -> dict[str, str]:
 def environment_script(sdk: Path, java_home: Path, qt: dict[str, str]) -> str:
     """Return the shell script that selects this installation, for the Android CMake presets."""
     android = load_build_config()["android"]
-    ndk = sdk / "ndk" / android["ndk_full_version"]
+    ndk = ndk_path(sdk)
     variables = {
         "JAVA_HOME": str(java_home),
         "ANDROID_SDK_ROOT": str(sdk),

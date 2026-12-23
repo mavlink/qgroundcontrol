@@ -103,7 +103,8 @@
           "description": "SHA256 of each host's commandlinetools-<host>-<cmdline_tools>_latest.zip; update them together with cmdline_tools",
           "required": [
             "linux",
-            "mac"
+            "mac",
+            "win"
           ],
           "additionalProperties": false,
           "properties": {
@@ -111,6 +112,9 @@
               "$ref": "#/definitions/sha256"
             },
             "mac": {
+              "$ref": "#/definitions/sha256"
+            },
+            "win": {
               "$ref": "#/definitions/sha256"
             }
           }

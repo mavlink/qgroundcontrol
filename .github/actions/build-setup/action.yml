@@ -188,17 +188,8 @@ runs:
           echo "Renamed Git link.exe to prevent Rust linker conflict"
         fi
 
-    # Off macOS the plan step pointed ANDROID_SDK_ROOT at $RUNNER_TEMP/android-sdk.
-    - name: Setup Android Environment
-      id: android
-      if: inputs.mode == 'android'
-      uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
-      with:
-        cmdline-tools-version: ${{ steps.plan.outputs.cmdline_tools }}
-        packages: ''
-        log-accepted-android-sdk-licenses: false
-
-    # Installs build-config.json's NDK, platform, and build-tools versions.
+    # Installs build-config.json's command-line tools, NDK, platform, and build-tools versions into
+    # ANDROID_SDK_ROOT: the image's SDK on macOS, else the $RUNNER_TEMP/android-sdk the plan step chose.
     # Not cached: the compiler caches need the space in GitHub's 10 GB more (#14474).
     - name: Install Android SDK / NDK / Tools
       id: android-sdk

@@ -12,7 +12,8 @@
     "cmdline_tools": "14742923",
     "cmdline_tools_sha256": {
       "linux": "04453066b540409d975c676d781da1477479dde3761310f1a7eb92a1dfb15af7",
-      "mac": "ed304c5ede3718541e4f978e4ae870a4d853db74af6c16d920588d48523b9dee"
+      "mac": "ed304c5ede3718541e4f978e4ae870a4d853db74af6c16d920588d48523b9dee",
+      "win": "cc610ccbe83faddb58e1aa68e8fc8743bb30aa5e83577eceb4cc168dae95f9ee"
     },
     "ndk_version": "r27c",
     "ndk_full_version": "27.2.12479018",

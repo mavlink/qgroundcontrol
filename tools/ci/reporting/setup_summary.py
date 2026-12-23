@@ -59,7 +59,6 @@ STEP_LABELS = {
     "qt-ios": "Install Qt for iOS",
     "msvc": "Setup MSVC environment (Windows desktop)",
     "rust-linker": "Fix Rust linker resolution (Windows ARM64 native)",
-    "android": "Setup Android Environment",
     "android-sdk": "Install Android SDK / NDK / Tools",
     "qt-android-arm64": "Install Qt for Android (arm64_v8a)",
     "qt-android-armv7": "Install Qt for Android (armv7)",

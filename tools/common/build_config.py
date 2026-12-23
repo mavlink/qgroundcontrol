@@ -25,7 +25,6 @@ DEFAULT_EXPORT_KEYS = [
     "android.platform",
     "android.min_sdk",
     "android.build_tools",
-    "android.cmdline_tools",
     "build.cmake_minimum_version",
     "build.platform_workflows",
 ]
