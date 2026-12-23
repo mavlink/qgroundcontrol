@@ -82,7 +82,8 @@ loading the whole SDK hung or crashed QGC.
 - "Apple refuses to notarize for this account": the account holder must accept the current developer
   agreement at <https://developer.apple.com/account>, or the app-specific password was revoked.
 - The bundle audit (`macho_bundle_audit.py`) requires every library to resolve inside the bundle or
-  to `/usr/lib` or `/System`; Homebrew, framework, or build-machine paths fail it.
+  to `/usr/lib` or `/System`; Homebrew, framework, or build-machine paths fail it. So does a file
+  built for a newer macOS than the bundle's `LSMinimumSystemVersion`.
 
 ### iOS
 

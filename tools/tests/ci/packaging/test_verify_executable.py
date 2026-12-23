@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import plistlib
 import shutil
 import signal
 import subprocess
@@ -503,6 +504,9 @@ class FakeDmgTools:
                 macos = self.mount_point / "QGroundControl.app" / "Contents" / "MacOS"
                 macos.mkdir(parents=True)
                 (macos / "QGroundControl").write_text("binary")
+                (macos.parent / "Info.plist").write_bytes(
+                    plistlib.dumps({"LSMinimumSystemVersion": "14.4"})
+                )
             return subprocess.CompletedProcess(cmd, self.attach_rc, stdout="", stderr="no image")
         if cmd[:2] == ["hdiutil", "detach"]:
             rc = self.detach_rcs.pop(0)
