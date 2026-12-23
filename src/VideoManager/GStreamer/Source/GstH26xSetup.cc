@@ -207,21 +207,7 @@ bool startsAccessUnit(GstBuffer* buffer, bool h265)
     if ((i < 2) || ((i + 1 + headerSize) >= size) || (head[i] != 1)) {
         return false;
     }
-    const guint nalType = H26xNal::typeOf(head[i + 1], h265);
-    // first_mb_in_slice is 0, or first_slice_segment_in_pic_flag is set: both read as a leading 1 bit.
-    const bool firstSliceOfPicture = (head[i + 1 + headerSize] & 0x80U) != 0;
-    // What may precede a picture's first slice in its access unit (H.264 7.4.1.2.3, H.265 7.4.2.4.4).
-    if (h265) {
-        if (H26xNal::isSlice(nalType, true)) {
-            return firstSliceOfPicture;
-        }
-        return ((nalType >= H26xNal::kH265Vps) && (nalType <= H26xNal::kH265Delimiter)) || (nalType == H26xNal::kH265PrefixSei) || ((nalType >= 41) && (nalType <= 44)) ||
-            ((nalType >= 48) && (nalType <= 55));
-    }
-    if ((nalType == H26xNal::kH264SliceFirst) || (nalType == H26xNal::kH264SlicePartitionA) || (nalType == H26xNal::kH264SliceIdr)) {
-        return firstSliceOfPicture;
-    }
-    return ((nalType >= H26xNal::kH264Sei) && (nalType <= H26xNal::kH264Delimiter)) || ((nalType >= 14) && (nalType <= 18));
+    return H26xNal::startsAccessUnit(H26xNal::typeOf(head[i + 1], h265), head[i + 1 + headerSize], h265);
 }
 
 void configureH26xParser(GstElement* element)

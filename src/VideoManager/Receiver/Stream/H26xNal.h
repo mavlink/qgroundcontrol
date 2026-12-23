@@ -37,6 +37,24 @@ constexpr bool isSlice(quint32 type, bool h265)
     return h265 ? (type <= kH265SliceLast) : ((type >= kH264SliceFirst) && (type <= kH264SliceIdr));
 }
 
+/// Whether a NAL unit of @p type begins an access unit when it follows a picture's slices (H.264 7.4.1.2.3, H.265
+/// 7.4.2.4.4). @p body is its first byte past the header.
+constexpr bool startsAccessUnit(quint32 type, quint8 body, bool h265)
+{
+    // first_mb_in_slice is 0, or first_slice_segment_in_pic_flag is set: both read as a leading 1 bit.
+    const bool firstSliceOfPicture = (body & 0x80U) != 0;
+    if (h265) {
+        if (isSlice(type, true)) {
+            return firstSliceOfPicture;
+        }
+        return ((type >= kH265Vps) && (type <= kH265Delimiter)) || (type == kH265PrefixSei) || ((type >= 41) && (type <= 44)) || ((type >= 48) && (type <= 55));
+    }
+    if ((type == kH264SliceFirst) || (type == kH264SlicePartitionA) || (type == kH264SliceIdr)) {
+        return firstSliceOfPicture;
+    }
+    return ((type >= kH264Sei) && (type <= kH264Delimiter)) || ((type >= 14) && (type <= 18));
+}
+
 /// Ahead of each NAL unit of a byte-stream.
 inline constexpr QByteArrayView kStartCode("\0\0\1", 3);
 

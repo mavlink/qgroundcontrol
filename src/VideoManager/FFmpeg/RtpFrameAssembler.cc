@@ -292,12 +292,7 @@ bool RtpFrameAssembler::_startsFrame(QByteArrayView payload) const
         type = H26xNal::typeOf(static_cast<quint8>(payload.at(body)), _h265);
         body += headerBytes;
     }
-    if (H26xNal::isSlice(type, _h265)) {
-        // first_mb_in_slice is 0, or first_slice_segment_in_pic_flag set: one bit, 1, in either.
-        return (payload.size() > body) && ((static_cast<quint8>(payload.at(body)) & 0x80) != 0);
-    }
-    return _h265 ? (((type >= H26xNal::kH265Vps) && (type <= H26xNal::kH265Delimiter)) || (type == H26xNal::kH265PrefixSei))
-                 : ((type >= H26xNal::kH264Sei) && (type <= H26xNal::kH264Delimiter));
+    return H26xNal::startsAccessUnit(type, (payload.size() > body) ? static_cast<quint8>(payload.at(body)) : quint8{0}, _h265);
 }
 
 void RtpFrameAssembler::_finishFrame()
