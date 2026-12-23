@@ -101,6 +101,8 @@ DEBIAN_PACKAGES: dict[str, list[str]] = {
         # Backing lib for Qt's speechd TextToSpeech plugin so CPackDeb's
         # dpkg-shlibdeps resolves it into a runtime Depends instead of erroring.
         "libspeechd2",
+        # The library and voices of Qt's flite TextToSpeech plugin, for the AppImage.
+        "libflite1",
     ],
     "misc": [
         "libvulkan-dev",

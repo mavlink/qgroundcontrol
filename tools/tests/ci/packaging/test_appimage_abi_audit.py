@@ -132,7 +132,7 @@ def test_libraries_come_from_the_appimage_or_every_desktop(
     files = {
         "usr/bin/QGC": ["GLIBC_2.38", "libc.so.6", "libgstplay-1.0.so.0"],
         "usr/lib/libgstplay-1.0.so.0": ["libGL.so.1"],
-        "usr/plugins/platformthemes/libqgtk3.so": ["libgtk-3.so.0"],
+        "usr/plugins/platformthemes/libqgtk3.so": ["libgtk-3.so.0", "libpango-1.0.so.0"],
     }
     assert audit(files)
     # Only usr/lib is searched, and only the GTK theme may expect GTK from the desktop.

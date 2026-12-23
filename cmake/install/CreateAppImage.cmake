@@ -148,6 +148,14 @@ else()
     message(WARNING "QGC: Could not pre-resolve libblas.so.3; linuxdeploy will attempt auto-resolution")
 endif()
 
+# Only Qt's arm64 package has the flite speech plugin. It loads its voices by name, so nothing links them.
+if(EXISTS "${APPDIR_USR_PATH}/plugins/texttospeech/libqtexttospeech_flite.so")
+    file(GLOB _flite_voices "/usr/lib/*/libflite_cmu_us_*.so.1" "/usr/lib64/libflite_cmu_us_*.so.1")
+    foreach(voice IN LISTS _flite_voices)
+        list(APPEND _linuxdeploy_extra_args --library "${voice}")
+    endforeach()
+endif()
+
 # linuxdeploy's bundled strip aborts on newer toolchains (Fedora/Arch); keep
 # stripping only on the Debian/Ubuntu portable floor where it works.
 if(NOT QGC_LINUX_DISTRO_FAMILY STREQUAL "debian")
