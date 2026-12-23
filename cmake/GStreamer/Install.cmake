@@ -1,21 +1,47 @@
 # Installing the GStreamer runtime a desktop app bundles: the shared machinery (copying plugins, GIO modules and
-# helpers; installing only the SDK libraries they and QGC load, _qgc_gst_install_runtime_closure; failing an install
-# that would ship a GPL library or plugin, _qgc_gst_install_gpl_check; verifying the installed plugins) and the
+# helpers; installing only the SDK libraries they and QGC load, _qgc_gst_install_runtime_closure; running the checks of
+# InstallChecks.cmake on what was installed, _qgc_gst_install_call) and the
 # dispatcher qgc_gst_install_platform_sdk, called from src/VideoManager/GStreamer/CMakeLists.txt after the
 # ANDROID/IOS early-return. Each platform's installer is in platform/<platform>.cmake.
 # Depends on: Platform.cmake (qgc_gst_platform), Layout.cmake (the Orchestrator's BUNDLED_PLUGINS)
-#             and PluginPolicy.cmake (qgc_gst_platform_plugin_attrs, GSTREAMER_BUNDLE_REQUIRED_PLUGINS,
-#             GSTREAMER_GPL_DENYLIST; included again by the install-time checks).
+#             and PluginPolicy.cmake (qgc_gst_platform_plugin_attrs, GSTREAMER_BUNDLE_REQUIRED_PLUGINS).
 
 include_guard(GLOBAL)
 
 include("${CMAKE_CURRENT_LIST_DIR}/Layout.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/Platform.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/PluginPolicy.cmake")
+
+# _qgc_gst_regex_escape(<text> <out_var>)
+# Sets <out_var> to a regular expression that matches <text> literally.
+function(_qgc_gst_regex_escape text out_var)
+    string(REGEX REPLACE "([][.+*?^$()|\\\\])" "\\\\\\1" _escaped "${text}")
+    set(${out_var}
+        "${_escaped}"
+        PARENT_SCOPE
+    )
+endfunction()
+
+# _qgc_gst_install_call(<function> <arg>...)
+# Calls <function> of InstallChecks.cmake with the <arg>s when the install runs. Install scripts run with every policy
+# unset, which those functions (IN_LIST) cannot use.
+function(_qgc_gst_install_call function)
+    set(_args "")
+    foreach(_arg IN LISTS ARGN)
+        string(APPEND _args " [==[${_arg}]==]")
+    endforeach()
+    install(
+        CODE "cmake_policy(PUSH)
+cmake_policy(VERSION 3.25)
+include([==[${CMAKE_CURRENT_FUNCTION_LIST_DIR}/InstallChecks.cmake]==])
+${function}(${_args})
+cmake_policy(POP)"
+    )
+endfunction()
 
 # _qgc_gst_filter_plugin_paths(<prefix> <paths> <out_var> [<name>...])
-# Pure (script-testable) name filter: keep only paths whose basename is
-# <prefix><name>(boundary) where <name> is one of the <name>s, by default GSTREAMER_PLUGINS. The trailing
-# boundary stops gstvideo matching gstvideoconvert.
+# Pure (script-testable) name filter: keep only the paths of the plugins or modules <prefix><name>
+# (_qgc_gst_plugin_name) where <name> is one of the <name>s, by default GSTREAMER_PLUGINS.
 function(_qgc_gst_filter_plugin_paths prefix paths out_var)
     set(_names ${ARGN})
     if(NOT _names)
@@ -23,14 +49,10 @@ function(_qgc_gst_filter_plugin_paths prefix paths out_var)
     endif()
     set(_filtered "")
     foreach(_path IN LISTS paths)
-        get_filename_component(_name "${_path}" NAME)
-        foreach(_allowed IN LISTS _names)
-            string(REGEX REPLACE "([][.+*?^$()|\\\\])" "\\\\\\1" _allowed_re "${_allowed}")
-            if(_name MATCHES "^${prefix}${_allowed_re}([^a-zA-Z0-9]|$)")
-                list(APPEND _filtered "${_path}")
-                break()
-            endif()
-        endforeach()
+        _qgc_gst_plugin_name("${_path}" "${prefix}" _name)
+        if(_name IN_LIST _names)
+            list(APPEND _filtered "${_path}")
+        endif()
     endforeach()
     set(${out_var}
         "${_filtered}"
@@ -72,7 +94,7 @@ endfunction()
 
 # _qgc_gst_install_files(<dest_dir> [PROGRAMS] <file>...)
 # Installs the <file>s (executables with PROGRAMS) into <dest_dir> and records <dest_dir> for
-# _qgc_gst_install_gpl_check. While _QGC_GST_RUNTIME_CLOSURE is set (_qgc_gst_install_runtime_closure), the files also
+# the GPL check. While _QGC_GST_RUNTIME_CLOSURE is set (_qgc_gst_install_runtime_closure), the files also
 # seed the runtime dependency set the closure installs: each becomes an imported module or executable installed with
 # install(IMPORTED_RUNTIME_ARTIFACTS).
 function(_qgc_gst_install_files dest_dir)
@@ -137,7 +159,7 @@ function(_qgc_gst_linked_sdk_libraries out_var)
         elseif(_item MATCHES "\\.lib$")
             cmake_path(GET _item STEM _stem)
             file(GLOB _dlls "${_gst_root}/bin/${_stem}*.dll")
-            string(REGEX REPLACE "([][.+*?^$()|\\\\])" "\\\\\\1" _stem_re "${_stem}")
+            _qgc_gst_regex_escape("${_stem}" _stem_re)
             list(FILTER _dlls INCLUDE REGEX "/${_stem_re}(-[0-9]+)?\\.dll$")
             list(APPEND _libraries ${_dlls})
         endif()
@@ -172,7 +194,7 @@ function(_qgc_gst_install_runtime_closure library_dest)
         OFF
         PARENT_SCOPE
     )
-    string(REGEX REPLACE "([][.+*?^$()|\\\\])" "\\\\\\1" _qgc_gst_root_re "${_gst_root}")
+    _qgc_gst_regex_escape("${_gst_root}" _qgc_gst_root_re)
     if(WIN32)
         # DLL lookups also see the lowercased path.
         string(TOLOWER "${_qgc_gst_root_re}" _qgc_gst_root_lower_re)
@@ -215,41 +237,6 @@ function(_qgc_gst_install_runtime_closure library_dest)
     )
 endfunction()
 
-# _qgc_gst_install_gpl_check()
-# Fails the install when a GSTREAMER_GPL_DENYLIST library or plugin landed in a directory the GStreamer installers
-# installed into.
-function(_qgc_gst_install_gpl_check)
-    get_property(_dirs GLOBAL PROPERTY _QGC_GST_INSTALL_DIRS)
-    list(REMOVE_DUPLICATES _dirs)
-    set(_check_code
-        [=[
-cmake_policy(PUSH)
-cmake_policy(VERSION 3.25)
-include("@_policy_file@")
-set(_gpl_files "")
-foreach(_dir IN ITEMS @_dirs@)
-    file(GLOB_RECURSE _files "$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/${_dir}/*")
-    qgc_gst_gpl_files(_found ${_files})
-    list(APPEND _gpl_files ${_found})
-endforeach()
-if(_gpl_files)
-    list(REMOVE_DUPLICATES _gpl_files)
-    list(JOIN _gpl_files "
-    " _gpl_list)
-    message(FATAL_ERROR "GStreamer install check: the install ships GPL-licensed GStreamer files, which QGC's LGPL "
-                        "notice does not cover:
-    ${_gpl_list}
-Remove them from the plugin allowlist "
-                        "(.github/build-config.json) or find what loads them.")
-endif()
-cmake_policy(POP)
-]=]
-    )
-    set(_policy_file "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/PluginPolicy.cmake")
-    string(CONFIGURE "${_check_code}" _check_code @ONLY)
-    install(CODE "${_check_code}")
-endfunction()
-
 # The per-platform installers, qgc_gst_install_<platform>_sdk in platform/<platform>.cmake, are called as
 # <helper>(<app_name> <plugin_dest_out>): each sets <plugin_dest_out> to the install-prefix-relative directory it
 # installs the plugins to, using the shared helpers above and the SDK layout discovery recorded (qgc_gst_layout_get).
@@ -287,31 +274,9 @@ function(qgc_gst_install_platform_sdk app_name)
     list(REMOVE_DUPLICATES ARG_REQUIRED_PLUGINS)
 
     cmake_language(CALL qgc_gst_install_${_gips_platform}_sdk "${app_name}" _verify_dest)
-    _qgc_gst_install_gpl_check()
-
-    # Post-install plugin verification, against the plugin directory the installer reported.
-    # Checked at install time against $ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}, where CPack stages packages. Install
-    # scripts run with every policy unset, which PluginPolicy.cmake (IN_LIST) cannot use.
-    qgc_gst_platform_plugin_attrs(_verify_ext _verify_prefix)
-    set(_verify_code
-        [=[
-cmake_policy(PUSH)
-cmake_policy(VERSION 3.25)
-include("@_policy_file@")
-set(_verify_dir "$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/@_verify_dest@")
-file(GLOB _installed_plugins RELATIVE "${_verify_dir}" "${_verify_dir}/@_verify_prefix@*.@_verify_ext@")
-list(TRANSFORM _installed_plugins REPLACE "^@_verify_prefix@(.*)\\.@_verify_ext@$" "\\1")
-qgc_gst_missing_required(REQUIRED @ARG_REQUIRED_PLUGINS@ AVAILABLE ${_installed_plugins} OUT_VAR _missing_plugins)
-if(_missing_plugins)
-    list(JOIN _missing_plugins ", " _missing_list)
-    message(FATAL_ERROR "GStreamer install verification: missing required plugins in @_verify_dest@: "
-                        "${_missing_list} — bundle is missing configured video plugins")
-endif()
-message(STATUS "GStreamer install verification: all required plugins present in @_verify_dest@")
-cmake_policy(POP)
-]=]
-    )
-    set(_policy_file "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/PluginPolicy.cmake")
-    string(CONFIGURE "${_verify_code}" _verify_code @ONLY)
-    install(CODE "${_verify_code}")
+    get_property(_dirs GLOBAL PROPERTY _QGC_GST_INSTALL_DIRS)
+    list(REMOVE_DUPLICATES _dirs)
+    _qgc_gst_install_call(qgc_gst_check_installed_licenses ${_dirs})
+    qgc_gst_platform_plugin_attrs(_ext _prefix)
+    _qgc_gst_install_call(qgc_gst_check_installed_plugins "${_verify_dest}" "${_prefix}" "${_ext}" ${ARG_REQUIRED_PLUGINS})
 endfunction()

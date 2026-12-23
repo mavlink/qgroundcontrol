@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}/../modules")
-include("${CMAKE_CURRENT_LIST_DIR}/../GStreamer/tests/_assert.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/_assert.cmake")
 include(Download)
 
 qgc_test_sandbox(_sandbox qgc_download_test)

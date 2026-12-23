@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 # iOS registers only the requested plugins found in the merged archive: the archive's other plugins (e.g. the GPL
 # x264) must not be registered, because registration is what links a plugin in.
-include("${CMAKE_CURRENT_LIST_DIR}/_assert.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/../../tests/_assert.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/../platform/IOS.cmake")
 
 set(_descriptors _gst_plugin_coreelements_get_desc _gst_plugin_x264_get_desc _gst_plugin_rtp_get_desc _gst_plugin_videoconvertscale_get_desc _gst_plugin_rtpmanager_get_desc)

@@ -5,7 +5,7 @@ if(NOT QGC_MODULE_DIR)
     message(FATAL_ERROR "QGC_MODULE_DIR is required")
 endif()
 list(APPEND CMAKE_MODULE_PATH "${QGC_MODULE_DIR}")
-include("${QGC_MODULE_DIR}/GStreamer/tests/_assert.cmake")
+include("${QGC_MODULE_DIR}/tests/_assert.cmake")
 
 # Stand-in for the build-config.json that BuildConfig.cmake loads from the top-level source dir.
 # QGC_TEST_PLUGINS: comma-separated plugin allowlist, default coreelements.

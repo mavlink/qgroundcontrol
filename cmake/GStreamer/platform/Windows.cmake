@@ -58,21 +58,23 @@ function(_qgc_gst_discover_windows_sdk)
         _qgc_gst_space_free_download_cache()
         _qgc_gst_windows_sdk_arch(_gst_win_arch)
         _qgc_gst_acquire_windows_sdk(${_gst_win_arch} GStreamer_ROOT_DIR)
-        set(GStreamer_AUTO_DOWNLOADED TRUE)
+        qgc_gst_layout_set(AUTO_DOWNLOADED TRUE)
     endif()
 
     qgc_gst_resolve_layout(SDK_ROOT "${GStreamer_ROOT_DIR}")
-    list(APPEND PKG_CONFIG_ARGN "--define-variable=prefix=${GStreamer_ROOT_DIR}" "--define-variable=libdir=${GSTREAMER_LIB_PATH}"
-         "--define-variable=includedir=${GSTREAMER_INCLUDE_PATH}"
-    )
+    qgc_gst_layout_get(ROOT_DIR _gst_root)
+    qgc_gst_layout_get(LIB_PATH _gst_lib_path)
+    qgc_gst_layout_get(PLUGIN_PATH _gst_plugin_path)
+    qgc_gst_layout_get(INCLUDE_PATH _gst_include_path)
+    list(APPEND PKG_CONFIG_ARGN "--define-variable=prefix=${_gst_root}" "--define-variable=libdir=${_gst_lib_path}" "--define-variable=includedir=${_gst_include_path}")
 
     qgc_gst_apply_pkgconfig_env(
         MODE SDK
-        PKG_CONFIG_EXE "${GStreamer_ROOT_DIR}/bin/pkg-config.exe"
-        LIBDIR "${GSTREAMER_LIB_PATH}/pkgconfig" "${GSTREAMER_PLUGIN_PATH}/pkgconfig"
+        PKG_CONFIG_EXE "${_gst_root}/bin/pkg-config.exe"
+        LIBDIR "${_gst_lib_path}/pkgconfig" "${_gst_plugin_path}/pkgconfig"
         DONT_DEFINE_PREFIX
     )
-    _qgc_gst_return_discovery()
+    _qgc_gst_return_pkgconfig()
 endfunction()
 
 # Windows: the plugins, GIO modules, libproxy backends and plugin scanner, the SDK DLLs they and QGC load, and the

@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.25)
 # each ABI build must extract exactly its own tree (x86 must not pick up x86_64) and the trees of
 # ABIs built from one cache coexist, as with Qt's multi-ABI sub-builds.
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}/..")
-include("${CMAKE_CURRENT_LIST_DIR}/_assert.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/../../tests/_assert.cmake")
 include(Acquire)
 include(Layout)
 include(PkgConfig)

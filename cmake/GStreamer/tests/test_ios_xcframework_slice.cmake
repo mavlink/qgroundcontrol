@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 # An xcframework GStreamer iOS SDK has a static libGStreamer.a per slice and no GStreamer.framework; discovery takes its
 # slice from qgc_find_ios_xcframework_slice like the Qt FFmpeg embedding does.
-include("${CMAKE_CURRENT_LIST_DIR}/_assert.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/../../tests/_assert.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/../platform/IOS.cmake")
 
 qgc_test_sandbox(_sandbox "ios-xcframework-slice${TEST_CASE}")

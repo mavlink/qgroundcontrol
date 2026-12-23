@@ -2,10 +2,9 @@
 # (platform/*.cmake) and, on desktop, its installer qgc_gst_install_<platform>_sdk (platform/*.cmake too, run by
 # Install.cmake).
 #
-# A discovery function resolves the SDK into GStreamer_ROOT_DIR (and GStreamer_AUTO_DOWNLOADED when it downloaded it),
-# its GSTREAMER_{LIB,PLUGIN,INCLUDE,PLUGIN_SCANNER,GIO_MODULE}_PATH layout (qgc_gst_resolve_layout) and its
-# pkg-config view (qgc_gst_apply_pkgconfig_env), and returns with _qgc_gst_return_discovery() (Layout.cmake), which
-# records those in the GStreamer layout store.
+# A discovery function starts from GStreamer_ROOT_DIR and records the SDK it settles on in the layout store: its
+# directories (qgc_gst_resolve_layout) and, when it downloaded the SDK, AUTO_DOWNLOADED. Except on iOS it also points
+# pkg-config at the SDK (qgc_gst_apply_pkgconfig_env) and returns with _qgc_gst_return_pkgconfig() (PkgConfig.cmake).
 
 include_guard(GLOBAL)
 
@@ -31,72 +30,43 @@ function(_qgc_gst_check_args fn)
     endforeach()
 endfunction()
 
+# _qgc_gst_split_record(<record> <var>...)
+# Sets the variables <var>... in the caller to the "|"-separated fields of <record>, in order.
+function(_qgc_gst_split_record record)
+    string(REPLACE "|" ";" _fields "${record}")
+    foreach(_var IN LISTS ARGN)
+        list(POP_FRONT _fields _field)
+        set(${_var}
+            "${_field}"
+            PARENT_SCOPE
+        )
+    endforeach()
+endfunction()
+
 # qgc_gst_platform(<prefix>)
 # Sets, in the caller's scope, the target platform's profile:
-#   <prefix>                  the target platform: windows, linux, android, macos or ios
-#   <prefix>_VERSION_KEY      gstreamer.version.<key> in build-config.json: sdk, the SDK release, or on Linux minimum,
-#                             the floor of the system GStreamer
-#   <prefix>_PLUGIN_KEY       gstreamer.plugins.<key> list in build-config.json added to the common plugins
-#   <prefix>_STATIC_PLUGINS   TRUE when the app registers static plugins (GSTREAMER_STATIC_PLUGINS) in
-#                             GStreamer::mobile, with the OpenSSL GIO module; FALSE when it loads plugin files
-#   <prefix>_LINKAGE          static (pkg-config --static) or shared, as the SDK's libraries link
-#   <prefix>_PKG_CONFIG       TRUE when the SDK is read through pkg-config (not iOS's merged framework)
-#   <prefix>_TARGETS          the function that creates the GStreamer:: targets (Targets.cmake, platform/IOS.cmake)
-#   <prefix>_PLUGIN_ARCHIVES  TRUE when the SDK ships its plugins as static archives the build may leave unused
-#   <prefix>_PATH_LABEL       how the configure status line names the SDK's linkage
-#   <prefix>_NOTICE_ASSETS    TRUE when the GStreamer notice ships as an APK asset
+#   <prefix>                 the target platform: windows, linux, android, macos or ios
+#   <prefix>_VERSION_KEY     gstreamer.version.<key> in build-config.json: sdk, the SDK release, or on Linux minimum,
+#                            the floor of the system GStreamer
+#   <prefix>_PLUGIN_KEY      gstreamer.plugins.<key> list in build-config.json added to the common plugins
+#   <prefix>_STATIC_PLUGINS  TRUE when the app registers static plugins (GSTREAMER_STATIC_PLUGINS) in
+#                            GStreamer::mobile, with the OpenSSL GIO module; FALSE when it loads plugin files
+#   <prefix>_PATH_LABEL      how the configure status line names the SDK's linkage
 # Fails configure on any other platform.
 # cmake-lint: disable=C0103,E1121
 function(qgc_gst_platform prefix)
-    if(ANDROID)
-        set(_platform android)
-    elseif(IOS)
-        set(_platform ios)
-    elseif(WIN32)
-        set(_platform windows)
-    elseif(MACOS)
-        set(_platform macos)
-    elseif(LINUX)
-        set(_platform linux)
-    else()
-        message(FATAL_ERROR "GStreamer: unsupported target platform (CMAKE_SYSTEM_NAME=${CMAKE_SYSTEM_NAME})")
-    endif()
-
-    # cmake-format: off
-    # platform|version key|plugin key|static plugins|linkage|pkg-config|targets|plugin archives|path label|notice assets
-    set(_profiles
-        "android|sdk|android|TRUE|static|TRUE|_qgc_gst_create_sdk_targets|TRUE|mobile-shared|TRUE"
-        "ios|sdk|apple|TRUE|shared|FALSE|_qgc_gst_create_ios_targets|FALSE|merged-static|FALSE"
-        "windows|sdk|windows|FALSE|shared|TRUE|_qgc_gst_create_sdk_targets|FALSE|shared|FALSE"
-        "macos|sdk|apple|FALSE|shared|TRUE|_qgc_gst_create_sdk_targets|FALSE|shared|FALSE"
-        "linux|minimum|linux|FALSE|shared|TRUE|_qgc_gst_create_sdk_targets|FALSE|shared|FALSE"
+    # <CMake platform variable>|<platform>|<version key>|<plugin key>|<static plugins>|<path label>
+    foreach(
+        _profile IN ITEMS "ANDROID|android|sdk|android|TRUE|mobile-shared" "IOS|ios|sdk|apple|TRUE|merged-static" "WIN32|windows|sdk|windows|FALSE|shared"
+                          "MACOS|macos|sdk|apple|FALSE|shared" "LINUX|linux|minimum|linux|FALSE|shared"
     )
-    # cmake-format: on
-    set(_fields
-        VERSION_KEY
-        PLUGIN_KEY
-        STATIC_PLUGINS
-        LINKAGE
-        PKG_CONFIG
-        TARGETS
-        PLUGIN_ARCHIVES
-        PATH_LABEL
-        NOTICE_ASSETS
-    )
-    set(${prefix} ${_platform})
-    set(_outputs ${prefix})
-    foreach(_profile IN LISTS _profiles)
-        string(REPLACE "|" ";" _profile "${_profile}")
-        list(POP_FRONT _profile _name)
-        if(NOT _name STREQUAL _platform)
-            continue()
+        set(_outputs ${prefix} ${prefix}_VERSION_KEY ${prefix}_PLUGIN_KEY ${prefix}_STATIC_PLUGINS ${prefix}_PATH_LABEL)
+        _qgc_gst_split_record("${_profile}" _platform_var ${_outputs})
+        if(${_platform_var})
+            return(PROPAGATE ${_outputs})
         endif()
-        foreach(_field IN LISTS _fields)
-            list(POP_FRONT _profile ${prefix}_${_field})
-            list(APPEND _outputs ${prefix}_${_field})
-        endforeach()
     endforeach()
-    return(PROPAGATE ${_outputs})
+    message(FATAL_ERROR "GStreamer: unsupported target platform (CMAKE_SYSTEM_NAME=${CMAKE_SYSTEM_NAME})")
 endfunction()
 
 # _qgc_gst_require_no_spaces(<what> <path>)

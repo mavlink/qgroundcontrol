@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
 # The iOS SDK version comes from gst/gstversion.h: an xcframework slice holds only libGStreamer.a and Headers.
-include("${CMAKE_CURRENT_LIST_DIR}/_assert.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/../../tests/_assert.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/../SdkState.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/../platform/IOS.cmake")
 

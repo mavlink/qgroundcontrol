@@ -11,7 +11,7 @@ function(_qgc_gst_discover_macos_sdk)
     if(NOT GStreamer_ROOT_DIR OR NOT EXISTS "${GStreamer_ROOT_DIR}")
         _qgc_gst_space_free_download_cache()
         _qgc_gst_acquire_macos_sdk(GStreamer_ROOT_DIR)
-        set(GStreamer_AUTO_DOWNLOADED TRUE)
+        qgc_gst_layout_set(AUTO_DOWNLOADED TRUE)
     endif()
 
     # Homebrew's libraries and plugins load each other by absolute paths under its prefix, so an app bundle made from
@@ -24,9 +24,11 @@ function(_qgc_gst_discover_macos_sdk)
     endif()
 
     qgc_gst_resolve_layout(SDK_ROOT "${GStreamer_ROOT_DIR}")
+    qgc_gst_layout_get(LIB_PATH _gst_lib_path)
+    qgc_gst_layout_get(PLUGIN_PATH _gst_plugin_path)
     _qgc_gst_find_apple_pkg_config(PKG_CONFIG_EXECUTABLE)
-    qgc_gst_apply_pkgconfig_env(MODE SDK LIBDIR "${GSTREAMER_LIB_PATH}/pkgconfig" "${GSTREAMER_PLUGIN_PATH}/pkgconfig")
-    _qgc_gst_return_discovery()
+    qgc_gst_apply_pkgconfig_env(MODE SDK LIBDIR "${_gst_lib_path}/pkgconfig" "${_gst_plugin_path}/pkgconfig")
+    _qgc_gst_return_pkgconfig()
 endfunction()
 
 # qgc_gst_install_macos_sdk(<app_name> <plugin_dest_out>)
@@ -60,50 +62,10 @@ function(qgc_gst_install_macos_sdk app_name plugin_dest_out)
     _qgc_gst_install_files("${_mac_libexec_dest}" PROGRAMS ${_gst_helpers})
     _qgc_gst_install_runtime_closure("${_mac_fw_dest}")
 
-    # Entry "<dir>:<rpath>:<glob>" — libexec helpers are extensionless, so * not *.dylib.
-    foreach(
-        _rpath_dir IN ITEMS "${_plugin_dest}:@loader_path/../../Frameworks:*.dylib" "${_mac_lib_dest}/gio/modules:@loader_path/../../../Frameworks:*.so"
-                            "${_mac_libexec_dest}:@loader_path/../../Frameworks:*"
-    )
-        string(REPLACE ":" ";" _parts "${_rpath_dir}")
-        list(GET _parts 0 _dir)
-        list(GET _parts 1 _rpath)
-        list(GET _parts 2 _glob)
-        install(
-            CODE "
-            file(GLOB _libs \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${_dir}/${_glob}\")
-            foreach(_lib \${_libs})
-                if(IS_DIRECTORY \"\${_lib}\")
-                    continue()
-                endif()
-                execute_process(
-                    COMMAND otool -l \"\${_lib}\"
-                    OUTPUT_VARIABLE _otool_out
-                    RESULT_VARIABLE _otool_rc
-                    ERROR_VARIABLE  _otool_err
-                )
-                if(NOT _otool_rc EQUAL 0)
-                    # otool failed: empty output would make the FIND below wrongly
-                    # conclude 'rpath absent' and add a duplicate — skip and warn.
-                    message(WARNING \"GStreamer: otool -l failed for \${_lib} (rc=\${_otool_rc}): \${_otool_err}; \"
-                                    \"skipping rpath fixup\")
-                    continue()
-                endif()
-                string(FIND \"\${_otool_out}\" \"${_rpath}\" _has_rpath)
-                if(_has_rpath EQUAL -1)
-                    execute_process(
-                        COMMAND install_name_tool -add_rpath \"${_rpath}\" \"\${_lib}\"
-                        RESULT_VARIABLE _int_rc
-                        ERROR_VARIABLE _int_err
-                    )
-                    if(NOT _int_rc EQUAL 0)
-                        message(WARNING \"GStreamer: install_name_tool -add_rpath failed for \${_lib}: \${_int_err}\")
-                    endif()
-                endif()
-            endforeach()
-        "
-        )
-    endforeach()
+    _qgc_gst_install_call(qgc_gst_add_installed_rpath "${_plugin_dest}" "*.dylib" "@loader_path/../../Frameworks")
+    _qgc_gst_install_call(qgc_gst_add_installed_rpath "${_mac_lib_dest}/gio/modules" "*.so" "@loader_path/../../../Frameworks")
+    # The libexec helpers have no extension.
+    _qgc_gst_install_call(qgc_gst_add_installed_rpath "${_mac_libexec_dest}" "*" "@loader_path/../../Frameworks")
 
     _qgc_gst_install_notice("${app_name}.app/Contents/Resources/licenses/gstreamer")
     set(${plugin_dest_out}

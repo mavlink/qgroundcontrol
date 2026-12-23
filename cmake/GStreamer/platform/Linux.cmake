@@ -48,11 +48,7 @@ function(_qgc_gst_discover_linux_sdk)
         ITEMS "SDK_ROOT|gstreamer-1.0|prefix|REQUIRED" "LIB_PATH|gstreamer-1.0|libdir|REQUIRED" "INCLUDE_PATH|gstreamer-1.0|includedir|REQUIRED"
               "PLUGIN_PATH|gstreamer-1.0|pluginsdir|REQUIRED" "PLUGIN_SCANNER_PATH|gstreamer-1.0|pluginscannerdir|OPTIONAL" "GIO_MODULE_PATH|gio-2.0|giomoduledir|OPTIONAL"
     )
-        string(REPLACE "|" ";" _entry "${_entry}")
-        list(GET _entry 0 _key)
-        list(GET _entry 1 _module)
-        list(GET _entry 2 _variable)
-        list(GET _entry 3 _need)
+        _qgc_gst_split_record("${_entry}" _key _module _variable _need)
         _qgc_gst_linux_pkg_variable(_value ${_module} ${_variable})
         if(_value)
             list(APPEND _layout ${_key} "${_value}")
@@ -64,7 +60,7 @@ function(_qgc_gst_discover_linux_sdk)
         endif()
     endforeach()
     qgc_gst_resolve_layout(${_layout})
-    _qgc_gst_return_discovery()
+    _qgc_gst_return_pkgconfig()
 endfunction()
 
 # Linux: plugins, the GIO modules for TLS and proxies, gst-plugin-scanner and the notice.

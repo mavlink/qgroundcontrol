@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 # Configures fixtures/FakeSdk against generated fake GStreamer SDKs (stub headers, empty
 # libraries and .pc files) to exercise the real Orchestrator on a Linux host.
-include("${CMAKE_CURRENT_LIST_DIR}/_assert.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/../../tests/_assert.cmake")
 
 foreach(_required IN ITEMS QGC_MODULE_DIR WORK_DIR SCENARIO GENERATOR)
     if(NOT DEFINED ${_required} OR "${${_required}}" STREQUAL "")

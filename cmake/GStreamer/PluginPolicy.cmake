@@ -68,6 +68,21 @@ function(qgc_gst_platform_plugin_attrs ext_out prefix_out)
     )
 endfunction()
 
+# _qgc_gst_plugin_name(<file> <prefix> <out_var>)
+# Sets <out_var> to the name between <prefix> and the extension or version of the plugin or module <file>'s name, or ""
+# when the file is not named so. Underscore included: libgstvideo_foo.so must not pass for "video".
+function(_qgc_gst_plugin_name file prefix out_var)
+    cmake_path(GET file FILENAME _file_name)
+    set(_name "")
+    if(_file_name MATCHES "^${prefix}([a-zA-Z0-9_]+)")
+        set(_name "${CMAKE_MATCH_1}")
+    endif()
+    set(${out_var}
+        "${_name}"
+        PARENT_SCOPE
+    )
+endfunction()
+
 # qgc_gst_scan_plugin_basenames(<output_var> <plugin_path> [STATIC])
 # Returns plugin basenames (e.g. "videoconvert", "x264") found in <plugin_path>,
 # stripped of the platform's lib prefix and extension, or with STATIC of the static archives' libgst and .a. Empty
@@ -88,15 +103,11 @@ function(qgc_gst_scan_plugin_basenames output_var plugin_path)
     else()
         qgc_gst_platform_plugin_attrs(_ext _prefix)
     endif()
-    # Underscore included: a hypothetical libgstvideo_foo.so must not truncate to "video".
-    set(_re "^${_prefix}([a-zA-Z0-9_]+)")
     file(GLOB _files "${plugin_path}/${_prefix}*.${_ext}")
     set(_names "")
     foreach(_p IN LISTS _files)
-        get_filename_component(_n "${_p}" NAME)
-        if(_n MATCHES "${_re}")
-            list(APPEND _names "${CMAKE_MATCH_1}")
-        endif()
+        _qgc_gst_plugin_name("${_p}" "${_prefix}" _name)
+        list(APPEND _names ${_name})
     endforeach()
     list(REMOVE_DUPLICATES _names)
     set(${output_var}

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
 # An Android GStreamer_ROOT_DIR is one ABI's SDK tree, or a universal SDK, whose tree for the build's ABI is used.
-include("${CMAKE_CURRENT_LIST_DIR}/_assert.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/../../tests/_assert.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/../platform/Android.cmake")
 
 qgc_test_sandbox(_sandbox "android-abi-root${TEST_CASE}")

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-include("${CMAKE_CURRENT_LIST_DIR}/_assert.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/../../tests/_assert.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/../Acquire.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/../SdkState.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/../platform/Windows.cmake")
