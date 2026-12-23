@@ -309,7 +309,8 @@ qint64 availableDiskSpace(const QString& path)
         return -1;
     }
 
-    return storage.bytesAvailable();
+    // Some network and virtual file systems tell no size, and report nothing free either
+    return (storage.bytesTotal() > 0) ? storage.bytesAvailable() : -1;
 }
 
 bool hasSufficientDiskSpace(const QString& path, qint64 requiredBytes, double margin)

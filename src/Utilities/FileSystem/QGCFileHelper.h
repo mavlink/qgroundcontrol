@@ -129,7 +129,7 @@ bool hasSufficientDiskSpace(const QString& path, qint64 requiredBytes, double ma
 
 /// Get available disk space at a path
 /// @param path Directory or file path to query
-/// @return Available bytes, or -1 if unable to determine
+/// @return Available bytes, or -1 if unable to determine, also for a volume that tells no size of its own
 qint64 availableDiskSpace(const QString& path);
 
 // ============================================================================

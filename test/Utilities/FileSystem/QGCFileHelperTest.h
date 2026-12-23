@@ -46,6 +46,7 @@ private slots:
     // Disk space utilities tests
     void _testAvailableDiskSpaceBasic();
     void _testAvailableDiskSpaceEmptyPath();
+    void _testAvailableDiskSpaceVolumeWithoutSize();
     void _testHasSufficientDiskSpaceBasic();
     void _testHasSufficientDiskSpaceZeroBytes();
     void _testHasSufficientDiskSpaceWithMargin();

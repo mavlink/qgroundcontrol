@@ -4,6 +4,7 @@
 #include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QRegularExpression>
+#include <QtCore/QStorageInfo>
 #include <QtCore/QUrl>
 
 #include "FileFixtures.h"
@@ -354,6 +355,19 @@ void QGCFileHelperTest::_testAvailableDiskSpaceEmptyPath()
 {
     // Empty path should return -1
     QCOMPARE(QGCFileHelper::availableDiskSpace(QString()), qint64(-1));
+}
+
+// A volume that tells no size reports nothing free either, which must not pass for a full disk
+void QGCFileHelperTest::_testAvailableDiskSpaceVolumeWithoutSize()
+{
+#ifdef Q_OS_LINUX
+    const QString path = QStringLiteral("/proc/self");
+    QCOMPARE(QStorageInfo(path).bytesTotal(), qint64(0));
+    QCOMPARE(QGCFileHelper::availableDiskSpace(path), qint64(-1));
+    QVERIFY(QGCFileHelper::hasSufficientDiskSpace(path, 1));
+#else
+    QSKIP("Needs the proc file system");
+#endif
 }
 
 void QGCFileHelperTest::_testHasSufficientDiskSpaceBasic()
