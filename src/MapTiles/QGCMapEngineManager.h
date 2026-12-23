@@ -84,6 +84,8 @@ public:
     Q_INVOKABLE static QString loadSetting(const QString& key, const QString& defaultValue);
     /// The types of a provider's maps. None for a provider whose only map has the provider's name.
     Q_INVOKABLE static QStringList mapTypeList(const QString& provider);
+    /// The deepest zoom level that a map has tiles of
+    Q_INVOKABLE static int maximumZoom(const QString& mapType);
     Q_INVOKABLE static void saveSetting(const QString& key, const QString& value);
 
     /// Drops from the list the tile sets that the tile cache deleted for their data version

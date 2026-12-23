@@ -117,7 +117,13 @@ void OfflineMapEditorUITest::_addNewSetTileCountFollowsControls()
     QVERIFY(clickButtonScrolled(QStringLiteral("offlineMapEditor_fetchElevation"), QStringLiteral("offlineMapEditor_flickable")));
     QTRY_VERIFY2_WITH_TIMEOUT(manager->tileCount() < countZoom12, "disabling elevation did not lower the count", TestTimeout::mediumMs());
 
+    // The sliders end at the deepest zoom level of the map
+    QVERIFY(editor->setProperty("mapType", QStringLiteral("Japan-GSI Relief")));
+    QVERIFY(maxSlider->setProperty("value", 20.0));
+    QCOMPARE(maxSlider->property("value").toInt(), QGCMapEngineManager::maximumZoom(QStringLiteral("Japan-GSI Relief")));
+
     // The min slider pushed past the max drags the max along
+    QVERIFY(maxSlider->setProperty("value", 12.0));
     QVERIFY(minSlider->setProperty("value", 15.0));
     QTRY_COMPARE_WITH_TIMEOUT(maxSlider->property("value").toDouble(), 15.0, TestTimeout::mediumMs());
 

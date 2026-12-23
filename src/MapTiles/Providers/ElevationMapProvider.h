@@ -43,6 +43,7 @@ public:
     static constexpr double terrariumHeight(int r, int g, int b) { return (r * 256.0) + g + (b / 256.0) - 32768.0; }
 
     bool hasDataVersion() const final { return true; }
+    int maximumZoom() const final { return kMaxZoom; }
 
     static constexpr const char* kProviderKey = "QGC Terrain";
     static constexpr const char* kProviderURL = "https://terrain.assets.qgroundcontrol.com";

@@ -58,7 +58,6 @@ public:
     virtual double tileY2lat(int y, int z) const;
 
     virtual bool isElevationProvider() const { return false; }
-    virtual bool isBingProvider() const { return false; }
 
     /// False for a map all of whose tiles are in the tile cache: a tile that is not there does not exist
     virtual bool hasServer() const { return true; }
@@ -66,9 +65,8 @@ public:
     /// False for a map whose tiles must not be downloaded ahead of being looked at, for an offline tile set
     virtual bool allowsOfflineDownload() const { return hasServer(); }
 
-    /// Finest zoom the provider has imagery for. Above it the server answers with a
-    /// placeholder instead of an error (TianDiTu returns the same fixed image for every
-    /// level past 18), so tiles must be shown from this level rather than requested.
+    /// Finest zoom the provider has imagery for anywhere, where that is known. Past it the server answers with an
+    /// error or a placeholder, so tiles must be shown from this level rather than requested.
     virtual int maximumZoom() const { return QGC_MAX_MAP_ZOOM; }
 
     /// True if the provider's tiles are replaced in place on its server. The tile cache then
@@ -78,6 +76,14 @@ public:
     /// User-Agent to send with tile requests, or nullptr for the default browser-like one.
     /// A provider whose server rejects that default overrides this.
     virtual const char* userAgent() const { return nullptr; }
+
+    /// True for a picture that the server sends, with the HTTP status of a tile, where it has no imagery. A coarser
+    /// tile is to be shown in its place.
+    virtual bool isNoTileImage(QByteArrayView image) const
+    {
+        Q_UNUSED(image);
+        return false;
+    }
 
     /// True for a picture that the server sends in place of a tile, with the HTTP status of one, when it refuses the
     /// request. It must not be saved as a tile, and one that was saved must be fetched again.

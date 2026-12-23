@@ -9,6 +9,8 @@
 
 #pragma once
 
+#include <memory>
+
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QHash>
 #include <QtCore/QList>
@@ -19,6 +21,7 @@
 
 #include "TileMath.h"
 
+class MapProvider;
 class QNetworkAccessManager;
 class QNetworkReply;
 
@@ -115,7 +118,7 @@ private:
 
     const QString _mapType;
     const int _mapId;
-    bool _hasServer = true;  ///< see MapProvider::hasServer
+    const std::shared_ptr<const MapProvider> _provider;  ///< null for an unknown map type, whose requests all fail
     QNetworkAccessManager* _networkManager = nullptr;
     int _requestIdCounter = 0;
     QSet<int> _pending;                            ///< ids that have not finished or been cancelled

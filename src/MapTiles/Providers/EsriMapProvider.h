@@ -12,6 +12,7 @@ protected:
 
 public:
     QByteArray getToken() const final;
+    bool isNoTileImage(QByteArrayView image) const final;
 
 private:
     QString _getURL(int x, int y, int zoom) const final;

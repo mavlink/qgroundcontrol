@@ -11,6 +11,9 @@ QString MapboxMapProvider::_getURL(int x, int y, int zoom) const
             static const QString MapBoxUrlCustom = QStringLiteral("https://api.mapbox.com/styles/v1/%1/%2/tiles/256/%3/%4/%5?access_token=%6");
             const QString mapBoxAccount = SettingsManager::instance()->appSettings()->mapboxAccount()->rawValue().toString();
             const QString mapBoxStyle = SettingsManager::instance()->appSettings()->mapboxStyle()->rawValue().toString();
+            if (mapBoxAccount.isEmpty() || mapBoxStyle.isEmpty()) {
+                return QString();
+            }
             return MapBoxUrlCustom.arg(mapBoxAccount).arg(mapBoxStyle).arg(zoom).arg(x).arg(y).arg(mapBoxToken);
         }
 

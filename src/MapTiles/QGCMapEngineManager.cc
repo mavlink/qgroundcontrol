@@ -283,6 +283,12 @@ QStringList QGCMapEngineManager::mapTypeList(const QString& provider)
     return types;
 }
 
+int QGCMapEngineManager::maximumZoom(const QString& mapType)
+{
+    const SharedMapProvider provider = UrlFactory::getMapProviderFromProviderType(mapType);
+    return provider ? provider->maximumZoom() : QGC_MAX_MAP_ZOOM;
+}
+
 QString QGCMapEngineManager::_mapOfSettings()
 {
     FlightMapSettings* const settings = SettingsManager::instance()->flightMapSettings();

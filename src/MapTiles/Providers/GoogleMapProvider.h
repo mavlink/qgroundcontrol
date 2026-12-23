@@ -14,7 +14,6 @@
 // bike
 // mt.google.com: mt0, mt1, mt2 mt3
 // size: 256x256
-// maxZoom: 20
 
 static constexpr const quint32 AVERAGE_GOOGLE_STREET_MAP = 4913;
 static constexpr const quint32 AVERAGE_GOOGLE_SAT_MAP = 56887;
@@ -28,6 +27,9 @@ protected:
         , _versionRequest(versionRequest)
         , _version(version)
     {}
+
+public:
+    int maximumZoom() const final { return 22; }
 
 private:
     void _getSecGoogleWords(int x, int y, QString& sec1, QString& sec2) const;

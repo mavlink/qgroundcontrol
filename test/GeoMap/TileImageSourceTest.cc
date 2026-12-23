@@ -564,6 +564,40 @@ void TileImageSourceTest::_cachedUnusableTileFallsBackToNetwork()
     QVERIFY(failedSpy.isEmpty());
 }
 
+void TileImageSourceTest::_cachedPlaceholderShowsCoarserTile()
+{
+    // The download of an offline tile set keeps the placeholder as a tile
+    const QString type = QStringLiteral("Bing Hybrid");
+    const TileMath::TileKey key{4401, 2866, 13};
+    QGCMapEngine::cacheTile(type, key.x, key.y, key.zoom, bingNoTileBody(), QStringLiteral("png"));
+    QGCMapEngine::cacheTile(type, key.x >> 1, key.y >> 1, key.zoom - 1, quarteredPngBody(), QStringLiteral("png"));
+
+    CannedNetworkAccessManager nam;
+    TileImageSource source(type, nullptr, &nam);
+    QSignalSpy readySpy(&source, &TileImageSource::tileImageReady);
+    source.requestTileImage(key);
+    QTRY_COMPARE_WITH_TIMEOUT(readySpy.count(), 1, TestTimeout::mediumMs());
+    QCOMPARE(readySpy.first().at(1).value<QImage>().pixelColor(0, 0), QColor(Qt::green));
+    QCOMPARE(nam.requestCount, 0);
+}
+
+void TileImageSourceTest::_tileWithoutUrlFailsWithoutARequest()
+{
+    // VWorld has tiles of Korea only
+    CannedNetworkAccessManager nam;
+    TileImageSource source(QStringLiteral("VWorld Street Map"), nullptr, &nam);
+    QSignalSpy failedSpy(&source, &TileImageSource::tileImageFailed);
+    UnitTestTileGenerator::setForcedMissCount(1);
+    const auto guard = qScopeGuard([] { UnitTestTileGenerator::setForcedMissCount(0); });
+
+    expectLogMessage("GeoMap.TileImageSource", QtWarningMsg, QRegularExpression(QStringLiteral("outside the area")));
+    source.requestTileImage(TileMath::TileKey{4421, 2866, 13});
+    QTRY_COMPARE_WITH_TIMEOUT(failedSpy.count(), 1, TestTimeout::mediumMs());
+    verifyExpectedLogMessage();
+    QCOMPARE(failedSpy.first().at(1).toBool(), true);
+    QCOMPARE(nam.requestCount, 0);
+}
+
 void TileImageSourceTest::_cancelAbortsNetworkFetch()
 {
     const QString type = mapType();

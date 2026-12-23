@@ -14,7 +14,7 @@ protected:
     {}
 
 public:
-    bool isBingProvider() const final { return true; }
+    bool isNoTileImage(QByteArrayView image) const final;
 
 private:
     QString _getURL(int x, int y, int zoom) const final;

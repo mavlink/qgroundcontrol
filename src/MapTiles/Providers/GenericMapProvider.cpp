@@ -70,7 +70,7 @@ QString MapQuestMapProvider::_getURL(int x, int y, int zoom) const
 
 QString VWorldMapProvider::_getURL(int x, int y, int zoom) const
 {
-    if ((zoom < 5) || (zoom > 19)) {
+    if ((zoom < 5) || (zoom > maximumZoom())) {
         return QString();
     }
 
@@ -89,5 +89,8 @@ QString VWorldMapProvider::_getURL(int x, int y, int zoom) const
     }
 
     const QString VWorldMapToken = SettingsManager::instance()->appSettings()->vworldToken()->rawValue().toString();
+    if (VWorldMapToken.isEmpty()) {
+        return QString();
+    }
     return _mapUrl.arg(VWorldMapToken, _mapTypeId).arg(zoom).arg(y).arg(x).arg(_imageFormat);
 }

@@ -32,15 +32,20 @@ private:
 class CyberJapanMapProvider : public MapProvider
 {
 protected:
-    CyberJapanMapProvider(const QString& mapName, const QString& mapTypeId, const QString& imageFormat)
+    CyberJapanMapProvider(const QString& mapName, const QString& mapTypeId, const QString& imageFormat, int maximumZoom)
         : MapProvider(mapName, QStringLiteral("https://cyberjapandata.gsi.go.jp/xyz/std"), imageFormat, QGC_AVERAGE_TILE_SIZE, MapProvider::StreetMap)
         , _mapTypeId(mapTypeId)
+        , _maximumZoom(maximumZoom)
     {}
+
+public:
+    int maximumZoom() const final { return _maximumZoom; }
 
 private:
     QString _getURL(int x, int y, int zoom) const final;
 
     const QString _mapTypeId;
+    const int _maximumZoom;
     const QString _mapUrl = QStringLiteral("https://cyberjapandata.gsi.go.jp/xyz/%1/%2/%3/%4.%5");
 };
 
@@ -48,7 +53,7 @@ class JapanStdMapProvider : public CyberJapanMapProvider
 {
 public:
     JapanStdMapProvider()
-        : CyberJapanMapProvider(QStringLiteral("Japan-GSI Contour"), QStringLiteral("std"), QStringLiteral("png"))
+        : CyberJapanMapProvider(QStringLiteral("Japan-GSI Contour"), QStringLiteral("std"), QStringLiteral("png"), 18)
     {}
 };
 
@@ -56,7 +61,7 @@ class JapanSeamlessMapProvider : public CyberJapanMapProvider
 {
 public:
     JapanSeamlessMapProvider()
-        : CyberJapanMapProvider(QStringLiteral("Japan-GSI Seamless"), QStringLiteral("seamlessphoto"), QStringLiteral("jpg"))
+        : CyberJapanMapProvider(QStringLiteral("Japan-GSI Seamless"), QStringLiteral("seamlessphoto"), QStringLiteral("jpg"), 18)
     {}
 };
 
@@ -64,7 +69,7 @@ class JapanAnaglyphMapProvider : public CyberJapanMapProvider
 {
 public:
     JapanAnaglyphMapProvider()
-        : CyberJapanMapProvider(QStringLiteral("Japan-GSI Anaglyph"), QStringLiteral("anaglyphmap_color"), QStringLiteral("png"))
+        : CyberJapanMapProvider(QStringLiteral("Japan-GSI Anaglyph"), QStringLiteral("anaglyphmap_color"), QStringLiteral("png"), 16)
     {}
 };
 
@@ -72,7 +77,7 @@ class JapanSlopeMapProvider : public CyberJapanMapProvider
 {
 public:
     JapanSlopeMapProvider()
-        : CyberJapanMapProvider(QStringLiteral("Japan-GSI Slope"), QStringLiteral("slopemap"), QStringLiteral("png"))
+        : CyberJapanMapProvider(QStringLiteral("Japan-GSI Slope"), QStringLiteral("slopemap"), QStringLiteral("png"), 15)
     {}
 };
 
@@ -80,7 +85,7 @@ class JapanReliefMapProvider : public CyberJapanMapProvider
 {
 public:
     JapanReliefMapProvider()
-        : CyberJapanMapProvider(QStringLiteral("Japan-GSI Relief"), QStringLiteral("relief"), QStringLiteral("png"))
+        : CyberJapanMapProvider(QStringLiteral("Japan-GSI Relief"), QStringLiteral("relief"), QStringLiteral("png"), 15)
     {}
 };
 
@@ -121,6 +126,7 @@ public:
         : MapProvider(QStringLiteral("OpenStreetMap"), QString(), QStringLiteral("png"), QGC_AVERAGE_TILE_SIZE, MapProvider::StreetMap)
     {}
 
+    int maximumZoom() const final { return 19; }
     const char* userAgent() const final { return "QGroundControl"; }
     bool allowsOfflineDownload() const final { return false; }
     bool isRefusalImage(QByteArrayView image) const final;
@@ -138,6 +144,9 @@ protected:
         : MapProvider(mapName, QStringLiteral("https://norgeskart.no/"), QStringLiteral("png"), QGC_AVERAGE_TILE_SIZE, MapProvider::StreetMap)
         , _mapTypeId(mapTypeId)
     {}
+
+public:
+    int maximumZoom() const final { return 18; }
 
 private:
     QString _getURL(int x, int y, int zoom) const final;
@@ -169,6 +178,8 @@ public:
         : MapProvider(QStringLiteral("Svalbard Topo"), QStringLiteral("https://www.npolar.no/"), QStringLiteral("png"), QGC_AVERAGE_TILE_SIZE, MapProvider::StreetMap)
     {}
 
+    int maximumZoom() const final { return 15; }
+
 private:
     QString _getURL(int x, int y, int zoom) const final;
 
@@ -183,6 +194,8 @@ public:
     EniroMapProvider()
         : MapProvider(QStringLiteral("Eniro Topo"), QStringLiteral("https://www.eniro.se/"), QStringLiteral("png"), QGC_AVERAGE_TILE_SIZE, MapProvider::StreetMap)
     {}
+
+    int maximumZoom() const final { return 20; }
 
 private:
     QString _getURL(int x, int y, int zoom) const final;
@@ -228,6 +241,9 @@ protected:
         : MapProvider(mapName, QStringLiteral("www.vworld.kr"), imageFormat, averageSize, mapStyle)
         , _mapTypeId(mapTypeId)
     {}
+
+public:
+    int maximumZoom() const final { return 19; }
 
 private:
     QString _getURL(int x, int y, int zoom) const final;

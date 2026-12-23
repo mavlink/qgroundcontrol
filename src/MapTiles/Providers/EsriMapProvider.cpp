@@ -8,6 +8,12 @@ QByteArray EsriMapProvider::getToken() const
     return SettingsManager::instance()->appSettings()->esriToken()->rawValue().toString().toUtf8();
 }
 
+bool EsriMapProvider::isNoTileImage(QByteArrayView image) const
+{
+    // "Map data not yet available"
+    return _isImage(image, 2521, "9eafd300d61393184a4abc1d458564cfd1cd9b6f9c4e9c74687045c0a0e5b858");
+}
+
 QString EsriMapProvider::_getURL(int x, int y, int zoom) const
 {
     return _mapUrl.arg(_mapTypeId).arg(zoom).arg(y).arg(x);

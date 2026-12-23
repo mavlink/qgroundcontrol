@@ -42,7 +42,7 @@ GeoMapView {
     property var _addNewSetViewObject: null
 
     readonly property real _minDownloadZoom: 1
-    readonly property real _maxDownloadZoom: 20
+    readonly property real _maxDownloadZoom: Math.min(20, QGroundControl.mapEngineManager.maximumZoom(mapType))
     readonly property real sliderTouchArea: ScreenTools.defaultFontPixelWidth * (ScreenTools.isTinyScreen ? 5 : (ScreenTools.isMobile ? 6 : 3))
 
     readonly property int _maxTilesForDownload: _settings.maxTilesForDownload.rawValue

@@ -9,9 +9,6 @@
 
 #include "TileImageSource.h"
 
-#include <memory>
-
-#include <QtCore/QFile>
 #include <QtNetwork/QNetworkAccessManager>
 #include <QtNetwork/QNetworkReply>
 
@@ -26,43 +23,16 @@
 QGC_LOGGING_CATEGORY(GeoMapTileImageSourceLog, "GeoMap.TileImageSource")
 QGC_LOGGING_CATEGORY(GeoMapTileImageSourceVerboseLog, "GeoMap.TileImageSource.Verbose")
 
-namespace {
-
-// Bing serves a placeholder image instead of an HTTP error where it has no
-// imagery; delivering or caching it as a tile would drape it onto patches
-bool isBingEmptyTile(int mapId, const QByteArray& data)
-{
-    static const QByteArray bingNoTileImage = [] {
-        QFile file(QStringLiteral(":/res/BingNoTileBytes.dat"));
-        return file.open(QFile::ReadOnly) ? file.readAll() : QByteArray();
-    }();
-
-    if (bingNoTileImage.isEmpty() || (data != bingNoTileImage)) {
-        return false;
-    }
-    const SharedMapProvider provider = UrlFactory::getMapProviderFromMapId(mapId);
-    return provider && provider->isBingProvider();
-}
-
-bool isRefusal(int mapId, const QByteArray& data)
-{
-    const SharedMapProvider provider = UrlFactory::getMapProviderFromMapId(mapId);
-    return provider && provider->isRefusalImage(data);
-}
-
-}  // namespace
-
 TileImageSource::TileImageSource(const QString& mapType, QObject* parent, QNetworkAccessManager* networkManager)
     : QObject(parent)
     , _mapType(mapType)
     , _mapId(UrlFactory::getMapIdFromProviderType(mapType))
+    , _provider(UrlFactory::getMapProviderFromMapId(_mapId))
     , _networkManager(networkManager ? networkManager : new QNetworkAccessManager(this))
 {
     getQGCMapEngine()->ensureInitialized();
 
-    const SharedMapProvider provider = UrlFactory::getMapProviderFromMapId(_mapId);
-    _hasServer = !provider || provider->hasServer();
-    if (_mapId < 0) {
+    if (!_provider) {
         qCWarning(GeoMapTileImageSourceLog) << "unknown map type" << _mapType << "- all tile requests will fail";
     }
 }
@@ -86,18 +56,16 @@ int TileImageSource::requestTileImage(const TileMath::TileKey& key)
     const int requestId = ++_requestIdCounter;
     _pending.insert(requestId);
 
-    if (_mapId < 0) {
+    if (!_provider) {
         _failAsync(requestId, true);  // unknown provider: don't spam the cache/URL factory per request
         return requestId;
     }
     qCDebug(GeoMapTileImageSourceVerboseLog) << "requestTileImage: key" << key << "requestId" << requestId;
 
     // Start from the finest tile the provider actually has: past its maximumZoom() the server
-    // answers with a placeholder that decodes fine, so the coarser-tile fallback would never
-    // kick in. Asking for the ancestor straight away gives the requested tile its part of it.
-    const SharedMapProvider provider = UrlFactory::getMapProviderFromMapId(_mapId);
-    const int maximumZoom = provider ? provider->maximumZoom() : TileMath::kMaxZoom;
-    _lookUp(requestId, key, TileMath::ancestorAtZoom(key, maximumZoom));
+    // answers with an error, or with a placeholder that decodes fine, so the coarser-tile fallback
+    // would never kick in. Asking for the ancestor straight away gives the requested tile its part of it.
+    _lookUp(requestId, key, TileMath::ancestorAtZoom(key, _provider->maximumZoom()));
     return requestId;
 }
 
@@ -216,8 +184,17 @@ void TileImageSource::cancelRequest(int requestId)
 
 void TileImageSource::_fetchFromNetwork(const TileMath::TileKey& key)
 {
-    if (!_hasServer) {
+    if (!_provider->hasServer()) {
         _showCoarserTile(key, _takeWaiters(key));
+        return;
+    }
+    if (UrlFactory::getTileURL(_mapId, key.x, key.y, key.zoom).isEmpty()) {
+        _warnFailure(key, QStringLiteral("outside the area of the map, or its access token is not set"));
+        for (const Waiter& waiter : _takeWaiters(key)) {
+            if (_pending.contains(waiter.requestId)) {
+                _finishFailed(waiter.requestId, true);
+            }
+        }
         return;
     }
     const bool held = TileServerPauses::instance()->hold(_mapType, this, [this, key] {
@@ -265,11 +242,11 @@ void TileImageSource::_startNetworkFetch(const TileMath::TileKey& key)
             return;
         }
         const QByteArray data = reply->readAll();
-        if (hasNoTile || isBingEmptyTile(_mapId, data)) {
+        if (hasNoTile || _provider->isNoTileImage(data)) {
             _showCoarserTile(key, waiters);
             return;
         }
-        if (isRefusal(_mapId, data)) {
+        if (_provider->isRefusalImage(data)) {
             _warnFailure(key, QStringLiteral("the server refused the request with a picture"));
             failAll(true);
             return;
@@ -309,7 +286,7 @@ void TileImageSource::_showCoarserTile(const TileMath::TileKey& key, const QList
         if (!_pending.contains(waiter.requestId) || _lookUpCoarserTile(waiter.requestId, waiter.requestedKey, key)) {
             continue;
         }
-        if (_hasServer) {
+        if (_provider->hasServer()) {
             _warnFailure(waiter.requestedKey, QStringLiteral("no imagery in it or the %1 levels above it").arg(kMaxCoarserTileLevels));
         }
         _finishFailed(waiter.requestId, true);
@@ -318,9 +295,14 @@ void TileImageSource::_showCoarserTile(const TileMath::TileKey& key, const QList
 
 void TileImageSource::_deliver(const TileMath::TileKey& key, const QByteArray& data)
 {
+    if (_provider->isNoTileImage(data)) {
+        // Offline tile sets keep it, and earlier versions saved that of Esri as a tile
+        _showCoarserTile(key, _takeWaiters(key));
+        return;
+    }
     QImage image;
-    if (isBingEmptyTile(_mapId, data) || isRefusal(_mapId, data) || !image.loadFromData(data)) {
-        // An unusable cached body (placeholder, refusal or corrupt) is a miss, not a
+    if (_provider->isRefusalImage(data) || !image.loadFromData(data)) {
+        // An unusable cached body (refusal or corrupt) is a miss, not a
         // failure: failing here would re-read the same bytes on every paced
         // retry, blocking the network fallback until cache eviction
         qCDebug(GeoMapTileImageSourceLog) << "tile" << key << "cached entry unusable, fetching from network";

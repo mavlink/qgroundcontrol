@@ -10,6 +10,8 @@
 #include <QtCore/QtMath>
 
 #include "AppSettings.h"
+#include "ElevationMapProvider.h"
+#include "EsriMapProvider.h"
 #include "Fact.h"
 #include "GenericMapProvider.h"
 #include "MapProvider.h"
@@ -17,7 +19,6 @@
 #include "QGCMapUrlEngine.h"
 #include "QGCTileSet.h"
 #include "SettingsManager.h"
-#include "TianDiTuProvider.h"
 
 class TestableMapProvider : public MapProvider
 {
@@ -51,6 +52,7 @@ void MapProviderTest::_testProviderLayerUrls()
 {
     QFETCH(int, provider);
     QFETCH(QString, expectedPath);
+    SettingsManager::instance()->appSettings()->vworldToken()->setRawValue(QStringLiteral("token"));
     const std::array<std::shared_ptr<MapProvider>, 6> providers = {
         std::make_shared<JapanStdMapProvider>(),     std::make_shared<JapanSeamlessMapProvider>(), std::make_shared<StatkartTopoMapProvider>(),
         std::make_shared<StatkartBaseMapProvider>(), std::make_shared<MapQuestMapMapProvider>(),   std::make_shared<VWorldStreetMapProvider>()};
@@ -272,24 +274,55 @@ void MapProviderTest::_testGettersReturnConstructorValues()
     QCOMPARE(p.getAverageSize(), static_cast<quint32>(7777));
     QCOMPARE(p.getMapStyle(), MapProvider::CustomMap);
     QVERIFY(!p.isElevationProvider());
-    QVERIFY(!p.isBingProvider());
     QVERIFY(p.getMapId() > 0);
 }
 
 // --- Provider zoom limit ---
 
-void MapProviderTest::_testTianDiTuMaximumZoom()
+void MapProviderTest::_testMaximumZoom_data()
 {
-    TianDiTuSatelliteProvider provider;
-    // img_w / cia_w have no imagery past level 18: the server answers 200 with a placeholder image
-    QCOMPARE(provider.maximumZoom(), 18);
-    QVERIFY(provider.getTileCount(18, 119.3, 29.2, 119.5, 29.0).tileCount > 0);
-    QCOMPARE(provider.getTileCount(19, 119.3, 29.2, 119.5, 29.0).tileCount, quint64(0));
+    QTest::addColumn<QString>("providerType");
+    QTest::addColumn<int>("maximumZoom");
 
-    // Other providers are unaffected
-    TestableMapProvider other;
-    QCOMPARE(other.maximumZoom(), QGC_MAX_MAP_ZOOM);
-    QVERIFY(other.getTileCount(19, 119.3, 29.2, 119.5, 29.0).tileCount > 0);
+    // The first two answer a request for a deeper tile with an error, TianDiTu with a placeholder image
+    QTest::newRow("OpenStreetMap") << QStringLiteral("OpenStreetMap") << 19;
+    QTest::newRow("Japan-GSI Relief") << QStringLiteral("Japan-GSI Relief") << 15;
+    QTest::newRow("TianDiTu") << QStringLiteral("TianDiTu Satellite") << 18;
+    QTest::newRow("a map of unknown depth") << QStringLiteral("Bing Road") << QGC_MAX_MAP_ZOOM;
+}
+
+void MapProviderTest::_testMaximumZoom()
+{
+    QFETCH(QString, providerType);
+    QFETCH(int, maximumZoom);
+
+    const SharedMapProvider provider = UrlFactory::getMapProviderFromProviderType(providerType);
+    QVERIFY(provider);
+    QCOMPARE(provider->maximumZoom(), maximumZoom);
+    QVERIFY(provider->getTileCount(maximumZoom, 119.3, 29.2, 119.5, 29.0).tileCount > 0);
+    QCOMPARE(provider->getTileCount(maximumZoom + 1, 119.3, 29.2, 119.5, 29.0).tileCount, quint64(0));
+}
+
+void MapProviderTest::_testElevationMaximumZoom()
+{
+    const SharedMapProvider provider = UrlFactory::getMapProviderFromProviderType(QString::fromLatin1(QGCTerrainElevationProvider::kProviderKey));
+    QVERIFY(provider);
+    QCOMPARE(provider->maximumZoom(), QGCTerrainElevationProvider::kMaxZoom);
+}
+
+void MapProviderTest::_testNoUrlWithoutTheUsersAccess()
+{
+    AppSettings* const appSettings = SettingsManager::instance()->appSettings();
+    appSettings->vworldToken()->setRawValue(QString());
+    appSettings->mapboxToken()->setRawValue(QStringLiteral("token"));
+    appSettings->mapboxAccount()->setRawValue(QStringLiteral("account"));
+    appSettings->mapboxStyle()->setRawValue(QString());
+
+    QVERIFY(UrlFactory::getTileURL(QStringLiteral("VWorld Street Map"), 873, 396, 10).isEmpty());
+    QVERIFY(UrlFactory::getTileURL(QStringLiteral("Mapbox Custom"), 873, 396, 10).isEmpty());
+
+    appSettings->mapboxStyle()->setRawValue(QStringLiteral("style"));
+    QVERIFY(!UrlFactory::getTileURL(QStringLiteral("Mapbox Custom"), 873, 396, 10).isEmpty());
 }
 
 // --- Offline tile sets ---
@@ -361,15 +394,19 @@ void MapProviderTest::_testTileUrlScheme()
     // These have no URL without a token
     AppSettings* const appSettings = SettingsManager::instance()->appSettings();
     appSettings->mapboxToken()->setRawValue(QStringLiteral("token"));
+    appSettings->mapboxAccount()->setRawValue(QStringLiteral("account"));
+    appSettings->mapboxStyle()->setRawValue(QStringLiteral("style"));
+    appSettings->vworldToken()->setRawValue(QStringLiteral("token"));
     appSettings->tiandituToken()->setRawValue(QStringLiteral("token"));
 
     // A tile in Korea: VWorld has a URL for no other
     QCOMPARE(UrlFactory::getTileURL(providerType, 873, 396, 10).scheme(), scheme);
 }
 
-void MapProviderTest::_testTileIsNoRefusalImage()
+void MapProviderTest::_testTileIsNoPlaceholder()
 {
-    // A refusal is told by its content: a tile of the same size is a tile
+    // These pictures are told by their content: a tile of the same size is a tile
+    QVERIFY(!EsriWorldSatelliteMapProvider().isNoTileImage(QByteArray(2521, 'x')));
     for (const qsizetype refusalSize : {6672, 6725}) {
         QVERIFY(!OpenStreetMapProvider().isRefusalImage(QByteArray(refusalSize, 'x')));
     }

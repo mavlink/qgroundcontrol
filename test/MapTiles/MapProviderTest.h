@@ -33,11 +33,14 @@ private slots:
     void _testGetServerNumBasic();
     void _testGetServerNumWrap();
     void _testGettersReturnConstructorValues();
-    void _testTianDiTuMaximumZoom();
+    void _testMaximumZoom_data();
+    void _testMaximumZoom();
+    void _testElevationMaximumZoom();
+    void _testNoUrlWithoutTheUsersAccess();
     void _testOfflineTileSetsAreOfMapsThatAllowThem();
     void _testRequestIdentity_data();
     void _testRequestIdentity();
     void _testTileUrlScheme_data();
     void _testTileUrlScheme();
-    void _testTileIsNoRefusalImage();
+    void _testTileIsNoPlaceholder();
 };

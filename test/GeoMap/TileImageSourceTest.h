@@ -24,5 +24,7 @@ private slots:
     void _tilesWithoutImageryAreForgottenBeyondLimit();
     void _tilesWithinOneCoarserTileShareItsFetch();
     void _cachedUnusableTileFallsBackToNetwork();
+    void _cachedPlaceholderShowsCoarserTile();
+    void _tileWithoutUrlFailsWithoutARequest();
     void _cancelAbortsNetworkFetch();
 };
