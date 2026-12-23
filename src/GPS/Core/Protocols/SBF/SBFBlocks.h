@@ -34,6 +34,8 @@ struct BlockHeader
 namespace SBF::BlockId {
 
 inline constexpr uint16_t PVT_GEODETIC = 4007;
+inline constexpr uint16_t RECEIVER_STATUS = 4014;
+inline constexpr uint16_t RF_STATUS = 4092;
 inline constexpr uint16_t ATT_EULER = 5938;
 inline constexpr uint16_t ATT_COV_EULER = 5939;
 
@@ -66,6 +68,38 @@ struct PVTGeodetic
     [[nodiscard]] constexpr bool modeAutoSet() const { return (mode & 0x40) != 0; }
 
     [[nodiscard]] constexpr bool mode2D() const { return (mode & 0x80) != 0; }
+};
+
+struct ReceiverStatus
+{
+    uint32_t rxState;
+    uint32_t rxError;
+
+    /// An active antenna draws current. A passive one, or one behind a splitter, does not.
+    [[nodiscard]] constexpr bool antennaPowered() const { return (rxState & 0x02) != 0; }
+
+    [[nodiscard]] constexpr bool antennaOvercurrent() const { return (rxError & 0x20) != 0; }
+
+    /// Output was lost in the last second because a connection could not carry it.
+    [[nodiscard]] constexpr bool outputCongested() const { return (rxError & 0x40) != 0; }
+};
+
+struct RFStatus
+{
+    uint8_t bandCount;
+    uint8_t bandLength;
+    uint8_t flags;  ///< signals may not be authentic in bit 0, navigation message authentication failed in bit 1
+};
+
+/// One band of RFStatus with interference, or with a notch filter set by hand.
+struct RFBand
+{
+    static constexpr uint8_t INTERFERENCE_CANCELED = 2;
+    static constexpr uint8_t INTERFERENCE_PRESENT = 8;
+
+    uint8_t info;
+
+    [[nodiscard]] constexpr uint8_t mode() const { return static_cast<uint8_t>(info & 0x0f); }
 };
 
 struct AttEuler
@@ -112,6 +146,31 @@ struct Layout<SBF::PVTGeodetic>
 };
 
 template <>
+struct Layout<SBF::ReceiverStatus>
+{
+    using T = SBF::ReceiverStatus;
+    static constexpr size_t SIZE = 28;
+    static constexpr auto FIELDS = std::tuple{Field<&T::rxState, 20>{}, Field<&T::rxError, 24>{}};
+};
+
+/// The bands follow at SIZE, each RFStatus::bandLength apart.
+template <>
+struct Layout<SBF::RFStatus>
+{
+    using T = SBF::RFStatus;
+    static constexpr size_t SIZE = 20;
+    static constexpr auto FIELDS = std::tuple{Field<&T::bandCount, 14>{}, Field<&T::bandLength, 15>{}, Field<&T::flags, 16>{}};
+};
+
+template <>
+struct Layout<SBF::RFBand>
+{
+    using T = SBF::RFBand;
+    static constexpr size_t SIZE = 7;
+    static constexpr auto FIELDS = std::tuple{Field<&T::info, 6>{}};
+};
+
+template <>
 struct Layout<SBF::AttEuler>
 {
     using T = SBF::AttEuler;
@@ -131,6 +190,9 @@ struct Layout<SBF::AttCovEuler>
 
 static_assert(Wire::VALID_LAYOUT<SBF::BlockHeader>);
 static_assert(Wire::VALID_LAYOUT<SBF::PVTGeodetic>);
+static_assert(Wire::VALID_LAYOUT<SBF::ReceiverStatus>);
+static_assert(Wire::VALID_LAYOUT<SBF::RFStatus>);
+static_assert(Wire::VALID_LAYOUT<SBF::RFBand>);
 static_assert(Wire::VALID_LAYOUT<SBF::AttEuler>);
 static_assert(Wire::VALID_LAYOUT<SBF::AttCovEuler>);
 

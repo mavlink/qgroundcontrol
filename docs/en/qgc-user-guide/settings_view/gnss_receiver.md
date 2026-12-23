@@ -9,7 +9,9 @@ Corrections from NTRIP casters and UDP are configured in [RTK Corrections](ntrip
 
 The receiver status shows the connection, the receiver's fix and satellites, and any jamming or spoofing it reports.
 An identified receiver family or output protocol is shown as _Detected_.
-The **Antenna** is shown as _OK_, _Open_ or _Short_ when the receiver supervises its antenna and reports it (u-blox MON-RF or MON-HW, also from a passive receiver); an open or shorted antenna turns the GNSS indicator orange, as jamming does.
+The **Antenna** is shown as _OK_, _Open_ or _Short_ when the receiver supervises its antenna and reports it (u-blox MON-RF or MON-HW, Septentrio ReceiverStatus); an open or shorted antenna turns the GNSS indicator orange, as jamming does.
+Septentrio receivers report jamming and spoofing in RFStatus.
+QGroundControl turns these messages on for a base it configures. In a passive receiver, turn them on with the manufacturer's software.
 **Correction age** shows how old the RTK corrections in the receiver's position are. u-blox receivers report it only as a range, such as _1–2 s_.
 
 ### Connection details

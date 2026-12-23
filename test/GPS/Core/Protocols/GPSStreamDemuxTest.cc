@@ -174,7 +174,7 @@ private:
     Family _family;
     UBX::FrameDecoder _ubx;
     RTCMFramer _rtcm;
-    std::array<uint8_t, 110> _wire{};
+    std::array<uint8_t, 256> _wire{};
     uint16_t _index = 0;
     int _sbfState = 0;
     int _sbfSkip = 0;
@@ -347,11 +347,11 @@ void GPSStreamDemuxTest::_resync()
 void GPSStreamDemuxTest::_longSBFBlockIsDiscarded()
 {
     // Beyond the capture limit, a block's preambles must not start frames that swallow the next block.
-    std::vector<uint8_t> payload(186, 0x24);
+    std::vector<uint8_t> payload(346, 0x24);
     const auto rtcm = rtcmPacket(std::array<uint8_t, 2>{0x3e, 0xd0});
-    std::copy(rtcm.begin(), rtcm.end(), payload.begin() + 120);
+    std::copy(rtcm.begin(), rtcm.end(), payload.begin() + 270);
     const auto ubx = ubxFrame(0x0701, ubxPayload(20, 0x10));
-    std::copy(ubx.begin(), ubx.end(), payload.begin() + 140);
+    std::copy(ubx.begin(), ubx.end(), payload.begin() + 290);
     payload.back() = 0xd3;
     const auto longBlock = sbfBlock(4027, payload, 5);
     QCOMPARE(longBlock.size() % 4, size_t{0});
@@ -363,7 +363,7 @@ void GPSStreamDemuxTest::_longSBFBlockIsDiscarded()
         for (const char value : stream) {
             demux.push(static_cast<uint8_t>(value), out);
         }
-        QCOMPARE(out.frames, (QStringList{describe(GPSFrameKind::SBF, 4027, std::span(longBlock).first(110)), describe(GPSFrameKind::SBF, 4007, pvt)}));
+        QCOMPARE(out.frames, (QStringList{describe(GPSFrameKind::SBF, 4027, std::span(longBlock).first(256)), describe(GPSFrameKind::SBF, 4007, pvt)}));
     }
 }
 

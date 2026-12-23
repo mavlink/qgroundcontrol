@@ -7,6 +7,7 @@
 #include <numbers>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -411,6 +412,76 @@ void datumWithoutBase(GPSTestClock& clock)
     }
 }
 
+void integrityStatus(GPSTestClock& clock)
+{
+    using Jamming = GPSIntegrityReport::JammingState;
+    using Spoofing = GPSIntegrityReport::SpoofingState;
+    using Antenna = GPSIntegrityReport::AntennaState;
+    LoggedRuntime sbf(SBF::FAMILY, makeDecoderOnlyIO(clock));
+    const auto rf = fixtureBytes("synthetic-rf-status.sbf");
+    const auto receiverStatus = fixtureBytes("synthetic-receiver-status.sbf");
+    QVERIFY(rf && receiverStatus);
+    (void) sbf->consume(*rf);
+    std::vector<std::pair<Jamming, Spoofing>> interference;
+    for (const auto& report : sbf.reports<GPSIntegrityReport>()) {
+        interference.emplace_back(report.jamming.state, report.spoofing.state);
+        QCOMPARE(report.antenna.timestampUs, 0);
+    }
+    const decltype(interference) expected{{Jamming::Ok, Spoofing::None},      {Jamming::Warning, Spoofing::None}, {Jamming::Critical, Spoofing::None},
+                                          {Jamming::Ok, Spoofing::Indicated}, {Jamming::Ok, Spoofing::Indicated}, {Jamming::Ok, Spoofing::Multiple}};
+    QVERIFY(interference == expected);
+
+    sbf.events.clear();
+    (void) sbf->consume(*receiverStatus);
+    std::vector<std::pair<Antenna, bool>> antennas;
+    for (const auto& report : sbf.reports<GPSIntegrityReport>()) {
+        antennas.emplace_back(report.antenna.state, report.outputOverflowUs != 0);
+    }
+    const decltype(antennas) expectedAntennas{{Antenna::Ok, false}, {Antenna::Short, false}, {Antenna::Unknown, true}};
+    QVERIFY(antennas == expectedAntennas);
+
+    // A block that ends before its bands says nothing.
+    sbf.events.clear();
+    std::vector<uint8_t> cut(6);
+    cut[0] = 2;
+    cut[1] = 8;
+    (void) sbf->consume(sbfBlock(SBF::BlockId::RF_STATUS, cut));
+    QVERIFY(sbf.reports<GPSIntegrityReport>().empty());
+}
+
+void baseSatellites(GPSTestClock& clock)
+{
+    // An older receiver without these blocks still becomes a base.
+    Receiver receiver(clock);
+    receiver.faults.rules.push_back(latestReply("setSBFOutput, Stream1, USB1, +R", REJECTED));
+    LoggedRuntime sbf(SBF::FAMILY, receiver.io());
+    unsigned baud = 115200;
+    QVERIFY(sbf->configure({.base = surveyInBase(1, 60s)}, baud));
+    QVERIFY(sbf->receiverReady());
+    QCOMPARE(receiver.commands().last(2), (QList<QByteArray>{"setNMEAOutput, Stream10, USB1, GSV+GSA, sec1\n", "setDataInOut, USB1, , +NMEA\n"}));
+
+    sbf.events.clear();
+    for (const char* body :
+         {"GNGSA,A,3,05,,,,,,,,,,,,1.5,0.9,1.2,1", "GPGSV,1,1,02,05,45,120,42,07,10,300,30,1", "GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,"}) {
+        const std::string sentence = nmeaSentence(body);
+        (void) sbf->consume({reinterpret_cast<const uint8_t*>(sentence.data()), sentence.size()});
+    }
+    clock.advanceBy(2000000);
+    (void) sbf->consume({});
+    // The position comes from SBF alone.
+    QVERIFY(sbf.reports<GPSDecodedPosition>().empty());
+    QList<GPSSatellite> satellites;
+    for (const auto& report : sbf.reports<GPSDecodedSatellites>()) {
+        for (const auto& system : report.constellations) {
+            satellites += system.satellites;
+        }
+    }
+    QCOMPARE(satellites.size(), 2);
+    QCOMPARE(satellites[0].id, 5);
+    QCOMPARE(satellites[0].signalDbHz, 42);
+    QCOMPARE(satellites[0].azimuthDegrees, 120);
+}
+
 void frameOwnership(GPSTestClock& clock)
 {
     Receiver receiver(clock);
@@ -538,6 +609,7 @@ constexpr GPSTest::ProtocolScenario SCENARIOS[] = {
     {"confirmation-policy", confirmationPolicy},   {"selected-port-and-precision", selectedPortAndPrecision},
     {"datum-rejection", datumRejection},           {"no-solution-epoch", noSolutionEpoch},
     {"datum-without-base", datumWithoutBase},      {"frame-ownership", frameOwnership},
+    {"integrity-status", integrityStatus},         {"base-satellites", baseSatellites},
     {"survey-evidence", surveyEvidence},           {"configuration-decodes-interleaved-traffic", configurationDecodesInterleavedTraffic},
 };
 

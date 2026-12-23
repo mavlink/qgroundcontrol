@@ -27,6 +27,17 @@ file fixtures/synthetic-heading.sbf bytes=420
     heading degrees=nan accuracy=nan receipt=1
     heading degrees=270.00000 accuracy=nan receipt=1
 file fixtures/synthetic-invalid-time.sbf bytes=288
+file fixtures/synthetic-receiver-status.sbf bytes=96
+    integrity receipt=1 jamming=unknown/0 spoofing=unknown/0 antenna=ok/1 output-overflow=0
+    integrity receipt=1 jamming=unknown/0 spoofing=unknown/0 antenna=short/1 output-overflow=0
+    integrity receipt=1 jamming=unknown/0 spoofing=unknown/0 antenna=unknown/1 output-overflow=1
+file fixtures/synthetic-rf-status.sbf bytes=152
+    integrity receipt=1 jamming=ok/1 spoofing=none/1 antenna=unknown/0 output-overflow=0
+    integrity receipt=1 jamming=warning/1 spoofing=none/1 antenna=unknown/0 output-overflow=0
+    integrity receipt=1 jamming=critical/1 spoofing=none/1 antenna=unknown/0 output-overflow=0
+    integrity receipt=1 jamming=ok/1 spoofing=indicated/1 antenna=unknown/0 output-overflow=0
+    integrity receipt=1 jamming=ok/1 spoofing=indicated/1 antenna=unknown/0 output-overflow=0
+    integrity receipt=1 jamming=ok/1 spoofing=multiple/1 antenna=unknown/0 output-overflow=0
 file fixtures/synthetic-unavailable.sbf bytes=268
     usage used=- receipt=1
     survey active=0 valid=0 duration=0s accuracy=- lat=7.16197244 lon=-14.32394488 alt=123.5000 receipt=1

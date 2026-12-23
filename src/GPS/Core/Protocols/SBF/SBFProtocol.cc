@@ -1,4 +1,5 @@
 #include <array>
+#include <bit>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -14,6 +15,7 @@
 #include "GPSCommandChannel.h"
 #include "GPSDeadline.h"
 #include "GPSFamilyProtocol.h"
+#include "GPSNMEAStream.h"
 #include "GPSProtocolEvent.h"
 #include "GPSProtocolMath.h"
 #include "GPSReceiverFamilies.h"
@@ -108,7 +110,8 @@ bool detectPort(GPSCommandChannel& channel, QByteArray& port)
 /// base plans then address; RTCM3 framing starts once that port is set to stream it. A failed command leaves a
 /// description in the channel's error detail. Decodes SBF block candidates and RTCM3 frames: base stations output only
 /// PVTGeodetic, which carries both the navigation solution and the survey-in status, so each block is one position
-/// epoch. A dual-antenna receiver used for its position also reports its heading, in the attitude blocks.
+/// epoch. Interference and antenna status come from blocks of their own, and a base's satellites from NMEA GSV and GSA.
+/// A dual-antenna receiver used for its position also reports its heading, in the attitude blocks.
 class Protocol final : public GPSFamilyProtocol
 {
 public:
@@ -117,6 +120,8 @@ public:
     bool probe(GPSCommandChannel& channel) override;
 
     GPSReceiveUpdates onFrame(const GPSFrame& frame, GPSDecodeContext& context) override;
+
+    void flush(GPSDecodeContext& context) override { _nmea.flush(context); }
 
     /// Whether the receiver is configured as a base. A position datum other than WGS84 ends it.
     bool receiverReady() const override { return _ready; }
@@ -133,7 +138,7 @@ public:
         if (!_ready || channel.failed()) {
             return GPSReceiveUpdates{};
         }
-        return channel.receiveCycle(timeout);
+        return channel.receiveCycle(_nmea.limitReceiveTimeout(timeout, channel.nowUs()));
     }
 
 private:
@@ -144,6 +149,8 @@ private:
     GPSReceiveUpdates _decodePosition(const GPSFrame& frame, GPSDecodeContext& context);
     GPSReceiveUpdates _decodeHeading(const GPSFrame& frame, GPSDecodeContext& context);
     GPSReceiveUpdates _decodeHeadingAccuracy(const GPSFrame& frame, GPSDecodeContext& context);
+    GPSReceiveUpdates _decodeReceiverStatus(const GPSFrame& frame, GPSDecodeContext& context);
+    GPSReceiveUpdates _decodeRFStatus(const GPSFrame& frame, GPSDecodeContext& context);
     /// Fills @a position from one PVTGeodetic block. @return whether its coordinates are usable.
     bool _applyPVTGeodetic(const SBF::PVTGeodetic& pvt, GPSDecodedPosition& position, GPSDecodeContext& context) const;
     void _publishSurveyStatus(const SBF::PVTGeodetic& pvt, const GPSDecodedPosition& position, bool coordinatesValid, GPSDecodeContext& context);
@@ -163,6 +170,8 @@ private:
 
     /// The latest usable heading, whose accuracy follows in a block of its own.
     std::optional<Heading> _heading;
+    GPSIntegrityReport _integrity{};
+    GPSNMEAStream _nmea{GPSNMEAStream::Navigation::ReceiverSpecific};
 };
 
 bool Protocol::configure(GPSCommandChannel& channel, GPSConfig config, unsigned& baud)
@@ -172,8 +181,11 @@ bool Protocol::configure(GPSCommandChannel& channel, GPSConfig config, unsigned&
     _surveyClock.reset();
     _surveyActive = false;
     _lastEpoch.reset();
+    _heading.reset();
+    _integrity = {};
+    _nmea.reset(channel.stream());
     channel.stream().setEnabled(GPSFrameKind::RTCM3, false);
-    channel.stream().reset(GPSFrameKind::SBF);
+    channel.stream().setEnabled(GPSFrameKind::NMEASentence, false);
     // The link keeps the rate selected or detected; otherwise it runs at Plan::BAUD_RATE.
     baud = config.linkBaud(baud, SBF::Plan::BAUD_RATE);
     if (!_configureBase(channel, config.base, baud)) {
@@ -200,7 +212,12 @@ bool Protocol::_configureBase(GPSCommandChannel& channel, const GPSBaseStationCo
         return false;
     }
     channel.stream().setEnabled(GPSFrameKind::RTCM3, true);
-    return channel.runRequired(SBF::Plan::base(port, base)) && !channel.failed();
+    if (!channel.runRequired(SBF::Plan::base(port, base))) {
+        return false;
+    }
+    channel.stream().setEnabled(GPSFrameKind::NMEASentence, true);
+    (void) channel.runSequence(SBF::Plan::status(port));
+    return !channel.failed();
 }
 
 void Protocol::_startBase(const GPSBaseStationConfig& base, uint64_t nowUs)
@@ -217,6 +234,9 @@ GPSReceiveUpdates Protocol::onFrame(const GPSFrame& frame, GPSDecodeContext& con
     if (frame.kind == GPSFrameKind::RTCM3) {
         context.publishRTCM(frame.bytes);
         return {};
+    }
+    if (frame.kind == GPSFrameKind::NMEASentence) {
+        return _nmea.onFrame(frame, context);
     }
     return _decodeBlock(frame, context);
 }
@@ -237,7 +257,55 @@ GPSReceiveUpdates Protocol::_decodeBlock(const GPSFrame& frame, GPSDecodeContext
     if (holds(SBF::BlockId::ATT_COV_EULER, Wire::SIZE<SBF::AttCovEuler>)) {
         return _decodeHeadingAccuracy(frame, context);
     }
+    if (holds(SBF::BlockId::RECEIVER_STATUS, Wire::SIZE<SBF::ReceiverStatus>)) {
+        return _decodeReceiverStatus(frame, context);
+    }
+    if (holds(SBF::BlockId::RF_STATUS, Wire::SIZE<SBF::RFStatus>)) {
+        return _decodeRFStatus(frame, context);
+    }
     return {};
+}
+
+GPSReceiveUpdates Protocol::_decodeReceiverStatus(const GPSFrame& frame, GPSDecodeContext& context)
+{
+    using Antenna = GPSIntegrityReport::AntennaState;
+    const auto status = Wire::decode<SBF::ReceiverStatus>(frame.bytes);
+    const uint64_t now = context.nowUs();
+    _integrity.antenna = {.timestampUs = now, .state = status.antennaOvercurrent() ? Antenna::Short : status.antennaPowered() ? Antenna::Ok : Antenna::Unknown};
+    if (status.outputCongested()) {
+        _integrity.outputOverflowUs = now;
+    }
+    context.publishIntegrity(_integrity);
+    return GPSReceiveUpdate::Activity;
+}
+
+GPSReceiveUpdates Protocol::_decodeRFStatus(const GPSFrame& frame, GPSDecodeContext& context)
+{
+    using Jamming = GPSIntegrityReport::JammingState;
+    using Spoofing = GPSIntegrityReport::SpoofingState;
+    const auto status = Wire::decode<SBF::RFStatus>(frame.bytes);
+    const size_t bands = Wire::SIZE<SBF::RFStatus>;
+    if (status.bandCount > 0 && (status.bandLength < Wire::SIZE<SBF::RFBand> || bands + size_t{status.bandCount} * status.bandLength > frame.bytes.size())) {
+        return GPSReceiveUpdate::Activity;
+    }
+    auto jamming = Jamming::Ok;
+    for (size_t index = 0; index < status.bandCount; ++index) {
+        const auto band = Wire::decode<SBF::RFBand>(frame.bytes, bands + index * status.bandLength);
+        if (band.mode() == SBF::RFBand::INTERFERENCE_PRESENT) {
+            jamming = Jamming::Critical;
+            break;
+        }
+        if (band.mode() == SBF::RFBand::INTERFERENCE_CANCELED) {
+            jamming = Jamming::Warning;
+        }
+    }
+    // The receiver has two independent checks: of the signals, and of the authentication in the navigation message.
+    const int spoofingChecks = std::popcount(static_cast<uint8_t>(status.flags & 0x03));
+    const uint64_t now = context.nowUs();
+    _integrity.jamming = {.timestampUs = now, .state = jamming};
+    _integrity.spoofing = {.timestampUs = now, .state = spoofingChecks == 0 ? Spoofing::None : spoofingChecks == 1 ? Spoofing::Indicated : Spoofing::Multiple};
+    context.publishIntegrity(_integrity);
+    return GPSReceiveUpdate::Activity;
 }
 
 GPSReceiveUpdates Protocol::_decodeHeading(const GPSFrame& frame, GPSDecodeContext& context)
@@ -402,7 +470,7 @@ namespace SBF {
 const GPSReceiverFamily FAMILY{
     .type = GPSType::septentrio,
     .logCategory = &SBFProtocolLog,
-    .stream = {.framers = GPSFrameKind::SBF | GPSFrameKind::RTCM3, .enabled = GPSFrameKind::SBF},
+    .stream = {.framers = GPSFrameKind::SBF | GPSFrameKind::RTCM3 | GPSFrameKind::NMEASentence, .enabled = GPSFrameKind::SBF, .shareSBFSync = true},
     .baudCandidates = Plan::BAUD_RATES,
     .create = &gpsCreateProtocol<Protocol>,
     .signature = &signature,

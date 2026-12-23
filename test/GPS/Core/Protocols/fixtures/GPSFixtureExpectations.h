@@ -21,6 +21,8 @@ namespace GPSFixture {
 // synthetic-correction-age.ubx: sha256 edc1fd78dbbb15bb0a4d2dc148dc974fd30dce89794986a86b235afc8d5416cb
 // synthetic-correction-age.sbf: sha256 261462b1521967372371d8fe6c250119a74d8afc12827e158ad8b25cfb8b8a07
 // synthetic-correction-age.nmea: sha256 d5a5f3706a4a3e6a41bc07c4963beb5589ba7c31ea9c765950b22be3e9da7aff
+// synthetic-rf-status.sbf: sha256 b2d723d7864e934bd5d8146fefe6caecab27b771ede0f0561c54a87baaef64cf
+// synthetic-receiver-status.sbf: sha256 bca5ad88241a8b21499c057896135c8c5bc1f7f9c838a55f6840dd73c56133d1
 // synthetic-timeutc.ubx: sha256 f568418214f6829905c5a31a0393b965fc8502554cee1676262f27a6c84c9e5a
 // synthetic-gga.nmea: sha256 ea871d5dc40380020bc73ca8e241a32279416980ec2be9feb8479be8acbb4101
 // synthetic-gst.nmea: sha256 fac5d285a1b65b93519ac747eff5de27c657295e93f38319adacba7623c4c884

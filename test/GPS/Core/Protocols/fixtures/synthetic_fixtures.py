@@ -293,6 +293,42 @@ def synthetic_fixtures() -> dict[str, bytes]:
             ).serialize()
             for index, (quality, age) in enumerate(((1, 0.0), (4, 1.2), (5, "")))
         ),
+        # Interference that is absent, canceled, and present in one of two bands; then each spoofing check, and both.
+        "synthetic-rf-status.sbf": b"".join(
+            sbf(
+                "RFStatus",
+                N=len(modes),
+                SBLength=8,
+                **flags,
+                **{
+                    f"{name}_{index:02}": value
+                    for index, mode in enumerate(modes, 1)
+                    for name, value in (
+                        ("Frequency", 1575420000),
+                        ("Bandwidth", 2000),
+                        ("Mode", mode),
+                        ("AntennaID", 1),
+                    )
+                },
+            )
+            for modes, flags in (
+                ((), {}),
+                ((1, 2), {}),
+                ((8, 2), {}),
+                ((), {"Misleading": 1}),
+                ((), {"Inauthentic": 1}),
+                ((), {"Misleading": 1, "Inauthentic": 1}),
+            )
+        ),
+        # A powered antenna, an overcurrent, and an antenna that draws no current while output is lost.
+        "synthetic-receiver-status.sbf": b"".join(
+            sbf("ReceiverStatus", N=0, SBLength=4, **status)
+            for status in (
+                {"ActiveAntenna": 1},
+                {"ActiveAntenna": 1, "AntennaError": 1},
+                {"CongestionError": 1},
+            )
+        ),
         "synthetic-timeutc.ubx": b"".join(
             ubx("NAV", "NAV-TIMEUTC", **{**utc, **changes})
             for changes in ({}, {"validUTC": 0}, {"nano": 125000000})
