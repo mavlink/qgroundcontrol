@@ -455,6 +455,7 @@ class TestSavePlan:
         assert (moccache / "aa/unused").exists() is not evicts
         assert (moccache / "bb/used").exists()
 
+    @pytest.mark.skipif(sys.platform == "win32", reason="Windows does not record reads")
     @pytest.mark.parametrize(
         ("event", "argv", "saved"),
         [
