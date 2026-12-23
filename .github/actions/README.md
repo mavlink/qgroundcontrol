@@ -83,8 +83,8 @@ problem.
     and fails unless `PUBLISHED_BUILDS` lists the name for the workflow.
   - A caller that can publish passes `job-id: ${{ job.check_run_id }}`. Without it the build passes
     with a warning, but the publisher refuses the package.
-  - `companion-path` adds an AppImage's `.zsync` to the GitHub Release. It must be
-    `<artifact-name>.zsync` beside the package.
+  - `companion-path` adds a file to the GitHub Release: an AppImage's `<artifact-name>.zsync` or a
+    Windows installer's `<package-name>-symbols.zip`. It must be beside the package.
 - **`verify-executable`**: a failed boot uploads a diagnostics directory (output, stacks or crash
   dumps, Windows PDB) for seven days, linked from the job summary. **`android-emulator-test`** links
   its `emulator-diagnostics-*` artifact the same way.

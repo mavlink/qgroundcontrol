@@ -37,6 +37,7 @@ class FakeArtifacts:
         self.unfiltered: set[str] = set()
         self.undeletable: set[int] = set()
         self.deleted: list[int] = []
+        self.looked_up: list[int] = []
         self.total_offset = 0
         self.real_gh: Any = None
 
@@ -111,7 +112,9 @@ class FakeArtifacts:
         return completed(json.dumps(payload))
 
     def run(self, path: str) -> dict[str, Any]:
-        return self.runs[int(path.rsplit("/", 1)[1])]
+        run_id = int(path.rsplit("/", 1)[1])
+        self.looked_up.append(run_id)
+        return self.runs[run_id]
 
 
 @pytest.fixture(autouse=True)
@@ -479,6 +482,8 @@ def test_prune_keeps_the_newest_two_snapshots_of_each_name(
     assert mod.main(["--prune", "--delete", "--summary"]) == 0
 
     assert sorted(artifacts.deleted) == [oldest, older]
+    # SNAPSHOT_B has nothing to delete, so its run costs no API request.
+    assert sorted(artifacts.looked_up) == [5000, 5001, 5002, 5003]
     assert "superseded 2 (500 MiB); deleted 2 (500 MiB freed); failed 0" in capsys.readouterr().out
     summary = gh_summary.read_text()
     assert "### Compiler-cache snapshot cleanup" in summary

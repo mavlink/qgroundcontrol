@@ -47,7 +47,8 @@ list(APPEND QGC_CREATE_DMG_ARGS --app-drop-link ${QGC_DMG_DROP_ICON_POS})
 list(APPEND QGC_CREATE_DMG_ARGS "${QGC_DMG_NAME}" "${QGC_DMG_PATH}/")
 
 # create-dmg sometimes cannot find the APFS volume it has just attached ("the interstitial disk
-# image was not found"), a race in hdiutil on CI runners. Detach that volume and try once more.
+# image was not found"), a race in hdiutil on CI runners. The copy that Install.cmake downloads is
+# patched to wait for the volume; if it still fails, detach the volume and try once more.
 foreach(_qgc_dmg_attempt RANGE 1 2 1)
     execute_process(
         COMMAND "${CREATE_DMG_PROGRAM}" ${QGC_CREATE_DMG_ARGS}

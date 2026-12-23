@@ -2704,18 +2704,16 @@ void MockLink::_sendHomePosition()
 
 void MockLink::_sendGpsRawInt()
 {
-    static uint64_t timeTick = 0;
-
     mavlink_message_t msg{};
     (void) mavlink_msg_gps_raw_int_pack_chan(
         _vehicleSystemId, _vehicleComponentId, _outgoingMavlinkChannel, &msg,
-        timeTick++,  // time since boot
+        _gpsRawIntTimeTick++,  // time since boot
         GPS_FIX_TYPE_3D_FIX, static_cast<int32_t>(_vehicleLatitude * 1E7), static_cast<int32_t>(_vehicleLongitude * 1E7), static_cast<int32_t>(_vehicleAltitudeAMSL * 1000),
-        3 * 100,     // hdop
-        3 * 100,     // vdop
-        UINT16_MAX,  // velocity not known
-        UINT16_MAX,  // course over ground not known
-        8,           // satellites visible
+        3 * 100,               // hdop
+        3 * 100,               // vdop
+        UINT16_MAX,            // velocity not known
+        UINT16_MAX,            // course over ground not known
+        8,                     // satellites visible
         //-- Extension
         0,     // Altitude (above WGS84, EGM96 ellipsoid), in meters * 1000 (positive for up).
         0,     // Position uncertainty in meters * 1000 (positive for up).
@@ -2729,12 +2727,10 @@ void MockLink::_sendGpsRawInt()
 
 void MockLink::_sendGlobalPositionInt()
 {
-    static uint64_t timeTick = 0;
-
     mavlink_message_t msg{};
     (void) mavlink_msg_global_position_int_pack_chan(
         _vehicleSystemId, _vehicleComponentId, _outgoingMavlinkChannel, &msg,
-        timeTick++,                                                                                  // time since boot
+        _globalPositionIntTimeTick++,                                                                // time since boot
         static_cast<int32_t>(_vehicleLatitude * 1E7), static_cast<int32_t>(_vehicleLongitude * 1E7), static_cast<int32_t>(_vehicleAltitudeAMSL * 1000),
         static_cast<int32_t>((_vehicleAltitudeAMSL - _defaultVehicleHomeAltitude) * 1000), 0, 0, 0,  // no speed sent
         UINT16_MAX                                                                                   // no heading sent

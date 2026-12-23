@@ -199,6 +199,29 @@ jobs:
         shell: pwsh
         run: ./deploy/windows/verify-installer.ps1 -Phase Uninstall
 
+      # The PDB that reads the crash dumps users send in. The installer leaves it out.
+      - name: Package debug symbols
+        if: env.BUILD_TYPE == 'Release' && matrix.variant != 'arm64-cross' && github.event_name != 'pull_request'
+        shell: pwsh
+        env:
+          PDB: ${{ runner.temp }}\build\Release\QGroundControl.pdb
+          SYMBOLS: ${{ runner.temp }}\build\${{ matrix.package }}-symbols.zip
+        run: Compress-Archive -Path $env:PDB -DestinationPath $env:SYMBOLS
+
+      # Kept apart from the installer's artifact, whose size pull requests are compared with. A
+      # release tag's symbols go to its GitHub Release instead, which keeps them for good.
+      - name: Upload debug symbols
+        if: >-
+          env.BUILD_TYPE == 'Release' && matrix.variant != 'arm64-cross' &&
+          github.event_name != 'pull_request' && github.ref_type != 'tag'
+        uses: actions/upload-artifact@v7
+        with:
+          name: symbols-${{ matrix.package }}
+          path: ${{ runner.temp }}/build/${{ matrix.package }}-symbols.zip
+          if-no-files-found: error
+          retention-days: 90
+          compression-level: 0
+
       - name: Attest and Upload
         if: env.BUILD_TYPE == 'Release'
         uses: ./.github/actions/attest-and-upload
@@ -208,6 +231,7 @@ jobs:
           subject-name: ${{ matrix.package }}-windows
           publish: ${{ matrix.variant != 'arm64-cross' }}
           job-id: ${{ job.check_run_id }}
+          companion-path: ${{ github.ref_type == 'tag' && matrix.variant != 'arm64-cross' && format('{0}/build/{1}-symbols.zip', runner.temp, matrix.package) || '' }}
 
       - name: Debug failed runner
         if: ${{ failure() && !cancelled() && inputs.debug_runner && github.ref_type == 'branch' }}

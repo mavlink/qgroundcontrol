@@ -3,9 +3,9 @@
 
 The Release workflow drafts the tag's release when the tag is pushed. Once every platform has
 built the tag, this uploads the packages of the verified set to that release, each with its
-``.sha256``, under the names they have on S3, and each AppImage's ``.zsync`` when its build
-embeds update information: that names the repository's latest release as the place where an
-updater finds the file. Only a draft is changed. A tag without a release is waited for briefly
+``.sha256``, under the names they have on S3, and the companion files its build lists: an
+AppImage's ``.zsync``, whose update information names the repository's latest release as the
+place where an updater finds the file, and a Windows installer's debug symbols. Only a draft is changed. A tag without a release is waited for briefly
 and then fails the job: the release is ``release.yml``'s to create, never this script's.
 
 A published release keeps its files, so that nothing changes under its users, unless
@@ -355,7 +355,7 @@ def main(argv: list[str] | None = None) -> int:
         gh_error(reason, title="Release assets not attached")
         write_step_summary(summary_section(title, [("Result", "❌ failed"), ("Reason", reason)]))
         return 1
-    update_files = [c.name for package in files.packages for c in package.companions]
+    companions = [c.name for package in files.packages for c in package.companions]
     write_step_summary(
         summary_section(
             title,
@@ -363,7 +363,7 @@ def main(argv: list[str] | None = None) -> int:
                 ("Result", result),
                 ("Commit", code_span(files.commit)),
                 ("Release", url),
-                ("Update files", ", ".join(map(code_span, update_files))),
+                ("Companion files", ", ".join(map(code_span, companions))),
             ],
             body=set_table(files.packages),
         )
