@@ -80,13 +80,20 @@ Item {
         pictureMirrored:         root.videoManager.mainSource.pictureMirrored
     }
 
-    ProximityRadarVideoView{
+    // Too small to read over the picture-in-picture, whose video they would hide
+    Item {
+        objectName:     "flyViewVideoObstacles"
         anchors.fill:   parent
-        vehicle:        QGroundControl.multiVehicleManager.activeVehicle
-    }
+        visible:        root.pipState.state !== root.pipState.pipState
 
-    ObstacleDistanceOverlayVideo {
-        id: obstacleDistance
-        showText: root.pipState.state === root.pipState.fullState
+        ProximityRadarVideoView{
+            anchors.fill:   parent
+            vehicle:        QGroundControl.multiVehicleManager.activeVehicle
+        }
+
+        ObstacleDistanceOverlayVideo {
+            id: obstacleDistance
+            showText: root.pipState.state === root.pipState.fullState
+        }
     }
 }

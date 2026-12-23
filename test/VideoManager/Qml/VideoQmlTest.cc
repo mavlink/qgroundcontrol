@@ -238,6 +238,7 @@ Item {
     id: root
 
     property alias videoManager: video.videoManager
+    property alias pipState: video.pipState
     // A stand-in camera that tracks points, and counts those it is told to.
     property QtObject camera: QtObject {
         property int thermalMode: 0
@@ -1182,6 +1183,23 @@ void VideoQmlTest::_testTilesOutlastViewOnItsWayToFullSize()
     // The stream in the tile played on through that: it didn't have to connect anew.
     QVERIFY(_videoManager->tileRoom() > 0);
     QVERIFY(tileReceiver);
+}
+
+void VideoQmlTest::_testObstaclesLeaveSmallVideo()
+{
+    InlineQmlEngine engine;
+    const std::unique_ptr<QQuickItem> flyView = engine.create<QQuickItem>(kFlyViewVideoQml, {{QStringLiteral("videoManager"), QVariant::fromValue(_videoManager.get())}});
+    QVERIFY2(flyView, qPrintable(engine.error()));
+    const auto* const obstacles = flyView->findChild<QQuickItem*>(QStringLiteral("flyViewVideoObstacles"));
+    QVERIFY(obstacles);
+    QVERIFY(obstacles->isVisible());
+
+    auto* const pipState = flyView->property("pipState").value<QObject*>();
+    QVERIFY(pipState);
+    pipState->setProperty("state", pipState->property("pipState"));
+    QVERIFY(!obstacles->isVisible());
+    pipState->setProperty("state", pipState->property("fullState"));
+    QVERIFY(obstacles->isVisible());
 }
 
 void VideoQmlTest::_testFlyViewLeavesTapsOnTilesToThem()
