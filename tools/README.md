@@ -229,15 +229,16 @@ python tools/clean.py --dry-run   # Show what would be removed
 
 ### build_profile.py
 
-Reports the slowest Ninja edges, rebuild churn, and Clang time traces.
+Reports the slowest Ninja edges and rebuild churn, and the most expensive headers, templates, and
+functions from Clang time traces.
 
 ```bash
 python tools/build_profile.py -B build
 ```
 
-For per-file trace detail, configure with `-DQGC_TIME_TRACE=ON` and rebuild first. Task totals overlap
-because commands run in parallel; they are not elapsed time. The manual Build Profile workflow adds
-ClangBuildAnalyzer, pinned in `build-config.json`.
+For the trace sections, configure with `-DQGC_TIME_TRACE=ON` and rebuild first. Task totals overlap
+because commands run in parallel; they are not elapsed time. The manual Build Profile workflow runs this in CI.
+Clang 18 and older charge header times to the wrong header; use a newer one.
 
 ### moccache/
 

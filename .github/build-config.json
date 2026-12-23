@@ -281,13 +281,6 @@
         "windows-aarch64": "828e8868b7910975fcc5c399a0c21f0b72cf17e0d84c8782e7c4d30290df1ac1"
       }
     },
-    "clang_build_analyzer": {
-      "repository": "aras-p/ClangBuildAnalyzer",
-      "version": "1.6.0",
-      "sha256": {
-        "linux-x86_64": "afbb05054712228bfde56ed388f634706e123c2be39290f0c86c1e336a31fa12"
-      }
-    },
     "uv": {
       "repository": "astral-sh/uv",
       "sha256": {
