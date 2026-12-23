@@ -68,8 +68,9 @@ Rectangle {
 
             // Camera name
             QGCLabel {
+                objectName: "photoVideoControl_cameraName"
                 Layout.alignment: Qt.AlignHCenter
-                text: _camera.modelName
+                text: _cameraManager.cameraLabels[_cameraManager.currentCamera] ?? ""
                 visible: _cameraManager.cameras.count > 1
             }
 
