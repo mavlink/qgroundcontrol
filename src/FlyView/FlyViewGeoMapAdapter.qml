@@ -39,6 +39,7 @@ Item {
     property alias zoomLevel: geoMapControl.zoomLevel
     property alias isSatelliteMap: geoMapControl.isSatelliteMap
     property alias pinchZoomDisabledByVirtualJoysticks: geoMapControl.pinchZoomDisabledByVirtualJoysticks
+    property alias panDisabledByVirtualJoysticks: geoMapControl.panDisabledByVirtualJoysticks
 
     // Escape hatch for GeoMap-specific chrome/controls
     readonly property var geoMap: geoMapControl
