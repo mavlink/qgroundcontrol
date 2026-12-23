@@ -474,29 +474,29 @@ void GStreamerInitTest::_testPlanRanks_data()
 
     QTest::newRow("default without platform rules") << int(VideoDecoderOption::Default) << false << 0 << linuxDecoders << QStringList() << QString() << false;
     QTest::newRow("default on Linux prefers va over vaapi") << int(VideoDecoderOption::Default) << true << 0 << linuxDecoders
-                                                            << QStringList{"vaapih264dec=0", "vah264dec=258", "v4l2slh264dec=258"} << QString() << false;
+                                                            << QStringList{"vaapih264dec=0", "vah264dec=259", "v4l2slh264dec=259"} << QString() << false;
     QTest::newRow("default on Linux leaves va decoders GStreamer ranks NONE")
-        << int(VideoDecoderOption::Default) << true << 0 << QStringList{"vah264dec 257 hw", "vajpegdec 0 hw", "vah266dec 0 hw", "jpegdec 256 sw"} << QStringList{"vah264dec=258"}
+        << int(VideoDecoderOption::Default) << true << 0 << QStringList{"vah264dec 257 hw", "vajpegdec 0 hw", "vah266dec 0 hw", "jpegdec 256 sw"} << QStringList{"vah264dec=259"}
         << QString() << false;
     // GStreamer before 1.24 ranks every va decoder NONE.
     QTest::newRow("default on Linux raises va decoders all ranked NONE")
-        << int(VideoDecoderOption::Default) << true << 0 << QStringList{"vah264dec 0 hw", "vah265dec 0 hw", "avdec_h264 256 sw"} << QStringList{"vah264dec=258", "vah265dec=258"}
+        << int(VideoDecoderOption::Default) << true << 0 << QStringList{"vah264dec 0 hw", "vah265dec 0 hw", "avdec_h264 256 sw"} << QStringList{"vah264dec=259", "vah265dec=259"}
         << QString() << false;
-    QTest::newRow("default on D3D11 RHI") << int(VideoDecoderOption::Default) << false << 11 << windowsDecoders << QStringList{"d3d11h264dec=258", "d3d12h264dec=0"} << QString()
+    QTest::newRow("default on D3D11 RHI") << int(VideoDecoderOption::Default) << false << 11 << windowsDecoders << QStringList{"d3d11h264dec=259", "d3d12h264dec=0"} << QString()
                                           << false;
-    QTest::newRow("default on D3D12 RHI") << int(VideoDecoderOption::Default) << false << 12 << windowsDecoders << QStringList{"d3d11h264dec=0", "d3d12h264dec=258"} << QString()
+    QTest::newRow("default on D3D12 RHI") << int(VideoDecoderOption::Default) << false << 12 << windowsDecoders << QStringList{"d3d11h264dec=0", "d3d12h264dec=259"} << QString()
                                           << false;
     // The d3d12 decoders go first, on a device of their own; the d3d11 ones stay behind them at GStreamer's rank.
     QTest::newRow("default on D3D11 RHI that opens D3D12 frames")
-        << int(VideoDecoderOption::Default) << false << 1112 << windowsDecoders << QStringList{"d3d12h264dec=258"} << QString() << false;
+        << int(VideoDecoderOption::Default) << false << 1112 << windowsDecoders << QStringList{"d3d12h264dec=259"} << QString() << false;
     QTest::newRow("D3D family on D3D11 RHI that opens D3D12 frames")
         << int(VideoDecoderOption::DirectX3D) << false << 1112 << windowsDecoders << QStringList{"d3d11h264dec=257", "d3d12h264dec=258"} << QString() << false;
     // A decoder on the other GPU ranks below the software decoders: its frames reach Qt through the CPU as well.
     QTest::newRow("default prefers the decoders on Qt's adapter")
         << int(VideoDecoderOption::Default) << false << 11 << twoGpuDecoders
-        << QStringList{"d3d11h264dec=128", "d3d11h264device1dec=258", "d3d12h264dec=0", "d3d12h264device1dec=0"} << QString() << false;
+        << QStringList{"d3d11h264dec=128", "d3d11h264device1dec=259", "d3d12h264dec=0", "d3d12h264device1dec=0"} << QString() << false;
     QTest::newRow("default prefers the d3d12 decoder on Qt's adapter")
-        << int(VideoDecoderOption::Default) << false << 1112 << twoGpuDecoders << QStringList{"d3d11h264dec=128", "d3d12h264dec=128", "d3d12h264device1dec=258"} << QString()
+        << int(VideoDecoderOption::Default) << false << 1112 << twoGpuDecoders << QStringList{"d3d11h264dec=128", "d3d12h264dec=128", "d3d12h264device1dec=259"} << QString()
         << false;
     // The software decoders keep the order GStreamer ranks them in.
     QTest::newRow("software lowers autoplugged hardware") << int(VideoDecoderOption::Software) << false << 0
@@ -510,9 +510,13 @@ void GStreamerInitTest::_testPlanRanks_data()
         << int(VideoDecoderOption::Hardware) << false << 0 << QStringList{"avdec_h264 256 sw", "openh264dec 32 sw", "vulkanh264dec 0 hw"} << QStringList{"avdec_h264=0"}
         << QStringLiteral("^No hardware video decoder that GStreamer autoplugs is installed") << false;
     QTest::newRow("hardware on Linux prefers va over vaapi") << int(VideoDecoderOption::Hardware) << true << 0 << linuxDecoders
-                                                             << QStringList{"vah264dec=258", "v4l2slh264dec=258", "avdec_h264=0"} << QString() << false;
+                                                             << QStringList{"vah264dec=259", "v4l2slh264dec=259", "avdec_h264=0"} << QString() << false;
+    // As GStreamer before 1.24 ranks them.
+    QTest::newRow("hardware on Linux prefers va over vaapidecodebin")
+        << int(VideoDecoderOption::Hardware) << true << 0 << QStringList{"vaapidecodebin 258 hw", "vaapih264dec 256 hw", "vah264dec 0 hw", "avdec_h264 256 sw"}
+        << QStringList{"vah264dec=259", "avdec_h264=0"} << QString() << false;
     QTest::newRow("hardware on D3D11 RHI") << int(VideoDecoderOption::Hardware) << false << 11 << windowsDecoders
-                                           << QStringList{"d3d11h264dec=258", "d3d12h264dec=0", "avdec_h264=0"} << QString() << false;
+                                           << QStringList{"d3d11h264dec=259", "d3d12h264dec=0", "avdec_h264=0"} << QString() << false;
     QTest::newRow("family outranks a PRIMARY + 1 decoder") << int(VideoDecoderOption::NVIDIA) << false << 0 << windowsDecoders << QStringList{"nvh264dec=258"} << QString()
                                                            << false;
     QTest::newRow("D3D family keeps the other API demoted") << int(VideoDecoderOption::DirectX3D) << false << 12 << windowsDecoders
@@ -522,7 +526,7 @@ void GStreamerInitTest::_testPlanRanks_data()
         << int(VideoDecoderOption::Default) << false << 11 << windowsDecoders << QStringList{"d3d11h264dec=128", "d3d12h264dec=0", "nvh264dec=128"} << QString() << true;
     // What the user chose in the video settings stays.
     QTest::newRow("software rendering keeps the hardware option")
-        << int(VideoDecoderOption::Hardware) << false << 11 << windowsDecoders << QStringList{"d3d11h264dec=258", "d3d12h264dec=0", "avdec_h264=0"} << QString() << true;
+        << int(VideoDecoderOption::Hardware) << false << 11 << windowsDecoders << QStringList{"d3d11h264dec=259", "d3d12h264dec=0", "avdec_h264=0"} << QString() << true;
     QTest::newRow("software rendering keeps a forced family")
         << int(VideoDecoderOption::NVIDIA) << false << 11 << windowsDecoders << QStringList{"d3d12h264dec=0", "nvh264dec=258"} << QString() << true;
 }

@@ -11,8 +11,9 @@ namespace {
 // What forcing a decoder family gives it at least. GStreamer already ranks some decoders PRIMARY + 1 (the d3d11 and va
 // ones), so a forced family goes above the highest other decoder (see prioritizeFamily).
 constexpr uint16_t kPrioritizedRank = GST_RANK_PRIMARY + 1;
-// Above kPrioritizedRank, so the GPU-memory decoders the platform prefers win autoplug.
-constexpr uint16_t kZeroCopyRank = GST_RANK_PRIMARY + 2;
+// Above every rank GStreamer gives, so the GPU-memory decoders the platform prefers win autoplug: before 1.24,
+// vaapidecodebin has PRIMARY + 2, and of two decoders of one rank decodebin3 plugs the first by name.
+constexpr uint16_t kZeroCopyRank = GST_RANK_PRIMARY + 3;
 
 bool autoplugged(const DecoderInfo& decoder)
 {
