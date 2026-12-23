@@ -9,7 +9,6 @@
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 #include <QtCore/QLatin1StringView>
-#include <QtCore/QMutexLocker>
 #include <QtCore/QRandomGenerator>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QSet>
@@ -504,7 +503,7 @@ void MockLink::_startVideoStreamServer()
 
     _videoStreamServer = server;
     {
-        QMutexLocker locker(&_videoStreamMutex);
+        QGCMutexLocker locker(_videoStreamMutex);
         _servedVideoStreamType = _requestedVideoStreamType;
         _videoStreamUri = server->servedUri();
     }
@@ -516,7 +515,7 @@ void MockLink::_stopVideoStreamServer()
     // Clear the served-stream snapshot first so observers (servedVideoStream) stop
     // advertising the URI before the server actually goes away.
     {
-        QMutexLocker locker(&_videoStreamMutex);
+        QGCMutexLocker locker(_videoStreamMutex);
         _servedVideoStreamType = MockConfiguration::VideoStreamNone;
         _videoStreamUri.clear();
     }
@@ -533,7 +532,7 @@ bool MockLink::cameraStreamTransmitted(uint8_t compId, uint8_t streamId) const
 
 void MockLink::servedVideoStream(MockConfiguration::VideoStreamType& type, QString& uri) const
 {
-    QMutexLocker locker(&_videoStreamMutex);
+    QGCMutexLocker locker(_videoStreamMutex);
     type = _servedVideoStreamType;
     uri = _videoStreamUri;
 }
@@ -1234,11 +1233,11 @@ void MockLink::restoreTestState(const TestState& state)
 
     {
         // The worker reads the parameters while it streams a PARAM_REQUEST_LIST
-        QMutexLocker locker(&_paramRequestListMutex);
+        QGCMutexLocker locker(_paramRequestListMutex);
         _mapParamName2Value = state.params;
     }
     {
-        QMutexLocker locker(&_logDownloadMutex);
+        QGCMutexLocker locker(_logDownloadMutex);
         _logDownloadBytesRemaining = 0;
     }
     _mavBaseMode = state.baseMode;
@@ -1262,11 +1261,11 @@ void MockLink::restoreTestState(const TestState& state)
     setDuplicateResponses(false);
     setRequestMessageFailureMode(FailRequestMessageNone);
     {
-        QMutexLocker locker(&_requestMessageNoResponseMutex);
+        QGCMutexLocker locker(_requestMessageNoResponseMutex);
         _requestMessageNoResponseIds.clear();
     }
     {
-        QMutexLocker locker(&_setMessageIntervalMutex);
+        QGCMutexLocker locker(_setMessageIntervalMutex);
         _setMessageIntervalNoAckIds.clear();
         _setMessageIntervalResults.clear();
         _reportMessageIntervals = false;
@@ -1284,7 +1283,7 @@ void MockLink::restoreTestState(const TestState& state)
     _logsErased = false;
     _prearmCheck = 0;
     {
-        QMutexLocker locker(&_remoteIDArmStatusMutex);
+        QGCMutexLocker locker(_remoteIDArmStatusMutex);
         _remoteIDArmStatus = MAV_ODID_ARM_STATUS_GOOD_TO_ARM;
         _remoteIDArmStatusError = QStringLiteral("No Error");
     }
@@ -1358,7 +1357,7 @@ void MockLink::_handleIncomingMavlinkBytes(const uint8_t* bytes, int cBytes)
     mavlink_message_t msg{};
     mavlink_status_t comm{};
 
-    QMutexLocker lock(&_incomingMavlinkMutex);
+    QGCMutexLocker lock(_incomingMavlinkMutex);
     for (qint64 i = 0; i < cBytes; i++) {
         const int parsed = mavlink_parse_char(_incomingMavlinkChannel, bytes[i], &msg, &comm);
         if (!parsed) {
@@ -1476,7 +1475,7 @@ void MockLink::_handleIncomingMavlinkMsg(const mavlink_message_t& msg)
             mavlink_command_ack_t ack{};
             mavlink_msg_command_ack_decode(&msg, &ack);
             if (ack.command == 0) {
-                QMutexLocker locker(&_apmAccelCalMutex);
+                QGCMutexLocker locker(_apmAccelCalMutex);
                 if (_apmAccelCalPosIndex >= 0 && _apmAccelCalPosIndex < 6) {
                     _apmAccelCalGotAck = true;
                 }
@@ -1916,7 +1915,7 @@ void MockLink::_handleParamRequestList(const mavlink_message_t& msg)
 
     // Cache component IDs and first component's param names to avoid repeated keys() calls in worker
     // Thread safety: Lock mutex before modifying shared state accessed by worker thread
-    QMutexLocker locker(&_paramRequestListMutex);
+    QGCMutexLocker locker(_paramRequestListMutex);
     if (request.target_component == MAV_COMP_ID_ALL) {
         _paramRequestListComponentIds = _mapParamName2Value.keys();
     } else {
@@ -1942,13 +1941,13 @@ void MockLink::_handleParamRequestList(const mavlink_message_t& msg)
 
 void MockLink::_paramRequestListWorker()
 {
+    // Thread safety: Lock mutex before accessing shared state modified by main thread
+    QGCMutexLocker locker(_paramRequestListMutex);
+
     if (_currentParamRequestListComponentIndex == -1) {
         // Initial request complete
         return;
     }
-
-    // Thread safety: Lock mutex before accessing shared state modified by main thread
-    QMutexLocker locker(&_paramRequestListMutex);
 
     // Use cached lists instead of calling keys() on every iteration (500Hz)
     if (_currentParamRequestListComponentIndex >= _paramRequestListComponentIds.count()) {
@@ -2063,7 +2062,7 @@ void MockLink::_handleParamSet(const mavlink_message_t& msg)
     // to signal cache-hit and stop parameter streaming. It is intentionally not part
     // of the normal parameter maps.
     if ((_firmwareType == MAV_AUTOPILOT_PX4) && (strncmp(paramId, "_HASH_CHECK", MAVLINK_MSG_PARAM_SET_FIELD_PARAM_ID_LEN) == 0)) {
-        QMutexLocker locker(&_paramRequestListMutex);
+        QGCMutexLocker locker(_paramRequestListMutex);
         _currentParamRequestListComponentIndex = -1;
         _paramRequestListComponentIds.clear();
         _paramRequestListParamNames.clear();
@@ -2408,7 +2407,7 @@ void MockLink::_handleCommandLong(const mavlink_message_t& msg)
             if (_apmMagCalStartFailureMode) {
                 commandResult = MAV_RESULT_FAILED;
             } else {
-                QMutexLocker locker(&_apmCompassCalMutex);
+                QGCMutexLocker locker(_apmCompassCalMutex);
                 _apmCompassCalProgress = 0;
                 _apmCompassCalTickCount = 0;
                 commandResult = MAV_RESULT_ACCEPTED;
@@ -2418,7 +2417,7 @@ void MockLink::_handleCommandLong(const mavlink_message_t& msg)
     case MAV_CMD_DO_CANCEL_MAG_CAL:
         // Stop APM compass calibration worker
         if (_firmwareType == MAV_AUTOPILOT_ARDUPILOTMEGA) {
-            QMutexLocker locker(&_apmCompassCalMutex);
+            QGCMutexLocker locker(_apmCompassCalMutex);
             _apmStaleFailedMagCalReportStreaming = false;
             _apmCompassCalProgress = -1;
             commandResult = MAV_RESULT_ACCEPTED;
@@ -2535,7 +2534,7 @@ void MockLink::_handleCommandLong(const mavlink_message_t& msg)
         return;
     case MAV_CMD_SET_MESSAGE_INTERVAL: {
         const uint16_t messageId = static_cast<uint16_t>(request.param1);
-        QMutexLocker locker(&_setMessageIntervalMutex);
+        QGCMutexLocker locker(_setMessageIntervalMutex);
         if (_setMessageIntervalNoAckIds.contains(messageId)) {
             return;
         }
@@ -2745,7 +2744,7 @@ void MockLink::_sendAttitudeQuaternion()
 
     AttitudeOverride override;
     {
-        QMutexLocker locker(&_attitudeOverrideMutex);
+        QGCMutexLocker locker(_attitudeOverrideMutex);
         override = _attitudeOverride;
     }
     const bool overridden = override.enabled;
@@ -3038,7 +3037,7 @@ void MockLink::_handlePreFlightCalibration(const mavlink_command_long_t& request
         // All zeros is a calibration cancel request.
         if (_firmwareType == MAV_AUTOPILOT_ARDUPILOTMEGA) {
             // Send ACCELCAL_VEHICLE_POS_FAILED so controller calls _stopCalibration(Failed)
-            QMutexLocker locker(&_apmAccelCalMutex);
+            QGCMutexLocker locker(_apmAccelCalMutex);
             if (_apmAccelCalPosIndex >= 0) {
                 mavlink_message_t msg{};
                 mavlink_command_long_t cmd{};
@@ -3085,7 +3084,7 @@ void MockLink::_handlePreFlightCalibration(const mavlink_command_long_t& request
     if (request.param5 == 1) {
         if (_firmwareType == MAV_AUTOPILOT_ARDUPILOTMEGA) {
             // APM full accelerometer calibration: drive the ACCELCAL_VEHICLE_POS handshake
-            QMutexLocker locker(&_apmAccelCalMutex);
+            QGCMutexLocker locker(_apmAccelCalMutex);
             _apmAccelCalPosIndex = 0;
             _apmAccelCalGotAck = false;
             _apmAccelCalTickCount = 0;
@@ -3209,7 +3208,7 @@ void MockLink::_handleLogRequestData(const mavlink_message_t& msg)
     mavlink_msg_log_request_data_decode(&msg, &request);
 
     // Serialize with _logDownloadWorker which reads this state every 2ms on the worker thread
-    QMutexLocker locker(&_logDownloadMutex);
+    QGCMutexLocker locker(_logDownloadMutex);
 
     const QList<MockLinkFTP::LogFile> logFiles = _logsErased ? QList<MockLinkFTP::LogFile>() : _mockLinkFTP->logFiles();
     if (!logFiles.isEmpty()) {
@@ -3254,7 +3253,7 @@ void MockLink::_logDownloadWorker()
 {
     // Runs every 2ms (500Hz on worker thread). Must protect shared state modified by main thread.
     // Without lock: main could write new offset/count while we're reading, causing corrupted downloads.
-    QMutexLocker locker(&_logDownloadMutex);
+    QGCMutexLocker locker(_logDownloadMutex);
     if (_logDownloadBytesRemaining == 0) {
         return;
     }
@@ -3388,7 +3387,7 @@ void MockLink::_handleRequestMessageAvailableModes(const mavlink_command_long_t&
 
     if (request.param2 == 0) {
         // Request for available modes to be streamed out
-        QMutexLocker locker(&_availableModesWorkerMutex);
+        QGCMutexLocker locker(_availableModesWorkerMutex);
         if (_availableModesWorkerNextModeIndex != 0) {
             qCWarning(MockLinkLog) << "MAVLINK_MSG_ID_AVAILABLE_MODES: _availableModesWorker already running - _availableModesWorkerNextModeIndex:"
                                    << _availableModesWorkerNextModeIndex;
@@ -3415,7 +3414,7 @@ void MockLink::_handleRequestMessageMessageInterval(const mavlink_command_long_t
     const uint16_t messageId = static_cast<uint16_t>(request.param2);
     int32_t intervalUs = 0;
     {
-        QMutexLocker locker(&_setMessageIntervalMutex);
+        QGCMutexLocker locker(_setMessageIntervalMutex);
         if (!_reportMessageIntervals || !_acceptedMessageIntervalsUs.contains(messageId)) {
             return;
         }
@@ -3438,7 +3437,7 @@ void MockLink::_handleRequestMessage(const mavlink_command_long_t& request, bool
 
     // Per-message-ID no-response injection: silently drop the request (no ACK, no message)
     {
-        QMutexLocker locker(&_requestMessageNoResponseMutex);
+        QGCMutexLocker locker(_requestMessageNoResponseMutex);
         if (_requestMessageNoResponseIds.contains(requestedMessageId)) {
             noAck = true;
             return;
@@ -3483,7 +3482,7 @@ void MockLink::_sendGeneralMetaData()
 void MockLink::setRemoteIDArmStatus(uint8_t status, const QString& error)
 {
     {
-        QMutexLocker locker(&_remoteIDArmStatusMutex);
+        QGCMutexLocker locker(_remoteIDArmStatusMutex);
         _remoteIDArmStatus = status;
         _remoteIDArmStatusError = error;
     }
@@ -3524,7 +3523,7 @@ void MockLink::_sendRemoteIDArmStatus()
     uint8_t armStatus;
     QByteArray errorUtf8;
     {
-        QMutexLocker locker(&_remoteIDArmStatusMutex);
+        QGCMutexLocker locker(_remoteIDArmStatusMutex);
         armStatus = _remoteIDArmStatus;
         errorUtf8 = _remoteIDArmStatusError.toUtf8();
     }
@@ -3605,7 +3604,7 @@ MockLinkFTP* MockLink::mockLinkFTP() const
 
 void MockLink::setVehicleAttitudeOverrideDeg(float rollDeg, float pitchDeg, float yawDeg)
 {
-    QMutexLocker locker(&_attitudeOverrideMutex);
+    QGCMutexLocker locker(_attitudeOverrideMutex);
     _attitudeOverride.enabled = true;
     _attitudeOverride.rollRad = qDegreesToRadians(rollDeg);
     _attitudeOverride.pitchRad = qDegreesToRadians(pitchDeg);
@@ -3614,7 +3613,7 @@ void MockLink::setVehicleAttitudeOverrideDeg(float rollDeg, float pitchDeg, floa
 
 void MockLink::clearVehicleAttitudeOverride()
 {
-    QMutexLocker locker(&_attitudeOverrideMutex);
+    QGCMutexLocker locker(_attitudeOverrideMutex);
     _attitudeOverride.enabled = false;
 }
 
@@ -3655,7 +3654,7 @@ void MockLink::_sendAvailableMode(uint8_t modeIndexOneBased)
 void MockLink::_availableModesWorker()
 {
     // Protect the streaming cursor from a concurrent request to start another sequence.
-    QMutexLocker locker(&_availableModesWorkerMutex);
+    QGCMutexLocker locker(_availableModesWorkerMutex);
     if (_availableModesWorkerNextModeIndex == 0) {
         //  Not active
         return;
@@ -3716,14 +3715,14 @@ const QList<MockLink::FlightMode_t>& MockLink::_flightModeList() const
 // ---------------------------------------------------------------------------
 void MockLink::startAPMStaleFailedMagCalReportStreaming()
 {
-    QMutexLocker locker(&_apmCompassCalMutex);
+    QGCMutexLocker locker(_apmCompassCalMutex);
     _apmStaleFailedMagCalReportStreaming = true;
     _apmCompassCalTickCount = 0;
 }
 
 bool MockLink::apmStaleFailedMagCalReportStreamingActive() const
 {
-    QMutexLocker locker(&_apmCompassCalMutex);
+    QGCMutexLocker locker(_apmCompassCalMutex);
     return _apmStaleFailedMagCalReportStreaming;
 }
 
@@ -3733,7 +3732,7 @@ void MockLink::_apmCompassCalWorker()
         return;
     }
 
-    QMutexLocker locker(&_apmCompassCalMutex);
+    QGCMutexLocker locker(_apmCompassCalMutex);
     if ((_apmCompassCalProgress < 0) && !_apmStaleFailedMagCalReportStreaming) {
         return;
     }
@@ -3821,7 +3820,7 @@ void MockLink::_apmAccelCalWorker()
         return;
     }
 
-    QMutexLocker locker(&_apmAccelCalMutex);
+    QGCMutexLocker locker(_apmAccelCalMutex);
     if (_apmAccelCalPosIndex < 0) {
         return;
     }

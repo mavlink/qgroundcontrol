@@ -32,7 +32,7 @@ void MockLinkGimbal::run1HzTasks()
     // Must serialize access to prevent:
     //   - Auto-movement overwriting manual control commands
     //   - Reading stale/inconsistent interval values for status transmission
-    QMutexLocker locker(&_stateMutex);
+    QGCMutexLocker locker(_stateMutex);
     const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
 
     // Send GIMBAL_MANAGER_STATUS if interval is set
@@ -98,7 +98,7 @@ bool MockLinkGimbal::handleMavlinkMessage(const mavlink_message_t& msg)
         }
         InformationResponse response;
         {
-            QMutexLocker locker(&_stateMutex);
+            QGCMutexLocker locker(_stateMutex);
             response = _informationResponse;
         }
         switch (response) {
@@ -205,7 +205,7 @@ bool MockLinkGimbal::_handleSetMessageInterval(const mavlink_command_long_t& req
 
     // Thread-safe access: Main thread writing interval while worker thread reads every 1s.
     // Serialize to avoid worker using stale interval for message transmission logic.
-    QMutexLocker locker(&_stateMutex);
+    QGCMutexLocker locker(_stateMutex);
     if (msgId == MAVLINK_MSG_ID_GIMBAL_MANAGER_STATUS) {
         _statusIntervalRequests.append(intervalUs);
         if (_ignoreStatusIntervalRequests > 0) {
@@ -232,6 +232,7 @@ bool MockLinkGimbal::_handleRequestMessage(const mavlink_command_long_t& request
 
     if (msgId == MAVLINK_MSG_ID_GIMBAL_MANAGER_INFORMATION) {
         qCDebug(MockLinkGimbalLog) << "REQUEST_MESSAGE -" << QString("%1(%2)").arg(msgName).arg(msgId);
+        QGCMutexLocker locker(_stateMutex);
         _sendGimbalManagerInformation();
         return true;
     }
@@ -260,7 +261,7 @@ bool MockLinkGimbal::_handleGimbalManagerPitchYaw(const mavlink_command_long_t& 
 
     qCDebug(MockLinkGimbalLog) << "DO_GIMBAL_MANAGER_PITCHYAW - pitch:" << requestedPitch << "yaw:" << requestedYaw << "flags:" << flags;
 
-    QMutexLocker locker(&_stateMutex);
+    QGCMutexLocker locker(_stateMutex);
     _lastPitchYawCommand.pitchDeg = requestedPitch;
     _lastPitchYawCommand.yawDeg = requestedYaw;
     _lastPitchYawCommand.pitchRateDegS = request.param3;
@@ -319,7 +320,7 @@ bool MockLinkGimbal::_handleGimbalManagerConfigure(const mavlink_command_long_t&
     // Each field: 0 no one, -1 unchanged, -2 sender, -3 release if sender owns the pair, >0 explicit id
     // param7: gimbal device id
 
-    QMutexLocker locker(&_stateMutex);
+    QGCMutexLocker locker(_stateMutex);
     _applyControlPair(request.param1, request.param2, senderSysid, senderCompid, _gimbalManagerSysidPrimary, _gimbalManagerCompidPrimary);
     _applyControlPair(request.param3, request.param4, senderSysid, senderCompid, _gimbalManagerSysidSecondary, _gimbalManagerCompidSecondary);
 
@@ -362,7 +363,7 @@ void MockLinkGimbal::_handleGimbalManagerSetAttitude(const mavlink_message_t& ms
     qCDebug(MockLinkGimbalLog) << "GIMBAL_MANAGER_SET_ATTITUDE - pitchRate:" << setAttitude.angular_velocity_y << "yawRate:" << setAttitude.angular_velocity_z
                                << "flags:" << setAttitude.flags;
 
-    QMutexLocker locker(&_stateMutex);
+    QGCMutexLocker locker(_stateMutex);
     _lastSetAttitudeCommand.pitchRateDegS = qRadiansToDegrees(setAttitude.angular_velocity_y);
     _lastSetAttitudeCommand.yawRateDegS = qRadiansToDegrees(setAttitude.angular_velocity_z);
     _lastSetAttitudeCommand.flags = setAttitude.flags;
@@ -371,7 +372,7 @@ void MockLinkGimbal::_handleGimbalManagerSetAttitude(const mavlink_message_t& ms
 
 void MockLinkGimbal::setAttitudeDeg(float rollDeg, float pitchDeg, float yawDeg)
 {
-    QMutexLocker locker(&_stateMutex);
+    QGCMutexLocker locker(_stateMutex);
     _roll = rollDeg;
     _pitch = pitchDeg;
     _yaw = yawDeg;
@@ -380,44 +381,44 @@ void MockLinkGimbal::setAttitudeDeg(float rollDeg, float pitchDeg, float yawDeg)
 
 void MockLinkGimbal::setDeltaYawMode(DeltaYawMode mode)
 {
-    QMutexLocker locker(&_stateMutex);
+    QGCMutexLocker locker(_stateMutex);
     _deltaYawMode = mode;
 }
 
 void MockLinkGimbal::setDeltaYawDeg(float deltaYawDeg)
 {
-    QMutexLocker locker(&_stateMutex);
+    QGCMutexLocker locker(_stateMutex);
     _deltaYawDeg = deltaYawDeg;
 }
 
 void MockLinkGimbal::setYawInEarthFrame(bool earthFrame)
 {
-    QMutexLocker locker(&_stateMutex);
+    QGCMutexLocker locker(_stateMutex);
     _yawInEarthFrame = earthFrame;
 }
 
 void MockLinkGimbal::setPrimaryControl(uint8_t sysid, uint8_t compid)
 {
-    QMutexLocker locker(&_stateMutex);
+    QGCMutexLocker locker(_stateMutex);
     _gimbalManagerSysidPrimary = sysid;
     _gimbalManagerCompidPrimary = compid;
 }
 
 void MockLinkGimbal::sendGimbalDeviceAttitudeStatusNow()
 {
-    QMutexLocker locker(&_stateMutex);
+    QGCMutexLocker locker(_stateMutex);
     _sendGimbalDeviceAttitudeStatus();
 }
 
 void MockLinkGimbal::sendGimbalManagerStatusNow()
 {
-    QMutexLocker locker(&_stateMutex);
+    QGCMutexLocker locker(_stateMutex);
     _sendGimbalManagerStatus();
 }
 
 void MockLinkGimbal::_sendStreamedManagerStatusNow()
 {
-    QMutexLocker locker(&_stateMutex);
+    QGCMutexLocker locker(_stateMutex);
     if (_managerStatusIntervalUs > 0) {
         _sendGimbalManagerStatus();
         _managerStatusLastSentMs = QDateTime::currentMSecsSinceEpoch();
@@ -426,54 +427,55 @@ void MockLinkGimbal::_sendStreamedManagerStatusNow()
 
 void MockLinkGimbal::sendGimbalManagerInformationWithDeviceId(uint8_t deviceIdField)
 {
+    QGCMutexLocker locker(_stateMutex);
     _sendGimbalManagerInformation(deviceIdField);
 }
 
 void MockLinkGimbal::sendGimbalManagerStatusWithDeviceId(uint8_t deviceIdField)
 {
-    QMutexLocker locker(&_stateMutex);
+    QGCMutexLocker locker(_stateMutex);
     _sendGimbalManagerStatus(deviceIdField);
 }
 
 void MockLinkGimbal::sendGimbalDeviceAttitudeStatusFrom(uint8_t sourceCompid, uint8_t deviceIdField)
 {
-    QMutexLocker locker(&_stateMutex);
+    QGCMutexLocker locker(_stateMutex);
     _sendGimbalDeviceAttitudeStatus(sourceCompid, deviceIdField);
 }
 
 void MockLinkGimbal::setInformationResponse(InformationResponse response)
 {
-    QMutexLocker locker(&_stateMutex);
+    QGCMutexLocker locker(_stateMutex);
     _informationResponse = response;
 }
 
 void MockLinkGimbal::setIgnoreStatusIntervalRequests(int count)
 {
-    QMutexLocker locker(&_stateMutex);
+    QGCMutexLocker locker(_stateMutex);
     _ignoreStatusIntervalRequests = count;
 }
 
 QList<int> MockLinkGimbal::statusIntervalRequests() const
 {
-    QMutexLocker locker(&_stateMutex);
+    QGCMutexLocker locker(_stateMutex);
     return _statusIntervalRequests;
 }
 
 MockLinkGimbal::PitchYawCommand MockLinkGimbal::lastPitchYawCommand() const
 {
-    QMutexLocker locker(&_stateMutex);
+    QGCMutexLocker locker(_stateMutex);
     return _lastPitchYawCommand;
 }
 
 MockLinkGimbal::SetAttitudeCommand MockLinkGimbal::lastSetAttitudeCommand() const
 {
-    QMutexLocker locker(&_stateMutex);
+    QGCMutexLocker locker(_stateMutex);
     return _lastSetAttitudeCommand;
 }
 
 bool MockLinkGimbal::yawLock() const
 {
-    QMutexLocker locker(&_stateMutex);
+    QGCMutexLocker locker(_stateMutex);
     return _yawLock;
 }
 

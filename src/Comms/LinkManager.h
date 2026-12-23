@@ -6,13 +6,12 @@
 
 #include <QtCore/QDeadlineTimer>
 #include <QtCore/QList>
-#include <QtCore/QMutex>
-#include <QtCore/QMutexLocker>
 #include <QtCore/QStringList>
 #include <QtQmlIntegration/QtQmlIntegration>
 
 #include "LinkConfiguration.h"
 #include "LinkInterface.h"
+#include "QGCMutex.h"
 
 class AutoConnectSettings;
 class LogReplayLink;
@@ -156,8 +155,8 @@ private:
     uint32_t _mavlinkChannelsUsedBitMask = 1;
     QString _connectionsSuspendedReason;  ///< User visible reason for suspension
 
-    QMutex _linksMutex;                   ///< Protects _rgLinks access from multiple threads
-    QList<SharedLinkInterfacePtr> _rgLinks;
+    QGCMutex _linksMutex;                 ///< Protects _rgLinks access from multiple threads
+    QList<SharedLinkInterfacePtr> _rgLinks QGC_GUARDED_BY(_linksMutex);
     QList<SharedLinkConfigurationPtr> _rgLinkConfigs;
 
     static constexpr const char* _defaultUDPLinkName = "UDP Link (AutoConnect)";

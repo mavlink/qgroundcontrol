@@ -1,6 +1,5 @@
 #include "UDPLink.h"
 
-#include <QtCore/QMutexLocker>
 #include <QtCore/QThread>
 #include <QtNetwork/QHostInfo>
 #include <QtNetwork/QNetworkDatagram>
@@ -376,6 +375,7 @@ void UDPWorker::disconnectLink()
     (void) _socket->leaveMulticastGroup(_multicastGroup);
     _socket->close();
 
+    QGCMutexLocker locker(_sessionTargetsMutex);
     _sessionTargets.clear();
 }
 
@@ -386,7 +386,7 @@ void UDPWorker::writeData(const QByteArray& data)
         return;
     }
 
-    QMutexLocker locker(&_sessionTargetsMutex);
+    QGCMutexLocker locker(_sessionTargetsMutex);
 
     // Send to all manually targeted systems
     for (const std::shared_ptr<UDPClient>& target : _udpConfig->targetHosts()) {
@@ -457,7 +457,7 @@ void UDPWorker::_onSocketReadyRead()
         const bool ipLocal = datagramIn.senderAddress().isLoopback() || _localAddresses.contains(datagramIn.senderAddress());
         const QHostAddress senderAddress = ipLocal ? QHostAddress(QHostAddress::SpecialAddress::LocalHost) : datagramIn.senderAddress();
 
-        QMutexLocker locker(&_sessionTargetsMutex);
+        QGCMutexLocker locker(_sessionTargetsMutex);
         if (!containsTarget(_sessionTargets, senderAddress, datagramIn.senderPort())) {
             qCDebug(UDPLinkLog) << "UDP Adding target:" << senderAddress << datagramIn.senderPort();
             _sessionTargets.append(std::make_shared<UDPClient>(senderAddress, datagramIn.senderPort()));

@@ -2,11 +2,12 @@
 
 #include <QtCore/QDateTime>
 #include <QtCore/QHash>
-#include <QtCore/QMutex>
 #include <QtCore/QObject>
 #include <QtCore/QQueue>
 #include <QtCore/QString>
 #include <QtNetwork/QNetworkReply>
+
+#include "QGCMutex.h"
 
 struct QGCTile;
 class QGCMapEngineManager;
@@ -264,8 +265,8 @@ private:
     bool _cancelPending = false;
     QDateTime _creationDate;
 
-    QHash<QString, QNetworkReply*> _replies;
-    QMutex _repliesMutex;
+    QHash<QString, QNetworkReply*> _replies QGC_GUARDED_BY(_repliesMutex);
+    QGCMutex _repliesMutex;
     QQueue<QGCTile*> _tilesToDownload;
     QGCMapEngineManager* _manager = nullptr;
     TerrainDataMonitor* _dataMonitor = nullptr;

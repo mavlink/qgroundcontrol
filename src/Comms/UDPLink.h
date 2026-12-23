@@ -4,12 +4,12 @@
 
 #include <QtCore/QByteArray>
 #include <QtCore/QList>
-#include <QtCore/QMutex>
 #include <QtCore/QString>
 #include <QtNetwork/QHostAddress>
 
 #include "LinkConfiguration.h"
 #include "LinkInterface.h"
+#include "QGCMutex.h"
 
 class QUdpSocket;
 class QThread;
@@ -149,8 +149,8 @@ private slots:
 private:
     const UDPConfiguration* _udpConfig = nullptr;
     QUdpSocket* _socket = nullptr;
-    QMutex _sessionTargetsMutex;
-    QList<std::shared_ptr<UDPClient>> _sessionTargets;
+    QGCMutex _sessionTargetsMutex;
+    QList<std::shared_ptr<UDPClient>> _sessionTargets QGC_GUARDED_BY(_sessionTargetsMutex);
     std::atomic<bool> _isConnected{false};
     bool _errorEmitted = false;
     QSet<QHostAddress> _localAddresses;

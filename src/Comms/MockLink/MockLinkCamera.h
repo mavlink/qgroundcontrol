@@ -2,10 +2,9 @@
 
 #include <cmath>
 
-#include <QtCore/QMutex>
-
 #include "MAVLinkLib.h"
 #include "MockConfiguration.h"
+#include "QGCMutex.h"
 
 class MockLink;
 
@@ -122,17 +121,17 @@ private:
     /// @return true if the message ID was handled
     bool _handleRequestMessage(const mavlink_command_long_t& request, uint8_t targetCompId);
 
-    void _sendCameraInformation(uint8_t compId);
-    void _sendCameraSettings(uint8_t compId);
+    void _sendCameraInformation(uint8_t compId) QGC_REQUIRES(_camerasMutex);
+    void _sendCameraSettings(uint8_t compId) QGC_REQUIRES(_camerasMutex);
     void _sendStorageInformation(uint8_t compId);
-    void _sendCameraCaptureStatus(uint8_t compId);
-    void _sendCameraImageCaptured(uint8_t compId);
-    void _sendVideoStreamInformation(uint8_t compId, uint8_t streamId);
-    void _sendVideoStreamStatus(uint8_t compId, uint8_t streamId);
-    void _sendCameraTrackingImageStatus(uint8_t compId);
+    void _sendCameraCaptureStatus(uint8_t compId) QGC_REQUIRES(_camerasMutex);
+    void _sendCameraImageCaptured(uint8_t compId) QGC_REQUIRES(_camerasMutex);
+    void _sendVideoStreamInformation(uint8_t compId, uint8_t streamId) QGC_REQUIRES(_camerasMutex);
+    void _sendVideoStreamStatus(uint8_t compId, uint8_t streamId) QGC_REQUIRES(_camerasMutex);
+    void _sendCameraTrackingImageStatus(uint8_t compId) QGC_REQUIRES(_camerasMutex);
     void _sendCommandAck(uint8_t compId, uint16_t command, uint8_t result, int requestedMsgId = -1);
 
-    CameraState* _findCamera(uint8_t compId);
+    CameraState* _findCamera(uint8_t compId) QGC_REQUIRES(_camerasMutex);
     /// The VIDEO_STREAM_STATUS_FLAGS of the thermal stream.
     uint16_t _thermalStreamFlags() const;
     static const char* _imageCaptureStatusToString(uint8_t status);
@@ -147,10 +146,10 @@ private:
 
     MockLink* _mockLink = nullptr;
     const MockConfiguration::CameraThermalStream _thermalStream;
-    CameraState _cameras[kNumCameras];  ///< Simulated cameras
+    CameraState _cameras[kNumCameras] QGC_GUARDED_BY(_camerasMutex);  ///< Simulated cameras
     /// Protects _cameras array from race conditions between:
     ///   - Main thread: _handleCameraCommand() modifying camera state on MAVLink commands
     ///   - Worker thread: run10HzTasks() reading capture status and updating capture counts
     ///   Race example: Main sets singleShotStartMs while Worker checks it for completion
-    QMutex _camerasMutex;
+    QGCMutex _camerasMutex;
 };

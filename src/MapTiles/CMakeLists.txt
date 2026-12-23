@@ -57,6 +57,7 @@ target_link_libraries(
         QGCLogging
         QGCNetwork
     PUBLIC
+        QGCConcurrency
         Qt6::Core
         Qt6::Network
 )
