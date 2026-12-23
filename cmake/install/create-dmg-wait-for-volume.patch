@@ -1,0 +1,21 @@
+--- a/create-dmg
++++ b/create-dmg
+@@ -163,6 +163,8 @@
+ 	local dev_name="${1}"
+ 
+ 	>&2 echo "Searching for mounted interstitial disk image using ${dev_name}... "
++	# QGC: on CI runners the attached volume is sometimes not mounted, or not listed yet
++	for attempt in {1..15}; do
+ 	# enumerate up to 9 partitions
+ 	for i in {1..9}; do
+ 		# attempt to find the partition
+@@ -173,6 +175,9 @@
+ 				return 0
+ 		fi
+ 	done
++	sleep 1
++	diskutil mount "${dev_name}" >&2 || true
++	done
+ }
+ 
+ # Argument parsing
