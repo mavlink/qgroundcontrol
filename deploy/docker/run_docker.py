@@ -44,7 +44,7 @@ def run_image(image: str, build_type: str) -> None:
         "MOCCACHE_DISABLE",
         "MOCCACHE_MAX_SIZE",
         "MOCCACHE_STATS",
-        "QGC_CCACHE_EVICT_OLDER_THAN",
+        "QGC_CACHE_USE_START",
         "QGC_CHECK_RESULT_CACHE_SALT",
         "QGC_CREATE_APPIMAGE",
     ):

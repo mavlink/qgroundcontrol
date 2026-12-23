@@ -135,6 +135,7 @@ runs:
 
     # Restored caches carry the previous run's statistics; reset them so the
     # build summary and the PR save gate count this job's hits and misses.
+    # track-use does the same for the ThinLTO cache, whose save drops what no link read.
     - name: Reset cache statistics
       shell: bash
       env:
@@ -145,6 +146,7 @@ runs:
           ccache -z
         fi
         python3 "${GITHUB_WORKSPACE}/tools/moccache_launcher.py" --zero-stats
+        python3 "${GITHUB_WORKSPACE}/tools/ci/cache/ccache_helper.py" track-use
 
     # SDK payloads change independently of source declarations and are large.
     # Keep them out of the CPM archive and reuse an immutable SDK cache.

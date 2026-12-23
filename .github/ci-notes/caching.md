@@ -40,9 +40,10 @@ Who saves (with the default `save-cache: auto`):
   25 to 44 minutes for the macOS Release leg, which takes 5 when warm.
 - A PR skips a compiler or moc save when the build missed that cache fewer than 20 times
   (`PR_SAVE_MIN_MISSES`), because each save uploads an archive of up to several GB.
-- Before a save, ccache objects and moc entries that the build did not use are dropped
-  (`UNUSED_ENTRY_SECONDS`), for Docker builds' objects in the container. One macOS build uses about
-  0.5 GB of what had grown to a 3 GB archive, and a restore reads only the newest one.
+- Before a save, the entries last used before the job started (`QGC_CACHE_USE_START`) are dropped,
+  for Docker builds' objects in the container. Each job has a cache of its own, and a restore reads
+  only the newest archive. Keeping six hours of entries let one afternoon's pushes grow the Windows
+  archive to 3.4 GB, about 1 GB of it in use, which took almost 4 minutes to save.
 - **Snapshots (GitHub storage only)**: `build_cache_artifact.py` keeps compiler/moc snapshots as
   workflow artifacts, outside the cache quota, so other cache writes cannot evict them.
   - Retention is seven days (one day left PRs cold whenever master was quiet);

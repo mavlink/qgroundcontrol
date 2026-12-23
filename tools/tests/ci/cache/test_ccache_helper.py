@@ -417,14 +417,15 @@ class TestSavePlan:
             ("push", [], True),
             ("pull_request", [], False),  # six misses: this cache is not saved
             ("push", ["--docker-report", "report.json"], False),
-            ("push", ["--evict-older-than", ""], False),
+            ("push", ["--use-start", "0"], False),
         ],
     )
     def test_only_a_saved_host_cache_drops_unused_objects(
         self, workspace, monkeypatch, event, argv, evicts
     ):
         monkeypatch.setenv("GITHUB_EVENT_NAME", event)
-        monkeypatch.setenv("QGC_CCACHE_EVICT_OLDER_THAN", "3d")
+        monkeypatch.setenv("QGC_CACHE_USE_START", "1000")
+        monkeypatch.setattr(ccache_helper.time, "time", lambda: 1300.5)
         monkeypatch.setattr(ccache_helper.shutil, "which", lambda _: "ccache")
         calls = []
 
@@ -434,7 +435,7 @@ class TestSavePlan:
 
         monkeypatch.setattr(ccache_helper, "run_captured", run)
         self._plan(*argv, ccache={"cache_miss": 6})
-        assert calls == ([["ccache", "--evict-older-than", "3d"]] if evicts else [])
+        assert calls == ([["ccache", "--evict-older-than", "300s"]] if evicts else [])
 
     @pytest.mark.parametrize(("event", "evicts"), [("push", True), ("pull_request", False)])
     def test_only_a_saved_moc_cache_drops_unused_entries(
@@ -443,7 +444,8 @@ class TestSavePlan:
         moccache = workspace / ".cache/moccache"
         (moccache / "stats.log").write_text("hit\tx.h\t1\t/b\t\n")
         now = time.time()
-        for name, age in (("aa/unused", ccache_helper.UNUSED_ENTRY_SECONDS + 60), ("bb/used", 60)):
+        monkeypatch.setenv("QGC_CACHE_USE_START", str(int(now) - 600))
+        for name, age in (("aa/unused", 660), ("bb/used", 60)):
             manifest = moccache / name / "manifest"
             manifest.parent.mkdir(parents=True)
             manifest.write_text("")
@@ -467,20 +469,32 @@ class TestSavePlan:
         cache = workspace / ".cache/ccache/qgc-lto"
         cache.mkdir()
         now = int(time.time())
-        week = 7 * 24 * 60 * 60
-        # The linker marks a reused entry by its access time alone.
-        for name, accessed in (("llvmcache-unused", now - week), ("llvmcache-used", now - 60)):
+        hour_ago = now - 60 * 60
+        # Unpacking an archive restores the modification time and sets the access time to now.
+        for name in ("llvmcache-unused", "llvmcache-used"):
             (cache / name).write_text("")
-            os.utime(cache / name, (accessed, now - week))
+            os.utime(cache / name, (now, hour_ago))
         monkeypatch.setenv("GITHUB_EVENT_NAME", event)
         monkeypatch.setenv("QGC_LTO_CACHE_DIR", str(cache))
+        monkeypatch.setenv("QGC_CACHE_USE_START", str(now - 60))
+        assert main(["track-use"]) == 0
+        # The linker marks a reused entry by its access time alone.
+        (cache / "llvmcache-used").read_text()
         self._plan(*argv, ccache={"cache_miss": 6})
         assert (cache / "llvmcache-unused").exists() is not saved
-        assert (cache / "llvmcache-used").stat().st_mtime == (now - 60 if saved else now - week)
+        last_use = (cache / "llvmcache-used").stat().st_mtime
+        assert last_use >= now if saved else last_use == hour_ago
+
+    def test_lto_cache_is_kept_whole_where_reads_leave_no_mark(self, tmp_path, monkeypatch):
+        (tmp_path / "llvmcache-entry").write_text("")
+        os.utime(tmp_path / "llvmcache-entry", (0, 0))
+        monkeypatch.setattr(ccache_helper, "_records_reads", lambda _: False)
+        assert ccache_helper.evict_unused_lto(tmp_path, 60) == 0
+        assert (tmp_path / "llvmcache-entry").exists()
 
     def test_failed_eviction_only_warns(self, workspace, monkeypatch, gh_output, capsys):
         monkeypatch.setenv("GITHUB_EVENT_NAME", "push")
-        monkeypatch.setenv("QGC_CCACHE_EVICT_OLDER_THAN", "3d")
+        monkeypatch.setenv("QGC_CACHE_USE_START", "1")
         monkeypatch.setattr(ccache_helper.shutil, "which", lambda _: "ccache")
         monkeypatch.setattr(
             ccache_helper,

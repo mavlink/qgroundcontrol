@@ -68,7 +68,14 @@ def restore_keys(value: str) -> list[str]:
     return value.split("\n")
 
 
-def test_pull_request_keys_match_the_previous_action(workspace) -> None:
+def test_second_plan_of_a_job_keeps_the_start_of_cache_use(workspace, monkeypatch) -> None:
+    monkeypatch.setenv("QGC_CACHE_USE_START", "1000")
+    assert plan(workspace).env["QGC_CACHE_USE_START"] == "1000"
+
+
+def test_pull_request_keys_match_the_previous_action(workspace, monkeypatch) -> None:
+    monkeypatch.delenv("QGC_CACHE_USE_START", raising=False)
+    monkeypatch.setattr("ci.cache.cache_plan.time.time", lambda: 1234.5)
     result = plan(workspace, event="pull_request", ref_name="42/merge", pr_number="42")
     fingerprint = compute_cpm_fingerprint(workspace.resolve())
     ccache = "ccache-linux-linux_gcc_64-Release"
@@ -115,7 +122,7 @@ def test_pull_request_keys_match_the_previous_action(workspace) -> None:
         "CCACHE_CONFIGPATH": f"{workspace.as_posix()}/tools/configs/ccache.conf",
         "CCACHE_MAXSIZE": "1G",
         "CCACHE_NOFILECLONE": "1",
-        "QGC_CCACHE_EVICT_OLDER_THAN": "21600s",
+        "QGC_CACHE_USE_START": "1234",
         "CPM_SOURCE_CACHE": cpm_cache.as_posix(),
         "CPM_CACHE_PATH": ".cache/CPM",
         "QGC_BUILD_CACHE_ARTIFACT": "true",

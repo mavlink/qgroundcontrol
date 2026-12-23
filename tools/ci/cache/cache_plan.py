@@ -18,6 +18,7 @@ import argparse
 import os
 import shutil
 import sys
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -57,9 +58,9 @@ LTO_CACHE_SUBDIR = "qgc-lto"
 # Pull requests skip saving a compiler or moc cache their build missed fewer times than this:
 # each save uploads the whole archive. Other events always save.
 PR_SAVE_MIN_MISSES = "20"
-# A build refreshes every entry it uses, and a restore reads only the newest archive, so a save
-# drops what the build did not use. Longer than any job, so no entry of the build itself is that old.
-UNUSED_ENTRY_SECONDS = 6 * 60 * 60
+# When the job planned its caches, in seconds since the epoch. A build refreshes every entry it
+# uses, and a restore reads only the newest archive, so a save drops the entries last used earlier.
+CACHE_USE_START = "QGC_CACHE_USE_START"
 
 
 @dataclass(frozen=True)
@@ -235,7 +236,8 @@ def ccache_environment(workspace: Path, max_size: str) -> dict[str, str]:
         "CCACHE_CONFIGPATH": (workspace_path / CCACHE_CONF).as_posix(),
         "CCACHE_MAXSIZE": max_size,
         "CCACHE_NOFILECLONE": "1",
-        "QGC_CCACHE_EVICT_OLDER_THAN": f"{UNUSED_ENTRY_SECONDS}s",
+        # A second plan in the same job must not make the first build's entries look unused.
+        CACHE_USE_START: os.environ.get(CACHE_USE_START) or str(int(time.time())),
     }
 
 

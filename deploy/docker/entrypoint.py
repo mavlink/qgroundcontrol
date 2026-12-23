@@ -88,10 +88,11 @@ def check_result_args(source: Path) -> list[str]:
 
 
 def evict_unused_objects() -> None:
-    """CI sets the age (cache_plan.py), so a local build keeps its whole cache."""
-    age = os.environ.get("QGC_CCACHE_EVICT_OLDER_THAN")
-    if age and shutil.which("ccache"):
-        subprocess.run(["ccache", "--evict-older-than", age], check=False)
+    """Drop the objects this CI job did not use; a local build sets no start and keeps them all."""
+    start = os.environ.get("QGC_CACHE_USE_START")
+    if start and shutil.which("ccache"):
+        age = max(0, int(time.time()) - int(start))
+        subprocess.run(["ccache", "--evict-older-than", f"{age}s"], check=False)
 
 
 def write_performance_report(
