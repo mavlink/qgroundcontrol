@@ -86,6 +86,7 @@ Locate, validate, and boot-test packaged build outputs.
 | `packaging/appimage_container_boot.py` | Boot-test an AppImage in a clean container of a distribution it supports. | `linux.yml` |
 | `packaging/artifact_link.py` | Link an uploaded workflow artifact from the job summary. | `android.yml`, `ios.yml`, `actions/android-emulator-test`, `actions/cmake-build`, `actions/cmake-configure`, `actions/run-unit-tests`, `actions/verify-executable` |
 | `packaging/artifact_report.py` | Report a package's contents against master's artifact and check it for GPL-licensed GStreamer. | `actions/artifact-report` |
+| `packaging/check_notarization.py` | Fail early when Apple refuses to notarize for the signing account. | `macos.yml` |
 | `packaging/find_artifact.py` | Find exactly one build artifact by glob pattern and emit its path. | `android.yml`, `docker.yml` |
 | `packaging/macho_bundle_audit.py` | Audit a macOS app bundle's code signature and the libraries its Mach-O files load. | `packaging/verify_executable.py` |
 | `packaging/pe_dependency_audit.py` | Check that every DLL an installed Windows QGroundControl imports ships with it or is part of Windows. | `windows.yml` |

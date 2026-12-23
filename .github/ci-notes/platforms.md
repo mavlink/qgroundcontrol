@@ -75,6 +75,8 @@ loading the whole SDK hung or crashed QGC.
   ([details](../../src/VideoManager/GStreamer/README.md#macos--windows--ios)).
 - Signing and notarization run only on non-PR Release builds in `mavlink` repositories or forks
   that set `MACOS_SIGNING_IDENTITY`; otherwise the DMG is unsigned.
+- "Apple refuses to notarize for this account": the account holder must accept the current developer
+  agreement at <https://developer.apple.com/account>, or the app-specific password was revoked.
 - The bundle audit (`macho_bundle_audit.py`) requires every library to resolve inside the bundle or
   to `/usr/lib` or `/System`; Homebrew, framework, or build-machine paths fail it.
 
