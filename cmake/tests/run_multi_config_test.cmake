@@ -27,3 +27,12 @@ endif()
 if(NOT _build_output MATCHES "100% tests passed")
     message(FATAL_ERROR "Multi-config check target did not run its Debug test:\n${_build_output}")
 endif()
+
+execute_process(
+    COMMAND "${CMAKE_CTEST_COMMAND}" --test-dir "${FIXTURE_BINARY_DIR}/memcheck/Debug" -T memcheck --show-only=json-v1
+    OUTPUT_VARIABLE _memcheck_tests
+    ERROR_VARIABLE _memcheck_error
+)
+if(NOT _memcheck_tests MATCHES "\"name\" : \"TIMEOUT\",[ \r\n]*\"value\" : 140")
+    message(FATAL_ERROR "The Valgrind targets do not run the tests with longer time limits:\n${_memcheck_tests}${_memcheck_error}")
+endif()
