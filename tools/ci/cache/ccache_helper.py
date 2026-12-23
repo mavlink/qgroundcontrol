@@ -378,9 +378,9 @@ def main(argv: list[str] | None = None) -> int:
         # A Docker build evicts in its container, which has the ccache that wrote the objects.
         if decisions[0] and args.docker_report is None:
             evict_unused_objects(args.evict_older_than)
-            if args.lto_cache_dir:
-                removed = evict_unused_lto(args.lto_cache_dir, UNUSED_ENTRY_SECONDS)
-                print(f"Evicted {removed} unused ThinLTO cache entries")
+        if decisions[0] and args.lto_cache_dir:
+            removed = evict_unused_lto(args.lto_cache_dir, UNUSED_ENTRY_SECONDS)
+            print(f"Evicted {removed} unused ThinLTO cache entries")
         if decisions[1]:
             removed = evict_unused(args.moccache_dir, UNUSED_ENTRY_SECONDS)
             print(f"Evicted {removed} unused moc cache entries")

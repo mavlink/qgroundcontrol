@@ -50,10 +50,11 @@ def run_image(image: str, build_type: str) -> None:
     ):
         if name in os.environ:
             command += ["--env", f"{name}={os.environ[name]}"]
-    if check_results := os.environ.get("QGC_CHECK_RESULT_CACHE_DIR"):
-        # CI keeps them inside the checkout, which the container mounts elsewhere.
-        relative = Path(check_results).resolve().relative_to(source).as_posix()
-        command += ["--env", f"QGC_CHECK_RESULT_CACHE_DIR=/project/source/{relative}"]
+    for name in ("QGC_CHECK_RESULT_CACHE_DIR", "QGC_LTO_CACHE_DIR"):
+        if directory := os.environ.get(name):
+            # CI keeps them inside the checkout, which the container mounts elsewhere.
+            relative = Path(directory).resolve().relative_to(source).as_posix()
+            command += ["--env", f"{name}=/project/source/{relative}"]
     command += [
         "-v",
         f"{source}:/project/source",

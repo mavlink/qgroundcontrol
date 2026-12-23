@@ -59,9 +59,9 @@ Who saves (with the default `save-cache: auto`):
   leg's, whose moc arguments mostly differ. `MOCCACHE_MAX_SIZE` defaults to 1G, several builds'
   worth; a `miss-cache-evicted` row in the job summary's moc events means it is too small.
 - macOS passes the installed ccache binary to CMake, so Homebrew discovery cannot pick another.
-- The macOS Release leg's ThinLTO cache rides in the ccache archive under `qgc-lto/`
-  (`qgc_enable_lto_cache` in `cmake/Helpers.cmake`), so its link regenerates code only for modules
-  that changed. The iOS link is not cached: it was never measured.
+- The ThinLTO cache of the macOS, iOS and Android Release builds, Docker's included, rides in the
+  ccache archive under `qgc-lto/` (`qgc_enable_lto_cache` in `cmake/Helpers.cmake`), so their links
+  regenerate code only for modules that changed. It adds about 150 MB to an Android archive.
 - Configure-check results (`check_include_file` and similar) ride in the ccache archive under
   `qgc-configure-checks/` (`cmake/modules/CheckResultCache.cmake`). They are salted with the CPM
   fingerprint, runner image, installed system packages, and include paths, because probes of

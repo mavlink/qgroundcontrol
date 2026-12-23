@@ -453,9 +453,16 @@ class TestSavePlan:
         assert (moccache / "aa/unused").exists() is not evicts
         assert (moccache / "bb/used").exists()
 
-    @pytest.mark.parametrize(("event", "saved"), [("push", True), ("pull_request", False)])
+    @pytest.mark.parametrize(
+        ("event", "argv", "saved"),
+        [
+            ("push", [], True),
+            ("push", ["--docker-report", "report.json"], True),
+            ("pull_request", [], False),
+        ],
+    )
     def test_only_a_saved_lto_cache_drops_unused_entries_and_keeps_the_last_use(
-        self, workspace, monkeypatch, event, saved
+        self, workspace, monkeypatch, event, argv, saved
     ):
         cache = workspace / ".cache/ccache/qgc-lto"
         cache.mkdir()
@@ -467,7 +474,7 @@ class TestSavePlan:
             os.utime(cache / name, (accessed, now - week))
         monkeypatch.setenv("GITHUB_EVENT_NAME", event)
         monkeypatch.setenv("QGC_LTO_CACHE_DIR", str(cache))
-        self._plan(ccache={"cache_miss": 6})
+        self._plan(*argv, ccache={"cache_miss": 6})
         assert (cache / "llvmcache-unused").exists() is not saved
         assert (cache / "llvmcache-used").stat().st_mtime == (now - 60 if saved else now - week)
 

@@ -465,12 +465,15 @@ def test_only_a_pull_request_keeps_check_results_on_their_own(workspace, changes
     [
         ({}, True),
         ({"build_type": "Debug"}, False),
-        ({"target": "ios"}, False),
+        ({"target": "ios"}, True),
+        ({"host": "linux", "target": "android"}, True),
+        ({"host": "linux", "target": "docker-android"}, True),
+        ({"host": "linux", "target": "android", "build_type": "Debug"}, False),
         ({"host": "linux", "target": "linux_gcc_64"}, False),
         ({"ref_type": "tag", "ref_name": "v5.1.5"}, False),
     ],
 )
-def test_macos_release_links_keep_their_lto_cache_with_ccache(workspace, changes, planned) -> None:
+def test_thin_lto_links_keep_their_cache_with_ccache(workspace, changes, planned) -> None:
     env = plan(workspace, **{"host": "mac", "target": "clang_64", **changes}).env
     assert env.get("QGC_LTO_CACHE_DIR") == (f"{env['CCACHE_DIR']}/qgc-lto" if planned else None)
 

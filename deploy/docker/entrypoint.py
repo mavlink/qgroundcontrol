@@ -178,6 +178,8 @@ def build(build_type: str, timings: dict[str, float] | None = None) -> None:
             f"-DANDROID_SDK_ROOT={os.environ['ANDROID_SDK_ROOT']}",
             "-DQT_ANDROID_SIGN_APK=OFF",
         ]
+        if lto_cache := os.environ.get("QGC_LTO_CACHE_DIR"):
+            configure.append(f"-DQGC_LTO_CACHE_DIR:PATH={lto_cache}")
     elif cross:
         require_env("QT_HOST_PATH", "QT_ROOT_DIR", "SYSROOT")
         toolchain = source / "cmake/platform/Linux-aarch64-toolchain.cmake"

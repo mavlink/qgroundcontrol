@@ -120,6 +120,8 @@ set_target_properties(
 # Forward Python3_EXECUTABLE so per-ABI sub-configures use the same interpreter (jinja2 lives in workspace .venv, not
 # hostedtoolcache python).
 list(APPEND QT_ANDROID_MULTI_ABI_FORWARD_VARS QGC_STABLE_BUILD QT_HOST_PATH Python3_EXECUTABLE)
+# The other ABIs' links share the cache, which CI restores and saves as one directory.
+list(APPEND QT_ANDROID_MULTI_ABI_FORWARD_VARS QGC_LTO_CACHE_DIR)
 
 # ----------------------------------------------------------------------------
 # Android OpenSSL Libraries

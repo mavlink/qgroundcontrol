@@ -380,22 +380,29 @@ def test_docker_forwards_budgets_but_not_host_paths(module, monkeypatch, tmp_pat
     assert f"{tmp_path}:/project/source" in calls[0]
 
 
-def test_container_configure_reuses_check_results_kept_in_the_checkout(
-    module, monkeypatch, tmp_path
-):
+def test_container_configure_reuses_caches_kept_in_the_checkout(module, monkeypatch, tmp_path):
     host = module("deploy/docker/run_docker.py")
     container = module("deploy/docker/entrypoint.py")
     monkeypatch.setenv("SOURCE_DIR", str(tmp_path))
     monkeypatch.setenv("QGC_CHECK_RESULT_CACHE_DIR", str(tmp_path / ".cache/ccache/checks"))
     monkeypatch.setenv("QGC_CHECK_RESULT_CACHE_SALT", "cpm=abc")
-    for name in ("ANDROID_SDK_ROOT", "SYSROOT"):
-        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("QGC_LTO_CACHE_DIR", str(tmp_path / ".cache/ccache/lto"))
+    monkeypatch.delenv("SYSROOT", raising=False)
+    for name in (
+        "QT_HOST_PATH",
+        "QT_ROOT_DIR_ARM64",
+        "ANDROID_SDK_ROOT",
+        "ANDROID_NDK_ROOT",
+        "ANDROID_PLATFORM",
+        "ANDROID_MIN_SDK",
+    ):
+        monkeypatch.setenv(name, f"/opt/{name}")
     calls = []
     monkeypatch.setattr(host.subprocess, "run", lambda command, **kwargs: calls.append(command))
     monkeypatch.setattr("qgc_tools.configure_inputs.system_header_digest", lambda: "0123abcd")
     host.run_image("builder", "Release")
     run = calls.pop()
-    for name in ("QGC_CHECK_RESULT_CACHE_DIR", "QGC_CHECK_RESULT_CACHE_SALT"):
+    for name in ("QGC_CHECK_RESULT_CACHE_DIR", "QGC_CHECK_RESULT_CACHE_SALT", "QGC_LTO_CACHE_DIR"):
         (value,) = (arg for arg in run if arg.startswith(f"{name}="))
         monkeypatch.setenv(name, value.partition("=")[2])
 
@@ -403,6 +410,7 @@ def test_container_configure_reuses_check_results_kept_in_the_checkout(
     assert {
         "-DQGC_CHECK_RESULT_CACHE_DIR:PATH=/project/source/.cache/ccache/checks",
         "-DQGC_CHECK_RESULT_CACHE_SALT:STRING=cpm=abc,system=0123abcd",
+        "-DQGC_LTO_CACHE_DIR:PATH=/project/source/.cache/ccache/lto",
     } <= set(calls[0])
 
 
