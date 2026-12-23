@@ -58,6 +58,10 @@ simulation = [
 release = [
   "git-cliff==2.14.2",
 ]
+# Node.js and npm for `just docs`, of the major version docs/.nvmrc names.
+docs = [
+  "nodejs-wheel>=24,<25",
+]
 # The first-setup profile. simulation is here because CI's Python test job installs it, so the mock
 # vehicle tests run instead of skipping. terrain is not: rasterio ships wheels only for macOS 15+,
 # glibc 2.28+ and Windows, and elsewhere builds from source against GDAL. `just test-python` and the

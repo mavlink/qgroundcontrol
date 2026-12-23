@@ -117,7 +117,7 @@ cores), and `QT_DIR` override the build recipes.
 | Recipe        | Description                                          |
 | ------------- | ---------------------------------------------------- |
 | `just run`    | Launch the built `QGroundControl` binary             |
-| `just docs`   | Build the VitePress docs site (`npm run docs:build`) |
+| `just docs`   | Build the VitePress docs site with the locked Node.js |
 | `just docker` | Build the `ubuntu` Docker variant                    |
 
 ### Utilities

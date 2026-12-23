@@ -14,6 +14,8 @@ unexport VIRTUAL_ENV
 host_os := os()
 python := "uv run --frozen --project tools --group scripts python"
 build_tool := "uv run --frozen --project tools --group build"
+# For recipes that run in docs/.
+npm := "uv run --frozen --project ../tools --group docs npm"
 # The ruff-check and ruff-format hooks run this ruff, which reads the root ruff.toml.
 ruff := "uv run --frozen --project tools --group lint ruff"
 qt_version := shell(python + " ./tools/setup/read_config.py --get qt.version")
@@ -155,10 +157,11 @@ check: lint test-python test
 run:
     "{{ app_path }}"
 
-# Build documentation
+# Build documentation, with the locked Node.js
 [working-directory: 'docs']
 docs:
-    npm run docs:build
+    [ node_modules/.package-lock.json -nt package-lock.json ] || {{ npm }} ci
+    {{ npm }} run docs:build
 
 # Build using Docker (Ubuntu)
 docker:
