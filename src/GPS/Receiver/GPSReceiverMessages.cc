@@ -155,6 +155,18 @@ QString outputOverflow(bool correctionsEnabled, bool compactObservations)
         "If this continues, try a higher baud rate or turn on Compact RTCM corrections (MSM4).");
 }
 
+QString correctionAge(const GPSCorrectionAge& age)
+{
+    const auto seconds = [](double value) { return QLocale().toString(value, 'f', value < 10 && value != std::floor(value) ? 1 : 0); };
+    if (std::isinf(age.maximumSeconds)) {
+        return GPSReceiver::tr("over %1 s", "Age of corrections in seconds").arg(seconds(age.minimumSeconds));
+    }
+    if (age.minimumSeconds != age.maximumSeconds) {
+        return GPSReceiver::tr("%1–%2 s", "Range of the age of corrections in seconds").arg(seconds(age.minimumSeconds), seconds(age.maximumSeconds));
+    }
+    return GPSReceiver::tr("%1 s", "Age of corrections in seconds").arg(seconds(age.minimumSeconds));
+}
+
 QString fixLabel(GPSFixQuality fixType)
 {
     switch (fixType) {

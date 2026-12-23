@@ -96,6 +96,10 @@ class GPSReceiver : public QObject, private GPSReceiverConnector
     Q_PROPERTY(bool                        surveyOverdue            READ surveyOverdue                                              NOTIFY statusTextChanged               FINAL)
     Q_PROPERTY(bool                        fixedBaseMismatch        READ fixedBaseMismatch                                          NOTIFY receiverChanged                 FINAL)
     Q_PROPERTY(QString                     correctionOutputWarning  READ correctionOutputWarning                                    NOTIFY receiverChanged                 FINAL)
+    /// How old the corrections in the receiver's solution are; empty when it does not report that.
+    Q_PROPERTY(QString                     correctionAge            READ correctionAge                                              NOTIFY correctionUseChanged            FINAL)
+    /// Set while the receiver is sent corrections but reports a position without them.
+    Q_PROPERTY(QString                     correctionUseWarning     READ correctionUseWarning                                       NOTIFY correctionUseChanged            FINAL)
     Q_PROPERTY(QString                     satellitesText           READ satellitesText                                             NOTIFY satellitesTextChanged           FINAL)
     /// The configured receiver supports the selected base mode; a passive receiver has none to support.
     Q_PROPERTY(bool                        baseModeSupported        READ baseModeSupported                                          NOTIFY configurationChanged            FINAL)
@@ -115,6 +119,8 @@ public:
     static constexpr std::chrono::seconds POLL_INTERVAL{1};
     /// How long the warning about output the receiver dropped stays after the last report of it.
     static constexpr std::chrono::seconds OUTPUT_OVERFLOW_WARNING_DURATION{30};
+    /// How long a receiver gets to use the corrections it is sent, and how old the ones it uses may be.
+    static constexpr std::chrono::seconds CORRECTION_USE_TIMEOUT{30};
     /// How long shutdown() waits for the workers of retired sessions.
     static constexpr std::chrono::seconds SHUTDOWN_TIMEOUT{2};
 
@@ -209,6 +215,8 @@ public:
     bool surveyOverdue() const;
     bool fixedBaseMismatch() const;
     QString correctionOutputWarning() const;
+    QString correctionAge() const;
+    QString correctionUseWarning() const;
 
     /// The saved receiver is being connected automatically, at startup or after its connection was lost.
     bool reconnecting() const;
@@ -251,6 +259,7 @@ signals:
     void serialDeviceRenamed(const QString& device);
     void summaryLabelChanged();
     void statusTextChanged();
+    void correctionUseChanged();
     void satellitesTextChanged();
 
 private slots:
@@ -293,6 +302,8 @@ private:
         GPSReceiverDiagnostics diagnostics;
         QString statusText;
         QString summaryLabel;
+        QString correctionAge;
+        QString correctionUseWarning;
     };
 
     int _activeManufacturer() const;
@@ -334,6 +345,7 @@ private:
 
     /// Shows the output-overflow warning for a report the receiver has not had before.
     void _updateOutputOverflow(uint64_t receiptUs);
+    void _updateCorrectionUse(const GPSNavigationValues& navigation);
     void _setPersistentChangesAllowed(bool allowed);
     void _resetStatus();
     void _clearOutputOverflowWarning();
@@ -365,6 +377,9 @@ private:
     QString _errorMessage;
     QString _outputOverflowWarning;
     uint64_t _outputOverflowUs = 0;
+    std::optional<GPSCorrectionAge> _correctionAge;
+    /// Since when the receiver has reported a position without recent corrections.
+    std::optional<qint64> _uncorrectedSinceMs;
     std::unique_ptr<GPSReceiverConnectionPolicy> _connection;
     GPSReceiverFactGroup* _facts = nullptr;
     GPSSiteAveraging* const _siteAveraging;

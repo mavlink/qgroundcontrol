@@ -99,6 +99,13 @@ QGCGroupBox {
         text: root.receiver.correctionOutputWarning
     }
 
+    GPSNoteLabel {
+        objectName: "gpsCorrectionUseWarning"
+        visible: text.length > 0
+        warning: true
+        text: root.receiver.correctionUseWarning
+    }
+
     LabelledLabel {
         objectName: "rtkDetectedReceiver"
         visible: root.receiver.hasReceiver && root.receiver.detectedReceiver.length > 0
@@ -129,6 +136,13 @@ QGCGroupBox {
         label: root.facts.fixType.shortDescription
         labelText: root.facts.fixType.enumOrValueString
         visible: root._connected && root.facts.fixType.value !== GPSFixQuality.Unknown
+    }
+
+    GPSWrappingRow {
+        objectName: "gpsCorrectionAge"
+        label: qsTr("Correction age")
+        labelText: root.receiver.correctionAge
+        visible: root._connected && labelText !== ""
     }
 
     GPSReceiverSurveyProgress {

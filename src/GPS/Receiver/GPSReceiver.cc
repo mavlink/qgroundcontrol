@@ -299,6 +299,13 @@ void GPSReceiver::_emitChanges()
     if (std::exchange(_notified.statusText, status) != status) {
         emit statusTextChanged();
     }
+    const QString age = correctionAge();
+    const QString useWarning = correctionUseWarning();
+    if (_notified.correctionAge != age || _notified.correctionUseWarning != useWarning) {
+        _notified.correctionAge = age;
+        _notified.correctionUseWarning = useWarning;
+        emit correctionUseChanged();
+    }
     const QString label = summaryLabel();
     if (std::exchange(_notified.summaryLabel, label) != label) {
         emit summaryLabelChanged();
@@ -309,6 +316,7 @@ void GPSReceiver::_resetStatus()
 {
     _outputOverflowUs = 0;
     _clearOutputOverflowWarning();
+    _updateCorrectionUse({});
     _siteAveraging->reset();
     _facts->_reset();
 }
@@ -357,6 +365,7 @@ void GPSReceiver::_clearStaleSolution()
 {
     _siteAveraging->interrupt();
     _facts->_clearSolution();
+    _updateCorrectionUse({});
     _positionHealth->updateSatellites({});
     _emitChanges();
 }
@@ -377,6 +386,34 @@ void GPSReceiver::_updateOutputOverflow(uint64_t receiptUs)
         _outputOverflowWarning.clear();
         _emitChanges();
     });
+}
+
+void GPSReceiver::_updateCorrectionUse(const GPSNavigationValues& navigation)
+{
+    using Fix = GPSFixQuality;
+    _correctionAge = navigation.correctionAge;
+    const Fix fix = navigation.fixType;
+    // Some receivers report a corrected fix without the age.
+    const bool corrected = _correctionAge ? _correctionAge->minimumSeconds < std::chrono::duration<double>(CORRECTION_USE_TIMEOUT).count() : fix != Fix::Fix2D && fix != Fix::Fix3D;
+    if (corrected || fix < Fix::Fix2D) {
+        _uncorrectedSinceMs.reset();
+    } else if (!_uncorrectedSinceMs) {
+        _uncorrectedSinceMs = _scheduler->nowMs();
+    }
+}
+
+QString GPSReceiver::correctionAge() const
+{
+    return _correctionAge ? GPSReceiverMessages::correctionAge(*_correctionAge) : QString();
+}
+
+QString GPSReceiver::correctionUseWarning() const
+{
+    if (!_session || !_uncorrectedSinceMs || _session->correctionsSentFor() < CORRECTION_USE_TIMEOUT ||
+        std::chrono::milliseconds(_scheduler->nowMs() - *_uncorrectedSinceMs) < CORRECTION_USE_TIMEOUT) {
+        return {};
+    }
+    return tr("The receiver is not using the corrections it is sent. Check that it accepts RTCM 3 on this connection, and that the corrections come from a base nearby.");
 }
 
 void GPSReceiver::_onGPSConnect()
@@ -405,6 +442,7 @@ void GPSReceiver::_onReceiverDetected()
         // Keep the last overflow receipt so returning to UBX cannot replay the same warning.
         _clearOutputOverflowWarning();
         _facts->_clearSolution();
+        _updateCorrectionUse({});
         _positionHealth->updateSatellites({});
     }
     _emitChanges();
@@ -1068,6 +1106,7 @@ void GPSReceiver::_onPositionUpdated(const GPSPositionReport& report)
     }
     GPSReceiverSession* const session = _session;
     _updateOutputOverflow(report.integrity.outputOverflowUs);
+    _updateCorrectionUse(report.navigation);
     // A Fact observer can stop or replace the session while the report is being applied.
     _facts->_setSolution(report.navigation.fixType, report.integrity);
     if (session && session == _session) {

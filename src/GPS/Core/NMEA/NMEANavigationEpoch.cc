@@ -290,6 +290,7 @@ NavigationEpochAssembler::StoredEpoch* NavigationEpochAssembler::_joinPosition(c
         epoch.altitudeMslMeters = finiteValue(fix.altitude);
         epoch.geoidSeparationMeters = finiteValue(fix.geoidSeparation);
         epoch.satellitesUsed = fix.satellitesUsed;
+        epoch.correctionAgeSeconds = fix.correctionAge;
         addReported(epoch.horizontalDop, finiteValue(fix.hdop));
         epoch.positionReceivedAtUs = receivedAtUs;
         _fixInterval = MonotonicClock::age(_fixReceivedAtUs, receivedAtUs).value_or(std::chrono::microseconds::zero());

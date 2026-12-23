@@ -146,6 +146,18 @@ struct GPSIntegrityReport
     }
 };
 
+/// How old the corrections in a solution are, as a range because u-blox receivers report only that.
+struct GPSCorrectionAge
+{
+    double minimumSeconds = 0;
+    /// Equal to the minimum for an exact age, infinite for a range without an upper end.
+    double maximumSeconds = 0;
+
+    [[nodiscard]] static constexpr GPSCorrectionAge exactly(double seconds) { return {seconds, seconds}; }
+
+    bool operator==(const GPSCorrectionAge&) const = default;
+};
+
 struct GPSNavigationValues
 {
     using FixType = GPSFixQuality;
@@ -170,6 +182,8 @@ struct GPSNavigationValues
     double headingDegrees = std::numeric_limits<double>::quiet_NaN();
     double headingAccuracyDegrees = std::numeric_limits<double>::quiet_NaN();
     std::optional<uint8_t> satellitesUsed = std::nullopt;
+    /// Empty when the receiver reports no corrections, or does not report their age.
+    std::optional<GPSCorrectionAge> correctionAge = std::nullopt;
 };
 
 /// The direction between the antennas of a dual-antenna receiver, clockwise from true north.

@@ -515,6 +515,28 @@ void heading(GPSTestClock& clock)
     QVERIFY(receiver.reports<GPSHeadingReport>().empty());
 }
 
+void correctionAge(GPSTestClock& clock)
+{
+    using Age = std::optional<GPSCorrectionAge>;
+    const std::pair<const char*, std::vector<Age>> fixtures[] = {
+        {"synthetic-correction-age.ubx",
+         {std::nullopt, GPSCorrectionAge{0, 1}, GPSCorrectionAge{2, 5}, GPSCorrectionAge{90, 120}, GPSCorrectionAge{120, std::numeric_limits<double>::infinity()}}},
+        {"synthetic-correction-age.sbf", {std::nullopt, GPSCorrectionAge::exactly(0), GPSCorrectionAge::exactly(1.23)}},
+        {"synthetic-correction-age.nmea", {std::nullopt, GPSCorrectionAge::exactly(1.2), std::nullopt}},
+    };
+    for (const auto& [file, expected] : fixtures) {
+        Receiver receiver(clock);
+        const auto bytes = fixtureBytes(file);
+        QVERIFY(bytes);
+        receiver.consume(*bytes);
+        std::vector<Age> ages;
+        for (const auto& fix : receiver.reports<GPSDecodedPosition>()) {
+            ages.push_back(fix.navigation.correctionAge);
+        }
+        QVERIFY2(ages == expected, file);
+    }
+}
+
 /// A u-blox base reports its held position as an ordinary fix in NMEA; only its UBX output tells them apart.
 void heldPosition(GPSTestClock& clock)
 {
@@ -656,6 +678,7 @@ constexpr GPSTest::ProtocolScenario SCENARIOS[] = {
     {"protocol-switch", protocolSwitch},
     {"held-position", heldPosition},
     {"heading", heading},
+    {"correction-age", correctionAge},
 };
 
 }  // namespace

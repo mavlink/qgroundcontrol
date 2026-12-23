@@ -24,6 +24,7 @@ void applyNavigationEpoch(GPSDecodedPosition& report, const NMEA::NavigationEpoc
     report.navigation.horizontalAccuracyMeters = static_cast<float>(epoch.horizontalAccuracyMeters.value_or(NAN));
     report.navigation.verticalAccuracyMeters = static_cast<float>(epoch.verticalAccuracyMeters.value_or(NAN));
     report.navigation.satellitesUsed = gpsSatellitesUsed(epoch.satellitesUsed);
+    report.navigation.correctionAge = epoch.correctionAgeSeconds ? std::optional(GPSCorrectionAge::exactly(*epoch.correctionAgeSeconds)) : std::nullopt;
     report.navigation.fixType = epoch.fixQuality;
     report.navigation.timestampUs = epoch.positionReceivedAtUs;
     report.navigation.speedMetersPerSecond = static_cast<float>(epoch.speedMetersPerSecond.value_or(NAN));

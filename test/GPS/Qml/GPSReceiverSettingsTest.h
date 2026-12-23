@@ -49,6 +49,7 @@ private slots:
     void _automaticOffersQuectelConsent();
     void _correctionConstellations();
     void _correctionOutputWarning();
+    void _correctionUse();
     void _compactCorrectionsToggle();
     void _consentIsOneUse();
     void _warningWidth_data();

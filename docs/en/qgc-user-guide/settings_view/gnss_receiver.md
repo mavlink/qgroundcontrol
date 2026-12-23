@@ -10,6 +10,7 @@ Corrections from NTRIP casters and UDP are configured in [RTK Corrections](ntrip
 The receiver status shows the connection, the receiver's fix and satellites, and any jamming or spoofing it reports.
 An identified receiver family or output protocol is shown as _Detected_.
 The **Antenna** is shown as _OK_, _Open_ or _Short_ when the receiver supervises its antenna and reports it (u-blox MON-RF or MON-HW, also from a passive receiver); an open or shorted antenna turns the GNSS indicator orange, as jamming does.
+**Correction age** shows how old the RTK corrections in the receiver's position are. u-blox receivers report it only as a range, such as _1–2 s_.
 
 ### Connection details
 
@@ -293,7 +294,7 @@ The _Passive_ role uses the receiver's existing output without configuring it. Q
   After five seconds without a timed navigation message, QGroundControl accepts a change in receiver time, even if the clock moved backward.
 - Turn off **Forward receiver RTCM** to use the receiver only for the ground station position.
 - <a id="send_corrections"></a>Turn on **Send corrections to this receiver** (_Serial_ and _TCP_) to improve the ground station position with the [RTK corrections](ntrip_rtk.md) selected for vehicles.
-  The receiver must support RTK and accept RTCM on this connection. The receiver status shows _RTK float_ or _RTK fixed_ once it uses them.
+  The receiver must support RTK and accept RTCM on this connection. The receiver status shows _RTK float_ or _RTK fixed_ once it uses them, and warns if it has not used any after 30 seconds.
   A connected receiver with this option on also starts NTRIP when **Connect only with a vehicle** is on.
   QGC never sends a receiver its own RTCM output. If the connection is too slow, QGC leaves out corrections and the position keeps updating.
 - Select the connection (**Serial** with the receiver's baud rate, **TCP**, or **UDP** with the port QGC listens on).

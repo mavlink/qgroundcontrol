@@ -35,6 +35,9 @@ struct Failure
 /// An output overflow does not identify which messages were dropped.
 [[nodiscard]] QString outputOverflow(bool correctionsEnabled, bool compactObservations);
 
+/// The age of the corrections in the receiver's solution, such as "1.2 s", "1–2 s" or "over 120 s".
+[[nodiscard]] QString correctionAge(const GPSCorrectionAge& age);
+
 /// The short label of a fix type; empty for an unknown one.
 [[nodiscard]] QString fixLabel(GPSFixQuality fixType);
 

@@ -1,7 +1,9 @@
 #include "GPSReceiverSettingsTest.h"
 
+#include <limits>
 #include <memory>
 #include <optional>
+#include <utility>
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QFile>
@@ -16,6 +18,7 @@
 
 #include "AppSettings.h"
 #include "Fact.h"
+#include "GPSCorrectionManager.h"
 #include "GPSFixedBaseEcef.h"
 #include "GPSManager.h"
 #include "GPSProtocolMath.h"
@@ -1837,6 +1840,73 @@ void GPSReceiverSettingsTest::_correctionOutputWarning()
     QVERIFY(scheduler.advanceBy(5s));
     harness.receiver.tick();
     QVERIFY(!warning->isVisible());
+}
+
+void GPSReceiverSettingsTest::_correctionUse()
+{
+    using namespace std::chrono_literals;
+    ManualScheduler scheduler;
+    GPSCorrectionManager corrections(nullptr, &scheduler);
+    ScriptedGPSReceiver harness(&scheduler, {.corrections = &corrections});
+    auto config = receiverConfiguration(kPassiveManufacturer);
+    config.sendCorrections = true;
+    QVERIFY(connectOverTcp(harness.receiver, config));
+    auto* worker = harness.workers.current();
+    worker->ready();
+    GPSTest::QmlEngine engine;
+    auto status = createReceiverStatus(engine, &harness.receiver);
+    QVERIFY2(status, qPrintable(engine.lastError()));
+    auto* age = status->findChild<QQuickItem*>(QStringLiteral("gpsCorrectionAge"));
+    auto* warning = status->findChild<QQuickItem*>(QStringLiteral("gpsCorrectionUseWarning"));
+    QVERIFY(age && warning);
+    const auto ntrip = corrections.openSource(GPSCorrectionSettings::Ntrip, QStringLiteral("caster"));
+    // Reports a fix every second, while corrections arrive if @a sending.
+    const auto run = [&](std::chrono::seconds duration, GPSFixQuality fix, std::optional<GPSCorrectionAge> correctionAge = std::nullopt, bool sending = true) {
+        for (auto elapsed = 0s; elapsed < duration; elapsed += 1s) {
+            QVERIFY(scheduler.advanceBy(1s));
+            if (sending) {
+                ntrip->submit(GPSTest::rtcmMessage(1005, 20), scheduler.nowMs());
+            }
+            auto report = fixReport(fix);
+            report.navigation.timestampUs = scheduler.nowUs();
+            report.navigation.correctionAge = correctionAge;
+            worker->position(report);
+        }
+    };
+
+    // Not using corrections only matters once it had time to, and only while it is sent some.
+    run(60s, GPSFixQuality::Fix3D, std::nullopt, false);
+    QVERIFY(!warning->isVisible());
+    run(25s, GPSFixQuality::Fix3D);
+    QVERIFY(!warning->isVisible());
+    run(10s, GPSFixQuality::Fix3D);
+    QVERIFY(warning->isVisible());
+    QVERIFY(!age->isVisible());
+    // A receiver may use corrections without reporting their age.
+    run(1s, GPSFixQuality::RTKFloat);
+    QVERIFY(!warning->isVisible());
+    // An old age means that it stopped using them.
+    run(35s, GPSFixQuality::RTKFixed, GPSCorrectionAge{45, 60});
+    QVERIFY(warning->isVisible());
+    // Without a position it cannot use them.
+    run(1s, GPSFixQuality::NoFix);
+    QVERIFY(!warning->isVisible());
+    run(35s, GPSFixQuality::Fix3D);
+    QVERIFY(warning->isVisible());
+    run(11s, GPSFixQuality::Fix3D, std::nullopt, false);
+    QVERIFY(!warning->isVisible());
+
+    const std::pair<GPSCorrectionAge, QString> labels[] = {
+        {GPSCorrectionAge::exactly(1.23), QStringLiteral("1.2 s")},
+        {GPSCorrectionAge::exactly(12.3), QStringLiteral("12 s")},
+        {{1, 2}, QStringLiteral("1–2 s")},
+        {{120, std::numeric_limits<double>::infinity()}, QStringLiteral("over 120 s")},
+    };
+    for (const auto& [value, label] : labels) {
+        run(1s, GPSFixQuality::RTKFixed, value);
+        QVERIFY(age->isVisible());
+        QCOMPARE(age->property("labelText").toString(), label);
+    }
 }
 
 void GPSReceiverSettingsTest::_compactCorrectionsToggle()

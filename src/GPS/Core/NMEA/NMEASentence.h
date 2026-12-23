@@ -38,9 +38,11 @@ constexpr size_t GGA_ALTITUDE_UNITS = 10;
 constexpr size_t GGA_GEOID_SEPARATION = 11;
 constexpr size_t GGA_GEOID_UNITS = 12;
 constexpr size_t GGA_MIN_FIELDS = GGA_GEOID_UNITS + 1;
+constexpr size_t GGA_CORRECTION_AGE = GGA_GEOID_UNITS + 1;
 // GNS shares the GGA coordinates, satellite count, HDOP and altitude, but omits the unit fields.
 constexpr size_t GNS_MODE = 6;
 constexpr size_t GNS_GEOID_SEPARATION = 10;
+constexpr size_t GNS_CORRECTION_AGE = 11;
 constexpr size_t GNS_MIN_FIELDS = 13;  ///< Through the reference station ID, which may be empty.
 constexpr size_t RMC_STATUS = 2;
 constexpr size_t RMC_LATITUDE = 3;
@@ -218,6 +220,8 @@ struct Fix
     double hdop = NAN;
     unsigned quality = GgaQuality::INVALID;
     std::optional<unsigned> satellitesUsed = std::nullopt;
+    /// Seconds, with a quality that uses corrections.
+    std::optional<double> correctionAge = std::nullopt;
 };
 
 using GGA = Fix;

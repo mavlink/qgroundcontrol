@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <limits>
 #include <string_view>
 #include <utility>
 #include <variant>
@@ -32,6 +33,10 @@ constexpr uint8_t PVT_VALID_TIME = 0x02;
 constexpr uint8_t PVT_FULLY_RESOLVED = 0x04;
 constexpr uint8_t PVT_FIX_3D = 3;
 constexpr uint16_t PVT_INVALID_LLH = 0x01;
+constexpr unsigned PVT_CORRECTION_AGE_SHIFT = 1;
+constexpr uint16_t PVT_CORRECTION_AGE_MASK = 0x0f;
+/// Limits in seconds of the ranges lastCorrectionAge numbers from 1. The last range has no upper limit.
+constexpr auto PVT_CORRECTION_AGES = std::to_array<double>({0, 1, 2, 5, 10, 15, 20, 30, 45, 60, 90, 120});
 constexpr uint8_t FIX_OK = 0x01;
 constexpr uint8_t DIFFERENTIAL_SOLUTION = 0x02;
 constexpr uint32_t RELPOSNED_FIX_OK = 0x001;
@@ -330,6 +335,10 @@ void Protocol::_decodeEpoch(uint16_t message, std::span<const uint8_t> payload, 
         // Receiver time that is not valid publishes 0, the defined "unavailable" value, so a receiver that lost
         // time never keeps reporting the last known time.
         const bool timeValid = (pvt.valid & PVT_VALID_DATE) && (pvt.valid & PVT_VALID_TIME) && (pvt.valid & PVT_FULLY_RESOLVED);
+        if (const size_t range = (pvt.flags3 >> PVT_CORRECTION_AGE_SHIFT) & PVT_CORRECTION_AGE_MASK; range > 0) {
+            const double upper = range < PVT_CORRECTION_AGES.size() ? PVT_CORRECTION_AGES[range] : std::numeric_limits<double>::infinity();
+            navigation.correctionAge = GPSCorrectionAge{.minimumSeconds = PVT_CORRECTION_AGES[(std::min) (range, PVT_CORRECTION_AGES.size()) - 1], .maximumSeconds = upper};
+        }
         navigation.utcTimeUs = timeValid ? GPSProtocolMath::utcMicroseconds(pvt.year, pvt.month, pvt.day, pvt.hour, pvt.min, pvt.sec, pvt.nano) : 0;
         epoch.hasPvt = true;
         _epochStarted = true;

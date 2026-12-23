@@ -130,10 +130,24 @@ void GPSReceiverSession::registerCorrections(GPSCorrectionManager* manager)
         (void) connect(manager, &GPSCorrectionManager::correctionRouted, this, [this](GPSCorrectionSettings::CorrectionSource source, const QByteArray& frame) {
             const bool ownOutput = source == GPSCorrectionSettings::LocalReceiver && _connection.forwardsCorrections;
             if (!_retired && _worker && !ownOutput) {
+                if (correctionsSentFor() == std::chrono::milliseconds::zero()) {
+                    _sendingSinceMs = _scheduler->nowMs();
+                }
+                _lastSentMs = _scheduler->nowMs();
                 _worker->sendCorrection(frame);
             }
         });
     }
+}
+
+std::chrono::milliseconds GPSReceiverSession::correctionsSentFor() const
+{
+    constexpr std::chrono::milliseconds MAX_PAUSE{10000};
+    const qint64 now = _scheduler->nowMs();
+    if (!_lastSentMs || std::chrono::milliseconds(now - *_lastSentMs) > MAX_PAUSE) {
+        return std::chrono::milliseconds::zero();
+    }
+    return std::chrono::milliseconds(now - _sendingSinceMs);
 }
 
 void GPSReceiverSession::setReportsData(bool reportsData)

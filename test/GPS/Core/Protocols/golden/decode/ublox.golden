@@ -21,6 +21,12 @@ file fixtures/navigation.ubx bytes=2900
     position fix=differential lat=53.45072280 lon=-2.24028550 msl=42.7010 ellipsoid=91.1840 hacc=1.4910 vacc=2.0650 hdop=0.580 vdop=0.830 speed=0.0080 course=0.000000 used=26 utc=1638617698999639 velocity=1 receipt=1
 file fixtures/relative.ubx bytes=72
 file fixtures/synthetic-base-commands.ubx bytes=165
+file fixtures/synthetic-correction-age.ubx bytes=690
+    position fix=differential lat=-12.34567890 lon=123.45678910 msl=56.7890 ellipsoid=-45.6780 hacc=1.2340 vacc=2.3450 hdop=0.770 vdop=1.440 speed=5.7270 course=4.714571 used=21 utc=1709251197750000 velocity=1 receipt=1
+    position fix=differential lat=-12.34567890 lon=123.45678910 msl=56.7890 ellipsoid=-45.6780 hacc=1.2340 vacc=2.3450 hdop=0.770 vdop=1.440 speed=5.7270 course=4.714571 used=21 utc=1709251197750000 velocity=1 receipt=1
+    position fix=differential lat=-12.34567890 lon=123.45678910 msl=56.7890 ellipsoid=-45.6780 hacc=1.2340 vacc=2.3450 hdop=0.770 vdop=1.440 speed=5.7270 course=4.714571 used=21 utc=1709251197750000 velocity=1 receipt=1
+    position fix=differential lat=-12.34567890 lon=123.45678910 msl=56.7890 ellipsoid=-45.6780 hacc=1.2340 vacc=2.3450 hdop=0.770 vdop=1.440 speed=5.7270 course=4.714571 used=21 utc=1709251197750000 velocity=1 receipt=1
+    position fix=differential lat=-12.34567890 lon=123.45678910 msl=56.7890 ellipsoid=-45.6780 hacc=1.2340 vacc=2.3450 hdop=0.770 vdop=1.440 speed=5.7270 course=4.714571 used=21 utc=1709251197750000 velocity=1 receipt=1
 file fixtures/synthetic-heading.ubx bytes=360
 file fixtures/synthetic-integrity.ubx bytes=220
     integrity receipt=1 jamming=unknown/0 spoofing=indicated/1 antenna=unknown/0 output-overflow=0

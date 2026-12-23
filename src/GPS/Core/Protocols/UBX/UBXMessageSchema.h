@@ -62,7 +62,7 @@ struct NavPvt
     int32_t gSpeed;    ///< mm/s
     int32_t headMot;   ///< 1e-5 deg
     uint32_t headAcc;  ///< 1e-5 deg
-    uint16_t flags3;   ///< invalidLlh in bit 0
+    uint16_t flags3;   ///< invalidLlh in bit 0, lastCorrectionAge in bits 4..1
 };
 
 struct NavStatus

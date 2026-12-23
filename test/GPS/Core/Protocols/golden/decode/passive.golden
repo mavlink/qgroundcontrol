@@ -39,6 +39,14 @@ file fixtures/mixed.gps bytes=1227
     rtcm type=1230 size=10 fnv=204e816a forwarded=1
     expired input type=ublox
     expired position fix=static lat=32.06583250 lon=34.77381900 msl=54.6420 ellipsoid=72.1340 hacc=0.6850 vacc=0.4840 hdop=nan vdop=nan speed=0.0000 course=5.063867 used=31 utc=1644309719000360 velocity=1 receipt=1
+file fixtures/synthetic-correction-age.nmea bytes=207
+    input type=passive
+    usage used=0 receipt=1
+    position fix=3d lat=0.00000000 lon=0.00000000 msl=0.0000 ellipsoid=0.0000 hacc=nan vacc=nan hdop=0.000 vdop=nan speed=nan course=nan used=0 utc=0 velocity=0 receipt=1
+    usage used=0 receipt=1
+    position fix=rtk-fixed lat=0.00000000 lon=0.00000000 msl=0.0000 ellipsoid=0.0000 hacc=nan vacc=nan hdop=0.000 vdop=nan speed=nan course=nan used=0 utc=0 velocity=0 receipt=1
+    usage used=0 receipt=1
+    position fix=rtk-float lat=0.00000000 lon=0.00000000 msl=0.0000 ellipsoid=0.0000 hacc=nan vacc=nan hdop=0.000 vdop=nan speed=nan course=nan used=0 utc=0 velocity=0 receipt=1
 file fixtures/synthetic-gga.nmea bytes=398
     input type=passive
     usage used=0 receipt=1

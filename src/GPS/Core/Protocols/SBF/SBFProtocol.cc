@@ -319,6 +319,9 @@ bool Protocol::_applyPVTGeodetic(const SBF::PVTGeodetic& pvt, GPSDecodedPosition
     const auto satellitesUsed = gpsSatellitesUsed(pvt.nrSV);  // 255 = do not use value
     position.navigation.satellitesUsed = satellitesUsed;
     context.publishSatelliteUsage(satellitesUsed);
+    if (pvt.meanCorrAge != UINT16_MAX) {
+        position.navigation.correctionAge = GPSCorrectionAge::exactly(pvt.meanCorrAge * 0.01);
+    }
 
     position.navigation.latitudeDegrees = pvt.latitude * GPSProtocolMath::RAD_TO_DEG;
     position.navigation.longitudeDegrees = pvt.longitude * GPSProtocolMath::RAD_TO_DEG;

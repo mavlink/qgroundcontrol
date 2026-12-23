@@ -221,6 +221,13 @@ std::optional<Fix> fixFields(const Sentence& input, unsigned quality)
     if (isGns || f[Field::GGA_GEOID_UNITS] == "M") {
         result.geoidSeparation = number<double>(f[isGns ? Field::GNS_GEOID_SEPARATION : Field::GGA_GEOID_SEPARATION]).value_or(NAN);
     }
+    // Some receivers fill in a zero age without corrections.
+    const bool corrected = quality == GgaQuality::DIFFERENTIAL || quality == GgaQuality::RTK_FIXED || quality == GgaQuality::RTK_FLOAT;
+    if (const size_t field = isGns ? Field::GNS_CORRECTION_AGE : Field::GGA_CORRECTION_AGE; corrected && field < f.size()) {
+        if (const auto age = number<double>(f[field]); age && std::isfinite(*age) && *age >= 0) {
+            result.correctionAge = age;
+        }
+    }
     return result;
 }
 

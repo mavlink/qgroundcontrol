@@ -273,6 +273,26 @@ def synthetic_fixtures() -> dict[str, bytes]:
                 ({"TOW": 124000}, {}),
             )
         ),
+        # Without corrections, then the receiver's ranges 1, 3 and 11, and one beyond its last.
+        "synthetic-correction-age.ubx": b"".join(
+            navigation_epoch(123000 + 1000 * age, lastCorrectionAge=age)
+            for age in (0, 1, 3, 11, 12)
+        ),
+        "synthetic-correction-age.sbf": b"".join(
+            sbf("PVTGeodetic", **{**pvt, "TOW": 123000 + 1000 * index, "MeanCorrAge": age})
+            for index, age in enumerate((65535, 0, 123))
+        ),
+        # The first receiver reports an age without using corrections.
+        "synthetic-correction-age.nmea": b"".join(
+            NMEAMessage(
+                "GN",
+                "GGA",
+                GET,
+                time=f"12000{index}",
+                **{**gga, "quality": quality, "diffAge": age},
+            ).serialize()
+            for index, (quality, age) in enumerate(((1, 0.0), (4, 1.2), (5, "")))
+        ),
         "synthetic-timeutc.ubx": b"".join(
             ubx("NAV", "NAV-TIMEUTC", **{**utc, **changes})
             for changes in ({}, {"validUTC": 0}, {"nano": 125000000})

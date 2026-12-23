@@ -26,6 +26,7 @@ struct NavigationEpoch
     std::optional<double> altitudeMslMeters;
     std::optional<double> geoidSeparationMeters;
     std::optional<unsigned> satellitesUsed;
+    std::optional<double> correctionAgeSeconds;
 
     std::optional<double> horizontalDop;
     std::optional<double> verticalDop;
