@@ -9,9 +9,8 @@ class QGCMapEngineManagerTest : public UnitTest
 private slots:
     void _importWithoutTileCacheEnds();
     void _importArchiveRejectsInvalidInput();
-    void _importArchiveNoTileDatabase();
     void _importArchiveRejectsWhenAlreadyImporting();
-    UT_PARAMETERIZED_TEST(_importArchiveRemovesWhatItExtracted);
+    UT_PARAMETERIZED_TEST(_importArchive);
     UT_PARAMETERIZED_TEST(_failedImportOrExportEnds);
     void _importTellsTheUserOfTerrainItLeftOut();
     void _newSetTileCountIncludesEveryZoomOfItsTerrain();

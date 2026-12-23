@@ -61,10 +61,8 @@ public:
     Q_INVOKABLE bool findName(const QString& name) const;
     Q_INVOKABLE bool importSets(const QString& path = QString());
 
-    /// Import tile sets from an archive file (.zip, .tar.gz, etc.)
-    /// If the path is an archive, it will be extracted first, then imported.
-    /// @param archivePath Path to the archive file
-    /// @return true if import/extraction started successfully
+    /// Imports the tile database in an archive, which must hold exactly one. importSets() calls it for an archive.
+    /// @return true if the extraction started
     Q_INVOKABLE bool importArchive(const QString& archivePath);
     Q_INVOKABLE QString getUniqueName() const;
     Q_INVOKABLE void deleteTileSet(QGCCachedTileSet* tileSet);

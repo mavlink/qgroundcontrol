@@ -5,6 +5,7 @@
 #include <QtCore/QFile>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QScopeGuard>
+#include <QtCore/QStandardPaths>
 #include <QtCore/QUuid>
 #include <QtTest/QSignalSpy>
 
@@ -120,18 +121,6 @@ void QGCMapEngineManagerTest::_importArchiveRejectsInvalidInput()
     QFile::remove(plainFile);
 }
 
-void QGCMapEngineManagerTest::_importArchiveNoTileDatabase()
-{
-    QGCMapEngineManager manager;
-
-    QSignalSpy actionSpy(&manager, &QGCMapEngineManager::importActionChanged);
-
-    QVERIFY(manager.importArchive(QStringLiteral(":/unittest/manifest.json.zip")));
-
-    QTRY_COMPARE_WITH_TIMEOUT(manager.importAction(), QGCMapEngineManager::ImportAction::ActionDone, TestTimeout::mediumMs());
-    QVERIFY(manager.errorMessage().contains(QStringLiteral("No tile database found in archive")));
-}
-
 void QGCMapEngineManagerTest::_importArchiveRejectsWhenAlreadyImporting()
 {
     QGCMapEngineManager manager;
@@ -139,19 +128,32 @@ void QGCMapEngineManagerTest::_importArchiveRejectsWhenAlreadyImporting()
 
     QVERIFY(!manager.importArchive(QStringLiteral(":/unittest/manifest.json.zip")));
     QVERIFY(manager.errorMessage().contains(QStringLiteral("Import already in progress")));
+    QVERIFY(!manager.importSets(QStringLiteral(":/unittest/manifest.json.zip")));
+    QVERIFY(manager.errorMessage().contains(QStringLiteral("is in progress")));
+    QCOMPARE(manager.importAction(), QGCMapEngineManager::ImportAction::ActionImporting);
 }
 
-void QGCMapEngineManagerTest::_importArchiveRemovesWhatItExtracted_data()
+void QGCMapEngineManagerTest::_importArchive_data()
 {
+    QTest::addColumn<QStringList>("entryNames");
     QTest::addColumn<bool>("hasTile");
+    QTest::addColumn<QString>("error");
 
-    QTest::newRow("import succeeds") << true;
-    QTest::newRow("import fails") << false;
+    const QString noError;
+    QTest::newRow("export") << QStringList{"tiles.qgctiledb"} << true << noError;
+    QTest::newRow("other suffix") << QStringList{"TILES.DB"} << true << noError;
+    QTest::newRow("made by macOS, beside other files") << QStringList{"sets/tiles.qgctiledb", "__MACOSX/sets/._tiles.qgctiledb", "sets/readme.txt"} << true << noError;
+    QTest::newRow("database without tiles") << QStringList{"tiles.qgctiledb"} << false << "No unique tiles in imported database";
+    QTest::newRow("two databases") << QStringList{"a.qgctiledb", "b.qgctiledb"} << true << "more than one tile database";
+    QTest::newRow("name that Windows cannot write") << QStringList{"Area: north.qgctiledb"} << true << "skipped because of its name";
+    QTest::newRow("no database") << QStringList{"readme.txt"} << true << "No tile database found in archive";
 }
 
-void QGCMapEngineManagerTest::_importArchiveRemovesWhatItExtracted()
+void QGCMapEngineManagerTest::_importArchive()
 {
+    QFETCH(QStringList, entryNames);
     QFETCH(bool, hasTile);
+    QFETCH(QString, error);
 
     const QString databasePath = tempFilePath(QStringLiteral("tiles.db"));
     {
@@ -159,13 +161,17 @@ void QGCMapEngineManagerTest::_importArchiveRemovesWhatItExtracted()
         QVERIFY(other.init());
         QVERIFY(other.connectDB());
         if (hasTile) {
-            // Not a tile that an earlier run has left in the cache: that is no unique tile
+            // Not a tile that an earlier import has left in the cache: that is no unique tile
             const QString hash = QUuid::createUuid().toString(QUuid::Id128);
             QVERIFY(other.saveTile(hash, QStringLiteral("png"), QByteArray(40, 'M'), QStringLiteral("Bing Road"), QGCTileCacheDatabase::kInvalidTileSet));
         }
     }
-    const QString archivePath = writeTempFile(QStringLiteral("tiles.zip"), ArchiveFixtures::makeZip({{.name = "tiles.db", .data = TestFixtures::readFile(databasePath)}}));
-    const auto extractionDirs = []() { return QDir::temp().entryList({QStringLiteral("qgc_tiles_*")}, QDir::Dirs); };
+    QList<ArchiveFixtures::ZipEntry> entries;
+    for (const QString& name : std::as_const(entryNames)) {
+        entries.append({.name = name.toUtf8(), .data = TestFixtures::readFile(databasePath)});
+    }
+    const QString archivePath = writeTempFile(QStringLiteral("tiles.zip"), ArchiveFixtures::makeZip(entries));
+    const auto extractionDirs = []() { return QDir(QStandardPaths::writableLocation(QStandardPaths::CacheLocation)).entryList({QStringLiteral("qgc_tiles_*")}, QDir::Dirs); };
     const QStringList before = extractionDirs();
 
     getQGCMapEngine()->ensureInitialized();
@@ -173,17 +179,21 @@ void QGCMapEngineManagerTest::_importArchiveRemovesWhatItExtracted()
     const auto cleanup = qScopeGuard([&manager]() { deleteLoadedTileSets(manager); });
 
     if (!hasTile) {
-        expectLogMessage("MapTiles.QGCMapEngineManager", QtWarningMsg, QRegularExpression(QStringLiteral("No unique tiles in imported database")));
+        expectLogMessage("MapTiles.QGCMapEngineManager", QtWarningMsg, QRegularExpression(error));
     }
-    QVERIFY(manager.importArchive(archivePath));
+    const bool skipped = error.startsWith(QStringLiteral("skipped"));
+    if (skipped) {
+        expectLogMessage("Utilities.LibArchive", QtWarningMsg, QRegularExpression(QStringLiteral("Skipping entry whose name")));
+    }
+    QVERIFY(manager.importSets(archivePath));
     QCOMPARE(extractionDirs().size(), before.size() + 1);
 
     // Also after a failure: until then the page offers no other import
     QTRY_COMPARE_WITH_TIMEOUT(manager.importAction(), QGCMapEngineManager::ImportAction::ActionDone, TestTimeout::mediumMs());
-    if (!hasTile) {
+    if (!hasTile || skipped) {
         verifyExpectedLogMessage();
     }
-    QCOMPARE(manager.errorMessage().isEmpty(), hasTile);
+    QVERIFY2(error.isEmpty() ? manager.errorMessage().isEmpty() : manager.errorMessage().contains(error), qPrintable(manager.errorMessage()));
     QTRY_COMPARE_WITH_TIMEOUT(extractionDirs(), before, TestTimeout::mediumMs());
 }
 

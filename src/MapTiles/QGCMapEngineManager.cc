@@ -3,17 +3,21 @@
 #include <QtCore/QApplicationStatic>
 #include <QtCore/QDir>
 #include <QtCore/QDirIterator>
+#include <QtCore/QFileInfo>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QSettings>
+#include <QtCore/QStandardPaths>
 #include <QtCore/QStorageInfo>
 #include <QtCore/QTemporaryDir>
 #include <QtQml/QQmlEngine>
 
+#include "AppSettings.h"
 #include "Compression.h"
 #include "CompressionJob.h"
 #include "ElevationMapProvider.h"
 #include "QGCApplication.h"
 #include "QGCCachedTileSet.h"
+#include "QGCFileHelper.h"
 #include "QGCFormat.h"
 #include "QGCLoggingCategory.h"
 #include "QGCMapEngine.h"
@@ -26,6 +30,22 @@ using namespace Qt::StringLiterals;
 QGC_LOGGING_CATEGORY(QGCMapEngineManagerLog, "MapTiles.QGCMapEngineManager")
 
 Q_APPLICATION_STATIC(QGCMapEngineManager, qgcMapEngineManagerInstance);
+
+namespace {
+
+/// Whether the name of an archive entry is that of a tile database
+bool isTileDatabaseName(const QString& name)
+{
+    const QFileInfo info(name);
+    // macOS adds a "._" file with the metadata of each file to the archives it makes
+    if (info.fileName().startsWith("._"_L1)) {
+        return false;
+    }
+    const QString suffix = info.suffix().toLower();
+    return (suffix == QLatin1StringView(AppSettings::tilesetFileExtension)) || (suffix == "db"_L1) || (suffix == "sqlite"_L1);
+}
+
+}  // namespace
 
 QGCMapEngineManager* QGCMapEngineManager::instance()
 {
@@ -424,10 +444,18 @@ int QGCMapEngineManager::selectedCount() const
 
 bool QGCMapEngineManager::importSets(const QString& path)
 {
+    if ((_importAction == ImportAction::ActionImporting) || (_importAction == ImportAction::ActionExporting)) {
+        setErrorMessage(tr("Another import or export is in progress"));
+        return false;
+    }
     setImportAction(ImportAction::ActionNone);
 
     if (path.isEmpty()) {
         return false;
+    }
+
+    if (Compression::isArchiveFile(path)) {
+        return importArchive(path);
     }
 
     setImportAction(ImportAction::ActionImporting);
@@ -600,8 +628,11 @@ bool QGCMapEngineManager::importArchive(const QString& archivePath)
         return false;
     }
 
+    // Not the temporary directory, which Linux can hold in memory: a tile database can be larger than that
+    const QString cacheDir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
+    (void) QGCFileHelper::ensureDirectoryExists(cacheDir);
     // Owned by the extraction and then by the import task, so that it is removed however they end
-    const auto extractionDir = std::make_shared<QTemporaryDir>(QDir::temp().filePath(QStringLiteral("qgc_tiles_XXXXXX")));
+    const auto extractionDir = std::make_shared<QTemporaryDir>(QDir(cacheDir).filePath(QStringLiteral("qgc_tiles_XXXXXX")));
     if (!extractionDir->isValid()) {
         setErrorMessage(tr("Could not create temporary directory"));
         return false;
@@ -610,8 +641,10 @@ bool QGCMapEngineManager::importArchive(const QString& archivePath)
     setImportAction(ImportAction::ActionImporting);
     setActionProgress(0);
 
+    const auto filter = [](const Compression::ArchiveEntry& entry) { return !entry.isDirectory && isTileDatabaseName(entry.name); };
     const CompressionJob* const job = CompressionJob::startExtraction(
-        this, archivePath, extractionDir->path(), {}, [this, extractionDir](const Compression::Outcome& outcome) { _handleExtractionFinished(outcome, extractionDir); });
+        this, archivePath, extractionDir->path(), {.filter = filter},
+        [this, extractionDir](const Compression::Outcome& outcome) { _handleExtractionFinished(outcome, extractionDir); });
     connect(job, &CompressionJob::progressChanged, this, &QGCMapEngineManager::_handleExtractionProgress);
     return true;
 }
@@ -629,13 +662,18 @@ void QGCMapEngineManager::_handleExtractionFinished(const Compression::Outcome& 
     }
 
     QString dbPath;
-    QDirIterator it(extractionDir->path(), {QStringLiteral("*.db"), QStringLiteral("*.sqlite")}, QDir::Files, QDirIterator::Subdirectories);
+    QDirIterator it(extractionDir->path(), QDir::Files | QDir::Hidden, QDirIterator::Subdirectories);
     if (it.hasNext()) {
         dbPath = it.next();
     }
+    if (it.hasNext()) {
+        _endActionWithError(tr("The archive holds more than one tile database. Import them one at a time."));
+        return;
+    }
 
     if (dbPath.isEmpty()) {
-        _endActionWithError(tr("No tile database found in archive"));
+        _endActionWithError((outcome.skippedEntries > 0) ? tr("The tile database in the archive was skipped because of its name or type. Rename it and create the archive again.")
+                                                         : tr("No tile database found in archive"));
         return;
     }
 

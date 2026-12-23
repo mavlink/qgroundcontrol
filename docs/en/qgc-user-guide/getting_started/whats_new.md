@@ -63,6 +63,11 @@ To fix this, delete the cache once: in **Application Settings > Maps**, under **
 This also deletes the tile sets you created, so download those again afterwards.
 See [Maps](../settings_view/maps.md#offline-maps) for details. Other platforms are not affected.
 
+### Import Zipped Tile Sets
+
+**Import** under **Offline Maps** now also takes a ZIP archive that contains an exported tile set file, so you no longer have to unpack it first.
+See [Maps](../settings_view/maps.md#offline-maps) for details.
+
 ### Max Memory Cache Setting Removed
 
 The **Max memory cache** setting is removed from the Maps settings. It applied to the earlier map only.

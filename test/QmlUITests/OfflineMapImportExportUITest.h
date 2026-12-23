@@ -9,6 +9,6 @@ class OfflineMapImportExportUITest : public OfflineMapUITestBase
     Q_OBJECT
 
 private slots:
-    void _exportedSetRoundTripsThroughImport();
+    UT_PARAMETERIZED_TEST(_exportedSetRoundTripsThroughImport);
     void _importErrorShowsErrorDialog();
 };
