@@ -43,6 +43,7 @@ reports its unexpanded name) or path-filtered workflows (they report nothing whe
 | Docs | `docs/`, `.github/build-config.json` | `just docs`, `just lint-docs` |
 | Doxygen API Docs | `tools/configs/Doxyfile` | `doxygen tools/configs/Doxyfile` |
 | Dev Container | Image inputs, except lock-only changes | — |
+| Quick Start | What `just setup` runs: `justfile`, `tools/setup/`, presets, locked tools | [platforms.md](ci-notes/platforms.md#quick-start) |
 | VM Builds | `deploy/multipass/`, `deploy/vagrant/`, their installers, presets | [platforms.md](ci-notes/platforms.md#vm-builds) |
 | ClusterFuzzLite | `.clusterfuzzlite/`, `test/Fuzz/` | — |
 | Build Results | After a `pull_request` workflow above completes, except Dependency Review, Check Links, and Docs, whose status the next one refreshes | — |
@@ -63,14 +64,15 @@ manual = `workflow_dispatch`, all = those five; "(paths)" = path filter. Package
 | `ios.yml` | all | Device IPA, simulator boot test | TestFlight on tags |
 | `docker.yml` | PR, push, tag, manual | Builder images; containerized Linux and Android builds | GHCR on pushes, Docker Hub on tags |
 | `devcontainer.yml` | PR and `master` push (paths), tag, manual | Build and smoke-test the Dev Container image | `ghcr.io/mavlink/qgc-dev`: `latest` on `master`, `vX.Y.Z` on tags |
-| `vm-builds.yml` | PR and push (paths), manual | Builds inside the Multipass and Vagrant VMs, and by the quick start on a bare Ubuntu | — |
+| `vm-builds.yml` | PR and push (paths), manual | Builds inside the Multipass and Vagrant VMs | — |
+| `quick-start.yml` | PR and push (paths), manual | Follows the developer guide's quick start on a bare Ubuntu | — |
 | `flatpak.yml` | manual | Flatpak build | — |
 | `_detect-changes.yml` | Called by the platform workflows and Docker | Change detection; Android and Docker matrices | — |
 | `build-results.yml` | Completion of a PR workflow | Build Results comment; inline Code Analysis review | PR comment, review |
 | `publish.yml` | Completion of Linux, Windows, MacOS, or Android; manual | Publish a commit's packages once all four built it | `daily` prerelease on `master`; S3 `builds/<ref>/`; `latest/`, release files on tags |
 | `pre-commit.yml` | PR, MG, push | Required, and advisory WIP and optional, pre-commit checks on changed files | — |
 | `ci-scripts.yml` | PR and push (paths), manual | Python tests on Linux; `windows`-marked tests on Windows | — |
-| `analysis.yml` | PR and `master` push (paths), manual | clang-tidy and Clazy; manual IWYU, qmllint, ThreadSanitizer | — |
+| `analysis.yml` | PR and `master` push (paths), manual | clang-tidy and Clazy; ThreadSanitizer on `master`; manual IWYU, qmllint | — |
 | `codeql.yml` | PR, MG, push, manual | CodeQL for Actions, Java/Kotlin, Python | Code scanning |
 | `clusterfuzzlite.yml` | PR (paths) | MAVLink parser fuzzing | — |
 | `dependency-review.yml` | PR | Fail on new dependencies with high or critical advisories, and on changed tool pins whose digests are not the published ones | — |
@@ -87,7 +89,7 @@ manual = `workflow_dispatch`, all = those five; "(paths)" = path filter. Package
 | `runner-images.yml` | Weekly, manual | Build, test, and promote the RunsOn AMI | AMI |
 | `cache-cleanup.yml` | Every six hours, PR closed, manual | Delete superseded GitHub caches and compiler-cache snapshot artifacts | — |
 | `build-profile.yml` | manual | CMake build profiling | — |
-| `rerun-transient.yml` | Completion of a `master` platform, Docker, Dev Container or VM build | [Rerun jobs once](ci-notes/runners.md#automatic-reruns) after a known transient failure | — |
+| `rerun-transient.yml` | Completion of a `master` platform, Docker, Dev Container, VM or Quick Start build | [Rerun jobs once](ci-notes/runners.md#automatic-reruns) after a known transient failure | — |
 | `scorecard.yml` | `master` push, manual | OpenSSF Scorecard | Code scanning |
 | `stale.yml` | Daily, manual | Label and close stale issues | — |
 | `welcome.yml` | First issue or PR opened | Welcome comment | — |

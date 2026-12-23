@@ -26,6 +26,7 @@ import re
 import subprocess
 import sys
 import time
+from collections import Counter
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -584,8 +585,11 @@ def run_snapshot_prune(repo: str, args: argparse.Namespace) -> None:
         for name in recent_snapshot_names(repo, since)
         for snapshot in list_snapshots(repo, name)
     ]
+    # The other names hold nothing superseded, so skip the API lookups of their runs.
+    counts = Counter(snapshot.name for snapshot in snapshots)
+    crowded = [item for item in snapshots if counts[item.name] > args.keep_snapshots]
     superseded = select_superseded_snapshots(
-        snapshots, snapshot_restore_groups(repo, snapshots), args.keep_snapshots
+        crowded, snapshot_restore_groups(repo, crowded), args.keep_snapshots
     )
     for snapshot in superseded:
         print(

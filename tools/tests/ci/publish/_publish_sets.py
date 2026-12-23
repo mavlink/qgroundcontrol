@@ -59,7 +59,9 @@ def write_set(
             f"{digest}  {build.name}\n", encoding="utf-8", newline="\n"
         )
         companions = []
-        for name in companion_names(build.name) if update_files else ():
+        for name in (
+            companion_names(build.name) if update_files and build.workflow == "Linux" else ()
+        ):
             content = f"zsync: 0.6.2\nFilename: {build.name}\n\nblock sums of {commit}".encode()
             (directory / name).write_bytes(content)
             companions.append(

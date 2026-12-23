@@ -1,0 +1,83 @@
+name: Quick Start
+
+# Follows the developer guide's quick start on a bare Ubuntu, so that a change that breaks a new
+# developer's first build fails here. The paths are what `just setup` runs; the platform workflows
+# cover the sources and CMake files it then builds.
+on:
+  push:
+    branches:
+      - master
+      - 'Stable*'
+    paths: &setup-paths
+      - '.github/build-config.json'
+      - '.github/workflows/quick-start.yml'
+      - 'CMakePresets.json'
+      - 'cmake/presets/**'
+      - 'justfile'
+      - 'tools/_bootstrap.py'
+      - 'tools/common/**'
+      - 'tools/configure.py'
+      - 'tools/pyproject.toml'
+      - 'tools/qgc_tools/**'
+      - 'tools/setup/**'
+      - 'tools/uv.lock'
+  pull_request:
+    paths: *setup-paths
+  workflow_dispatch:
+
+# Only a pull request's superseded runs are cancelled. Every other run has its own group, so a newer
+# push neither cancels it nor replaces it while it waits.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  quick-start:
+    name: Quick Start Build
+    runs-on: >-
+      ${{ github.repository_owner == 'mavlink' &&
+          format('runs-on={0}-quick-start-{1}-{2}/runner=linux-x64-builder-60gb',
+            github.run_id, github.run_attempt, strategy.job-index) || 'ubuntu-latest' }}
+    timeout-minutes: 90
+    # Runner images already have most of what `just deps` installs, which would hide a missing package.
+    container: ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09
+    steps:
+      # The Harden-Runner community tier audits GitHub-hosted runners only, not RunsOn.
+      - name: Harden Runner
+        if: runner.environment == 'github-hosted'
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      # Everything the guide expects of the host, in place of its git clone and uv installer.
+      - name: Install Git
+        run: |
+          apt-get update
+          apt-get install --yes --no-install-recommends ca-certificates git
+          git config --global --add safe.directory "${GITHUB_WORKSPACE}"
+
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          # Not cached: this checks a first setup, which starts without a cache.
+          enable-cache: false
+          version-file: tools/pyproject.toml
+          resolution-strategy: lowest
+
+      - name: Follow the quick start
+        run: uvx --from rust-just just setup
+
+      # QGC refuses to run as root, the container's user.
+      - name: Start QGC
+        run: |
+          runuser -u ubuntu -- env HOME=/tmp QT_QPA_PLATFORM=offscreen \
+            build/Debug/QGroundControl --simple-boot-test

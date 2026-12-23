@@ -31,13 +31,15 @@ Who saves (with the default `save-cache: auto`):
 
 | Run | GitHub storage | S3 |
 | --- | --- | --- |
-| Pull request | No compiler, moc, CPM, or GStreamer SDK saves, only configure-check results; restores the default branch's | Saves to its PR scope, forks included |
+| Pull request | Compiler and moc caches as a snapshot only, and configure-check results; no CPM or GStreamer SDK saves. Restores its own snapshot, else the default branch's | Saves to its PR scope, forks included |
 | Merge queue | No saves (the ref is deleted, so nothing could restore them) | No saves |
 | Other events | Saves | Saves |
 
-- PR copies on GitHub storage cost upload time and, for CPM, evicted shared entries.
-- On S3, a PR skips a compiler or moc save when the build missed that cache fewer than 20 times
-  (`PR_SAVE_MIN_MISSES`), because each save uploads a multi-GB archive.
+- PR copies in GitHub's cache would evict shared entries, so a PR whose snapshot upload fails saves
+  nothing. Without snapshots, a PR that changes compile flags compiled from scratch on every push:
+  25 to 44 minutes for the macOS Release leg, which takes 5 when warm.
+- A PR skips a compiler or moc save when the build missed that cache fewer than 20 times
+  (`PR_SAVE_MIN_MISSES`), because each save uploads an archive of up to several GB.
 - Before a save, ccache objects and moc entries that the build did not use are dropped
   (`UNUSED_ENTRY_SECONDS`), for Docker builds' objects in the container. One macOS build uses about
   0.5 GB of what had grown to a 3 GB archive, and a restore reads only the newest one.
@@ -135,7 +137,7 @@ return to ccache.
 | apt `.deb`s | Distro, arch, month, package-list hash (`apt-debs-…`; a `category` install has its own family). Copilot sessions cannot save and use the `copilot-apt-debs` artifact ([runners.md](runners.md#copilot-agent-environments)) |
 | GStreamer built from source (`gstreamer-ubuntu-24.04-…`) | `build-gstreamer`, for `linux.yml`'s Release and sanitizer legs, keyed on architecture, `build-config.json`, and `build_gstreamer.py`'s sources. Release tags build it without the cache. The other Linux jobs use the system's |
 | Gradle User Home | S3 backend only, because on GitHub's cache it evicted compiler caches (#14474). PRs save too. `build-setup` restores it before CPM and Qt: hashing `**/*.gradle*` afterwards fails on Windows at `android_openssl`'s directory symlinks |
-| Android emulator and system image | S3 backend only, because of its size (about 2 GB). API level and month (`android-emulator-v1-…`), with fallback to an older month, which sdkmanager updates. PRs and merge groups only restore |
+| Grype vulnerability database | S3 backend only, because Anchore publishes a new 240 MB one each day. The digest is the key (`grype-db-v6-…`). A scan starts from the newest copy and uses it, up to 5 days old, when Anchore's server fails |
 | pre-commit (`prek-v1-*`) | prek hook environments keyed on `.pre-commit-config.yaml`, with fallback. A push that misses prepares every hook except TruffleHog and the Renovate validator, then saves; PRs only restore |
 | lychee | `.lycheecache`, three-day entries; fork PRs only restore |
 | Docker BuildKit layers | `type=gha,version=2`, scoped by variant and target; on RunsOn stored in S3 through [Magic Cache](https://runs-on.com/docs/performance/caching/docker/). PRs don't export |
@@ -150,6 +152,7 @@ must save more time than the caches it pushes out (#14474):
 | iOS Qt kits (`UNCACHED_TARGETS` in `install_qt.py`) | They install in the 1-2 minutes their restore took, and held 4.5 GB, which evicted master's macOS GStreamer and Android CPM caches |
 | uv/Python and Gradle on GitHub's backend | They evict compiler caches; S3 has room for them |
 | Android SDK and NDK, npm packages | Dropped in #14474 to leave room for the compiler caches |
+| Android emulator and system image | Downloads in under a minute, and the boot test was cancelled in each run that restored them |
 | Android emulator AVD | Quick to create, and a saved snapshot can fail to load on another CPU type |
 | Flatpak, the Windows debug shell | Manual runs only, so a cache would usually be evicted before its next use |
 | Compiler and moc caches of a release tag | [Release tags](#release-tags) build everything from source |

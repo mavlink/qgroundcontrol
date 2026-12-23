@@ -499,7 +499,9 @@ function(_qgc_apply_sanitizer_test_environment)
         list(APPEND _options "UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1:suppressions=${_dir}/ubsan_suppressions.txt")
     endif()
     if(QGC_ENABLE_TSAN)
-        list(APPEND _options "TSAN_OPTIONS=second_deadlock_stack=1:halt_on_error=1:suppressions=${_dir}/tsan_suppressions.txt")
+        # Qt, GLib and GStreamer are built without TSan. Their own accesses would fail most tests, and so would a QMutex
+        # that QGC's code locks through Qt's annotated header and the Qt library unlocks unseen.
+        list(APPEND _options "TSAN_OPTIONS=second_deadlock_stack=1:halt_on_error=1:ignore_noninstrumented_modules=1:report_mutex_bugs=0:suppressions=${_dir}/tsan_suppressions.txt")
     endif()
     if(QGC_ENABLE_MSAN)
         list(APPEND _options "MSAN_OPTIONS=halt_on_error=1")

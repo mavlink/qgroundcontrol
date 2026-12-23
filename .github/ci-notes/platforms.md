@@ -55,7 +55,7 @@ See [test/README.md](../../test/README.md#running-tests) for how tests run and
   [GStreamer self-test](../../src/VideoManager/GStreamer/README.md#boot-self-test) and, on Android,
   the USB serial self-test.
 - Sanitizer options come from CTest (`cmake/QGCTest.cmake`) and override the shell environment.
-  `Linux-sanitizers` excludes `NoSanitizer`. ThreadSanitizer runs only on a Code Analysis dispatch.
+  `Linux-sanitizers` excludes `NoSanitizer`. ThreadSanitizer runs in [Code Analysis](#code-analysis).
 - Manual Linux coverage dispatches also run the `Network|Flaky` tests, which can fail the job.
 - Reproduce a Linux lane with `cmake --workflow --preset Linux-sanitizers` (or `Linux-coverage`).
 - Windows (not the cross build), macOS and Linux arm64 Release run the portable utility tests
@@ -92,6 +92,9 @@ loading the whole SDK hung or crashed QGC.
 
 ### Windows
 
+- Debug symbols: `master` and `Stable*` runs keep the Release PDB for 90 days as
+  `symbols-<installer>`; a release tag's goes to its GitHub Release. A crash dump needs the PDB of
+  the same build.
 - Installer verification is `deploy/windows/verify-installer.ps1`. `pe_dependency_audit.py` fails
   on a DLL that is neither shipped nor in System32 (the MSVC runtime must be in `bin/`).
 
@@ -144,13 +147,16 @@ and opens it through `devcontainer.json`. Only upstream pushes publish `ghcr.io/
 `latest` from `master`, and `vX.Y.Z` from a [release tag](#release-tags) on a `Stable*` branch.
 `.devcontainer/devcontainer.json` reuses the published layers as a build cache.
 
+## Quick Start
+
+`quick-start.yml` runs the developer guide's `just setup` in a bare Ubuntu container, so a package missing
+from `just deps` fails there. It uses no caches, as on a first setup.
+
 ## VM Builds
 
 - `vm-builds.yml` builds in Multipass and Vagrant VMs on the `linux-x64-vm-builder` pool when VM
   provisioning inputs change. RunsOn reads `.github/runs-on.yml` from the default branch, so a PR
   cannot test a change to it.
-- **Quick Start** runs the developer guide's `just setup` in a bare Ubuntu container, so a package missing
-  from `just deps` fails there.
 - **Multipass** must run as root (snap confinement), which also means sources and the AppImage pass
   through root's home. The job is `continue-on-error` but still shows a failed check, so a snap
   store outage is allowed (`--allow-store-outage`) and skips the build.
@@ -172,6 +178,8 @@ and opens it through `devcontainer.json`. Only upstream pushes publish `ghcr.io/
   everything. Header changes include dependents via `clang-scan-deps`.
 - Compiler analysis builds only `qgc-analysis-headers`; it does not compile or link QGC.
   `qmllint` and ThreadSanitizer do full builds. ASan and UBSan run in `linux.yml`.
+- ThreadSanitizer runs on `master` pushes, where failed tests are advisory (job summary, annotations
+  and the `tsan-output` artifact), and on a dispatch, which fails.
 - clang-tidy is a PyPI wheel pinned by version and SHA-256 in `build-config.json`
   (`analysis.clang_tidy_*`). Clazy and `clang-scan-deps` follow `llvm_version`.
 - Warnings are advisory; errors, missing tools, invalid databases, and timeouts fail the job.
@@ -326,8 +334,9 @@ anonymously from the bucket's public URL (not CloudFront, which can be stale).
 
 #### GitHub Release assets
 
-`release_assets.py` attaches packages, `.sha256` files, and AppImage `.zsync` files to the tag's
-draft release, which the README's download buttons and the AppImage updater use.
+`release_assets.py` attaches packages, `.sha256` files, AppImage `.zsync` files, and the Windows
+installers' debug symbols to the tag's draft release, which the README's download buttons and the
+AppImage updater use.
 
 - A **published** release is only checked: the job fails if a file is missing or differs. Fix it
   with `force_release`. An immutable release cannot be fixed; the files are in `builds/<tag>/`.

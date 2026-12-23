@@ -18,7 +18,9 @@ from qgc_tools.build_artifacts import (
     ARTIFACT_RETENTION_DAYS,
     BUILDS_URL,
     PUBLISHED_BUILDS,
+    SYMBOLS_MEMBER,
     companion_names,
+    is_distributable_artifact,
     is_publishable_name,
     workflow_packages,
 )
@@ -151,8 +153,37 @@ def test_an_appimage_that_embeds_update_information_is_uploaded_with_its_update_
             "${{ env.QGC_APPIMAGE_UPDATE_INFORMATION != '' && "
             "format('{0}/build/{1}.AppImage.zsync', runner.temp, matrix.package) || '' }}"
         )
-    # No other package has a companion file.
-    others = [build.name for build in PUBLISHED_BUILDS if build.workflow != "Linux"]
+
+
+def test_a_release_s_installers_are_uploaded_with_their_debug_symbols() -> None:
+    steps = load_workflow("windows.yml")["jobs"]["build"]["steps"]
+    archive, upload, attest = (
+        next(index for index, step in enumerate(steps) if step.get("name") == name)
+        for name in ("Package debug symbols", "Upload debug symbols", "Attest and Upload")
+    )
+    assert archive < upload < attest
+    for package in workflow_packages("Windows"):
+        (symbols,) = companion_names(package)
+        name = package.removesuffix(".exe")
+        for file in (steps[archive]["env"]["SYMBOLS"], steps[upload]["with"]["path"]):
+            assert file.replace("${{ matrix.package }}", name).endswith(symbols)
+        assert (
+            f"format('{{0}}/build/{{1}}{symbols.removeprefix(name)}', "
+            in (steps[attest]["with"]["companion-path"])
+        )
+        # Reports count every artifact that is named as a package, and compare its size.
+        artifact = steps[upload]["with"]["name"].replace("${{ matrix.package }}", name)
+        assert not is_distributable_artifact(artifact)
+    # The archive holds the PDB under the only name that the publisher accepts.
+    assert steps[archive]["env"]["PDB"].endswith(f"\\{SYMBOLS_MEMBER}")
+    # A tag's symbols go to its release; every other build's, to an artifact of their own.
+    assert steps[attest]["with"]["companion-path"].startswith("${{ github.ref_type == 'tag' && ")
+    assert "github.ref_type != 'tag'" in steps[upload]["if"]
+
+
+def test_only_linux_and_windows_packages_have_companion_files() -> None:
+    others = [b.name for b in PUBLISHED_BUILDS if b.workflow not in {"Linux", "Windows"}]
+    assert others
     assert not any(companion_names(name) for name in others)
 
 

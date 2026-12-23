@@ -15,9 +15,10 @@ leaves the refusal to the publisher, whose failure is then its own and not the b
 action attests the manifest with the package, so the publisher can take it for the build's word.
 
 ``--companion`` names a file that goes beside the package on a GitHub Release and nowhere else:
-the ``.zsync`` of an AppImage that embeds update information. The marker lists it with its
-SHA-256, the action attests and uploads it with the package, and the publisher then requires
-it, so that a release never ships an AppImage whose updater finds no update file.
+the ``.zsync`` of an AppImage that embeds update information, or a Windows installer's debug
+symbols. The marker lists it with its SHA-256, the action attests and uploads it with the
+package, and the publisher then requires it, so that a release never ships an AppImage whose
+updater finds no update file, or an installer whose crash dumps nobody can read.
 
 ``checksum`` verifies or writes only the SHA-256 sidecar of a package uploaded outside
 attest-and-upload; CPack must emit the ``.deb`` and ``.rpm`` sidecars, so theirs must exist.
@@ -154,12 +155,13 @@ def companion_problem(source: Path, companion: Path) -> str | None:
     """Return why *companion* cannot go beside the package *source* on a release, or None.
 
     The publisher reads it from the root of the artifact, where only a file beside the package
-    ends up, and takes no other name than the package's own with ``.zsync``.
+    ends up, and takes no other name than ``companion_names`` gives the package.
     """
     if companion.name not in companion_names(source.name):
         return (
             f"'{companion.name}' is not a file that is published beside '{source.name}': only "
-            "an AppImage has one, its <file>.zsync"
+            "an AppImage has one, its <file>.zsync, and a Windows installer, its "
+            "<name>-symbols.zip"
         )
     if companion.parent.resolve() != source.parent.resolve():
         return f"'{companion}' is not beside '{source}'"
@@ -306,7 +308,7 @@ def main(argv: list[str] | None = None) -> int:
         "--companion",
         default="",
         help="A file beside the package that is published with it on a GitHub Release only "
-        "(an AppImage's <file>.zsync): attested, and listed in the publish marker",
+        "(an AppImage's <file>.zsync, an installer's <name>-symbols.zip): attested, and listed in the publish marker",
     )
     runner_temp = os.environ.get("RUNNER_TEMP")
     p_prepare.add_argument(

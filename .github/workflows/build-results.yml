@@ -23,6 +23,7 @@ on:
       - Docker
       - Doxygen API Docs
       - VM Builds
+      - Quick Start
     types: [completed]
 
 permissions:
