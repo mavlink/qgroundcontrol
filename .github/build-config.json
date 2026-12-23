@@ -213,10 +213,10 @@
     },
     "mold": {
       "repository": "rui314/mold",
-      "version": "2.41.0",
+      "version": "3.0.0",
       "sha256": {
-        "x86_64": "a3696680d99e692970590a178bc3a33d78d60d1c6dc9db7a11b557b02b751f5d",
-        "aarch64": "946de2774b06a71346bd59b55fddba610b65b8d93c3a4a1559cc84e103472710"
+        "x86_64": "6c90d4a474c7c0409dfb575be03a5345878ac14fdba18de8b40fa58c60121189",
+        "aarch64": "52c759d3689babaea4c42af2f31062a74ab83e17ffb5a8090232534c67b70577"
       }
     },
     "grype": {
