@@ -8,6 +8,9 @@
 # Evaluate the shell() assignments only in recipes that use them (`info`).
 set lazy
 
+# uv warns about an activated environment that is not its own tools/.venv.
+unexport VIRTUAL_ENV
+
 host_os := os()
 python := "uv run --frozen --project tools --group scripts python"
 build_tool := "uv run --frozen --project tools --group build"

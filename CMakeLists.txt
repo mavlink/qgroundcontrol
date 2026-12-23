@@ -118,6 +118,7 @@ if(QGC_USE_CACHE)
 endif()
 
 include(HostEnvironment)
+qgc_warn_build_environment()
 qgc_skip_ccache_links()
 
 # ----------------------------------------------------------------------------

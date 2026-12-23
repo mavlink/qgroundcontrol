@@ -45,3 +45,28 @@ set(CMAKE_C_COMPILER "${_root}/real/c++")
 set(CMAKE_CXX_COMPILER "${_root}/mixed/c++")
 qgc_warn_ccache_compiler()
 _qgc_expect_warnings("a compiler that links to ccache" "CMAKE_CXX_COMPILER \\([^)]*/mixed/c\\+\\+\\)")
+
+foreach(
+    _name IN
+    ITEMS
+        CFLAGS
+        CXXFLAGS
+        LDFLAGS
+        CPATH
+        C_INCLUDE_PATH
+        CPLUS_INCLUDE_PATH
+        LIBRARY_PATH
+        CMAKE_PREFIX_PATH
+        CMAKE_INCLUDE_PATH
+        CMAKE_LIBRARY_PATH
+        CMAKE_PROGRAM_PATH
+)
+    unset(ENV{${_name}})
+endforeach()
+qgc_warn_build_environment()
+_qgc_expect_warnings("a clean environment")
+set(ENV{CXXFLAGS} "-O1")
+# cmake-lint: disable=W0106
+set(ENV{CMAKE_PREFIX_PATH} "/opt/conda")
+qgc_warn_build_environment()
+_qgc_expect_warnings("variables that change the build" "this build: CXXFLAGS, CMAKE_PREFIX_PATH\\.")

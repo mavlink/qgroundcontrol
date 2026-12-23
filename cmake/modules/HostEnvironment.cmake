@@ -59,6 +59,36 @@ function(qgc_warn_ccache_compiler)
     endforeach()
 endfunction()
 
+# qgc_warn_build_environment()
+# Names the environment variables that change compiler flags or CMake's searches; a shell profile or an activated conda
+# environment sets some of them.
+function(qgc_warn_build_environment)
+    set(_set "")
+    foreach(
+        _name IN
+        ITEMS
+            CFLAGS
+            CXXFLAGS
+            LDFLAGS
+            CPATH
+            C_INCLUDE_PATH
+            CPLUS_INCLUDE_PATH
+            LIBRARY_PATH
+            CMAKE_PREFIX_PATH
+            CMAKE_INCLUDE_PATH
+            CMAKE_LIBRARY_PATH
+            CMAKE_PROGRAM_PATH
+    )
+        if(NOT "$ENV{${_name}}" STREQUAL "")
+            list(APPEND _set "${_name}")
+        endif()
+    endforeach()
+    if(_set)
+        list(JOIN _set ", " _set)
+        message(WARNING "QGC: the environment changes this build: ${_set}. Unset what you did not mean to apply to QGC.")
+    endif()
+endfunction()
+
 # Sets out_var to whether program is ccache or a link to it.
 function(_qgc_is_ccache program out_var)
     set(${out_var}
