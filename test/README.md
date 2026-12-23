@@ -151,7 +151,7 @@ Labels with effects beyond filtering by area:
 | `Network`           | Needs network; excluded from PR runs, run by manual Linux coverage runs                          |
 | `Flaky`             | [Fails despite CI's retry](#ci-retries-and-the-flaky-label); excluded like `Network`             |
 | `NoSanitizer`       | Incompatible with ASan/UBSan; excluded by sanitizer CI and the `Linux-sanitizers` preset         |
-| `NoThreadSanitizer` | Has a known TSan report, named where the test is registered; excluded by the `Linux-tsan` preset |
+| `NoThreadSanitizer` | Fails under TSan for a reason given where it is registered; excluded by the `Linux-tsan` preset  |
 | `StockUI`           | Asserts stock UI that custom builds replace; excluded from Custom Build tests                    |
 | `GPU`               | Uses the host's GPU when it has one; skips without one                                           |
 | `GPS`               | Put on every test under `test/GPS`                                                               |
