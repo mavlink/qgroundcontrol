@@ -130,6 +130,8 @@ loading the whole SDK hung or crashed QGC.
   (`tools/tests/deploy/test_deploy_scripts.py` enforces this), so `entrypoint.py` sets `APPIMAGE_EXTRACT_AND_RUN=1`.
 - x86_64 Linux variants also build a `.deb`, `.rpm`, or `.pkg.tar.zst`, validated by
   `tools/ci/packaging/validate_native_package.py --install`.
+- A PR builds Ubuntu 24.04 and Android; toolchain, package, and dependency changes build every
+  variant (`needs_full_matrix` in `plan_docker_builds.py`).
 - Non-PR runs generate and Grype-scan SBOMs.
 - Only upstream pushes publish builder images: `master` and `Stable*` to GHCR, `v*` tags to Docker
   Hub (`resolve_push_target()`).

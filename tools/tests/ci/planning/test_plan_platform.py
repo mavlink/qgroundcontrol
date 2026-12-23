@@ -6,7 +6,7 @@ import json
 from typing import TYPE_CHECKING, Any
 
 import pytest
-from ci.planning import android_matrix, detect_changes, windows_matrix
+from ci.planning import android_matrix, detect_changes, plan_docker_builds, windows_matrix
 from ci.planning.plan_docker_builds import load_variants
 from ci.planning.plan_platform import PLATFORMS, main
 from qgc_tools import release_tag_check
@@ -132,7 +132,8 @@ def _docker_platforms(gh_output: Path) -> tuple[str, list[str]]:
         (["android/AndroidManifest.xml"], ["Android"]),
         (["deploy/linux/AppImage.sh"], ALL_BUT_ANDROID),
         (["deploy/docker/Dockerfile"], ALL),
-        (["src/Vehicle/CMakeLists.txt"], ALL),
+        # A source list: no dependency changes in the stand-in contents below.
+        (["src/Vehicle/CMakeLists.txt"], ["Linux-Ubuntu-24.04", "Android"]),
         (None, ALL),
     ],
 )
@@ -145,6 +146,7 @@ def test_docker_plans_pull_requests_from_their_diff(
         expected = _all_docker_platforms()[:-1]
     event.setenv("EVENT_NAME", "pull_request")
     event.setattr(detect_changes, "get_changed_files", lambda: changed)
+    event.setattr(plan_docker_builds, "get_changed_contents", lambda paths: ("", "Vehicle.cc"))
     assert _docker_platforms(gh_output) == ("true" if expected else "false", expected)
 
 
