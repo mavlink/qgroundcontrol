@@ -20,4 +20,6 @@ private slots:
     void _testParameterSetsGoWithNextFrame();
     void _testSenderStartsOver();
     void _testSkipsWhatIsNoRtpOfTheStream();
+    void _testDamagedPackets_data();
+    void _testDamagedPackets();
 };

@@ -10,4 +10,5 @@ private slots:
     void _testHintsParameterSet_data();
     void _testHintsParameterSet();
     void _testStopsAtReorderedFrames();
+    void _testDamagedUnits();
 };

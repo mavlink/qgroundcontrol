@@ -1,9 +1,11 @@
 #include "RtpFrameAssemblerTest.h"
 
 #include <chrono>
+#include <random>
 
 #include <QtCore/QtEndian>
 
+#include "DamagedStream.h"
 #include "RtpFrameAssembler.h"
 
 using namespace std::chrono_literals;
@@ -317,6 +319,49 @@ void RtpFrameAssemblerTest::_testSkipsWhatIsNoRtpOfTheStream()
     dressed[0] = static_cast<char>(0xB1);
     frames.push(dressed, at(0));
     QCOMPARE(takeAll(frames), QList<QByteArray>{kStart + kH264First});
+}
+
+void RtpFrameAssemblerTest::_testDamagedPackets_data()
+{
+    QTest::addColumn<bool>("h265");
+
+    QTest::newRow("h264") << false;
+    QTest::newRow("h265") << true;
+}
+
+void RtpFrameAssemblerTest::_testDamagedPackets()
+{
+    QFETCH(bool, h265);
+
+    const QByteArray slice = h265 ? kH265First : kH264First;
+    const QList<QByteArray> payloads = fragments(slice, h265, 3) + QList<QByteArray>{slice, aggregate({h265 ? kH265Vps : kH264Sps, slice}, h265)};
+    std::mt19937 random(1);
+    RtpFrameAssembler frames(h265, 20ms);
+    Sender sender;
+    for (int ms = 0; ms < 20000; ++ms) {
+        QByteArray packet = sender.packet(payloads.at(static_cast<qsizetype>(random() % static_cast<size_t>(payloads.size()))), (random() % 3) == 0);
+        if ((random() % 3) == 0) {
+            sender.nextFrame();
+        }
+        if ((random() % 3) == 0) {
+            packet = damaged(packet, random);
+        }
+        frames.push(packet, at(ms));
+        frames.giveUpWaiting(at(ms));
+        for (const QByteArray& frame : takeAll(frames)) {
+            QVERIFY2(frame.startsWith(kStart), frame.toHex().constData());
+        }
+    }
+
+    // None of it stays behind when a sender starts over.
+    Sender restarted{.source = 8};
+    frames.push(restarted.packet(slice, true), at(20000));
+    restarted.nextFrame();
+    (void) takeAll(frames);
+    frames.push(restarted.packet(slice, true), at(20000));
+    restarted.nextFrame();
+    frames.push(restarted.packet(slice, true), at(20000));
+    QCOMPARE(takeAll(frames), (QList<QByteArray>{kStart + slice, kStart + slice}));
 }
 
 UT_REGISTER_TEST_LIGHTWEIGHT(RtpFrameAssemblerTest)

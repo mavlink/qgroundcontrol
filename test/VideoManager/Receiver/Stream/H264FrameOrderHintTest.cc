@@ -1,5 +1,8 @@
 #include "H264FrameOrderHintTest.h"
 
+#include <random>
+
+#include "DamagedStream.h"
 #include "H264FrameOrderHint.h"
 
 namespace {
@@ -74,6 +77,22 @@ void H264FrameOrderHintTest::_testStopsAtReorderedFrames()
 
     QVERIFY(hint.follow(QByteArray::fromHex("00000101 9e2400")).isEmpty());
     QVERIFY(hint.follow(keyframe).isEmpty());
+}
+
+void H264FrameOrderHintTest::_testDamagedUnits()
+{
+    // The last has scaling lists, and every part of the VUI.
+    const QList<QByteArray> units{accessUnit(kUntoldSps), accessUnit(kFullSps), accessUnit(kSpareSps),
+                                  accessUnit(QByteArrayLiteral("6764001facb402802ddff80320031da808080d28000003000800000301e3240007a12000f425261001"))};
+    std::mt19937 random(1);
+    for (int i = 0; i < 20000; ++i) {
+        const QByteArray unit = damaged(units.at(static_cast<qsizetype>(random() % static_cast<size_t>(units.size()))), random);
+        for (const FrameBuffers buffers : {FrameBuffers::Fewest, FrameBuffers::OneSpare}) {
+            // What is written reads back as a parameter set that has the hint.
+            const QByteArray hinted = H264FrameOrderHint::give(unit, buffers);
+            QVERIFY2(H264FrameOrderHint::give(hinted, buffers).isEmpty(), unit.toHex().constData());
+        }
+    }
 }
 
 UT_REGISTER_TEST_LIGHTWEIGHT(H264FrameOrderHintTest)
