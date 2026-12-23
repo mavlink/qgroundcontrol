@@ -277,6 +277,11 @@ leak:PX4AirframeLoader::loadAirframeMetaData
 race:QObject::
 race:QMetaObject::
 race:std::__1::
+# A GStreamer queue's lock, a GMutex, comes between these probes' writes to a buffer and the display branch's read.
+race:displayQueueScenarioProbe
+race:leakingQueueProbe
+# Qt's event queue comes between building a posted functor on one thread and deleting it on the receiver's.
+race:~QCallableObject
 "
     )
 
