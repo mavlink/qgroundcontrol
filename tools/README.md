@@ -145,7 +145,9 @@ root with `tools/.venv` activated, or prefix with `uv run --frozen --project too
 (`QT_DIR` for `just`), `QT_ROOT_DIR`, or the newest standard Qt install (`~/Qt`, then `/opt/Qt` on Linux or
 `/Applications/Qt` on macOS; `C:/Qt`, then `~/Qt` on Windows). Use `--no-qt-cmake` only with an explicit
 target toolchain, as Android CI does. It configures into the preset's `binaryDir`, where
-`cmake --build --preset` and `ctest --preset` look; `-B` overrides it. Presets are described in
+`cmake --build --preset` and `ctest --preset` look; `-B` overrides it. A fresh configure reuses the compiler
+checks of earlier ones from `.cache/configure-checks` until a system package, dependency, or `/usr/local` changes;
+pass `-- -DQGC_CHECK_RESULT_CACHE_DIR=` to run them all. Presets are described in
 [cmake/README.md](../cmake/README.md); put machine-local paths in `CMakeUserPresets.json`.
 
 ## Development Scripts

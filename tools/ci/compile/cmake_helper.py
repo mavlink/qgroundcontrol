@@ -20,12 +20,10 @@ Subcommands:
 from __future__ import annotations
 
 import argparse
-import hashlib
 import os
 import re
 import secrets
 import shutil
-import subprocess
 import sys
 import tempfile
 import time
@@ -76,6 +74,7 @@ from qgc_tools.compiler_cache import (
     sccache_facts,
     sccache_stats,
 )
+from qgc_tools.configure_inputs import system_header_digest
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -405,33 +404,6 @@ def stable_build_ref() -> bool:
     """Release tags and Stable* branch builds set QGC_STABLE_BUILD."""
     ref = os.environ.get("GITHUB_REF", "")
     return os.environ.get("GITHUB_REF_TYPE") == "tag" or ref.startswith("refs/heads/Stable")
-
-
-INCLUDE_PATH_VARIABLES = ("INCLUDE", "CPATH", "C_INCLUDE_PATH", "CPLUS_INCLUDE_PATH")
-PACKAGE_INVENTORIES = (
-    ("dpkg-query", "-W", "-f=${binary:Package}=${Version}\n"),
-    ("rpm", "-qa"),
-)
-HOMEBREW_CELLARS = (Path("/opt/homebrew/Cellar"), Path("/usr/local/Cellar"))
-
-
-def system_header_digest() -> str:
-    """Hash what decides which system headers configure checks find, beyond the toolchain.
-
-    Dependencies probe some headers unconditionally (SDL3's libudev.h, libarchive's sys/acl.h),
-    so a package installed after the cache plan ran must not reuse results measured without it.
-    Windows SDK and MSVC headers come from INCLUDE.
-    """
-    parts = [f"{name}={os.environ.get(name, '')}" for name in INCLUDE_PATH_VARIABLES]
-    for command in PACKAGE_INVENTORIES:
-        if shutil.which(command[0]):
-            result = subprocess.run(command, capture_output=True, text=True, check=False)
-            parts += [f"{command[0]} exit={result.returncode}", *sorted(result.stdout.splitlines())]
-            break
-    for cellar in HOMEBREW_CELLARS:
-        if cellar.is_dir():
-            parts += sorted(path.relative_to(cellar).as_posix() for path in cellar.glob("*/*"))
-    return hashlib.sha256("\n".join(parts).encode()).hexdigest()[:16]
 
 
 def cmd_configure(args: argparse.Namespace) -> int:

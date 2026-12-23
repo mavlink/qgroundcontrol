@@ -14,9 +14,7 @@ from unittest.mock import patch
 
 import pytest
 from ci.compile.cmake_helper import (
-    INCLUDE_PATH_VARIABLES,
     MAX_RETRIED_TESTS,
-    PACKAGE_INVENTORIES,
     BuildRun,
     _maybe_wrap_xvfb,
     configure_checks,
@@ -25,7 +23,6 @@ from ci.compile.cmake_helper import (
     main,
     merge_retry,
     retry_failed_tests,
-    system_header_digest,
     write_build_summary,
 )
 from ci.reporting.junit_report import passed_on_retry
@@ -177,55 +174,6 @@ def test_configure_reuses_check_results_from_the_cache_plan(
         "-DQGC_CHECK_RESULT_CACHE_DIR:PATH=/work/.cache/ccache/qgc-configure-checks",
         "-DQGC_CHECK_RESULT_CACHE_SALT:STRING=cpm=abc,image=ubuntu24-20261019.1,system=0123abcd",
     ]
-
-
-class _FakeInventory:
-    """Stands in for the package manager that system_header_digest queries."""
-
-    def __init__(self, monkeypatch: pytest.MonkeyPatch, tool: str | None, stdout: str = "") -> None:
-        self.stdout = stdout
-        self.commands: list[tuple[str, ...]] = []
-        monkeypatch.setattr(
-            "ci.compile.cmake_helper.shutil.which", lambda name: name if name == tool else None
-        )
-        monkeypatch.setattr("ci.compile.cmake_helper.subprocess.run", self.run)
-        monkeypatch.setattr("ci.compile.cmake_helper.HOMEBREW_CELLARS", ())
-        for name in INCLUDE_PATH_VARIABLES:
-            monkeypatch.delenv(name, raising=False)
-
-    def run(self, command, **_kwargs) -> subprocess.CompletedProcess[str]:
-        self.commands.append(tuple(command))
-        return subprocess.CompletedProcess(command, 0, self.stdout, "")
-
-
-def test_system_header_digest_tracks_installed_packages(monkeypatch: pytest.MonkeyPatch) -> None:
-    inventory = _FakeInventory(monkeypatch, "dpkg-query", "libc6-dev=2.39\nlibudev-dev=255\n")
-    with_udev = system_header_digest()
-    assert inventory.commands == [PACKAGE_INVENTORIES[0]]
-
-    inventory.stdout = "libudev-dev=255\nlibc6-dev=2.39\n"
-    assert system_header_digest() == with_udev, "package order must not matter"
-
-    inventory.stdout = "libc6-dev=2.39\n"
-    assert system_header_digest() != with_udev
-
-
-def test_system_header_digest_tracks_include_paths_and_homebrew(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    _FakeInventory(monkeypatch, None)
-    baseline = system_header_digest()
-
-    monkeypatch.setenv(
-        "INCLUDE", r"C:\Program Files (x86)\Windows Kits\10\include\10.0.26100.0\ucrt"
-    )
-    windows_sdk = system_header_digest()
-    assert windows_sdk != baseline
-
-    cellar = tmp_path / "Cellar"
-    (cellar / "libusb/1.0.29").mkdir(parents=True)
-    monkeypatch.setattr("ci.compile.cmake_helper.HOMEBREW_CELLARS", (cellar,))
-    assert system_header_digest() != windows_sdk
 
 
 @pytest.mark.parametrize(

@@ -30,11 +30,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import _bootstrap as _bootstrap
 from common.gh_actions import append_github_env, gh_warning, write_github_output
+from qgc_tools.configure_inputs import compute_cpm_fingerprint
 from qgc_tools.release_tag_check import is_release_tag
 
 from ci.cache.build_cache_artifact import CACHE_ROOTS, artifact_name
 from ci.cache.cpm_helper import (
-    compute_cpm_fingerprint,
     compute_gstreamer_fingerprint,
     prepare_cpm_cache,
 )

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-CPM helper for CI: dependency fingerprints, cache paths, and runner image seeds.
+CPM helper for CI: the GStreamer SDK fingerprint, cache paths, and runner image seeds.
 
-cache_plan.py imports the CPM and GStreamer SDK fingerprints and the cache path setup.
+cache_plan.py imports the fingerprint and the cache path setup.
 
 Subcommands:
     create-seed     Populate a runner image seed through CMake configuration
@@ -15,7 +15,6 @@ import argparse
 import hashlib
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -28,72 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import _bootstrap as _bootstrap
 from common.gh_actions import github_cache_path
 from common.io import read_json, write_json
-
-# A dependency declaration outside a comment
-_DEPENDENCY_DECLARATION = re.compile(
-    rb"^[^#\n]*\b(?:CPMAddPackage|CPMDeclarePackage|CPMFindPackage|FetchContent_Declare)\s*\(",
-    re.MULTILINE,
-)
-
-
-def _declares_dependency(path: Path) -> bool:
-    try:
-        return _DEPENDENCY_DECLARATION.search(path.read_bytes()) is not None
-    except OSError:
-        return False
-
-
-def compute_cpm_fingerprint(root: Path) -> str:
-    """Hash dependency declarations, option defaults, and source patches.
-
-    Only CMake files that declare a dependency take part, so ordinary build-script
-    edits keep the fingerprint and reuse the default branch's source snapshot.
-    """
-    candidates: list[Path] = []
-    for exact in [
-        root / "CMakeLists.txt",
-        root / "CMakePresets.json",
-        root / "cmake/CustomOptions.cmake",
-        root / "cmake/modules/CPM.cmake",
-        root / "cmake/modules/CPMPatchCache.cmake",
-        # Decides which files the checkouts it fetches hold, without declaring a CPM package.
-        root / "cmake/modules/GitSparseCheckout.cmake",
-        root / ".github/build-config.json",
-    ]:
-        if exact.exists():
-            candidates.append(exact)
-
-    presets = root / "cmake/presets"
-    if presets.exists():
-        candidates.extend(presets.glob("*.json"))
-
-    for directory in ("cmake", "src", "test"):
-        base = root / directory
-        if base.exists():
-            candidates.extend(base.rglob("*.patch"))
-            for pattern in ("CMakeLists.txt", "*.cmake"):
-                candidates.extend(
-                    path for path in base.rglob(pattern) if _declares_dependency(path)
-                )
-
-    dep_files = [path for path in candidates if path.is_file()]
-
-    digest = hashlib.sha256()
-    rel_paths = sorted({path.relative_to(root).as_posix() for path in dep_files})
-    for rel_path in rel_paths:
-        path = root / rel_path
-        try:
-            content = path.read_bytes()
-        except OSError:
-            continue
-        content = content.replace(b"\r\n", b"\n").replace(
-            b"\r", b"\n"
-        )  # Windows autocrlf parity for shared CPM keys.
-        digest.update(rel_path.encode("utf-8"))
-        digest.update(b"\0")
-        digest.update(content)
-        digest.update(b"\0")
-    return digest.hexdigest()
+from qgc_tools.configure_inputs import compute_cpm_fingerprint
 
 
 def compute_gstreamer_fingerprint(root: Path) -> str:

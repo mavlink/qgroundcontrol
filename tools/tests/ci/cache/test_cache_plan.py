@@ -18,7 +18,8 @@ from ci.cache.cache_plan import (
     save_policy,
     scoped_save_policy,
 )
-from ci.cache.cpm_helper import compute_cpm_fingerprint, compute_gstreamer_fingerprint
+from ci.cache.cpm_helper import compute_gstreamer_fingerprint
+from qgc_tools.configure_inputs import compute_cpm_fingerprint
 
 from ..._helpers import read_github_file
 

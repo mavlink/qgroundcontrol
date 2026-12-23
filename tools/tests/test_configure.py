@@ -143,6 +143,11 @@ def test_cli_forwards_options_and_extra_cmake_arguments(
 ) -> None:
     invocation: dict[str, Any] = {}
     _capture_run(monkeypatch, invocation)
+    monkeypatch.setattr(
+        configure_cli,
+        "check_result_cache_args",
+        lambda _source: ["-DQGC_CHECK_RESULT_CACHE_DIR:PATH=checks"],
+    )
     assert (
         configure_cli.main(
             [
@@ -161,4 +166,5 @@ def test_cli_forwards_options_and_extra_cmake_arguments(
     assert args[args.index("-S") + 1] == str(Path(configure_cli.__file__).resolve().parents[1])
     assert args[args.index("-B") + 1] == str(tmp_path / "out")
     assert args[-1] == "-DQGC_UNITY_BUILD=ON"
+    assert "-DQGC_CHECK_RESULT_CACHE_DIR:PATH=checks" in args[:-1]
     assert not any("CMAKE_UNITY_BUILD" in arg for arg in args)
