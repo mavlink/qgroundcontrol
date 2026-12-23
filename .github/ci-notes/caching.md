@@ -63,6 +63,9 @@ Who saves (with the default `save-cache: auto`):
 - The ThinLTO cache of the macOS, iOS and Android Release builds, Docker's included, rides in the
   ccache archive under `qgc-lto/` (`qgc_enable_lto_cache` in `cmake/Helpers.cmake`), so their links
   regenerate code only for modules that changed. It adds about 150 MB to an Android archive.
+  - Windows Release builds keep the linker's `.iobj` and `.ipdb` there: 515 MB, about 75 MB in the
+    archive. On a laptop they cut the link from 130 to 73 seconds. A link that reuses them may
+    differ slightly from a full one; a [release tag](#release-tags) starts without them.
 - Configure-check results (`check_include_file` and similar) ride in the ccache archive under
   `qgc-configure-checks/` (`cmake/modules/CheckResultCache.cmake`). They are salted with
   the dependency declarations, patches, and Qt, GStreamer and NDK pins (`compute_check_fingerprint`),
