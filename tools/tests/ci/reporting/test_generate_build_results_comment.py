@@ -126,6 +126,31 @@ def _coverage(src: tuple[int, int], test: tuple[int, int] = (9_000, 9_100)) -> s
     return json.dumps({**totals, **percents, "files": files})
 
 
+def _profile(frontend_s: float, headers: dict[str, tuple[float, int]]) -> str:
+    """tools/build_profile.py's JSON, with the paths of a GitHub runner."""
+    checkout = "/home/runner/work/qgroundcontrol/qgroundcontrol"
+    return json.dumps(
+        {
+            "compile_time": {"frontend_ms": frontend_s * 1000, "backend_ms": 2_000_000},
+            "time_traces": [
+                {
+                    "path": "/home/runner/work/_temp/build/src/GeoMap/CMakeFiles/GeoMapModule.dir/"
+                    "GeoScene.cc.json",
+                    "total_ms": 26_700.4,
+                }
+            ],
+            "hotspots": {
+                "headers": [
+                    {"name": f"{checkout}/{path}", "total_ms": seconds * 1000, "count": count}
+                    for path, (seconds, count) in headers.items()
+                ]
+            },
+        }
+    )
+
+
+QML_HEADER = ".qt/Qt/6.12.0/gcc_64/include/QtQml/qqmlprivate.h"
+
 RUN_IDS = {"Linux": 9901, "Windows": 9902, "MacOS": 9903, "Android": 9904, "iOS": 9907}
 
 
@@ -338,6 +363,10 @@ def write_scenario(base: Path, scenario: str) -> dict[str, str]:
             "clazy", 75, []
         ),
         **DIAGNOSTICS,
+        f"profile-artifacts/{mod.PROFILE_JSON}": _profile(
+            10_800, {QML_HEADER: (5723.7, 663), "src/Vehicle/Vehicle.h": (412.0, 131)}
+        ),
+        f"base-profile-artifacts/{mod.PROFILE_JSON}": _profile(10_000, {QML_HEADER: (5600, 660)}),
         "pr-sizes.json": _sizes(HEAD, PR_SIZES, []),
         "base-sizes.json": _sizes(BASE, BASE_SIZES, BASE_RUNS),
         "base-artifacts/download-manifest.json": _manifest(
@@ -489,7 +518,11 @@ def write_scenario(base: Path, scenario: str) -> dict[str, str]:
             "artifacts/coverage-report/coverage-summary.json",
         ]:
             files.pop(name, None)
-        files = {name: text for name, text in files.items() if not name.startswith("analysis-")}
+        files = {
+            name: text
+            for name, text in files.items()
+            if not name.startswith(("analysis-", "profile-"))
+        }
         files["pr-sizes.json"] = _sizes(HEAD, [("QGroundControl.dmg", "MacOS", 351_272_960)], [])
         files["base-sizes.json"] = _sizes(
             BASE,
@@ -710,6 +743,7 @@ def test_untrusted_names_cannot_inject_markup_or_mentions(tmp_path: Path) -> Non
             "artifacts/pre-commit-results/pre-commit-results.json": json.dumps(
                 {"failed": "1", "failed_hooks": ["@octocat"], "run_url": "javascript:alert(1)"}
             ),
+            f"profile-artifacts/{mod.PROFILE_JSON}": _profile(1, {f"src/{name}|.h": (1.0, 1)}),
             "build-status.json": json.dumps(
                 {
                     "platforms": [],
@@ -1108,6 +1142,24 @@ def test_analysis_from_older_artifacts_shows_only_totals(tmp_path: Path) -> None
     without = generate_comment(env, tmp_path, now_utc=NOW)
     assert "| `clazy` | 76 | 1 | 0 |" in without
     assert "Warnings are advisory." in without
+
+
+@pytest.mark.parametrize(
+    "profile",
+    [
+        "not json",
+        "[]",
+        "{}",
+        '{"compile_time": {"frontend_ms": "x", "backend_ms": 1}, "hotspots": {}}',
+        '{"compile_time": {"frontend_ms": 1, "backend_ms": 1}, "hotspots": []}',
+        # A GCC build has no time traces.
+        '{"compile_time": {"frontend_ms": 0, "backend_ms": 0}, "hotspots": {}}',
+    ],
+)
+def test_unusable_build_profiles_leave_the_section_out(tmp_path: Path, profile: str) -> None:
+    env = write_scenario(tmp_path, "all-passed")
+    write_files(tmp_path, {f"profile-artifacts/{mod.PROFILE_JSON}": profile})
+    assert "Build profile" not in generate_comment(env, tmp_path, NOW)
 
 
 def test_malformed_and_empty_size_snapshots(tmp_path: Path) -> None:

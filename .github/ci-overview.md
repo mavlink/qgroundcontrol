@@ -88,7 +88,7 @@ manual = `workflow_dispatch`, all = those five; "(paths)" = path filter. Package
 | `mirror-gstreamer.yml` | `master` push of `build-config.json`, manual | Mirror GStreamer releases | QGC S3 bucket |
 | `runner-images.yml` | Weekly, manual | Build, test, and promote the RunsOn AMI | AMI |
 | `cache-cleanup.yml` | Every six hours, PR closed, manual | Delete superseded GitHub caches and compiler-cache snapshot artifacts | — |
-| `build-profile.yml` | manual | CMake build profiling | — |
+| `build-profile.yml` | PR and `master` push (paths), manual | Clang compile times by file, header, and template; compared with the base in Build Results | — |
 | `rerun-transient.yml` | Completion of a `master` platform, Docker, Dev Container, VM or Quick Start build | [Rerun jobs once](ci-notes/runners.md#automatic-reruns) after a known transient failure | — |
 | `scorecard.yml` | `master` push, manual | OpenSSF Scorecard | Code scanning |
 | `stale.yml` | Daily, manual | Label and close stale issues | — |

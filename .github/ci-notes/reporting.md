@@ -68,6 +68,9 @@ review.
 - Coverage counts `src/` only, as on Codecov. Names from pull requests are escaped.
 - Tests that got slower than in the base build are listed for information and never change the
   verdict. Runners differ, so one run is a hint, not a measurement.
+- Build Profile runs on a free GitHub-hosted runner and takes about 45 minutes, usually as the last
+  check: it compiles without a cache or its times would mean nothing. Its section never changes the
+  verdict, but a failed build does.
 
 **Triggers.** Dependency Review, Check Links, and Docs do not trigger the comment (`REFRESHED_BY`
 in `test_platform_workflow_names.py`). They only add a status and finish before CodeQL, which runs

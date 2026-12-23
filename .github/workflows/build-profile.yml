@@ -1,6 +1,23 @@
 name: Build Profile
 
 on:
+  pull_request:
+    paths: &profile-paths
+      - 'src/**'
+      - '!src/**/*.md'
+      - '!src/**/*.png'
+      - '!src/**/*.svg'
+      - 'cmake/**'
+      - 'CMakeLists.txt'
+      - 'CMakePresets.json'
+      - '.github/build-config.json'
+      - '.github/workflows/build-profile.yml'
+      - 'tools/build_profile.py'
+      - 'tools/qgc_tools/build_profile.py'
+  # Master's profiles are what the Build Results comment compares a pull request with.
+  push:
+    branches: [master]
+    paths: *profile-paths
   workflow_dispatch:
     inputs:
       build_type:
@@ -18,9 +35,10 @@ on:
         default: '50'
         type: string
 
+# Only a pull request's superseded runs are cancelled.
 concurrency:
-  group: ${{ github.workflow }}-${{ inputs.build_type || 'default' }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -40,6 +58,7 @@ jobs:
     env:
       CC: clang-20
       CXX: clang++-20
+      BUILD_TYPE: ${{ inputs.build_type || 'Release' }}
 
     steps:
       - name: Harden Runner
@@ -58,7 +77,7 @@ jobs:
         with:
           qt-host: linux
           qt-arch: linux_gcc_64
-          build-type: ${{ inputs.build_type }}
+          build-type: ${{ env.BUILD_TYPE }}
           # The build runs without a compiler cache, to time every compile, so it has none to save.
           save-cache: 'false'
 
@@ -70,7 +89,7 @@ jobs:
       - name: Configure
         uses: ./.github/actions/cmake-configure
         with:
-          preset: ${{ inputs.build_type == 'Debug' && 'Linux-debug' || inputs.build_type == 'RelWithDebInfo' && 'Linux-relwithdebinfo' || 'Linux' }}
+          preset: ${{ env.BUILD_TYPE == 'Debug' && 'Linux-debug' || env.BUILD_TYPE == 'RelWithDebInfo' && 'Linux-relwithdebinfo' || 'Linux' }}
           extra-args: -DQGC_TIME_TRACE=ON -DQGC_USE_CACHE=OFF
 
       - name: Build
@@ -80,7 +99,7 @@ jobs:
       - name: Report build hotspots
         working-directory: ${{ runner.temp }}/build
         env:
-          LIMIT: ${{ inputs.limit }}
+          LIMIT: ${{ inputs.limit || '50' }}
         run: |
           [[ "$LIMIT" =~ ^[0-9]+$ ]] || { echo "::error::limit must be a positive integer (got: $LIMIT)"; exit 1; }
           python3 "${GITHUB_WORKSPACE}/tools/build_profile.py" \
@@ -90,11 +109,12 @@ jobs:
             --step-summary \
             > qgc-build-profile.txt
 
+      # The Build Results comment reads build-profile-Release.
       - name: Upload profile artifacts
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: build-profile-${{ inputs.build_type }}
+          name: build-profile-${{ env.BUILD_TYPE }}
           path: |
             ${{ runner.temp }}/build/qgc-build-profile.txt
             ${{ runner.temp }}/build/qgc-build-profile.json

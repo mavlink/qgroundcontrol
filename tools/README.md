@@ -237,7 +237,8 @@ python tools/build_profile.py -B build
 ```
 
 For the trace sections, configure with `-DQGC_TIME_TRACE=ON` and rebuild first. Task totals overlap
-because commands run in parallel; they are not elapsed time. The manual Build Profile workflow runs this in CI.
+because commands run in parallel; they are not elapsed time. The Build Profile workflow runs
+this on pull requests, and Build Results shows the totals and most expensive headers.
 Clang 18 and older charge header times to the wrong header; use a newer one.
 
 ### moccache/

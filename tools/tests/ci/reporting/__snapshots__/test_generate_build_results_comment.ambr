@@ -84,6 +84,27 @@
   
   </details>
   
+  <details><summary>Build profile: 3h 33m of compile time (+6.7% vs base)</summary>
+  
+  | Compile time | This pull request | Base | Change |
+  | --- | ---: | ---: | ---: |
+  | Total | 3h 33m | 3h 20m | +6.7% |
+  | Reading headers and code | 3h 00m | 2h 46m | +8.0% |
+  | Optimizing and generating code | 33m 20s | 33m 20s | +0.0% |
+  
+  | Header | Time | Files that read it | Change |
+  | --- | ---: | ---: | ---: |
+  | `QtQml/qqmlprivate.h` | 1h 35m | 663 | +3 |
+  | `src/Vehicle/Vehicle.h` | 6m 52s | 131 | — |
+  
+  | Slowest file | Time |
+  | --- | ---: |
+  | `src/GeoMap/GeoScene.cc` | 27s |
+  
+  A Clang Release build without a compiler cache. Times are added up over parallel compiles, and a header's time includes the headers it reads. Compared with base `aaaaaaa`; runners differ, so treat a change of a few percent as noise.
+  
+  </details>
+  
   ---
   
   <sub>Updated 2026-02-17 12:00 UTC · for [`0123456`](https://github.com/mavlink/qgroundcontrol/commit/0123456789abcdef0123456789abcdef01234567) · triggered by Android · [all checks](https://github.com/mavlink/qgroundcontrol/pull/15370/checks)</sub>
@@ -233,6 +254,27 @@
   
   </details>
   
+  <details><summary>Build profile: 3h 33m of compile time (+6.7% vs base)</summary>
+  
+  | Compile time | This pull request | Base | Change |
+  | --- | ---: | ---: | ---: |
+  | Total | 3h 33m | 3h 20m | +6.7% |
+  | Reading headers and code | 3h 00m | 2h 46m | +8.0% |
+  | Optimizing and generating code | 33m 20s | 33m 20s | +0.0% |
+  
+  | Header | Time | Files that read it | Change |
+  | --- | ---: | ---: | ---: |
+  | `QtQml/qqmlprivate.h` | 1h 35m | 663 | +3 |
+  | `src/Vehicle/Vehicle.h` | 6m 52s | 131 | — |
+  
+  | Slowest file | Time |
+  | --- | ---: |
+  | `src/GeoMap/GeoScene.cc` | 27s |
+  
+  A Clang Release build without a compiler cache. Times are added up over parallel compiles, and a header's time includes the headers it reads. Compared with base `aaaaaaa`; runners differ, so treat a change of a few percent as noise.
+  
+  </details>
+  
   ---
   
   <sub>Updated 2026-02-17 12:00 UTC · for [`0123456`](https://github.com/mavlink/qgroundcontrol/commit/0123456789abcdef0123456789abcdef01234567) · triggered by Linux · [all checks](https://github.com/mavlink/qgroundcontrol/pull/15370/checks)</sub>
@@ -319,6 +361,27 @@
   All warnings counts each unique warning in every analyzed unit and the headers it includes, mostly code this pull request did not touch.
   
   [Code Analysis run](https://github.com/mavlink/qgroundcontrol/actions/runs/9906) (diagnostics are in each job's summary and log).
+  
+  </details>
+  
+  <details><summary>Build profile: 3h 33m of compile time</summary>
+  
+  | Compile time | This pull request | Base | Change |
+  | --- | ---: | ---: | ---: |
+  | Total | 3h 33m | — | — |
+  | Reading headers and code | 3h 00m | — | — |
+  | Optimizing and generating code | 33m 20s | — | — |
+  
+  | Header | Time | Files that read it | Change |
+  | --- | ---: | ---: | ---: |
+  | `QtQml/qqmlprivate.h` | 1h 35m | 663 | — |
+  | `src/Vehicle/Vehicle.h` | 6m 52s | 131 | — |
+  
+  | Slowest file | Time |
+  | --- | ---: |
+  | `src/GeoMap/GeoScene.cc` | 27s |
+  
+  A Clang Release build without a compiler cache. Times are added up over parallel compiles, and a header's time includes the headers it reads. Base `aaaaaaa` has no profile to compare with.
   
   </details>
   
@@ -634,6 +697,27 @@
   All warnings counts each unique warning in every analyzed unit and the headers it includes, mostly code this pull request did not touch.
   
   [Code Analysis run](https://github.com/mavlink/qgroundcontrol/actions/runs/9906) (diagnostics are in each job's summary and log).
+  
+  </details>
+  
+  <details><summary>Build profile: 3h 33m of compile time (+6.7% vs base)</summary>
+  
+  | Compile time | This pull request | Base | Change |
+  | --- | ---: | ---: | ---: |
+  | Total | 3h 33m | 3h 20m | +6.7% |
+  | Reading headers and code | 3h 00m | 2h 46m | +8.0% |
+  | Optimizing and generating code | 33m 20s | 33m 20s | +0.0% |
+  
+  | Header | Time | Files that read it | Change |
+  | --- | ---: | ---: | ---: |
+  | `QtQml/qqmlprivate.h` | 1h 35m | 663 | +3 |
+  | `src/Vehicle/Vehicle.h` | 6m 52s | 131 | — |
+  
+  | Slowest file | Time |
+  | --- | ---: |
+  | `src/GeoMap/GeoScene.cc` | 27s |
+  
+  A Clang Release build without a compiler cache. Times are added up over parallel compiles, and a header's time includes the headers it reads. Compared with base `aaaaaaa`; runners differ, so treat a change of a few percent as noise.
   
   </details>
   
