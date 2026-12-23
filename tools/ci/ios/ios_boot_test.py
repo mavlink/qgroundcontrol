@@ -21,7 +21,10 @@ import time
 import traceback
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from collections.abc import Collection
 
 DEFAULT_APP_TIMEOUT = 600
 DEFAULT_BOOT_TIMEOUT = 600
@@ -224,15 +227,24 @@ def _validate_options(
         raise ValueError("Total timeout must be positive")
 
 
-def select_device(devices: dict[str, Any]) -> tuple[str, str]:
+def runtimes_without(arch: str, runtimes: dict[str, Any]) -> set[str]:
+    """Return the runtimes that cannot run *arch* apps, such as Xcode's arm64-only variants for x86_64."""
+    return {
+        runtime["identifier"]
+        for runtime in runtimes["runtimes"]
+        if arch not in runtime.get("supportedArchitectures", [arch])
+    }
+
+
+def select_device(devices: dict[str, Any], excluded: Collection[str] = ()) -> tuple[str, str]:
     for runtime, candidates in sorted(devices["devices"].items(), reverse=True):
-        if ".iOS-" not in runtime:
+        if ".iOS-" not in runtime or runtime in excluded:
             continue
         for device in candidates:
             if device.get("isAvailable") and device["name"].startswith("iPhone"):
                 return runtime, device["deviceTypeIdentifier"]
     raise RuntimeError(
-        "No available iPhone simulator runtime; install the pinned Xcode iOS runtime"
+        "No available iPhone simulator runtime for the app; install the pinned Xcode iOS runtime"
     )
 
 
@@ -244,9 +256,13 @@ def boot_test(
     boot_timeout: int = DEFAULT_BOOT_TIMEOUT,
     boot_attempts: int = MAX_BOOT_ATTEMPTS,
     total_timeout: int = DEFAULT_TOTAL_TIMEOUT,
+    arch: str = "",
     progress: Progress | None = None,
 ) -> None:
-    """Run the smoke test; *total_timeout* caps every attempt's simulator commands together."""
+    """Run the smoke test; *total_timeout* caps every attempt's simulator commands together.
+
+    *arch* limits the choice of simulator to runtimes that can run the app.
+    """
     _validate_options(timeout, boot_timeout, boot_attempts, total_timeout)
     progress = progress if progress is not None else Progress()
     progress.attempts = boot_attempts
@@ -259,8 +275,16 @@ def boot_test(
         bundle = plistlib.load(stream)["CFBundleIdentifier"]
     log.parent.mkdir(parents=True, exist_ok=True)
     log.write_text("", encoding="utf-8")
+    excluded = (
+        runtimes_without(
+            arch, json.loads(simctl(log, "list", "runtimes", "--json", stdout_only=True))
+        )
+        if arch
+        else ()
+    )
     runtime, device_type = select_device(
-        json.loads(simctl(log, "list", "devices", "available", "--json", stdout_only=True))
+        json.loads(simctl(log, "list", "devices", "available", "--json", stdout_only=True)),
+        excluded,
     )
     progress.simulator = f"{device_type.rsplit('.', 1)[-1]} ({runtime.rsplit('.', 1)[-1]})"
     for attempt in range(1, boot_attempts + 1):
@@ -389,6 +413,9 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         required=True,
         help="Boot log; failed attempts save their diagnostics beside it",
+    )
+    parser.add_argument(
+        "--arch", default="", help="App architecture the simulator must run (default: not checked)"
     )
     parser.add_argument(
         "--timeout",

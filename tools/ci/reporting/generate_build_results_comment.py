@@ -92,7 +92,8 @@ STATE_LABELS = {
 _STATE_ICONS = {state: label.split(" ", 1)[0] for state, label in STATE_LABELS.items()}
 _PENDING = {"pending", "running", "action_required"}
 _FAILED_JOB_CONCLUSIONS = {"failure", "timed_out", "startup_failure"}
-_ADVISORY_WORKFLOWS = {"pre-commit-required-wip", "pre-commit-optional"}
+# Jobs of the pre-commit workflow whose failures it ignores.
+_ADVISORY_JOBS = {"pre-commit-required-wip", "pre-commit-optional"}
 # Inputs relative to --base-dir, where build-results.yml's steps write them; an environment
 # variable of the same name overrides each.
 INPUT_PATHS = {
@@ -106,6 +107,10 @@ INPUT_PATHS = {
     "BASE_COVERAGE_SUMMARY": "base-artifacts/coverage-report/coverage-summary.json",
     "BASE_SIZES_JSON": "base-sizes.json",
 }
+
+
+# CTest names that are safe to paste into a shell; reports come from pull request code.
+_TEST_NAME = re.compile(r"[\w.-]+")
 
 
 @dataclass(frozen=True)
@@ -614,20 +619,45 @@ def compare_times(suites: list[Suite], base_suites: list[Suite]) -> tuple[Slowdo
     return tuple(sorted(slower, key=lambda item: (item.base_seconds - item.seconds, item.name)))
 
 
+def _job_state(job: dict[str, Any]) -> str:
+    if job.get("status") != "completed":
+        return "running" if job.get("status") == "in_progress" else "pending"
+    conclusion = str(job.get("conclusion") or "")
+    return "failure" if conclusion in _FAILED_JOB_CONCLUSIONS else conclusion or "pending"
+
+
+def split_advisory_jobs(
+    run: dict[str, Any] | None,
+) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
+    """Return the pre-commit run without its advisory jobs, and those jobs as checks of their own."""
+    if run is None:
+        return None, []
+    jobs = [job for job in run.get("jobs") or [] if isinstance(job, dict)]
+    advisory = [job for job in jobs if job.get("name") in _ADVISORY_JOBS]
+    required = {**run, "jobs": [job for job in jobs if job not in advisory]}
+    return required, [
+        {"name": job["name"], "state": _job_state(job), "url": job.get("url", "")}
+        for job in advisory
+    ]
+
+
 def collect_report(env: Mapping[str, str], base_dir: Path, now: datetime) -> Report:
     status = _load_json(_input_path(env, base_dir, "BUILD_STATUS_JSON"), "status")
     if not isinstance(status, dict):
         status = {}
     platforms = [entry for entry in status.get("platforms") or [] if isinstance(entry, dict)]
     others = [entry for entry in status.get("others") or [] if isinstance(entry, dict)]
+    precommit = status.get("precommit")
+    precommit_run, advisory = split_advisory_jobs(
+        precommit if isinstance(precommit, dict) else None
+    )
+    others += advisory
     suites = load_suites(_input_path(env, base_dir, "ARTIFACTS_DIR"))
     base_suites = load_suites(_input_path(env, base_dir, "BASE_ARTIFACTS_DIR"))
     analysis_dir = _input_path(env, base_dir, "ANALYSIS_ARTIFACTS_DIR")
     return Report(
         platforms=tuple(platforms),
-        precommit_run=status.get("precommit")
-        if isinstance(status.get("precommit"), dict)
-        else None,
+        precommit_run=precommit_run,
         analysis_run=status.get("analysis") if isinstance(status.get("analysis"), dict) else None,
         others=tuple(others),
         suites=tuple(suites),
@@ -682,7 +712,7 @@ def render_verdict(report: Report) -> str:
             *(
                 (entry.get("name", ""), _state(entry))
                 for entry in report.others
-                if entry.get("name") not in _ADVISORY_WORKFLOWS
+                if entry.get("name") not in _ADVISORY_JOBS
             ),
         ]
         if state == "failure"
@@ -959,10 +989,27 @@ def _excerpt_block(case: JUnitCase, limits: Limits) -> str:
     return code_block("\n".join(lines) or "(no output captured)", "text")
 
 
+def _group_failures(cases: list[JUnitCase]) -> list[list[JUnitCase]]:
+    """Group the suites' results for a test that failed with the same message, in report order."""
+    groups: dict[tuple[str, str], list[JUnitCase]] = {}
+    for case in cases:
+        # Later lines hold paths, which differ between runners.
+        groups.setdefault((case.name, case.excerpt[0] if case.excerpt else ""), []).append(case)
+    return list(groups.values())
+
+
+def _rerun_line(names: list[str]) -> str:
+    """Return the local command for *names*, without any that the shell could interpret."""
+    tests = "|".join(dict.fromkeys(name for name in names if _TEST_NAME.fullmatch(name)))
+    if not tests:
+        return ""
+    return f"Rerun locally: {code_span(f"ctest --test-dir build --output-on-failure -R '^({tests})$'")}"
+
+
 def render_failures(report: Report, limits: Limits) -> str:
     job_lines: list[str] = []
     for entry in [*report.platforms, report.precommit_run, report.analysis_run, *report.others]:
-        if entry and _state(entry) == "failure" and entry.get("name") not in _ADVISORY_WORKFLOWS:
+        if entry and _state(entry) == "failure" and entry.get("name") not in _ADVISORY_JOBS:
             name = str(entry.get("name", ""))
             jobs = _failed_jobs(entry)
             if name == "pre-commit-required" and report.precommit and report.precommit.failed_hooks:
@@ -993,24 +1040,33 @@ def render_failures(report: Report, limits: Limits) -> str:
         parts.append("\n".join(job_lines))
     if failed_tests:
         total = sum(len(suite.cases) for suite in report.suites)
+        distinct = len({case.name for case in failed_tests})
         parts.append(
-            f"**Failed tests** ({format_count(len(failed_tests))} of {format_count(total)})"
+            f"**Failed tests** ({_plural(distinct, 'test')}; {format_count(len(failed_tests))}"
+            f" of {format_count(total)} results)"
         )
-        shown = failed_tests[: limits.failed_tests]
+        groups = _group_failures(failed_tests)
+        shown = groups[: limits.failed_tests]
+        suites = [", ".join(escape_text(case.suite) for case in group) for group in shown]
         if limits.excerpt_lines:
             parts += [
                 details(
-                    f"❌ {escape_text(case.name)} · {escape_text(case.suite)}",
-                    _excerpt_block(case, limits),
+                    f"❌ {escape_text(group[0].name)} · {names}",
+                    _excerpt_block(max(group, key=lambda case: len(case.excerpt)), limits),
                 )
-                for case in shown
+                for group, names in zip(shown, suites, strict=True)
             ]
         else:
             parts.append(
-                "\n".join(f"- {code_span(case.name)} · {escape_text(case.suite)}" for case in shown)
+                "\n".join(
+                    f"- {code_span(group[0].name)} · {names}"
+                    for group, names in zip(shown, suites, strict=True)
+                )
             )
-        if len(failed_tests) > len(shown):
-            parts.append(more_items(len(failed_tests) - len(shown)))
+        if len(groups) > len(shown):
+            parts.append(more_items(len(groups) - len(shown)))
+        if rerun := _rerun_line([group[0].name for group in shown]):
+            parts.append(rerun)
     return "\n\n".join(parts)
 
 

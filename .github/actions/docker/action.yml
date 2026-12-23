@@ -22,6 +22,10 @@ inputs:
     description: Newline-separated KEY=VALUE docker build args (e.g. BASE_REF=...)
     required: false
     default: ''
+  create-appimage:
+    description: Whether a native Linux build also creates an AppImage
+    required: false
+    default: 'true'
   docker-username:
     description: Docker Hub username
     required: false
@@ -46,8 +50,23 @@ runs:
     - name: Set up Docker Buildx
       uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
+    # login-action does not retry, and Docker Hub's sign-in times out now and then.
     - name: Login to Docker Hub
+      id: docker-hub
       if: inputs.docker-token != '' && inputs.docker-username != ''
+      continue-on-error: true
+      uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+      with:
+        username: ${{ inputs.docker-username }}
+        password: ${{ inputs.docker-token }}
+
+    - name: Wait before logging in to Docker Hub again
+      if: steps.docker-hub.outcome == 'failure'
+      shell: bash
+      run: sleep 60
+
+    - name: Login to Docker Hub again
+      if: steps.docker-hub.outcome == 'failure'
       uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
       with:
         username: ${{ inputs.docker-username }}
@@ -118,7 +137,17 @@ runs:
       shell: bash
       env:
         IMAGE: ${{ inputs.push-image || 'dronecode/qgroundcontrol' }}:${{ inputs.variant }}
+        QGC_CREATE_APPIMAGE: ${{ inputs.create-appimage }}
       run: python3 "${GITHUB_WORKSPACE}/tools/ci/compile/docker_helper.py" run --image "$IMAGE" --build-type Release
+
+    # As in the cmake-configure action: only a pull request plans a key.
+    - name: Save configure-check results
+      if: ${{ !cancelled() && steps.application-build.outputs.check_results_saved == 'true' && env.QGC_CHECK_RESULTS_KEY != '' }}
+      continue-on-error: true
+      uses: actions/cache/save@v6
+      with:
+        path: .cache/ccache/qgc-configure-checks
+        key: ${{ env.QGC_CHECK_RESULTS_KEY }}
 
     - name: Report application build performance
       id: performance

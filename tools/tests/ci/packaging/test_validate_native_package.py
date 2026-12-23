@@ -301,8 +301,12 @@ def _lifecycle(
 
     def run(command: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
         calls.append(command)
+        # The mirror is mid-sync when the package index is first read.
+        if command in (["apt-get", "update"], ["pacman", "-Sy", "--noconfirm"]) and len(calls) == 1:
+            raise subprocess.CalledProcessError(100, command)
         return completed()
 
+    monkeypatch.setattr("common.proc.time.sleep", lambda seconds: None)
     monkeypatch.setattr(mod, "inspect_package", lambda path: ("qgroundcontrol", "5.0.0", errors))
     monkeypatch.setattr(mod.subprocess, "run", run)
     monkeypatch.setattr(mod.os, "access", lambda *args: True)
@@ -317,6 +321,7 @@ def _lifecycle(
         (
             ".deb",
             [
+                ["apt-get", "update"],
                 ["apt-get", "update"],
                 ["apt-get", "install", "-y", "{package}"],
                 ["/usr/bin/QGroundControl", "--help"],
@@ -334,6 +339,7 @@ def _lifecycle(
         (
             ".pkg.tar.zst",
             [
+                ["pacman", "-Sy", "--noconfirm"],
                 ["pacman", "-Sy", "--noconfirm"],
                 ["pacman", "-U", "--noconfirm", "{package}"],
                 ["/usr/bin/QGroundControl", "--help"],

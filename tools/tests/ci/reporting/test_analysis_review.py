@@ -225,6 +225,25 @@ def test_errors_are_posted_past_the_cap_and_count_toward_it(tmp_path: Path, gith
     assert [comment["line"] for comment in github["posted"][1]["comments"]] == [20, 21, 1, 2]
 
 
+def test_a_file_that_does_not_compile_gets_two_comments_over_all_its_reviews(
+    tmp_path: Path, github: dict[str, Any]
+):
+    _add_lines(github, 40)
+    rows = [[line, 1, "error", "clang-diagnostic-error", f"e{line}"] for line in range(1, 9)]
+    rows.append([30, 1, "error", "bugprone-use-after-move", "moved"])
+    _write_reports(tmp_path, {"src/a.cc": rows}, commit=HEAD)
+
+    assert review.post_review("o/r", RUN, "7", tmp_path) == 3
+    comments = github["posted"][0]["comments"]
+    assert [comment["line"] for comment in comments] == [1, 2, 30]
+    assert "Code Analysis: 3 of 9 new bug-class findings (" in github["posted"][0]["body"]
+
+    # The next push has the same errors: the ones left out are not posted in their place.
+    github["comments"] = [{**comment, "user": {"type": "Bot"}} for comment in comments]
+    assert review.post_review("o/r", RUN, "7", tmp_path) == 0
+    assert len(github["posted"]) == 1
+
+
 def test_review_body_says_what_it_shows_and_where_the_rest_is():
     marker = f"{review.REVIEW_MARKER}\nCode Analysis: "
     kinds = "(errors, and clang-tidy `bugprone-*` and `clang-analyzer-*` warnings)"
@@ -240,7 +259,7 @@ def test_review_body_says_what_it_shows_and_where_the_rest_is():
     assert review.review_body(10, 32, url, "success") == (
         f"{marker}10 of 32 new bug-class findings {kinds} on lines this pull request changed."
         " Inline comments stop at 10 per pull request, except for errors (at most 25 in one"
-        f" review).{rest}"
+        f" review, and 2 compile errors per file).{rest}"
     )
     assert review.review_body(2, 2, "", "success").endswith("and the analysis run lists them all.")
 

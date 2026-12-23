@@ -327,8 +327,15 @@ if(TEST_CASE STREQUAL "download-timeout-zero")
     return()
 endif()
 
+if(TEST_CASE STREQUAL "print-summary-ipo")
+    set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE ON)
+    include("${QGC_MODULE_DIR}/PrintSummary.cmake")
+    return()
+endif()
+
 if(TEST_CASE MATCHES "^helpers-")
     include("${QGC_MODULE_DIR}/Helpers.cmake")
+    include("${QGC_MODULE_DIR}/Launchers.cmake")
     if(TEST_CASE STREQUAL "helpers-cpm-added")
         # CPM names this variable <PackageName>_ADDED.
         # cmake-lint: disable=C0103
@@ -493,6 +500,113 @@ if(TEST_CASE MATCHES "^helpers-")
                 message(FATAL_ERROR "rcc pass-1 object library keeps ${_property}=${_value}")
             endif()
         endforeach()
+    elseif(TEST_CASE STREQUAL "helpers-cache-program-lookup")
+        if(CMAKE_HOST_WIN32)
+            return()
+        endif()
+        # The cached program is gone. The tools environment's comes before the one on PATH.
+        set(_venv "${CMAKE_CURRENT_BINARY_DIR}/venv")
+        set(_host "${CMAKE_CURRENT_BINARY_DIR}/host")
+        # cmake-lint: disable=E1126
+        foreach(_prefix IN ITEMS "${_venv}" "${_host}")
+            file(WRITE "${_prefix}/bin/ccache" "#!/bin/sh\n")
+            file(CHMOD "${_prefix}/bin/ccache" PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE)
+        endforeach()
+        set(ENV{QGC_PYTHON_ENV} "${_venv}")
+        set(ENV{PATH} "${_host}/bin:$ENV{PATH}")
+        set(QGC_CACHE_BACKEND ccache)
+        set(QGC_CACHE_PROGRAM
+            "${CMAKE_CURRENT_BINARY_DIR}/removed/ccache"
+            CACHE FILEPATH "" FORCE
+        )
+        qgc_config_caching()
+        if(NOT QGC_CACHE_PROGRAM STREQUAL "${_venv}/bin/ccache")
+            message(FATAL_ERROR "Expected the tools environment's ccache, got '${QGC_CACHE_PROGRAM}'")
+        endif()
+        file(REMOVE "${_venv}/bin/ccache")
+        qgc_config_caching()
+        if(NOT QGC_CACHE_PROGRAM STREQUAL "${_host}/bin/ccache")
+            message(FATAL_ERROR "Expected the ccache on PATH, got '${QGC_CACHE_PROGRAM}'")
+        endif()
+    elseif(TEST_CASE STREQUAL "helpers-caching-off")
+        # cmake-lint reads DEFINED CACHE{...} as a broken variable reference.
+        # cmake-lint: disable=W0106
+        # Turning the cache off in an existing build directory must leave no launcher behind.
+        set(QGC_CACHE_PROGRAM
+            "${CMAKE_CURRENT_BINARY_DIR}/sccache"
+            CACHE FILEPATH "" FORCE
+        )
+        file(WRITE "${QGC_CACHE_PROGRAM}" "")
+        qgc_config_caching()
+        if(NOT CMAKE_C_COMPILER_LAUNCHER
+           OR DEFINED CACHE{CMAKE_C_COMPILER_LAUNCHER}
+           OR DEFINED CACHE{CMAKE_CXX_COMPILER_LAUNCHER}
+        )
+            message(FATAL_ERROR "The compiler launchers must be set for this configure only")
+        endif()
+        unset(CMAKE_C_COMPILER_LAUNCHER)
+        unset(CMAKE_CXX_COMPILER_LAUNCHER)
+
+        # <cached launcher>|<kept>
+        foreach(_case IN ITEMS "${CMAKE_BINARY_DIR}/ccache-launcher|" "${CMAKE_BINARY_DIR}/ccache-launcher.cmd|" "${QGC_CACHE_PROGRAM}|" "/usr/bin/distcc|/usr/bin/distcc")
+            string(REPLACE "|" ";" _case "${_case}")
+            list(GET _case 0 _cached)
+            list(GET _case 1 _kept)
+            foreach(_language IN ITEMS C CXX)
+                set(CMAKE_${_language}_COMPILER_LAUNCHER
+                    "${_cached}"
+                    CACHE STRING "" FORCE
+                )
+            endforeach()
+            qgc_forget_cached_launchers()
+            foreach(_language IN ITEMS C CXX)
+                if(NOT "${CMAKE_${_language}_COMPILER_LAUNCHER}" STREQUAL "${_kept}")
+                    message(FATAL_ERROR "Cached ${_language} launcher ${_cached}: expected '${_kept}', got '${CMAKE_${_language}_COMPILER_LAUNCHER}'")
+                endif()
+            endforeach()
+        endforeach()
+    elseif(TEST_CASE STREQUAL "helpers-clang-tidy-off")
+        # cmake-lint reads DEFINED CACHE{...} as a broken variable reference.
+        # cmake-lint: disable=W0106
+        set(QGC_CLANG_TIDY_PROGRAM
+            "${CMAKE_COMMAND}"
+            CACHE FILEPATH "" FORCE
+        )
+        set(QGC_ENABLE_CLANG_TIDY ON)
+        qgc_config_clang_tidy()
+        if(NOT CMAKE_CXX_CLANG_TIDY STREQUAL QGC_CLANG_TIDY_PROGRAM OR DEFINED CACHE{CMAKE_CXX_CLANG_TIDY})
+            message(FATAL_ERROR "clang-tidy must be set for this configure only: '${CMAKE_CXX_CLANG_TIDY}'")
+        endif()
+        unset(CMAKE_CXX_CLANG_TIDY)
+
+        # An existing build directory: QGC's own cached entry goes, one the user set stays. <cached program>|<kept>
+        set(QGC_ENABLE_CLANG_TIDY OFF)
+        foreach(_case IN ITEMS "${QGC_CLANG_TIDY_PROGRAM}|" "/usr/bin/my-tidy|/usr/bin/my-tidy")
+            string(REPLACE "|" ";" _case "${_case}")
+            list(GET _case 0 _cached)
+            list(GET _case 1 _kept)
+            set(CMAKE_CXX_CLANG_TIDY
+                "${_cached}"
+                CACHE STRING "" FORCE
+            )
+            qgc_config_clang_tidy()
+            if(NOT "${CMAKE_CXX_CLANG_TIDY}" STREQUAL "${_kept}")
+                message(FATAL_ERROR "Cached clang-tidy ${_cached}: expected '${_kept}', got '${CMAKE_CXX_CLANG_TIDY}'")
+            endif()
+        endforeach()
+    elseif(TEST_CASE STREQUAL "helpers-memcheck-options")
+        # An older configure cached a list, which CTest would pass to Valgrind as one argument.
+        set(MEMORYCHECK_COMMAND_OPTIONS
+            "--tool=memcheck" "--leak-check=full"
+            CACHE STRING "" FORCE
+        )
+        qgc_set_memcheck_options()
+        include(CTest)
+        file(STRINGS "${CMAKE_BINARY_DIR}/DartConfiguration.tcl" _options REGEX "^MemoryCheckCommandOptions: ")
+        file(STRINGS "${CMAKE_BINARY_DIR}/DartConfiguration.tcl" _suppressions REGEX "^MemoryCheckSuppressionFile: ")
+        if(NOT _options MATCHES ": --tool=memcheck --leak-check=full " OR NOT _suppressions MATCHES "/valgrind.supp$")
+            message(FATAL_ERROR "CTest would not run Valgrind with QGC's options:\n${_options}\n${_suppressions}")
+        endif()
     elseif(TEST_CASE STREQUAL "helpers-ccache-pch")
         if(CMAKE_HOST_WIN32)
             return()
@@ -581,6 +695,38 @@ if(TEST_CASE MATCHES "^helpers-")
         qgc_expect_msvc_linker("" ON GNU OFF "${_fake_lld}")
         qgc_expect_msvc_linker("" ON MSVC ON "${_fake_lld}")
         qgc_expect_msvc_linker("" ON MSVC OFF lld-link)
+    elseif(TEST_CASE STREQUAL "helpers-msvc-runtime")
+        set(CMAKE_BUILD_TYPE Debug)
+        # Compares what a Debug build gets: the runtime, Qt with its two configurations, and a library with none.
+        function(qgc_expect_msvc_runtime release_qt expected)
+            # cmake-lint: disable=C0103
+            set(QGC_USE_RELEASE_QT ${release_qt})
+            qgc_set_msvc_runtime()
+            add_library(Qt${release_qt} STATIC IMPORTED)
+            set_target_properties(
+                Qt${release_qt}
+                PROPERTIES
+                    IMPORTED_CONFIGURATIONS "RELWITHDEBINFO;DEBUG"
+                    IMPORTED_LOCATION_RELWITHDEBINFO /Qt6Core
+                    IMPORTED_LOCATION_DEBUG /Qt6Cored
+            )
+            add_library(Plain${release_qt} STATIC IMPORTED)
+            set_target_properties(
+                Plain${release_qt}
+                PROPERTIES
+                    IMPORTED_LOCATION /plain
+            )
+            # Only the generator resolves these, so a mismatch names a target that does not exist, which fails it.
+            set(_actual "${CMAKE_MSVC_RUNTIME_LIBRARY} $<TARGET_FILE:Qt${release_qt}> $<TARGET_FILE:Plain${release_qt}>")
+            file(
+                GENERATE
+                OUTPUT "${CMAKE_BINARY_DIR}/release-qt-${release_qt}.txt"
+                CONTENT "${_actual} $<TARGET_FILE:$<IF:$<STREQUAL:${_actual},${expected}>,Plain${release_qt},WrongRuntimeOrQt>>"
+                CONDITION $<CONFIG:Debug>
+            )
+        endfunction()
+        qgc_expect_msvc_runtime(ON "MultiThreadedDLL /Qt6Core /plain")
+        qgc_expect_msvc_runtime(OFF "MultiThreadedDebugDLL /Qt6Cored /plain")
     elseif(TEST_CASE STREQUAL "helpers-cpm-missing")
         qgc_require_cpm_added(Example)
     elseif(TEST_CASE STREQUAL "helpers-cpm-invalid-name")
@@ -620,13 +766,44 @@ if(TEST_CASE STREQUAL "python-venv-stale-cache")
     return()
 endif()
 
-if(TEST_CASE STREQUAL "python-venv-missing-uv")
+if(TEST_CASE STREQUAL "python-venv-missing-uv" OR TEST_CASE STREQUAL "python-venv-fetch-uv")
     # No environment to reuse, and nowhere for find_program to look for uv.
-    set(ENV{QGC_PYTHON_ENV} "${CMAKE_CURRENT_BINARY_DIR}/missing-venv")
+    set(_venv "${CMAKE_CURRENT_BINARY_DIR}/missing-venv")
+    set(ENV{QGC_PYTHON_ENV} "${_venv}")
     foreach(_search IN ITEMS PACKAGE_ROOT_PATH CMAKE_PATH CMAKE_ENVIRONMENT_PATH SYSTEM_ENVIRONMENT_PATH CMAKE_SYSTEM_PATH)
         set(CMAKE_FIND_USE_${_search} OFF)
     endforeach()
+    # No uv is pinned for this host.
+    set(QGC_BUILD_CONFIG_CONTENT [[{"tools": {"uv": {"sha256": {}}}}]])
+    if(TEST_CASE STREQUAL "python-venv-missing-uv" OR NOT CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux")
+        if(TEST_CASE STREQUAL "python-venv-missing-uv")
+            include("${QGC_MODULE_DIR}/modules/PythonVenv.cmake")
+        endif()
+        return()
+    endif()
+
+    # A release archive already downloaded, whose uv only creates the environment's interpreter.
+    cmake_host_system_information(RESULT _arch QUERY OS_PLATFORM)
+    file(STRINGS "${QGC_MODULE_DIR}/../tools/pyproject.toml" _version REGEX "^required-version")
+    string(REGEX MATCH "[0-9.]+" _version "${_version}")
+    set(CMAKE_SOURCE_DIR "${CMAKE_CURRENT_BINARY_DIR}/checkout")
+    set(_download_dir "${CMAKE_SOURCE_DIR}/.cache/uv/${_version}")
+    set(_name "uv-${_arch}-unknown-linux-gnu")
+    set(_uv "${CMAKE_CURRENT_BINARY_DIR}/release/${_name}/uv")
+    file(REMOVE_RECURSE "${CMAKE_SOURCE_DIR}" "${_venv}")
+    file(MAKE_DIRECTORY "${_download_dir}")
+    file(WRITE "${_uv}" "#!/bin/sh\nmkdir -p '${_venv}/bin' && ln -s /bin/true '${_venv}/bin/python'\n")
+    # cmake-lint: disable=E1126
+    file(CHMOD "${_uv}" PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE)
+    execute_process(
+        COMMAND "${CMAKE_COMMAND}" -E tar czf "${_download_dir}/${_name}.tar.gz" "${_name}" WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/release" COMMAND_ERROR_IS_FATAL ANY
+    )
+    file(SHA256 "${_download_dir}/${_name}.tar.gz" _sha256)
+    set(QGC_BUILD_CONFIG_CONTENT "{\"tools\": {\"uv\": {\"repository\": \"example/uv\", \"sha256\": {\"linux-${_arch}\": \"${_sha256}\"}}}}")
     include("${QGC_MODULE_DIR}/modules/PythonVenv.cmake")
+    if(NOT Python3_EXECUTABLE STREQUAL "${_venv}/bin/python")
+        message(FATAL_ERROR "The downloaded uv did not create the environment: '${Python3_EXECUTABLE}'")
+    endif()
     return()
 endif()
 
@@ -828,6 +1005,9 @@ if(TEST_CASE MATCHES "^qgc-test-")
             get_test_property(${_suite} ENVIRONMENT _environment)
             if(NOT "QTEST_FUNCTION_TIMEOUT=8500" IN_LIST _environment)
                 message(FATAL_ERROR "${_suite} does not limit its functions by its timeout: ${_environment}")
+            endif()
+            if(_environment MATCHES "QT_LOGGING_RULES")
+                message(FATAL_ERROR "${_suite} hides log messages from the strict log check: ${_environment}")
             endif()
         endforeach()
         get_target_property(_sources QGCUnitTests SOURCES)

@@ -18,7 +18,8 @@ from ci.cache.cache_plan import (
     save_policy,
     scoped_save_policy,
 )
-from ci.cache.cpm_helper import compute_cpm_fingerprint, compute_gstreamer_fingerprint
+from ci.cache.cpm_helper import compute_gstreamer_fingerprint
+from qgc_tools.configure_inputs import compute_cpm_fingerprint
 
 from ..._helpers import read_github_file
 
@@ -74,6 +75,7 @@ def test_pull_request_keys_match_the_previous_action(workspace) -> None:
     ccache = "ccache-linux-linux_gcc_64-Release"
     moc = "moccache-linux-linux_gcc_64"
     cpm = "cpm-sources-v3-linux-linux_gcc_64"
+    checks = "configure-checks-v1-linux-linux_gcc_64-Release-pr-42-"
 
     assert result.outputs == {
         "ccache_key": f"{ccache}-pr-42-{CCACHE_HASH}-7-1",
@@ -86,11 +88,19 @@ def test_pull_request_keys_match_the_previous_action(workspace) -> None:
                 f"{ccache}-shared-",
             ]
         ),
-        "moccache_key": f"{moc}-pr-42-{MOC_HASH}-Release-7-1",
+        "moccache_key": f"{moc}-pr-42-Release-{MOC_HASH}-7-1",
         "moccache_restore_keys": "\n".join(
-            [f"{moc}-pr-42-{MOC_HASH}-", f"{moc}-pr-42-", f"{moc}-shared-"]
+            [
+                f"{moc}-pr-42-Release-{MOC_HASH}-",
+                f"{moc}-pr-42-Release-",
+                f"{moc}-shared-Release-",
+                f"{moc}-pr-42-",
+                f"{moc}-shared-",
+            ]
         ),
         "gst_mode": "",
+        "check_results_key": f"{checks}7-1",
+        "check_results_restore_keys": checks,
         "cpm_mode": "restore",
         "cpm_shared_probe": "true",
         "cpm_key": f"{cpm}-pr-42-{fingerprint}",
@@ -106,6 +116,7 @@ def test_pull_request_keys_match_the_previous_action(workspace) -> None:
         "CCACHE_CONFIGPATH": f"{workspace.as_posix()}/tools/configs/ccache.conf",
         "CCACHE_MAXSIZE": "1G",
         "CCACHE_NOFILECLONE": "1",
+        "QGC_CCACHE_EVICT_OLDER_THAN": "21600s",
         "CPM_SOURCE_CACHE": cpm_cache.as_posix(),
         "CPM_CACHE_PATH": ".cache/CPM",
         "QGC_BUILD_CACHE_ARTIFACT": "true",
@@ -116,11 +127,12 @@ def test_pull_request_keys_match_the_previous_action(workspace) -> None:
         "MOCCACHE_STATS": "1",
         "QGC_SAVE_BUILD_CACHE": "false",
         "QGC_CCACHE_KEY": f"{ccache}-pr-42-{CCACHE_HASH}-7-1",
-        "QGC_MOCCACHE_KEY": f"{moc}-pr-42-{MOC_HASH}-Release-7-1",
+        "QGC_MOCCACHE_KEY": f"{moc}-pr-42-Release-{MOC_HASH}-7-1",
         "QGC_PR_CACHE_SAVE_MIN_MISSES": "20",
         "QGC_COMPILER_CACHE_TOOL": "ccache",
         "QGC_CHECK_RESULT_CACHE_DIR": f"{workspace.as_posix()}/.cache/ccache/qgc-configure-checks",
         "QGC_CHECK_RESULT_CACHE_SALT": f"cpm={fingerprint},image=",
+        "QGC_CHECK_RESULTS_KEY": f"{checks}7-1",
     }
     assert (workspace / ".cache/ccache").is_dir()
     assert cpm_cache.is_dir()
@@ -142,7 +154,7 @@ def test_variant_and_suffix_keys_match_the_previous_action(workspace) -> None:
         f"{ccache}-shared-",
         "ccache-linux-linux_gcc_64-Debug-shared-",
     ]
-    assert result.outputs["moccache_key"] == f"{moc}-{MOC_HASH}-Debug-custom-custom-debug-7-1"
+    assert result.outputs["moccache_key"] == f"{moc}-Debug-custom-custom-debug-{MOC_HASH}-7-1"
     assert result.outputs["cpm_key"] == f"{cpm}-custom-debug-shared-{fingerprint}"
     assert restore_keys(result.outputs["cpm_restore_keys"]) == [
         f"{cpm}-custom-debug-shared-",
@@ -447,6 +459,29 @@ def test_sccache_pilot_replaces_the_ccache_archive(workspace, tmp_path) -> None:
         "SCCACHE_S3_RW_MODE": "READ_WRITE",
     }.items() <= result.env.items()
     assert ccache.env["QGC_COMPILER_CACHE_TOOL"] == "ccache"
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {},
+        {"event": "merge_group"},
+        {"event": "pull_request", "compiler_cache": "sccache", "sccache_bucket": "bucket"},
+    ],
+)
+def test_only_a_pull_request_keeps_check_results_on_their_own(workspace, changes) -> None:
+    result = plan(workspace, **changes)
+    assert result.outputs["check_results_key"] == ""
+    assert result.env["QGC_CHECK_RESULTS_KEY"] == ""
+
+
+def test_a_job_that_saves_no_cache_restores_another_jobs_check_results(workspace) -> None:
+    saving = plan(workspace, event="pull_request", pr_number="42")
+    other = plan(workspace, event="pull_request", pr_number="42", save_cache="false")
+    for name in ("check_results_key", "check_results_restore_keys"):
+        assert other.outputs[name] == saving.outputs[name] != ""
+    assert saving.env["QGC_CHECK_RESULTS_KEY"] == saving.outputs["check_results_key"]
+    assert other.env["QGC_CHECK_RESULTS_KEY"] == ""
 
 
 @pytest.mark.parametrize(

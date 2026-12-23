@@ -177,6 +177,34 @@ def test_run_retries_the_build_once(monkeypatch, capsys, failures, exit_code):
     assert sleeps == [30]
 
 
+@pytest.mark.parametrize(
+    ("build", "saved"),
+    [
+        (lambda results: None, "false"),
+        (lambda results: (results / "a.cmake").touch(), "false"),
+        (lambda results: (results / "a.cmake").write_text("more"), "true"),
+        (lambda results: (results / "b.cmake").write_text("new"), "true"),
+    ],
+    ids=["none", "reused", "changed", "new"],
+)
+@pytest.mark.parametrize("fails", [False, True])
+def test_run_reports_new_configure_check_results(
+    monkeypatch, tmp_path, gh_output, build, saved, fails
+):
+    (tmp_path / "a.cmake").write_text("restored")
+    monkeypatch.setenv("QGC_CHECK_RESULT_CACHE_DIR", str(tmp_path))
+
+    def run(command, **kwargs):
+        build(tmp_path)
+        if fails:
+            raise subprocess.CalledProcessError(1, command)
+
+    monkeypatch.setattr(docker_helper, "run_with_retry", run)
+    argv = ["run", "--image", "builder:linux", "--build-type", "Release"]
+    assert docker_helper.main(argv) == int(fails)
+    assert f"check_results_saved={saved}" in gh_output.read_text()
+
+
 def test_summary_records_ninja_timings_before_reporting(tmp_path, monkeypatch, gh_output):
     import json
 

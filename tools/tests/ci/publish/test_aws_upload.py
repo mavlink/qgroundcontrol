@@ -180,7 +180,7 @@ class Aws:
         self.annotated = False
         self.requests: list[str] = []
         monkeypatch.setattr(common.gh_actions, "gh", self._gh)
-        monkeypatch.setattr(common.aws, "run_captured", self._aws)
+        monkeypatch.setattr(common.aws, "run_with_retry", self._aws)
         monkeypatch.setattr(aws_upload, "run_captured", self._aws)
         monkeypatch.setattr(aws_upload, "compare_commits", self._compare)
         monkeypatch.setattr(release_tag_check, "run_git", self._git)

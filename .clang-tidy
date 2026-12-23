@@ -4,17 +4,26 @@
 ---
 # Bug, analyzer, and performance checks only (tools/analyzers/README.md#check-policy); the excluded ones flag:
 # - any adjacent parameters of one type, exceptions in code that never throws, and QObjects their parent deletes;
-# - one QGC idiom each: `1 << n` flag values, static Qt objects and logging categories, enums wider than one byte.
+# - one QGC idiom each: `1 << n` flag values, static Qt objects and logging categories, enums wider than one byte,
+#   leading underscores, switches over the message IDs a class handles, cases that share a body, combined C flags,
+#   C calls that take a `void*`, and structs ordered for reading.
 Checks: >
   -*,
   bugprone-*,
   clang-analyzer-*,
   performance-*,
+  -bugprone-branch-clone,
   -bugprone-easily-swappable-parameters,
   -bugprone-exception-escape,
-  -clang-analyzer-cplusplus.NewDeleteLeaks,
+  -bugprone-multi-level-implicit-pointer-conversion,
+  -bugprone-reserved-identifier,
   -bugprone-signed-bitwise,
+  -bugprone-switch-missing-default-case,
   -bugprone-throwing-static-initialization,
+  -bugprone-unhandled-code-paths,
+  -clang-analyzer-cplusplus.NewDeleteLeaks,
+  -clang-analyzer-optin.core.EnumCastOutOfRange,
+  -clang-analyzer-optin.performance.Padding,
   -performance-enum-size,
 
 # Promote high-signal bug classes to errors; everything else stays a warning.
@@ -28,6 +37,14 @@ WarningsAsErrors: >
   clang-analyzer-cplusplus.Move
 
 CheckOptions:
+  # Coordinates, angles, and pixels become floating point everywhere, and Qt 6 sizes are 64-bit but fit an int.
+  # Float to integer and other integer narrowing still warn.
+  - key: bugprone-narrowing-conversions.WarnOnFloatingPointNarrowingConversion
+    value: 'false'
+  - key: bugprone-narrowing-conversions.WarnOnIntegerToFloatingPointNarrowingConversion
+    value: 'false'
+  - key: bugprone-narrowing-conversions.IgnoreConversionFromTypes
+    value: 'size_type;qsizetype;difference_type'
   - key: performance-for-range-copy.WarnOnAllAutoCopies
     value: 'true'
 

@@ -23,11 +23,17 @@ qgc_add_cmake_contract_test(HelpersCpmAdded helpers-cpm-added)
 qgc_add_cmake_contract_test(HelpersBigResources helpers-big-resources)
 qgc_add_cmake_contract_test(HelpersCcachePch helpers-ccache-pch)
 qgc_add_cmake_contract_test(HelpersSccachePch helpers-sccache-pch)
+qgc_add_cmake_contract_test(HelpersCacheProgramLookup helpers-cache-program-lookup)
+qgc_add_cmake_contract_test(HelpersCachingOff helpers-caching-off)
+qgc_add_cmake_contract_test(HelpersClangTidyOff helpers-clang-tidy-off)
+qgc_add_cmake_contract_test(HelpersMemcheckOptions helpers-memcheck-options)
 qgc_add_cmake_contract_test(HelpersMsvcLinker helpers-msvc-linker)
+qgc_add_cmake_contract_test(HelpersMsvcRuntime helpers-msvc-runtime)
 qgc_add_cmake_contract_test(HelpersMoccacheTargets helpers-moccache-targets)
 qgc_add_cmake_contract_test(HelpersRccLauncher helpers-rcc-launcher)
 qgc_add_cmake_contract_test(HelpersWriteIfChanged helpers-write-if-changed)
 qgc_add_cmake_contract_test(PythonVenvStaleCache python-venv-stale-cache)
+qgc_add_cmake_contract_test(PythonVenvFetchUv python-venv-fetch-uv)
 qgc_add_cmake_contract_test(QmlCodegenValid qml-codegen-valid)
 qgc_add_cmake_contract_test(QmlCodegenConfigureValid qml-codegen-configure-valid)
 qgc_add_cmake_contract_test(QmlCodegenConfigureListOutputs qml-codegen-configure-list-outputs)
@@ -35,6 +41,9 @@ qgc_add_cmake_contract_test(QGCTestTimeoutZero qgc-test-timeout-zero)
 qgc_add_cmake_contract_test(QGCTestShards qgc-test-shards)
 qgc_add_cmake_contract_test(QGCTestProcessors qgc-test-processors)
 qgc_add_cmake_contract_test(QGCTestSuites qgc-test-suites)
+
+qgc_add_cmake_contract_test(PrintSummaryIpo print-summary-ipo)
+set_tests_properties(CMake.PrintSummaryIpo PROPERTIES PASS_REGULAR_EXPRESSION "IPO/LTO: +ON \\(Release\\)")
 
 # Coverage and sanitizers need GCC or Clang
 if(NOT MSVC)
@@ -50,6 +59,22 @@ qgc_add_expected_failure_test(
     ARGS "-DSOURCE_DIR=${PROJECT_SOURCE_DIR}" "-DBINARY_DIR=${_qgc_cmake_fixture_root}/custom-dir-escape" "-DCONFIGURE_ARGUMENT=-DQGC_CUSTOM_DIR=../outside"
 )
 
+if(NOT CMAKE_HOST_WIN32)
+    add_test(NAME CMake.ApplePkgConfig COMMAND "${CMAKE_COMMAND}" -P "${CMAKE_CURRENT_SOURCE_DIR}/test_apple_pkg_config.cmake")
+    set_tests_properties(
+        CMake.ApplePkgConfig
+        PROPERTIES
+            LABELS "CMake;Unit"
+            FAIL_REGULAR_EXPRESSION "ASSERT|FATAL_ERROR|CMake Error"
+    )
+    add_test(NAME CMake.HostEnvironment COMMAND "${CMAKE_COMMAND}" -P "${CMAKE_CURRENT_SOURCE_DIR}/test_host_environment.cmake")
+    set_tests_properties(
+        CMake.HostEnvironment
+        PROPERTIES
+            LABELS "CMake;Unit"
+            FAIL_REGULAR_EXPRESSION "ASSERT|FATAL_ERROR|CMake Error"
+    )
+endif()
 add_test(NAME CMake.DownloadHelper COMMAND "${CMAKE_COMMAND}" -P "${CMAKE_CURRENT_SOURCE_DIR}/test_download_helper.cmake")
 set_tests_properties(
     CMake.DownloadHelper

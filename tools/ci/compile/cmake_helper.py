@@ -20,12 +20,10 @@ Subcommands:
 from __future__ import annotations
 
 import argparse
-import hashlib
 import os
 import re
 import secrets
 import shutil
-import subprocess
 import sys
 import tempfile
 import time
@@ -76,6 +74,7 @@ from qgc_tools.compiler_cache import (
     sccache_facts,
     sccache_stats,
 )
+from qgc_tools.configure_inputs import planned_check_result_cache_args
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -147,13 +146,7 @@ def _build(args: argparse.Namespace, run: BuildRun) -> int:
     if build_type := args.build_type or multi_config_build_type():
         cmd += ["--config", build_type]
     if args.parallel:
-        if args.parallel_jobs:
-            if not re.match(r"^[1-9]\d*$", args.parallel_jobs):
-                gh_error(f"parallel-jobs must be a positive integer, got '{args.parallel_jobs}'")
-                return 1
-            cmd += ["--parallel", args.parallel_jobs]
-        else:
-            cmd.append("--parallel")
+        cmd.append("--parallel")
 
     output_file = args.output_file or os.path.join(os.environ.get("RUNNER_TEMP", "."), BUILD_LOG)
     if args.reviewdog:
@@ -413,33 +406,6 @@ def stable_build_ref() -> bool:
     return os.environ.get("GITHUB_REF_TYPE") == "tag" or ref.startswith("refs/heads/Stable")
 
 
-INCLUDE_PATH_VARIABLES = ("INCLUDE", "CPATH", "C_INCLUDE_PATH", "CPLUS_INCLUDE_PATH")
-PACKAGE_INVENTORIES = (
-    ("dpkg-query", "-W", "-f=${binary:Package}=${Version}\n"),
-    ("rpm", "-qa"),
-)
-HOMEBREW_CELLARS = (Path("/opt/homebrew/Cellar"), Path("/usr/local/Cellar"))
-
-
-def system_header_digest() -> str:
-    """Hash what decides which system headers configure checks find, beyond the toolchain.
-
-    Dependencies probe some headers unconditionally (SDL3's libudev.h, libarchive's sys/acl.h),
-    so a package installed after the cache plan ran must not reuse results measured without it.
-    Windows SDK and MSVC headers come from INCLUDE.
-    """
-    parts = [f"{name}={os.environ.get(name, '')}" for name in INCLUDE_PATH_VARIABLES]
-    for command in PACKAGE_INVENTORIES:
-        if shutil.which(command[0]):
-            result = subprocess.run(command, capture_output=True, text=True, check=False)
-            parts += [f"{command[0]} exit={result.returncode}", *sorted(result.stdout.splitlines())]
-            break
-    for cellar in HOMEBREW_CELLARS:
-        if cellar.is_dir():
-            parts += sorted(path.relative_to(cellar).as_posix() for path in cellar.glob("*/*"))
-    return hashlib.sha256("\n".join(parts).encode()).hexdigest()[:16]
-
-
 def cmd_configure(args: argparse.Namespace) -> int:
     """Configure the checkout from a preset with the shared configure library and CI defaults."""
     if not args.preset:
@@ -457,12 +423,7 @@ def cmd_configure(args: argparse.Namespace) -> int:
     if cache_program := os.environ.get("QGC_CACHE_PROGRAM"):
         extra_args.append(f"-DQGC_CACHE_PROGRAM:FILEPATH={cache_program}")
     # The cache action points this into the restored compiler cache (CheckResultCache.cmake).
-    if check_results := os.environ.get("QGC_CHECK_RESULT_CACHE_DIR"):
-        salt = os.environ.get("QGC_CHECK_RESULT_CACHE_SALT", "")
-        extra_args += [
-            f"-DQGC_CHECK_RESULT_CACHE_DIR:PATH={check_results}",
-            f"-DQGC_CHECK_RESULT_CACHE_SALT:STRING={salt},system={system_header_digest()}",
-        ]
+    extra_args += planned_check_result_cache_args()
 
     config = CMakeConfig(
         source_dir=REPO_ROOT,
@@ -489,6 +450,8 @@ def cmd_configure(args: argparse.Namespace) -> int:
     else:
         print(f"Configure failed after {duration}s", flush=True)
         error = report_configure_failure(output, exit_code, build_dir)
+    saved_checks = any(match["saved"] for match in _CHECK_RESULTS.finditer(output))
+    write_github_output({"check_results_saved": str(saved_checks).lower()})
     write_configure_summary(
         build_dir, args.preset, "passed" if exit_code == 0 else "failed", duration, output, error
     )
@@ -743,7 +706,6 @@ def main(argv: list[str] | None = None) -> int:
         "--build-type", default="", help="Default: a multi-config tree's CMAKE_BUILD_TYPE"
     )
     p_build.add_argument("--parallel", action="store_true", default=env_flag("INPUT_PARALLEL"))
-    p_build.add_argument("--parallel-jobs", default=env_default("INPUT_PARALLEL_JOBS"))
     p_build.add_argument("--output-file", default=env_default("INPUT_OUTPUT_FILE"))
     p_build.add_argument("--reviewdog", action="store_true", default=env_flag("INPUT_REVIEWDOG"))
 

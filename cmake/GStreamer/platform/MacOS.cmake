@@ -24,7 +24,7 @@ function(_qgc_gst_discover_macos_sdk)
     endif()
 
     qgc_gst_resolve_layout(SDK_ROOT "${GStreamer_ROOT_DIR}")
-    _qgc_gst_find_apple_pkg_config(PKG_CONFIG_EXECUTABLE)
+    qgc_find_apple_pkg_config(PKG_CONFIG_EXECUTABLE)
     qgc_gst_apply_pkgconfig_env(MODE SDK LIBDIR "${GSTREAMER_LIB_PATH}/pkgconfig" "${GSTREAMER_PLUGIN_PATH}/pkgconfig")
     _qgc_gst_return_discovery()
 endfunction()

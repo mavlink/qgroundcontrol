@@ -77,6 +77,23 @@ def initialize_caches(source: Path) -> None:
     )
 
 
+def check_result_args(source: Path) -> list[str]:
+    """Let CI's configure reuse saved check results, told apart by this image's packages."""
+    if not os.environ.get("QGC_CHECK_RESULT_CACHE_DIR"):
+        return []
+    sys.path.insert(0, str(source / "tools"))
+    from qgc_tools.configure_inputs import planned_check_result_cache_args
+
+    return planned_check_result_cache_args()
+
+
+def evict_unused_objects() -> None:
+    """CI sets the age (cache_plan.py), so a local build keeps its whole cache."""
+    age = os.environ.get("QGC_CCACHE_EVICT_OLDER_THAN")
+    if age and shutil.which("ccache"):
+        subprocess.run(["ccache", "--evict-older-than", age], check=False)
+
+
 def write_performance_report(
     source: Path, output: Path, timings: dict[str, float], success: bool
 ) -> None:
@@ -121,7 +138,14 @@ def build(build_type: str, timings: dict[str, float] | None = None) -> None:
     parallel = ["--parallel", os.environ["JOBS"]] if os.environ.get("JOBS") else ["--parallel"]
     source = Path("/project/source")
     output = Path("/project/build")
-    common = ["-S", str(source), "-B", str(output), "-DPython3_EXECUTABLE=/opt/qgc-venv/bin/python"]
+    common = [
+        "-S",
+        str(source),
+        "-B",
+        str(output),
+        "-DPython3_EXECUTABLE=/opt/qgc-venv/bin/python",
+        *check_result_args(source),
+    ]
     android = bool(os.environ.get("ANDROID_SDK_ROOT"))
     cross = not android and bool(os.environ.get("SYSROOT"))
     if android:
@@ -192,6 +216,8 @@ def build(build_type: str, timings: dict[str, float] | None = None) -> None:
         # As in CI's cmake-configure action: appimagelint only warns, and its Launchpad lookup
         # holds up packaging for minutes when that host is unreachable.
         configure.append("-DQGC_RUN_APPIMAGELINT=OFF")
+        if create_appimage := os.environ.get("QGC_CREATE_APPIMAGE"):
+            configure.append(f"-DQGC_CREATE_APPIMAGE={create_appimage}")
     run_phase("configure", configure, timings)
     run_phase(
         "build",
@@ -229,6 +255,7 @@ def main(argv: list[str] | None = None) -> int:
         initialize_caches(Path("/project/source"))
         build(args.build_type, timings)
         success = True
+        evict_unused_objects()
         print("Build complete!")
         return 0
     except (OSError, ValueError, subprocess.CalledProcessError) as error:

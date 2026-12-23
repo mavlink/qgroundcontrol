@@ -53,18 +53,7 @@ endif()
 # ----------------------------------------------------------------------------
 # Static Analysis (clang-tidy)
 # ----------------------------------------------------------------------------
-if(QGC_ENABLE_CLANG_TIDY)
-    find_program(QGC_CLANG_TIDY_PROGRAM NAMES clang-tidy)
-    if(QGC_CLANG_TIDY_PROGRAM)
-        set(CMAKE_CXX_CLANG_TIDY
-            "${QGC_CLANG_TIDY_PROGRAM}"
-            CACHE STRING "clang-tidy executable" FORCE
-        )
-        message(STATUS "QGC: clang-tidy enabled (${QGC_CLANG_TIDY_PROGRAM})")
-    else()
-        message(WARNING "QGC: QGC_ENABLE_CLANG_TIDY is ON but clang-tidy not found")
-    endif()
-endif()
+qgc_config_clang_tidy()
 
 # ----------------------------------------------------------------------------
 # Security & Optimization Settings
@@ -110,7 +99,7 @@ elseif(MSVC)
     # Release PDB beside the exe symbolizes CI crash dumps; installs exclude it. /DEBUG would
     # otherwise drop the /OPT:REF and /OPT:ICF size optimizations.
     add_link_options("$<$<CONFIG:Release>:/DEBUG:FULL;/OPT:REF;/OPT:ICF>")
-    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL")
+    qgc_set_msvc_runtime()
     # Runs after qgc_enable_ipo(), whose /GL objects lld-link cannot link.
     qgc_set_msvc_linker()
 endif()

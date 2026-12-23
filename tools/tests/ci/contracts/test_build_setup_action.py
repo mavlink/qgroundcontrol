@@ -40,7 +40,8 @@ def test_java_is_installed_before_gradle_and_the_android_sdk() -> None:
     uses = _used_actions()
     java = uses.index("actions/setup-java")
     assert java < uses.index("gradle/actions/setup-gradle")
-    assert java < uses.index("android-actions/setup-android")
+    steps = [step.get("id") for step in get_steps(load_action("build-setup"))]
+    assert java < steps.index("android-sdk")
 
 
 def test_gradle_hashes_the_workspace_before_the_cpm_cache_and_qt_are_restored() -> None:

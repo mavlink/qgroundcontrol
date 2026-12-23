@@ -1,4 +1,4 @@
-"""CI builds take CMake and Ninja from build-config's pins, and Renovate tracks every pin there."""
+"""CI builds with the tools that tools/uv.lock locks, and Renovate tracks every pin in build-config."""
 
 from __future__ import annotations
 
@@ -8,58 +8,35 @@ import re
 from typing import Any
 
 import pytest
-from ci.runner.build_setup import SetupInputs, plan_setup
 from common.build_config import lookup_dotted
+from common.tool_version import uv_lock_version
+from packaging.version import Version
 
 from ..._helpers import REPO_ROOT, evaluate_expression, get_steps, load_action
-from .._workflows import local_action, step_groups, uses_action, uses_references
+from .._workflows import local_action, step_groups, uses_action
 
 CONFIG = json.loads((REPO_ROOT / ".github/build-config.json").read_text(encoding="utf-8"))
 RENOVATE = json.loads((REPO_ROOT / ".github/renovate.json").read_text(encoding="utf-8"))
-PINS = ("cmake_version", "ninja_version")
 
 
-def _version(value: str) -> tuple[int, ...]:
-    return tuple(int(part) for part in value.split("."))
-
-
-def _get_cmake() -> tuple[int, dict[str, Any]]:
+def test_ci_builds_with_the_locked_cmake_and_ninja() -> None:
     steps = get_steps(load_action("build-setup"))
-    (index,) = [i for i, step in enumerate(steps) if uses_action(step, "lukka/get-cmake")]
-    return index, steps[index]
+    (python,) = [step for step in steps if local_action(step) == "setup-python"]
+    assert python["with"]["groups"].split(",")[-1] == "cmake"
+    # Qt's installer runs CMake.
+    installs = [i for i, step in enumerate(steps) if local_action(step) == "qt-install"]
+    assert steps.index(python) < min(installs)
+    cmake = uv_lock_version("cmake")
+    assert cmake is not None
+    assert Version(cmake) >= Version(CONFIG["build"]["cmake_minimum_version"])
+    assert uv_lock_version("ninja") is not None
 
 
-def test_get_cmake_installs_the_build_config_pins() -> None:
-    _, step = _get_cmake()
-    assert step["with"]["cmakeVersion"] == "${{ steps.plan.outputs.cmake_version }}"
-    assert step["with"]["ninjaVersion"] == "${{ steps.plan.outputs.ninja_version }}"
-
-    outputs = plan_setup(SetupInputs("desktop", "linux", "linux_gcc_64"), CONFIG).outputs
-    for pin in PINS:
-        assert outputs[pin] == CONFIG["build"][pin]
-
-
-def test_get_cmake_precedes_the_python_environment_on_path() -> None:
-    """GITHUB_PATH prepends, so the later step wins over the build and dev groups' CMake."""
-    index, _ = _get_cmake()
-    steps = get_steps(load_action("build-setup"))
-    (python,) = [i for i, step in enumerate(steps) if local_action(step) == "setup-python"]
-    assert python < index
-
-
-def test_pinned_cmake_is_in_the_get_cmake_catalog_and_meets_the_minimum() -> None:
-    """get-cmake resolves versions from the catalog bundled in its release; tag vX bundles CMake X."""
-    # The action is pinned to a commit, so its version is the comment after the SHA.
-    (version,) = {
-        comment
-        for _, _, references in uses_references()
-        for uses, comment in references
-        if uses.startswith("lukka/get-cmake@")
-    }
-    tag = re.fullmatch(r"v(\d+\.\d+\.\d+)", version)
-    assert tag is not None
-    pinned = _version(CONFIG["build"]["cmake_version"])
-    assert _version(CONFIG["build"]["cmake_minimum_version"]) <= pinned <= _version(tag[1])
+def test_the_locked_nodejs_has_the_major_version_ci_uses() -> None:
+    """`just docs` runs the docs group's Node.js, and docs.yml the one docs/.nvmrc names."""
+    locked = uv_lock_version("nodejs-wheel")
+    assert locked is not None
+    assert Version(locked).major == int((REPO_ROOT / "docs/.nvmrc").read_text(encoding="utf-8"))
 
 
 def _tracked_pins() -> dict[str, str]:
@@ -83,19 +60,16 @@ def _rules_naming(name: str) -> list[dict[str, Any]]:
     ]
 
 
-def test_schema_requires_the_pins_and_renovate_tracks_them() -> None:
-    schema = json.loads((REPO_ROOT / ".github/build-config.schema.json").read_text())
-    assert set(PINS) <= set(schema["properties"]["build"]["required"])
-
+def test_renovate_tracks_every_pin() -> None:
     released_tools = {
-        pin["repository"]: pin["version"] for pin in CONFIG["tools"].values() if "repository" in pin
+        pin["repository"]: pin.get("version") or pin["tag"]
+        for pin in CONFIG["tools"].values()
+        if pin.keys() & {"version", "tag"}
     }
     appimage_tools = {pin["repository"]: pin["tag"] for pin in CONFIG["appimage"].values()}
     ca_bundle_date = re.fullmatch(r".*/cacert-(.+)\.pem", CONFIG["gstreamer"]["ca_bundle_url"])
     assert ca_bundle_date is not None
     assert _tracked_pins() == {
-        "lukka/get-cmake": CONFIG["build"]["cmake_version"],
-        "ninja-build/ninja": CONFIG["build"]["ninja_version"],
         "openssl/openssl": CONFIG["android"]["openssl_version"],
         "curl-ca-bundle": ca_bundle_date[1],
         **released_tools,
@@ -111,8 +85,8 @@ def test_schema_requires_the_pins_and_renovate_tracks_them() -> None:
     }
     assert disabled == rolling
 
-    # build-config.json also pins these releases' SHA-256 digests, which a bump must update by
-    # hand, so none may join the weekly group PR or open a PR before it is approved.
+    # build-config.json also pins these releases' SHA-256 digests, which Renovate cannot
+    # update, so none may join the weekly group PR or open a PR before it is approved.
     rules = RENOVATE["packageRules"]
     weekly = next(i for i, rule in enumerate(rules) if rule.get("groupName") == "all dependencies")
     held = {

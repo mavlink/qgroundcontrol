@@ -121,8 +121,9 @@ execute_process(
             "$ENV{QGC_MACOS_NOTARIZATION_PASSWORD}" --wait COMMAND_ERROR_IS_FATAL ANY
 )
 message(STATUS "QGC: Stapling notarization ticket to app bundle")
-# stapler fetches the ticket from Apple's CloudKit, whose connection drops now and then (exit 68).
-set(_staple_attempts 5)
+# stapler fetches the ticket from Apple's CloudKit, whose connection drops now and then (exit 68),
+# once for over three minutes. The waits add up to ten.
+set(_staple_attempts 6)
 set(_staple_attempt 1)
 while(TRUE)
     execute_process(COMMAND xcrun stapler staple "${QGC_STAGING_BUNDLE_PATH}" RESULT_VARIABLE _staple_rc)
@@ -132,7 +133,7 @@ while(TRUE)
     if(_staple_attempt GREATER_EQUAL _staple_attempts)
         message(FATAL_ERROR "QGC: Stapling failed after ${_staple_attempts} attempts (exit ${_staple_rc})")
     endif()
-    math(EXPR _backoff "${_staple_attempt} * 15")
+    math(EXPR _backoff "${_staple_attempt} * 40")
     message(WARNING "QGC: Stapling attempt ${_staple_attempt}/${_staple_attempts} failed (exit ${_staple_rc}); " "retrying in ${_backoff}s")
     execute_process(COMMAND "${CMAKE_COMMAND}" -E sleep "${_backoff}")
     math(EXPR _staple_attempt "${_staple_attempt} + 1")

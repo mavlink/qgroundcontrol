@@ -14,9 +14,7 @@ from unittest.mock import patch
 
 import pytest
 from ci.compile.cmake_helper import (
-    INCLUDE_PATH_VARIABLES,
     MAX_RETRIED_TESTS,
-    PACKAGE_INVENTORIES,
     BuildRun,
     _maybe_wrap_xvfb,
     configure_checks,
@@ -25,7 +23,6 @@ from ci.compile.cmake_helper import (
     main,
     merge_retry,
     retry_failed_tests,
-    system_header_digest,
     write_build_summary,
 )
 from ci.reporting.junit_report import passed_on_retry
@@ -109,7 +106,6 @@ CONFIGURE_INPUTS = {
 BUILD_INPUTS = {
     "INPUT_TARGET": "autogen",
     "INPUT_PARALLEL": "true",
-    "INPUT_PARALLEL_JOBS": "3",
     "INPUT_OUTPUT_FILE": "",
     "INPUT_REVIEWDOG": "false",
 }
@@ -170,7 +166,7 @@ def test_configure_reuses_check_results_from_the_cache_plan(
 ) -> None:
     monkeypatch.setenv("QGC_CHECK_RESULT_CACHE_DIR", "/work/.cache/ccache/qgc-configure-checks")
     monkeypatch.setenv("QGC_CHECK_RESULT_CACHE_SALT", "cpm=abc,image=ubuntu24-20261019.1")
-    monkeypatch.setattr("ci.compile.cmake_helper.system_header_digest", lambda: "0123abcd")
+    monkeypatch.setattr("qgc_tools.configure_inputs.system_header_digest", lambda: "0123abcd")
 
     config = _run_configure(monkeypatch, venv_python, "--preset", "Linux")
 
@@ -178,55 +174,6 @@ def test_configure_reuses_check_results_from_the_cache_plan(
         "-DQGC_CHECK_RESULT_CACHE_DIR:PATH=/work/.cache/ccache/qgc-configure-checks",
         "-DQGC_CHECK_RESULT_CACHE_SALT:STRING=cpm=abc,image=ubuntu24-20261019.1,system=0123abcd",
     ]
-
-
-class _FakeInventory:
-    """Stands in for the package manager that system_header_digest queries."""
-
-    def __init__(self, monkeypatch: pytest.MonkeyPatch, tool: str | None, stdout: str = "") -> None:
-        self.stdout = stdout
-        self.commands: list[tuple[str, ...]] = []
-        monkeypatch.setattr(
-            "ci.compile.cmake_helper.shutil.which", lambda name: name if name == tool else None
-        )
-        monkeypatch.setattr("ci.compile.cmake_helper.subprocess.run", self.run)
-        monkeypatch.setattr("ci.compile.cmake_helper.HOMEBREW_CELLARS", ())
-        for name in INCLUDE_PATH_VARIABLES:
-            monkeypatch.delenv(name, raising=False)
-
-    def run(self, command, **_kwargs) -> subprocess.CompletedProcess[str]:
-        self.commands.append(tuple(command))
-        return subprocess.CompletedProcess(command, 0, self.stdout, "")
-
-
-def test_system_header_digest_tracks_installed_packages(monkeypatch: pytest.MonkeyPatch) -> None:
-    inventory = _FakeInventory(monkeypatch, "dpkg-query", "libc6-dev=2.39\nlibudev-dev=255\n")
-    with_udev = system_header_digest()
-    assert inventory.commands == [PACKAGE_INVENTORIES[0]]
-
-    inventory.stdout = "libudev-dev=255\nlibc6-dev=2.39\n"
-    assert system_header_digest() == with_udev, "package order must not matter"
-
-    inventory.stdout = "libc6-dev=2.39\n"
-    assert system_header_digest() != with_udev
-
-
-def test_system_header_digest_tracks_include_paths_and_homebrew(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    _FakeInventory(monkeypatch, None)
-    baseline = system_header_digest()
-
-    monkeypatch.setenv(
-        "INCLUDE", r"C:\Program Files (x86)\Windows Kits\10\include\10.0.26100.0\ucrt"
-    )
-    windows_sdk = system_header_digest()
-    assert windows_sdk != baseline
-
-    cellar = tmp_path / "Cellar"
-    (cellar / "libusb/1.0.29").mkdir(parents=True)
-    monkeypatch.setattr("ci.compile.cmake_helper.HOMEBREW_CELLARS", (cellar,))
-    assert system_header_digest() != windows_sdk
 
 
 @pytest.mark.parametrize(
@@ -265,7 +212,7 @@ def test_build_reads_action_inputs(monkeypatch: pytest.MonkeyPatch, tmp_path: Pa
     build = _fake_build(monkeypatch, 0)
     assert main(["build"]) == 0
 
-    assert build.commands == [["cmake", "--build", ".", "--target", "autogen", "--parallel", "3"]]
+    assert build.commands == [["cmake", "--build", ".", "--target", "autogen", "--parallel"]]
     assert build.logs == [str(tmp_path / "build-output.log")]
 
 
@@ -925,6 +872,25 @@ def test_successful_configure_logs_plainly_and_reports_check_reuse(
 )
 def test_configure_check_reuse(line: str, expected: str) -> None:
     assert configure_checks(f"{line}\n") == expected
+
+
+@pytest.mark.parametrize(
+    ("line", "saved"),
+    [
+        ("-- QGC: Saved 576 configure-check results to /c/x.cmake", "true"),
+        ("-- QGC: Reused 576 configure-check results from /c/x.cmake", "false"),
+    ],
+)
+def test_configure_reports_whether_it_saved_check_results(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, gh_output: Path, line: str, saved: str
+) -> None:
+    def fake_configure(_config: CMakeConfig, *, log_file: Path) -> int:
+        log_file.write_text(f"{line}\n", encoding="utf-8")
+        return 0
+
+    monkeypatch.setattr("ci.compile.cmake_helper.configure", fake_configure)
+    assert main(["configure", "--preset", "Linux", "--build-dir", str(tmp_path)]) == 0
+    assert read_github_file(gh_output)["check_results_saved"] == saved
 
 
 def test_configure_that_raises_still_reports_its_failure_and_logs_artifact(

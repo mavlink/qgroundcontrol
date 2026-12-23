@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from qgc_tools.configure_inputs import SYSROOT_PACKAGE_LIST
 
 from .._helpers import REPO_ROOT, completed, load_script
 
@@ -148,6 +149,7 @@ def test_sysroot_packages_come_only_from_the_cross_arm64_category(module, monkey
     assert query[query.index("--category") + 1] == "cross_arm64"
     (depends,) = (command for command in commands if command[0] == "apt-cache")
     assert [arg for arg in depends if ":" in arg] == ["libfoo-dev:arm64", "libbar:arm64"]
+    assert (tmp_path / "sysroot" / SYSROOT_PACKAGE_LIST).read_text() == "libfoo-dev.deb\n"
 
 
 def test_missing_container_sdk_stops_before_building(module, monkeypatch):
@@ -324,6 +326,20 @@ def test_container_cache_paths_do_not_inherit_host_paths(module, monkeypatch, tm
     assert calls[0] == ["ccache", "--zero-stats"]
 
 
+@pytest.mark.parametrize("age", ["", "3d"])
+def test_container_evicts_unused_objects_only_when_ci_sets_the_age(module, monkeypatch, age):
+    script = module("deploy/docker/entrypoint.py")
+    monkeypatch.setenv("QGC_CCACHE_EVICT_OLDER_THAN", age)
+    monkeypatch.setattr(script.shutil, "which", lambda _: "/usr/bin/ccache")
+    monkeypatch.setattr(script, "initialize_caches", lambda source: None)
+    monkeypatch.setattr(script, "build", lambda build_type, timings: None)
+    monkeypatch.setattr(script, "write_performance_report", lambda *args: None)
+    calls = []
+    monkeypatch.setattr(script.subprocess, "run", lambda command, **kwargs: calls.append(command))
+    assert script.main(["Release"]) == 0
+    assert calls == ([["ccache", "--evict-older-than", age]] if age else [])
+
+
 def test_failed_build_keeps_failed_phase_time_and_diagnostics(module, monkeypatch, tmp_path):
     script = module("deploy/docker/entrypoint.py")
     monkeypatch.setenv("ANDROID_SDK_ROOT", "")
@@ -354,13 +370,62 @@ def test_docker_forwards_budgets_but_not_host_paths(module, monkeypatch, tmp_pat
     monkeypatch.setenv("CCACHE_DIR", "/host/cache")
     monkeypatch.setenv("CPM_SOURCE_CACHE", "/host/cpm")
     monkeypatch.setenv("MOCCACHE_MAX_SIZE", "256M")
+    monkeypatch.setenv("QGC_CCACHE_EVICT_OLDER_THAN", "3d")
     calls = []
     monkeypatch.setattr(script.subprocess, "run", lambda command, **kwargs: calls.append(command))
     script.run_image("builder", "Release")
     assert "CCACHE_MAXSIZE=2G" in calls[0]
     assert "MOCCACHE_MAX_SIZE=256M" in calls[0]
+    assert "QGC_CCACHE_EVICT_OLDER_THAN=3d" in calls[0]
     assert not any("/host/" in arg for arg in calls[0])
     assert f"{tmp_path}:/project/source" in calls[0]
+
+
+def test_container_configure_reuses_check_results_kept_in_the_checkout(
+    module, monkeypatch, tmp_path
+):
+    host = module("deploy/docker/run_docker.py")
+    container = module("deploy/docker/entrypoint.py")
+    monkeypatch.setenv("SOURCE_DIR", str(tmp_path))
+    monkeypatch.setenv("QGC_CHECK_RESULT_CACHE_DIR", str(tmp_path / ".cache/ccache/checks"))
+    monkeypatch.setenv("QGC_CHECK_RESULT_CACHE_SALT", "cpm=abc")
+    for name in ("ANDROID_SDK_ROOT", "SYSROOT"):
+        monkeypatch.delenv(name, raising=False)
+    calls = []
+    monkeypatch.setattr(host.subprocess, "run", lambda command, **kwargs: calls.append(command))
+    monkeypatch.setattr("qgc_tools.configure_inputs.system_header_digest", lambda: "0123abcd")
+    host.run_image("builder", "Release")
+    run = calls.pop()
+    for name in ("QGC_CHECK_RESULT_CACHE_DIR", "QGC_CHECK_RESULT_CACHE_SALT"):
+        (value,) = (arg for arg in run if arg.startswith(f"{name}="))
+        monkeypatch.setenv(name, value.partition("=")[2])
+
+    container.build("Release")
+    assert {
+        "-DQGC_CHECK_RESULT_CACHE_DIR:PATH=/project/source/.cache/ccache/checks",
+        "-DQGC_CHECK_RESULT_CACHE_SALT:STRING=cpm=abc,system=0123abcd",
+    } <= set(calls[0])
+
+
+@pytest.mark.parametrize("value", [None, "false"])
+def test_container_skips_the_appimage_only_when_asked(module, monkeypatch, tmp_path, value):
+    host = module("deploy/docker/run_docker.py")
+    container = module("deploy/docker/entrypoint.py")
+    monkeypatch.setenv("SOURCE_DIR", str(tmp_path))
+    for name in ("ANDROID_SDK_ROOT", "SYSROOT", "QGC_CREATE_APPIMAGE"):
+        monkeypatch.delenv(name, raising=False)
+    if value:
+        monkeypatch.setenv("QGC_CREATE_APPIMAGE", value)
+    calls = []
+    monkeypatch.setattr(host.subprocess, "run", lambda command, **kwargs: calls.append(command))
+    host.run_image("builder", "Release")
+    assert [arg for arg in calls.pop() if "APPIMAGE" in arg] == (
+        [f"QGC_CREATE_APPIMAGE={value}"] if value else []
+    )
+    container.build("Release")
+    assert [arg for arg in calls[0] if "CREATE_APPIMAGE" in arg] == (
+        [f"-DQGC_CREATE_APPIMAGE={value}"] if value else []
+    )
 
 
 def test_docker_turns_the_launchers_off_in_the_container_for_a_release_tag(
@@ -467,3 +532,66 @@ def test_qgc_android_rejects_missing_commands_and_unknown_abis(tmp_path, args):
     result = _qgc_android(tmp_path, "x86_64", *args)
     assert result.returncode == 2
     assert "arm64-v8a" in result.stderr
+
+
+@pytest.mark.parametrize(
+    ("installed", "docker_daemon", "expected"),
+    [
+        ({"docker", "podman"}, True, "docker"),
+        ({"docker", "podman"}, False, "podman"),
+        ({"docker"}, False, None),
+        (set(), False, None),
+    ],
+)
+def test_container_engine_must_answer(module, monkeypatch, installed, docker_daemon, expected):
+    script = module("deploy/docker/run_docker.py")
+    monkeypatch.setattr(script.shutil, "which", lambda name: name if name in installed else None)
+    monkeypatch.setattr(
+        script.subprocess,
+        "run",
+        lambda command, **kwargs: subprocess.CompletedProcess(
+            command, int(command[0] == "docker" and not docker_daemon)
+        ),
+    )
+    if expected is None:
+        with pytest.raises(FileNotFoundError, match="nor Podman"):
+            script.container_engine()
+    else:
+        assert script.container_engine() == expected
+
+
+@pytest.mark.parametrize("engine", ["docker", "podman"])
+@pytest.mark.parametrize("worktree", [False, True])
+def test_just_in_a_container_keeps_its_build_apart(
+    module, monkeypatch, tmp_path, engine: str, worktree: bool
+):
+    script = module("deploy/docker/run_docker.py")
+    root = tmp_path / "checkout"
+    git = tmp_path / "main/.git" if worktree else root / ".git"
+    monkeypatch.setattr(script, "REPO_ROOT", root)
+    monkeypatch.setattr(script, "container_engine", lambda: engine)
+    monkeypatch.setenv("LABELS", "Unit")
+    monkeypatch.setenv("CMAKE_PREFIX_PATH", "/host/prefix")
+    calls = []
+
+    def run(command, **kwargs):
+        calls.append(command)
+        return subprocess.CompletedProcess(command, 3, stdout=f"{git}\n")
+
+    monkeypatch.setattr(script.subprocess, "run", run)
+    assert script.main(["just", "test", "--flag", "a b"]) == 3
+
+    command = calls[-1]
+    volumes = {command[i + 1] for i, arg in enumerate(command) if arg == "--volume"}
+    state = root / ".cache/container"
+    assert {
+        f"{root}:{root}",
+        f"{state}/build:{root}/build",
+        f"{state}/tools/.venv:{root}/tools/.venv",
+    } <= volumes
+    assert all(Path(volume.split(":")[0]).is_dir() for volume in volumes)
+    assert (f"{git}:{git}" in volumes) is worktree
+    assert "LABELS=Unit" in command
+    assert not any("/host/" in arg for arg in command)
+    assert ("--userns=keep-id" in command) is (engine == "podman")
+    assert command[-4:] == ["just", "test", "--flag", "a b"]

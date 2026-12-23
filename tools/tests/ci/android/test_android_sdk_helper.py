@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 import subprocess
 from typing import TYPE_CHECKING, Any
 
@@ -13,145 +14,59 @@ from ..._helpers import REPO_ROOT, get_steps, load_action, load_workflow
 if TYPE_CHECKING:
     from pathlib import Path
 
-SDK_ARGS = ["--ndk-version", "27.0.12077973", "--platform", "36", "--build-tools", "36.0.0"]
+
+@pytest.mark.parametrize("missing", ["ANDROID_SDK_ROOT", "JAVA_HOME"])
+def test_missing_environment_fails(monkeypatch, capsys, missing: str) -> None:
+    monkeypatch.setenv("ANDROID_SDK_ROOT", "/sdk")
+    monkeypatch.setenv("JAVA_HOME", "/jdk")
+    monkeypatch.delenv(missing)
+    assert mod.main([]) == 1
+    assert f"{missing} not set" in capsys.readouterr().out
 
 
-def _argv(tmp_path: Path) -> list[str]:
-    return [*SDK_ARGS, "--workspace", str(tmp_path / "workspace")]
-
-
-def _setup_env(monkeypatch, tmp_path: Path, *, runner_os: str = "Linux") -> tuple[Path, Path]:
-    sdk_root = tmp_path / "sdk"
-    ndk_dir = sdk_root / "ndk" / "27.0.12077973"
-    ndk_dir.mkdir(parents=True)
-    workspace = tmp_path / "workspace"
-    (workspace / "android").mkdir(parents=True)
-    gh_env = tmp_path / "gh_env"
-    gh_env.write_text("")
-    monkeypatch.setenv("ANDROID_SDK_ROOT", str(sdk_root))
-    monkeypatch.setenv("GITHUB_ENV", str(gh_env))
-    monkeypatch.setenv("RUNNER_OS", runner_os)
-    return gh_env, sdk_root
-
-
-def test_missing_sdk_root_exits(monkeypatch, capsys) -> None:
-    monkeypatch.delenv("ANDROID_SDK_ROOT", raising=False)
-    assert mod.main(SDK_ARGS) == 1
-    assert "ANDROID_SDK_ROOT not set" in capsys.readouterr().out
-
-
-def test_missing_ndk_path_exits(monkeypatch, tmp_path: Path, capsys) -> None:
-    sdk_root = tmp_path / "sdk"
-    sdk_root.mkdir()  # SDK exists but NDK subdir doesn't
-    monkeypatch.setenv("ANDROID_SDK_ROOT", str(sdk_root))
-    monkeypatch.setenv("RUNNER_OS", "Linux")
+@pytest.mark.parametrize("windows", [False, True])
+def test_installs_the_sdk_and_exports_its_paths(
+    monkeypatch, tmp_path: Path, gh_env: Path, windows: bool
+) -> None:
+    sdk, path_file = tmp_path / "sdk", tmp_path / "path"
+    monkeypatch.setenv("ANDROID_SDK_ROOT", str(sdk))
+    monkeypatch.setenv("JAVA_HOME", str(tmp_path / "jdk"))
+    monkeypatch.setenv("GITHUB_PATH", str(path_file))
+    monkeypatch.setattr(mod, "is_windows", lambda: windows)
+    installs: list[tuple[Any, ...]] = []
     monkeypatch.setattr(
-        subprocess,
-        "run",
-        lambda cmd, **kw: subprocess.CompletedProcess(cmd, 0),
+        mod,
+        "install_sdk",
+        lambda *args, **kwargs: installs.append((*args, kwargs)) or sdk / "ndk/27.2.1",
     )
-    assert mod.main(SDK_ARGS) == 1
-    assert "NDK path not found after installation" in capsys.readouterr().out
+    gradle: list[tuple[list[str], dict[str, Any]]] = []
+    monkeypatch.setattr(mod, "run_with_retry", lambda cmd, **kw: gradle.append((cmd, kw)))
 
+    assert mod.main(["--workspace", str(tmp_path)]) == 0
 
-def test_unix_invokes_sdkmanager_and_gradlew(monkeypatch, tmp_path: Path) -> None:
-    gh_env, _ = _setup_env(monkeypatch, tmp_path, runner_os="Linux")
-    calls: list[list[str]] = []
-    monkeypatch.setattr(
-        subprocess,
-        "run",
-        lambda cmd, **kw: calls.append(list(cmd)) or subprocess.CompletedProcess(cmd, 0),
-    )
-
-    assert mod.main(_argv(tmp_path)) == 0
-    env = gh_env.read_text()
-    assert "ANDROID_NDK_ROOT=" in env
-    assert "ANDROID_NDK_HOME=" in env
-    assert "ANDROID_NDK=" in env
-    assert calls[0] == [
-        "sdkmanager",
-        "platform-tools",
-        "platforms;android-36",
-        "build-tools;36.0.0",
+    assert installs == [(sdk, tmp_path / "jdk", {"accept_licenses": True})]
+    ndk = (sdk / "ndk/27.2.1").as_posix()
+    assert gh_env.read_text().splitlines() == [
+        f"{name}={ndk}" for name in ("ANDROID_NDK_ROOT", "ANDROID_NDK_HOME", "ANDROID_NDK")
     ]
-    assert calls[1] == ["sdkmanager", "ndk;27.0.12077973"]
-    assert calls[2][-1] == "--version"
-    assert calls[2][0].endswith("/android/gradlew")
+    assert path_file.read_text().splitlines() == [
+        str(sdk / "platform-tools"),
+        str(sdk / "cmdline-tools/latest/bin"),
+    ]
+    wrapper = "gradlew.bat" if windows else "gradlew"
+    assert gradle == [([str(tmp_path / "android" / wrapper), "--version"], {"timeout": 300})]
 
 
-def test_windows_uses_bat_paths(monkeypatch, tmp_path: Path) -> None:
-    _, sdk_root = _setup_env(monkeypatch, tmp_path, runner_os="Windows")
-    sdkmanager = sdk_root / "cmdline-tools" / "latest" / "bin" / "sdkmanager.bat"
-    sdkmanager.parent.mkdir(parents=True)
-    sdkmanager.write_text("")
-    calls: list[list[str]] = []
-    monkeypatch.setattr(
-        subprocess,
-        "run",
-        lambda cmd, **kw: calls.append(list(cmd)) or subprocess.CompletedProcess(cmd, 0),
-    )
+def test_a_failed_install_is_reported(monkeypatch, capsys) -> None:
+    monkeypatch.setenv("ANDROID_SDK_ROOT", "/sdk")
+    monkeypatch.setenv("JAVA_HOME", "/jdk")
 
-    assert mod.main(_argv(tmp_path)) == 0
-    assert calls[0][0] == str(sdkmanager)
-    assert calls[1] == [str(sdkmanager), "ndk;27.0.12077973"]
-    assert calls[2][0].endswith("gradlew.bat")
+    def fail(*_args: Any, **_kwargs: Any) -> None:
+        raise subprocess.CalledProcessError(1, ["sdkmanager"])
 
-
-def test_gradle_probe_retains_timeout(monkeypatch, tmp_path: Path) -> None:
-    _setup_env(monkeypatch, tmp_path)
-    calls: list[tuple[list[str], dict[str, Any]]] = []
-
-    def run_with_retry(command: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
-        calls.append((command, kwargs))
-        return subprocess.CompletedProcess(command, 0)
-
-    monkeypatch.setattr(mod, "run_with_retry", run_with_retry)
-
-    assert mod.main(_argv(tmp_path)) == 0
-
-    assert calls[-1][0][-1] == "--version"
-    assert calls[-1][1]["timeout"] == 300
-
-
-def test_windows_prefers_versioned_when_no_latest(monkeypatch, tmp_path: Path) -> None:
-    _, sdk_root = _setup_env(monkeypatch, tmp_path, runner_os="Windows")
-    for version in ("9.0", "10.0", "custom"):
-        bat = sdk_root / "cmdline-tools" / version / "bin" / "sdkmanager.bat"
-        bat.parent.mkdir(parents=True)
-        bat.write_text("")
-    monkeypatch.setattr(
-        subprocess,
-        "run",
-        lambda cmd, **kw: subprocess.CompletedProcess(cmd, 0),
-    )
-
-    assert (
-        mod._find_sdkmanager(str(sdk_root)).replace("\\", "/").endswith("10.0/bin/sdkmanager.bat")
-    )
-
-
-def test_windows_missing_sdkmanager_exits(monkeypatch, tmp_path: Path, capsys) -> None:
-    _setup_env(monkeypatch, tmp_path, runner_os="Windows")
-    with pytest.raises(SystemExit) as exc:
-        mod.main(_argv(tmp_path))
-    assert exc.value.code == 1
-    assert "sdkmanager.bat not found" in capsys.readouterr().out
-
-
-def test_ndk_retry_cleanup_failure_propagates(monkeypatch, tmp_path: Path) -> None:
-    ndk_path = tmp_path / "sdk" / "ndk" / "27.0.12077973"
-    ndk_path.mkdir(parents=True)
-    monkeypatch.setattr(
-        subprocess,
-        "run",
-        lambda cmd, **kw: (_ for _ in ()).throw(
-            subprocess.CalledProcessError(returncode=1, cmd=cmd)
-        ),
-    )
-    monkeypatch.setattr(mod.shutil, "rmtree", lambda _path: (_ for _ in ()).throw(OSError("busy")))
-
-    with pytest.raises(OSError, match="busy"):
-        mod._install_ndk("sdkmanager", "27.0.12077973", ndk_path)
+    monkeypatch.setattr(mod, "install_sdk", fail)
+    assert mod.main([]) == 1
+    assert "Installing the Android SDK failed" in capsys.readouterr().out
 
 
 def test_build_setup_targets_first_installed_android_abi() -> None:
@@ -176,40 +91,11 @@ def test_build_setup_targets_first_installed_android_abi() -> None:
         assert step["with"]["export-env"] == "false"
 
 
-@pytest.mark.usefixtures("gh_env")
-def test_sdk_versions_default_to_build_config(monkeypatch, tmp_path: Path) -> None:
-    config = tmp_path / "build-config.json"
-    config.write_text(
-        '{"android": {"ndk_full_version": "27.2.1", "platform": "36", "build_tools": "36.0.0"}}'
-    )
-    monkeypatch.setenv("CONFIG_FILE", str(config))
-    monkeypatch.setenv("ANDROID_SDK_ROOT", str(tmp_path / "sdk"))
-    monkeypatch.setenv("RUNNER_OS", "Linux")
-    calls: list[list[str]] = []
-
-    def run_with_retry(command: list[str], **_kwargs: Any) -> subprocess.CompletedProcess[str]:
-        calls.append(command)
-        (tmp_path / "sdk" / "ndk" / "27.2.1").mkdir(parents=True, exist_ok=True)
-        return subprocess.CompletedProcess(command, 0)
-
-    monkeypatch.setattr(mod, "run_with_retry", run_with_retry)
-    mod.main(["--workspace", str(tmp_path)])
-    assert calls[:2] == [
-        ["sdkmanager", "platform-tools", "platforms;android-36", "build-tools;36.0.0"],
-        ["sdkmanager", "ndk;27.2.1"],
-    ]
-
-    config.write_text('{"android": {}}')
-    with pytest.raises(SystemExit) as exc:
-        mod.main([])
-    assert exc.value.code == 2
-
-
 def test_debug_keystore_signs_with_throwaway_key_and_exports_qt_env(
     monkeypatch, tmp_path: Path, gh_env: Path
 ) -> None:
     monkeypatch.setenv("RUNNER_TEMP", str(tmp_path))
-    monkeypatch.setattr(mod.shutil, "which", lambda name: f"/jdk/bin/{name}")
+    monkeypatch.setattr(shutil, "which", lambda name: f"/jdk/bin/{name}")
     calls: list[list[str]] = []
     monkeypatch.setattr(
         subprocess,
@@ -248,7 +134,7 @@ def test_debug_keystore_requires_a_location_and_keytool(
         mod.main(["debug-keystore"])
     assert exc.value.code == 2
 
-    monkeypatch.setattr(mod.shutil, "which", lambda _name: None)
+    monkeypatch.setattr(shutil, "which", lambda _name: None)
     with pytest.raises(SystemExit) as exc:
         mod.main(["debug-keystore", "--keystore", str(tmp_path / "debug.keystore")])
     assert exc.value.code == 1

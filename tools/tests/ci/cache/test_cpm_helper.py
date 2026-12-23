@@ -6,29 +6,12 @@ import json
 import sys
 
 import pytest
-from ci.cache.cpm_helper import (
-    compute_cpm_fingerprint,
-    compute_gstreamer_fingerprint,
-)
+from ci.cache.cpm_helper import compute_gstreamer_fingerprint
+from qgc_tools.configure_inputs import compute_cpm_fingerprint
 
 from ..._helpers import commit_files, git
 
 pytestmark = pytest.mark.windows
-
-
-class TestFingerprint:
-    def test_fingerprint_changes_when_dependency_file_changes(self, tmp_path):
-        (tmp_path / "cmake/modules").mkdir(parents=True)
-        (tmp_path / ".github").mkdir()
-        (tmp_path / "CMakeLists.txt").write_text("project(QGC)\nCPMAddPackage(NAME foo)\n")
-        (tmp_path / "cmake/modules/CPM.cmake").write_text("# helper\n")
-        (tmp_path / ".github/build-config.json").write_text("{}\n")
-
-        before = compute_cpm_fingerprint(tmp_path)
-        (tmp_path / "CMakeLists.txt").write_text("project(QGC)\nCPMAddPackage(NAME bar)\n")
-        after = compute_cpm_fingerprint(tmp_path)
-
-        assert before != after
 
 
 def test_gstreamer_fingerprint_follows_only_what_decides_an_sdk_tree(tmp_path):
@@ -43,43 +26,6 @@ def test_gstreamer_fingerprint_follows_only_what_decides_an_sdk_tree(tmp_path):
     before = fingerprint("6.10", "1.28.4", "coreelements")
     assert fingerprint("6.11", "1.28.4", "playback") == before
     assert fingerprint("6.11", "1.28.5", "playback") != before
-
-
-def test_fingerprint_includes_dependency_defaults_and_patches(tmp_path):
-    (tmp_path / "cmake").mkdir()
-    (tmp_path / "src").mkdir()
-    options = tmp_path / "cmake/CustomOptions.cmake"
-    options.write_text('set(QGC_MAVLINK_GIT_TAG "one")\n')
-    before = compute_cpm_fingerprint(tmp_path)
-    options.write_text('set(QGC_MAVLINK_GIT_TAG "two")\n')
-    changed = compute_cpm_fingerprint(tmp_path)
-    assert before != changed
-    (tmp_path / "src/dependency.patch").write_text("a patch\n")
-    patched = compute_cpm_fingerprint(tmp_path)
-    assert changed != patched
-    # The sparse checkout module declares no package but decides what a cached checkout holds.
-    (tmp_path / "cmake/modules").mkdir()
-    (tmp_path / "cmake/modules/GitSparseCheckout.cmake").write_text("function(checkout)\n")
-    assert patched != compute_cpm_fingerprint(tmp_path)
-
-
-def test_fingerprint_ignores_build_scripts_without_dependency_declarations(tmp_path):
-    (tmp_path / "cmake").mkdir()
-    (tmp_path / "src/Lib").mkdir(parents=True)
-    helpers = tmp_path / "cmake/Helpers.cmake"
-    sources = tmp_path / "src/CMakeLists.txt"
-    declaring = tmp_path / "src/Lib/Lib.cmake"
-    helpers.write_text("# Call after CPMAddPackage() with the target name\n")
-    sources.write_text("target_sources(QGC PRIVATE a.cc)\n")
-    declaring.write_text("CPMAddPackage(NAME lib VERSION 1)\n")
-    before = compute_cpm_fingerprint(tmp_path)
-
-    helpers.write_text("# Call after CPMAddPackage() with the library target name\n")
-    sources.write_text("target_sources(QGC PRIVATE a.cc b.cc)\n")
-    assert compute_cpm_fingerprint(tmp_path) == before
-
-    declaring.write_text("CPMAddPackage(NAME lib VERSION 2)\n")
-    assert compute_cpm_fingerprint(tmp_path) != before
 
 
 def _seed(tmp_path):

@@ -33,9 +33,9 @@ reports its unexpanded name) or path-filtered workflows (they report nothing whe
 | --- | --- | --- |
 | Linux, Windows, MacOS, Android, iOS | Always; builds follow change detection | `just configure`, `just build`, `just test`; more under [A check failed](#a-check-failed) |
 | Docker | Unless only `docs/` changed; legs follow change detection | `just docker` |
-| pre-commit-required / pre-commit-required-wip / pre-commit-optional | Always, and on merge groups | `uv run --frozen --project tools --group dev python tools/pre_commit.py --changed --category required` (or `required-wip` / `optional`) |
+| pre-commit-required (its `required-wip` and `optional` jobs are advisory) | Always, and on merge groups | `uv run --frozen --project tools --group dev python tools/pre_commit.py --changed --category required` (or `required-wip` / `optional`) |
 | CodeQL | Always, and on merge groups | — |
-| Dependency Review | Always | — |
+| Dependency Review | Always | Tool pins: `python tools/update_tool.py --check` |
 | PR Checks | When opened, reopened, edited, or pushed to: title check (fails its `Validate PR Title` job), size and path labels (advisory) | Title: [Conventional Commits](../AGENTS.md#commit--review-conventions), subject of at most 80 characters |
 | CI Scripts | `.github/`, `tools/`, `deploy/`, CMake files, tool configuration | `just test-python` |
 | Code Analysis | Compiled `src/` files, `cmake/`, analysis tooling | `just analyze` |
@@ -63,17 +63,17 @@ manual = `workflow_dispatch`, all = those five; "(paths)" = path filter. Package
 | `ios.yml` | all | Device IPA, simulator boot test | TestFlight on tags |
 | `docker.yml` | PR, push, tag, manual | Builder images; containerized Linux and Android builds | GHCR on pushes, Docker Hub on tags |
 | `devcontainer.yml` | PR and `master` push (paths), tag, manual | Build and smoke-test the Dev Container image | `ghcr.io/mavlink/qgc-dev`: `latest` on `master`, `vX.Y.Z` on tags |
-| `vm-builds.yml` | PR and push (paths), manual | Builds inside the Multipass and Vagrant VMs | — |
+| `vm-builds.yml` | PR and push (paths), manual | Builds inside the Multipass and Vagrant VMs, and by the quick start on a bare Ubuntu | — |
 | `flatpak.yml` | manual | Flatpak build | — |
 | `_detect-changes.yml` | Called by the platform workflows and Docker | Change detection; Android and Docker matrices | — |
 | `build-results.yml` | Completion of a PR workflow | Build Results comment; inline Code Analysis review | PR comment, review |
 | `publish.yml` | Completion of Linux, Windows, MacOS, or Android; manual | Publish a commit's packages once all four built it | `daily` prerelease on `master`; S3 `builds/<ref>/`; `latest/`, release files on tags |
-| `pre-commit*.yml` | PR, MG, push | Required, WIP and optional pre-commit checks on changed files | — |
+| `pre-commit.yml` | PR, MG, push | Required, and advisory WIP and optional, pre-commit checks on changed files | — |
 | `ci-scripts.yml` | PR and push (paths), manual | Python tests on Linux; `windows`-marked tests on Windows | — |
 | `analysis.yml` | PR and `master` push (paths), manual | clang-tidy and Clazy; manual IWYU, qmllint, ThreadSanitizer | — |
 | `codeql.yml` | PR, MG, push, manual | CodeQL for Actions, Java/Kotlin, Python | Code scanning |
 | `clusterfuzzlite.yml` | PR (paths) | MAVLink parser fuzzing | — |
-| `dependency-review.yml` | PR | Fail on new dependencies with high or critical advisories | — |
+| `dependency-review.yml` | PR | Fail on new dependencies with high or critical advisories, and on changed tool pins whose digests are not the published ones | — |
 | `pr-checks.yml` | `pull_request_target` | PR title check; size and path labels | Labels |
 | `check-links.yml` | PR and `master` push (paths), manual | Markdown link check (lychee) | — |
 | `docs.yml` | PR and push (paths), manual | VitePress build of the guides | `mavlink/docs.qgroundcontrol.com` outside PRs |
@@ -87,6 +87,7 @@ manual = `workflow_dispatch`, all = those five; "(paths)" = path filter. Package
 | `runner-images.yml` | Weekly, manual | Build, test, and promote the RunsOn AMI | AMI |
 | `cache-cleanup.yml` | Every six hours, PR closed, manual | Delete superseded GitHub caches and compiler-cache snapshot artifacts | — |
 | `build-profile.yml` | manual | CMake build profiling | — |
+| `rerun-transient.yml` | Completion of a `master` platform, Docker, Dev Container or VM build | [Rerun jobs once](ci-notes/runners.md#automatic-reruns) after a known transient failure | — |
 | `scorecard.yml` | `master` push, manual | OpenSSF Scorecard | Code scanning |
 | `stale.yml` | Daily, manual | Label and close stale issues | — |
 | `welcome.yml` | First issue or PR opened | Welcome comment | — |
@@ -113,9 +114,9 @@ Rules CI relies on, each with the test that fails when it breaks. Tests are in
 | `build-results.yml` triggers on every workflow that runs on pull requests, except those `REFRESHED_BY` pairs with a trigger that runs on every pull request | `test_platform_workflow_names.py::test_build_results_triggers_on_every_pull_request_workflow` |
 | Every workflow a release tag starts checks that a `Stable*` branch contains the tag, in a job its other jobs need | `test_workflow_triggers.py::test_release_tag_workflows_check_the_stable_branch_before_their_other_jobs` |
 | The PR title check and the `commit-msg` hook agree | `test_workflow_security_policy.py::test_pr_title_check_agrees_with_the_commit_message_hook` |
-| Renovate tracks the CMake, Ninja, OpenSSL, `tools`, AppImage, and iOS CA bundle pins in `build-config.json`; those with hand-updated digests wait for approval | `test_build_tools_contract.py::test_schema_requires_the_pins_and_renovate_tracks_them` |
+| Renovate tracks the OpenSSL, `tools`, AppImage, and iOS CA bundle pins in `build-config.json`; those with hand-updated digests wait for approval | `test_build_tools_contract.py::test_renovate_tracks_every_pin` |
 | Renovate tracks every GitHub package CMake fetches, or the test lists it as exempt | `test_renovate_cpm_pins.py::test_every_github_cpm_package_is_tracked_by_renovate_or_exempt` |
-| The locked local CMake has the major version CI pins | `test_cmake_version_alignment.py::test_the_locked_cmake_has_the_major_version_ci_pins` |
+| CI builds with the CMake and Ninja that `tools/uv.lock` locks | `test_build_tools_contract.py::test_ci_builds_with_the_locked_cmake_and_ninja` |
 | `just test-python` and CI install the same dependency groups | `test_ci_scripts_workflow.py::test_just_test_python_installs_the_dependency_groups_ci_does` |
 | Every file the CI Scripts jobs check out also triggers the workflow | `test_ci_scripts_workflow.py::test_every_file_the_test_jobs_check_out_triggers_the_workflow` |
 | Android's USB serial C++ and Java agree on the codes and constants they share | `test_android_serial_jni_contract.py` |
@@ -210,14 +211,14 @@ Rules CI relies on, each with the test that fails when it breaks. Tests are in
 
 ### Bump a pinned tool
 
-1. Change the version in `.github/build-config.json` ([schema](build-config.schema.json)).
-2. Replace its SHA-256 digests by hand, one per listed OS and architecture; nothing computes them.
-3. Run `just validate-configs` and `just test-python`. The CMake pin cannot exceed the
-   `lukka/get-cmake` version ([dependencies.md](ci-notes/dependencies.md#cmake-ninja-and-qt-in-ci)).
-4. Renovate's PR for a pin with digests waits for approval on the Dependency Dashboard and changes
-   only the version: push the digests to it. Bump untracked pins by hand; a new pin needs a schema
+1. Run `just update-tool <name> <version>`, which sets the version and SHA-256 digests in
+   `.github/build-config.json` ([schema](build-config.schema.json)). Change a pin without digests
+   by hand.
+2. Run `just validate-configs` and `just test-python`.
+3. Renovate's PR for a pin with digests waits for approval on the Dependency Dashboard and changes
+   only the version: run `just update-tool <name>` on its branch and push the digests. Bump untracked pins by hand; a new pin needs a schema
    entry ([dependencies.md](ci-notes/dependencies.md#renovate)).
-5. For actions, change the commit SHA and version comment together
+4. For actions, change the commit SHA and version comment together
    ([how](ci-notes/dependencies.md#github-actions)).
 
 ### Cut a release

@@ -1,7 +1,7 @@
 # QGroundControl CMake Format Configuration
 # Used by cmake-format for consistent CMake file formatting
-# Install: uv tool install cmakelang
-# Usage: cmake-format -i CMakeLists.txt
+# Install: uv tool install 'cmakelang[YAML]'
+# Usage: cmake-format --config-files=tools/configs/cmake-format.yaml -i CMakeLists.txt
 
 # -----------------------------------------------------------------------------
 # Formatting

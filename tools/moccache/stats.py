@@ -14,6 +14,7 @@ from .trim import parse_size, scan_entries
 
 # Shown next to each kind in --show-stats so the report is self-explanatory.
 KIND_DESCRIPTIONS = {
+    "hit-include-path": "hit: include directories changed, but none the header needs",
     "miss-first-seen": "first time this header was moc'd",
     "miss-header-changed": "the header itself changed",
     "miss-include-changed": "a header it includes changed",
@@ -122,7 +123,7 @@ def format_bytes(n: int) -> str:
 
 @dataclass(frozen=True)
 class BuildStats:
-    """One build's moc cache events; ``counts`` holds every kind except hits."""
+    """One build's moc cache events; ``counts`` holds every kind except plain hits."""
 
     scope: str
     note: str
@@ -181,7 +182,7 @@ def collect_stats(build_dir: Path) -> BuildStats:
                     keep.append(line)
                 kind = fields[0]
                 counts[kind] = counts.get(kind, 0) + 1
-                if kind != "hit":
+                if not kind.startswith("hit"):
                     details.append(
                         (
                             kind,
@@ -199,7 +200,7 @@ def collect_stats(build_dir: Path) -> BuildStats:
     if since is not None or len(keep) > _STATS_LOG_MAX_LINES:
         with contextlib.suppress(OSError):
             _atomic_write(log, "".join(line + "\n" for line in keep[-_STATS_LOG_MAX_LINES:]))
-    hits = counts.pop("hit", 0)
+    hits = counts.pop("hit", 0) + counts.get("hit-include-path", 0)
     # Pre-reason logs used a bare "miss"; fold it in with the miss-* reasons.
     misses = counts.pop("miss", 0) + sum(n for k, n in counts.items() if k.startswith("miss-"))
     return BuildStats(scope, note, cache_dir, hits, misses, counts, details)

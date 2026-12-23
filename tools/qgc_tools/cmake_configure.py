@@ -11,6 +11,7 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from common.build_config import get_build_config_value
 from common.proc import run_tee
 from common.qt import find_qt_tool
 
@@ -46,8 +47,15 @@ def select_preset(config: CMakeConfig) -> str:
 
 
 def find_qt_cmake(qt_root: Path | None = None) -> Path | None:
-    """Find ``qt-cmake`` in *qt_root*, ``$QT_ROOT_DIR``, or the newest standard Qt install."""
-    return find_qt_tool("qt-cmake", qt_root=qt_root)
+    """Find ``qt-cmake`` in *qt_root*, ``$QT_ROOT_DIR``, or a standard Qt install.
+
+    Among standard installs, the version build-config.json pins comes before the newest: configure
+    rejects a Qt newer than the pinned one.
+    """
+    pinned = get_build_config_value("qt.version") or "*"
+    return find_qt_tool("qt-cmake", version=pinned, qt_root=qt_root) or find_qt_tool(
+        "qt-cmake", qt_root=qt_root
+    )
 
 
 def configure(config: CMakeConfig, *, log_file: Path | None = None) -> int:

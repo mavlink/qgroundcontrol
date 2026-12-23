@@ -40,6 +40,8 @@ settings, publishing, and signing. The [CI overview](../ci-overview.md) has the 
   Every caller names a preset.
 - Windows Debug builds use `lld-link` when available (`QGC_USE_LLD_LINK`). Release keeps `link.exe`, because
   lld-link cannot link IPO (`/GL`) objects.
+- The Windows Debug test leg links the release Qt and C++ runtime (`QGC_USE_RELEASE_QT`). With the debug ones its tests
+  took over four times as long as on Linux, whose Qt is always a release build.
 - All Windows matrices must use the same MSVC generation (`test_cmake_presets.py`).
 
 ## Tests
@@ -75,13 +77,16 @@ loading the whole SDK hung or crashed QGC.
   ([details](../../src/VideoManager/GStreamer/README.md#macos--windows--ios)).
 - Signing and notarization run only on non-PR Release builds in `mavlink` repositories or forks
   that set `MACOS_SIGNING_IDENTITY`; otherwise the DMG is unsigned.
+- "Apple refuses to notarize for this account": the account holder must accept the current developer
+  agreement at <https://developer.apple.com/account>, or the app-specific password was revoked.
 - The bundle audit (`macho_bundle_audit.py`) requires every library to resolve inside the bundle or
   to `/usr/lib` or `/System`; Homebrew, framework, or build-machine paths fail it.
 
 ### iOS
 
 - Builds a Release device bundle and a Debug x86_64 simulator bundle. The simulator stays x86_64
-  because Qt's FFmpeg has no arm64 simulator slice.
+  because Qt's FFmpeg has no arm64 simulator slice. It runs under Rosetta on an Apple silicon
+  runner, so the boot test picks a simulator runtime that supports x86_64.
 - `ios_boot_test.py` retries boot, install, and silent-launch failures once on a fresh device, and a
   GStreamer self-test that stalled far past its own time limit; other QGC failures are not retried. Logs are in the `ios-boot-test` artifact.
 
@@ -123,8 +128,10 @@ loading the whole SDK hung or crashed QGC.
   aarch64 cross-compiles (no QEMU).
 - The build container runs unprivileged, with no extra capability, device, or security option
   (`tools/tests/deploy/test_deploy_scripts.py` enforces this), so `entrypoint.py` sets `APPIMAGE_EXTRACT_AND_RUN=1`.
-- x86_64 Linux variants also build a `.deb`, `.rpm`, or `.pkg.tar.zst`, validated by
-  `tools/ci/packaging/validate_native_package.py --install`.
+- x86_64 Linux variants build a `.deb`, `.rpm`, or `.pkg.tar.zst`, validated by
+  `tools/ci/packaging/validate_native_package.py --install`. Only Ubuntu 24.04 also builds an AppImage.
+- A PR builds Ubuntu 24.04 and Android; toolchain, package, and dependency changes build every
+  variant (`needs_full_matrix` in `plan_docker_builds.py`).
 - Non-PR runs generate and Grype-scan SBOMs.
 - Only upstream pushes publish builder images: `master` and `Stable*` to GHCR, `v*` tags to Docker
   Hub (`resolve_push_target()`).
@@ -142,6 +149,8 @@ and opens it through `devcontainer.json`. Only upstream pushes publish `ghcr.io/
 - `vm-builds.yml` builds in Multipass and Vagrant VMs on the `linux-x64-vm-builder` pool when VM
   provisioning inputs change. RunsOn reads `.github/runs-on.yml` from the default branch, so a PR
   cannot test a change to it.
+- **Quick Start** runs the developer guide's `just setup` in a bare Ubuntu container, so a package missing
+  from `just deps` fails there.
 - **Multipass** must run as root (snap confinement), which also means sources and the AppImage pass
   through root's home. The job is `continue-on-error` but still shows a failed check, so a snap
   store outage is allowed (`--allow-store-outage`) and skips the build.
@@ -174,7 +183,7 @@ and opens it through `devcontainer.json`. Only upstream pushes publish `ghcr.io/
 
 ## Lint, Docs, and Security Workflows
 
-- **pre-commit**: the `required`, `required-wip`, and `optional` workflows have no path filters and
+- **pre-commit**: the `required`, `required-wip`, and `optional` jobs have no path filters and
   check changed files ([categories and hooks](../../tools/README.md#pre_commitpy)). A changed lint
   config or locked tool version rechecks everything it governs. Python and workflow linting
   (including actionlint and zizmor) are hooks, not separate workflows.

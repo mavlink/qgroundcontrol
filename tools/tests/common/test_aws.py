@@ -62,7 +62,7 @@ def test_upload_public_file_builds_command_and_surfaces_failure(
         calls.append(command)
         return subprocess.CompletedProcess(command, 0, "", "")
 
-    monkeypatch.setattr(aws, "run_captured", run)
+    monkeypatch.setattr("common.proc.subprocess.run", run)
     aws.upload_public_file(source, "qgroundcontrol", "latest/qgc.bin")
     assert calls == [
         [
@@ -76,13 +76,26 @@ def test_upload_public_file_builds_command_and_surfaces_failure(
         ]
     ]
 
+    waits: list[float] = []
+    monkeypatch.setattr("common.proc.time.sleep", waits.append)
+    results = [(1, "Timed out waiting for first byte"), (0, "")]
     monkeypatch.setattr(
-        aws,
-        "run_captured",
+        "common.proc.subprocess.run",
+        lambda command, **_kwargs: subprocess.CompletedProcess(
+            command, results[0][0], "", results.pop(0)[1]
+        ),
+    )
+    aws.upload_public_file(source, "qgroundcontrol", "latest/qgc.bin")
+    assert not results
+    assert len(waits) == 1
+
+    monkeypatch.setattr(
+        "common.proc.subprocess.run",
         lambda command, **_kwargs: subprocess.CompletedProcess(command, 1, "", "denied"),
     )
     with pytest.raises(RuntimeError, match="denied"):
         aws.upload_public_file(source, "qgroundcontrol", "latest/qgc.bin")
+    assert len(waits) == 3
 
     with pytest.raises(ValueError, match="Artifact not found"):
         aws.upload_public_file(tmp_path / "missing.bin", "qgroundcontrol", "latest/missing.bin")

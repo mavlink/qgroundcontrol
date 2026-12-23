@@ -57,18 +57,25 @@ class AnalysisWarning:
     context: str = ""
 
 
+# Bug checks with too many false positives for a review comment: this one does not follow values
+# that are checked in another function or through an array element or member.
+_SUMMARY_ONLY_CHECKS = frozenset({"bugprone-unchecked-optional-access"})
+
+
 def is_bug_class(finding: AnalysisWarning) -> bool:
     """Return whether *finding* reports a likely bug rather than style or cost.
 
     That is an error from any tool, or a clang-tidy ``bugprone-*`` or ``clang-analyzer-*``
     warning. A pull request gets these as inline review comments and first in its Build Results
-    comment; every other warning (``performance-*``, Clazy) is only in that comment.
+    comment; every other warning (``performance-*``, Clazy, ``_SUMMARY_ONLY_CHECKS``) is only in
+    that comment.
     """
     if finding.severity == "error":
         return True
     # clang-tidy joins the enabled aliases of one check with commas.
     return finding.tool == "clang-tidy" and any(
-        name.startswith(("bugprone-", "clang-analyzer-")) for name in finding.check.split(",")
+        name.startswith(("bugprone-", "clang-analyzer-")) and name not in _SUMMARY_ONLY_CHECKS
+        for name in finding.check.split(",")
     )
 
 

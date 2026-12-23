@@ -15,7 +15,7 @@ import pytest
 from ci.reporting import generate_build_results_comment as mod
 from ci.reporting.generate_build_results_comment import generate_comment
 
-from ..._helpers import write_files
+from ..._helpers import load_workflow, write_files
 from ...common.test_junit import ASAN_FAILURE, QT_FAILURE, TIMEOUT_OUTPUT, junit_xml
 from ..compile.test_cmake_helper import FLAKY, merged_junit, passed
 
@@ -588,17 +588,42 @@ def _write_status(tmp_path: Path, status: dict[str, object]) -> None:
     (tmp_path / "build-status.json").write_text(json.dumps(status))
 
 
-@pytest.mark.parametrize("workflow", ["pre-commit-required-wip", "pre-commit-optional"])
+@pytest.mark.parametrize("required", ["success", "failure"])
 def test_advisory_failures_are_visible_without_failing_the_verdict(
-    tmp_path: Path, workflow: str
+    tmp_path: Path, required: str
 ) -> None:
     env = write_scenario(tmp_path, "all-passed")
     status = _status(tmp_path)
-    status["others"] = [_workflow(workflow, "failure", 9911)]
+    advisory = _advisory_job_names()
+    status["precommit"] = _workflow(
+        "pre-commit-required",
+        required,
+        9905,
+        jobs=(
+            *(_job(name, 9905, i, conclusion="failure") for i, name in enumerate(advisory, 2)),
+            _job("pre-commit", 9905, 1, conclusion=required),
+        ),
+    )
     _write_status(tmp_path, status)
     comment = generate_comment(env, tmp_path, NOW)
-    assert _verdict(comment).startswith("✅ **All builds passed**")
-    assert workflow in comment
+    failed = required == "failure"
+    assert _verdict(comment).startswith(
+        "❌ **1 workflow failed** (pre-commit-required)" if failed else "✅ **All builds passed**"
+    )
+    (others,) = (line for line in comment.splitlines() if line.startswith("**Other checks:**"))
+    failures = comment.partition("### ❌ Failures")[2]
+    assert ("pre-commit: " in failures) is failed
+    for name in advisory:
+        assert f"❌ [{name}](" in others
+        assert name not in failures
+
+
+def _advisory_job_names() -> list[str]:
+    """The display names of the jobs that pre-commit.yml runs without letting them fail it."""
+    job = load_workflow("pre-commit.yml")["jobs"]["advisory"]
+    assert job["continue-on-error"] is True
+    categories = job["strategy"]["matrix"]["category"]
+    return [job["name"].replace("${{ matrix.category }}", name) for name in categories]
 
 
 @pytest.mark.parametrize(
@@ -760,6 +785,44 @@ def test_tests_that_passed_on_retry_are_flagged_not_failed(tmp_path: Path) -> No
         "- `MissionControllerTest` (linux-coverage-integration): `FAIL! : MissionControllerTest::"
         "_testGimbalRecalc() Compared values are not the same Actual (visualItems->count()): 3`"
     ) in comment
+
+
+def test_a_test_that_fails_the_same_way_in_several_suites_is_listed_once(tmp_path: Path) -> None:
+    env = write_scenario(tmp_path, "all-passed")
+    message = "FAIL!  : ATest::_a() 'valid' returned FALSE. ()\n"
+
+    def failed(name: str, output: str) -> tuple[str, str, float, str, str]:
+        return (name, "failed", 1.0, "Failed", output)
+
+    suites = {
+        "windows-integration": [failed("ATest", message)],
+        "linux-coverage-integration": [
+            failed("ATest", f"{message}   Loc: [/home/runner/ATest.cc(7)]\n"),
+            failed("B$(id)", "FAIL!  : BTest::_b() b\n"),
+        ],
+        "macos-integration": [failed("ATest", "FAIL!  : ATest::_c() another failure\n")],
+    }
+    write_files(
+        tmp_path,
+        {
+            f"artifacts/test-results-{suite}/junit.xml": junit_xml(cases, 1.0)
+            for suite, cases in suites.items()
+        },
+    )
+    comment = generate_comment(env, tmp_path, NOW)
+
+    assert "**Failed tests** (2 tests; 4 of " in comment
+    titles = re.findall(r"<summary>❌ (\S+) · (.*?)</summary>", comment)
+    assert sorted(titles)[:2] == [
+        ("ATest", "linux-coverage-integration, windows-integration"),
+        ("ATest", "macos-integration"),
+    ]
+    assert len(titles) == 3
+    # The fullest output stands for the group.
+    assert comment.count("_a() 'valid' returned FALSE") == 1
+    assert "Loc: [/home/runner/ATest.cc(7)]" in comment
+    # A pull request names its tests, so the command leaves out what a shell would run.
+    assert "Rerun locally: `ctest --test-dir build --output-on-failure -R '^(ATest)$'`" in comment
 
 
 def test_functions_skipped_in_tests_that_ran_are_counted(tmp_path: Path) -> None:
