@@ -195,7 +195,13 @@ GStreamer::GstElementPtr findByFactory(GstElement* bin, const char* factoryName)
     GstIterator* const it = gst_bin_iterate_all_by_element_factory_name(GST_BIN(bin), factoryName);
     GValue item = G_VALUE_INIT;
     GStreamer::GstElementPtr found;
-    if (it && (gst_iterator_next(it, &item) == GST_ITERATOR_OK)) {
+    GstIteratorResult result = it ? gst_iterator_next(it, &item) : GST_ITERATOR_DONE;
+    // Another thread added or removed an element meanwhile.
+    while (result == GST_ITERATOR_RESYNC) {
+        gst_iterator_resync(it);
+        result = gst_iterator_next(it, &item);
+    }
+    if (result == GST_ITERATOR_OK) {
         found = GStreamer::adoptElement(GST_ELEMENT(g_value_dup_object(&item)));
     }
     g_value_unset(&item);

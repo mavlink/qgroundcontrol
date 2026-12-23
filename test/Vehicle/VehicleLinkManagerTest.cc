@@ -23,7 +23,7 @@ void VehicleLinkManagerTest::_simpleLinkTest()
     const QSignalSpy spyConfigDelete(mockConfig.get(), &QObject::destroyed);
     const QSignalSpy spyLinkDelete(mockLink.get(), &QObject::destroyed);
 
-    Vehicle* const vehicle = waitForVehicleConnect(TestTimeout::shortMs());
+    Vehicle* const vehicle = waitForVehicleConnect();
     QVERIFY(vehicle);
     QVERIFY_TRUE_WAIT(MultiVehicleManager::instance()->vehicles()->count() == 1, TestTimeout::shortMs());
 
@@ -71,7 +71,7 @@ void VehicleLinkManagerTest::_simpleCommLossTest()
     MockLink* const pMockLink = qobject_cast<MockLink*>(mockLink.get());
     QVERIFY(pMockLink);
 
-    Vehicle* const vehicle = waitForVehicleConnect(TestTimeout::shortMs());
+    Vehicle* const vehicle = waitForVehicleConnect();
     QVERIFY(vehicle);
     QVERIFY_TRUE_WAIT(MultiVehicleManager::instance()->vehicles()->count() == 1, TestTimeout::mediumMs());
 
@@ -117,7 +117,7 @@ void VehicleLinkManagerTest::_multiLinkSingleVehicleTest()
     _startMockLink(1, false /*highLatency*/, false /*incrementVehicleId*/, primary.config, primary.link);
     _startMockLink(2, false /*highLatency*/, false /*incrementVehicleId*/, secondary.config, secondary.link);
 
-    Vehicle* const vehicle = waitForVehicleConnect(TestTimeout::shortMs());
+    Vehicle* const vehicle = waitForVehicleConnect();
     QVERIFY(vehicle);
     QVERIFY_TRUE_WAIT(MultiVehicleManager::instance()->vehicles()->count() == 1, TestTimeout::mediumMs());
 
@@ -227,7 +227,7 @@ void VehicleLinkManagerTest::_multiLinkTotalCommLossRecoveryTest()
     _startMockLink(1, false /*highLatency*/, false /*incrementVehicleId*/, mockConfig1, mockLink1);
     _startMockLink(2, false /*highLatency*/, false /*incrementVehicleId*/, mockConfig2, mockLink2);
 
-    Vehicle* const vehicle = waitForVehicleConnect(TestTimeout::shortMs());
+    Vehicle* const vehicle = waitForVehicleConnect();
     QVERIFY(vehicle);
     QVERIFY_TRUE_WAIT(MultiVehicleManager::instance()->vehicles()->count() == 1, TestTimeout::mediumMs());
 
