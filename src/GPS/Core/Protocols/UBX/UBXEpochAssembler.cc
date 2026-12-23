@@ -23,21 +23,18 @@ EpochAssembler::Epoch* EpochAssembler::find(uint32_t tow, GPSDecodeContext& cont
             return &*epoch;
         }
     }
-    auto free = _epochs.begin();
-    while (free != _epochs.end() && *free) {
-        ++free;
-    }
-    if (free == _epochs.end()) {
-        free = GPSTime::towAdvances(_epochs[0]->tow, _epochs[1]->tow) ? _epochs.begin() + 1 : _epochs.begin();
-        if (!GPSTime::towAdvances(tow, (*free)->tow)) {
+    // expire() put the oldest epoch first, so that one makes room when both are in use.
+    std::optional<Epoch>& slot = (_epochs[0] && !_epochs[1]) ? _epochs[1] : _epochs[0];
+    if (slot) {
+        if (!GPSTime::towAdvances(tow, slot->tow)) {
             return nullptr;
         }
-        _finish(*free, context);
+        _finish(slot, context);
     }
-    *free = Epoch{};
-    (*free)->tow = tow;
-    (*free)->receipt = now;
-    return &**free;
+    Epoch& started = slot.emplace();
+    started.tow = tow;
+    started.receipt = now;
+    return &started;
 }
 
 void EpochAssembler::expire(GPSDecodeContext& context)
@@ -63,8 +60,10 @@ void EpochAssembler::end(uint32_t tow, GPSDecodeContext& context)
 
 void EpochAssembler::_orderOldestFirst()
 {
-    if (_epochs[0] && _epochs[1] && GPSTime::towAdvances(_epochs[0]->tow, _epochs[1]->tow)) {
-        std::swap(_epochs[0], _epochs[1]);
+    std::optional<Epoch>& first = _epochs[0];
+    std::optional<Epoch>& second = _epochs[1];
+    if (first && second && GPSTime::towAdvances(first->tow, second->tow)) {
+        std::swap(first, second);
     }
 }
 

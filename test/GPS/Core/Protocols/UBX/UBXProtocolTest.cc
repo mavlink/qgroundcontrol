@@ -1830,6 +1830,19 @@ void navigationEpochs(GPSTestClock& clock)
             ubx.consume(endEpoch(tow));
         }
         QCOMPARE(observations().size(), 7);
+        // A third epoch publishes the oldest of the two in progress, whichever arrived first; one older than both is left out.
+        constexpr uint32_t OLDEST_TOW = JUMPED_TOW + 3000;
+        ubx.consume(timed(pvt, OLDEST_TOW + 1000));
+        ubx.consume(timed(pvt, OLDEST_TOW));
+        ubx.consume(timed(dop, OLDEST_TOW));
+        QCOMPARE(observations().size(), 7);
+        ubx.consume(timed(pvt, OLDEST_TOW + 2000));
+        QCOMPARE(observations().size(), 8);
+        QVERIFY(std::abs(observations().back().navigation.horizontalDop - 0.58) < 1e-6);
+        ubx.consume(timed(pvt, OLDEST_TOW + 500));
+        QCOMPARE(observations().size(), 8);
+        ubx.consume(endEpoch(OLDEST_TOW + 2000));
+        QCOMPARE(observations().size(), 10);
     }
 }
 
