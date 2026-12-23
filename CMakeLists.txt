@@ -18,6 +18,7 @@ list(
 )
 
 include(Helpers)
+include(Launchers)
 
 # ----------------------------------------------------------------------------
 # Default Build Type

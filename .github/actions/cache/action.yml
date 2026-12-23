@@ -73,7 +73,7 @@ runs:
         INPUT_SAVE_CACHE: ${{ inputs.save-cache }}
         PR_NUMBER: ${{ github.event.pull_request.number }}
         COMPILER_CACHE_HASH: ${{ hashFiles('.github/build-config.json', 'tools/configs/ccache.conf') }}
-        MOC_CACHE_HASH: ${{ hashFiles('.github/build-config.json', 'cmake/Helpers.cmake', 'tools/moccache/*.py', 'tools/moccache_launcher.py') }}
+        MOC_CACHE_HASH: ${{ hashFiles('.github/build-config.json', 'cmake/Launchers.cmake', 'tools/moccache/*.py', 'tools/moccache_launcher.py') }}
         GST_SDK_FILES_HASH: ${{ hashFiles('cmake/GStreamer/Packages.cmake', 'cmake/GStreamer/Acquire.cmake', 'cmake/GStreamer/acquire/*.cmake') }}
       run: python3 "${GITHUB_WORKSPACE}/tools/ci/cache/cache_plan.py"
 

@@ -329,6 +329,7 @@ endif()
 
 if(TEST_CASE MATCHES "^helpers-")
     include("${QGC_MODULE_DIR}/Helpers.cmake")
+    include("${QGC_MODULE_DIR}/Launchers.cmake")
     if(TEST_CASE STREQUAL "helpers-cpm-added")
         # CPM names this variable <PackageName>_ADDED.
         # cmake-lint: disable=C0103

@@ -22,6 +22,7 @@ definitions:
   - ../../cmake/GStreamer/platform
   - ../../cmake/GStreamer/tests/_assert.cmake
   - ../../cmake/Helpers.cmake
+  - ../../cmake/Launchers.cmake
   - ../../cmake/PrintSummary.cmake
   - ../../cmake/QGCTest.cmake
   - ../../cmake/install

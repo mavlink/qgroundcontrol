@@ -152,7 +152,7 @@ jobs:
             .github
             cmake/GStreamer/PluginPolicy.cmake
             cmake/Helpers.cmake
-            cmake/ccache-launcher.cmd.in
+            cmake/Launchers.cmake
             deploy/docker/Dockerfile
             src/**/*.VehicleConfig.json
             tools
