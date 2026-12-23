@@ -120,34 +120,17 @@ jobs:
       - name: Install Dependencies
         uses: ./.github/actions/install-dependencies
 
-      # The AppImage ships the GStreamer version the other platforms' packages do, not Ubuntu 24.04's 1.24.2, which
-      # the test legs below keep covering. It links libraries of these packages, so a cached build needs them too.
-      - name: Install GStreamer build dependencies
-        uses: ./.github/actions/install-dependencies
-        with:
-          category: gstreamer_build
-
-      # A release tag builds its own, as it compiles without a compiler cache.
-      - name: Cache GStreamer
-        id: gstreamer-cache
-        if: github.ref_type != 'tag'
-        uses: actions/cache@v6  # zizmor: ignore[cache-poisoning] release tags skip it; other refs restore only their own or master's
-        with:
-          path: .cache/gstreamer
-          key: gstreamer-ubuntu-24.04-${{ runner.arch }}-${{ hashFiles('.github/build-config.json', 'tools/setup/build_gstreamer.py', 'tools/setup/gstreamer/*.py') }}
-
+      # The AppImage ships the GStreamer version the other platforms' packages do, not Ubuntu 24.04's 1.24.2.
       - name: Build GStreamer
-        if: steps.gstreamer-cache.outputs.cache-hit != 'true'
-        run: >-
-          python3 "${GITHUB_WORKSPACE}/tools/setup/build_gstreamer.py" --platform linux
-          --prefix "${GITHUB_WORKSPACE}/.cache/gstreamer" --work-dir "${RUNNER_TEMP}/gstreamer"
+        id: gstreamer
+        uses: ./.github/actions/build-gstreamer
 
       - name: Configure
         uses: ./.github/actions/cmake-configure
         with:
           preset: ${{ matrix.arch == 'linux_gcc_arm64' && 'Linux-arm64' || 'Linux' }}
           extra-args: >-
-            -DGStreamer_ROOT_DIR=${{ github.workspace }}/.cache/gstreamer
+            -DGStreamer_ROOT_DIR=${{ steps.gstreamer.outputs.root-dir }}
             -DQGC_APPIMAGE_UPDATE_INFORMATION=${{ env.QGC_APPIMAGE_UPDATE_INFORMATION }}
             -DQGC_BUILD_PORTABLE_TESTS=${{ matrix.arch == 'linux_gcc_arm64' && 'ON' || 'OFF' }}
 
@@ -331,12 +314,19 @@ jobs:
       - name: Install Dependencies
         uses: ./.github/actions/install-dependencies
 
+      # The sanitizers test the GStreamer that the AppImage ships, coverage Ubuntu 24.04's 1.24.2, the oldest QGC supports.
+      - name: Build GStreamer
+        id: gstreamer
+        if: matrix.mode == 'sanitizers'
+        uses: ./.github/actions/build-gstreamer
+
       - name: Configure
         uses: ./.github/actions/cmake-configure
         with:
           # Both presets use line tables (-g1) and unity builds of QGC targets: full -g costs ~17% compile CPU
           # and ~3.5x object size, and unity halves compile CPU. Release jobs stay non-unity because they ship.
           preset: ${{ matrix.mode == 'coverage' && 'Linux-coverage' || 'Linux-sanitizers' }}
+          extra-args: ${{ matrix.mode == 'sanitizers' && format('-DGStreamer_ROOT_DIR={0}', steps.gstreamer.outputs.root-dir) || '' }}
 
       - name: Build
         id: build
