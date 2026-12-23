@@ -59,7 +59,8 @@ jobs:
             preset: iOS
             qt_arch: ios_device
           - target: simulator
-            runner: macos-15-intel
+            # The x86_64 app runs under Rosetta, which is faster than the Intel runners.
+            runner: macos-15
             build_type: Debug
             # Line tables keep simulator crash traces while halving objects, so Debug fits its cache budget;
             # unity builds of QGC targets halve compile CPU. The shipped device build stays per-file.
@@ -171,7 +172,7 @@ jobs:
         timeout-minutes: 30
         env:
           APP_PATH: ${{ runner.temp }}/build/${{ matrix.build_type }}/${{ env.PACKAGE }}.app
-        run: python3 tools/ci/ios/ios_boot_test.py --app "$APP_PATH" --log "$RUNNER_TEMP/ios-boot-test/ios-boot-test.log"
+        run: python3 tools/ci/ios/ios_boot_test.py --app "$APP_PATH" --arch x86_64 --log "$RUNNER_TEMP/ios-boot-test/ios-boot-test.log"
 
       - name: Upload simulator boot log
         id: boot-log

@@ -85,7 +85,8 @@ loading the whole SDK hung or crashed QGC.
 ### iOS
 
 - Builds a Release device bundle and a Debug x86_64 simulator bundle. The simulator stays x86_64
-  because Qt's FFmpeg has no arm64 simulator slice.
+  because Qt's FFmpeg has no arm64 simulator slice. It runs under Rosetta on an Apple silicon
+  runner, so the boot test picks a simulator runtime that supports x86_64.
 - `ios_boot_test.py` retries boot, install, and silent-launch failures once on a fresh device, and a
   GStreamer self-test that stalled far past its own time limit; other QGC failures are not retried. Logs are in the `ios-boot-test` artifact.
 
