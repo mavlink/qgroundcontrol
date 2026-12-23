@@ -22,7 +22,6 @@
 
 class Actuators;
 class HealthAndArmingCheckReport;
-class MAVLinkStreamConfig;
 class QGCMapCircle;
 class QJsonDocument;
 class QmlObjectListModel;
@@ -927,7 +926,6 @@ private:
     void _writeCsvLine();
     void _flightTimerStart();
     void _flightTimerStop();
-    void _setMessageInterval(int messageId, int rate);
     bool setFlightModeCustom(const QString& flightMode, uint8_t* base_mode, uint32_t* custom_mode);
     QString _formatMavCommand(MAV_CMD command, float param1);
 
@@ -1079,7 +1077,7 @@ private:
     QTimer _orbitTelemetryTimer;
     static const int _orbitTelemetryTimeoutMsecs = 3000;  // No telemetry for this amount and orbit will go inactive
 
-    std::unique_ptr<MAVLinkStreamConfig> _mavlinkStreamConfig;
+    QList<uint16_t> _pidTuningMessageIds;                 ///< Messages with a raised rate for the current PID tuning mode
 
     MavCommandQueue* _mavCmdQueue = nullptr;
     RequestMessageCoordinator* _reqMsgCoord = nullptr;

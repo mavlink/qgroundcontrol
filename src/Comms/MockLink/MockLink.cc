@@ -2334,7 +2334,7 @@ void MockLink::_handleInProgressCommandLong(const mavlink_command_long_t& reques
 
 void MockLink::_handleCommandLongSetMessageInterval(const mavlink_command_long_t& request, bool& accepted)
 {
-    // Accept only the message IDs that MAVLinkStreamConfig requests for PID tuning.
+    // Accept only the message IDs that Vehicle requests for PID tuning.
     // Anything else gets MAV_RESULT_UNSUPPORTED so unit tests will catch unexpected usage.
     static const QSet<int> kPidTuningMessageIds = {
         MAVLINK_MSG_ID_ATTITUDE_QUATERNION,       MAVLINK_MSG_ID_ATTITUDE_TARGET,       MAVLINK_MSG_ID_LOCAL_POSITION_NED,

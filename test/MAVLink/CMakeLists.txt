@@ -12,7 +12,6 @@ add_qgc_test_suites(
     HealthAndArmingCheckReportTest
     ImageProtocolManagerTest
     MAVLinkEnumsQmlTest
-    MAVLinkStreamConfigTest
     QGCMAVLinkTest
     StatusTextHandlerTest
     SysStatusSensorInfoTest
