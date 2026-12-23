@@ -228,6 +228,17 @@ Rectangle {
         }
     }
 
+    // An endless (repeat = -1) DO_JUMP loop is graphed as a single round; flag that it repeats
+    QGCLabel {
+        anchors.top:        parent.top
+        anchors.right:      parent.right
+        anchors.margins:    _margins
+        visible:            missionController && (missionController.endlessLoopTime > 0 || missionController.endlessLoopDistance > 0)
+        text:               qsTr("∞ repeating")
+        font.pointSize:     ScreenTools.smallFontPointSize
+        color:              qgcPal.warningText
+    }
+
     function applyOpacity(colorIn, opacity){
         return Qt.rgba(colorIn.r, colorIn.g, colorIn.b, opacity)
     }

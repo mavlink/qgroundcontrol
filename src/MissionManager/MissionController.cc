@@ -77,9 +77,14 @@ void MissionController::_resetMissionFlightStatus(void)
 {
     _flightStatusCalc.reset(_controllerVehicle, _managerVehicle, _missionStartsInVTOLMulticopterMode);
     _missionFlightStatus = _flightStatusCalc.status();
+    _endlessLoopTime = 0;
+    _endlessLoopDistance = 0;
 
     emit missionPlannedDistanceChanged(_missionFlightStatus.plannedDistance);
+    emit missionProfileDistanceChanged(missionProfileDistance());
     emit missionTimeChanged();
+    emit endlessLoopTimeChanged();
+    emit endlessLoopDistanceChanged();
     emit missionHoverDistanceChanged(_missionFlightStatus.hoverDistance);
     emit missionCruiseDistanceChanged(_missionFlightStatus.cruiseDistance);
     emit missionHoverTimeChanged();
@@ -1410,13 +1415,18 @@ void MissionController::_recalcMissionFlightStatus()
     _missionFlightStatus = _flightStatusCalc.status();
     _minAMSLAltitude = _flightStatusCalc.minAMSLAltitude();
     _maxAMSLAltitude = _flightStatusCalc.maxAMSLAltitude();
+    _endlessLoopTime = _flightStatusCalc.endlessLoopTime();
+    _endlessLoopDistance = _flightStatusCalc.endlessLoopDistance();
 
     emit missionMaxTelemetryChanged(_missionFlightStatus.maxTelemetryDistance);
     emit missionTotalDistanceChanged(_missionFlightStatus.totalDistance);
+    emit missionProfileDistanceChanged(missionProfileDistance());
     emit missionPlannedDistanceChanged(_missionFlightStatus.plannedDistance);
     emit missionHoverDistanceChanged(_missionFlightStatus.hoverDistance);
     emit missionCruiseDistanceChanged(_missionFlightStatus.cruiseDistance);
     emit missionTimeChanged();
+    emit endlessLoopTimeChanged();
+    emit endlessLoopDistanceChanged();
     emit missionHoverTimeChanged();
     emit missionCruiseTimeChanged();
     emit batteryChangePointChanged(_missionFlightStatus.batteryChangePoint);
