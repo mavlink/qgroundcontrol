@@ -762,8 +762,9 @@ void VideoReceiverContractTest::_testLostPacketsDontFreezePicture()
     if (h265 && (static_cast<ContractBackend>(backend) == ContractBackend::QtMultimedia)) {
         QEXPECT_FAIL("", "Qt defect, seen in Qt 6.12.1: no H.265 picture that refers to a lost one is shown", Continue);
     }
-    // Apple's VideoToolbox drops every H.265 picture that refers to a lost one in hardware, and shows them in software.
-    if (!h265 || !stream.receiver->stats().decoder.startsWith(QLatin1StringView("vtdec"))) {
+    // Apple's VideoToolbox shows them in software only. In hardware it drops every H.265 picture that refers to a lost
+    // one, and seems to do the same with H.264 once the display queue has dropped frames.
+    if (!stream.receiver->stats().decoder.startsWith(QLatin1StringView("vtdec"))) {
         // Not a QTRY macro, which checks twice: QEXPECT_FAIL covers the first check only.
         QVERIFY(QTest::qWaitFor([&shown] { return shown.count() >= 10; }, TestTimeout::mediumMs()));
     }
