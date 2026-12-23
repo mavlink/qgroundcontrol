@@ -11,6 +11,8 @@
 #include <QtMultimedia/QVideoFrame>
 #include <QtMultimedia/QVideoFrameFormat>
 
+#include "GstScoped.h"
+
 namespace GstQgc {
 
 /// VideoFormatEntry::offers flags: extra caps an advertised format appears in besides system and native GPU memory.
@@ -103,6 +105,10 @@ void applyOrientationToFrame(QVideoFrame& frame, GstVideoOrientationMethod metho
 
 /// The stream's orientation + PTS/duration timing; @p streamOrientation is GstVideoOrientationMethod cast to int.
 void applyOrientationAndTiming(QVideoFrame& frame, GstBuffer* buffer, int streamOrientation);
+
+/// A copy of @p caps, fixed video caps, that names a color matrix, where they say full range and name none; null for
+/// any others.
+GStreamer::GstCapsPtr withColorMatrix(GstCaps* caps);
 
 /// Set color-space/transfer/range from gst-video colorimetry + HDR (MaxCLL preferred);
 /// infers BT.601/709 from height when caps omit it.

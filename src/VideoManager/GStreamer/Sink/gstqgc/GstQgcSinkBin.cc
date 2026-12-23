@@ -7,6 +7,7 @@
 #include <QtCore/QLoggingCategory>
 
 #include "GstQgcSinkPolicy.h"
+#include "GstQgcVideoFormats.h"
 #include "GstScoped.h"
 #include "gstqgcqvideosink.h"
 
@@ -61,6 +62,29 @@ bool linkChain(std::initializer_list<GstElement*> chain)
         previous = element;
     }
     return true;
+}
+
+// GStreamer defect, seen in 1.28.9: gst_video_info_from_caps() drops the whole colorimetry of YUV caps that name no
+// matrix (validate_colorimetry() in video-info.c), so a camera that says its video is full range, but not in which
+// matrix, is converted as limited range: too dark in the shadows, clipped in the highlights. Names the matrix
+// GStreamer and Qt assume for that height, before any element of the bin reads the caps.
+GstPadProbeReturn nameColorMatrix(GstPad*, GstPadProbeInfo* info, gpointer)
+{
+    GstEvent* const event = GST_PAD_PROBE_INFO_EVENT(info);
+    if (!event || (GST_EVENT_TYPE(event) != GST_EVENT_CAPS)) {
+        return GST_PAD_PROBE_OK;
+    }
+    GstCaps* caps = NULL;
+    gst_event_parse_caps(event, &caps);
+    const GStreamer::GstCapsPtr named = withColorMatrix(caps);
+    if (named) {
+        GstEvent* const replacement = gst_event_new_caps(named.get());
+        gst_event_set_seqnum(replacement, gst_event_get_seqnum(event));
+        // The probe owns the event it hands on.
+        GST_PAD_PROBE_INFO_DATA(info) = replacement;
+        gst_event_unref(event);
+    }
+    return GST_PAD_PROBE_OK;
 }
 
 // The switchbin of the DMABuf-or-glupload variant, floating; null when its elements are missing. A caps event picks
@@ -163,6 +187,9 @@ GstElement* buildChain(GstElement* bin, const GstQgc::SinkBinConfig& config)
         tail = linkChain({tail, upload, convert}) ? convert : NULL;
     }
     const GStreamer::GstPadPtr headPad = GStreamer::adoptPad(gst_element_get_static_pad(head, "sink"));
+    if (headPad) {
+        (void) gst_pad_add_probe(headPad.get(), GST_PAD_PROBE_TYPE_EVENT_DOWNSTREAM, nameColorMatrix, NULL, NULL);
+    }
     GstPad* const ghost = (tail && linkChain({tail, videosink}) && headPad) ? gst_ghost_pad_new("sink", headPad.get()) : NULL;
     // The bin takes the floating pad over, and drops it when it refuses it.
     if (!ghost || !gst_element_add_pad(bin, ghost)) {
