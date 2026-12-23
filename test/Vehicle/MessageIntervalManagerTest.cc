@@ -187,6 +187,11 @@ void MessageIntervalManagerTest::_acceptedRatesConfirmedOneAtATime()
                           !vehicle->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_REQUEST_MESSAGE),
                       TestTimeout::longMs());
     _mockLink->setRequestMessageNoResponse(MAVLINK_MSG_ID_MESSAGE_INTERVAL, false);
+
+    // An unanswered query isn't a refusal, so the next accepted rate is confirmed
+    _mockLink->setReportMessageIntervals(true);
+    _setMessageRate(vehicle, MAVLINK_MSG_ID_VFR_HUD, 5);
+    QCOMPARE_TRUE_WAIT(vehicle->getMessageRate(MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_VFR_HUD), 5, TestTimeout::mediumMs());
 }
 
 void MessageIntervalManagerTest::_failedIntervalQueryNotRepeated()

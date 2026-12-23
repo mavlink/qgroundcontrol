@@ -71,7 +71,7 @@ private:
     RequestMessageCoordinator* _reqMsgCoord = nullptr;
 
     QHash<MavCompMsgId, int32_t> _mavlinkMsgIntervals;
-    QMultiHash<uint8_t, uint16_t> _unsupportedMessageIds;     ///< MESSAGE_INTERVAL queries which failed
+    QMultiHash<uint8_t, uint16_t> _unsupportedMessageIds;     ///< MESSAGE_INTERVAL queries which were refused
     QHash<uint8_t, QQueue<uint16_t>> _intervalRequestQueues;  ///< Per component; the head is in flight
     QMultiHash<MavCompMsgId, int32_t> _refusedSetRates;       ///< SET_MESSAGE_INTERVAL requests which were refused
     QHash<uint8_t, QQueue<SetRateRequest>> _setRateQueues;    ///< Per component; the head is in flight

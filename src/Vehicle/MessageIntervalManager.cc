@@ -54,7 +54,7 @@ void MessageIntervalManager::handleMessageInterval(const mavlink_message_t& mess
     }
 }
 
-void MessageIntervalManager::_requestMessageIntervalResultHandler(void* resultHandlerData, MAV_RESULT result, RequestMessageResultHandlerFailureCode_t failureCode,
+void MessageIntervalManager::_requestMessageIntervalResultHandler(void* resultHandlerData, MAV_RESULT /*result*/, RequestMessageResultHandlerFailureCode_t failureCode,
                                                                   const mavlink_message_t& /*message*/)
 {
     // `message` is indeterminate on failure paths — use the tracked msgId instead of decoding.
@@ -65,7 +65,8 @@ void MessageIntervalManager::_requestMessageIntervalResultHandler(void* resultHa
 
     MessageIntervalManager* const manager = ctx->manager;
 
-    if ((result != MAV_RESULT_ACCEPTED) || (failureCode != RequestMessageNoFailure)) {
+    // Only an answer from the component is a refusal: a lost query or reply says nothing about support
+    if (failureCode == RequestMessageFailureCommandError) {
         (void) manager->_unsupportedMessageIds.insert(ctx->compId, ctx->msgId);
     }
 
