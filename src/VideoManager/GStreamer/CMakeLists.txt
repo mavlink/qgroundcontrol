@@ -160,6 +160,8 @@ target_sources(
         Pipeline/GstReceiverWorker.h
         Pipeline/GstVideoReceiver.cc
         Pipeline/GstVideoReceiver.h
+        Pipeline/HeldFrameDrainer.cc
+        Pipeline/HeldFrameDrainer.h
         Pipeline/OrientationTagger.cc
         Pipeline/OrientationTagger.h
         Pipeline/PipelineDotDumper.cc

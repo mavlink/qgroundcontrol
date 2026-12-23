@@ -22,6 +22,8 @@ private slots:
     void _testTagsDisplayOrientation();
     void _testHintsFrameOrder_data();
     void _testHintsFrameOrder();
+    void _testDrainsAfterEachH265Frame_data();
+    void _testDrainsAfterEachH265Frame();
     void _testRecordingContainerHoldsCodec_data();
     void _testRecordingContainerHoldsCodec();
     void _testRecordingNamesCodecNoContainerHolds();

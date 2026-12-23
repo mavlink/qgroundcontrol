@@ -5,6 +5,7 @@
 #include <bit>
 #include <optional>
 
+#include "H26xBitReader.h"
 #include "H26xNal.h"
 
 namespace {
@@ -13,67 +14,6 @@ namespace {
 constexpr std::array<quint32, 13> kH264HighProfiles{44, 83, 86, 100, 110, 118, 122, 128, 134, 135, 138, 139, 244};
 constexpr quint32 kH264ExtendedSar = 255;
 constexpr quint32 kH264MaxFrameBuffers = 16;
-
-/// Reads the bits of a NAL unit's payload.
-class H264BitReader
-{
-public:
-    explicit H264BitReader(QByteArrayView bytes)
-        : _bytes(bytes)
-    {}
-
-    quint32 bits(int count)
-    {
-        quint32 value = 0;
-        for (int i = 0; i < count; ++i) {
-            value = (value << 1) | (_bit() ? 1U : 0U);
-        }
-        return value;
-    }
-
-    bool flag() { return bits(1) != 0; }
-
-    /// An Exp-Golomb code, ue(v). The signed se(v) has the same length.
-    quint32 number()
-    {
-        int zeros = 0;
-        while (!_bit()) {
-            if (_failed || (++zeros == 32)) {
-                _failed = true;
-                return 0;
-            }
-        }
-        return ((1U << zeros) - 1) + bits(zeros);
-    }
-
-    int signedNumber()
-    {
-        const quint32 code = number();
-        const int magnitude = static_cast<int>((code >> 1) + (code & 1U));
-        return ((code & 1U) != 0) ? magnitude : -magnitude;
-    }
-
-    qsizetype position() const { return _position; }
-
-    /// Read past the end, or what can't be a number.
-    bool failed() const { return _failed; }
-
-private:
-    bool _bit()
-    {
-        if (_position >= (_bytes.size() * 8)) {
-            _failed = true;
-            return false;
-        }
-        const bool set = ((static_cast<quint8>(_bytes[_position / 8]) >> (7 - (_position % 8))) & 1U) != 0;
-        ++_position;
-        return set;
-    }
-
-    QByteArrayView _bytes;
-    qsizetype _position = 0;
-    bool _failed = false;
-};
 
 class H264BitWriter
 {
@@ -108,7 +48,7 @@ private:
     qsizetype _count = 0;
 };
 
-void skipH264ScalingLists(H264BitReader& reader, int lists)
+void skipH264ScalingLists(H26xBitReader& reader, int lists)
 {
     for (int list = 0; list < lists; ++list) {
         if (!reader.flag()) {
@@ -125,7 +65,7 @@ void skipH264ScalingLists(H264BitReader& reader, int lists)
     }
 }
 
-void skipH264HrdParameters(H264BitReader& reader)
+void skipH264HrdParameters(H26xBitReader& reader)
 {
     const quint32 schedules = reader.number() + 1;
     (void) reader.bits(8);
@@ -138,7 +78,7 @@ void skipH264HrdParameters(H264BitReader& reader)
 }
 
 /// Up to the flag that tells whether the VUI has a bitstream restriction, its last part.
-void skipH264VuiToRestriction(H264BitReader& reader)
+void skipH264VuiToRestriction(H26xBitReader& reader)
 {
     if (reader.flag() && (reader.bits(8) == kH264ExtendedSar)) {
         (void) reader.bits(32);
@@ -180,7 +120,7 @@ void skipH264VuiToRestriction(H264BitReader& reader)
 std::optional<QByteArray> hintedH264Sps(QByteArrayView payload, H264FrameOrderHint::FrameBuffers buffers)
 {
     const QByteArray bytes = H26xNal::withoutEmulationPrevention(payload);
-    H264BitReader reader(bytes);
+    H26xBitReader reader(bytes);
     const quint32 profile = reader.bits(8);
     (void) reader.bits(16);  // Constraints and level
     (void) reader.number();
@@ -273,7 +213,7 @@ bool isH264BSlice(QByteArrayView payload)
 {
     // Its first two numbers take 8 bytes at most.
     const QByteArray bytes = H26xNal::withoutEmulationPrevention(payload.first(std::min<qsizetype>(payload.size(), 12)));
-    H264BitReader reader(bytes);
+    H26xBitReader reader(bytes);
     (void) reader.number();
     return ((reader.number() % 5) == 1) && !reader.failed();
 }

@@ -13,6 +13,7 @@
 #include "GStreamerHelpers.h"
 #include "GStreamerLibavWorkaround.h"
 #include "GstVideoReceiver.h"
+#include "HeldFrameDrainer.h"
 #include "HwBuffers/HwBuffers.h"
 #include "OrientationTagger.h"
 #include "PipelineDotDumper.h"
@@ -578,6 +579,10 @@ void DecodingBranch::_onDecoderElementAdded(GstBin* decodebin, GstBin* /*subBin*
                                            << (singleThread ? "- on one thread, as this FFmpeg's HEVC slice threads can deadlock" : "")
                                            << ((frameThreads > 0) ? QStringLiteral("- on %1 frame threads").arg(frameThreads) : QString());
     const QString name = QString::fromUtf8(gst_plugin_feature_get_name(GST_PLUGIN_FEATURE(factory)));
+    if (GStreamer::decoderFamilyForFactory(name.toUtf8().constData()) == VideoDecoderOption::VideoToolbox) {
+        // vtdec holds back 16 frames of any H.265 stream up to 4K, half a second at 30 frames per second.
+        GStreamer::drainAfterEachH265Frame(element, /*assumeInOrder=*/self->_lowLatency);
+    }
     const bool hardware = GStreamer::isHardwareDecoderFactory(factory);
 
     self->_context.post([self, name, hardware, decoder = GStreamer::shareObject(GST_ELEMENT(decodebin)), plugged = GStreamer::shareObject(element)]() {

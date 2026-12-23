@@ -10,6 +10,9 @@ target_sources(
         DisplayOrientation.h
         H264FrameOrderHint.cc
         H264FrameOrderHint.h
+        H265FrameOrder.cc
+        H265FrameOrder.h
+        H26xBitReader.h
         H26xNal.h
         StreamCertificateCheck.cc
         StreamCertificateCheck.h

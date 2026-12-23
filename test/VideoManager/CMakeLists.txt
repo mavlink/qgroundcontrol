@@ -22,6 +22,7 @@ add_qgc_test_suites(
     QtMultimedia/SharedVideoFrameTest
     Receiver/Stream/DisplayOrientationTest
     Receiver/Stream/H264FrameOrderHintTest
+    Receiver/Stream/H265FrameOrderTest
     Receiver/Stream/StreamCertificateCheckTest
     Receiver/StreamSupervisorTest
     Receiver/StreamWatchdogTest

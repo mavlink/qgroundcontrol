@@ -5,6 +5,7 @@
 
 #include <gst/app/gstappsrc.h>
 #include <gst/gst.h>
+#include <gst/video/video-event.h>
 
 #include <QtCore/QDeadlineTimer>
 #include <QtCore/QDir>
@@ -21,6 +22,7 @@
 #include "GstBusPump.h"
 #include "GstRtpPacketProbe.h"
 #include "GstVideoReceiver.h"
+#include "HeldFrameDrainer.h"
 #include "OrientationTagger.h"
 #include "PipelineDotDumper.h"
 #include "PipelineStatsProbe.h"
@@ -528,6 +530,82 @@ void GstVideoReceiverComponentsTest::_testHintsFrameOrder()
     QCOMPARE(contentOf(buffer).toHex(), (hinted ? hintedUnit : unit).toHex());
     QCOMPARE(GST_BUFFER_PTS(buffer), GST_BUFFER_PTS(shared));
     QCOMPARE(contentOf(shared).toHex(), unit.toHex());
+}
+
+void GstVideoReceiverComponentsTest::_testDrainsAfterEachH265Frame_data()
+{
+    QTest::addColumn<QString>("caps");
+    QTest::addColumn<bool>("assumeInOrder");
+    QTest::addColumn<QString>("frames");  // each K (keyframe) or P (delta frame), then its presentation time
+    QTest::addColumn<QString>("passed");  // F for a frame, D for a drain
+
+    // x265's, of a stream without B-frames and of one with them.
+    const QString h265 = QStringLiteral("video/x-h265");
+    const QString inOrder = QStringLiteral(
+        "video/"
+        "x-h265,codec_data=(buffer)"
+        "0101600000009000000000003cf000fcfdf8f800000f03a00001001840010c01ffff01600000030090000003000003003c928090a10001002942010101600000030090000003000003003ca00a080f16592a4932bc"
+        "05a020000003002000000303c1a2000100074401c172b46240");
+    const QString reordering = QStringLiteral(
+        "video/"
+        "x-h265,codec_data=(buffer)"
+        "0101600000009000000000003cf000fcfdf8f800000f03a00001001840010c01ffff01600000030090000003000003003c959409a10001002a42010101600000030090000003000003003ca00a080f16595964932b"
+        "c05a020000030002000003003c10a2000100074401c172b46240");
+    QTest::newRow("assumed in order") << h265 << true << QStringLiteral("K0 P1 P2") << QStringLiteral("FDFDFD");
+    QTest::newRow("assumed, though told of reordering") << reordering << true << QStringLiteral("K0 P1 P2") << QStringLiteral("FDFDFD");
+    QTest::newRow("reordered") << h265 << true << QStringLiteral("K0 P3 P1 P2 K4 P5") << QStringLiteral("FDFDFFFF");
+    QTest::newRow("starts over") << h265 << true << QStringLiteral("K5 P6 K0 P1") << QStringLiteral("FDFDFDFD");
+    QTest::newRow("told in order") << inOrder << false << QStringLiteral("K0 P1 P2") << QStringLiteral("FDFDFD");
+    QTest::newRow("told of reordering") << reordering << false << QStringLiteral("K0 P1 P2") << QStringLiteral("FFF");
+    QTest::newRow("untold") << h265 << false << QStringLiteral("K0 P1") << QStringLiteral("FF");
+    QTest::newRow("h264") << QStringLiteral("video/x-h264") << true << QStringLiteral("K0 P1") << QStringLiteral("FF");
+}
+
+void GstVideoReceiverComponentsTest::_testDrainsAfterEachH265Frame()
+{
+    QFETCH(QString, caps);
+    QFETCH(bool, assumeInOrder);
+    QFETCH(QString, frames);
+    QFETCH(QString, passed);
+
+    GSTTEST_REQUIRE_GSTREAMER();
+
+    // identity in the decoder's place passes on what it is given.
+    GstTest::TestPipeline pipeline;
+    QVERIFY2(pipeline.launch(QStringLiteral("appsrc name=src format=time ! identity name=decoder ! fakesink name=sink sync=false")), qPrintable(pipeline.error()));
+    const GStreamer::GstElementPtr source = pipeline.element("src");
+    const GStreamer::GstCapsPtr streamCaps = GStreamer::adoptCaps(gst_caps_from_string(qPrintable(caps)));
+    gst_app_src_set_caps(GST_APP_SRC(source.get()), streamCaps.get());
+    GStreamer::drainAfterEachH265Frame(pipeline.element("decoder").get(), assumeInOrder);
+
+    // Read once the stream has ended.
+    QString seen;
+    const auto note = [](GstPad*, GstPadProbeInfo* info, gpointer data) {
+        gboolean still = FALSE;
+        if ((GST_PAD_PROBE_INFO_TYPE(info) & GST_PAD_PROBE_TYPE_BUFFER) != 0) {
+            static_cast<QString*>(data)->append(u'F');
+        } else if (gst_video_event_parse_still_frame(GST_PAD_PROBE_INFO_EVENT(info), &still) && still) {
+            static_cast<QString*>(data)->append(u'D');
+        }
+        return GST_PAD_PROBE_OK;
+    };
+    const GStreamer::GstPadPtr sinkPad = GStreamer::adoptPad(gst_element_get_static_pad(pipeline.element("sink").get(), "sink"));
+    GStreamer::PadProbe probe;
+    QVERIFY(probe.add(sinkPad.get(), static_cast<GstPadProbeType>(GST_PAD_PROBE_TYPE_BUFFER | GST_PAD_PROBE_TYPE_EVENT_DOWNSTREAM), note, &seen));
+
+    QVERIFY(pipeline.play());
+    for (const QString& frame : frames.split(u' ')) {
+        GstBuffer* const buffer = gst_buffer_new_allocate(nullptr, 1, nullptr);
+        GST_BUFFER_PTS(buffer) = frame.sliced(1).toULongLong() * GST_SECOND;
+        if (frame.startsWith(u'P')) {
+            GST_BUFFER_FLAG_SET(buffer, GST_BUFFER_FLAG_DELTA_UNIT);
+        }
+        QCOMPARE(gst_app_src_push_buffer(GST_APP_SRC(source.get()), buffer), GST_FLOW_OK);
+    }
+    QCOMPARE(gst_app_src_end_of_stream(GST_APP_SRC(source.get())), GST_FLOW_OK);
+    const QString failure = pipeline.runToEos();
+    QVERIFY2(failure.isEmpty(), qPrintable(failure));
+    QCOMPARE(seen, passed);
 }
 
 void GstVideoReceiverComponentsTest::_testRecordingContainerHoldsCodec_data()
