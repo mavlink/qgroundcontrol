@@ -105,9 +105,10 @@ loading the whole SDK hung or crashed QGC.
 - The `appimage-distros` job boots the x86_64 AppImage in Ubuntu 24.04 and Debian 13 containers
   (the oldest its glibc 2.38 allows) with no GStreamer, Qt, or GSettings schemas installed, so the
   AppImage must bring its own.
-- Both architectures' AppImages, and the custom build's, also fail when a bundled file needs a newer
-  glibc, libstdc++ or libgcc than Ubuntu 24.04 has (`appimage_abi_audit.py`). A boot misses libraries
-  that load on demand, and no container boots the aarch64 AppImage.
+- Both architectures' AppImages, and the custom build's, also fail when a bundled file needs a library
+  that is neither bundled nor on every desktop, or a newer glibc, libstdc++ or libgcc than Ubuntu
+  24.04 has (`appimage_abi_audit.py`). A boot misses libraries that load on demand, and no container
+  boots the aarch64 AppImage.
 - The coverage leg runs `just translations --check`, which fails on `tr()` calls `lupdate` cannot
   extract (no `Q_OBJECT` or `Q_DECLARE_TR_FUNCTIONS`, outside a class, or through an object).
 - `custom-plugin` job: a separate Debug build of `custom-example` (different global definitions),

@@ -14,8 +14,15 @@ if TYPE_CHECKING:
 
 
 def readelf_output(*needs: str) -> str:
-    """readelf --version-info --wide output for a library that needs each ``<tag>[ WEAK]``."""
+    """readelf --dynamic --version-info --wide output for a file that needs each library and each
+    ``<tag>[ WEAK]``."""
     lines = [
+        " 0x000000000000000e (SONAME)             Library soname: [libself.so.1]",
+        *(
+            f" 0x0000000000000001 (NEEDED)             Shared library: [{need}]"
+            for need in needs
+            if ".so" in need
+        ),
         "Version definition section '.gnu.version_d' contains 2 entries:",
         "  000000: Rev: 1  Flags: BASE  Index: 1  Cnt: 1  Name: libstdc++.so.6",
         "  0x001c: Rev: 1  Flags: none  Index: 2  Cnt: 1  Name: GLIBCXX_3.4.99",
@@ -24,7 +31,7 @@ def readelf_output(*needs: str) -> str:
         "  000000: Version: 1  File: libc.so.6  Cnt: 9",
         "  0x0010:   Name: LIBBSD_9.9  Flags: none  Version: 31",
     ]
-    for index, need in enumerate(needs, 2):
+    for index, need in enumerate((need for need in needs if ".so" not in need), 2):
         tag, _, flags = need.partition(" ")
         lines.append(f"  0x{index * 16:04x}:   Name: {tag}  Flags: {flags or 'none'}  Version: 3")
     return "\n".join(lines) + "\n"
@@ -110,14 +117,31 @@ def test_plugin_that_needs_newer_libraries_fails(
             "usr/plugins/new.so": ["GLIBC_2.41", "GLIBC_2.38", "GLIBC_ABI_GNU2_TLS"],
         }
     )
-    problem = "usr/plugins/new.so: GLIBC_2.41, GLIBC_ABI_GNU2_TLS"
+    problem = "usr/plugins/new.so: GLIBC_2.41, GLIBC_ABI_GNU2_TLS not in Ubuntu 24.04"
     assert (
-        "::error title=System library versions::1 files in QGC.AppImage need newer system "
-        f"libraries than Ubuntu 24.04 has: {problem}"
+        f"::error title=AppImage audit::QGC.AppImage has 1 library problems: {problem}"
     ) in capsys.readouterr().out
     summary = gh_summary.read_text(encoding="utf-8")
     assert "| Result | failed |" in summary
     assert problem in summary
+
+
+def test_libraries_come_from_the_appimage_or_every_desktop(
+    audit, capsys: pytest.CaptureFixture[str]
+) -> None:
+    files = {
+        "usr/bin/QGC": ["GLIBC_2.38", "libc.so.6", "libgstplay-1.0.so.0"],
+        "usr/lib/libgstplay-1.0.so.0": ["libGL.so.1"],
+        "usr/plugins/platformthemes/libqgtk3.so": ["libgtk-3.so.0"],
+    }
+    assert audit(files)
+    # Only usr/lib is searched, and only the GTK theme may expect GTK from the desktop.
+    files["usr/plugins/liblocal.so"] = []
+    files["usr/plugins/libother.so"] = ["libgtk-3.so.0", "liblocal.so"]
+    assert not audit(files)
+    assert "usr/plugins/libother.so: libgtk-3.so.0, liblocal.so not bundled" in (
+        capsys.readouterr().out
+    )
 
 
 @pytest.mark.parametrize("needs", [{}, {"usr/bin/QGC": []}], ids=["no ELF files", "no versions"])

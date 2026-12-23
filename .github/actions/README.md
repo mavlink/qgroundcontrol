@@ -36,7 +36,7 @@ merge commit (zizmor's `self-repository` audit is disabled).
 | `scan-image` | Upload the Grype findings for a container image (and write its SBOM) or for an existing SBOM to code scanning; a pull request only checks that the scan works |
 | `setup-python` | Set up uv and sync `tools/uv.lock` groups into `tools/.venv` |
 | `test-phase` | Unit then Integration suites through `run-unit-tests` |
-| `verify-executable` | Boot-test a binary, AppImage (system library versions audited first), DMG (bundle audited first), or Windows executable |
+| `verify-executable` | Boot-test a binary, AppImage (its libraries audited first), DMG (bundle audited first), or Windows executable |
 
 ## External Action Reference Policy
 
