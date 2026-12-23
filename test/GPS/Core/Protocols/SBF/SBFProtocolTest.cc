@@ -222,7 +222,7 @@ void independentValidity(GPSTestClock& clock)
                 QVERIFY(matches(position.navigation.velocityDownMetersPerSecond, expected.down));
             }
             QVERIFY(matches(position.navigation.courseRadians, expected.course));
-            // Base stations output only PVTGeodetic; DOP and attitude blocks in the capture are ignored.
+            // Base stations output only PVTGeodetic; DOP blocks in the capture are ignored.
             QVERIFY(std::isnan(position.navigation.horizontalDop));
             QVERIFY(std::isnan(position.navigation.verticalDop));
             QCOMPARE(position.navigation.satellitesUsed, gpsSatellitesUsed(expected.satellites));
@@ -249,7 +249,7 @@ void independentValidity(GPSTestClock& clock)
     auto corrupt = *valid;
     corrupt[2] ^= 1;  // Reject the PVT CRC; remaining metadata must not manufacture a fix.
     (void) sbf->consume(corrupt);
-    QVERIFY(sbf.events.empty());
+    QVERIFY(sbf.reports<GPSDecodedPosition>().empty());
 
     LoggedRuntime recovered(SBF::FAMILY, makeDecoderOnlyIO(clock));
     (void) recovered->consume(*invalidTimes);

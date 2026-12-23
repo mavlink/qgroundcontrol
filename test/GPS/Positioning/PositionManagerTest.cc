@@ -911,6 +911,58 @@ void PositionManagerTest::_compassHeading()
     QCOMPARE(service.gcsHeading(), 90);
 }
 
+void PositionManagerTest::_antennaHeading()
+{
+    using Source = PositionManager::HeadingSource;
+    ManualScheduler scheduler;
+    GPSSourceHealth receiver(nullptr, &scheduler);
+    PositionManager service(nullptr, &scheduler);
+    PositionManager::Configuration configuration{.sourceMode = Mode::ReceiverOnly};
+    service.setConfiguration(configuration);
+    const auto registration = service.registerReceiver(&receiver);
+    auto observation = fix(scheduler);
+    const auto earth = geomagneticField(observation.position.coordinate(), QDateTime::currentDateTimeUtc());
+    QVERIFY(earth);
+    service.setCompassReading(100, earth->strength);
+    QCOMPARE(service.gcsHeadingSource(), Source::None);
+
+    // The antennas win over the course and the compass, and standing still changes nothing.
+    observation.antennaHeadingDegrees = 350;
+    receiver.updateObservation(observation);
+    QCOMPARE(service.gcsHeading(), 350);
+    QCOMPARE(service.gcsHeadingSource(), Source::Antennas);
+    observation.position.setAttribute(QGeoPositionInfo::GroundSpeed, 0);
+    receiver.updateObservation(observation);
+    QCOMPARE(service.gcsHeading(), 350);
+
+    // An offset applies at once and keeps the position.
+    QSignalSpy headings(&service, &PositionManager::gcsHeadingChanged);
+    configuration.headingOffsetDegrees = 20;
+    service.setConfiguration(configuration);
+    QCOMPARE(service.gcsHeading(), 10);
+    configuration.headingOffsetDegrees = -180;
+    service.setConfiguration(configuration);
+    QCOMPARE(service.gcsHeading(), 170);
+    QCOMPARE(headings.size(), 2);
+    QVERIFY(service.gcsPosition().isValid());
+
+    // Follow Me still gets the course.
+    observation.position.setAttribute(QGeoPositionInfo::GroundSpeed, 2);
+    receiver.updateObservation(observation);
+    const auto motion = service.acceptedObservation(GPSObservation::PositionUse::Motion);
+    QVERIFY(motion);
+    QCOMPARE(motion->position.attribute(QGeoPositionInfo::Direction), 90);
+
+    // Without the antennas' heading, neither the course nor the compass takes the offset.
+    observation.antennaHeadingDegrees.reset();
+    receiver.updateObservation(observation);
+    QCOMPARE(service.gcsHeading(), 90);
+    QCOMPARE(service.gcsHeadingSource(), Source::Course);
+    QVERIFY(scheduler.advanceBy(5s));
+    QCOMPARE_LT(qAbs(service.gcsHeading() - (earth->declination + 100)), 0.001);
+    QCOMPARE(service.gcsHeadingSource(), Source::Compass);
+}
+
 void PositionManagerTest::_lastKnownPosition_data()
 {
     QTest::addColumn<std::chrono::minutes>("age");

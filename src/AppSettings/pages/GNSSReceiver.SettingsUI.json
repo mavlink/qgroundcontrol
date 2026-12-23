@@ -26,7 +26,7 @@
         {
             "component": "GcsPositionStatus",
             "sectionName": "GCS Position",
-            "keywords": ["gcs position", "ground station position", "position source", "internal gps", "this device", "nmea", "gps"]
+            "keywords": ["gcs position", "ground station position", "position source", "internal gps", "this device", "nmea", "gps", "heading", "dual antenna"]
         }
     ]
 }

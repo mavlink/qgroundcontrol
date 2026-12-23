@@ -114,6 +114,7 @@ public:
     DEFINE_SETTINGFACT(udpPort)
     DEFINE_SETTINGFACT(autoConnect)
     DEFINE_SETTINGFACT(gcsPositionSource)
+    DEFINE_SETTINGFACT(gcsHeadingOffset)
     DEFINE_SETTINGFACT(serialDevice)
     DEFINE_SETTINGFACT(serialBaudRate)
     DEFINE_SETTINGFACT(useFixedBasePosition)

@@ -37,6 +37,7 @@ private slots:
     void _accuracyNotifiesOnlyChanges();
     void _destructionStopsDevice();
     void _compassHeading();
+    void _antennaHeading();
     void _lastKnownPosition_data();
     void _lastKnownPosition();
     void _permissionGrantedLater();

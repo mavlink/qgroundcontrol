@@ -34,6 +34,11 @@ constexpr uint8_t PVT_FIX_3D = 3;
 constexpr uint16_t PVT_INVALID_LLH = 0x01;
 constexpr uint8_t FIX_OK = 0x01;
 constexpr uint8_t DIFFERENTIAL_SOLUTION = 0x02;
+constexpr uint32_t RELPOSNED_FIX_OK = 0x001;
+constexpr uint32_t RELPOSNED_CARRIER_MASK = 0x018;
+constexpr uint32_t RELPOSNED_CARRIER_FIXED = 0x010;
+constexpr uint32_t RELPOSNED_IS_MOVING = 0x020;
+constexpr uint32_t RELPOSNED_HEADING_VALID = 0x100;
 constexpr uint32_t NAV_SAT_USED = 0x08;
 constexpr uint8_t NAV_SVINFO_USED = 0x01;
 constexpr uint8_t UNKNOWN_GLONASS_SLOT = 255;
@@ -99,6 +104,14 @@ GPSIntegrityReport::AntennaState antennaState(uint8_t status)
     default:
         return GPSIntegrityReport::AntennaState::Unknown;
     }
+}
+
+/// Whether NAV-RELPOSNED reports the heading of a vehicle or tripod carrying both antennas. An ordinary rover reports the
+/// direction from its base station instead, which says nothing about where the rover points.
+bool movingBaseHeading(uint32_t flags)
+{
+    constexpr uint32_t REQUIRED = RELPOSNED_FIX_OK | RELPOSNED_IS_MOVING | RELPOSNED_HEADING_VALID;
+    return (flags & REQUIRED) == REQUIRED && (flags & RELPOSNED_CARRIER_MASK) == RELPOSNED_CARRIER_FIXED;
 }
 
 /// One satellite as NAV-SAT and NAV-SVINFO describe it. The receiver reports an elevation out of range for a
@@ -271,6 +284,9 @@ bool Protocol::_accept(uint16_t message, std::span<const uint8_t> payload)
         return _controller.readbackPending() || _controller.readbackReplyOutstanding();
     case Msg::CFG_MSG.value():
         return _controller.ratePollPending();
+    case Msg::NAV_RELPOSNED.value():
+        // A base has no heading to report, so its configuration stops the message.
+        return (navigation && !_ready) || disable();
     case Msg::NAV_SVIN.value():
     case Msg::MON_VER.value():
         return true;
@@ -361,6 +377,13 @@ GPSReceiveUpdates Protocol::_decodeHandled(uint16_t message, std::span<const uin
         return GPSReceiveUpdate::Satellites;
     case Msg::NAV_SVIN.value():
         return _decodeSurveyIn(payload, context);
+    case Msg::NAV_RELPOSNED.value():
+        if (payload.size() == UBX::WIRE_SIZE<UBX::NavRelposned>) {
+            const auto relative = Wire::decode<UBX::NavRelposned>(payload);
+            const bool valid = movingBaseHeading(relative.flags);
+            context.publishHeading(valid ? relative.relPosHeading * 1e-5 : NAN, valid ? relative.accHeading * 1e-5 : NAN);
+        }
+        return GPSReceiveUpdate::Activity;
     case Msg::NAV_STATUS.value(): {
         const auto status = Wire::decode<UBX::NavStatus>(payload);
         _integrity.spoofing.state = GPSIntegrityReport::spoofingStateFromValue((status.flags2 >> 3) & 0x03);

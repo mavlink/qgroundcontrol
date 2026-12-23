@@ -2,6 +2,7 @@
 
 #include <chrono>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <span>
@@ -109,6 +110,13 @@ public:
     {
         report.timestampUs = nowUs();
         _batch.events.emplace_back(report);
+        _batch.updates |= GPSReceiveUpdate::Activity;
+    }
+
+    /// Publishes the heading of a dual-antenna receiver; NaN withdraws the last one.
+    void publishHeading(double degrees, double accuracyDegrees = std::numeric_limits<double>::quiet_NaN())
+    {
+        _batch.events.emplace_back(GPSHeadingReport{.timestampUs = nowUs(), .degrees = degrees, .accuracyDegrees = accuracyDegrees});
         _batch.updates |= GPSReceiveUpdate::Activity;
     }
 

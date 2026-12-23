@@ -357,6 +357,31 @@ If the position is lost, for example because the device is stationary and stops 
 On Android and Linux, the dimmed icon can also show the device's last known position until the first fix, while it is less than an hour old.
 The dimmed icon is for reference only. _Follow Me Mode_ and automatic home updates still require a fresh position.
 
+### Heading {#gcs_heading}
+
+The icon points in the ground station's heading, which _QGroundControl_ takes from the first of these that is available:
+
+1. The antennas of a dual-antenna GNSS receiver, which also work while the ground station stands still.
+2. The direction of travel, while the ground station moves.
+
+**Heading** under **GCS Position** shows the value and which of these it comes from.
+
+For a dual-antenna receiver, turn on its heading output with the manufacturer's software; _QGroundControl_ does not configure it.
+Connect it as a [passive](#passive) or [position](#position_receiver) receiver. It can report the heading as:
+
+- NMEA **HDT** or **THS**.
+- u-blox **UBX-NAV-RELPOSNED**, from a receiver in moving base mode with an RTK fixed solution. An ordinary RTK rover reports the direction from its base station instead, which is ignored.
+- Septentrio SBF **AttEuler**, with fixed ambiguities. Add **AttCovEuler** to have inaccurate headings ignored.
+
+If the receiver sends both NMEA and a binary protocol, send the heading in the protocol shown as _Detected_.
+
+The heading is the direction between the two antennas. If they are not mounted along the direction the ground station faces, set **Antenna heading offset** to the difference, for example 90 if the ground station faces 90° clockwise from the reported heading.
+_Follow Me_ still uses the direction of travel.
+
+::: info
+Heading has been tested with simulated data only, not with a dual-antenna receiver.
+:::
+
 _Follow Me_ and [automatic home updates](fly_view.md) use the ground station's altitude only if it is known to be above mean sea level (MSL).
 If the device reports an ellipsoid height, an altitude of unknown reference, or no altitude, _QGroundControl_ uses the vehicle's home altitude instead.
 If neither altitude is available, _Follow Me_ skips the update.

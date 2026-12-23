@@ -121,6 +121,7 @@ private:
     void _publish(const GPSEventBatch& batch);
     void _dispatch(const GPSProtocolEvent& event);
     void _handle(const GPSIntegrityReport& report);
+    void _handle(const GPSHeadingReport& report);
     void _handle(const GPSDecodedPosition& report);
     void _handle(const GPSDecodedSatellites& report);
     void _handle(const GPSDecodedSatelliteUsage& report);

@@ -144,7 +144,7 @@ struct RTCM
     std::optional<bool> forwarded = std::nullopt;
 };
 
-using Event = std::variant<Position, GPSIntegrityReport, Satellites, SatelliteUsage, Survey, RTCM, GPSInputProtocol>;
+using Event = std::variant<Position, GPSIntegrityReport, GPSHeadingReport, Satellites, SatelliteUsage, Survey, RTCM, GPSInputProtocol>;
 
 struct Record
 {

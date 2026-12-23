@@ -2053,6 +2053,19 @@ void GPSReceiverSettingsTest::_horizontalAccuracyLabel()
     QVERIFY(satellites->property("visible").toBool());
     QVERIFY(panel->setProperty("receiversShownElsewhere", true));
     QVERIFY(!satellites->property("visible").toBool());
+
+    // Its antennas' heading can be corrected for how they are mounted.
+    auto* heading = panel->findChild<QObject*>(QStringLiteral("gcsHeading"));
+    auto* offset = panel->findChild<QObject*>(QStringLiteral("gcsHeadingOffset"));
+    QVERIFY(heading);
+    QVERIFY(offset);
+    QVERIFY(!heading->property("visible").toBool());
+    QVERIFY(!offset->property("visible").toBool());
+    GPSNavigationValues navigation{.fixType = GPSFixQuality::RTKFixed, .latitudeDegrees = 47, .longitudeDegrees = 8, .horizontalAccuracyMeters = 0.01f, .headingDegrees = 123.44};
+    receiver.updateObservation(GPSObservation::fromNavigation(navigation, scheduler.nowUs()));
+    QCOMPARE(heading->property("labelText").toString(), QStringLiteral("123.4° (GNSS antennas)"));
+    QVERIFY(heading->property("visible").toBool());
+    QVERIFY(offset->property("visible").toBool());
 }
 
 void GPSReceiverSettingsTest::_recordsReceiverData()

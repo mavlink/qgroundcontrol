@@ -23,6 +23,20 @@ QGCGroupBox {
     property real horizontalAccuracy: root._positionManager.gcsPositionHorizontalAccuracy
 
     readonly property PositionManager _positionManager: QGroundControl.positionManager
+    readonly property Fact _headingOffset: QGroundControl.settingsManager.rtkSettings.gcsHeadingOffset
+    readonly property bool _antennaHeading: root._positionManager.gcsHeadingSource === PositionManager.HeadingSource.Antennas
+
+    function _headingSourceName(source: int): string {
+        switch (source) {
+        case PositionManager.HeadingSource.Antennas:
+            return qsTr("GNSS antennas")
+        case PositionManager.HeadingSource.Course:
+            return qsTr("direction of travel")
+        case PositionManager.HeadingSource.Compass:
+            return qsTr("compass")
+        }
+        return ""
+    }
 
     LabelledFactComboBox {
         objectName: "gcsPositionSource"
@@ -69,5 +83,19 @@ QGCGroupBox {
                    && Number.isFinite(root.horizontalAccuracy) && root.horizontalAccuracy >= 0
         label:     qsTr("Horizontal accuracy")
         labelText: QGroundControl.unitsConversion.metersToAppSettingsHorizontalDistanceUnitsString(root.horizontalAccuracy, 2)
+    }
+
+    GPSWrappingRow {
+        objectName: "gcsHeading"
+        visible:   root.showCoordinates && Number.isFinite(root._positionManager.gcsHeading)
+        label:     qsTr("Heading")
+        labelText: qsTr("%1° (%2)").arg(root._positionManager.gcsHeading.toFixed(1)).arg(root._headingSourceName(root._positionManager.gcsHeadingSource))
+    }
+
+    LabelledFactTextField {
+        objectName: "gcsHeadingOffset"
+        visible: root.sourceEditable && (root._antennaHeading || root._headingOffset.rawValue !== 0)
+        label: root._headingOffset.label
+        fact: root._headingOffset
     }
 }

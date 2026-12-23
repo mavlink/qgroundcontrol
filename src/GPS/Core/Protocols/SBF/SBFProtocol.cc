@@ -108,7 +108,7 @@ bool detectPort(GPSCommandChannel& channel, QByteArray& port)
 /// base plans then address; RTCM3 framing starts once that port is set to stream it. A failed command leaves a
 /// description in the channel's error detail. Decodes SBF block candidates and RTCM3 frames: base stations output only
 /// PVTGeodetic, which carries both the navigation solution and the survey-in status, so each block is one position
-/// epoch.
+/// epoch. A dual-antenna receiver used for its position also reports its heading, in the attitude blocks.
 class Protocol final : public GPSFamilyProtocol
 {
 public:
@@ -141,6 +141,9 @@ private:
     /// Starts reporting survey status for @a base; a survey-in is timed from @a nowUs.
     void _startBase(const GPSBaseStationConfig& base, uint64_t nowUs);
     GPSReceiveUpdates _decodeBlock(const GPSFrame& frame, GPSDecodeContext& context);
+    GPSReceiveUpdates _decodePosition(const GPSFrame& frame, GPSDecodeContext& context);
+    GPSReceiveUpdates _decodeHeading(const GPSFrame& frame, GPSDecodeContext& context);
+    GPSReceiveUpdates _decodeHeadingAccuracy(const GPSFrame& frame, GPSDecodeContext& context);
     /// Fills @a position from one PVTGeodetic block. @return whether its coordinates are usable.
     bool _applyPVTGeodetic(const SBF::PVTGeodetic& pvt, GPSDecodedPosition& position, GPSDecodeContext& context) const;
     void _publishSurveyStatus(const SBF::PVTGeodetic& pvt, const GPSDecodedPosition& position, bool coordinatesValid, GPSDecodeContext& context);
@@ -151,6 +154,15 @@ private:
     bool _surveyActive = false;
     /// Receiver time of the last published epoch, in milliseconds since the GPS epoch.
     std::optional<uint64_t> _lastEpoch;
+
+    struct Heading
+    {
+        uint64_t epoch;
+        double degrees;
+    };
+
+    /// The latest usable heading, whose accuracy follows in a block of its own.
+    std::optional<Heading> _heading;
 };
 
 bool Protocol::configure(GPSCommandChannel& channel, GPSConfig config, unsigned& baud)
@@ -212,9 +224,48 @@ GPSReceiveUpdates Protocol::onFrame(const GPSFrame& frame, GPSDecodeContext& con
 GPSReceiveUpdates Protocol::_decodeBlock(const GPSFrame& frame, GPSDecodeContext& context)
 {
     const auto header = SBF::checkedHeader(frame.bytes);
-    if (!header || header->number() != SBF::BlockId::PVT_GEODETIC || header->length < Wire::SIZE<SBF::PVTGeodetic>) {
+    if (!header) {
         return {};
     }
+    const auto holds = [&header](uint16_t block, size_t size) { return header->number() == block && header->length >= size; };
+    if (holds(SBF::BlockId::PVT_GEODETIC, Wire::SIZE<SBF::PVTGeodetic>)) {
+        return _decodePosition(frame, context);
+    }
+    if (holds(SBF::BlockId::ATT_EULER, Wire::SIZE<SBF::AttEuler>)) {
+        return _decodeHeading(frame, context);
+    }
+    if (holds(SBF::BlockId::ATT_COV_EULER, Wire::SIZE<SBF::AttCovEuler>)) {
+        return _decodeHeadingAccuracy(frame, context);
+    }
+    return {};
+}
+
+GPSReceiveUpdates Protocol::_decodeHeading(const GPSFrame& frame, GPSDecodeContext& context)
+{
+    const auto attitude = Wire::decode<SBF::AttEuler>(frame.bytes);
+    if (attitude.tow >= GPSTime::WEEK_MS || attitude.wnc == UINT16_MAX) {
+        return {};
+    }
+    _heading.reset();
+    if (attitude.headingFixed()) {
+        _heading = {.epoch = GPSTime::epochMs(attitude.wnc, attitude.tow), .degrees = attitude.heading};
+    }
+    context.publishHeading(_heading ? _heading->degrees : NAN);
+    return GPSReceiveUpdate::Activity;
+}
+
+GPSReceiveUpdates Protocol::_decodeHeadingAccuracy(const GPSFrame& frame, GPSDecodeContext& context)
+{
+    const auto covariance = Wire::decode<SBF::AttCovEuler>(frame.bytes);
+    // The do-not-use variance is negative.
+    if (_heading && _heading->epoch == GPSTime::epochMs(covariance.wnc, covariance.tow) && covariance.headingVariance >= 0) {
+        context.publishHeading(_heading->degrees, std::sqrt(covariance.headingVariance));
+    }
+    return GPSReceiveUpdate::Activity;
+}
+
+GPSReceiveUpdates Protocol::_decodePosition(const GPSFrame& frame, GPSDecodeContext& context)
+{
     const auto pvt = Wire::decode<SBF::PVTGeodetic>(frame.bytes);
     if (pvt.tow >= GPSTime::WEEK_MS || pvt.wnc == UINT16_MAX) {
         return {};

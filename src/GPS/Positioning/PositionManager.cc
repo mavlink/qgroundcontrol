@@ -100,6 +100,12 @@ void PositionManager::setConfiguration(const Configuration& configuration)
     }
     const Configuration previous = std::exchange(_configuration, configuration);
     const SourceMode previousMode = previous.sourceMode;
+    if (mode == previousMode && configuration.receiver == previous.receiver) {
+        // Only the heading offset changed, which needs no new position.
+        _updateHeading();
+        _emitChanges();
+        return;
+    }
     if (mode == SourceMode::InternalOnly && previousMode == mode) {
         // Remember the receiver for a later mode change without dropping a stationary device's only fix.
         return;
@@ -450,16 +456,28 @@ void PositionManager::setCompassReading(qreal heading, const MagneticFieldStreng
 
 void PositionManager::_updateHeading()
 {
-    // TODO: Prefer the heading of a dual-antenna receiver, which is known while standing still and needs no compass. No
-    // receiver driver decodes one yet: u-blox reports it in UBX-NAV-RELPOSNED and NMEA receivers in HDT.
-    _published.heading = _published.course;
-    if (qIsFinite(_published.course) || !qIsFinite(_compassHeading)) {
+    _setHeading(qQNaN(), HeadingSource::None);
+    if (qIsFinite(_published.antennaHeading)) {
+        _setHeading(std::fmod(_published.antennaHeading + _configuration.headingOffsetDegrees + 360., 360.), HeadingSource::Antennas);
+        return;
+    }
+    if (qIsFinite(_published.course)) {
+        _setHeading(_published.course, HeadingSource::Course);
+        return;
+    }
+    if (!qIsFinite(_compassHeading)) {
         return;
     }
     const auto earth = geomagneticField(_published.markerPosition, QDateTime::currentDateTimeUtc());
     if (earth && earth->matches(_compassField)) {
-        _published.heading = std::fmod(_compassHeading + earth->declination + 360., 360.);
+        _setHeading(std::fmod(_compassHeading + earth->declination + 360., 360.), HeadingSource::Compass);
     }
+}
+
+void PositionManager::_setHeading(qreal heading, HeadingSource source)
+{
+    _published.heading = heading;
+    _published.headingSource = source;
 }
 
 PositionManager::SelectedSource PositionManager::_choose()
@@ -514,8 +532,10 @@ void PositionManager::_republish()
         return;
     }
     _setPositioningError(QGeoPositionInfoSource::NoError);
-    _published = {
-        .position = accepted->position.coordinate(), .course = accepted->heading(), .horizontalAccuracy = accepted->position.attribute(QGeoPositionInfo::HorizontalAccuracy)};
+    _published = {.position = accepted->position.coordinate(),
+                  .course = accepted->heading(),
+                  .antennaHeading = accepted->antennaHeadingDegrees.value_or(qQNaN()),
+                  .horizontalAccuracy = accepted->position.attribute(QGeoPositionInfo::HorizontalAccuracy)};
 }
 
 void PositionManager::_updateStatus()
@@ -568,7 +588,9 @@ void PositionManager::_emitChanges()
     }
     const qreal heading = _published.heading;
     const qreal notifiedHeading = std::exchange(_notified.publication.heading, heading);
-    if (notifiedHeading != heading && !(qIsNaN(notifiedHeading) && qIsNaN(heading))) {
+    const HeadingSource headingSource = _published.headingSource;
+    const bool headingSourceChanged = std::exchange(_notified.publication.headingSource, headingSource) != headingSource;
+    if (headingSourceChanged || (notifiedHeading != heading && !(qIsNaN(notifiedHeading) && qIsNaN(heading)))) {
         emit gcsHeadingChanged(heading);
     }
     const QGeoCoordinate position = _published.position;

@@ -34,6 +34,8 @@ struct BlockHeader
 namespace SBF::BlockId {
 
 inline constexpr uint16_t PVT_GEODETIC = 4007;
+inline constexpr uint16_t ATT_EULER = 5938;
+inline constexpr uint16_t ATT_COV_EULER = 5939;
 
 }  // namespace SBF::BlockId
 
@@ -65,6 +67,25 @@ struct PVTGeodetic
     [[nodiscard]] constexpr bool mode2D() const { return (mode & 0x80) != 0; }
 };
 
+struct AttEuler
+{
+    uint32_t tow;
+    uint16_t wnc;
+    uint8_t error;
+    uint16_t mode;
+    float heading;
+
+    /// The baseline between the first two antennas has a solution with fixed ambiguities, with or without a third.
+    [[nodiscard]] constexpr bool headingFixed() const { return (error & 0x83) == 0 && (mode == 2 || mode == 4); }
+};
+
+struct AttCovEuler
+{
+    uint32_t tow;
+    uint16_t wnc;
+    float headingVariance;  ///< deg^2
+};
+
 }  // namespace SBF
 
 namespace Wire {
@@ -89,10 +110,28 @@ struct Layout<SBF::PVTGeodetic>
     };
 };
 
+template <>
+struct Layout<SBF::AttEuler>
+{
+    using T = SBF::AttEuler;
+    static constexpr size_t SIZE = 24;
+    static constexpr auto FIELDS = std::tuple{Field<&T::tow, 8>{}, Field<&T::wnc, 12>{}, Field<&T::error, 15>{}, Field<&T::mode, 16>{}, Field<&T::heading, 20>{}};
+};
+
+template <>
+struct Layout<SBF::AttCovEuler>
+{
+    using T = SBF::AttCovEuler;
+    static constexpr size_t SIZE = 20;
+    static constexpr auto FIELDS = std::tuple{Field<&T::tow, 8>{}, Field<&T::wnc, 12>{}, Field<&T::headingVariance, 16>{}};
+};
+
 }  // namespace Wire
 
 static_assert(Wire::VALID_LAYOUT<SBF::BlockHeader>);
 static_assert(Wire::VALID_LAYOUT<SBF::PVTGeodetic>);
+static_assert(Wire::VALID_LAYOUT<SBF::AttEuler>);
+static_assert(Wire::VALID_LAYOUT<SBF::AttCovEuler>);
 
 namespace SBF {
 

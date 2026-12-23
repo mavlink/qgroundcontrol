@@ -21,6 +21,7 @@ file fixtures/navigation.ubx bytes=2900
     position fix=differential lat=53.45072280 lon=-2.24028550 msl=42.7010 ellipsoid=91.1840 hacc=1.4910 vacc=2.0650 hdop=0.580 vdop=0.830 speed=0.0080 course=0.000000 used=26 utc=1638617698999639 velocity=1 receipt=1
 file fixtures/relative.ubx bytes=72
 file fixtures/synthetic-base-commands.ubx bytes=165
+file fixtures/synthetic-heading.ubx bytes=360
 file fixtures/synthetic-integrity.ubx bytes=220
     integrity receipt=1 jamming=unknown/0 spoofing=indicated/1 antenna=unknown/0 output-overflow=0
     integrity receipt=1 jamming=warning/1 spoofing=indicated/1 antenna=open/1 output-overflow=0

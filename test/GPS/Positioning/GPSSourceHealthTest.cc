@@ -551,6 +551,17 @@ void GPSSourceHealthTest::_navigationObservation()
     navigation.courseAccuracyRadians = std::numbers::pi_v<float>;
     QVERIFY(qIsNaN(GPSObservation::fromNavigation(navigation, 1235).heading()));
 
+    // The antennas' heading is not the direction of travel.
+    QVERIFY(!observation.antennaHeadingDegrees);
+    navigation.headingDegrees = 12;
+    const auto turned = GPSObservation::fromNavigation(navigation, 1235);
+    QCOMPARE(turned.antennaHeadingDegrees, std::optional<double>(12));
+    QCOMPARE(turned.position.attribute(QGeoPositionInfo::Direction), observation.position.attribute(QGeoPositionInfo::Direction));
+    navigation.headingAccuracyDegrees = 30;
+    QVERIFY(GPSObservation::fromNavigation(navigation, 1235).antennaHeadingDegrees);
+    navigation.headingAccuracyDegrees = 31;
+    QVERIFY(!GPSObservation::fromNavigation(navigation, 1235).antennaHeadingDegrees);
+
     // NMEA receivers without GST report only DOP.
     navigation.fixType = GPSFixQuality::Differential;
     navigation.horizontalAccuracyMeters = std::numeric_limits<float>::quiet_NaN();

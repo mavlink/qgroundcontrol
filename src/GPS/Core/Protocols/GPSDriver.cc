@@ -42,6 +42,7 @@ QString mismatchHint(const GPSReceiverSignatures& signatures, GPSType configured
 struct GPSDriver::State
 {
     GPSIntegrityReport integrity;
+    GPSHeadingReport heading;
     GPSDecodedData::SatelliteCounts satellites;
     std::optional<GPSSatelliteReport> lastSatellites;
     uint64_t lastUsageUs = 0;
@@ -380,6 +381,11 @@ void GPSDriver::_handle(const GPSIntegrityReport& report)
     _state->integrity = report;
 }
 
+void GPSDriver::_handle(const GPSHeadingReport& report)
+{
+    _state->heading = report;
+}
+
 void GPSDriver::_handle(const GPSDecodedPosition& report)
 {
     if (_state->configuring) {
@@ -388,7 +394,7 @@ void GPSDriver::_handle(const GPSDecodedPosition& report)
     _state->cycle.usefulData = true;
     _state->cycle.updates |= GPSReceiveUpdate::Position;
     if (_sinks.onPosition) {
-        _sinks.onPosition(GPSDecodedData::position(report, _state->integrity, _clock.nowUs()));
+        _sinks.onPosition(GPSDecodedData::position(report, _state->integrity, _clock.nowUs(), _state->heading));
     }
 }
 
@@ -443,6 +449,7 @@ void GPSDriver::_handle(const GPSInputProtocol& report)
 {
     // The next fix belongs to this protocol even if the previous input's diagnostics are still fresh.
     _state->integrity = {};
+    _state->heading = {};
     _state->satellites = {};
     _state->lastUsageUs = 0;
     if (_state->lastSatellites) {

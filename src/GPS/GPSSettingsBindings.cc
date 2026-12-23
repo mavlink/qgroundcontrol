@@ -144,9 +144,10 @@ ReceiverConfig positionReceiverFromSettings(PositionReceiverSettings* settings, 
     return configuration;
 }
 
-PositionManager::SourceMode sourceModeFromSettings(RTKSettings* settings, FactReader& read)
+PositionConfig positionSourceFromSettings(RTKSettings* settings, FactReader& read)
 {
-    return static_cast<PositionManager::SourceMode>(read(settings->gcsPositionSource()).toInt());
+    return {
+        .sourceMode = static_cast<PositionManager::SourceMode>(read(settings->gcsPositionSource()).toInt()), .headingOffsetDegrees = read(settings->gcsHeadingOffset()).toDouble()};
 }
 
 /// The groups the ground station position is configured in.
@@ -159,8 +160,9 @@ struct PositionSettings
 /// A position receiver in use is the receiver source, connected or not.
 PositionConfig positionFromSettings(PositionSettings settings, FactReader& read)
 {
-    return {.sourceMode = sourceModeFromSettings(settings.source, read),
-            .receiver = read(settings.positionReceiver->enabled()).toBool() ? PositionManager::Receiver::Position : PositionManager::Receiver::Rtk};
+    PositionConfig configuration = positionSourceFromSettings(settings.source, read);
+    configuration.receiver = read(settings.positionReceiver->enabled()).toBool() ? PositionManager::Receiver::Position : PositionManager::Receiver::Rtk;
+    return configuration;
 }
 
 /// The log names whether these are set, never their values: credentials and the base station's location.
@@ -234,7 +236,7 @@ QList<Fact*> GPSSettingsBindings::_boundFacts(PositionReceiverSettings* settings
 
 QList<Fact*> GPSSettingsBindings::_boundFacts(RTKSettings* settings)
 {
-    return readFacts(settings, receiverFromSettings) + readFacts(settings, sourceModeFromSettings);
+    return readFacts(settings, receiverFromSettings) + readFacts(settings, positionSourceFromSettings);
 }
 
 void GPSSettingsBindings::bindCorrections(GPSCorrectionSettings* settings, GPSCorrectionManager* corrections)

@@ -19,6 +19,7 @@ private slots:
     void _passiveFirstReports();
     void _passiveSwitchClearsSatellites();
     void _passiveSwitchClearsIntegrity();
+    void _heading();
     void _fixedTrimbleCorrectionsDuringActivation();
     void _rtcmActivationRejected();
     void _configurationDeadline_data();

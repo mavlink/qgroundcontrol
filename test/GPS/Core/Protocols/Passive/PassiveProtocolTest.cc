@@ -4,6 +4,7 @@
 #include <array>
 #include <chrono>
 #include <cmath>
+#include <limits>
 #include <string>
 #include <utility>
 #include <vector>
@@ -475,6 +476,45 @@ void protocolSwitch(GPSTestClock& clock)
     QCOMPARE(receiver.writes, 0);
 }
 
+/// The oracles serialized these fixtures; synthetic_fixtures.py names the cases.
+void heading(GPSTestClock& clock)
+{
+    struct Expected
+    {
+        const char* file;
+        std::vector<double> degrees;
+        std::vector<double> accuracies;
+    };
+
+    constexpr double NONE = std::numeric_limits<double>::quiet_NaN();
+    const Expected fixtures[] = {
+        {"synthetic-heading.nmea", {123.45, NONE, 234.56, 234.56, NONE, NONE, NONE}, {NONE, NONE, NONE, NONE, NONE, NONE, NONE}},
+        {"synthetic-heading.ubx", {123.45677, NONE, NONE, NONE, NONE}, {0.43209, NONE, NONE, NONE, NONE}},
+        {"synthetic-heading.sbf", {270, 270, 270, NONE, NONE, 270}, {NONE, 1.5, NONE, NONE, NONE, NONE}},
+    };
+    for (const auto& expected : fixtures) {
+        Receiver receiver(clock);
+        const auto bytes = fixtureBytes(expected.file);
+        QVERIFY(bytes);
+        receiver.consume(*bytes);
+        const auto headings = receiver.reports<GPSHeadingReport>();
+        QCOMPARE(headings.size(), expected.degrees.size());
+        for (size_t index = 0; index < headings.size(); ++index) {
+            QVERIFY2(matches(headings[index].degrees, expected.degrees[index]), expected.file);
+            QVERIFY2(matches(headings[index].accuracyDegrees, expected.accuracies[index]), expected.file);
+        }
+        QVERIFY(receiver.reports<GPSDecodedPosition>().empty());
+        QCOMPARE(receiver.writes, 0);
+    }
+
+    // A malformed sentence says nothing about the heading.
+    Receiver receiver(clock);
+    for (const auto* body : {"GNHDT,360.1,T", "GNHDT,-1,T", "GNHDT,x,T", "GNHDT", "GNTHS,90"}) {
+        receiver.feed(nmeaSentence(body));
+    }
+    QVERIFY(receiver.reports<GPSHeadingReport>().empty());
+}
+
 /// A u-blox base reports its held position as an ordinary fix in NMEA; only its UBX output tells them apart.
 void heldPosition(GPSTestClock& clock)
 {
@@ -615,6 +655,7 @@ constexpr GPSTest::ProtocolScenario SCENARIOS[] = {
     {"satellite-batch-deadline", satelliteBatchDeadline},
     {"protocol-switch", protocolSwitch},
     {"held-position", heldPosition},
+    {"heading", heading},
 };
 
 }  // namespace

@@ -63,6 +63,10 @@ GPSReceiveUpdates GPSNMEAStream::_decodeStandard(std::string_view line, GPSDecod
     }
     const uint64_t now = context.nowUs();
     GPSReceiveUpdates updates = GPSReceiveUpdate::Activity;
+    if (const auto heading = NMEA::trueHeading(*sentence)) {
+        context.publishHeading(*heading);
+        return updates;
+    }
     const NMEA::NavigationSentence input{*sentence};
     if (_navigationAssembler.isDelayed(input, now)) {
         return updates;

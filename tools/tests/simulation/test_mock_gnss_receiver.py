@@ -5,6 +5,7 @@ from __future__ import annotations
 import socket
 import threading
 from datetime import UTC, datetime
+from unittest.mock import Mock
 
 import pytest
 from simulation import mock_gnss_receiver as mock
@@ -48,6 +49,22 @@ def test_epoch_reports_the_fix(name: str) -> None:
 def test_minutes_never_round_up_to_sixty() -> None:
     gga = _fields(mock.make_epoch(9.99999999999, 0, 0, mock.FIXES["3d"], NOW))["GNGGA"]
     assert gga[2] == "1000.0000000"
+
+
+def test_heading_is_true_and_in_degrees() -> None:
+    assert _fields(mock.make_heading(90))["GNHDT"] == ["GNHDT", "90.00", "T"]
+
+
+@pytest.mark.parametrize(
+    ("options", "sent"),
+    [([], False), (["--heading", "0"], True), (["--heading", "0", "--fix", "none"], False)],
+)
+def test_serves_the_heading_with_a_fix(options: list[str], sent: bool) -> None:
+    client = Mock()
+    client.sendall.side_effect = [None, OSError]
+    mock.serve(client, mock.parse_args(["--rate", "1000", *options]))
+    epoch = client.sendall.call_args_list[0].args[0]
+    assert (b"$GNHDT,0.00,T" in epoch) == sent
 
 
 def test_serves_until_the_client_leaves() -> None:

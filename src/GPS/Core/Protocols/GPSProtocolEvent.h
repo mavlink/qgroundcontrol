@@ -89,7 +89,8 @@ struct GPSInputProtocol
     GPSType family = GPSType::passive;
 };
 
-using GPSProtocolEvent = std::variant<GPSDecodedPosition, GPSIntegrityReport, GPSDecodedSatellites, GPSDecodedSatelliteUsage, GPSSurveyReport, GPSRTCMFrame, GPSInputProtocol>;
+using GPSProtocolEvent =
+    std::variant<GPSDecodedPosition, GPSIntegrityReport, GPSHeadingReport, GPSDecodedSatellites, GPSDecodedSatelliteUsage, GPSSurveyReport, GPSRTCMFrame, GPSInputProtocol>;
 
 /// Events decoded from one span of received bytes, in publication order.
 struct GPSEventBatch

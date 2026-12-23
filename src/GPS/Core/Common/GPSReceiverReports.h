@@ -166,7 +166,22 @@ struct GPSNavigationValues
     float courseRadians = std::numeric_limits<float>::quiet_NaN();
     float courseAccuracyRadians = std::numeric_limits<float>::quiet_NaN();
     float velocityDownMetersPerSecond = std::numeric_limits<float>::quiet_NaN();
+    /// GPSHeadingReport's heading while it is fresh. Unlike the course it is known without movement.
+    double headingDegrees = std::numeric_limits<double>::quiet_NaN();
+    double headingAccuracyDegrees = std::numeric_limits<double>::quiet_NaN();
     std::optional<uint8_t> satellitesUsed = std::nullopt;
+};
+
+/// The direction between the antennas of a dual-antenna receiver, clockwise from true north.
+struct GPSHeadingReport
+{
+    /// Heading and position sentences arrive separately, so a heading outlives a late or lost one.
+    static constexpr std::chrono::milliseconds FRESHNESS_TIMEOUT{2000};
+
+    uint64_t timestampUs = 0;
+    /// NaN when the receiver reports that it has no heading.
+    double degrees = std::numeric_limits<double>::quiet_NaN();
+    double accuracyDegrees = std::numeric_limits<double>::quiet_NaN();
 };
 
 struct GPSPositionReport

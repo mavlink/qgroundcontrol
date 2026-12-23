@@ -49,3 +49,12 @@ file fixtures/synthetic-gga.nmea bytes=398
     position fix=none lat=nan lon=nan msl=nan ellipsoid=nan hacc=nan vacc=nan hdop=nan vdop=nan speed=nan course=nan used=0 utc=0 velocity=0 receipt=1
 file fixtures/synthetic-gst.nmea bytes=145
     input type=passive
+file fixtures/synthetic-heading.nmea bytes=134
+    input type=passive
+    heading degrees=123.45000 accuracy=nan receipt=1
+    heading degrees=nan accuracy=nan receipt=1
+    heading degrees=234.56000 accuracy=nan receipt=1
+    heading degrees=234.56000 accuracy=nan receipt=1
+    heading degrees=nan accuracy=nan receipt=1
+    heading degrees=nan accuracy=nan receipt=1
+    heading degrees=nan accuracy=nan receipt=1

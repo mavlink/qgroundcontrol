@@ -69,6 +69,10 @@ constexpr size_t VTG_TRUE_COURSE = 1;
 constexpr size_t VTG_SPEED_KNOTS = 5;
 constexpr size_t VTG_SPEED_KMH = 7;
 constexpr size_t VTG_MIN_FIELDS = VTG_SPEED_KMH + 1;
+// HDT and THS share their layout: the heading, then the letter T or a mode.
+constexpr size_t HEADING_TRUE = 1;
+constexpr size_t THS_MODE = 2;
+constexpr size_t HEADING_MIN_FIELDS = THS_MODE + 1;
 constexpr size_t ZDA_DAY = 2;
 constexpr size_t ZDA_MONTH = 3;
 constexpr size_t ZDA_YEAR = 4;
@@ -262,6 +266,9 @@ struct VTG
 };
 
 [[nodiscard]] std::optional<VTG> vtg(const Sentence& input);
+
+/// The heading of an HDT or THS sentence in degrees from true north, NaN when the receiver reports that it has none.
+[[nodiscard]] std::optional<double> trueHeading(const Sentence& input);
 
 struct ZDA
 {

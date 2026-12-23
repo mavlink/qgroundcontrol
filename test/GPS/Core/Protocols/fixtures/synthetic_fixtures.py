@@ -31,7 +31,7 @@ def synthetic_fixtures() -> dict[str, bytes]:
     }
     dop = {"HDOP": 125, "VDOP": 250}
     covariance = {"Cov_VnVn": 0.04, "Cov_VeVe": 0.09, "Cov_VuVu": 0.16}
-    attitude = {"Mode": 1, "Heading": 270.0}
+    attitude = {"Mode": 2, "Heading": 270.0}
     attitude_covariance = {"Cov_HeadHead": 2.25}
 
     def epoch(position, dilution, velocity_covariance, euler, euler_covariance):
@@ -97,6 +97,17 @@ def synthetic_fixtures() -> dict[str, bytes]:
         dop = ubx("NAV", "NAV-DOP", iTOW=tow, gDOP=1.1, pDOP=1.2, tDOP=1.3, vDOP=1.44, hDOP=0.77)
         return position + dop + ubx("NAV", "NAV-EOE", iTOW=tow)
 
+    relative = {
+        "version": 1,
+        "relPosHeading": 123.45678,
+        "accHeading": 0.4321,
+        "gnssFixOK": 1,
+        "diffSoln": 1,
+        "relPosValid": 1,
+        "carrSoln": 2,
+        "isMoving": 1,
+        "relPosHeadingValid": 1,
+    }
     # An ECEF position in centimetres, with the remainder in 0.1 mm.
     survey = {
         "meanX": 438447283,
@@ -224,6 +235,42 @@ def synthetic_fixtures() -> dict[str, bytes]:
                         ("CFG_TMODE_FIXED_POS_ACC", fixed_base["fixedPosAcc"]),
                     ],
                 ),
+            )
+        ),
+        # A moving base solution, then what QGC must not take for the heading of the vehicle: an ordinary rover, a float
+        # solution, a solution without a fix, and a heading the receiver marks invalid.
+        "synthetic-heading.ubx": b"".join(
+            ubx("NAV", "NAV-RELPOSNED", iTOW=123000, **{**relative, **changes})
+            for changes in (
+                {},
+                {"isMoving": 0},
+                {"carrSoln": 1},
+                {"gnssFixOK": 0},
+                {"relPosHeadingValid": 0},
+            )
+        ),
+        "synthetic-heading.nmea": b"".join(
+            NMEAMessage("GN", name, GET, **fields).serialize()
+            for name, fields in (
+                ("HDT", {"headingT": 123.45, "headingTu": "T"}),
+                ("HDT", {"headingT": "", "headingTu": "T"}),
+                ("THS", {"headt": 234.56, "mi": "A"}),
+                ("THS", {"headt": 234.56, "mi": "E"}),
+                ("THS", {"headt": 234.56, "mi": "M"}),
+                ("THS", {"headt": 234.56, "mi": "S"}),
+                ("THS", {"headt": 234.56, "mi": "V"}),
+            )
+        ),
+        # Each heading, and its accuracy in the block that follows: fixed, float, and an accuracy of another epoch.
+        "synthetic-heading.sbf": b"".join(
+            sbf("AttEuler", **{**attitude, **euler})
+            + sbf("AttCovEuler", **{**attitude_covariance, **accuracy})
+            for euler, accuracy in (
+                ({}, {}),
+                ({"Mode": 4, "Error": 4}, {"Cov_HeadHead": -2e10}),
+                ({"Mode": 1}, {}),
+                ({"Error": 1}, {}),
+                ({"TOW": 124000}, {}),
             )
         ),
         "synthetic-timeutc.ubx": b"".join(

@@ -10,6 +10,12 @@
 #include "GPSReceiverConfig.h"
 #include "GPSReceiverReports.h"
 
+namespace {
+
+constexpr double MAX_DIRECTION_ACCURACY_DEGREES = 30;
+
+}  // namespace
+
 GPSObservation GPSObservation::fromNavigation(const GPSNavigationValues& navigation, quint64 receivedAtUs)
 {
     GPSObservation observation;
@@ -46,6 +52,10 @@ GPSObservation GPSObservation::fromNavigation(const GPSNavigationValues& navigat
     }
     if (qIsFinite(navigation.velocityDownMetersPerSecond)) {
         observation.velocityDownMetersPerSecond = navigation.velocityDownMetersPerSecond;
+    }
+    // NMEA reports a heading without its accuracy.
+    if (qIsFinite(navigation.headingDegrees) && !(navigation.headingAccuracyDegrees > MAX_DIRECTION_ACCURACY_DEGREES)) {
+        observation.antennaHeadingDegrees = navigation.headingDegrees;
     }
     if (navigation.satellitesUsed) {
         observation.satellitesUsed = static_cast<int>(*navigation.satellitesUsed);
@@ -174,7 +184,8 @@ double GPSObservation::heading() const
     const double direction = position.attribute(QGeoPositionInfo::Direction);
     const double speed = position.attribute(QGeoPositionInfo::GroundSpeed);
     const double accuracy = position.attribute(QGeoPositionInfo::DirectionAccuracy);
-    const bool accuracyAcceptable = !position.hasAttribute(QGeoPositionInfo::DirectionAccuracy) || (qIsFinite(accuracy) && accuracy >= 0 && accuracy <= 30);
+    const bool accuracyAcceptable =
+        !position.hasAttribute(QGeoPositionInfo::DirectionAccuracy) || (qIsFinite(accuracy) && accuracy >= 0 && accuracy <= MAX_DIRECTION_ACCURACY_DEGREES);
     // Course over ground is unreliable when nearly stationary.
     if (!usable() || !position.hasAttribute(QGeoPositionInfo::Direction) || !qIsFinite(direction) || direction < 0 || direction > 360 ||
         !position.hasAttribute(QGeoPositionInfo::GroundSpeed) || !qIsFinite(speed) || speed < 0.5 || !accuracyAcceptable) {

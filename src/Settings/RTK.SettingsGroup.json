@@ -97,6 +97,18 @@
             "keywords": "gcs position,ground station position,gps,gnss,rtk,nmea,location"
         },
         {
+            "name": "gcsHeadingOffset",
+            "shortDesc": "Added to the heading of a dual-antenna GNSS receiver, clockwise, so that it matches the direction the ground station faces. Leave it at 0 if the receiver already corrects for how its antennas are mounted.",
+            "type": "double",
+            "units": "deg",
+            "default": 0,
+            "min": -180,
+            "max": 180,
+            "decimalPlaces": 1,
+            "label": "Antenna heading offset",
+            "keywords": "heading,dual antenna,moving base,gcs heading,offset"
+        },
+        {
             "name": "serialDevice",
             "shortDesc": "Serial device",
             "longDesc": "Explicitly selected receiver port. Leave it empty for a configured base to connect to an RTK receiver detected on USB; generic USB serial adapters are not automatically identified as GNSS receivers.",

@@ -86,6 +86,15 @@ struct NavSvin
     uint8_t active;
 };
 
+/// Version 1, of high precision receivers from protocol 27.11. Version 0 is shorter and has no heading.
+struct NavRelposned
+{
+    static constexpr MessageId ID = Msg::NAV_RELPOSNED;
+    int32_t relPosHeading;  ///< 1e-5 deg, from the reference antenna to the receiver's own
+    uint32_t accHeading;    ///< 1e-5 deg
+    uint32_t flags;         ///< gnssFixOK in bit 0, carrSoln in bits 4..3, isMoving in bit 5, relPosHeadingValid in bit 8
+};
+
 struct NavSat
 {
     uint8_t numSvs;
@@ -267,6 +276,14 @@ struct Layout<UBX::NavSvin>
         Field<&T::dur, 8>{},      Field<&T::meanX, 12>{},   Field<&T::meanY, 16>{},   Field<&T::meanZ, 20>{}, Field<&T::meanXHP, 24>{},
         Field<&T::meanYHP, 25>{}, Field<&T::meanZHP, 26>{}, Field<&T::meanAcc, 28>{}, Field<&T::valid, 36>{}, Field<&T::active, 37>{},
     };
+};
+
+template <>
+struct Layout<UBX::NavRelposned>
+{
+    using T = UBX::NavRelposned;
+    static constexpr size_t SIZE = 64;
+    static constexpr auto FIELDS = std::tuple{Field<&T::relPosHeading, 24>{}, Field<&T::accHeading, 52>{}, Field<&T::flags, 60>{}};
 };
 
 template <>
@@ -464,6 +481,7 @@ inline constexpr std::array MESSAGE_SCHEMAS = {
     fixedSchema<NavStatus>(),
     fixedSchema<NavDop>(0),
     fixedSchema<NavSvin>(),
+    MessageSchema{Msg::NAV_RELPOSNED.value(), 40, WIRE_SIZE<NavRelposned>, 24, -1},
     MessageSchema{Msg::NAV_EOE.value(), 4, 4, 1, 0},
     repeatedSchema<NavSat, NavSatSatellite>(Msg::NAV_SAT, 255),
     repeatedSchema<NavSvinfo, NavSvinfoChannel>(Msg::NAV_SVINFO, 255),

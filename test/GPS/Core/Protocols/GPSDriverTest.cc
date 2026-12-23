@@ -483,6 +483,32 @@ void GPSDriverTest::_passiveSwitchClearsIntegrity()
     QCOMPARE(reports.last().outputOverflowUs, 0);
 }
 
+void GPSDriverTest::_heading()
+{
+    GPSTestClock clock(GPSTestClock::START_US);
+    ModelReceiver<ScriptedReceiver::Model> link(clock);
+    double heading = 0;
+    GPSDriverSinks sinks;
+    sinks.onPosition = [&](const auto& fix) { heading = fix.navigation.headingDegrees; };
+    GPSDriver driver(GPSType::passive, link, {.baudRate = 115200}, std::move(sinks), clock.source());
+    QVERIFY(driver.configure());
+    const auto headingAfter = [&](const char* sentence) {
+        clock.advanceBy(1s);
+        const QByteArray gga = nmeaBytes("GPGGA,,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,");
+        send(link, sentence ? nmeaBytes(sentence) + gga : gga);
+        (void) driver.receiveOutcome(0ms);
+        return heading;
+    };
+    QVERIFY(std::isnan(headingAfter(nullptr)));
+    QCOMPARE(headingAfter("GNHDT,360.0,T"), 0);
+    QCOMPARE(headingAfter("GNHDT,90.5,T"), 90.5);
+    // One missed sentence keeps the heading, and two do not.
+    QCOMPARE(headingAfter(nullptr), 90.5);
+    QVERIFY(std::isnan(headingAfter(nullptr)));
+    QCOMPARE(headingAfter("GNHDT,90.5,T"), 90.5);
+    QVERIFY(std::isnan(headingAfter("GNHDT,,T")));
+}
+
 void GPSDriverTest::_fixedTrimbleCorrectionsDuringActivation()
 {
     GPSTestClock clock(GPSTestClock::START_US);

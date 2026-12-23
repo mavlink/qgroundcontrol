@@ -370,6 +370,8 @@ QString formatEvent(const Event& event)
                     QStringLiteral("output-overflow=") + receipt(report.outputOverflowUs),
                 }
                     .join(u' ');
+            } else if constexpr (std::is_same_v<Report, GPSHeadingReport>) {
+                return QStringLiteral("heading degrees=%1 accuracy=%2 receipt=%3").arg(decimal(report.degrees, 5), decimal(report.accuracyDegrees, 5), receipt(report.timestampUs));
             } else if constexpr (std::is_same_v<Report, Satellites>) {
                 QStringList parts{QStringLiteral("satellites full=") + flag(report.fullSnapshot)};
                 for (const auto& system : report.systems) {

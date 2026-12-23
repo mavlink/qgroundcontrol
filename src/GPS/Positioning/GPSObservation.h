@@ -42,6 +42,9 @@ struct GPSObservation
     std::optional<double> altitudeEllipsoidMeters;
     /// Kept apart from QGeoPositionInfo::VerticalSpeed, whose sign Qt does not define.
     std::optional<double> velocityDownMetersPerSecond;
+    /// The direction between a receiver's antennas in degrees from true north, if it is accurate enough to use. Kept apart
+    /// from QGeoPositionInfo::Direction, the direction of travel.
+    std::optional<double> antennaHeadingDegrees;
 
     /// Converts a native receiver solution that arrived at receivedAtUs on the monotonic clock.
     static GPSObservation fromNavigation(const GPSNavigationValues& navigation, quint64 receivedAtUs);
@@ -59,5 +62,6 @@ struct GPSObservation
     [[nodiscard]] bool usable() const;
     [[nodiscard]] QGeoCoordinate coordinate() const;
     [[nodiscard]] std::optional<double> altitudeMslMeters() const;
+    /// Course over ground, or NaN when it is unknown or the receiver hardly moves.
     [[nodiscard]] double heading() const;
 };

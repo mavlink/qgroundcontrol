@@ -42,6 +42,7 @@ class PositionManager : public QObject
     Q_PROPERTY(QGeoCoordinate gcsPosition                   READ gcsPosition                   NOTIFY gcsPositionChanged                   FINAL)
     Q_PROPERTY(QGeoCoordinate gcsMarkerPosition             READ gcsMarkerPosition             NOTIFY gcsMarkerPositionChanged             FINAL)
     Q_PROPERTY(qreal          gcsHeading                    READ gcsHeading                    NOTIFY gcsHeadingChanged                    FINAL)
+    Q_PROPERTY(HeadingSource  gcsHeadingSource              READ gcsHeadingSource              NOTIFY gcsHeadingChanged                    FINAL)
     Q_PROPERTY(qreal          gcsPositionHorizontalAccuracy READ gcsPositionHorizontalAccuracy NOTIFY gcsPositionHorizontalAccuracyChanged FINAL)
     // clang-format on
 
@@ -65,6 +66,17 @@ public:
         Internal,
     };
     Q_ENUM(SelectedSource)
+
+    /// In order of preference.
+    enum class HeadingSource
+    {
+        None,
+        /// The antennas of a dual-antenna receiver.
+        Antennas,
+        Course,
+        Compass,
+    };
+    Q_ENUM(HeadingSource)
 
     /// The receivers that register their position.
     enum class Receiver
@@ -101,6 +113,8 @@ public:
         SourceMode sourceMode = SourceMode::Automatic;
         /// Selected independently of connection state.
         Receiver receiver = Receiver::Rtk;
+        /// From the direction between the receiver's antennas to the one the ground station faces, clockwise.
+        double headingOffsetDegrees = 0;
         bool operator==(const Configuration&) const = default;
     };
 
@@ -154,8 +168,11 @@ public:
     /// magnetic field it was measured in. The heading is used only where that field matches the Earth's.
     void setCompassReading(qreal heading, const MagneticFieldStrength& field);
 
-    /// Course over ground while moving, otherwise the direction this device faces; NaN when neither is known.
+    /// The heading of a dual-antenna receiver, otherwise course over ground while moving or the direction this device
+    /// faces; NaN when none is known.
     qreal gcsHeading() const { return _published.heading; }
+
+    HeadingSource gcsHeadingSource() const { return _published.headingSource; }
 
     qreal gcsPositionHorizontalAccuracy() const { return _published.horizontalAccuracy; }
 
@@ -180,7 +197,9 @@ private:
         QGeoCoordinate position;
         QGeoCoordinate markerPosition{};
         qreal course = qQNaN();
+        qreal antennaHeading = qQNaN();
         qreal heading = qQNaN();
+        HeadingSource headingSource = HeadingSource::None;
         qreal horizontalAccuracy = std::numeric_limits<qreal>::infinity();
     };
 
@@ -205,6 +224,7 @@ private:
     bool _usingDeviceFallback() const;
     bool _receiverHoldsPosition() const;
     void _updateHeading();
+    void _setHeading(qreal heading, HeadingSource source);
     void _emitChanges();
     void _setPositioningError(QGeoPositionInfoSource::Error error);
     std::optional<GPSObservation> _accepted(SelectedSource kind, GPSObservation::PositionUse use = GPSObservation::PositionUse::GroundStation,

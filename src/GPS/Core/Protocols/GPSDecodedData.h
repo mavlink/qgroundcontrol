@@ -11,7 +11,7 @@
 /// How GPSDriver adapts decoded events to public reports.
 namespace GPSDecodedData {
 
-GPSPositionReport position(const GPSDecodedPosition& source, const GPSIntegrityReport& diagnostic, uint64_t nowUs = 0);
+GPSPositionReport position(const GPSDecodedPosition& source, const GPSIntegrityReport& diagnostic, uint64_t nowUs = 0, const GPSHeadingReport& heading = {});
 
 /// The satellite counts GPSDriver reports. A full snapshot replaces all constellations. A delta updates only the
 /// counts it carries, never with an older receipt. Each constellation prefers its own fresh view and usage over

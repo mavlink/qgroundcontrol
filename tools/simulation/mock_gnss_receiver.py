@@ -2,13 +2,14 @@
 """
 Mock NMEA GNSS receiver for QGroundControl testing
 
-Serves RMC, GGA, and GST over TCP with a chosen fix, or replays what a receiver sent, for testing a
-passive or position receiver without hardware. It cannot be configured, so QGroundControl cannot
+Serves RMC, GGA, and GST over TCP with a chosen fix, and HDT with a chosen heading, or replays what a
+receiver sent, for testing a passive or position receiver without hardware. It cannot be configured, so QGroundControl cannot
 use it as a base.
 
 Usage:
     ./mock_gnss_receiver.py                 # RTK fixed at 127.0.0.1:2102
     ./mock_gnss_receiver.py --fix float     # RTK float
+    ./mock_gnss_receiver.py --heading 90    # A dual-antenna receiver facing east
     ./mock_gnss_receiver.py --replay GNSS-20260102-030405-000.gnss
 """
 
@@ -76,6 +77,11 @@ def _angle(degrees: float, width: int, hemispheres: str) -> str:
     return f"{whole:0{width}d}{minutes / 10**7:010.7f},{hemispheres[degrees < 0]}"
 
 
+def make_heading(heading: float) -> str:
+    """The heading of a dual-antenna receiver, in degrees from true north."""
+    return make_sentence(f"GNHDT,{heading:.2f},T")
+
+
 def make_epoch(latitude: float, longitude: float, altitude: float, fix: Fix, now: datetime) -> str:
     """One epoch of sentences; the altitude is above the ellipsoid."""
     when = f"{now:%H%M%S}.{now.microsecond // 10000:02d}"
@@ -111,6 +117,8 @@ def serve(conn: socket.socket, args: argparse.Namespace) -> None:
             fix,
             datetime.now(UTC),
         )
+        if args.heading is not None and fix.quality:
+            epoch += make_heading(args.heading)
         try:
             conn.sendall(epoch.encode("ascii"))
         except OSError:
@@ -163,6 +171,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--lat", type=float, default=47.3977, help="Latitude in degrees")
     parser.add_argument("--lon", type=float, default=8.5456, help="Longitude in degrees")
     parser.add_argument("--alt", type=float, default=500.0, help="Height above the ellipsoid, m")
+    parser.add_argument("--heading", type=float, help="Heading of a dual-antenna receiver, degrees")
     parser.add_argument("--replay", type=Path, metavar="FILE", help="Send a recording instead")
     parser.add_argument("--speed", type=float, default=1.0, help="Replay speed (default: 1)")
     return parser.parse_args(argv)

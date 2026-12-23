@@ -95,6 +95,8 @@ void GPSManagerTest::_positionManagerLifecycle()
     QVERIFY(positions->sourceStatus() != Status::NoSource);
     sourceSetting->setRawValue(static_cast<int>(Mode::ReceiverOnly));
     QCOMPARE(positions->configuration().sourceMode, Mode::ReceiverOnly);
+    SettingsManager::instance()->rtkSettings()->gcsHeadingOffset()->setRawValue(90);
+    QCOMPARE(positions->configuration().headingOffsetDegrees, 90);
 
     manager.shutdown();
     sourceSetting->setRawValue(static_cast<int>(Mode::Automatic));

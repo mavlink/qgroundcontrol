@@ -151,6 +151,7 @@ Serves NMEA over TCP with a chosen fix. QGC can average its position for a base 
 ```bash
 python tools/simulation/mock_gnss_receiver.py               # RTK fixed, 127.0.0.1:2102
 python tools/simulation/mock_gnss_receiver.py --fix float   # Or none, 3d, dgps
+python tools/simulation/mock_gnss_receiver.py --heading 90  # A dual-antenna receiver facing east
 python tools/simulation/mock_gnss_receiver.py --replay GNSS-20260102-030405-000.gnss
 ```
 

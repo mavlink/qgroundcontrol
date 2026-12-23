@@ -15,10 +15,13 @@ namespace GPSFixture {
 // synthetic-navigation.ubx: sha256 64517effaf72463fc92e939bfc555929ba3cee9bec2936d7a4f5387eb0db56c5
 // synthetic-survey.ubx: sha256 02b46307ea862fd61523d694e9cc2d74a876439c429feaaa547a84f5c4765630
 // synthetic-base-commands.ubx: sha256 0de6b3b55273141b23aa4495cdaeacb7267350fcb32549596cd994a8bc24686b
+// synthetic-heading.ubx: sha256 dfd879bf016b4ca0f65cee899ce95e862023333cb2108ec8d570493ce31f9755
+// synthetic-heading.nmea: sha256 fa8ae24be959e08f928a041154fb7fd5005547329cad02ed7c25b62ea26602ff
+// synthetic-heading.sbf: sha256 8db2d934190b7caf13937c6efc4957ee6ed2cc0bac0778c16e87c8823324e3bf
 // synthetic-timeutc.ubx: sha256 f568418214f6829905c5a31a0393b965fc8502554cee1676262f27a6c84c9e5a
 // synthetic-gga.nmea: sha256 ea871d5dc40380020bc73ca8e241a32279416980ec2be9feb8479be8acbb4101
 // synthetic-gst.nmea: sha256 fac5d285a1b65b93519ac747eff5de27c657295e93f38319adacba7623c4c884
-// synthetic-valid.sbf: sha256 310a9e1c8ab6465be70f8002a59baa1bb68c09bd7afd03a25bb4dcf02e39a969
+// synthetic-valid.sbf: sha256 4b35c6a16fea8439d9ba14d6ead506cc90c50bb92b7a8202311782ee49e4e70b
 // synthetic-zero.sbf: sha256 28b5d4f1bd3904c412dcec10968a3a0442990331a8e11be34df0ecf7d49fb6cc
 // synthetic-unavailable.sbf: sha256 21fcf9601a73ca6368293183463dc1617c1ae6932dede14300fd1c46642390b3
 // synthetic-error.sbf: sha256 c5a7c2bc562dc6b786401ebf56516ba8313db1f5aa61b5a7ff72b852bc4d2137

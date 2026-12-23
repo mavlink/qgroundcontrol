@@ -30,3 +30,12 @@ file fixtures/synthetic-gga.nmea bytes=398
     expired survey active=0 valid=0 duration=0s accuracy=- lat=nan lon=nan alt=nan receipt=1
 file fixtures/synthetic-gst.nmea bytes=145
     expired survey active=0 valid=0 duration=0s accuracy=- lat=nan lon=nan alt=nan receipt=1
+file fixtures/synthetic-heading.nmea bytes=134
+    heading degrees=123.45000 accuracy=nan receipt=1
+    heading degrees=nan accuracy=nan receipt=1
+    heading degrees=234.56000 accuracy=nan receipt=1
+    heading degrees=234.56000 accuracy=nan receipt=1
+    heading degrees=nan accuracy=nan receipt=1
+    heading degrees=nan accuracy=nan receipt=1
+    heading degrees=nan accuracy=nan receipt=1
+    expired survey active=0 valid=0 duration=0s accuracy=- lat=nan lon=nan alt=nan receipt=1
