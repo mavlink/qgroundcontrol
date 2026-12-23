@@ -77,6 +77,7 @@ void QGCFileWriter::write(const QByteArray& data)
             _startLocked();
         }
         _queue.append(WorkItem{data, {}});
+        ++_itemsQueued;
         _pendingBytes.fetch_add(data.size(), std::memory_order_relaxed);
     }
     _condition.wakeOne();
@@ -94,6 +95,7 @@ void QGCFileWriter::writeDeferred(FormatFunc formatter)
             _startLocked();
         }
         _queue.append(WorkItem{{}, std::move(formatter)});
+        ++_itemsQueued;
     }
     _condition.wakeOne();
 }
@@ -105,16 +107,14 @@ bool QGCFileWriter::flush(int timeoutMs)
         return true;
     }
 
-    const quint64 target = _flushSeq.fetch_add(1, std::memory_order_relaxed) + 1;
-    _condition.wakeOne();
-
+    const quint64 target = _itemsQueued;
     const auto deadline = QDeadlineTimer(timeoutMs);
-    while (_writeSeq.load(std::memory_order_acquire) < target && !_quit.load(std::memory_order_relaxed)) {
+    while (_itemsProcessed < target && !_workerEnded) {
         if (!_mutex.wait(_condition, deadline)) {
-            return false;
+            break;
         }
     }
-    return true;
+    return _itemsProcessed >= target;
 }
 
 void QGCFileWriter::close()
@@ -136,6 +136,8 @@ void QGCFileWriter::_startLocked()
     }
 
     _quit.store(false, std::memory_order_relaxed);
+    _workerEnded = false;
+    _itemsProcessed = _itemsQueued - static_cast<quint64>(_queue.size());
     _thread = QThread::create([this]() { _workerLoop(); });
     _thread->setObjectName(QStringLiteral("QGCFileWriter"));
     _thread->start();
@@ -175,6 +177,8 @@ void QGCFileWriter::_workerLoop()
         _lastError = file.errorString();
         _hasError.store(true, std::memory_order_relaxed);
         QMetaObject::invokeMethod(this, [this, err = _lastError]() { emit errorOccurred(err); }, Qt::QueuedConnection);
+        _workerEnded = true;
+        _condition.wakeAll();
         return;
     }
 
@@ -228,7 +232,10 @@ void QGCFileWriter::_workerLoop()
             QMetaObject::invokeMethod(this, [this, sz]() { emit fileSizeChanged(sz); }, Qt::QueuedConnection);
         }
 
-        _writeSeq.fetch_add(1, std::memory_order_release);
+        {
+            const QGCMutexLocker locker(_mutex);
+            _itemsProcessed += static_cast<quint64>(batch.size());
+        }
         _condition.wakeAll();
 
         if (writeError) {
@@ -237,6 +244,7 @@ void QGCFileWriter::_workerLoop()
     }
 
     // Drain remaining queue
+    quint64 drained = 0;
     {
         QGCMutexLocker locker(_mutex);
         for (auto& item : _queue) {
@@ -249,12 +257,17 @@ void QGCFileWriter::_workerLoop()
             }
         }
         _pendingBytes.store(0, std::memory_order_relaxed);
+        drained = static_cast<quint64>(_queue.size());
         _queue.clear();
     }
 
     file.close();
     _isOpen.store(false, std::memory_order_relaxed);
     _fileSize.store(0, std::memory_order_relaxed);
-    _writeSeq.fetch_add(1, std::memory_order_release);
+    {
+        const QGCMutexLocker locker(_mutex);
+        _itemsProcessed += drained;
+        _workerEnded = true;
+    }
     _condition.wakeAll();
 }
