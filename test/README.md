@@ -295,8 +295,9 @@ cmake --build build-tsan && ctest --test-dir build-tsan -L "Unit|Integration" -L
 ```
 
 Qt, GLib and GStreamer aren't built with TSan, so the tests ignore those libraries' own accesses, and TSan misses their
-futex-based locks (`GMutex`, `QWaitCondition`) and cross-thread handoffs. Expect false reports in the GStreamer classes;
-before suppressing one, check that what orders its two accesses is something TSan can't see.
+futex-based locks (`QWaitCondition`, GLib's internal ones) and cross-thread handoffs. `GLibLocksForTsan.cc` shows it the
+`GMutex` locks GStreamer takes. Before suppressing a report (`cmake/modules/Sanitizers.cmake`), check that what orders
+its two accesses is something TSan can't see.
 
 ## Debugging Test Failures
 
