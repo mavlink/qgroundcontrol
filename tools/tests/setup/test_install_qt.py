@@ -198,17 +198,15 @@ class TestLocal:
         assert installs == []
         assert capsys.readouterr().out.startswith(f"Not installing Qt 6.8.3: {selector} selects")
 
-    def test_names_the_kit_configure_selects_instead(
-        self, tmp_path: Path, installs, capsys
+    def test_configure_prefers_the_configured_qt_to_a_newer_one(
+        self, tmp_path: Path, installs
     ) -> None:
         home_qt = tmp_path / "home" / "Qt"
         newer = self._kit(home_qt / "6.9.0" / "gcc_64")
+        assert find_qt_cmake() == newer / "bin" / "qt-cmake"
 
         assert install_qt.main(["local"]) == 0
-        assert capsys.readouterr().out.splitlines()[-1] == (
-            f"Configure selects the Qt at {newer} instead; "
-            f"set QT_ROOT_DIR={home_qt / '6.8.3' / 'gcc_64'} to build with Qt 6.8.3."
-        )
+        assert find_qt_cmake() == home_qt / "6.8.3" / "gcc_64" / "bin" / "qt-cmake"
 
 
 @pytest.mark.parametrize(

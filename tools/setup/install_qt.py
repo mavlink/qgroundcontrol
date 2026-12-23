@@ -315,15 +315,6 @@ def install_local_qt(qt_root: Path | None, installer: str, dry_run: bool) -> int
             host, "desktop", version, arch, outdir, qt["modules"], installer=installer
         )
         print(f"Qt installed at {root}")
-
-    # Configure takes the newest kit of its first install directory that has one (C:/Qt before
-    # ~/Qt on Windows), which need not be the configured version.
-    selected = find_qt_tool("qt-cmake", qt_root=qt_root)
-    if selected and selected.parent.parent != root:
-        print(
-            f"Configure selects the Qt at {selected.parent.parent} instead; "
-            f"set QT_ROOT_DIR={root} to build with Qt {version}."
-        )
     return 0
 
 
