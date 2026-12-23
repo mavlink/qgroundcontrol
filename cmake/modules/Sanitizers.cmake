@@ -282,6 +282,10 @@ race:displayQueueScenarioProbe
 race:leakingQueueProbe
 # Qt's event queue comes between building a posted functor on one thread and deleting it on the receiver's.
 race:~QCallableObject
+# The bus's lock comes between storing the handlers, before the sync handler is installed, and a post that calls it.
+race:GstBusPump::attach
+# GLib's thread pool comes between filling in the pending event and the pool thread that sends it.
+race:GStreamer::sendEventAsync
 "
     )
 
