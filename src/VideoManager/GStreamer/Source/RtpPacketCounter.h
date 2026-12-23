@@ -5,6 +5,8 @@
 
 #include <QtCore/QtTypes>
 
+#include "RtpJitterMeter.h"
+
 /// \brief Counts one RTP stream's packets from their headers, as RFC 3550 (appendix A.1) has a receiver do, for a
 /// stream that no jitter buffer counts.
 ///
@@ -49,7 +51,7 @@ public:
     quint64 packetsLost() const { return _lostBefore + _sequenceLost(); }
 
     /// The interarrival jitter (RFC 3550 appendix A.8): nullopt until two packets of a sequence had arrival times.
-    std::optional<qint64> jitterNs() const { return _jitterNs; }
+    std::optional<qint64> jitterNs() const { return _jitter.jitterNs(); }
 
 private:
     void _startSequence(quint16 sequence, quint32 ssrc);
@@ -59,7 +61,6 @@ private:
     quint64 _sequenceLost() const;
     qint64 _maxDropout() const;
     void _notePacketRate(quint32 timestamp);
-    void _noteArrival(quint32 timestamp, qint64 arrivalNs);
 
     const int _clockRate;
 
@@ -93,8 +94,5 @@ private:
     quint64 _receivedBefore = 0;
     quint64 _lostBefore = 0;
 
-    /// The last packet of the sequence that had an arrival time.
-    std::optional<qint64> _lastArrivalNs = std::nullopt;
-    quint32 _lastTimestamp = 0;
-    std::optional<qint64> _jitterNs = std::nullopt;
+    RtpJitterMeter _jitter;
 };

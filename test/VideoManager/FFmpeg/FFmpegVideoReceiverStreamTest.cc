@@ -175,7 +175,9 @@ void FFmpegVideoReceiverStreamTest::_testPlaysMockStreams()
     QVERIFY(stats.bitrateKbps > 0);
     QVERIFY2((stats.latencyMs > 0) && (stats.latencyMs < 1000), qPrintable(QString::number(stats.latencyMs)));
     QVERIFY(stats.uptimeMs > 0);
-    QVERIFY(!stats.hasRtpStats());
+    const bool countsPackets = (type == StreamType::RtpUdpH264) || (type == StreamType::RtpUdpH265);
+    QCOMPARE(stats.hasRtpStats(), countsPackets);
+    QCOMPARE(stats.jitterMs >= 0, countsPackets);
     if (softwareDecoding) {
         QVERIFY(!stats.hardwareDecoder);
         QCOMPARE(stats.gpuPath, QStringLiteral("CPU"));

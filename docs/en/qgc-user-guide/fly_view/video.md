@@ -129,10 +129,13 @@ dropdown shows, about once a second:
   second (with the number lost since the stream started), and the variation in packet arrival times.
   Lost are the packets that never arrived, and those dropped on arrival: too late for the **RTP jitter latency**, or
   because more came at once than it holds, as after a link stalls.
-  They are not shown for MPEG-TS streams. A UDP stream's packets are counted as they arrive, so one that arrives out of
-  order counts as lost until it arrives; in **Low Latency Mode** there is also no jitter buffer to wait for it.
+  They are not shown for MPEG-TS streams, nor for RTSP streams with the FFmpeg video backend. A UDP stream's packets
+  are counted as they arrive, so one that arrives out of order counts as lost until it arrives; in **Low Latency Mode**
+  there is also no jitter buffer to wait for it. The FFmpeg video backend counts one as lost when it stops waiting for
+  it.
 - **Late / duplicate packets** (RTP streams only): packets that arrived after their playout time, and packets that
-  arrived twice. They are not shown for UDP streams in **Low Latency Mode**, which has no jitter buffer to tell them.
+  arrived twice. They are not shown for UDP streams in **Low Latency Mode**, which has no jitter buffer to tell them, nor
+  with the FFmpeg video backend.
 - **Retransmissions** (RTSP): lost packets QGroundControl asked the camera to send again, and how many arrived in time.
 - **Uptime**: how long the stream has played since it last connected. **Reconnects** counts the times it came back
   after a loss.

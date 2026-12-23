@@ -214,6 +214,8 @@ void RtpFrameAssemblerTest::_testPacketsOutOfOrder()
     frames.push(second, at(3));
     QCOMPARE(takeAll(frames), QList<QByteArray>{frame});
     QVERIFY(!frames.deadline());
+    // One that comes too late is as good as lost.
+    QCOMPARE(frames.packetsLost(), quint64((waitMs > 0) ? 0 : 1));
 }
 
 void RtpFrameAssemblerTest::_testLostPackets_data()
@@ -258,6 +260,9 @@ void RtpFrameAssemblerTest::_testLostPackets()
     }
     QCOMPARE(takeAll(frames), expected);
     QVERIFY(!frames.deadline());
+    QCOMPARE(frames.packetsLost(), quint64(1));
+    // The marked frames' packets, those of the frame that lost one, and the last.
+    QCOMPARE(frames.packetsReceived(), quint64(RtpFrameAssembler::kMarkedFrames + 1 + 2 + 1));
 }
 
 void RtpFrameAssemblerTest::_testParameterSetsGoWithNextFrame()

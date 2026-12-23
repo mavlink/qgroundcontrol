@@ -707,6 +707,8 @@ void VideoReceiverContractTest::_testLostPacketsDontFreezePicture()
     shown.clear();
     QVERIFY_TRUE_WAIT(shown.count() >= 10, TestTimeout::mediumMs());
     QVERIFY(stream.errorSpy.isEmpty());
+    // Qt Multimedia's player doesn't count them.
+    QCOMPARE(stream.receiver->stats().packetsLost > 0, static_cast<ContractBackend>(backend) != ContractBackend::QtMultimedia);
 }
 
 void VideoReceiverContractTest::_testRestartReopensPort_data()

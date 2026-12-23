@@ -204,9 +204,9 @@ void FFmpegVideoReceiver::sampleSession()
     stats.codec = _codec;
     stats.keyframeIntervalMs = counters.keyframeIntervalMs;
     stats.latencyMs = std::exchange(_shownDelays, {}).averageMs().value_or(-1.0);
-    // FFmpeg counts RTP packets, their losses and jitter in its private RTP state only (RTPDemuxContext), so the RTP
-    // fields stay unknown.
+    stats.jitterMs = counters.jitterMs;
     VideoStreamStatsMeter::Counters meterCounters;
+    meterCounters.rtp = counters.rtp;
     meterCounters.framesDisplayed = _framesShown;
     meterCounters.bytesReceived = counters.bytes;
     {

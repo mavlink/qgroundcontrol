@@ -2,11 +2,8 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <cstdlib>
 
 namespace {
-
-constexpr qint64 kRtpNsPerSecond = 1'000'000'000;
 
 /// How far @p sequence is ahead of @p reference, negative when behind, across the 16-bit wraparound.
 constexpr int rtpSequencesAhead(quint16 sequence, quint16 reference)
@@ -18,6 +15,7 @@ constexpr int rtpSequencesAhead(quint16 sequence, quint16 reference)
 
 RtpPacketCounter::RtpPacketCounter(int clockRate)
     : _clockRate(clockRate)
+    , _jitter(clockRate)
 {}
 
 void RtpPacketCounter::add(quint16 sequence, quint32 timestamp, quint32 ssrc, std::optional<qint64> arrivalNs)
@@ -29,7 +27,7 @@ void RtpPacketCounter::add(quint16 sequence, quint32 timestamp, quint32 ssrc, st
     }
     _notePacketRate(timestamp);
     if (arrivalNs) {
-        _noteArrival(timestamp, *arrivalNs);
+        _jitter.note(timestamp, *arrivalNs);
     }
 }
 
@@ -46,7 +44,7 @@ void RtpPacketCounter::_startSequence(quint16 sequence, quint32 ssrc)
     _seen.set(0);
     _restart.reset();
     // Its timestamps have an origin of their own.
-    _lastArrivalNs.reset();
+    _jitter.startOver();
     _rateSeq.reset();
 }
 
@@ -117,19 +115,4 @@ void RtpPacketCounter::_notePacketRate(quint32 timestamp)
     _packetRate = (rate >= _packetRate) ? rate : ((3 * _packetRate) + rate) / 4;
     _rateSeq = _maxSeq;
     _rateTimestamp = timestamp;
-}
-
-void RtpPacketCounter::_noteArrival(quint32 timestamp, qint64 arrivalNs)
-{
-    if (_clockRate <= 0) {
-        return;
-    }
-    if (_lastArrivalNs) {
-        // Timestamps wrap at 32 bits, and go back for a packet sent before the previous one.
-        const qint64 sentApartNs = static_cast<qint64>(static_cast<qint32>(timestamp - _lastTimestamp)) * kRtpNsPerSecond / _clockRate;
-        const qint64 deviationNs = std::abs((arrivalNs - *_lastArrivalNs) - sentApartNs);
-        _jitterNs = (deviationNs + (15 * _jitterNs.value_or(0))) / 16;
-    }
-    _lastArrivalNs = arrivalNs;
-    _lastTimestamp = timestamp;
 }

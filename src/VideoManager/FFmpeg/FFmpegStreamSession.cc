@@ -235,12 +235,20 @@ void FFmpegStreamSession::setDecoding(bool decoding)
 
 FFmpegStreamSession::Counters FFmpegStreamSession::counters() const
 {
-    return {.packets = _packets.load(),
-            .bytes = _bytes.load(),
-            .framesDecoded = _framesDecoded.load(),
-            .framesSkipped = _decodeQueue.skipped(),
-            .hardwareFrames = _hardwareFrames.load(),
-            .keyframeIntervalMs = _keyframes.intervalMs()};
+    Counters counters{
+        .packets = _packets.load(),
+        .bytes = _bytes.load(),
+        .framesDecoded = _framesDecoded.load(),
+        .framesSkipped = _decodeQueue.skipped(),
+        .hardwareFrames = _hardwareFrames.load(),
+        .keyframeIntervalMs = _keyframes.intervalMs()};
+    const std::optional<VideoStreamUri::Transport> transport = _settings.source.transport;
+    if ((transport == VideoStreamUri::Transport::RtpUdpH264) || (transport == VideoStreamUri::Transport::RtpUdpH265)) {
+        counters.rtp = VideoStreamStatsMeter::RtpCounters{.packetsReceived = _rtpPacketsReceived.load(), .packetsLost = _rtpPacketsLost.load()};
+        const qint64 jitterNs = _rtpJitterNs.load();
+        counters.jitterMs = (jitterNs >= 0) ? (static_cast<double>(jitterNs) / 1e6) : -1.0;
+    }
+    return counters;
 }
 
 int FFmpegStreamSession::_interrupt(void* opaque)
@@ -387,6 +395,9 @@ std::optional<FFmpegStreamSession::Failure> FFmpegStreamSession::_receiveRtp()
     RtpFrameAssembler frames(h265, std::chrono::milliseconds(_settings.lowLatency ? 0 : _settings.rtpJitterLatencyMs));
     QByteArray datagram(kFFmpegDatagramBytes, Qt::Uninitialized);
     const auto handOver = [&] {
+        _rtpPacketsReceived.store(frames.packetsReceived());
+        _rtpPacketsLost.store(frames.packetsLost());
+        _rtpJitterNs.store(frames.jitterNs().value_or(-1));
         while (const std::optional<RtpFrameAssembler::Frame> frame = frames.takeFrame()) {
             if (av_new_packet(packet.get(), static_cast<int>(frame->data.size())) < 0) {
                 continue;

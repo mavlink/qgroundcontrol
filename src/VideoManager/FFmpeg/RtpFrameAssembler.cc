@@ -115,6 +115,10 @@ void RtpFrameAssembler::push(QByteArrayView datagram, TimePoint arrival)
         }
     }
     const qint64 sequence = _lastSequence ? (*_lastSequence + step) : rtp->sequence;
+    if (_held.contains(sequence)) {
+        return;
+    }
+    _jitter.note(rtp->timestamp, std::chrono::nanoseconds(arrival.time_since_epoch()).count());
     Packet packet{.timestamp = rtp->timestamp, .marker = rtp->marker, .payload = rtp->payload.toByteArray(), .arrival = arrival};
     if ((step > 1) && (_reorderWait > std::chrono::milliseconds::zero())) {
         (void) _held.try_emplace(sequence, std::move(packet));
@@ -182,6 +186,10 @@ void RtpFrameAssembler::_take(qint64 sequence, const Packet& packet)
     }
     if (_lastTimestamp) {
         _timestamp += static_cast<qint32>(packet.timestamp - *_lastTimestamp);
+    }
+    ++_packetsReceived;
+    if (_lastSequence) {
+        _packetsLost += static_cast<quint64>(sequence - *_lastSequence - 1);
     }
     _lastSequence = sequence;
     _lastTimestamp = packet.timestamp;
@@ -314,6 +322,7 @@ void RtpFrameAssembler::_startOver()
     _sliceSeen = false;
     _fragmentOpen = false;
     _lastSequence.reset();
+    _jitter.startOver();
     _lastMarked = false;
     _markedFrames = 0;
     _markersWrong = false;

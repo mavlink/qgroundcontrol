@@ -10,6 +10,8 @@
 #include <QtCore/QByteArrayView>
 #include <QtCore/QtTypes>
 
+#include "RtpJitterMeter.h"
+
 /// Puts the frames of an H.264 (RFC 6184) or H.265 (RFC 7798) RTP stream together, each as soon as its last packet is
 /// there. FFmpeg's own RTP demuxer leaves that to its parser, which knows that a frame is complete only when the next
 /// one starts: it gives each a frame's time late.
@@ -53,6 +55,13 @@ public:
     /// The next complete frame.
     std::optional<Frame> takeFrame();
 
+    /// Since the stream started: the packets taken, and those missing between them, which never came or came too late.
+    quint64 packetsReceived() const { return _packetsReceived; }
+
+    quint64 packetsLost() const { return _packetsLost; }
+
+    std::optional<qint64> jitterNs() const { return _jitter.jitterNs(); }
+
 private:
     struct Packet
     {
@@ -85,6 +94,9 @@ private:
     /// Packets that arrived ahead of a missing one, by sequence number.
     std::map<qint64, Packet> _held;
     qint64 _timestamp = 0;
+    quint64 _packetsReceived = 0;
+    quint64 _packetsLost = 0;
+    RtpJitterMeter _jitter{kClockRate};
 
     Frame _frame;
     /// The packets since the last frame started had a slice.

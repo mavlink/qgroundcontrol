@@ -22,6 +22,7 @@
 #include "FFmpegStreamRecorder.h"
 #include "H264FrameOrderHint.h"
 #include "KeyframeIntervalMeter.h"
+#include "VideoStreamStatsMeter.h"
 #include "VideoStreamUri.h"
 
 struct AVCodecParameters;
@@ -92,6 +93,10 @@ public:
         bool hardwareFrames = false;
         /// KeyframeIntervalMeter's, of the video packets' timestamps; -1 before the second keyframe.
         double keyframeIntervalMs = -1.0;
+        /// Of a udp:// or udp265:// stream, whose packets RtpFrameAssembler counts.
+        std::optional<VideoStreamStatsMeter::RtpCounters> rtp{};
+        /// Theirs; -1 before the second packet, and for any other stream.
+        double jitterMs = -1.0;
     };
 
     /// Called on the session's thread, and on the decoder's where noted.
@@ -190,6 +195,9 @@ private:
     std::atomic<quint64> _bytes{0};
     std::atomic<quint64> _framesDecoded{0};
     std::atomic<bool> _hardwareFrames{false};
+    std::atomic<quint64> _rtpPacketsReceived{0};
+    std::atomic<quint64> _rtpPacketsLost{0};
+    std::atomic<qint64> _rtpJitterNs{-1};
     /// Noted on the session's thread.
     KeyframeIntervalMeter _keyframes;
     /// The arrival of the last packet; nullopt before the first. The session's thread.

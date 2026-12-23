@@ -9,6 +9,8 @@ target_sources(
         FrameDelays.h
         KeyframeIntervalMeter.cc
         KeyframeIntervalMeter.h
+        RtpJitterMeter.cc
+        RtpJitterMeter.h
         VideoStreamStats.h
         VideoStreamStatsMeter.cc
         VideoStreamStatsMeter.h

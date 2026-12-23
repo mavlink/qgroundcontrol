@@ -56,7 +56,7 @@ The components, in the order of their folders: `Pipeline/`, `Source/`, `Sink/`, 
 | `PipelineDotDumper` | Writes the pipeline's `.dot` graphs; see [Pipeline Observability](#pipeline-observability). |
 | `GstSourceFactory` | Builds the source bin for the transport the stream URI's scheme selects, with its RTP jitter-buffer policy. |
 | `GstRtpPacketProbe` | Counts the RTP packets a pad pushes: those `udpsrc` receives, for RTP over UDP. |
-| `RtpPacketCounter` | The packets received and lost in one RTP stream, as RFC 3550 counts them, and its interarrival jitter. No GStreamer types. |
+| `RtpPacketCounter` | The packets received and lost in one RTP stream, as RFC 3550 counts them, and its interarrival jitter (`Receiver/Stats/RtpJitterMeter`). No GStreamer types. |
 | `GstRtspSource` | The `rtspsrc` the source factory builds: URI check, transports, timeouts, retransmission, video-only stream selection and TEARDOWN. |
 | `GstH26xSetup` | H.264/H.265 setup for depayloaders and parsers: parameter sets repeated at every IDR, keyframe requests after loss, every keyframe request repeated while none comes, output held until a full parameter set arrives, and the check that a buffer begins an access unit. |
 | `QGCQVideoSinkController` | GUI-thread companion of the display sink, with `createVideoSink()` and `setupQVideoSinkElement()`, which build the sink bin and bind it to a `QVideoSink`; see [`gstqgc`](#gstqgc--qgcs-video-sink). |

@@ -91,14 +91,14 @@ decoder threads and the RTP jitter latency for it as for GStreamer, in a build w
   (`movflags +frag_keyframe+empty_moov+default_base_moof`), and every format is flushed as packets arrive, so a crash
   loses the video since the last keyframe only. A reconnect, and each hour, continue the recording in the next part.
 - Statistics: frame rate, bitrate from the packets, frames dropped, codec, decoder, whether frames are in GPU memory,
-  keyframe interval, latency from a frame's arrival (for MPEG-TS, from the demuxer) to its handover to the display, uptime
-  and reconnects, recording time and size.
+  keyframe interval, RTP packets lost and jitter (UDP only), latency from a frame's arrival (for MPEG-TS, from the
+  demuxer) to its handover to the display, uptime and reconnects, recording time and size.
 
 ## What it doesn't
 
-- RTP statistics: FFmpeg counts an RTSP stream's lost packets and jitter only in its private RTP state, and
-  `RtpFrameAssembler` doesn't count them, so `packetsLost`, `lossPercent` and `jitterMs` stay -1. No RTP
-  retransmission (RTCP NACK), no jitter buffer beyond the reordering wait.
+- RTP statistics of an RTSP stream, whose lost packets and jitter FFmpeg counts only in its private RTP state:
+  `packetsLost`, `lossPercent` and `jitterMs` stay -1. No RTP retransmission (RTCP NACK), no jitter buffer beyond the
+  reordering wait.
 - The decoder priority's hardware choices: only a forced software decoder is followed.
 - `videoConversionElement`, GPU path fallback and decoder restart counters: GStreamer's only.
 - Platforms other than Linux and Android; NVDEC is untried. Audio.
