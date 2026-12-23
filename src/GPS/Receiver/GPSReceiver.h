@@ -26,6 +26,7 @@ class GPSReceiverMemory;
 class GPSReceiverRecorder;
 class GPSReceiverSession;
 class GPSSiteAveraging;
+class GPSSolutionHistory;
 class GPSSourceHealth;
 class PositionManager;
 class RuntimeScheduler;
@@ -58,11 +59,13 @@ class GPSReceiver : public QObject, private GPSReceiverConnector
     Q_MOC_INCLUDE("GPSReceiverFactGroup.h")
     Q_MOC_INCLUDE("GPSReceiverRecorder.h")
     Q_MOC_INCLUDE("GPSSiteAveraging.h")
+    Q_MOC_INCLUDE("GPSSolutionHistory.h")
 
     // clang-format off
     Q_PROPERTY(GPSReceiverFactGroup* facts           READ facts           CONSTANT FINAL)
     Q_PROPERTY(GPSSiteAveraging*     siteAveraging   READ siteAveraging   CONSTANT FINAL)
     Q_PROPERTY(GPSReceiverRecorder*  recorder        READ recorder        CONSTANT FINAL)
+    Q_PROPERTY(GPSSolutionHistory*   solutionHistory READ solutionHistory CONSTANT FINAL)
     Q_PROPERTY(QList<int>            serialBaudRates READ serialBaudRates CONSTANT FINAL)
     Q_PROPERTY(bool                  serialSupported READ serialSupported CONSTANT FINAL)
 
@@ -171,6 +174,8 @@ public:
     GPSSiteAveraging* siteAveraging() const { return _siteAveraging; }
 
     GPSReceiverRecorder* recorder() const { return _recorder; }
+
+    GPSSolutionHistory* solutionHistory() const { return _solutionHistory; }
 
     bool hasReceiver() const override;
     /// Disconnect also cancels pending retries for saved and automatically discovered receivers.
@@ -328,6 +333,8 @@ private:
     void _resetStatus();
     void _clearOutputOverflowWarning();
     bool _correctionsWithheld() const;
+    /// @a fixType is the one the receiver reported; the observation of a forwarding base does not say that it is held.
+    void _addToSolutionHistory(const GPSNavigationValues& navigation, const GPSObservation& observation);
     /// Clears the receiver's fix, satellites, and integrity once it stops reporting position.
     void _clearStaleSolution();
     ReceiverState _receiverState() const;
@@ -357,6 +364,7 @@ private:
     GPSReceiverFactGroup* _facts = nullptr;
     GPSSiteAveraging* const _siteAveraging;
     GPSReceiverRecorder* const _recorder;
+    GPSSolutionHistory* const _solutionHistory;
     WorkerFactory _workerFactory;
     quint64 _configurationRevision = 0;
     Notified _notified;

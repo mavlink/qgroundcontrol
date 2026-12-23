@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include <type_traits>
 #include <utility>
 #include <variant>
@@ -21,6 +22,7 @@
 #include "GPSReceiverSerialPorts.h"
 #include "GPSReceiverSession.h"
 #include "GPSSiteAveraging.h"
+#include "GPSSolutionHistory.h"
 #include "GPSSourceHealth.h"
 #include "PositionManager.h"
 #include "QGCLoggingCategory.h"
@@ -119,6 +121,7 @@ GPSReceiver::GPSReceiver(QObject* parent, RuntimeScheduler* scheduler, const Dep
     , _serial(new GPSReceiverSerialPorts(dependencies.serialPorts, this))
     , _siteAveraging(new GPSSiteAveraging(this))
     , _recorder(new GPSReceiverRecorder(this))
+    , _solutionHistory(new GPSSolutionHistory(_scheduler, this))
 {
     qCDebug(GPSReceiverLog) << this;
     // A silent receiver stays connected, so its last solution must not remain on display.
@@ -313,6 +316,40 @@ void GPSReceiver::_clearOutputOverflowWarning()
 {
     _outputOverflowTask.cancel();
     _outputOverflowWarning.clear();
+}
+
+void GPSReceiver::_addToSolutionHistory(const GPSNavigationValues& navigation, const GPSObservation& observation)
+{
+    // Many receivers stop at this count in NMEA GGA, however many satellites they use.
+    constexpr int GGA_SATELLITE_LIMIT = 12;
+    GPSSolutionReading reading{.fixType = navigation.fixType};
+    // A held position has the accuracy it was given, not a measured one. The observation's own accuracy can be
+    // an estimate from the DOP, which does not improve with an RTK fix.
+    if (observation.hasNavigationSolution() && navigation.fixType != GPSFixQuality::Static && navigation.horizontalAccuracyMeters > 0) {
+        reading.accuracyMeters = navigation.horizontalAccuracyMeters;
+    }
+    std::optional<int> used = observation.satellitesUsed;
+    if (!used || *used == GGA_SATELLITE_LIMIT) {
+        used = (std::max) (used, _positionHealth->satellites().used);
+    }
+    if (used) {
+        reading.satellitesUsed = *used;
+    }
+    int signalCount = 0;
+    int strength = 0;
+    for (const GPSSatellite& satellite : _facts->satellites()) {
+        if (satellite.used() && satellite.signalDbHz) {
+            ++signalCount;
+            strength += satellite.signalDbHz;
+        }
+    }
+    if (signalCount) {
+        reading.signalDbHz = static_cast<double>(strength) / signalCount;
+    }
+    if (_correctionManager && _correctionManager->state() != GPSCorrectionManager::State::Inactive) {
+        reading.correctionBytesPerSecond = static_cast<double>(_correctionManager->selectedBytesPerSecond());
+    }
+    _solutionHistory->add(reading);
 }
 
 void GPSReceiver::_clearStaleSolution()
@@ -903,6 +940,7 @@ bool GPSReceiver::_connectReceiver(GPSType type, GPSReceiverWorker::TransportFac
     _session = session;
     if (std::exchange(_diagnosticKey, memory.detectionKey()) != memory.detectionKey()) {
         _history = {};
+        _solutionHistory->clear();
     }
     _history.start(_scheduler->nowMs(), type);
     connect(session, &GPSReceiverSession::transportOpened, this, &GPSReceiver::_emitChanges);
@@ -1027,7 +1065,9 @@ void GPSReceiver::_onPositionUpdated(const GPSPositionReport& report)
     // A Fact observer can stop or replace the session while the report is being applied.
     _facts->_setSolution(report.navigation.fixType, report.integrity);
     if (session && session == _session) {
-        _positionHealth->updateObservation(session->observation(report, _scheduler->nowUs()));
+        const GPSObservation observation = session->observation(report, _scheduler->nowUs());
+        _positionHealth->updateObservation(observation);
+        _addToSolutionHistory(report.navigation, observation);
     }
     if (session && session == _session) {
         _siteAveraging->addReport(report.navigation, report.navigation.timestampUs ? report.navigation.timestampUs : _scheduler->nowUs());

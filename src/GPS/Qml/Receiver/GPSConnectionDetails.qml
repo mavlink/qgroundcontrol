@@ -155,48 +155,10 @@ ColumnLayout {
             text: qsTr("Clear history")
             onClicked: root.receiver.clearConnectionHistory()
         }
-
-        ActionButton {
-            objectName: "gpsStartRecording"
-            visible: !root.recorder.active
-            text: qsTr("Record receiver data")
-            onClicked: root.recorder.start(QGroundControl.settingsManager.appSettings.logSavePath)
-        }
-
-        GPSNoteLabel {
-            visible: !root.recorder.active
-            text: qsTr("The recording shows where the receiver is.")
-        }
-
-        GPSNoteLabel {
-            objectName: "gpsRecordingSaved"
-            visible: !root.recorder.active && root.recorder.filePath !== ""
-            //: %1 is the path of a file
-            text: qsTr("Saved to %1").arg(root.recorder.filePath)
-            wrapMode: Text.WrapAnywhere
-        }
     }
 
-    GPSNoteLabel {
-        objectName: "gpsRecordingProblem"
-        visible: root.recorder.problem !== ""
-        text: root.recorder.problem
-        warning: true
-    }
-
-    // Shown without the details, so that a recording is not left running unnoticed.
-    GPSNoteLabel {
-        objectName: "gpsRecording"
-        visible: root.recorder.active
-        //: %1 is the path of a file
-        text: qsTr("Recording receiver data to %1").arg(root.recorder.filePath)
-        wrapMode: Text.WrapAnywhere
-    }
-
-    ActionButton {
-        objectName: "gpsStopRecording"
-        visible: root.recorder.active
-        text: qsTr("Stop recording")
-        onClicked: root.recorder.stop()
+    GPSReceiverRecording {
+        recorder: root.recorder
+        offered: showDetails.visible && showDetails.checked
     }
 }

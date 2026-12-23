@@ -16,6 +16,10 @@ qt_add_qml_module(
     DEPENDENCIES
         QtPositioning
     QML_FILES
+        Analyze/GNSSPage.qml
+        Analyze/GPSFixTimeline.qml
+        Analyze/GPSHistoryChart.qml
+        Analyze/GPSRecordings.qml
         Controls/GPSDescriptionLabel.qml
         Controls/GPSFactComboField.qml
         Controls/GPSFactField.qml
@@ -43,6 +47,7 @@ qt_add_qml_module(
         Receiver/GPSPositionReceiverStatus.qml
         Receiver/GPSReceiverConnectButton.qml
         Receiver/GPSReceiverConnection.qml
+        Receiver/GPSReceiverRecording.qml
         Receiver/GPSReceiverSerialPort.qml
         Receiver/GPSReceiverSettings.qml
         Receiver/GPSReceiverStatus.qml

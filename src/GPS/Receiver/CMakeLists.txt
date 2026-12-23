@@ -25,6 +25,8 @@ target_sources(
         GPSFixedBaseEcef.h
         GPSSiteAveraging.cc
         GPSSiteAveraging.h
+        GPSSolutionHistory.cc
+        GPSSolutionHistory.h
         RTKBaseSite.cc
         RTKBaseSite.h
 )

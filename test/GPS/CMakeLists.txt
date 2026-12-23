@@ -62,6 +62,7 @@ set(_qgc_gps_suites
     NTRIP/NTRIPTlsTest
     Positioning/GPSSourceHealthTest
     Positioning/PositionManagerTest
+    Qml/GNSSPageTest
     Qml/GPSCorrectionsPanelTest
     Qml/GPSIndicatorTest
     Qml/GPSPositionReceiverTest
@@ -77,6 +78,7 @@ set(_qgc_gps_suites
     Receiver/GPSReceiverRecorderTest
     Receiver/GPSReceiverTest
     Receiver/GPSSiteAveragingTest
+    Receiver/GPSSolutionHistoryTest
 )
 qgc_add_gps_suites(Unit ${_qgc_gps_suites})
 qgc_add_gps_suites("Integration;Vehicle" Corrections/RTCMMAVLinkVehicleTest NTRIP/NTRIPConnectedVehiclesTest Qml/GPSBaseStationMapTest)
