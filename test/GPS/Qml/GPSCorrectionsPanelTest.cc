@@ -153,7 +153,7 @@ void GPSCorrectionsPanelTest::_correctionsStatusShowsSelectedStream()
     QCOMPARE(corrections.selectedBytesPerSecond(), quint64(frame.size()));
     QCOMPARE(source->property("labelText").toString(), GPSCorrectionManager::sourceName(static_cast<int>(GPSCorrectionSettings::Ntrip)));
     QVERIFY(stream->property("visible").toBool());
-    QCOMPARE(stream->property("text").toString(), instance);
+    QCOMPARE(stream->property("labelText").toString(), instance);
     QVERIFY(rate->property("visible").toBool());
     QCOMPARE(rate->property("labelText").toString(), QStringLiteral("%1/s").arg(QGC::bigSizeToString(frame.size())));
 

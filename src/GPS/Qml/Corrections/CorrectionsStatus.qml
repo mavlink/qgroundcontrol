@@ -80,11 +80,12 @@ QGCGroupBox {
     }
 
     // Stream endpoints can be long URLs, so they wrap anywhere.
-    GPSNoteLabel {
+    GPSWrappingRow {
         objectName: "correctionsSelectedStream"
         visible: root._fresh && root._selected.instanceId.length > 0
-        text: root._selected.instanceId
-        wrapMode: Text.WrapAnywhere
+        label: qsTr("Stream")
+        labelText: root._selected.instanceId
+        labelWrapMode: Text.WrapAnywhere
     }
 
     LabelledLabel {
