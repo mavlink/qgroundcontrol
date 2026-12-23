@@ -65,6 +65,20 @@ function(_qgc_write_script out_var name body)
 endfunction()
 
 # ----------------------------------------------------------------------------
+# qgc_forget_cached_launchers
+# Older QGC versions cached the compiler launcher, so their build directories kept
+# using it with QGC_USE_CACHE off. Leaves a launcher the user chose alone.
+# ----------------------------------------------------------------------------
+function(qgc_forget_cached_launchers)
+    foreach(_language IN ITEMS C CXX)
+        set(_launcher "$CACHE{CMAKE_${_language}_COMPILER_LAUNCHER}")
+        if(_launcher AND (_launcher MATCHES "/ccache-launcher(\\.cmd)?$" OR _launcher STREQUAL "${QGC_CACHE_PROGRAM}"))
+            unset(CMAKE_${_language}_COMPILER_LAUNCHER CACHE)
+        endif()
+    endforeach()
+endfunction()
+
+# ----------------------------------------------------------------------------
 # qgc_config_caching
 # Configures compiler caching using ccache or sccache if available
 # ----------------------------------------------------------------------------
@@ -159,13 +173,14 @@ esac
             return()
         endif()
 
+        # Not cached: a cached launcher would stay in use after QGC_USE_CACHE is turned off.
         set(CMAKE_C_COMPILER_LAUNCHER
             "${_cache_launcher}"
-            CACHE STRING "C compiler launcher" FORCE
+            PARENT_SCOPE
         )
         set(CMAKE_CXX_COMPILER_LAUNCHER
             "${_cache_launcher}"
-            CACHE STRING "CXX compiler launcher" FORCE
+            PARENT_SCOPE
         )
         # Linker launchers not currently used but available if needed
         # set(CMAKE_C_LINKER_LAUNCHER "${QGC_CACHE_PROGRAM}" CACHE STRING "C linker cache")

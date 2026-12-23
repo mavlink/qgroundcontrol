@@ -522,6 +522,72 @@ if(TEST_CASE MATCHES "^helpers-")
         if(NOT QGC_CACHE_PROGRAM STREQUAL "${_host}/bin/ccache")
             message(FATAL_ERROR "Expected the ccache on PATH, got '${QGC_CACHE_PROGRAM}'")
         endif()
+    elseif(TEST_CASE STREQUAL "helpers-caching-off")
+        # cmake-lint reads DEFINED CACHE{...} as a broken variable reference.
+        # cmake-lint: disable=W0106
+        # Turning the cache off in an existing build directory must leave no launcher behind.
+        set(QGC_CACHE_PROGRAM
+            "${CMAKE_CURRENT_BINARY_DIR}/sccache"
+            CACHE FILEPATH "" FORCE
+        )
+        file(WRITE "${QGC_CACHE_PROGRAM}" "")
+        qgc_config_caching()
+        if(NOT CMAKE_C_COMPILER_LAUNCHER
+           OR DEFINED CACHE{CMAKE_C_COMPILER_LAUNCHER}
+           OR DEFINED CACHE{CMAKE_CXX_COMPILER_LAUNCHER}
+        )
+            message(FATAL_ERROR "The compiler launchers must be set for this configure only")
+        endif()
+        unset(CMAKE_C_COMPILER_LAUNCHER)
+        unset(CMAKE_CXX_COMPILER_LAUNCHER)
+
+        # <cached launcher>|<kept>
+        foreach(_case IN ITEMS "${CMAKE_BINARY_DIR}/ccache-launcher|" "${CMAKE_BINARY_DIR}/ccache-launcher.cmd|" "${QGC_CACHE_PROGRAM}|" "/usr/bin/distcc|/usr/bin/distcc")
+            string(REPLACE "|" ";" _case "${_case}")
+            list(GET _case 0 _cached)
+            list(GET _case 1 _kept)
+            foreach(_language IN ITEMS C CXX)
+                set(CMAKE_${_language}_COMPILER_LAUNCHER
+                    "${_cached}"
+                    CACHE STRING "" FORCE
+                )
+            endforeach()
+            qgc_forget_cached_launchers()
+            foreach(_language IN ITEMS C CXX)
+                if(NOT "${CMAKE_${_language}_COMPILER_LAUNCHER}" STREQUAL "${_kept}")
+                    message(FATAL_ERROR "Cached ${_language} launcher ${_cached}: expected '${_kept}', got '${CMAKE_${_language}_COMPILER_LAUNCHER}'")
+                endif()
+            endforeach()
+        endforeach()
+    elseif(TEST_CASE STREQUAL "helpers-clang-tidy-off")
+        # cmake-lint reads DEFINED CACHE{...} as a broken variable reference.
+        # cmake-lint: disable=W0106
+        set(QGC_CLANG_TIDY_PROGRAM
+            "${CMAKE_COMMAND}"
+            CACHE FILEPATH "" FORCE
+        )
+        set(QGC_ENABLE_CLANG_TIDY ON)
+        qgc_config_clang_tidy()
+        if(NOT CMAKE_CXX_CLANG_TIDY STREQUAL QGC_CLANG_TIDY_PROGRAM OR DEFINED CACHE{CMAKE_CXX_CLANG_TIDY})
+            message(FATAL_ERROR "clang-tidy must be set for this configure only: '${CMAKE_CXX_CLANG_TIDY}'")
+        endif()
+        unset(CMAKE_CXX_CLANG_TIDY)
+
+        # An existing build directory: QGC's own cached entry goes, one the user set stays. <cached program>|<kept>
+        set(QGC_ENABLE_CLANG_TIDY OFF)
+        foreach(_case IN ITEMS "${QGC_CLANG_TIDY_PROGRAM}|" "/usr/bin/my-tidy|/usr/bin/my-tidy")
+            string(REPLACE "|" ";" _case "${_case}")
+            list(GET _case 0 _cached)
+            list(GET _case 1 _kept)
+            set(CMAKE_CXX_CLANG_TIDY
+                "${_cached}"
+                CACHE STRING "" FORCE
+            )
+            qgc_config_clang_tidy()
+            if(NOT "${CMAKE_CXX_CLANG_TIDY}" STREQUAL "${_kept}")
+                message(FATAL_ERROR "Cached clang-tidy ${_cached}: expected '${_kept}', got '${CMAKE_CXX_CLANG_TIDY}'")
+            endif()
+        endforeach()
     elseif(TEST_CASE STREQUAL "helpers-ccache-pch")
         if(CMAKE_HOST_WIN32)
             return()

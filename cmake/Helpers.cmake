@@ -178,6 +178,30 @@ function(qgc_set_msvc_runtime)
 endfunction()
 
 # ----------------------------------------------------------------------------
+# qgc_config_clang_tidy
+# Runs clang-tidy with every C++ compile when QGC_ENABLE_CLANG_TIDY is on
+# ----------------------------------------------------------------------------
+function(qgc_config_clang_tidy)
+    # Older QGC versions cached the program, which kept clang-tidy running after the option was turned off.
+    if(QGC_CLANG_TIDY_PROGRAM AND "$CACHE{CMAKE_CXX_CLANG_TIDY}" STREQUAL QGC_CLANG_TIDY_PROGRAM)
+        unset(CMAKE_CXX_CLANG_TIDY CACHE)
+    endif()
+    if(NOT QGC_ENABLE_CLANG_TIDY)
+        return()
+    endif()
+    find_program(QGC_CLANG_TIDY_PROGRAM NAMES clang-tidy)
+    if(QGC_CLANG_TIDY_PROGRAM)
+        set(CMAKE_CXX_CLANG_TIDY
+            "${QGC_CLANG_TIDY_PROGRAM}"
+            PARENT_SCOPE
+        )
+        message(STATUS "QGC: clang-tidy enabled (${QGC_CLANG_TIDY_PROGRAM})")
+    else()
+        message(WARNING "QGC: QGC_ENABLE_CLANG_TIDY is ON but clang-tidy not found")
+    endif()
+endfunction()
+
+# ----------------------------------------------------------------------------
 # qgc_enable_pie
 # Enables Position Independent Executables (PIE) for improved security
 # Note: MSVC/Windows uses ASLR instead of PIE (enabled by default)
