@@ -128,8 +128,8 @@ loading the whole SDK hung or crashed QGC.
   aarch64 cross-compiles (no QEMU).
 - The build container runs unprivileged, with no extra capability, device, or security option
   (`tools/tests/deploy/test_deploy_scripts.py` enforces this), so `entrypoint.py` sets `APPIMAGE_EXTRACT_AND_RUN=1`.
-- x86_64 Linux variants also build a `.deb`, `.rpm`, or `.pkg.tar.zst`, validated by
-  `tools/ci/packaging/validate_native_package.py --install`.
+- x86_64 Linux variants build a `.deb`, `.rpm`, or `.pkg.tar.zst`, validated by
+  `tools/ci/packaging/validate_native_package.py --install`. Only Ubuntu 24.04 also builds an AppImage.
 - A PR builds Ubuntu 24.04 and Android; toolchain, package, and dependency changes build every
   variant (`needs_full_matrix` in `plan_docker_builds.py`).
 - Non-PR runs generate and Grype-scan SBOMs.

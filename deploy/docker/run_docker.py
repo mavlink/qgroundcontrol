@@ -46,6 +46,7 @@ def run_image(image: str, build_type: str) -> None:
         "MOCCACHE_STATS",
         "QGC_CCACHE_EVICT_OLDER_THAN",
         "QGC_CHECK_RESULT_CACHE_SALT",
+        "QGC_CREATE_APPIMAGE",
     ):
         if name in os.environ:
             command += ["--env", f"{name}={os.environ[name]}"]

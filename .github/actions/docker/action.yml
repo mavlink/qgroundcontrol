@@ -22,6 +22,10 @@ inputs:
     description: Newline-separated KEY=VALUE docker build args (e.g. BASE_REF=...)
     required: false
     default: ''
+  create-appimage:
+    description: Whether a native Linux build also creates an AppImage
+    required: false
+    default: 'true'
   docker-username:
     description: Docker Hub username
     required: false
@@ -133,6 +137,7 @@ runs:
       shell: bash
       env:
         IMAGE: ${{ inputs.push-image || 'dronecode/qgroundcontrol' }}:${{ inputs.variant }}
+        QGC_CREATE_APPIMAGE: ${{ inputs.create-appimage }}
       run: python3 "${GITHUB_WORKSPACE}/tools/ci/compile/docker_helper.py" run --image "$IMAGE" --build-type Release
 
     # As in the cmake-configure action: only a pull request plans a key.

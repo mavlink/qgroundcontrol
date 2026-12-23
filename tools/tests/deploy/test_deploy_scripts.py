@@ -407,6 +407,27 @@ def test_container_configure_reuses_check_results_kept_in_the_checkout(
     } <= set(calls[0])
 
 
+@pytest.mark.parametrize("value", [None, "false"])
+def test_container_skips_the_appimage_only_when_asked(module, monkeypatch, tmp_path, value):
+    host = module("deploy/docker/run_docker.py")
+    container = module("deploy/docker/entrypoint.py")
+    monkeypatch.setenv("SOURCE_DIR", str(tmp_path))
+    for name in ("ANDROID_SDK_ROOT", "SYSROOT", "QGC_CREATE_APPIMAGE"):
+        monkeypatch.delenv(name, raising=False)
+    if value:
+        monkeypatch.setenv("QGC_CREATE_APPIMAGE", value)
+    calls = []
+    monkeypatch.setattr(host.subprocess, "run", lambda command, **kwargs: calls.append(command))
+    host.run_image("builder", "Release")
+    assert [arg for arg in calls.pop() if "APPIMAGE" in arg] == (
+        [f"QGC_CREATE_APPIMAGE={value}"] if value else []
+    )
+    container.build("Release")
+    assert [arg for arg in calls[0] if "CREATE_APPIMAGE" in arg] == (
+        [f"-DQGC_CREATE_APPIMAGE={value}"] if value else []
+    )
+
+
 def test_docker_turns_the_launchers_off_in_the_container_for_a_release_tag(
     module, monkeypatch, tmp_path
 ):

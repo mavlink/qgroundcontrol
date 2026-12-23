@@ -101,13 +101,17 @@ jobs:
           target: ${{ matrix.target }}
           variant: ${{ matrix.variant }}
           build-args: ${{ matrix.build_args }}
+          create-appimage: ${{ matrix.artifact_pattern != '' }}
           # PR builds run PR-controlled Dockerfiles and dependencies; keep the Docker Hub token off them.
           docker-username: ${{ github.event_name != 'pull_request' && secrets.DOCKERHUB_USERNAME || '' }}
           docker-token: ${{ github.event_name != 'pull_request' && secrets.DOCKERHUB_TOKEN || '' }}
           push-image: ${{ matrix.push_target }}
 
+      # Only Ubuntu 24.04, the variant local builds default to, makes an AppImage: linux.yml builds
+      # the released one, and the others exist to test their distribution's native package.
       - name: Find build artifact
         id: artifact
+        if: matrix.artifact_pattern != ''
         run: >-
           python3 "${GITHUB_WORKSPACE}/tools/ci/packaging/find_artifact.py"
           --build-dir "${{ github.workspace }}/build"
@@ -118,6 +122,7 @@ jobs:
       # Per-distro artifact: `variant` keys the name so the parallel matrix entries
       # (linux, linux-debian, linux-fedora, linux-arch, ...) don't collide.
       - name: Upload build artifact
+        if: matrix.artifact_pattern != ''
         uses: actions/upload-artifact@v7
         with:
           name: qgroundcontrol-${{ matrix.variant }}
@@ -126,8 +131,8 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      # Native distro package (.deb/.rpm/.pkg.tar.zst) alongside the AppImage on
-      # x86_64 Linux variants; empty package_pattern (aarch64, Android) skips both.
+      # Native distro package (.deb/.rpm/.pkg.tar.zst) on x86_64 Linux variants; aarch64 and
+      # Android have an empty package_pattern.
       - name: Find native package
         id: package
         if: matrix.package_pattern != ''
