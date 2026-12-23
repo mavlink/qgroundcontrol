@@ -6,3 +6,21 @@ file corpus/synthetic-unicore-base.ascii bytes=754
     survey active=0 valid=1 duration=0s accuracy=- lat=0.00000000 lon=90.00000000 alt=100.0000 receipt=1
     survey active=0 valid=1 duration=0s accuracy=- lat=0.00000000 lon=90.00000000 alt=100.0000 receipt=1
     survey active=0 valid=0 duration=0s accuracy=- lat=nan lon=nan alt=nan receipt=1
+file fixtures/um980-bestnavxyz.gps bytes=1921
+    survey active=1 valid=0 duration=0s accuracy=- lat=nan lon=nan alt=nan receipt=1
+    survey active=1 valid=0 duration=0s accuracy=- lat=nan lon=nan alt=nan receipt=1
+    survey active=1 valid=0 duration=0s accuracy=- lat=nan lon=nan alt=nan receipt=1
+    expired survey active=0 valid=0 duration=0s accuracy=- lat=nan lon=nan alt=nan receipt=1
+file fixtures/um980-nmea.nmea bytes=2757
+    usage used=0 receipt=1
+    position fix=none lat=nan lon=nan msl=nan ellipsoid=nan hacc=nan vacc=nan hdop=nan vdop=nan speed=nan course=nan used=0 utc=0 velocity=0 receipt=1
+    usage used=0 receipt=1
+    usage used=0 receipt=1
+    satellites full=0 gps:view=0/1,use=0/1 sbas:view=0/1,use=0/1
+    usage used=12 receipt=1
+    position fix=3d lat=13.73181932 lon=100.64473075 msl=4.7153 ellipsoid=-26.1156 hacc=nan vacc=nan hdop=1.300 vdop=nan speed=0.0340 course=0.651008 used=12 utc=0 velocity=1 receipt=1
+    satellites full=0 glonass:view=1/1,use=-/0,sv=[6:52@245/52:?] galileo:view=2/1,use=2/1,sv=[21:42@211/23:?,29:48@198/53:?],usedIds=[21,29] beidou:view=14/1,use=10/1,sv=[2:50@233/65:?,3:48@141/71:?,5:44@254/39:?,7:48@180/62:?,9:34@175/17:?,10:49@206/69:?,13:35@333/44:?,16:37@153/23:?,20:43@235/14:?,27:47@6/72:?,28:49@120/53:?,32:48@282/59:?,39:38@145/27:?,40:44@159/55:?],usedIds=[2,7,10,13,16,20,27,28,32,40]
+    usage used=12 receipt=1
+    position fix=3d lat=13.73181933 lon=100.64473073 msl=4.7346 ellipsoid=-26.0963 hacc=nan vacc=nan hdop=1.300 vdop=nan speed=0.0226 course=0.664970 used=12 utc=0 velocity=1 receipt=1
+    expired survey active=0 valid=0 duration=0s accuracy=- lat=nan lon=nan alt=nan receipt=1
+    expired satellites full=0 gps:view=3/1,use=-/0,sv=[15:46@336/80:?,24:40@163/28:?,29:46@296/61:?] glonass:view=2/1,use=-/0,sv=[5:40@353/56:?,6:52@245/52:?] galileo:view=2/1,use=2/1,sv=[21:43@211/23:?,29:50@198/53:?],usedIds=[21,29] beidou:view=15/1,use=10/1,sv=[2:50@233/65:?,3:48@141/71:?,5:44@254/39:?,7:48@180/62:?,9:35@175/17:?,10:49@206/69:?,13:41@333/44:?,16:38@153/23:?,20:46@235/14:?,27:47@6/72:?,28:49@120/53:?,32:50@283/59:?,39:40@145/27:?,40:48@159/55:?,60:52@241/62:?],usedIds=[2,7,10,13,16,20,27,28,32,40] qzss:view=1/1,use=-/0,sv=[7:37@115/55:?] sbas:view=0/1,use=-/0

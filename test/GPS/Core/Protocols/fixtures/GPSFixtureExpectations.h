@@ -11,6 +11,12 @@ namespace GPSFixture {
 // attitude.sbf: sha256 2d675d380a1c7ba39b9260cdebb027a4d3a14a8ba2363fb4fd3c2372e04c4ffe
 // relative.ubx: sha256 7c1d08d64d094c3fd4a444740e54062b2c9ac448121061f79e088a094f60ef18
 // gga.nmea: sha256 0230fe6aeb6669ec569922146afe8029f3d1bea016510027ced0df97547bfd51
+// mosaic-g5-rtk.sbf: sha256 1564d8b39eda4e393a0265ed01ad795f840279905c8c9f35eaf825bc1c3ab871
+// mosaic-g5-status.sbf: sha256 0b511d9879a3efc5a861dd9123e87ff0475cad596a4f9ef780ccf76a4a1acb58
+// lg290p-survey.gps: sha256 90fe0bd2f63de204d87ab4b3f6bb1a242241275cd5ddbc27cef2e3cfb3980253
+// lg290p-rtk.nmea: sha256 b898d3aefd3c28c330ac4321666d352a8db86ba0b4d827a156cfefd839c5af54
+// um980-bestnavxyz.gps: sha256 d41bdef273f87fcdcd50a18962cf50a6f9f8bd992a7a45a1eae526633571fd4d
+// um980-nmea.nmea: sha256 4f3eacf260e4290ab0e055e7c1a5be1149ab300fbdda0dbb339222e3e809f4c7
 // synthetic-integrity.ubx: sha256 653337f90a68254f97fd10e919c4be45ca5f9d84fc7ade1939d4b65ca31c2010
 // synthetic-navigation.ubx: sha256 64517effaf72463fc92e939bfc555929ba3cee9bec2936d7a4f5387eb0db56c5
 // synthetic-survey.ubx: sha256 02b46307ea862fd61523d694e9cc2d74a876439c429feaaa547a84f5c4765630

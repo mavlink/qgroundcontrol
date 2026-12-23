@@ -343,7 +343,7 @@ QString formatEvent(const Event& event)
             using Report = std::decay_t<decltype(report)>;
             if constexpr (std::is_same_v<Report, Position>) {
                 const auto& n = report.navigation;
-                return QStringList{
+                QStringList fields{
                     QStringLiteral("position fix=") + nameOf(n.fixType),
                     QStringLiteral("lat=") + decimal(n.latitudeDegrees, 8),
                     QStringLiteral("lon=") + decimal(n.longitudeDegrees, 8),
@@ -359,8 +359,11 @@ QString formatEvent(const Event& event)
                     QStringLiteral("utc=") + QString::number(n.utcTimeUs),
                     QStringLiteral("velocity=") + flag(report.velocityValid),
                     QStringLiteral("receipt=") + receipt(n.timestampUs),
+                };
+                if (n.correctionAge) {
+                    fields << QStringLiteral("correction-age=%1..%2").arg(decimal(n.correctionAge->minimumSeconds, 1), decimal(n.correctionAge->maximumSeconds, 1));
                 }
-                    .join(u' ');
+                return fields.join(u' ');
             } else if constexpr (std::is_same_v<Report, GPSIntegrityReport>) {
                 return QStringList{
                     QStringLiteral("integrity receipt=") + receipt(report.timestampUs),

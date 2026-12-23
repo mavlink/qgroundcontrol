@@ -347,6 +347,12 @@ def generate() -> str:
         "attitude.sbf",
         "relative.ubx",
         "gga.nmea",
+        "mosaic-g5-rtk.sbf",
+        "mosaic-g5-status.sbf",
+        "lg290p-survey.gps",
+        "lg290p-rtk.nmea",
+        "um980-bestnavxyz.gps",
+        "um980-nmea.nmea",
         *synthetic_fixtures(),
     ):
         digest = hashlib.sha256((ROOT / filename).read_bytes()).hexdigest()
