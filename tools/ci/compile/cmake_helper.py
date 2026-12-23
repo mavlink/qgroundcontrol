@@ -85,6 +85,11 @@ if TYPE_CHECKING:
 BUILD_LOG = "build-output.log"
 CONFIGURE_LOG = "cmake-configure.log"
 CONFIGURE_TAIL_LINES = 40
+# CMake repeats a failed clone at once, which does not outlast a short outage.
+DOWNLOAD_RETRY_DELAYS = (30, 90)
+DOWNLOAD_FAILURE = re.compile(
+    r"Failed to clone repository|error: downloading '|Each download failed!"
+)
 # GitHub shows at most this many warnings of one step.
 MAX_WARNING_ANNOTATIONS = 10
 # In four weeks of CI no flaky run had more than two failed tests; more are a broken build or runner.
@@ -484,7 +489,7 @@ def cmd_configure(args: argparse.Namespace) -> int:
     write_github_output({"logs_artifact": configure_logs_artifact(args.preset)})
     start = time.monotonic()
     try:
-        exit_code = configure(config, log_file=build_dir / CONFIGURE_LOG)
+        exit_code = _configure_with_download_retries(config, build_dir / CONFIGURE_LOG)
     except Exception:
         write_configure_summary(build_dir, args.preset, "failed", None, "", None)
         raise
@@ -502,6 +507,17 @@ def cmd_configure(args: argparse.Namespace) -> int:
         build_dir, args.preset, "passed" if exit_code == 0 else "failed", duration, output, error
     )
     return exit_code
+
+
+def _configure_with_download_retries(config: CMakeConfig, log: Path) -> int:
+    """Configure, and again after a pause when a dependency could not be downloaded."""
+    for delay in DOWNLOAD_RETRY_DELAYS:
+        exit_code = configure(config, log_file=log)
+        if exit_code == 0 or not DOWNLOAD_FAILURE.search(_read_log(log)):
+            return exit_code
+        gh_warning(f"Dependency download failed; configuring again in {delay}s")
+        time.sleep(delay)
+    return configure(config, log_file=log)
 
 
 def configure_logs_artifact(preset: str) -> str:

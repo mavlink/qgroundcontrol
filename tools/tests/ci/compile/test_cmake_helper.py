@@ -814,12 +814,47 @@ def test_failed_configure_outside_the_checkout_names_the_location(
     venv_python: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    _configure_with_output(monkeypatch, tmp_path, venv_python, VALIJSON_CLONE_CONFIGURE, 1)
-    assert _annotations(capsys.readouterr().out) == [
+    sleeps: list[int] = []
+    monkeypatch.setattr("ci.compile.cmake_helper.time.sleep", sleeps.append)
+    assert _configure_with_output(monkeypatch, tmp_path, venv_python, VALIJSON_CLONE_CONFIGURE, 1)
+    assert sleeps == [30, 90]
+    assert _annotations(capsys.readouterr().out)[len(sleeps) :] == [
         "::error title=CMake configure failed::/usr/local/share/cmake-4.1/Modules/ExternalProject/"
         "shared_internal_commands.cmake:943: Failed to clone repository:%0A"
         "'https://github.com/tristanpenman/valijson.git'"
     ]
+
+
+@pytest.mark.parametrize(
+    ("first_output", "attempts"),
+    [
+        (VALIJSON_CLONE_CONFIGURE, 2),
+        ("CMake Error at x.cmake:1 (file):\n  file DOWNLOAD Each download failed!\n", 2),
+        (ZSTD_ASM_CONFIGURE, 1),
+    ],
+    ids=["clone", "file", "other-error"],
+)
+def test_configure_runs_again_only_after_a_failed_download(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    venv_python: Path,
+    first_output: str,
+    attempts: int,
+) -> None:
+    runs: list[Path] = []
+
+    def fake_configure(config: CMakeConfig, *, log_file: Path) -> int:
+        runs.append(log_file)
+        log_file.parent.mkdir(parents=True, exist_ok=True)
+        log_file.write_text(first_output if len(runs) == 1 else "", encoding="utf-8")
+        return 1 if len(runs) == 1 else 0
+
+    monkeypatch.setattr("ci.compile.cmake_helper.configure", fake_configure)
+    monkeypatch.setattr("ci.compile.cmake_helper.python_env.executable", lambda _name: venv_python)
+    monkeypatch.setattr("ci.compile.cmake_helper.time.sleep", lambda _seconds: None)
+    exit_code = main(["configure", "--preset", "Linux", "--build-dir", str(tmp_path / "build")])
+    assert len(runs) == attempts
+    assert exit_code == (0 if attempts == 2 else 1)
 
 
 def test_failed_configure_without_a_cmake_error_quotes_the_end_of_its_output(
