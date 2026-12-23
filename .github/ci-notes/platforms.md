@@ -49,15 +49,17 @@ settings, publishing, and signing. The [CI overview](../ci-overview.md) has the 
 See [test/README.md](../../test/README.md#running-tests) for how tests run and
 [reporting.md](reporting.md#test-results-and-coverage) for results. Per platform:
 
-- `test-phase` runs Unit and Integration for Linux Debug (coverage and sanitizers), macOS Debug, and
+- `test-phase` runs Unit and Integration for Linux Debug (coverage, ASan + UBSan, TSan), macOS Debug, and
   Windows Debug.
 - Every platform package runs `QGroundControl --simple-boot-test`, which includes the
   [GStreamer self-test](../../src/VideoManager/GStreamer/README.md#boot-self-test) and, on Android,
   the USB serial self-test.
 - Sanitizer options come from CTest (`cmake/QGCTest.cmake`) and override the shell environment.
-  `Linux-sanitizers` excludes `NoSanitizer`. ThreadSanitizer runs in [Code Analysis](#code-analysis).
+  `Linux-sanitizers` and `Linux-tsan` exclude `NoSanitizer`, and `Linux-tsan` also `NoThreadSanitizer`.
+  They are separate builds: ThreadSanitizer can't be combined with ASan.
 - Manual Linux coverage dispatches also run the `Network|Flaky` tests, which can fail the job.
-- Reproduce a Linux lane with `cmake --workflow --preset Linux-sanitizers` (or `Linux-coverage`).
+- Reproduce a Linux lane with `cmake --workflow --preset Linux-sanitizers` (or `Linux-tsan`,
+  `Linux-coverage`).
 - Windows (not the cross build), macOS and Linux arm64 Release run the portable utility tests
   (`QGC_BUILD_PORTABLE_TESTS=ON`, label `Portable`).
 - `windows.yml`'s `debug-tests` job is the only coverage of `cmake/GStreamer`'s Windows script
@@ -176,13 +178,11 @@ from `just deps` fails there. It uses no caches, as on a first setup.
 ## Code Analysis
 
 - `analysis.yml` runs on PRs and `master` pushes over one path list (no schedule). A dispatch runs
-  one of `clazy`, `clang-tidy`, `iwyu`, `qmllint`, or `tsan`.
+  one of `clazy`, `clang-tidy`, `iwyu`, or `qmllint`.
 - PRs get up to four shards, one per 50 estimated compilation units; configuration changes scan
   everything. Header changes include dependents via `clang-scan-deps`.
 - Compiler analysis builds only `qgc-analysis-headers`; it does not compile or link QGC.
-  `qmllint` and ThreadSanitizer do full builds. ASan and UBSan run in `linux.yml`.
-- ThreadSanitizer runs on `master` pushes, where failed tests are advisory (job summary, annotations
-  and the `tsan-output` artifact), and on a dispatch, which fails.
+  `qmllint` does a full build. The sanitizers run in `linux.yml`.
 - clang-tidy is a PyPI wheel pinned by version and SHA-256 in `build-config.json`
   (`analysis.clang_tidy_*`). Clazy and `clang-scan-deps` follow `llvm_version`.
 - Warnings are advisory; errors, missing tools, invalid databases, and timeouts fail the job.

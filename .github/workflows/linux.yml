@@ -249,7 +249,7 @@ jobs:
           --appimage "${RUNNER_TEMP}/appimage/QGroundControl-x86_64.AppImage" --image "${IMAGE}"
 
   debug-validation:
-    name: ${{ matrix.mode == 'coverage' && 'Test + Coverage linux_gcc_64 Debug' || 'Sanitizers linux_gcc_64 Debug (ASan+UBSan)' }}
+    name: ${{ matrix.name }}
     needs: changes
     if: needs.changes.outputs.should_build == 'true'
     runs-on: >-
@@ -269,7 +269,20 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [coverage, sanitizers]
+        # Each leg excludes the labels its test preset excludes (test_cmake_presets.py).
+        include:
+          - mode: coverage
+            name: Test + Coverage linux_gcc_64 Debug
+            preset: Linux-coverage
+            exclude-labels: Flaky|Network
+          - mode: sanitizers
+            name: Sanitizers linux_gcc_64 Debug (ASan+UBSan)
+            preset: Linux-sanitizers
+            exclude-labels: Flaky|Network|NoSanitizer
+          - mode: tsan
+            name: ThreadSanitizer linux_gcc_64 Debug
+            preset: Linux-tsan
+            exclude-labels: Flaky|Network|NoSanitizer|NoThreadSanitizer
 
     defaults:
       run:
@@ -314,13 +327,18 @@ jobs:
       - name: Configure
         uses: ./.github/actions/cmake-configure
         with:
-          # Both presets use line tables (-g1) and unity builds of QGC targets: full -g costs ~17% compile CPU
+          # These presets use line tables (-g1) and unity builds of QGC targets: full -g costs ~17% compile CPU
           # and ~3.5x object size, and unity halves compile CPU. Release jobs stay non-unity because they ship.
-          preset: ${{ matrix.mode == 'coverage' && 'Linux-coverage' || 'Linux-sanitizers' }}
+          preset: ${{ matrix.preset }}
 
       - name: Build
         id: build
         uses: ./.github/actions/cmake-build
+
+      # GCC 13's ThreadSanitizer cannot map its shadow memory with more random address bits.
+      - name: Limit address randomization
+        if: matrix.mode == 'tsan'
+        run: sudo sysctl -w vm.mmap_rnd_bits=28
 
       - name: Run and report tests
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
@@ -328,7 +346,7 @@ jobs:
         # Sanitizer runtime options come from CTest (cmake/QGCTest.cmake), as in local runs.
         with:
           suite: linux-${{ matrix.mode }}
-          exclude-labels: ${{ matrix.mode == 'sanitizers' && 'Flaky|Network|NoSanitizer' || 'Flaky|Network' }}
+          exclude-labels: ${{ matrix.exclude-labels }}
           upload-codecov: ${{ vars.CODECOV_TEST_ANALYTICS == 'true' }}
 
       # coverage_report.py fails when the tests produced no .gcda files.

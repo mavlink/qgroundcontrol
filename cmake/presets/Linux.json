@@ -61,6 +61,15 @@
       }
     },
     {
+      "name": "Linux-tsan",
+      "displayName": "Linux Debug (ThreadSanitizer)",
+      "inherits": ["debug", "lean-debug", "linux-base"],
+      "binaryDir": "${sourceDir}/build/Linux-tsan",
+      "cacheVariables": {
+        "QGC_ENABLE_TSAN": "ON"
+      }
+    },
+    {
       "name": "Linux-custom",
       "displayName": "Linux Debug (example custom build, no video GPU paths)",
       "inherits": ["debug", "lean-debug", "linux-base"],
@@ -114,6 +123,7 @@
     { "name": "Linux-relwithdebinfo", "configurePreset": "Linux-relwithdebinfo", "inherits": ["build-defaults"] },
     { "name": "Linux-coverage", "configurePreset": "Linux-coverage", "inherits": ["build-defaults"] },
     { "name": "Linux-sanitizers", "configurePreset": "Linux-sanitizers", "inherits": ["build-defaults"] },
+    { "name": "Linux-tsan", "configurePreset": "Linux-tsan", "inherits": ["build-defaults"] },
     { "name": "Linux-custom", "configurePreset": "Linux-custom", "inherits": ["build-defaults"] },
     { "name": "Linux-arm64", "configurePreset": "Linux-arm64", "inherits": ["build-defaults"] },
     { "name": "Linux-arm64-debug", "configurePreset": "Linux-arm64-debug", "inherits": ["build-defaults"] },
@@ -129,6 +139,12 @@
       "configurePreset": "Linux-sanitizers",
       "inherits": ["test-defaults"],
       "filter": { "exclude": { "label": "Flaky|Network|NoSanitizer" } }
+    },
+    {
+      "name": "Linux-tsan",
+      "configurePreset": "Linux-tsan",
+      "inherits": ["test-defaults"],
+      "filter": { "exclude": { "label": "Flaky|Network|NoSanitizer|NoThreadSanitizer" } }
     },
     {
       "name": "Linux-custom",
@@ -170,6 +186,14 @@
         { "type": "configure", "name": "Linux-sanitizers" },
         { "type": "build", "name": "Linux-sanitizers" },
         { "type": "test", "name": "Linux-sanitizers" }
+      ]
+    },
+    {
+      "name": "Linux-tsan",
+      "steps": [
+        { "type": "configure", "name": "Linux-tsan" },
+        { "type": "build", "name": "Linux-tsan" },
+        { "type": "test", "name": "Linux-tsan" }
       ]
     },
     {

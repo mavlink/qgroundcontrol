@@ -188,6 +188,8 @@ need, and unity builds of QGC targets (`QGC_UNITY_BUILD=ON`). CI builds with the
 - `Linux-sanitizers` — Debug with tests, ASan + UBSan and `QGC_TEST_DETECT_LEAKS=ON`, in `build/Linux-sanitizers`;
   its test preset also excludes `NoSanitizer`. `cmake --workflow --preset Linux-sanitizers` reproduces CI's
   sanitizer job.
+- `Linux-tsan` — Debug with tests and ThreadSanitizer, in `build/Linux-tsan`; its test preset also excludes
+  `NoSanitizer` and `NoThreadSanitizer`.
 - `Linux-custom` — Debug build of `custom-example/` without the video GPU paths; its test preset runs the `Unit` tests without `StockUI`.
 - `iOS-simulator` — x86_64 simulator Debug build without tests.
 

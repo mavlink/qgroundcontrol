@@ -40,7 +40,7 @@ on:
       - 'tools/common/xml.py'
       - 'tools/generators/mavlink_enums.py'
       - 'tools/generators/mavlink_instance_fields.py'
-  # Master pushes seed the result cache that pull requests restore, and run ThreadSanitizer.
+  # Master pushes seed the result cache that pull requests restore.
   push:
     branches: [master]
     paths: *analysis-paths
@@ -56,14 +56,13 @@ on:
           - clang-tidy
           - iwyu
           - qmllint
-          - tsan
       path:
-        description: 'Path to analyze when analyze_all is off (not tsan; e.g., src/Vehicle/)'
+        description: 'Path to analyze when analyze_all is off (e.g., src/Vehicle/)'
         required: false
         default: ''
         type: string
       analyze_all:
-        description: 'Analyze all source files (not tsan)'
+        description: 'Analyze all source files'
         required: false
         default: true
         type: boolean
@@ -202,13 +201,12 @@ jobs:
       # clang-tidy comes from the PyPI wheel hash-pinned in build-config.json, ahead of LLVM's own on
       # PATH; Clazy and clang-scan-deps stay on the compiler's LLVM.
       - name: Select analysis executables
-        if: matrix.family != 'tsan'
         env:
           ANALYSIS_TOOLS: ${{ join(matrix.tools, ' ') }}
         run: python3 tools/ci/runner/analysis_tools.py
 
       # analysis_matrix.py plans each family's arguments: compiler analysis uses the pinned LLVM
-      # without PCH or unity batches; ThreadSanitizer keeps the default compiler.
+      # without PCH or unity batches.
       - name: Configure
         uses: ./.github/actions/cmake-configure
         with:
@@ -230,7 +228,7 @@ jobs:
           target: autogen
 
       - name: Build runtime analysis prerequisites
-        if: matrix.family == 'qml' || matrix.family == 'tsan'
+        if: matrix.family == 'qml'
         uses: ./.github/actions/cmake-build
 
       # Only master pushes save results, as one job; every other run restores the newest copy.
@@ -277,24 +275,6 @@ jobs:
         run: |
           iwyu_tool.py -p "${RUNNER_TEMP}/build" -j "$(nproc)" "${GITHUB_WORKSPACE}/${ANALYSIS_PATH}" 2>&1 | tee "${RUNNER_TEMP}/build/iwyu-output.txt"
 
-      # GCC 13's ThreadSanitizer cannot map its shadow memory with more random address bits.
-      - name: Limit address randomization
-        if: matrix.family == 'tsan'
-        run: sudo sysctl -w vm.mmap_rnd_bits=28
-
-      # Advisory on master, where known reports would keep it red: failed tests are annotated and
-      # listed in the job summary. A dispatched run fails.
-      - name: Run Sanitizer Tests
-        if: matrix.family == 'tsan'
-        continue-on-error: ${{ github.event_name == 'push' }}
-        uses: ./.github/actions/run-unit-tests
-        with:
-          junit-output: junit-results-analysis-${{ matrix.tool }}.xml
-          ctest-output: sanitizer-output.txt
-          include-labels: 'Unit|Integration'
-          exclude-labels: 'Flaky|Network|NoSanitizer'
-          report-name: ThreadSanitizer tests
-
       - name: Upload Output
         if: always()
         uses: actions/upload-artifact@v7
@@ -308,7 +288,5 @@ jobs:
             ${{ runner.temp }}/build/*-raw.txt
             ${{ runner.temp }}/build/clang-tidy-profiles/
             ${{ runner.temp }}/build/iwyu-output.txt
-            ${{ runner.temp }}/build/sanitizer-output.txt
-            ${{ runner.temp }}/build/junit-results-analysis-${{ matrix.tool }}.xml
           if-no-files-found: ignore
           retention-days: 7
