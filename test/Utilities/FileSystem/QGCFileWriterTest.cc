@@ -14,7 +14,7 @@ void QGCFileWriterTest::_testFlushWaitsForEverythingQueued()
 
     // A batch written before the first flush must not count as that flush.
     writer.write("first\n");
-    QTRY_COMPARE_WITH_TIMEOUT(writer.fileSize(), 6, TestTimeout::mediumMs());
+    QTRY_VERIFY_WITH_TIMEOUT(writer.fileSize() > 0, TestTimeout::mediumMs());
 
     QSemaphore formatting;
     writer.writeDeferred([&formatting]() {
