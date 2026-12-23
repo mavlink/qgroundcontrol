@@ -15,6 +15,7 @@
 #include "QGCMAVLink.h"
 #include "SettingsManager.h"
 #include "Vehicle.h"
+#include "VideoManager.h"
 #include "VideoSettings.h"
 
 UT_REGISTER_TEST(FlyViewCameraZoomUITest)
@@ -59,6 +60,17 @@ void FlyViewCameraZoomUITest::_selectZoomCamera(Vehicle* vehicle, MavlinkCameraC
     // The Fly View follows the current camera, which is whichever mock camera announced first
     cameraManager->setCurrentCamera(cameraManager->cameras()->indexOf(camera));
     QCOMPARE(cameraManager->currentCameraInstance(), camera);
+}
+
+void FlyViewCameraZoomUITest::_showVideoFullSize()
+{
+    const QString pipName = QStringLiteral("flyViewPipView");
+    QQuickItem* const pipView = findVisibleItem(_rootItem, pipName);
+    QVERIFY2(pipView, "PiP view not visible");
+    QVERIFY(_clickItemAt(pipView, 0.5, 0.5, pipName));
+    const QQuickItem* const mouseArea = findItem(_rootItem, QStringLiteral("videoViewMouseArea"));
+    QVERIFY(mouseArea);
+    QTRY_VERIFY(mouseArea->property("enabled").toBool());
 }
 
 void FlyViewCameraZoomUITest::_testZoomSliderTracksCameraWithoutEcho()
@@ -115,13 +127,8 @@ void FlyViewCameraZoomUITest::_testPinchOnFullSizeVideoStepsZoom()
                         QVERIFY_NO_FAILURE(_selectZoomCamera(vehicle, camera));
 
                         // The video's mouse area handles presses only while the video has the full view
-                        const QString pipName = QStringLiteral("flyViewPipView");
-                        QQuickItem* const pipView = findVisibleItem(_rootItem, pipName);
-                        QVERIFY2(pipView, "PiP view not visible");
-                        QVERIFY(_clickItemAt(pipView, 0.5, 0.5, pipName));
+                        QVERIFY_NO_FAILURE(_showVideoFullSize());
                         QQuickItem* const mouseArea = findItem(_rootItem, QStringLiteral("videoViewMouseArea"));
-                        QVERIFY(mouseArea);
-                        QTRY_VERIFY(mouseArea->property("enabled").toBool());
 
                         QObject* const clickTimer = mouseArea->findChild<QObject*>(QStringLiteral("videoViewClickTimer"));
                         QVERIFY(clickTimer);
@@ -203,6 +210,61 @@ void FlyViewCameraZoomUITest::_testPinchOnFullSizeVideoStepsZoom()
                             touch.release(2, finger).commit();
                         }
                         QTRY_VERIFY(!mouseArea->property("pressed").toBool());
+                    });
+}
+
+void FlyViewCameraZoomUITest::_testFullScreenReleasesVirtualJoysticks()
+{
+    SettingsManager::instance()->videoSettings()->videoSource()->setRawValue(QString::fromLatin1(VideoSettings::videoSourceUDPH264));
+    AppSettings* const settings = SettingsManager::instance()->appSettings();
+    settings->virtualJoystick()->setRawValue(true);
+    settings->virtualJoystickAutoCenterThrottle()->setRawValue(true);
+
+    runWithMockLink([] { return MockLink::startPX4MockLink(); },
+                    [this](QPointer<MockLink>, Vehicle*) {
+                        QVERIFY_NO_FAILURE(_showVideoFullSize());
+                        const QQuickItem* const button = findVisibleItem(_rootItem, QStringLiteral("videoViewFullScreenButton"));
+                        QVERIFY(button);
+                        QList<QQuickItem*> pads;
+                        collectVirtualJoystickPads(_rootItem, pads);
+                        QCOMPARE(pads.size(), 2);
+                        const auto xAxis = [&pads](int pad) { return pads.at(pad)->property("xAxis").toDouble(); };
+                        const auto yAxis = [&pads](int pad) { return pads.at(pad)->property("yAxis").toDouble(); };
+                        const double yCenters[] = {yAxis(0), yAxis(1)};
+
+                        const auto padCenter = [](const QQuickItem* pad) { return pad->mapToScene(QPointF(pad->width() / 2, pad->height() / 2)).toPoint(); };
+                        const QPoint thumbs[] = {padCenter(pads.at(0)), padCenter(pads.at(1))};
+                        const int offset = qRound(pads.at(0)->width() / 4);
+                        const QPoint deflection(offset, -offset);
+                        const QPoint finger = button->mapToScene(button->boundingRect().center()).toPoint();
+
+                        QPointingDevice* const touchScreen = QTest::createTouchDevice();
+                        QTest::QTouchEventSequence touch = QTest::touchEvent(_window, touchScreen, false);
+                        touch.press(0, thumbs[0]).press(1, thumbs[1]).commit();
+                        QTRY_VERIFY(pads.at(0)->property("touchActive").toBool() && pads.at(1)->property("touchActive").toBool());
+                        touch.move(0, thumbs[0] + deflection).move(1, thumbs[1] + deflection).commit();
+                        for (const int pad : {0, 1}) {
+                            QTRY_COMPARE_GT(xAxis(pad), 0.2);
+                            QTRY_COMPARE_GT(yAxis(pad), yCenters[pad] + 0.1);
+                        }
+
+                        // A third finger's tap on the button hides the joysticks from under the thumbs.
+                        touch.stationary(0).stationary(1).press(2, finger).commit();
+                        touch.stationary(0).stationary(1).release(2, finger).commit();
+                        QTRY_VERIFY(VideoManager::instance()->fullScreen());
+                        const auto verifyCentered = [&] {
+                            for (const int pad : {0, 1}) {
+                                QVERIFY(!pads.at(pad)->property("touchActive").toBool());
+                                QCOMPARE(xAxis(pad), 0.0);
+                                QCOMPARE(yAxis(pad), yCenters[pad]);
+                            }
+                        };
+                        QVERIFY_NO_FAILURE(verifyCentered());
+
+                        touch.release(0, thumbs[0] + deflection).release(1, thumbs[1] + deflection).commit();
+                        VideoManager::instance()->setFullScreen(false);
+                        QTRY_VERIFY(pads.at(0)->isVisible());
+                        QVERIFY_NO_FAILURE(verifyCentered());
                     });
 }
 
