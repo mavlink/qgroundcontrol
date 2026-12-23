@@ -147,8 +147,8 @@ void TerrainProfile::_updateProfile(void)
         _minAMSLAlt = std::fmax(_minAMSLAlt, 0.0);
     }
 
-    const double missionTotalDistance = _missionController->missionTotalDistance();
-    _pixelsPerMeter = (missionTotalDistance > 0.0) ? (_visibleWidth / missionTotalDistance) : 0.0;
+    const double profileDistance = _missionController->missionProfileDistance();
+    _pixelsPerMeter = (profileDistance > 0.0) ? (_visibleWidth / profileDistance) : 0.0;
 
     static int counter = 0;
     qCDebug(TerrainProfileLog).noquote()
@@ -191,6 +191,7 @@ void TerrainProfile::updateSeries(QXYSeries* terrainSeries, QXYSeries* flightSer
     // items neither fly to nor interrupt a leg. A leg is the last item's outgoing segment when
     // the walk went to that segment's destination, otherwise it is a synthesized DO_JUMP leg.
     bool foundRTL = false;
+    bool pastLandCommand = false;
     bool linkStartToHome = false;
     int lastFlyThroughIndex = 0;
     VisualMissionItem* lastFlyThroughItem = _visualItems->value<VisualMissionItem*>(0);
@@ -214,11 +215,14 @@ void TerrainProfile::updateSeries(QXYSeries* terrainSeries, QXYSeries* flightSer
             linkStartToHome = true;
         }
         if (foundRTL || !item->specifiesCoordinate() || item->isStandaloneCoordinate()) {
+            if (item->isLandCommand()) {
+                pastLandCommand = true;
+            }
             continue;
         }
 
         FlightPathSegment* outgoingSegment = lastFlyThroughItem->simpleFlightPathSegment();
-        const bool legIsCachedSegment = outgoingSegment && outgoingSegment->coordinate2().distanceTo(item->entryCoordinate()) < 1.0;  // 1 m: duplicate locations
+        const bool legIsCachedSegment = outgoingSegment && outgoingSegment->coordinate2() == item->entryCoordinate();
 
         if (legIsCachedSegment) {
             _addTerrainPoints(outgoingSegment, currentDistance, terrainPoints);
@@ -254,6 +258,24 @@ void TerrainProfile::updateSeries(QXYSeries* terrainSeries, QXYSeries* flightSer
                     currentDistance += segment->totalDistance();
                 }
             }
+        }
+        if (item->isLandCommand()) {
+            pastLandCommand = true;
+        }
+    }
+
+    // RTL is not a coordinate item, so the walk skips it after noticing the return. Its outgoing
+    // segment on the last flown item is the return-to-home leg and must still be drawn.
+    VisualMissionItem* homeItem = _visualItems->value<VisualMissionItem*>(0);
+    if (foundRTL && !pastLandCommand && lastFlyThroughItem && lastFlyThroughItem != homeItem && homeItem->entryCoordinate().isValid()) {
+        FlightPathSegment* returnSegment = lastFlyThroughItem->simpleFlightPathSegment();
+        if (returnSegment && returnSegment->coordinate2() == homeItem->entryCoordinate()) {
+            _addTerrainPoints(returnSegment, currentDistance, terrainPoints);
+            _addFlightPoints(returnSegment, currentDistance, flightPoints);
+            _addMissingPoints(returnSegment, currentDistance, missingPoints);
+            _addCollisionPoints(returnSegment, currentDistance, collisionPoints);
+        } else {
+            _addJumpLegPoints(lastFlyThroughItem, homeItem, lastFlyThroughIndex, 0, currentDistance, terrainPoints, flightPoints, missingPoints, collisionPoints);
         }
     }
 

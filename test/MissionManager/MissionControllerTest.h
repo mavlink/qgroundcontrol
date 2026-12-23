@@ -21,6 +21,8 @@ private slots:
     void _testDoJumpZeroTarget();
     void _testDoJumpNonCoordinateLoop();
     void _testDoJumpProfileSeries();
+    void _testDoJumpEndlessLoopEdgeCases_data();
+    void _testDoJumpEndlessLoopEdgeCases();
     void _testMissionReposition();
     void _testMissionOffset_data();
     void _testMissionOffset();

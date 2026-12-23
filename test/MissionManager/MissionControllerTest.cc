@@ -571,6 +571,289 @@ void MissionControllerTest::_testDoJumpProfileSeries()
     QCOMPARE(profile.chartPins().count(), 3);  // Home plus wp1 and wp2, each visited once
 }
 
+void MissionControllerTest::_testDoJumpEndlessLoopEdgeCases_data()
+{
+    QTest::addColumn<int>("scenario");
+    QTest::newRow("forward target") << 0;
+    QTest::newRow("land inside loop") << 1;
+    QTest::newRow("post land target") << 2;
+    QTest::newRow("RTL") << 3;
+    QTest::newRow("multiple endless jumps") << 4;
+    QTest::newRow("RTL skipped waypoint") << 5;
+    QTest::newRow("finite repeat termination") << 6;
+    QTest::newRow("post land home target") << 7;
+    QTest::newRow("forward backward cycle") << 8;
+    QTest::newRow("finite forward then endless") << 9;
+    QTest::newRow("stabilized cycle") << 10;
+    QTest::newRow("multiple endless stabilized cycles") << 11;
+    QTest::newRow("land as final loop coordinate") << 12;
+}
+
+void MissionControllerTest::_testDoJumpEndlessLoopEdgeCases()
+{
+    QFETCH(int, scenario);
+    _initForVehicleType(MAV_AUTOPILOT_PX4, MAV_TYPE_FIXED_WING);
+
+    const QGeoCoordinate home = Coord::zurich();
+    _missionController->setHomePosition(home);
+    const QGeoCoordinate a = home.atDistanceAndAzimuth(100.0, 0.0);
+    const QGeoCoordinate b = home.atDistanceAndAzimuth(200.0, 90.0);
+    const QGeoCoordinate c = home.atDistanceAndAzimuth(300.0, 45.0);
+
+    if (scenario == 0) {
+        // H, A, Jf(C, -1), B, C, Jb(A, -1): B is skipped by Jf, and both
+        // endless jumps contribute one cyclic iteration.
+        _missionController->insertSimpleMissionItem(a, 1);
+        SimpleMissionItem* forwardJump = qobject_cast<SimpleMissionItem*>(_missionController->insertSimpleMissionItem(a, 2));
+        _missionController->insertSimpleMissionItem(b, 3);
+        _missionController->insertSimpleMissionItem(c, 4);
+        SimpleMissionItem* backwardJump = qobject_cast<SimpleMissionItem*>(_missionController->insertSimpleMissionItem(c, 5));
+        QVERIFY(forwardJump && backwardJump);
+        forwardJump->setCommand(MAV_CMD_DO_JUMP);
+        forwardJump->missionItem().setParam1(4.0);
+        forwardJump->missionItem().setParam2(-1.0);
+        backwardJump->setCommand(MAV_CMD_DO_JUMP);
+        backwardJump->missionItem().setParam1(1.0);
+        backwardJump->missionItem().setParam2(-1.0);
+
+        QCOMPARE(_missionController->flightWalk(), QList<int>({0, 1, 2, 4, 5}));
+        const double expectedLoopDistance = 2.0 * (a.distanceTo(c) + c.distanceTo(a));
+        QVERIFY_TRUE_WAIT(qAbs(_missionController->endlessLoopDistance() - expectedLoopDistance) < kCoordToleranceMeters, TestTimeout::mediumMs());
+        QVERIFY_TRUE_WAIT(_missionController->endlessLoopTime() > 0.0, TestTimeout::mediumMs());
+    } else if (scenario == 1 || scenario == 2) {
+        SimpleMissionItem* land = nullptr;
+        SimpleMissionItem* jump = nullptr;
+        double expectedLoopDistance = 0.0;
+        if (scenario == 1) {
+            // H, A, LAND, B, J(A, -1): LAND -> B is a discontinuity, but the
+            // post-LAND B -> A return leg still contributes distance.
+            const QGeoCoordinate landCoordinate = home.atDistanceAndAzimuth(150.0, 0.0);
+            _missionController->insertSimpleMissionItem(a, 1);
+            land = qobject_cast<SimpleMissionItem*>(_missionController->insertSimpleMissionItem(landCoordinate, 2));
+            _missionController->insertSimpleMissionItem(b, 3);
+            jump = qobject_cast<SimpleMissionItem*>(_missionController->insertSimpleMissionItem(b, 4));
+            expectedLoopDistance = a.distanceTo(landCoordinate) + b.distanceTo(a);
+        } else {
+            // The target is after LAND. Both A -> B and B -> A contribute distance,
+            // while all post-LAND flight time remains suppressed.
+            land = qobject_cast<SimpleMissionItem*>(_missionController->insertSimpleMissionItem(home.atDistanceAndAzimuth(50.0, 0.0), 1));
+            _missionController->insertSimpleMissionItem(a, 2);
+            _missionController->insertSimpleMissionItem(b, 3);
+            jump = qobject_cast<SimpleMissionItem*>(_missionController->insertSimpleMissionItem(b, 4));
+            expectedLoopDistance = 2.0 * a.distanceTo(b);
+        }
+        QVERIFY(land && jump);
+        land->setCommand(MAV_CMD_NAV_LAND);
+        jump->setCommand(MAV_CMD_DO_JUMP);
+        jump->missionItem().setParam1(scenario == 1 ? 1.0 : 2.0);
+        jump->missionItem().setParam2(-1.0);
+
+        QVERIFY_TRUE_WAIT(qAbs(_missionController->endlessLoopDistance() - expectedLoopDistance) < kCoordToleranceMeters, TestTimeout::mediumMs());
+        if (scenario == 2) {
+            QCOMPARE_TRUE_WAIT(_missionController->endlessLoopTime(), 0.0, TestTimeout::mediumMs());
+        }
+    } else if (scenario == 3) {
+        // RTL ends the walk before B and the jump, so neither can add a spurious loop.
+        _missionController->insertSimpleMissionItem(a, 1);
+        SimpleMissionItem* rtl = qobject_cast<SimpleMissionItem*>(_missionController->insertSimpleMissionItem(home, 2));
+        _missionController->insertSimpleMissionItem(b, 3);
+        SimpleMissionItem* jump = qobject_cast<SimpleMissionItem*>(_missionController->insertSimpleMissionItem(b, 4));
+        QVERIFY(rtl && jump);
+        rtl->setCommand(MAV_CMD_NAV_RETURN_TO_LAUNCH);
+        jump->setCommand(MAV_CMD_DO_JUMP);
+        jump->missionItem().setParam1(1.0);
+        jump->missionItem().setParam2(-1.0);
+
+        QVERIFY_TRUE_WAIT(_missionController->missionTime() > 0.0, TestTimeout::mediumMs());
+        QVERIFY_TRUE_WAIT(qAbs(_missionController->missionProfileDistance() - home.distanceTo(a)) < kCoordToleranceMeters, TestTimeout::mediumMs());
+        QCOMPARE(_missionController->missionTotalDistance(), 0.0);
+        QCOMPARE(_missionController->endlessLoopDistance(), 0.0);
+        QCOMPARE(_missionController->endlessLoopTime(), 0.0);
+
+        TerrainProfile profile;
+        profile.setMissionController(_missionController);
+        QLineSeries terrainSeries;
+        QLineSeries flightSeries;
+        QLineSeries missingSeries;
+        QLineSeries collisionSeries;
+        profile.updateSeries(&terrainSeries, &flightSeries, &missingSeries, &collisionSeries);
+        QVERIFY(flightSeries.count() > 0);
+        QCOMPARE_FUZZY(flightSeries.at(flightSeries.count() - 1).x(), home.distanceTo(a), kCoordToleranceMeters);
+    } else if (scenario == 4) {
+        // Each endless jump contributes one cyclic iteration, including the backward jump's
+        // target-to-jump segment.
+        SimpleMissionItem* forwardJump = qobject_cast<SimpleMissionItem*>(_missionController->insertSimpleMissionItem(a, 1));
+        _missionController->insertSimpleMissionItem(a, 2);
+        _missionController->insertSimpleMissionItem(b, 3);
+        SimpleMissionItem* backwardJump = qobject_cast<SimpleMissionItem*>(_missionController->insertSimpleMissionItem(b, 4));
+        QVERIFY(forwardJump && backwardJump);
+        forwardJump->setCommand(MAV_CMD_DO_JUMP);
+        forwardJump->missionItem().setParam1(3.0);
+        forwardJump->missionItem().setParam2(-1.0);
+        backwardJump->setCommand(MAV_CMD_DO_JUMP);
+        backwardJump->missionItem().setParam1(2.0);
+        backwardJump->missionItem().setParam2(-1.0);
+
+        QCOMPARE(_missionController->flightWalk(), QList<int>({0, 1, 3, 4, 2, 3, 4}));
+        const double expectedLoopDistance = 2.0 * a.distanceTo(b);
+        QVERIFY_TRUE_WAIT(qAbs(_missionController->endlessLoopDistance() - expectedLoopDistance) < kCoordToleranceMeters, TestTimeout::mediumMs());
+        QVERIFY_TRUE_WAIT(_missionController->endlessLoopTime() > 0.0, TestTimeout::mediumMs());
+    } else if (scenario == 5) {
+        // The jump skips B. A's cached segment goes to B in list order, but RTL must return from
+        // A directly to home, matching missionProfileDistance.
+        SimpleMissionItem* aItem = qobject_cast<SimpleMissionItem*>(_missionController->insertSimpleMissionItem(a, 1));
+        SimpleMissionItem* jump = qobject_cast<SimpleMissionItem*>(_missionController->insertSimpleMissionItem(a, 2));
+        const QGeoCoordinate nearHome = home.atDistanceAndAzimuth(0.9, 90.0);
+        _missionController->insertSimpleMissionItem(nearHome, 3);
+        SimpleMissionItem* rtl = qobject_cast<SimpleMissionItem*>(_missionController->insertSimpleMissionItem(home, 4));
+        QVERIFY(aItem && jump && rtl);
+        jump->setCommand(MAV_CMD_DO_JUMP);
+        jump->missionItem().setParam1(4.0);
+        jump->missionItem().setParam2(1.0);
+        rtl->setCommand(MAV_CMD_NAV_RETURN_TO_LAUNCH);
+
+        QVERIFY_TRUE_WAIT(aItem->simpleFlightPathSegment() != nullptr, TestTimeout::mediumMs());
+        QCOMPARE(_missionController->flightWalk(), QList<int>({0, 1, 2, 4}));
+        const double expectedDistance = home.distanceTo(a);
+        QVERIFY_TRUE_WAIT(qAbs(_missionController->missionProfileDistance() - expectedDistance) < kCoordToleranceMeters, TestTimeout::mediumMs());
+
+        TerrainProfile profile;
+        profile.setMissionController(_missionController);
+        QLineSeries terrainSeries;
+        QLineSeries flightSeries;
+        QLineSeries missingSeries;
+        QLineSeries collisionSeries;
+        profile.updateSeries(&terrainSeries, &flightSeries, &missingSeries, &collisionSeries);
+        QVERIFY(flightSeries.count() > 0);
+        QCOMPARE_FUZZY(flightSeries.at(flightSeries.count() - 1).x(), expectedDistance, kCoordToleranceMeters);
+    } else if (scenario == 6) {
+        // The finite jump is exhausted on the second pass, so the mission terminates even though
+        // the bounded walk revisits the endless jump.
+        _missionController->insertSimpleMissionItem(a, 1);
+        _missionController->insertSimpleMissionItem(b, 2);
+        SimpleMissionItem* endlessJump = qobject_cast<SimpleMissionItem*>(_missionController->insertSimpleMissionItem(a, 3));
+        SimpleMissionItem* finiteJump = qobject_cast<SimpleMissionItem*>(_missionController->insertSimpleMissionItem(b, 4));
+        QVERIFY(endlessJump && finiteJump);
+        endlessJump->setCommand(MAV_CMD_DO_JUMP);
+        endlessJump->missionItem().setParam1(4.0);
+        endlessJump->missionItem().setParam2(-1.0);
+        finiteJump->setCommand(MAV_CMD_DO_JUMP);
+        finiteJump->missionItem().setParam1(1.0);
+        finiteJump->missionItem().setParam2(1.0);
+
+        QVERIFY_TRUE_WAIT(_missionController->missionTotalDistance() > 0.0, TestTimeout::mediumMs());
+        QCOMPARE_TRUE_WAIT(_missionController->endlessLoopDistance(), 0.0, TestTimeout::mediumMs());
+        QCOMPARE_TRUE_WAIT(_missionController->endlessLoopTime(), 0.0, TestTimeout::mediumMs());
+    } else if (scenario == 7) {
+        // A home-target iteration synthesizes the outbound home leg and the post-LAND return leg.
+        // Both contribute distance, but no additional flight time.
+        const QGeoCoordinate landCoordinate = home.atDistanceAndAzimuth(50.0, 0.0);
+        SimpleMissionItem* land = qobject_cast<SimpleMissionItem*>(_missionController->insertSimpleMissionItem(landCoordinate, 1));
+        _missionController->insertSimpleMissionItem(a, 2);
+        SimpleMissionItem* jump = qobject_cast<SimpleMissionItem*>(_missionController->insertSimpleMissionItem(a, 3));
+        QVERIFY(land && jump);
+        land->setCommand(MAV_CMD_NAV_LAND);
+        jump->setCommand(MAV_CMD_DO_JUMP);
+        jump->missionItem().setParam1(0.0);
+        jump->missionItem().setParam2(-1.0);
+
+        const double expectedLoopDistance = home.distanceTo(landCoordinate) + a.distanceTo(home);
+        QVERIFY_TRUE_WAIT(qAbs(_missionController->endlessLoopDistance() - expectedLoopDistance) < kCoordToleranceMeters, TestTimeout::mediumMs());
+        QCOMPARE_TRUE_WAIT(_missionController->endlessLoopTime(), 0.0, TestTimeout::mediumMs());
+    } else if (scenario == 8) {
+        // The actual cycle is home -> forward jump -> backward jump -> home. B is only reached
+        // by the bounded display walk, after the endless jumps have fallen through.
+        SimpleMissionItem* forwardJump = qobject_cast<SimpleMissionItem*>(_missionController->insertSimpleMissionItem(a, 1));
+        _missionController->insertSimpleMissionItem(b, 2);
+        SimpleMissionItem* backwardJump = qobject_cast<SimpleMissionItem*>(_missionController->insertSimpleMissionItem(b, 3));
+        QVERIFY(forwardJump && backwardJump);
+        forwardJump->setCommand(MAV_CMD_DO_JUMP);
+        forwardJump->missionItem().setParam1(3.0);
+        forwardJump->missionItem().setParam2(-1.0);
+        backwardJump->setCommand(MAV_CMD_DO_JUMP);
+        backwardJump->missionItem().setParam1(0.0);
+        backwardJump->missionItem().setParam2(-1.0);
+
+        QCOMPARE(_missionController->flightWalk(), QList<int>({0, 1, 3}));
+        QCOMPARE_TRUE_WAIT(_missionController->endlessLoopDistance(), 0.0, TestTimeout::mediumMs());
+    } else if (scenario == 9) {
+        // Once the finite forward jump is exhausted, the endless iteration is A -> B -> A.
+        // The first target-to-jump segment is incomplete; the stabilized repeated visit is not.
+        _missionController->insertSimpleMissionItem(a, 1);
+        SimpleMissionItem* finiteJump = qobject_cast<SimpleMissionItem*>(_missionController->insertSimpleMissionItem(a, 2));
+        SimpleMissionItem* skippedItem = qobject_cast<SimpleMissionItem*>(_missionController->insertSimpleMissionItem(b, 3));
+        SimpleMissionItem* endlessJump = qobject_cast<SimpleMissionItem*>(_missionController->insertSimpleMissionItem(b, 4));
+        QVERIFY(finiteJump && skippedItem && endlessJump);
+        finiteJump->setCommand(MAV_CMD_DO_JUMP);
+        finiteJump->missionItem().setParam1(4.0);
+        finiteJump->missionItem().setParam2(1.0);
+        endlessJump->setCommand(MAV_CMD_DO_JUMP);
+        endlessJump->missionItem().setParam1(1.0);
+        endlessJump->missionItem().setParam2(-1.0);
+
+        const double expectedLoopDistance = 2.0 * a.distanceTo(b);
+        QVERIFY_TRUE_WAIT(qAbs(_missionController->endlessLoopDistance() - expectedLoopDistance) < kCoordToleranceMeters, TestTimeout::mediumMs());
+        QVERIFY_TRUE_WAIT(_missionController->endlessLoopTime() > 0.0, TestTimeout::mediumMs());
+        QCOMPARE(skippedItem->altDifference(), 0.0);
+        QVERIFY(qIsNaN(skippedItem->missionVehicleYaw()));
+    } else if (scenario == 10) {
+        // The finite forward jump is exhausted before the endless loop stabilizes. Cost
+        // reconstruction must use repeated post-LAND cycles, not the initial home visit.
+        const QGeoCoordinate landCoordinate = home.atDistanceAndAzimuth(50.0, 0.0);
+        SimpleMissionItem* finiteJump = qobject_cast<SimpleMissionItem*>(_missionController->insertSimpleMissionItem(a, 1));
+        SimpleMissionItem* land = qobject_cast<SimpleMissionItem*>(_missionController->insertSimpleMissionItem(landCoordinate, 2));
+        SimpleMissionItem* waypoint = qobject_cast<SimpleMissionItem*>(_missionController->insertSimpleMissionItem(a, 3));
+        SimpleMissionItem* endlessJump = qobject_cast<SimpleMissionItem*>(_missionController->insertSimpleMissionItem(a, 4));
+        QVERIFY(finiteJump && land && waypoint && endlessJump);
+        finiteJump->setCommand(MAV_CMD_DO_JUMP);
+        finiteJump->missionItem().setParam1(4.0);
+        finiteJump->missionItem().setParam2(1.0);
+        land->setCommand(MAV_CMD_NAV_LAND);
+        endlessJump->setCommand(MAV_CMD_DO_JUMP);
+        endlessJump->missionItem().setParam1(0.0);
+        endlessJump->missionItem().setParam2(-1.0);
+
+        const double expectedLoopDistance = home.distanceTo(landCoordinate) + a.distanceTo(home);
+        QVERIFY_TRUE_WAIT(qAbs(_missionController->endlessLoopDistance() - expectedLoopDistance) < kCoordToleranceMeters, TestTimeout::mediumMs());
+        QCOMPARE_TRUE_WAIT(_missionController->endlessLoopTime(), 0.0, TestTimeout::mediumMs());
+    } else if (scenario == 11) {
+        // Two endless jumps share a cycle which stabilizes only after the finite jump and LAND.
+        SimpleMissionItem* firstJump = qobject_cast<SimpleMissionItem*>(_missionController->insertSimpleMissionItem(a, 1));
+        SimpleMissionItem* finiteJump = qobject_cast<SimpleMissionItem*>(_missionController->insertSimpleMissionItem(a, 2));
+        SimpleMissionItem* land = qobject_cast<SimpleMissionItem*>(_missionController->insertSimpleMissionItem(home.atDistanceAndAzimuth(50.0, 0.0), 3));
+        SimpleMissionItem* lastJump = qobject_cast<SimpleMissionItem*>(_missionController->insertSimpleMissionItem(a, 4));
+        QVERIFY(firstJump && finiteJump && land && lastJump);
+        firstJump->setCommand(MAV_CMD_DO_JUMP);
+        firstJump->missionItem().setParam1(2.0);
+        firstJump->missionItem().setParam2(-1.0);
+        finiteJump->setCommand(MAV_CMD_DO_JUMP);
+        finiteJump->missionItem().setParam1(4.0);
+        finiteJump->missionItem().setParam2(1.0);
+        land->setCommand(MAV_CMD_NAV_LAND);
+        lastJump->setCommand(MAV_CMD_DO_JUMP);
+        lastJump->missionItem().setParam1(0.0);
+        lastJump->missionItem().setParam2(-1.0);
+
+        QVERIFY_TRUE_WAIT(_missionController->endlessLoopDistance() > 0.0, TestTimeout::mediumMs());
+        QCOMPARE_TRUE_WAIT(_missionController->endlessLoopTime(), 0.0, TestTimeout::mediumMs());
+    } else if (scenario == 12) {
+        // LAND terminates the flight path, so the jump back to A has no return leg.
+        const QGeoCoordinate landCoordinate = home.atDistanceAndAzimuth(150.0, 0.0);
+        _missionController->insertSimpleMissionItem(a, 1);
+        SimpleMissionItem* land = qobject_cast<SimpleMissionItem*>(_missionController->insertSimpleMissionItem(landCoordinate, 2));
+        SimpleMissionItem* jump = qobject_cast<SimpleMissionItem*>(_missionController->insertSimpleMissionItem(a, 3));
+        QVERIFY(land && jump);
+        land->setCommand(MAV_CMD_NAV_LAND);
+        jump->setCommand(MAV_CMD_DO_JUMP);
+        jump->missionItem().setParam1(1.0);
+        jump->missionItem().setParam2(-1.0);
+
+        const double expectedLoopDistance = a.distanceTo(landCoordinate);
+        QVERIFY_TRUE_WAIT(qAbs(_missionController->endlessLoopDistance() - expectedLoopDistance) < kCoordToleranceMeters, TestTimeout::mediumMs());
+        QCOMPARE_TRUE_WAIT(_missionController->endlessLoopTime(), 0.0, TestTimeout::mediumMs());
+    }
+}
+
 void MissionControllerTest::_testMissionReposition()
 {
     _initForFirmwareType(MAV_AUTOPILOT_PX4);

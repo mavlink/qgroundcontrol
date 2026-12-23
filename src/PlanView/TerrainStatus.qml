@@ -21,7 +21,7 @@ Rectangle {
     property real _indicatorSpacing:        5
     property real _minAMSLAltitude:         isNaN(terrainProfile.minAMSLAlt) ? 0 : terrainProfile.minAMSLAlt
     property real _maxAMSLAltitude:         isNaN(terrainProfile.maxAMSLAlt) ? 100 : terrainProfile.maxAMSLAlt
-    property real _missionTotalDistance:    missionController.missionTotalDistance > 0 ? missionController.missionTotalDistance : 100
+    property real _missionTotalDistance:    missionController.missionProfileDistance > 0 ? missionController.missionProfileDistance : 100
     property var  _unitsConversion:         QGroundControl.unitsConversion
 
     QGCPalette { id: qgcPal }

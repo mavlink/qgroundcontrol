@@ -64,7 +64,7 @@ ColumnLayout {
             text:               root._summaryText()
             color:              root.incompleteCount > 0 ? qgcPal.warningText : qgcPal.textSecondary
             font.pointSize:     ScreenTools.smallFontPointSize
-            elide:              Text.ElideRight
+            wrapMode:           Text.WordWrap
         }
 
         QGCButton {
