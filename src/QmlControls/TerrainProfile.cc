@@ -6,6 +6,7 @@
 #include "QGCApplication.h"
 #include "QGCLoggingCategory.h"
 #include "QmlObjectListModel.h"
+#include "SimpleMissionItem.h"
 
 QGC_LOGGING_CATEGORY(TerrainProfileLog, "Terrain.TerrainProfile")
 
@@ -150,7 +151,7 @@ void TerrainProfile::_updateProfile(void)
 
 void TerrainProfile::updateSeries(QXYSeries* terrainSeries, QXYSeries* flightSeries, QXYSeries* missingSeries, QXYSeries* collisionSeries)
 {
-    if (!_missionController || !_visualItems) {
+    if (!_missionController || !_visualItems || _visualItems->count() == 0) {
         return;
     }
 
@@ -161,11 +162,54 @@ void TerrainProfile::updateSeries(QXYSeries* terrainSeries, QXYSeries* flightSer
 
     double currentDistance = 0;
 
-    for (int viIndex = 0; viIndex < _visualItems->count(); viIndex++) {
-        VisualMissionItem* visualItem = _visualItems->value<VisualMissionItem*>(viIndex);
-        ComplexMissionItem* complexItem = _visualItems->value<ComplexMissionItem*>(viIndex);
+    // Walk the mission in flight order so DO_JUMP loops repeat their legs along the distance
+    // axis instead of leaving the repeated distance empty
+    const QList<int> flightWalk = _missionController->flightWalk();
 
-        if (complexItem) {
+    // Mirrors the flight status recalc: legs are flown between coordinate items, and DO_JUMP
+    // items neither fly to nor interrupt a leg. A leg is the last item's outgoing segment when
+    // the walk went to that segment's destination, otherwise it is a synthesized DO_JUMP leg.
+    bool foundRTL = false;
+    int lastFlyThroughIndex = 0;
+    VisualMissionItem* lastFlyThroughItem = _visualItems->value<VisualMissionItem*>(0);
+
+    for (int w = 0; w < flightWalk.count(); w++) {
+        const int itemIndex = flightWalk[w];
+        VisualMissionItem* item = _visualItems->value<VisualMissionItem*>(itemIndex);
+        SimpleMissionItem* simpleItem = qobject_cast<SimpleMissionItem*>(item);
+
+        if (simpleItem && simpleItem->mavCommand() == MAV_CMD_NAV_RETURN_TO_LAUNCH) {
+            foundRTL = true;
+        }
+
+        if (itemIndex == 0 || foundRTL || !item->specifiesCoordinate() || item->isStandaloneCoordinate()) {
+            continue;
+        }
+
+        FlightPathSegment* outgoingSegment = lastFlyThroughItem->simpleFlightPathSegment();
+        const bool legIsCachedSegment =
+            outgoingSegment &&
+            outgoingSegment->coordinate2().distanceTo(item->entryCoordinate()) < 1.0;  // 1 m: duplicate locations
+
+        if (legIsCachedSegment) {
+            _addTerrainPoints(outgoingSegment, currentDistance, terrainPoints);
+            _addFlightPoints(outgoingSegment, currentDistance, flightPoints);
+            _addMissingPoints(outgoingSegment, currentDistance, missingPoints);
+            _addCollisionPoints(outgoingSegment, currentDistance, collisionPoints);
+
+            currentDistance += outgoingSegment->totalDistance();
+        } else if ((lastFlyThroughIndex != 0 || outgoingSegment) && !lastFlyThroughItem->isLandCommand()) {
+            // The recalc does not count the home leg without a takeoff item nor a leg from a
+            // land item, so neither do we
+            currentDistance += _addJumpLegPoints(lastFlyThroughItem, item, currentDistance, terrainPoints, flightPoints,
+                                                 missingPoints);
+        }
+
+        lastFlyThroughIndex = itemIndex;
+        lastFlyThroughItem = item;
+
+        if (ComplexMissionItem* complexItem = qobject_cast<ComplexMissionItem*>(item)) {
+            // The recalc counts the distance inside complex items as well
             if (complexItem->flightPathSegments()->count() == 0) {
                 currentDistance += complexItem->complexDistance();
             } else {
@@ -180,17 +224,6 @@ void TerrainProfile::updateSeries(QXYSeries* terrainSeries, QXYSeries* flightSer
                     currentDistance += segment->totalDistance();
                 }
             }
-        }
-
-        if (visualItem->simpleFlightPathSegment()) {
-            FlightPathSegment* segment = visualItem->simpleFlightPathSegment();
-
-            _addTerrainPoints(segment, currentDistance, terrainPoints);
-            _addFlightPoints(segment, currentDistance, flightPoints);
-            _addMissingPoints(segment, currentDistance, missingPoints);
-            _addCollisionPoints(segment, currentDistance, collisionPoints);
-
-            currentDistance += segment->totalDistance();
         }
     }
 
@@ -217,6 +250,47 @@ void TerrainProfile::updateSeries(QXYSeries* terrainSeries, QXYSeries* flightSer
                                                 .arg(flightPoints.count())
                                                 .arg(missingPoints.count())
                                                 .arg(collisionPoints.count());
+}
+
+double TerrainProfile::_addJumpLegPoints(VisualMissionItem* fromItem, VisualMissionItem* toItem, double currentDistance,
+                                         QList<QPointF>& terrainPoints, QList<QPointF>& flightPoints,
+                                         QList<QPointF>& missingPoints)
+{
+    // A DO_JUMP leg has no cached segment: the vehicle jumps from the last item it flew to (the
+    // jump item specifies no coordinate), so the flown leg is the geodesic between the two items
+    // (as calcPrevWaypointValues does), with no terrain samples along it
+    const QGeoCoordinate fromCoord = fromItem->exitCoordinate();
+    const QGeoCoordinate toCoord = toItem->entryCoordinate();
+
+    if (!fromCoord.isValid() || !toCoord.isValid()) {
+        return 0;
+    }
+
+    const double distance = fromCoord.distanceTo(toCoord);
+    const double srcAMSLAlt = fromItem->amslExitAlt();
+    const double dstAMSLAlt = toItem->amslEntryAlt();
+
+    if (qIsNaN(srcAMSLAlt) || qIsNaN(dstAMSLAlt)) {
+        if (!flightPoints.isEmpty()) {
+            flightPoints.append(QPointF(currentDistance * _horizontalScale, qQNaN()));
+        }
+    } else {
+        flightPoints.append(QPointF(currentDistance * _horizontalScale, srcAMSLAlt * _verticalScale));
+        flightPoints.append(QPointF((currentDistance + distance) * _horizontalScale, dstAMSLAlt * _verticalScale));
+    }
+
+    // No terrain samples: break the terrain line and flag the leg as missing terrain
+    if (!terrainPoints.isEmpty()) {
+        terrainPoints.append(QPointF(qQNaN(), qQNaN()));
+    }
+    if (!missingPoints.isEmpty()) {
+        missingPoints.append(QPointF(currentDistance * _horizontalScale, qQNaN()));
+    }
+    const double minAlt = _minAMSLAlt * _verticalScale;
+    missingPoints.append(QPointF(currentDistance * _horizontalScale, minAlt));
+    missingPoints.append(QPointF((currentDistance + distance) * _horizontalScale, minAlt));
+
+    return distance;
 }
 
 void TerrainProfile::_addTerrainPoints(FlightPathSegment* segment, double currentDistance, QList<QPointF>& points)

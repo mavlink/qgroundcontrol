@@ -250,6 +250,9 @@ public:
     // Property accessors
 
     QmlObjectListModel* visualItems(void) { return _visualItems; }
+
+    /// Visual item indices in the order the vehicle flies them, following MAV_CMD_DO_JUMP control flow
+    QList<int> flightWalk(void) const { return _flightStatusCalc.buildFlightWalk(_visualItems); }
     QmlObjectListModel* simpleFlightPathSegments(void) { return &_simpleFlightPathSegments; }
     QmlObjectListModel* directionArrows(void) { return &_directionArrows; }
     QVariantList complexMissionItems(void) const;

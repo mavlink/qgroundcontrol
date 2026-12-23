@@ -1,6 +1,7 @@
 #include "MissionControllerTest.h"
 
 #include <QtCore/QRegularExpression>
+#include <QtGraphs/QLineSeries>
 #include <QtMath>
 #include <QtTest/QSignalSpy>
 
@@ -21,6 +22,7 @@
 #include "StructureScanComplexItem.h"
 #include "SurveyComplexItem.h"
 #include "TakeoffMissionItem.h"
+#include "TerrainProfile.h"
 #include "TestFixtures.h"
 #include "UnitTestCoords.h"
 #include "UnitsSettings.h"
@@ -338,6 +340,50 @@ void MissionControllerTest::_testDoJumpInfiniteLoop()
     expectLogMessage("PlanManager.MissionFlightStatusCalculator", QtWarningMsg, QRegularExpression("step limit"));
     QVERIFY_TRUE_WAIT(_missionController->missionTotalDistance() > 0.0, TestTimeout::mediumMs());
     verifyExpectedLogMessage();
+}
+
+void MissionControllerTest::_testDoJumpProfileSeries()
+{
+    _initForVehicleType(MAV_AUTOPILOT_PX4, MAV_TYPE_FIXED_WING);
+
+    const QGeoCoordinate home = Coord::zurich();
+    _missionController->setHomePosition(home);
+
+    // Same mission as _testDoJumpDistance: two waypoints 100 m apart, then a jump back to the
+    // first. Only the wp1 -> wp2 leg has a cached segment: a fixed wing mission without a
+    // takeoff item has no home -> wp1 leg, and a DO_JUMP item does not specify a coordinate.
+    const QGeoCoordinate wp1 = home.atDistanceAndAzimuth(100.0, 0.0);
+    const QGeoCoordinate wp2 = home.atDistanceAndAzimuth(200.0, 0.0);
+    _missionController->insertSimpleMissionItem(wp1, 1);
+    _missionController->insertSimpleMissionItem(wp2, 2);
+    SimpleMissionItem* jumpItem = qobject_cast<SimpleMissionItem*>(_missionController->insertSimpleMissionItem(wp2, 3));
+    QVERIFY(jumpItem);
+    jumpItem->setCommand(MAV_CMD_DO_JUMP);
+    jumpItem->missionItem().setParam1(1.0);
+    jumpItem->missionItem().setParam2(0.0);
+
+    // The segment cache is populated asynchronously
+    QVERIFY_TRUE_WAIT(
+        _missionController->visualItems()->value<VisualMissionItem*>(1)->simpleFlightPathSegment() != nullptr,
+        TestTimeout::mediumMs());
+
+    // The profile graph draws every walked leg, so a jump loop repeats the loop body along the
+    // distance axis instead of leaving the repeated distance empty
+    TerrainProfile profile;
+    profile.setMissionController(_missionController);
+    QLineSeries terrainSeries;
+    QLineSeries flightSeries;
+    QLineSeries missingSeries;
+    QLineSeries collisionSeries;
+
+    profile.updateSeries(&terrainSeries, &flightSeries, &missingSeries, &collisionSeries);
+    const double straightThrough = flightSeries.at(flightSeries.count() - 1).x();
+    QVERIFY(straightThrough > 0.0);
+
+    jumpItem->missionItem().setParam2(2.0);
+    profile.updateSeries(&terrainSeries, &flightSeries, &missingSeries, &collisionSeries);
+    // R = 2 flies (2R + 1) = 5 legs of the straight-through leg distance
+    QCOMPARE(flightSeries.at(flightSeries.count() - 1).x(), 5.0 * straightThrough);
 }
 
 void MissionControllerTest::_testMissionReposition()

@@ -7,6 +7,7 @@
 class MissionController;
 class QmlObjectListModel;
 class FlightPathSegment;
+class VisualMissionItem;
 
 Q_MOC_INCLUDE("MissionController.h")
 
@@ -57,6 +58,9 @@ private slots:
 private:
     void _updateSegmentCounts(FlightPathSegment* segment, int& cFlightProfileSegments, int& cTerrainPoints, int& cMissingTerrainSegments, int& cTerrainCollisionSegments,
                               double& minProfileHeight, double& maxProfileHeight);
+    double _addJumpLegPoints(VisualMissionItem* fromItem, VisualMissionItem* toItem, double currentDistance,
+                             QList<QPointF>& terrainPoints, QList<QPointF>& flightPoints,
+                             QList<QPointF>& missingPoints);
     void _addTerrainPoints(FlightPathSegment* segment, double currentDistance, QList<QPointF>& points);
     void _addFlightPoints(FlightPathSegment* segment, double currentDistance, QList<QPointF>& points);
     void _addFlightAltitudePoints(FlightPathSegment* segment, double currentDistance, QList<QPointF>& points);

@@ -84,7 +84,7 @@ void MissionFlightStatusCalculator::recalc(QmlObjectListModel* visualItems, Miss
     // Walk the mission in flight order, following MAV_CMD_DO_JUMP control flow, so repeated
     // segments (jump loops) are counted once per repetition. Without jumps the walk visits every
     // item in list order, matching the previous behaviour.
-    const QList<int> flightWalk = _buildFlightWalk(visualItems);
+    const QList<int> flightWalk = buildFlightWalk(visualItems);
     QSet<int> firstPassItems;
 
     // Assume the worst for every item; the walk below refines the items it actually visits
@@ -356,7 +356,7 @@ static const FlightPathSegment* splineLegSegment(VisualMissionItem* currentItem,
     return segment;
 }
 
-QList<int> MissionFlightStatusCalculator::_buildFlightWalk(QmlObjectListModel* visualItems) const
+QList<int> MissionFlightStatusCalculator::buildFlightWalk(QmlObjectListModel* visualItems) const
 {
     // Follows MAV_CMD_DO_JUMP control flow so the returned order matches how the vehicle actually
     // flies the mission. param2 is the repeat count: a positive value jumps that many times, a

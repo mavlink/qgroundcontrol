@@ -17,6 +17,7 @@ private slots:
     void _testLoiterTurnsDistance();
     void _testDoJumpDistance();
     void _testDoJumpInfiniteLoop();
+    void _testDoJumpProfileSeries();
     void _testMissionReposition();
     void _testMissionOffset_data();
     void _testMissionOffset();
