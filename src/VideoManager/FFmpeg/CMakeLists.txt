@@ -45,15 +45,12 @@ if(_ffmpeg_missing)
     return()
 endif()
 
-# The FFmpeg release Qt 6.12.1's kit ships.
-set(QGC_FFMPEG_TAG
-    "n9.0.2"
-    CACHE STRING "FFmpeg release whose headers the FFmpeg video receiver compiles against"
-)
-set(QGC_FFMPEG_SOURCE_SHA256
-    "6e374ed621e48faa40639307dff48ba6fe574a509977956d2cce9669b7cc27e9"
-    CACHE STRING "SHA-256 of the source archive of QGC_FFMPEG_TAG"
-)
+# The FFmpeg release Qt 6.12.1's kit ships, and the SHA-256 of its source archive; both can be set for another kit. Not
+# cache entries: an existing build directory would keep the old release when these change with Qt.
+if(NOT DEFINED QGC_FFMPEG_TAG)
+    set(QGC_FFMPEG_TAG n9.0.2)
+    set(QGC_FFMPEG_SOURCE_SHA256 6e374ed621e48faa40639307dff48ba6fe574a509977956d2cce9669b7cc27e9)
+endif()
 
 set(_ffmpeg_prefix "${CMAKE_BINARY_DIR}/ffmpeg-${QGC_FFMPEG_TAG}")
 
