@@ -281,6 +281,8 @@ race:std::__1::
 race:~QCallableObject
 # GLib's thread pool comes between filling in the pending event and the pool thread that sends it.
 race:GStreamer::sendEventAsync
+# The last pool thread destroys the kernel, after a count of the running ones that the Qt library keeps.
+race:~MappedEachKernel
 "
     )
 
