@@ -43,7 +43,7 @@ constexpr bool kShortProbe = true;
 
 constexpr const char* kRtspTransportEnv = "QT_FFMPEG_RTSP_TRANSPORT";
 
-/// Qt's FFmpeg player takes the RTSP transport from the environment alone, as it loads a source (seen in Qt 6.12.0:
+/// Qt's FFmpeg player takes the RTSP transport from the environment alone, as it loads a source (seen in Qt 6.12.1:
 /// loadMedia(), qtmultimedia/src/plugins/multimedia/ffmpeg/playbackengine/qffmpegmediadataholder.cpp); QPlaybackOptions
 /// has no transport. A stream opening at the same time may get the other's, which costs it no more than FFmpeg's own
 /// fallback from UDP to TCP. Once QPlaybackOptions carries the transport (Qt's QTBUG-117074 asks for a way to choose

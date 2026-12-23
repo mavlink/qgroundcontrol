@@ -30,7 +30,7 @@ VideoOutput {
     readonly property bool _widthBound: (root._shapeRatio > 1) === root.crop
     property bool _completed: false
     property VideoStreamController _registeredStream: null
-    // Qt defect, seen in Qt 6.12.0: QQuickVideoOutput::itemChange() never calls QQuickItem::itemChange()
+    // Qt defect, seen in Qt 6.12.1: QQuickVideoOutput::itemChange() never calls QQuickItem::itemChange()
     // (qtmultimedia/src/multimediaquick/qquickvideooutput.cpp), so a VideoOutput emits no windowChanged and its own
     // Window.window goes stale. Hence the parent's window; moving to another window (PiP pop-out) needs a
     // re-registration. Once the minimum Qt has the fix, QGCQVideoSinkController can connect to windowChanged, and
