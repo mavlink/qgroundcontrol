@@ -591,6 +591,7 @@
         "packer",
         "roc",
         "clang_build_analyzer",
+        "uv",
         "bloaty"
       ],
       "additionalProperties": false,
@@ -917,6 +918,53 @@
               "additionalProperties": false,
               "properties": {
                 "linux-x86_64": {
+                  "$ref": "#/definitions/sha256"
+                }
+              }
+            }
+          }
+        },
+        "uv": {
+          "type": "object",
+          "description": "uv release that cmake/modules/PythonVenv.cmake downloads when the host has none; tools/pyproject.toml's required-version names it",
+          "required": [
+            "repository",
+            "sha256"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "repository": {
+              "$ref": "#/definitions/github_repository"
+            },
+            "sha256": {
+              "type": "object",
+              "description": "SHA-256 of each platform's release archive; update together with required-version",
+              "required": [
+                "linux-x86_64",
+                "linux-aarch64",
+                "windows-x86_64",
+                "windows-aarch64",
+                "darwin-x86_64",
+                "darwin-aarch64"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "linux-x86_64": {
+                  "$ref": "#/definitions/sha256"
+                },
+                "linux-aarch64": {
+                  "$ref": "#/definitions/sha256"
+                },
+                "windows-x86_64": {
+                  "$ref": "#/definitions/sha256"
+                },
+                "windows-aarch64": {
+                  "$ref": "#/definitions/sha256"
+                },
+                "darwin-x86_64": {
+                  "$ref": "#/definitions/sha256"
+                },
+                "darwin-aarch64": {
                   "$ref": "#/definitions/sha256"
                 }
               }

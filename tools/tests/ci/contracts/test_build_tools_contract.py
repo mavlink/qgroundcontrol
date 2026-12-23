@@ -88,7 +88,7 @@ def test_schema_requires_the_pins_and_renovate_tracks_them() -> None:
     assert set(PINS) <= set(schema["properties"]["build"]["required"])
 
     released_tools = {
-        pin["repository"]: pin["version"] for pin in CONFIG["tools"].values() if "repository" in pin
+        pin["repository"]: pin["version"] for pin in CONFIG["tools"].values() if "version" in pin
     }
     appimage_tools = {pin["repository"]: pin["tag"] for pin in CONFIG["appimage"].values()}
     ca_bundle_date = re.fullmatch(r".*/cacert-(.+)\.pem", CONFIG["gstreamer"]["ca_bundle_url"])

@@ -168,6 +168,21 @@ def test_publisher_checksum_lists(
     assert update_tool.pinned_version(name, updated) == version
 
 
+def test_uv_takes_its_version_from_pyproject(config: Path, releases) -> None:
+    version = update_tool.required_version()
+    before = json.loads(config.read_text(encoding="utf-8"))["tools"]["uv"]
+    files = {update_tool.PINS["uv"].asset(version, key) for key in before["sha256"]}
+    assert "uv-aarch64-pc-windows-msvc.zip" in files
+    releases[f"repos/astral-sh/uv/releases/tags/{version}"] = {f: _digest(f) for f in files}
+
+    assert update_tool.main(["uv", "99.0.0"]) == 1
+    assert update_tool.main(["uv"]) == 0
+
+    updated = json.loads(config.read_text(encoding="utf-8"))["tools"]["uv"]
+    assert updated.keys() == before.keys()
+    assert updated["sha256"]["linux-x86_64"] == _digest("uv-x86_64-unknown-linux-gnu.tar.gz")
+
+
 @pytest.mark.parametrize("argv", [[], ["mold", "--check"], ["mold", "v9.8.7"], ["appimagelint"]])
 def test_bad_arguments(argv: list[str]) -> None:
     with pytest.raises(SystemExit):

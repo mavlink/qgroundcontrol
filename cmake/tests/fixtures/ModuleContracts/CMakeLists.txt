@@ -673,13 +673,44 @@ if(TEST_CASE STREQUAL "python-venv-stale-cache")
     return()
 endif()
 
-if(TEST_CASE STREQUAL "python-venv-missing-uv")
+if(TEST_CASE STREQUAL "python-venv-missing-uv" OR TEST_CASE STREQUAL "python-venv-fetch-uv")
     # No environment to reuse, and nowhere for find_program to look for uv.
-    set(ENV{QGC_PYTHON_ENV} "${CMAKE_CURRENT_BINARY_DIR}/missing-venv")
+    set(_venv "${CMAKE_CURRENT_BINARY_DIR}/missing-venv")
+    set(ENV{QGC_PYTHON_ENV} "${_venv}")
     foreach(_search IN ITEMS PACKAGE_ROOT_PATH CMAKE_PATH CMAKE_ENVIRONMENT_PATH SYSTEM_ENVIRONMENT_PATH CMAKE_SYSTEM_PATH)
         set(CMAKE_FIND_USE_${_search} OFF)
     endforeach()
+    # No uv is pinned for this host.
+    set(QGC_BUILD_CONFIG_CONTENT [[{"tools": {"uv": {"sha256": {}}}}]])
+    if(TEST_CASE STREQUAL "python-venv-missing-uv" OR NOT CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux")
+        if(TEST_CASE STREQUAL "python-venv-missing-uv")
+            include("${QGC_MODULE_DIR}/modules/PythonVenv.cmake")
+        endif()
+        return()
+    endif()
+
+    # A release archive already downloaded, whose uv only creates the environment's interpreter.
+    cmake_host_system_information(RESULT _arch QUERY OS_PLATFORM)
+    file(STRINGS "${QGC_MODULE_DIR}/../tools/pyproject.toml" _version REGEX "^required-version")
+    string(REGEX MATCH "[0-9.]+" _version "${_version}")
+    set(CMAKE_SOURCE_DIR "${CMAKE_CURRENT_BINARY_DIR}/checkout")
+    set(_download_dir "${CMAKE_SOURCE_DIR}/.cache/uv/${_version}")
+    set(_name "uv-${_arch}-unknown-linux-gnu")
+    set(_uv "${CMAKE_CURRENT_BINARY_DIR}/release/${_name}/uv")
+    file(REMOVE_RECURSE "${CMAKE_SOURCE_DIR}" "${_venv}")
+    file(MAKE_DIRECTORY "${_download_dir}")
+    file(WRITE "${_uv}" "#!/bin/sh\nmkdir -p '${_venv}/bin' && ln -s /bin/true '${_venv}/bin/python'\n")
+    # cmake-lint: disable=E1126
+    file(CHMOD "${_uv}" PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE)
+    execute_process(
+        COMMAND "${CMAKE_COMMAND}" -E tar czf "${_download_dir}/${_name}.tar.gz" "${_name}" WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/release" COMMAND_ERROR_IS_FATAL ANY
+    )
+    file(SHA256 "${_download_dir}/${_name}.tar.gz" _sha256)
+    set(QGC_BUILD_CONFIG_CONTENT "{\"tools\": {\"uv\": {\"repository\": \"example/uv\", \"sha256\": {\"linux-${_arch}\": \"${_sha256}\"}}}}")
     include("${QGC_MODULE_DIR}/modules/PythonVenv.cmake")
+    if(NOT Python3_EXECUTABLE STREQUAL "${_venv}/bin/python")
+        message(FATAL_ERROR "The downloaded uv did not create the environment: '${Python3_EXECUTABLE}'")
+    endif()
     return()
 endif()
 

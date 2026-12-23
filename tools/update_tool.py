@@ -24,10 +24,16 @@ from common.gh_actions import gh_api_json
 from common.io import write_json
 from common.logging import log_error, log_ok
 from common.net import download_file, fetch_bytes
+from setup.install_uv import required_version
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
 
+_UV_SYSTEM = {
+    "linux": ("unknown-linux-gnu", "tar.gz"),
+    "windows": ("pc-windows-msvc", "zip"),
+    "darwin": ("apple-darwin", "tar.gz"),
+}
 _GO_ARCH = {"x86_64": "amd64", "aarch64": "arm64"}
 _TIMEOUT_SECONDS = 60
 _CA_BUNDLE_URL = "https://curl.se/ca/cacert-{version}.pem"
@@ -65,8 +71,15 @@ def _ccache_asset(version: str, key: str) -> str:
     return f"ccache-{version}-{key}.{extension}"
 
 
+def _uv_asset(_version: str, key: str) -> str:
+    system, arch = key.split("-")
+    target, extension = _UV_SYSTEM[system]
+    return f"uv-{arch}-{target}.{extension}"
+
+
 # The names must be those the installers download: ccache_helper.py, install_anchore_tool.py,
-# validate_runner_configs.py, build_profile.py, CreateAppImage.cmake and AndroidOpenSSL.cmake.
+# validate_runner_configs.py, build_profile.py, CreateAppImage.cmake, AndroidOpenSSL.cmake and
+# PythonVenv.cmake.
 # appimagelint is missing because its only release is rebuilt in place, so its reviewed digest is
 # meant to differ from the published one after a rebuild.
 PINS = {
@@ -86,6 +99,8 @@ PINS = {
     "clang_build_analyzer": Pin(
         "tools.clang_build_analyzer", lambda _version, _key: "ClangBuildAnalyzer-linux"
     ),
+    # tools/pyproject.toml's required-version is the version.
+    "uv": Pin("tools.uv", _uv_asset, tag="{version}", version_field=""),
     "linuxdeploy": Pin(
         "appimage.linuxdeploy",
         lambda _version, key: f"linuxdeploy-{key}.AppImage",
@@ -118,6 +133,8 @@ PINS = {
 
 def pinned_version(name: str, config: dict[str, Any]) -> str:
     pin = PINS[name]
+    if not pin.version_field:
+        return required_version()
     value = lookup_dotted(config, pin.section)[pin.version_field]
     if name == "ca_bundle":
         prefix, suffix = _CA_BUNDLE_URL.split("{version}")
@@ -195,8 +212,11 @@ def update(name: str, version: str, config: dict[str, Any]) -> None:
     pin = PINS[name]
     digests = published_digests(name, version, pinned_digests(name, config), config)
     section = lookup_dotted(config, pin.section)
-    is_ca_bundle = name == "ca_bundle"
-    section[pin.version_field] = _CA_BUNDLE_URL.format(version=version) if is_ca_bundle else version
+    if pin.version_field:
+        is_ca_bundle = name == "ca_bundle"
+        section[pin.version_field] = (
+            _CA_BUNDLE_URL.format(version=version) if is_ca_bundle else version
+        )
     section[pin.digest_field] = digests.get("", digests)
 
 
@@ -234,6 +254,10 @@ def main(argv: list[str] | None = None) -> int:
                 failed |= not check(name, config)
                 continue
             version = args.version or pinned_version(name, config)
+            if not PINS[name].version_field and version != pinned_version(name, config):
+                raise RuntimeError(
+                    "set the version in tools/pyproject.toml's required-version first"
+                )
             update(name, version, config)
             write_json(config_file, config)
             log_ok(f"Pinned {name} {version} in {config_file}")

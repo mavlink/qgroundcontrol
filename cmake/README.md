@@ -82,7 +82,7 @@ launcher is newer than its output.
 `modules/PythonVenv.cmake` points `Python3_EXECUTABLE` at the tools environment (`tools/.venv`, or `QGC_PYTHON_ENV`).
 When the environment is missing or fails `install_python.py scripts --check` (which includes an interpreter older than
 `requires-python`), it runs the installer through uv, which supplies the Python named in `tools/.python-version`; the
-host needs uv but no particular `python3`. `QGC_AUTO_PYTHON_VENV=OFF` turns that off: an existing environment is used
+host needs no particular `python3`, and without uv configure downloads the pinned release into `.cache/uv`. `QGC_AUTO_PYTHON_VENV=OFF` turns that off: an existing environment is used
 as is, and without one configure looks for a system Python of at least that version.
 
 `QGC_USE_LLD_LINK` (default `OFF`) links MSVC builds with `lld-link` through `CMAKE_LINKER_TYPE` (CMake 3.29+). It

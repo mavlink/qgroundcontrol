@@ -68,7 +68,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if git diff --quiet HEAD^1 HEAD -- .github/build-config.json tools/update_tool.py; then
+          if git diff --quiet HEAD^1 HEAD -- .github/build-config.json tools/pyproject.toml tools/update_tool.py; then
             echo "No pin changed"
           else
             python3 tools/update_tool.py --check
