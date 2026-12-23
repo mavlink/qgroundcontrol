@@ -5,10 +5,11 @@
 
 #include <QtCore/QByteArray>
 #include <QtCore/QList>
-#include <QtCore/QMutex>
 #include <QtCore/QObject>
 #include <QtCore/QString>
 #include <QtCore/QWaitCondition>
+
+#include "QGCMutex.h"
 
 class QThread;
 
@@ -48,7 +49,7 @@ signals:
 
 private:
     void _workerLoop();
-    void _startLocked();
+    void _startLocked() QGC_REQUIRES(_mutex);
     void _stop();
 
     struct WorkItem
@@ -57,14 +58,14 @@ private:
         FormatFunc formatter;
     };
 
-    mutable QMutex _mutex;
+    mutable QGCMutex _mutex;
     QWaitCondition _condition;
-    QList<WorkItem> _queue;
+    QList<WorkItem> _queue QGC_GUARDED_BY(_mutex);
 
-    QString _filePath;
-    QString _lastError;
+    QString _filePath QGC_GUARDED_BY(_mutex);
+    QString _lastError QGC_GUARDED_BY(_mutex);
 
-    QThread* _thread = nullptr;
+    QThread* _thread QGC_GUARDED_BY(_mutex) = nullptr;
     std::atomic<bool> _isOpen{false};
     std::atomic<bool> _hasError{false};
     std::atomic<bool> _quit{false};
