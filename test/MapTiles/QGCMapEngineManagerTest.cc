@@ -320,7 +320,7 @@ void QGCMapEngineManagerTest::_importedMBTilesFileIsATileSetOfItsName()
     getQGCMapEngine()->ensureInitialized();
     QGCMapEngineManager manager;
     const auto cleanup = qScopeGuard([&manager]() { deleteLoadedTileSets(manager); });
-    QSignalSpy importedSpy(getQGCMapEngine(), &QGCMapEngine::tilesImported);
+    QSignalSpy importedSpy(getQGCMapEngine(), &QGCMapEngine::tilesChanged);
     QVERIFY(manager.importSets(path));
     QTRY_COMPARE_WITH_TIMEOUT(manager.importAction(), QGCMapEngineManager::ImportAction::ActionDone, TestTimeout::mediumMs());
     QVERIFY2(manager.errorMessage().isEmpty(), qPrintable(manager.errorMessage()));

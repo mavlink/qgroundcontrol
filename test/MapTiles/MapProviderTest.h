@@ -37,6 +37,7 @@ private slots:
     void _testMaximumZoom();
     void _testElevationMaximumZoom();
     void _testNoUrlWithoutTheUsersAccess();
+    void _testTileHashNamesTheSource();
     void _testOfflineTileSetsAreOfMapsThatAllowThem();
     void _testRequestIdentity_data();
     void _testRequestIdentity();

@@ -1,13 +1,17 @@
 #include "SurfacePatchImageryTest.h"
 
+#include <QtCore/QBuffer>
 #include <QtCore/QRegularExpression>
 #include <QtTest/QSignalSpy>
 
+#include "AppSettings.h"
+#include "Fact.h"
 #include "Fixtures/CannedNetwork.h"
 #include "GeoMapCamera.h"
 #include "GeoScene.h"
 #include "QGCMapEngine.h"
 #include "QGCMapUrlEngine.h"
+#include "SettingsManager.h"
 #include "SurfacePatchModel.h"
 #include "UnitTestTileGenerator.h"
 
@@ -292,8 +296,49 @@ void SurfacePatchImageryTest::_importedTilesShowAtOnce()
     // The cache has the tiles from here on
     UnitTestTileGenerator::setForcedMissCount(0);
     QGCMapEngine* const mapEngine = getQGCMapEngine();
-    emit mapEngine->tilesImported(type);
+    emit mapEngine->tilesChanged(type);
     QTRY_COMPARE_WITH_TIMEOUT(rowsWithImage(model), model.rowCount(), 5000);
+}
+
+void SurfacePatchImageryTest::_changedSourceShowsItsTilesOnly()
+{
+    const auto tileOfColor = [](Qt::GlobalColor color) {
+        QImage image(8, 8, QImage::Format_RGB32);
+        image.fill(color);
+        QByteArray body;
+        QBuffer buffer(&body);
+        (void) buffer.open(QIODevice::WriteOnly);
+        (void) image.save(&buffer, "PNG");
+        return body;
+    };
+    const auto rowsOfColor = [](const SurfacePatchModel& model, Qt::GlobalColor color) {
+        int count = 0;
+        for (int row = 0; row < model.rowCount(); row++) {
+            const QImage image = model.data(model.index(row), SurfacePatchModel::TileImageRole).value<QImage>();
+            count += (!image.isNull() && (image.pixelColor(0, 0) == QColor(color))) ? 1 : 0;
+        }
+        return count;
+    };
+    Fact* const customUrl = SettingsManager::instance()->appSettings()->customURL();
+    customUrl->setRawValue(QStringLiteral("https://a.example/{z}/{x}/{y}.png"));
+
+    // Every tile comes from the network, which answers in the color of the source
+    UnitTestTileGenerator::setForcedMissCount(10000);
+    const auto guard = qScopeGuard([] { UnitTestTileGenerator::setForcedMissCount(0); });
+    CannedNetworkAccessManager nam;  // must outlive the model: its TileImageSource borrows the manager
+    nam.body = tileOfColor(Qt::red);
+    GeoMapCamera camera;
+    GeoScene scene;
+    SurfacePatchModel model;
+    model.setTileImageNetworkManager(&nam);
+    attach(model, scene, camera);
+    model.setMapType(QStringLiteral("CustomURL Custom"));
+    QCOMPARE_GT(model.rowCount(), 0);
+    QTRY_COMPARE_WITH_TIMEOUT(rowsOfColor(model, Qt::red), model.rowCount(), TestTimeout::mediumMs());
+
+    nam.body = tileOfColor(Qt::blue);
+    customUrl->setRawValue(QStringLiteral("https://b.example/{z}/{x}/{y}.png"));
+    QTRY_COMPARE_WITH_TIMEOUT(rowsOfColor(model, Qt::blue), model.rowCount(), TestTimeout::mediumMs());
 }
 
 UT_REGISTER_TEST(SurfacePatchImageryTest)

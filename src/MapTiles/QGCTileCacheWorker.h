@@ -3,6 +3,7 @@
 #include <memory>
 
 #include <QtCore/QElapsedTimer>
+#include <QtCore/QHash>
 #include <QtCore/QQueue>
 #include <QtCore/QString>
 #include <QtCore/QStringList>
@@ -36,6 +37,15 @@ public:
             return;
         }
         _databasePath = path;
+    }
+
+    /// The sources that the tiles of a cache of an earlier version get (QGCTileCacheDatabase::adoptTilesWithoutSource)
+    void setSourceSuffixes(const QHash<int, QString>& sourceSuffixes)
+    {
+        if (isRunning()) {
+            return;
+        }
+        _sourceSuffixes = sourceSuffixes;
     }
 
 #ifdef QGC_UNITTEST_BUILD
@@ -86,6 +96,7 @@ private:
     QQueue<QGCMapTask*> _taskQueue QGC_GUARDED_BY(_taskQueueMutex);
     QWaitCondition _waitc;
     QString _databasePath;
+    QHash<int, QString> _sourceSuffixes;
     QElapsedTimer _updateTimer;
     int _updateTimeout = kShortTimeoutMs;
     bool _releasePending = false;  ///< deleted tiles can have left unused pages; used by the worker thread only

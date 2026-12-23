@@ -9,6 +9,8 @@
 
 #include "AppMessages.h"
 #include "AppSettings.h"
+#include "Fact.h"
+#include "MapProvider.h"
 #include "MapsSettings.h"
 #include "QGCCacheTile.h"
 #include "QGCCachedTileSet.h"
@@ -99,8 +101,15 @@ void QGCMapEngine::init(const QString& databasePath)
 
     m_worker = new QGCCacheWorker(this);
     m_worker->setDatabaseFile(databasePath);
+    m_worker->setSourceSuffixes(UrlFactory::sourceSuffixes());
     (void) connect(m_worker, &QGCCacheWorker::updateTotals, this, &QGCMapEngine::_updateTotals);
     (void) connect(m_worker, &QGCCacheWorker::retiredTileSetsDeleted, this, &QGCMapEngine::_retiredTileSetsDeleted);
+    for (const SharedMapProvider& provider : UrlFactory::getProviders()) {
+        for (const Fact* const setting : provider->sourceSettings()) {
+            // The worker is the context, as shutdown() deletes it
+            (void) connect(setting, &Fact::rawValueChanged, m_worker, [this, mapType = provider->getMapName()] { emit tilesChanged(mapType); });
+        }
+    }
 
     QGCMapTask* task = new QGCMapTask(QGCMapTask::TaskType::taskInit);
     if (!addTask(task)) {

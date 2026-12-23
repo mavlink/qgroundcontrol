@@ -45,8 +45,9 @@ public:
 
     // Tile Sets
     QList<TileSetRecord> getTileSets();
+    /// \a sourceSuffix is that of the map (UrlFactory::sourceSuffix), which the cache worker's thread cannot ask for
     std::optional<quint64> createTileSet(const QString& name, const QString& mapTypeStr, double topleftLat, double topleftLon, double bottomRightLat, double bottomRightLon,
-                                         int minZoom, int maxZoom, const QString& type, quint32 numTiles);
+                                         int minZoom, int maxZoom, const QString& type, quint32 numTiles, const QString& sourceSuffix = QString());
     bool deleteTileSet(quint64 id);
     bool renameTileSet(quint64 setID, const QString& newName);
     std::optional<quint64> findTileSetID(const QString& name);
@@ -74,6 +75,9 @@ public:
     ///         nullopt if nothing was written
     std::optional<bool> updateDataVersion(const QString& type, const QString& version, QList<DeletedTileSet>* deletedSets = nullptr);
     void deleteBingNoTileTiles();
+    /// Earlier versions gave the tiles of every source of a provider the same hashes, so which one a tile is of is not
+    /// known. They become tiles of the source in \a sourceSuffixes (UrlFactory::sourceSuffixes).
+    void adoptTilesWithoutSource(const QHash<int, QString>& sourceSuffixes);
 
     // Stats
     TotalsResult computeTotals();

@@ -390,7 +390,7 @@ QList<TileSetRecord> QGCTileCacheDatabase::getTileSets()
 }
 
 std::optional<quint64> QGCTileCacheDatabase::createTileSet(const QString& name, const QString& mapTypeStr, double topleftLat, double topleftLon, double bottomRightLat,
-                                                           double bottomRightLon, int minZoom, int maxZoom, const QString& type, quint32 numTiles)
+                                                           double bottomRightLon, int minZoom, int maxZoom, const QString& type, quint32 numTiles, const QString& sourceSuffix)
 {
     if (!_ensureConnected()) {
         return std::nullopt;
@@ -502,7 +502,7 @@ std::optional<quint64> QGCTileCacheDatabase::createTileSet(const QString& name, 
 
         for (int x = set.tileX0; x <= set.tileX1; x++) {
             for (int y = set.tileY0; y <= set.tileY1; y++) {
-                batch.append({x, y, UrlFactory::getTileHash(type, x, y, z)});
+                batch.append({x, y, UrlFactory::getTileHash(type, x, y, z, sourceSuffix)});
 
                 if (batch.size() >= kHashBatchSize) {
                     if (!processBatch(batch, z)) {
@@ -992,6 +992,44 @@ void QGCTileCacheDatabase::deleteBingNoTileTiles()
 
     if (allSucceeded && txn.commit()) {
         settings.setValue(QLatin1String(kBingNoTileDoneKey), true);
+    }
+}
+
+void QGCTileCacheDatabase::adoptTilesWithoutSource(const QHash<int, QString>& sourceSuffixes)
+{
+    if (sourceSuffixes.isEmpty() || !_ensureConnected()) {
+        return;
+    }
+
+    QGCSqlHelper::Transaction txn(_database());
+    if (!txn.ok()) {
+        qCWarning(QGCTileCacheDatabaseLog) << "Failed to start transaction for adoptTilesWithoutSource";
+        return;
+    }
+
+    QSqlQuery query(_database());
+    for (auto it = sourceSuffixes.cbegin(); it != sourceSuffixes.cend(); ++it) {
+        // The range lets the query use the index of the hashes
+        const auto firstHash = [](int cacheId) { return QStringLiteral("%1").arg(cacheId, UrlFactory::kHashCacheIdDigits, 10, QLatin1Char('0')); };
+        for (const QString& table : {QStringLiteral("Tiles"), QStringLiteral("TilesDownload")}) {
+            // A tile that the cache has of this source already stays as it is
+            if (!query.prepare(QStringLiteral("UPDATE OR IGNORE %1 SET hash = hash || ? WHERE hash >= ? AND hash < ? AND LENGTH(hash) = ?").arg(table))) {
+                qCWarning(QGCTileCacheDatabaseLog) << "Failed to prepare adoptTilesWithoutSource:" << query.lastError().text();
+                return;
+            }
+            query.addBindValue(it.value());
+            query.addBindValue(firstHash(it.key()));
+            query.addBindValue(firstHash(it.key() + 1));
+            query.addBindValue(UrlFactory::kHashLengthWithoutSource);
+            if (!query.exec()) {
+                qCWarning(QGCTileCacheDatabaseLog) << "Failed to give tiles a source:" << query.lastError().text();
+                return;
+            }
+        }
+    }
+
+    if (!txn.commit()) {
+        qCWarning(QGCTileCacheDatabaseLog) << "Failed to commit adoptTilesWithoutSource transaction";
     }
 }
 

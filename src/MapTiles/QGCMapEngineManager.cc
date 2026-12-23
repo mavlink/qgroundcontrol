@@ -631,7 +631,7 @@ void QGCMapEngineManager::_actionCompleted()
     if (oldState == ImportAction::ActionImporting) {
         _reloadTileSets();
         QGCMapEngine* const mapEngine = getQGCMapEngine();
-        emit mapEngine->tilesImported(QString::fromLatin1(ImportedMapProvider::kProviderKey));
+        emit mapEngine->tilesChanged(QString::fromLatin1(ImportedMapProvider::kProviderKey));
     }
 }
 

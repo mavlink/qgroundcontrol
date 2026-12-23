@@ -15,4 +15,5 @@ private slots:
     void _imagesRecoverAfterTransientOutage();
     void _tilesTheServerDoesNotHaveAreNotAskedForAgain();
     void _importedTilesShowAtOnce();
+    void _changedSourceShowsItsTilesOnly();
 };

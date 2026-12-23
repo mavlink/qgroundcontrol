@@ -32,8 +32,8 @@ QAtomicInt s_forcedMissCount;
 /// "not found" warnings on garbage hashes.
 QString _providerTypeFromHash(const QString& hash)
 {
-    // Hash layout: provider cache id, x, y, zoom (see UrlFactory::getTileHash)
-    if (hash.size() != (UrlFactory::kHashCacheIdDigits + (2 * UrlFactory::kHashXYDigits) + UrlFactory::kHashZoomDigits)) {
+    // Hash layout: provider cache id, x, y, zoom, and for some '-' and their source (see UrlFactory::getTileHash)
+    if (hash.section(u'-', 0, 0).size() != UrlFactory::kHashLengthWithoutSource) {
         return QString();
     }
 

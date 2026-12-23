@@ -89,4 +89,6 @@ public:
     MapboxCustomMapProvider()
         : MapboxMapProvider(QStringLiteral("Mapbox Custom"), QStringLiteral("mapbox.custom"), QGC_AVERAGE_TILE_SIZE, MapProvider::CustomMap)
     {}
+
+    QList<Fact*> sourceSettings() const final;
 };

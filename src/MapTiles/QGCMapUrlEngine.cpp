@@ -2,12 +2,14 @@
 
 #include <chrono>
 
+#include <QtCore/QCryptographicHash>
 #include <QtCore/QUrl>
 #include <QtCore/QtMinMax>
 
 #include "BingMapProvider.h"
 #include "ElevationMapProvider.h"
 #include "EsriMapProvider.h"
+#include "Fact.h"
 #include "GenericMapProvider.h"
 #include "GoogleMapProvider.h"
 #include "MapboxMapProvider.h"
@@ -367,9 +369,51 @@ QString UrlFactory::tileHashToType(QStringView tileHash)
 
 QString UrlFactory::getTileHash(QStringView type, int x, int y, int z)
 {
+    return getTileHash(type, x, y, z, sourceSuffix(type));
+}
+
+QString UrlFactory::getTileHash(QStringView type, int x, int y, int z, const QString& sourceSuffix)
+{
     const int cacheId = cacheIdFromProviderType(type);
     if (cacheId < 0) {
         return QString();
     }
-    return QString::asprintf("%0*d%0*d%0*d%0*d", kHashCacheIdDigits, cacheId, kHashXYDigits, x, kHashXYDigits, y, kHashZoomDigits, z);
+    return QString::asprintf("%0*d%0*d%0*d%0*d", kHashCacheIdDigits, cacheId, kHashXYDigits, x, kHashXYDigits, y, kHashZoomDigits, z) + sourceSuffix;
+}
+
+QString UrlFactory::tileHashOfCurrentSource(const QString& tileHash)
+{
+    return tileHash.left(kHashLengthWithoutSource) + sourceSuffix(tileHashToType(tileHash));
+}
+
+QString UrlFactory::sourceSuffix(QStringView type)
+{
+    for (const SharedMapProvider& provider : _providers) {
+        if (provider->getMapName() != type) {
+            continue;
+        }
+        QStringList values;
+        for (const Fact* const setting : provider->sourceSettings()) {
+            values.append(setting->rawValue().toString());
+        }
+        if (values.join(QString()).isEmpty()) {
+            return QString();
+        }
+        // Not qHash(), whose values differ between runs: the cache stores the hashes
+        const QByteArray digest = QCryptographicHash::hash(values.join(u'\n').toUtf8(), QCryptographicHash::Sha256).toHex();
+        return u'-' + QString::fromLatin1(digest.first(8));
+    }
+    return QString();
+}
+
+QHash<int, QString> UrlFactory::sourceSuffixes()
+{
+    QHash<int, QString> suffixes;
+    for (const SharedMapProvider& provider : _providers) {
+        const QString suffix = sourceSuffix(provider->getMapName());
+        if (!suffix.isEmpty()) {
+            suffixes.insert(provider->cacheId(), suffix);
+        }
+    }
+    return suffixes;
 }

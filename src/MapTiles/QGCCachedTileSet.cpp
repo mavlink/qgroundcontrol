@@ -416,7 +416,8 @@ void QGCCachedTileSet::tileDownloaded(const QString& hash, QByteArray image)
         return;
     }
 
-    QGCMapEngine::cacheTile(type, hash, image, format, _id);
+    // The set can be older than the source that the tile was just downloaded from
+    QGCMapEngine::cacheTile(type, UrlFactory::tileHashOfCurrentSource(hash), image, format, _id);
 
     QGCUpdateTileDownloadStateTask* task = new QGCUpdateTileDownloadStateTask(_id, QGCTile::StateComplete, hash);
     if (!getQGCMapEngine()->addTask(task)) {

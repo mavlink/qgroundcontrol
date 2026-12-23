@@ -199,7 +199,7 @@ void UrlFactoryTest::_testTileHashToTypeRoundtrip()
 {
     const QStringList types = UrlFactory::getProviderTypes();
     for (const auto& type : types) {
-        const QString hash = UrlFactory::getTileHash(type, 42, 99, 7);
+        const QString hash = UrlFactory::getTileHash(type, 42, 99, 7, QStringLiteral("-0a1b2c3d"));
         const QString recovered = UrlFactory::tileHashToType(hash);
         QCOMPARE(recovered, type);
     }

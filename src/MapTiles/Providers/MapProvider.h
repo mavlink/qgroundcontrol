@@ -2,6 +2,7 @@
 
 #include <QtCore/QByteArray>
 #include <QtCore/QByteArrayView>
+#include <QtCore/QList>
 #include <QtCore/QString>
 #include <QtCore/QUrl>
 
@@ -9,6 +10,8 @@
 
 #define QGC_MAX_MAP_ZOOM 23
 static constexpr const quint32 QGC_AVERAGE_TILE_SIZE = 13652;
+
+class Fact;
 
 class MapProvider
 {
@@ -50,6 +53,10 @@ public:
     /// Permanent number the tile cache stores with every tile, tile set and pending download
     int cacheId() const { return _cacheId; }
     const QString& getReferrer() const { return _referrer; }
+    /// The settings in which the user names the source of the tiles. None for a provider with a fixed source. The tiles
+    /// of each source have hashes of their own (UrlFactory::sourceSuffix).
+    virtual QList<Fact*> sourceSettings() const { return {}; }
+
     virtual QByteArray getToken() const { return QByteArray(); }
 
     virtual int long2tileX(double lon, int z) const;

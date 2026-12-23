@@ -224,7 +224,7 @@ private slots:
     void _sceneOriginChanged();
     void _tileImageReady(int requestId, const QImage& image);
     void _tileImageFailed(int requestId, bool forGood);
-    void _tilesImported(const QString& mapType);
+    void _tilesChanged(const QString& mapType);
     void _statsTick();
 
 private:

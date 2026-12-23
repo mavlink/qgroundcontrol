@@ -121,11 +121,11 @@ void SurfacePatchModel::setMapType(const QString& mapType)
     qCDebug(GeoMapSurfacePatchModelLog) << "mapType" << _mapType << "->" << mapType;
     _mapType = mapType;
     emit mapTypeChanged();
-    (void) connect(getQGCMapEngine(), &QGCMapEngine::tilesImported, this, &SurfacePatchModel::_tilesImported, Qt::UniqueConnection);
+    (void) connect(getQGCMapEngine(), &QGCMapEngine::tilesChanged, this, &SurfacePatchModel::_tilesChanged, Qt::UniqueConnection);
     _loadImagery();
 }
 
-void SurfacePatchModel::_tilesImported(const QString& mapType)
+void SurfacePatchModel::_tilesChanged(const QString& mapType)
 {
     if (mapType == _mapType) {
         _loadImagery();

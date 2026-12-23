@@ -64,6 +64,7 @@ private slots:
     void _testImportMBTilesInPlaceOfTheCache();
     void _testCreateTileSet();
     void _testCreateTileSetQueuesTheWorldTileAtZoomZero();
+    void _testTilesWithoutSourceGetOne();
     void _testDeleteBingNoTileTiles();
     void _testDeleteDefaultSetInvalidatesCache();
     void _testPruneCacheMultipleBatches();

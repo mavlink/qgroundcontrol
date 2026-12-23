@@ -1337,10 +1337,14 @@ void QGCTileCacheDatabaseTest::_testCreateTileSet()
 
     QVERIFY(UrlFactory::getMapIdFromProviderType(kFixedProviderType) != -1);
 
-    const auto setID = db->createTileSet(QStringLiteral("Test Set"), QStringLiteral("TestMap"), 37.0, -122.0, 36.0, -121.0, 5, 5, kFixedProviderType, 100);
+    const auto setID =
+        db->createTileSet(QStringLiteral("Test Set"), QStringLiteral("TestMap"), 37.0, -122.0, 36.0, -121.0, 5, 5, kFixedProviderType, 100, QStringLiteral("-0a1b2c3d"));
 
     QVERIFY(setID.has_value());
     QVERIFY(setID.value() != 0);
+    const QList<QGCTile> queued = db->getTileDownloadList(*setID, 1);
+    QCOMPARE(queued.size(), 1);
+    QVERIFY(queued.constFirst().hash.endsWith(QStringLiteral("-0a1b2c3d")));
 
     const auto foundID = db->findTileSetID(QStringLiteral("Test Set"));
     QVERIFY(foundID.has_value());
@@ -1379,6 +1383,42 @@ void QGCTileCacheDatabaseTest::_testCreateTileSetQueuesTheWorldTileAtZoomZero()
         QCOMPARE(tile.hash, UrlFactory::getTileHash(terrain, expected, expected, tile.z));
     }
     QVERIFY(queued.at(0).z != queued.at(1).z);
+}
+
+void QGCTileCacheDatabaseTest::_testTilesWithoutSourceGetOne()
+{
+    auto db = _createInitializedDB();
+    const QString custom = QStringLiteral("CustomURL Custom");
+    const QString suffix = QStringLiteral("-0a1b2c3d");
+    const auto hash = [&custom](int x, const QString& source) { return UrlFactory::getTileHash(custom, x, 0, 5, source); };
+    const auto save = [&db](const QString& tileHash, const QString& type, const QByteArray& image) {
+        return db->saveTile(tileHash, QStringLiteral("png"), image, type, QGCTileCacheDatabase::kInvalidTileSet);
+    };
+
+    // An earlier version saved tiles 1 and 2 and an unfinished set, this one tile 2 as well
+    QVERIFY(save(hash(1, QString()), custom, "old 1"));
+    QVERIFY(save(hash(2, QString()), custom, "old 2"));
+    QVERIFY(save(hash(2, suffix), custom, "new 2"));
+    const QString bingHash = UrlFactory::getTileHash(kFixedProviderType, 1, 0, 5, QString());
+    QVERIFY(save(bingHash, kFixedProviderType, "bing"));
+    const auto setID = db->createTileSet(QStringLiteral("Custom Set"), custom, 37.0, -122.0, 36.0, -121.0, 5, 5, custom, 1);
+    QVERIFY(setID.has_value());
+
+    // At every start
+    const QHash<int, QString> suffixes = {{UrlFactory::cacheIdFromProviderType(custom), suffix}};
+    db->adoptTilesWithoutSource(suffixes);
+    db->adoptTilesWithoutSource(suffixes);
+
+    const auto image = [&db](const QString& tileHash) {
+        const std::unique_ptr<QGCCacheTile> tile = db->getTile(tileHash);
+        return tile ? tile->img : QByteArray();
+    };
+    QCOMPARE(image(hash(1, suffix)), QByteArray("old 1"));
+    QCOMPARE(image(hash(2, suffix)), QByteArray("new 2"));
+    QCOMPARE(image(bingHash), QByteArray("bing"));
+    const QList<QGCTile> queued = db->getTileDownloadList(*setID, 10);
+    QCOMPARE(queued.size(), 1);
+    QVERIFY(queued.constFirst().hash.endsWith(suffix));
 }
 
 void QGCTileCacheDatabaseTest::_testDeleteBingNoTileTiles()

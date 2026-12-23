@@ -9,6 +9,8 @@ public:
         : MapProvider(QStringLiteral("CustomURL Custom"), QStringLiteral(""), QStringLiteral(""), QGC_AVERAGE_TILE_SIZE, MapProvider::CustomMap)
     {}
 
+    QList<Fact*> sourceSettings() const final;
+
 private:
     QString _getURL(int x, int y, int zoom) const final;
 };

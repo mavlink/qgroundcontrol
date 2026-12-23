@@ -91,6 +91,7 @@ void QGCCacheWorker::run()
     if (_database->isValid()) {
         if (_database->connectDB()) {
             _database->deleteBingNoTileTiles();
+            _database->adoptTilesWithoutSource(_sourceSuffixes);
         }
     }
 
@@ -311,7 +312,8 @@ void QGCCacheWorker::_createTileSet(QGCMapTask* mtask)
     QGCCreateTileSetTask* task = static_cast<QGCCreateTileSetTask*>(mtask);
     const auto setID = _database->createTileSet(
         task->tileSet()->name(), task->tileSet()->mapTypeStr(), task->tileSet()->topleftLat(), task->tileSet()->topleftLon(), task->tileSet()->bottomRightLat(),
-        task->tileSet()->bottomRightLon(), task->tileSet()->minZoom(), task->tileSet()->maxZoom(), task->tileSet()->type(), task->tileSet()->totalTileCount());
+        task->tileSet()->bottomRightLon(), task->tileSet()->minZoom(), task->tileSet()->maxZoom(), task->tileSet()->type(), task->tileSet()->totalTileCount(),
+        task->sourceSuffix());
 
     if (!setID.has_value()) {
         mtask->setError("Error saving tile set");
@@ -475,6 +477,10 @@ void QGCCacheWorker::_importSets(QGCMapTask* mtask)
     if (!result.success) {
         task->setError(result.errorString);
         return;
+    }
+
+    if (_database->isValid()) {
+        _database->adoptTilesWithoutSource(task->sourceSuffixes());
     }
 
     if (task->replace() && _database->isValid()) {

@@ -325,6 +325,35 @@ void MapProviderTest::_testNoUrlWithoutTheUsersAccess()
     QVERIFY(!UrlFactory::getTileURL(QStringLiteral("Mapbox Custom"), 873, 396, 10).isEmpty());
 }
 
+// --- Tile hashes ---
+
+void MapProviderTest::_testTileHashNamesTheSource()
+{
+    AppSettings* const appSettings = SettingsManager::instance()->appSettings();
+    const auto customHash = [] { return UrlFactory::getTileHash(QStringLiteral("CustomURL Custom"), 1, 2, 3); };
+    const auto mapboxHash = [] { return UrlFactory::getTileHash(QStringLiteral("Mapbox Custom"), 1, 2, 3); };
+
+    appSettings->customURL()->setRawValue(QString());
+    QCOMPARE(customHash().size(), UrlFactory::kHashLengthWithoutSource);
+    appSettings->customURL()->setRawValue(QStringLiteral("https://a.example/{z}/{x}/{y}.png"));
+    const QString hashOfA = customHash();
+    appSettings->customURL()->setRawValue(QStringLiteral("https://b.example/{z}/{x}/{y}.png"));
+    QCOMPARE_NE(customHash(), hashOfA);
+    // An offline set that is older than the change
+    QCOMPARE(UrlFactory::tileHashOfCurrentSource(hashOfA), customHash());
+
+    // The account and the style name the source, and not where one ends and the other starts
+    appSettings->mapboxAccount()->setRawValue(QStringLiteral("ab"));
+    appSettings->mapboxStyle()->setRawValue(QStringLiteral("c"));
+    const QString hashOfC = mapboxHash();
+    appSettings->mapboxAccount()->setRawValue(QStringLiteral("a"));
+    appSettings->mapboxStyle()->setRawValue(QStringLiteral("bc"));
+    QCOMPARE_NE(mapboxHash(), hashOfC);
+
+    // The caches of users have the hashes of the other maps
+    QCOMPARE(UrlFactory::getTileHash(QStringLiteral("Bing Road"), 1, 2, 3).size(), UrlFactory::kHashLengthWithoutSource);
+}
+
 // --- Offline tile sets ---
 
 void MapProviderTest::_testOfflineTileSetsAreOfMapsThatAllowThem()
