@@ -5,8 +5,9 @@
 /// UI test for the GeoMap Fly View.
 ///
 /// Verifies that the GeoMap adapter loads at startup and camera gestures (pan, orbit,
-/// wheel zoom, pinch zoom, two-finger twist) drive the camera correctly. Also
-/// covers the 2D/3D mode toggle and compass, orbit/loiter circle editing, and
+/// wheel zoom, pinch zoom, two-finger twist) drive the camera correctly, while a drag
+/// starting on an item above the map, or a thumb on a virtual joystick, leaves it
+/// alone. Also covers the 2D/3D mode toggle and compass, orbit/loiter circle editing, and
 /// restoring the camera mode, heading and tilt at startup and saving them outside PiP,
 /// restoring the map position and zoom at startup and sharing them with Plan view,
 /// including across window resizes and PiP swaps, zooming to a mission
@@ -24,6 +25,10 @@ private slots:
     void _testCameraViewSavedOutsidePip();
     void _testCloseInPipKeepsSavedCameraView();
     void _testCameraGestures();
+    void _testGesturesOnItemsAboveMap_data();
+    void _testGesturesOnItemsAboveMap();
+    void _testVirtualJoystickKeepsThumb_data();
+    void _testVirtualJoystickKeepsThumb();
     void _testModeToggleAndCompass();
     void _testDebugHillsToggle();
     void _testCircleEditHandles_data();

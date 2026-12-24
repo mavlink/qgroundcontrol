@@ -100,6 +100,27 @@ Item {
     // re-sampled explicitly below as terrain tiles arrive and when home moves.
     property real _homeTerrainBias: 0
 
+    // True while the current press belongs to the map: nothing above the map took it, or a control called
+    // claimPressForGestures(). Only then may the map gestures take a drag over, so a drag on a control above the map
+    // never pans it. Reset when the gesture ends, never during it, or a takeover in progress fails.
+    // Limitation: it is one flag for all fingers, so a finger on the map also lets the gestures take a finger on a
+    // control (the Fly View turns pinch off while a virtual joystick is held for this reason).
+    property bool _pressReachedFloor: false
+    readonly property int _gestureGrabPermissions: (_pressReachedFloor ? PointerHandler.CanTakeOverFromItems : 0)
+                                                   | PointerHandler.CanTakeOverFromHandlersOfDifferentType
+                                                   | PointerHandler.ApprovesTakeOverByAnything
+
+    /// Call from a control's press handler to let a drag that starts on it pan the map
+    function claimPressForGestures() {
+        _pressReachedFloor = true
+    }
+
+    function _gestureGrabChanged(point) {
+        if (point.state === EventPoint.Released) {
+            _pressReachedFloor = false
+        }
+    }
+
     function _updateHomeTerrainBias() {
         if (_activeVehicle && _activeVehicle.homePosition.isValid && !isNaN(_activeVehicle.homePosition.altitude)) {
             _homeTerrainBias = patchModel.terrainDataHeightAt(_activeVehicle.homePosition) - _activeVehicle.homePosition.altitude
@@ -283,12 +304,16 @@ Item {
     // (which kills panning), or set its cursor through the map. Stacked below
     // the View3D so the handlers keep first claim, and stealing stays allowed
     // (unlike DeadMouseArea): taking the grab at the drag threshold is how the
-    // handlers activate over it.
+    // handlers activate over it. Receiving a press is also what lets the
+    // handlers take it over (see _pressReachedFloor).
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.AllButtons
         hoverEnabled: true
         cursorShape: Qt.ArrowCursor
+        onPressed: root._pressReachedFloor = true
+        // Also reset here: a press no gesture picked up never reaches _gestureGrabChanged
+        onReleased: root._pressReachedFloor = false
         onWheel: (wheel) => { wheel.accepted = true }
     }
 
@@ -415,6 +440,8 @@ Item {
         DragHandler {
             id: panHandler
             target: null
+            grabPermissions: root._gestureGrabPermissions
+            onGrabChanged: (transition, point) => root._gestureGrabChanged(point)
             acceptedButtons: Qt.LeftButton
             // Plain drag only: Shift/Ctrl+left-drag are the orbit/look gestures below
             acceptedModifiers: Qt.NoModifier
@@ -443,6 +470,8 @@ Item {
         DragHandler {
             id: orbitHandler
             target: null
+            grabPermissions: root._gestureGrabPermissions
+            onGrabChanged: (transition, point) => root._gestureGrabChanged(point)
             enabled: root.rotationGesturesEnabled
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
             acceptedButtons: Qt.RightButton | Qt.MiddleButton
@@ -487,6 +516,8 @@ Item {
         DragHandler {
             id: shiftOrbitHandler
             target: null
+            grabPermissions: root._gestureGrabPermissions
+            onGrabChanged: (transition, point) => root._gestureGrabChanged(point)
             enabled: root.rotationGesturesEnabled
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
             acceptedButtons: Qt.LeftButton
@@ -512,6 +543,8 @@ Item {
         DragHandler {
             id: lookHandler
             target: null
+            grabPermissions: root._gestureGrabPermissions
+            onGrabChanged: (transition, point) => root._gestureGrabChanged(point)
             enabled: root.rotationGesturesEnabled
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
             acceptedButtons: Qt.LeftButton
@@ -539,6 +572,8 @@ Item {
         DragHandler {
             id: metaLookHandler
             target: null
+            grabPermissions: root._gestureGrabPermissions
+            onGrabChanged: (transition, point) => root._gestureGrabChanged(point)
             enabled: Qt.platform.os === "osx" && root.rotationGesturesEnabled
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
             acceptedButtons: Qt.LeftButton | Qt.RightButton
@@ -564,6 +599,8 @@ Item {
         PinchHandler {
             id: pinchHandler
             target: null
+            grabPermissions: root._gestureGrabPermissions
+            onGrabChanged: (transition, point) => root._gestureGrabChanged(point)
             enabled: !root.pinchZoomDisabledByVirtualJoysticks
             onActiveChanged: {
                 if (active) {

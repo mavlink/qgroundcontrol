@@ -3,6 +3,7 @@
 #include <chrono>
 #include <cmath>
 #include <functional>
+#include <memory>
 #include <optional>
 
 #include <QtCore/QDateTime>
@@ -24,11 +25,14 @@
 #include <QtGui/QVector3D>
 #include <QtPositioning/QGeoCoordinate>
 #include <QtPositioning/QGeoPositionInfo>
+#include <QtQml/QQmlApplicationEngine>
+#include <QtQml/QQmlComponent>
 #include <QtQuick/QQuickItem>
 #include <QtQuick/QQuickWindow>
 #include <QtTest/QSignalSpy>
 #include <QtTest/QTest>
 
+#include "AppSettings.h"
 #include "Fact.h"
 #include "FlyViewSettings.h"
 #include "GPSManager.h"
@@ -93,6 +97,18 @@ std::optional<double> radiusToleranceMeters(const GeoMapCamera* cam, const QGeoC
         tolerance = qMax(tolerance, qAbs(center.distanceTo(coord) - radius));
     }
     return tolerance;
+}
+
+// A real window merges touch moves until the next frame's sync; render two
+// frames per move so a sync is sure to follow the commit
+void commitTouchMove(QQuickWindow* window, QTest::QTouchEventSequence& touch)
+{
+    touch.commit();
+    for (int frame = 0; frame < 2; frame++) {
+        QSignalSpy frameSpy(window, &QQuickWindow::frameSwapped);
+        window->update();
+        QVERIFY_SIGNAL_WAIT(frameSpy, TestTimeout::shortMs());
+    }
 }
 
 }  // namespace
@@ -518,16 +534,6 @@ void FlyViewGeoUITest::_testCameraGestures()
     QTRY_VERIFY_WITH_TIMEOUT(cam->distance() > 1500.0, TestTimeout::mediumMs());
 
     QPointingDevice* const touchDevice = QTest::createTouchDevice();
-    // A real window merges touch moves until the next frame's sync; render two
-    // frames per move so a sync is sure to follow the commit
-    const auto commitTouchMove = [this](QTest::QTouchEventSequence& touch) {
-        touch.commit();
-        for (int frame = 0; frame < 2; frame++) {
-            QSignalSpy frameSpy(_window, &QQuickWindow::frameSwapped);
-            _window->update();
-            QVERIFY_SIGNAL_WAIT(frameSpy, TestTimeout::shortMs());
-        }
-    };
 
     // Pinch spread: zoom in
     resetPose();
@@ -535,7 +541,7 @@ void FlyViewGeoUITest::_testCameraGestures()
         QTest::QTouchEventSequence touch = QTest::touchEvent(_window, touchDevice);
         touch.press(0, center + QPoint(-50, 0)).press(1, center + QPoint(50, 0)).commit();
         for (int i = 1; i <= 10; i++) {
-            QVERIFY_NO_FAILURE(commitTouchMove(touch.move(0, center + QPoint(-50 - (i * 10), 0)).move(1, center + QPoint(50 + (i * 10), 0))));
+            QVERIFY_NO_FAILURE(commitTouchMove(_window, touch.move(0, center + QPoint(-50 - (i * 10), 0)).move(1, center + QPoint(50 + (i * 10), 0))));
         }
         touch.release(0, center + QPoint(-150, 0)).release(1, center + QPoint(150, 0)).commit();
     }
@@ -553,7 +559,7 @@ void FlyViewGeoUITest::_testCameraGestures()
         for (int i = 1; i <= 18; i++) {
             const qreal a = -(i * 5) * M_PI / 180.0;  // decreasing angle = visual CCW with y down
             const QPoint d(qRound(r * qCos(a)), qRound(r * qSin(a)));
-            QVERIFY_NO_FAILURE(commitTouchMove(touch.move(0, center - d).move(1, center + d)));
+            QVERIFY_NO_FAILURE(commitTouchMove(_window, touch.move(0, center - d).move(1, center + d)));
         }
         touch.release(0, center + QPoint(0, r)).release(1, center + QPoint(0, -r)).commit();
     }
@@ -561,6 +567,120 @@ void FlyViewGeoUITest::_testCameraGestures()
     QVERIFY2(cam->heading() > 265.0, qPrintable(QStringLiteral("twist overshot the finger rotation: %1").arg(cam->heading())));
 
     stopUI();
+}
+
+void FlyViewGeoUITest::_testGesturesOnItemsAboveMap_data()
+{
+    QTest::addColumn<QByteArray>("itemQml");
+    QTest::addColumn<bool>("touch");
+
+    // Scrolled to its top, so the downward drag below is one the list declines
+    const QByteArray list = "import QtQuick; Flickable { contentHeight: height * 4; boundsBehavior: Flickable.StopAtBounds }";
+    const QByteArray button = "import QtQuick.Controls; Button {}";
+    // The virtual joystick pads are MultiPointTouchAreas (#15651)
+    const QByteArray touchArea = "import QtQuick; MultiPointTouchArea {}";
+    QTest::addRow("mouse drag past the end of a list") << list << false;
+    QTest::addRow("touch drag past the end of a list") << list << true;
+    QTest::addRow("mouse drag from a button") << button << false;
+    QTest::addRow("touch drag from a button") << button << true;
+    QTest::addRow("mouse drag on a touch area") << touchArea << false;
+    QTest::addRow("touch drag on a touch area") << touchArea << true;
+}
+
+// A drag that starts on an item above the map belongs to that item, even when
+// the item lets the drag go, so it must not pan the map. The same drag with the
+// item hidden pans it.
+void FlyViewGeoUITest::_testGesturesOnItemsAboveMap()
+{
+    QFETCH(QByteArray, itemQml);
+    QFETCH(bool, touch);
+
+    QVERIFY_NO_FAILURE(startUI());
+    const auto [viewport, geoMap, cam] = flyViewGeoMap();
+    QVERIFY_NO_FAILURE();
+
+    QQmlComponent component(_engine);
+    component.setData(itemQml, QUrl());
+    std::unique_ptr<QQuickItem> item(qobject_cast<QQuickItem*>(component.create()));
+    QVERIFY2(item, qPrintable(component.errorString()));
+    item->setParentItem(_window->contentItem());
+    item->setPosition(viewport->mapToScene(QPointF(viewport->width() / 4, viewport->height() / 4)));
+    item->setSize(QSizeF(viewport->width() / 2, viewport->height() / 2));
+
+    const QPoint from = item->mapToScene(QPointF(item->width() / 2, item->height() / 4)).toPoint();
+    const QPoint to = from + QPoint(0, qRound(item->height() / 2));
+    QPointingDevice* const touchDevice = QTest::createTouchDevice();
+    const auto drag = [&] {
+        if (!touch) {
+            dragMouse(from, to);
+            return;
+        }
+        QTest::QTouchEventSequence sequence = QTest::touchEvent(_window, touchDevice);
+        sequence.press(0, from).commit();
+        constexpr int steps = 10;
+        for (int i = 1; i <= steps; i++) {
+            QVERIFY_NO_FAILURE(commitTouchMove(_window, sequence.move(0, from + (((to - from) * i) / steps))));
+        }
+        sequence.release(0, to).commit();
+    };
+
+    cam->lookAt(QGeoCoordinate(0, 0), 0, 0, 1500);
+    const QGeoCoordinate centerBefore = cam->center();
+    QVERIFY_NO_FAILURE(drag());
+    QCOMPARE(cam->center(), centerBefore);
+
+    item->setVisible(false);
+    QVERIFY_NO_FAILURE(drag());
+    QTRY_VERIFY_WITH_TIMEOUT(cam->center().distanceTo(centerBefore) > 1.0, TestTimeout::mediumMs());
+
+    stopUI();
+}
+
+void FlyViewGeoUITest::_testVirtualJoystickKeepsThumb_data()
+{
+    QTest::addColumn<bool>("fingerOnMap");
+    QTest::addRow("a thumb on each pad") << false;
+    QTest::addRow("a thumb on a pad and a finger on the map") << true;
+}
+
+// Two fingers spreading apart pinch-zoom the map, but a thumb on a virtual joystick pad stays the stick's (#13450). A
+// finger on the map lets the map's gestures take over every touch of the gesture, so a held stick turns the pinch off.
+void FlyViewGeoUITest::_testVirtualJoystickKeepsThumb()
+{
+    QFETCH(bool, fingerOnMap);
+
+    SettingsManager::instance()->appSettings()->virtualJoystick()->setRawValue(true);
+
+    runWithMockLink([] { return MockLink::startPX4MockLink(); },
+                    [this, fingerOnMap](QPointer<MockLink>, Vehicle*) {
+                        const auto [viewport, geoMap, cam] = flyViewGeoMap();
+                        QVERIFY_NO_FAILURE();
+                        QList<QQuickItem*> pads;
+                        QVERIFY_TRUE_WAIT((pads = virtualJoystickPads(_rootItem)).size() == 2, TestTimeout::mediumMs());
+                        const auto padCenter = [](const QQuickItem* pad) { return pad->mapToScene(QPointF(pad->width() / 2, pad->height() / 2)).toPoint(); };
+                        QQuickItem* const pad = pads.at(0);
+                        const QPoint thumb = padCenter(pad);
+                        const QPoint finger = fingerOnMap ? viewport->mapToScene(QPointF(viewport->width() / 2, viewport->height() / 3)).toPoint() : padCenter(pads.at(1));
+                        QVERIFY(QMetaObject::invokeMethod(geoMap, "completeCameraAnimations"));
+                        const double distanceBefore = cam->distance();
+
+                        QPointingDevice* const touchScreen = QTest::createTouchDevice();
+                        QTest::QTouchEventSequence touch = QTest::touchEvent(_window, touchScreen, false);
+                        touch.press(0, thumb).commit();
+                        touch.stationary(0).press(1, finger).commit();
+                        QTRY_VERIFY(pad->property("touchActive").toBool());
+                        const QPoint spread(40, 0);
+                        constexpr int steps = 10;
+                        for (int i = 1; i <= steps; i++) {
+                            QVERIFY_NO_FAILURE(commitTouchMove(_window, touch.move(0, thumb - ((spread * i) / steps)).move(1, finger + ((spread * i) / steps))));
+                        }
+                        QVERIFY(pad->property("touchActive").toBool());
+                        QCOMPARE_LT(pad->property("stickPositionX").toDouble(), pad->width() / 2);
+                        QCOMPARE_LT(qAbs(cam->distance() - distanceBefore), 1.0);
+
+                        touch.release(0, thumb - spread).release(1, finger + spread).commit();
+                        QTRY_VERIFY(!pad->property("touchActive").toBool());
+                    });
 }
 
 // 2D/3D mode switch: the mode flips immediately and locks tilt gestures in 2D;
