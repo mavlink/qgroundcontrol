@@ -81,7 +81,7 @@ The settings are:
 - _White house_: direction back to home.
 - _Green line_: Direction to next waypoint.
 
-- **Lock Compass Nose-Up**: Check to rotate the compass rose (default is to rotate the vehicle inside the compass indicateor).
+- **Lock Compass Nose-Up**: Check to rotate the compass rose (default is to rotate the vehicle inside the compass indicator).
 - **Guided Minimum Altitude**: Minimum value for guided actions altitude slider.
 - **Guided Maximum Altitude**: Maximum value for guided actions altitude slider.
 - **Go To Location Max Distance**: The maximum distance that a Go To location can be set from the current vehicle location (in guided mode).
