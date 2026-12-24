@@ -60,8 +60,8 @@ Item {
         Component {
             id: geoMapEngineComponent
 
-            FlyViewGeoMapAdapter {
-                objectName:             "flyViewGeoMapAdapter"
+            FlyViewMapAdapter {
+                objectName:             "flyViewMapAdapter"
                 planMasterController:   _planController
                 rightPanelWidth:        ScreenTools.defaultFontPixelHeight * 9
                 pipView:                _pipView

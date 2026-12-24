@@ -32,7 +32,7 @@ Item {
     property double heading: Number.NaN     ///< Degrees from north, NaN for none
     property bool alert: false              ///< Collision alert
     property real size: ScreenTools.defaultFontPixelHeight * 3
-    property real homeTerrainBias: 0        ///< DEM-vs-AMSL bias at the active vehicle's home (see FlyViewGeoMap)
+    property real homeTerrainBias: 0        ///< DEM-vs-AMSL bias at the active vehicle's home (see FlyViewMap)
 
     readonly property bool _hasAltitude: !isNaN(altitude)
     readonly property var _camera: scene ? scene.camera : null

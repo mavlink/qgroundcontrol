@@ -27,7 +27,7 @@ struct BaseStationMapFixture
         scene.setCamera(&camera);
         surface.setScene(&scene);
         overlay = engine.create(
-            QUrl(QStringLiteral("qrc:/qml/QGroundControl/FlyView/FlyViewGeoBaseStation.qml")),
+            QUrl(QStringLiteral("qrc:/qml/QGroundControl/FlyView/FlyViewBaseStation.qml")),
             {{QStringLiteral("parent"), QVariant::fromValue(window.contentItem())},
              {QStringLiteral("scene"), QVariant::fromValue(&scene)},
              {QStringLiteral("surfaceModel"), QVariant::fromValue(&surface)},

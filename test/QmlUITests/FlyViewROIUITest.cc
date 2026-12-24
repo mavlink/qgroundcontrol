@@ -50,7 +50,7 @@ void FlyViewROIUITestBase::_runROIFromMapClick(bool apmFirmware)
 
             // Click the map to open the click-action drop panel, then choose ROI.
             // Off-center so the click can't land on the vehicle icon (map is centered on the vehicle)
-            QVERIFY(clickItemFraction(QStringLiteral("flyViewGeoMapAdapter"), 0.35, 0.65));
+            QVERIFY(clickItemFraction(QStringLiteral("flyViewMapAdapter"), 0.35, 0.65));
             QVERIFY(clickButton(QStringLiteral("mapClickROI")));
 
             // The relative altitude slider must appear

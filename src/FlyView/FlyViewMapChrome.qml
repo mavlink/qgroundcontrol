@@ -13,7 +13,7 @@ import QGroundControl
 import QGroundControl.Controls
 import QGroundControl.GeoMap
 
-/// View chrome for a FlyViewGeoMap: diagnostic buttons plus the terrain
+/// View chrome for a FlyViewMap: diagnostic buttons plus the terrain
 /// stats overlay, shown only when the GeoMap debug UI setting is on. Hosted
 /// by the Fly View GeoMap engine adapter; the 2D/3D and compass camera
 /// controls live in GeoMapControls.
@@ -23,7 +23,7 @@ Item {
     required property var geoMap
 
     // UI tests look chrome items up by objectName
-    property string objectNamePrefix: "flyViewGeoMap"
+    property string objectNamePrefix: "flyViewMap"
 
     // Margins let the Fly View host push the chrome clear of its own widgets
     property real buttonsTopMargin: ScreenTools.defaultFontPixelWidth

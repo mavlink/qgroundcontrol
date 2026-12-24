@@ -20,7 +20,7 @@ import QGroundControl.GeoMap
 /// is sampled through the camera pick ray at the vehicle's screen position.
 GeoMapItem {
     id: root
-    objectName: "flyViewGeoProximityRadar"
+    objectName: "flyViewProximityRadar"
 
     property var vehicle
     property double heading: vehicle ? vehicle.heading.value : Number.NaN
