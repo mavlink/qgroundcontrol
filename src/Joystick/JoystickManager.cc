@@ -560,7 +560,10 @@ void JoystickManager::_runShellCommand(const CommandAction_t& commandAction)
         }
     });
 #ifdef Q_OS_WIN
-    process->start(QStringLiteral("cmd.exe"), {QStringLiteral("/C"), commandAction.command});
+    // cmd.exe does not understand the \" that QProcess escapes quotes with; /S strips only the outer quotes
+    process->setProgram(QStringLiteral("cmd.exe"));
+    process->setNativeArguments(QStringLiteral("/S /C \"%1\"").arg(commandAction.command));
+    process->start();
 #else
     process->start(QStringLiteral("/bin/sh"), {QStringLiteral("-c"), commandAction.command});
 #endif
