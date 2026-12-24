@@ -117,6 +117,7 @@ bool QGCTileCacheDatabase::_checkSchemaVersion()
             _defaultSet = kInvalidTileSet;
             query.exec("DROP TABLE IF EXISTS TilesDownload");
             query.exec("DROP TABLE IF EXISTS SetTiles");
+            query.exec("DROP TABLE IF EXISTS TileSetAttributions");
             query.exec("DROP TABLE IF EXISTS Tiles");
             query.exec("DROP TABLE IF EXISTS TileSets");
             query.exec("DROP TABLE IF EXISTS DataVersions");
@@ -129,6 +130,7 @@ bool QGCTileCacheDatabase::_checkSchemaVersion()
     _defaultSet = kInvalidTileSet;
     query.exec("DROP TABLE IF EXISTS TilesDownload");
     query.exec("DROP TABLE IF EXISTS SetTiles");
+    query.exec("DROP TABLE IF EXISTS TileSetAttributions");
     query.exec("DROP TABLE IF EXISTS Tiles");
     query.exec("DROP TABLE IF EXISTS TileSets");
     query.exec("DROP TABLE IF EXISTS DataVersions");
@@ -1332,6 +1334,7 @@ DatabaseResult QGCTileCacheDatabase::importSetsMerge(const QString& path, Progre
                         break;
                     }
                     insertSetID = cQuery.lastInsertId().toULongLong();
+                    _copyAttribution(importDB.database(), setID, _database(), insertSetID);
                 }
 
                 quint64 tilesIterated = 0;
@@ -1410,10 +1413,14 @@ DatabaseResult QGCTileCacheDatabase::importMBTiles(const QString& path, const QS
     QSqlQuery source(file.database());
     source.setForwardOnly(true);
     std::optional<TileArea> area;
-    if (source.exec(QStringLiteral("SELECT name, value FROM metadata WHERE name IN ('bounds', 'format')"))) {
+    QString attribution;
+    if (source.exec(QStringLiteral("SELECT name, value FROM metadata WHERE name IN ('attribution', 'bounds', 'format')"))) {
         while (source.next()) {
+            const QString name = source.value(0).toString();
             const QString value = source.value(1).toString();
-            if (source.value(0).toString() == QStringLiteral("bounds")) {
+            if (name == QStringLiteral("attribution")) {
+                attribution = value.trimmed();
+            } else if (name == QStringLiteral("bounds")) {
                 area = mbtilesBounds(value);
             } else if ((value == QStringLiteral("pbf")) || (value == QStringLiteral("mvt"))) {
                 result.errorString = "The file has vector tiles, which cannot be shown";
@@ -1457,6 +1464,10 @@ DatabaseResult QGCTileCacheDatabase::importMBTiles(const QString& path, const QS
         return fail(query);
     }
     const quint64 setID = query.lastInsertId().toULongLong();
+    if (!attribution.isEmpty() && !_saveAttribution(_database(), setID, attribution)) {
+        result.errorString = "Error importing the credit of the map";
+        return result;
+    }
 
     QSqlQuery insertTile(_database());
     QSqlQuery linkTile(_database());
@@ -1565,6 +1576,48 @@ DatabaseResult QGCTileCacheDatabase::importMBTiles(const QString& path, const QS
     return result;
 }
 
+QStringList QGCTileCacheDatabase::importedAttributions()
+{
+    QStringList attributions;
+    if (!_ensureConnected()) {
+        return attributions;
+    }
+    QSqlQuery query(_database());
+    if (!query.exec(QStringLiteral("SELECT DISTINCT attribution FROM TileSetAttributions ORDER BY attribution"))) {
+        qCWarning(QGCTileCacheDatabaseLog) << "Failed to read the credits of the imported maps:" << query.lastError().text();
+    }
+    while (query.next()) {
+        attributions.append(query.value(0).toString());
+    }
+    return attributions;
+}
+
+void QGCTileCacheDatabase::_copyAttribution(QSqlDatabase srcDB, quint64 srcSetID, QSqlDatabase dstDB, quint64 dstSetID)
+{
+    QSqlQuery query(srcDB);
+    if (!query.prepare(QStringLiteral("SELECT attribution FROM TileSetAttributions WHERE setID = ?"))) {
+        return;
+    }
+    query.addBindValue(srcSetID);
+    if (query.exec() && query.next()) {
+        (void) _saveAttribution(dstDB, dstSetID, query.value(0).toString());
+    }
+}
+
+bool QGCTileCacheDatabase::_saveAttribution(QSqlDatabase db, quint64 setID, const QString& attribution)
+{
+    QSqlQuery query(db);
+    if (query.prepare(QStringLiteral("INSERT INTO TileSetAttributions(setID, attribution) VALUES(?, ?)"))) {
+        query.addBindValue(setID);
+        query.addBindValue(attribution);
+        if (query.exec()) {
+            return true;
+        }
+    }
+    qCWarning(QGCTileCacheDatabaseLog) << "Failed to save the credit of a tile set:" << query.lastError().text();
+    return false;
+}
+
 DatabaseResult QGCTileCacheDatabase::exportSets(const QList<TileSetRecord>& sets, const QString& path, ProgressCallback progressCb)
 {
     DatabaseResult result;
@@ -1655,6 +1708,7 @@ DatabaseResult QGCTileCacheDatabase::exportSets(const QList<TileSetRecord>& sets
         }
 
         const quint64 exportSetID = exportQuery.lastInsertId().toULongLong();
+        _copyAttribution(_database(), set.setID, exportDB.database(), exportSetID);
 
         quint64 skippedTiles = 0;
         while (query.next()) {
@@ -1787,6 +1841,13 @@ bool QGCTileCacheDatabase::_createDB(QSqlDatabase db, bool createDefault)
                     "provider TEXT PRIMARY KEY NOT NULL, "
                     "version TEXT NOT NULL)")) {
         qCWarning(QGCTileCacheDatabaseLog) << "Map Cache SQL error (create DataVersions db):" << query.lastError().text();
+    }
+
+    // The credits of imported maps. A table of its own, as caches from before it get it added on opening
+    if (!query.exec("CREATE TABLE IF NOT EXISTS TileSetAttributions ("
+                    "setID INTEGER PRIMARY KEY NOT NULL REFERENCES TileSets(setID) ON DELETE CASCADE, "
+                    "attribution TEXT NOT NULL)")) {
+        qCWarning(QGCTileCacheDatabaseLog) << "Map Cache SQL error (create TileSetAttributions db):" << query.lastError().text();
     }
 
     static const char* indexStatements[] = {

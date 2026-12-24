@@ -30,6 +30,7 @@ protected:
 
 public:
     int maximumZoom() const final { return 22; }
+    QString attribution() const final { return QStringLiteral("Google Maps"); }
 
 private:
     void _getSecGoogleWords(int x, int y, QString& sec1, QString& sec2) const;

@@ -153,7 +153,7 @@ GeoMapView {
     MapScale {
         objectName: "offlineMapEditor_mapScale"
         anchors.leftMargin: ScreenTools.defaultFontPixelWidth / 2
-        anchors.bottomMargin: anchors.leftMargin
+        anchors.bottomMargin: anchors.leftMargin + _map.attributionHeight
         anchors.left: parent.left
         anchors.bottom: parent.bottom
         mapControl: _map

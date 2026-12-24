@@ -315,7 +315,8 @@ void QGCMapEngineManagerTest::_importTellsTheUserOfTerrainItLeftOut()
 void QGCMapEngineManagerTest::_importedMBTilesFileIsATileSetOfItsName()
 {
     const QString path = tempFilePath(QStringLiteral("Imported Field.mbtiles"));
-    QVERIFY(MBTilesTestFile::create(path, QString(), QStringLiteral("(3, 4, 5, x'%1')").arg(MBTilesTestFile::kPngHex)));
+    QVERIFY(MBTilesTestFile::create(path, QStringLiteral("('attribution', '<img src=\"logo.png\"><a href=\"https://a.example\">&copy; A &amp; B</a>\n<b>2026</b>')"),
+                                    QStringLiteral("(3, 4, 5, x'%1')").arg(MBTilesTestFile::kPngHex)));
 
     getQGCMapEngine()->ensureInitialized();
     QGCMapEngineManager manager;
@@ -325,7 +326,10 @@ void QGCMapEngineManagerTest::_importedMBTilesFileIsATileSetOfItsName()
     QTRY_COMPARE_WITH_TIMEOUT(manager.importAction(), QGCMapEngineManager::ImportAction::ActionDone, TestTimeout::mediumMs());
     QVERIFY2(manager.errorMessage().isEmpty(), qPrintable(manager.errorMessage()));
 
-    const QString importedMap = QStringLiteral("MBTiles Imported");
+    // The text of the credit in the file, which is HTML
+    QCOMPARE(manager.importedAttribution(), QStringLiteral("© A & B 2026"));
+
+    const QString importedMap = QGCMapEngineManager::importedMap();
     QCOMPARE(importedSpy.count(), 1);
     QCOMPARE(importedSpy.first().first().toString(), importedMap);
     // Offered to look at, but not to download
@@ -343,6 +347,7 @@ void QGCMapEngineManagerTest::_importedMBTilesFileIsATileSetOfItsName()
             QVERIFY(getQGCMapEngine()->addTask(new QGCDeleteTileSetTask(tileSet->id())));
         }
     }
+    QTRY_VERIFY_WITH_TIMEOUT(manager.importedAttribution().isEmpty(), TestTimeout::mediumMs());
 }
 
 void QGCMapEngineManagerTest::_newSetTileCountIncludesEveryZoomOfItsTerrain()

@@ -51,6 +51,7 @@ endif()
 target_link_libraries(
     QGCMapTiles
     PRIVATE
+        Qt6::Gui
         Qt6::Positioning
         QGCAppMessages
         QGCCompression

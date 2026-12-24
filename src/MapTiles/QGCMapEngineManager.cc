@@ -9,6 +9,7 @@
 #include <QtCore/QStandardPaths>
 #include <QtCore/QStorageInfo>
 #include <QtCore/QTemporaryDir>
+#include <QtGui/QTextDocumentFragment>
 #include <QtQml/QQmlEngine>
 
 #include "AppMessages.h"
@@ -65,6 +66,9 @@ QGCMapEngineManager::QGCMapEngineManager(QObject* parent)
     (void) qmlRegisterUncreatableType<QGCMapEngineManager>("QGroundControl.QGCMapEngineManager", 1, 0, "QGCMapEngineManager", "Reference only");
 
     (void) connect(getQGCMapEngine(), &QGCMapEngine::updateTotals, this, &QGCMapEngineManager::_updateTotals, Qt::UniqueConnection);
+
+    (void) connect(getQGCMapEngine(), &QGCMapEngine::importedAttributionsChanged, this, &QGCMapEngineManager::_updateImportedAttribution);
+    _updateImportedAttribution();
 
     _repairMapSettings();
     _updateChosenMap();
@@ -287,6 +291,38 @@ int QGCMapEngineManager::maximumZoom(const QString& mapType)
 {
     const SharedMapProvider provider = UrlFactory::getMapProviderFromProviderType(mapType);
     return provider ? provider->maximumZoom() : QGC_MAX_MAP_ZOOM;
+}
+
+QString QGCMapEngineManager::mapAttribution(const QString& mapType)
+{
+    const SharedMapProvider provider = UrlFactory::getMapProviderFromProviderType(mapType);
+    return provider ? provider->attribution() : QString();
+}
+
+QString QGCMapEngineManager::terrainAttribution()
+{
+    return mapAttribution(QString::fromLatin1(QGCTerrainElevationProvider::kProviderKey));
+}
+
+QString QGCMapEngineManager::importedMap()
+{
+    return QString::fromLatin1(ImportedMapProvider::kProviderKey);
+}
+
+void QGCMapEngineManager::_updateImportedAttribution()
+{
+    QStringList credits;
+    for (const QString& html : getQGCMapEngine()->importedAttributions()) {
+        const QString credit = QTextDocumentFragment::fromHtml(html).toPlainText().remove(QChar::ObjectReplacementCharacter).simplified();
+        if (!credit.isEmpty() && !credits.contains(credit)) {
+            credits.append(credit);
+        }
+    }
+    const QString attribution = credits.join(" | "_L1);
+    if (attribution != _importedAttribution) {
+        _importedAttribution = attribution;
+        emit importedAttributionChanged();
+    }
 }
 
 QString QGCMapEngineManager::_mapOfSettings()
@@ -631,7 +667,7 @@ void QGCMapEngineManager::_actionCompleted()
     if (oldState == ImportAction::ActionImporting) {
         _reloadTileSets();
         QGCMapEngine* const mapEngine = getQGCMapEngine();
-        emit mapEngine->tilesChanged(QString::fromLatin1(ImportedMapProvider::kProviderKey));
+        emit mapEngine->tilesChanged(importedMap());
     }
 }
 

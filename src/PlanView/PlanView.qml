@@ -337,6 +337,8 @@ Item {
             showScale: true
             controlsLeftMargin: _root._leftToolWidth + _root._toolsMargin
             controlsTopMargin: _root._toolsMargin
+            attributionLeftMargin: _root._leftToolWidth + _root._margin
+            attributionBottomMargin: (missionStatus.visible ? mainPlanViewArea.height - missionStatus.y : 0) + _root._margin
 
             onMapClicked: (mouse) => {
                 if (!geoMap.tracingMissionItemArea) {

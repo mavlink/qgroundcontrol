@@ -93,6 +93,8 @@ public:
     /// They take the place of the same tiles of a file imported before. If anything fails, the cache stays as it was.
     /// @param replace deletes every other tile and offline tile set
     DatabaseResult importMBTiles(const QString& path, const QString& setName, bool replace, ProgressCallback progressCb);
+    /// The credits that the imported MBTiles files ask for, each once, as the files have them: they can be HTML
+    QStringList importedAttributions();
     DatabaseResult exportSets(const QList<TileSetRecord>& sets, const QString& path, ProgressCallback progressCb);
 
     // Exposed for unit tests only
@@ -138,6 +140,9 @@ private:
     /// Records in an exported file the data version of the tiles it holds, for providers that
     /// have one. An import leaves out such tiles when it cannot tell their version.
     void _exportDataVersions(QSqlDatabase exportDB);
+    /// Gives a tile set that was copied to another cache the credit of the original. A cache of an earlier version has none.
+    static void _copyAttribution(QSqlDatabase srcDB, quint64 srcSetID, QSqlDatabase dstDB, quint64 dstSetID);
+    static bool _saveAttribution(QSqlDatabase db, quint64 setID, const QString& attribution);
     QString _deduplicateSetName(const QString& name);
     quint64 _copyTilesForSet(QSqlDatabase srcDB, quint64 srcSetID, quint64 dstSetID, quint64& currentCount, quint64 tileCount, int& lastProgress, ProgressCallback progressCb,
                              quint64* tilesIteratedOut, const QSet<int>& skippedTypes, bool useTransaction = true);

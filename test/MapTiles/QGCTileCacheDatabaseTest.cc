@@ -1729,7 +1729,7 @@ void QGCTileCacheDatabaseTest::_testSchema()
     };
 
     QStringList expectedTables = tables.keys();
-    expectedTables << QStringLiteral("DataVersions");
+    expectedTables << QStringLiteral("DataVersions") << QStringLiteral("TileSetAttributions");
     expectedTables.sort();
     QCOMPARE(namesOf(QStringLiteral("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")), expectedTables);
 
@@ -1862,6 +1862,52 @@ void QGCTileCacheDatabaseTest::_testImportMBTilesReplacesTilesImportedBefore()
     QCOMPARE(
         tileCacheRows(*db, QStringLiteral("SELECT name, numTiles, (SELECT COUNT(*) FROM SetTiles S WHERE S.setID = T.setID) FROM TileSets T WHERE defaultSet = 0 ORDER BY setID")),
         (QStringList{QStringLiteral("field|2|2"), QStringLiteral("field 0001|2|2")}));
+}
+
+void QGCTileCacheDatabaseTest::_testCreditOfAnImportedMapStaysWithItsTileSet_data()
+{
+    QTest::addColumn<bool>("replace");
+    QTest::addColumn<bool>("earlierVersion");  // the exported file has no table of the credits
+
+    QTest::newRow("merged") << false << false;
+    QTest::newRow("in place of the cache") << true << false;
+    QTest::newRow("merged, of an earlier version") << false << true;
+    QTest::newRow("in place of the cache, of an earlier version") << true << true;
+}
+
+void QGCTileCacheDatabaseTest::_testCreditOfAnImportedMapStaysWithItsTileSet()
+{
+    QFETCH(bool, replace);
+    QFETCH(bool, earlierVersion);
+
+    auto db = _createInitializedDB();
+    QVERIFY(db);
+    QVERIFY(db->importedAttributions().isEmpty());
+    const QString credit = QStringLiteral("<a href=\"https://a.example\">&copy; A</a>");
+    const QString path = tempFilePath(QStringLiteral("field.mbtiles"));
+    QVERIFY(MBTilesTestFile::create(path, QStringLiteral("('attribution', ' %1 ')").arg(credit), QStringLiteral("(1, 0, 0, x'%1')").arg(MBTilesTestFile::kPngHex)));
+    // The credit of both sets is named once
+    QVERIFY(db->importMBTiles(path, QStringLiteral("field"), false, nullptr).success);
+    QVERIFY(db->importMBTiles(path, QStringLiteral("field"), false, nullptr).success);
+    QCOMPARE(db->importedAttributions(), QStringList{credit});
+
+    const QString exportPath = tempFilePath(QStringLiteral("export.db"));
+    QVERIFY(db->exportSets(db->getTileSets(), exportPath, nullptr).success);
+    for (const TileSetRecord& set : db->getTileSets()) {
+        if (!set.defaultSet) {
+            QCOMPARE(db->importedAttributions(), QStringList{credit});
+            QVERIFY(db->deleteTileSet(set.setID));
+        }
+    }
+    QVERIFY(db->importedAttributions().isEmpty());
+
+    if (earlierVersion) {
+        const QGCSqlHelper::ScopedConnection file(exportPath, /*readOnly=*/false, QStringLiteral("EarlierVersion"));
+        QVERIFY(QSqlQuery(file.database()).exec(QStringLiteral("DROP TABLE TileSetAttributions")));
+    }
+    const DatabaseResult result = replace ? db->importSetsReplace(exportPath, nullptr) : db->importSetsMerge(exportPath, nullptr);
+    QVERIFY2(result.success, qPrintable(result.errorString));
+    QCOMPARE(db->importedAttributions(), earlierVersion ? QStringList() : QStringList{credit});
 }
 
 void QGCTileCacheDatabaseTest::_testImportMBTilesWithoutBoundsHasTheAreaOfItsTiles_data()

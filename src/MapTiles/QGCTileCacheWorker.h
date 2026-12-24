@@ -68,6 +68,8 @@ signals:
     void updateTotals(quint32 totaltiles, quint64 totalsize, quint32 defaulttiles, quint64 defaultsize);
     /// Opening the cache deleted these offline tile sets: their provider was removed
     void retiredTileSetsDeleted(const QStringList& names);
+    /// The cache was opened, or its tile sets changed (QGCTileCacheDatabase::importedAttributions)
+    void importedAttributionsRead(const QStringList& attributions);
 
 protected:
     void run() final;

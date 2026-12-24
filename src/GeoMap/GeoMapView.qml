@@ -40,6 +40,14 @@ GeoMap {
     property real controlsLeftMargin: ScreenTools.defaultFontPixelWidth * 0.75
     property real controlsTopMargin: ScreenTools.defaultFontPixelWidth * 0.75
 
+    /// false: the imagery and the terrain are not credited, for a map that is a small picture beside a larger one
+    property bool showAttribution: true
+    /// Larger margins keep the credit clear of what a view puts in the bottom left corner
+    property alias attributionLeftMargin: attribution.leftMargin
+    property alias attributionBottomMargin: attribution.bottomMargin
+    /// For a view to put its own controls above the credit
+    readonly property real attributionHeight: attribution.visible ? attribution.height : 0
+
     /// A polygon or polyline on this map is being traced with its tools: map clicks add its vertices
     property bool tracing: false
 
@@ -205,6 +213,23 @@ GeoMap {
                 visible: root.showScale && root.camera.mode === GeoMapCamera.Mode2D && root.camera.isTopDown
             }
         }
+    }
+
+    MapAttribution {
+        id: attribution
+        objectName: "mapAttribution"
+        z: 1  // Above the content that views add
+        map: root
+        text: {
+            const manager = QGroundControl.mapEngineManager
+            const credits = [root.mapType === manager.importedMap ? manager.importedAttribution : manager.mapAttribution(root.mapType)]
+            // The relief is drawn in 3D only
+            if (root.terrain && root.camera.mode === GeoMapCamera.Mode3D) {
+                credits.push(manager.terrainAttribution)
+            }
+            return credits.filter((credit) => credit !== "").join(" | ")
+        }
+        visible: root.showAttribution && text !== ""
     }
 
     QGCPopupDialogFactory {

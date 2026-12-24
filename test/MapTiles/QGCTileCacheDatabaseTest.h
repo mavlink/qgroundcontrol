@@ -58,6 +58,8 @@ private slots:
     void _testExportImportNoLingeringConnections();
     void _testImportMBTiles();
     void _testImportMBTilesReplacesTilesImportedBefore();
+    void _testCreditOfAnImportedMapStaysWithItsTileSet_data();
+    void _testCreditOfAnImportedMapStaysWithItsTileSet();
     void _testImportMBTilesWithoutBoundsHasTheAreaOfItsTiles_data();
     void _testImportMBTilesWithoutBoundsHasTheAreaOfItsTiles();
     void _testImportMBTilesInPlaceOfTheCache_data();

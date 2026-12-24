@@ -366,6 +366,22 @@ void MapProviderTest::_testOfflineTileSetsAreOfMapsThatAllowThem()
     QCOMPARE(QGCMapEngineManager::mapList(), downloadable);
 }
 
+// --- Credits ---
+
+void MapProviderTest::_testMapsOfKnownSourcesHaveACredit()
+{
+    // The user sets the URL of the one and imports the files of the other, which can name whom to credit
+    const QStringList unknownSource = {QStringLiteral("CustomURL Custom"), QStringLiteral("MBTiles Imported")};
+    for (const SharedMapProvider& provider : UrlFactory::getProviders()) {
+        QVERIFY2(provider->attribution().isEmpty() == unknownSource.contains(provider->getMapName()), qPrintable(provider->getMapName()));
+    }
+
+    QCOMPARE(QGCMapEngineManager::mapAttribution(QStringLiteral("OpenStreetMap")), QStringLiteral("© OpenStreetMap contributors"));
+    // Mapbox asks for one more on its satellite styles
+    QCOMPARE(QGCMapEngineManager::mapAttribution(QStringLiteral("Mapbox Streets")), QStringLiteral("© Mapbox © OpenStreetMap"));
+    QCOMPARE(QGCMapEngineManager::mapAttribution(QStringLiteral("Mapbox Hybrid")), QStringLiteral("© Mapbox © OpenStreetMap © Maxar"));
+}
+
 // --- Tile requests ---
 
 void MapProviderTest::_testRequestIdentity_data()

@@ -42,6 +42,7 @@ protected:
 
 public:
     int maximumZoom() const final { return _maximumZoom; }
+    QString attribution() const final { return QStringLiteral("Source: Geospatial Information Authority of Japan"); }
 
 private:
     QString _getURL(int x, int y, int zoom) const final;
@@ -99,6 +100,8 @@ public:
                       MapProvider::SatelliteMapDay)
     {}
 
+    QString attribution() const final { return QStringLiteral("© LINZ CC BY 4.0 © Imagery Basemap contributors"); }
+
 private:
     QString _getURL(int x, int y, int zoom) const final;
 
@@ -111,6 +114,8 @@ public:
     OpenAIPMapProvider()
         : MapProvider(QStringLiteral("OpenAIP"), QStringLiteral("https://www.openaip.net"), QStringLiteral("png"), QGC_AVERAGE_TILE_SIZE, MapProvider::CustomMap)
     {}
+
+    QString attribution() const final { return QStringLiteral("© openAIP (CC BY-NC 4.0)"); }
 
 private:
     QString _getURL(int x, int y, int zoom) const final;
@@ -132,6 +137,7 @@ public:
     const char* userAgent() const final { return "QGroundControl"; }
     bool allowsOfflineDownload() const final { return false; }
     bool isRefusalImage(QByteArrayView image) const final;
+    QString attribution() const final { return QStringLiteral("© OpenStreetMap contributors"); }
 
 private:
     QString _getURL(int x, int y, int zoom) const final;
@@ -149,6 +155,7 @@ protected:
 
 public:
     int maximumZoom() const final { return 18; }
+    QString attribution() const final { return QStringLiteral("© Kartverket"); }
 
 private:
     QString _getURL(int x, int y, int zoom) const final;
@@ -181,6 +188,7 @@ public:
     {}
 
     int maximumZoom() const final { return 15; }
+    QString attribution() const final { return QStringLiteral("© Norwegian Polar Institute"); }
 
 private:
     QString _getURL(int x, int y, int zoom) const final;
@@ -198,6 +206,7 @@ public:
     {}
 
     int maximumZoom() const final { return 20; }
+    QString attribution() const final { return QStringLiteral("© Eniro"); }
 
 private:
     QString _getURL(int x, int y, int zoom) const final;
@@ -212,6 +221,9 @@ protected:
         : MapProvider(mapName, QStringLiteral("https://mapquest.com"), QStringLiteral("jpg"), QGC_AVERAGE_TILE_SIZE, mapType)
         , _mapTypeId(mapTypeId)
     {}
+
+public:
+    QString attribution() const final { return QStringLiteral("© MapQuest"); }
 
 private:
     QString _getURL(int x, int y, int zoom) const final;
@@ -246,6 +258,7 @@ protected:
 
 public:
     int maximumZoom() const final { return 19; }
+    QString attribution() const final { return QStringLiteral("© VWorld"); }
 
 private:
     QString _getURL(int x, int y, int zoom) const final;

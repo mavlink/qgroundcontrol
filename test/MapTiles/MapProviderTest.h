@@ -39,6 +39,7 @@ private slots:
     void _testNoUrlWithoutTheUsersAccess();
     void _testTileHashNamesTheSource();
     void _testOfflineTileSetsAreOfMapsThatAllowThem();
+    void _testMapsOfKnownSourcesHaveACredit();
     void _testRequestIdentity_data();
     void _testRequestIdentity();
     void _testTileUrlScheme_data();

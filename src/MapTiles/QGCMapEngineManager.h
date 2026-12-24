@@ -29,6 +29,7 @@ class QGCMapEngineManager : public QObject
     // clang-format off
     Q_PROPERTY(QStringList mapList         READ mapList         CONSTANT)
     Q_PROPERTY(QStringList mapProviderList READ mapProviderList CONSTANT)
+    Q_PROPERTY(QString     importedMap     READ importedMap     CONSTANT)
 
     Q_PROPERTY(bool                fetchElevation MEMBER _fetchElevation                       NOTIFY fetchElevationChanged)
     Q_PROPERTY(bool                importReplace  MEMBER _importReplace                        NOTIFY importReplaceChanged)
@@ -36,6 +37,8 @@ class QGCMapEngineManager : public QObject
     Q_PROPERTY(int                 actionProgress READ   actionProgress                        NOTIFY actionProgressChanged)
     Q_PROPERTY(int                 selectedCount  READ   selectedCount                         NOTIFY selectedCountChanged)
     Q_PROPERTY(QmlObjectListModel* tileSets       READ   tileSets                              NOTIFY tileSetsChanged)
+    Q_PROPERTY(QString             terrainAttribution READ terrainAttribution                CONSTANT)
+    Q_PROPERTY(QString             importedAttribution READ importedAttribution              NOTIFY importedAttributionChanged)
     Q_PROPERTY(QString             chosenMap      READ   chosenMap                             NOTIFY chosenMapChanged)
     Q_PROPERTY(QString             errorMessage   READ   errorMessage                          NOTIFY errorMessageChanged)
     Q_PROPERTY(QString             tileCountStr   READ   tileCountStr                          NOTIFY tileCountChanged)
@@ -86,6 +89,8 @@ public:
     Q_INVOKABLE static QStringList mapTypeList(const QString& provider);
     /// The deepest zoom level that a map has tiles of
     Q_INVOKABLE static int maximumZoom(const QString& mapType);
+    /// The credit to show on a map, see MapProvider::attribution. That of importedMap is importedAttribution
+    Q_INVOKABLE static QString mapAttribution(const QString& mapType);
     Q_INVOKABLE static void saveSetting(const QString& key, const QString& value);
 
     /// Drops from the list the tile sets that the tile cache deleted for their data version
@@ -108,6 +113,14 @@ public:
     /// Name of the map that the user chose. The settings hold it as a provider and a type, which are set one after the
     /// other: while they name no map, the one chosen before stays.
     QString chosenMap() const { return _chosenMap; }
+
+    /// The credit to show on a map that draws the relief
+    static QString terrainAttribution();
+
+    /// Name of the map of the tiles imported from MBTiles files
+    static QString importedMap();
+    /// The credit to show on importedMap: those of all imported files, as it shows the tiles of every one
+    const QString& importedAttribution() const { return _importedAttribution; }
 
     QString errorMessage() const { return _errorMessage; }
 
@@ -153,6 +166,7 @@ signals:
     void fetchElevationChanged();
     void freeDiskSpaceChanged();
     void importActionChanged();
+    void importedAttributionChanged();
     void importReplaceChanged();
     void selectedCountChanged();
     void tileCountChanged();
@@ -184,6 +198,7 @@ private:
     /// earlier versions the provider of OpenStreetMap was "Street".
     static void _repairMapSettings();
     void _updateChosenMap();
+    void _updateImportedAttribution();
     /// @param anew true to list new objects for every set, as when the cache was replaced or reset
     void _fetchTileSets(bool anew);
     /// Loads every tile set anew: for when their ids no longer stand for the same sets
@@ -210,6 +225,7 @@ private:
     int _actionProgress = 0;
     quint64 _setID = UINT64_MAX;
     QString _chosenMap;
+    QString _importedAttribution;
     QString _errorMessage;
     bool _fetchElevation = true;
     bool _importReplace = false;

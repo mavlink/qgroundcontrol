@@ -104,6 +104,7 @@ void QGCMapEngine::init(const QString& databasePath)
     m_worker->setSourceSuffixes(UrlFactory::sourceSuffixes());
     (void) connect(m_worker, &QGCCacheWorker::updateTotals, this, &QGCMapEngine::_updateTotals);
     (void) connect(m_worker, &QGCCacheWorker::retiredTileSetsDeleted, this, &QGCMapEngine::_retiredTileSetsDeleted);
+    (void) connect(m_worker, &QGCCacheWorker::importedAttributionsRead, this, &QGCMapEngine::_importedAttributionsRead);
     for (const SharedMapProvider& provider : UrlFactory::getProviders()) {
         for (const Fact* const setting : provider->sourceSettings()) {
             // The worker is the context, as shutdown() deletes it
@@ -258,6 +259,14 @@ void QGCMapEngine::_updateTotals(quint32 totaltiles, quint64 totalsize, quint32 
             task->deleteLater();
             m_pruning = false;
         }
+    }
+}
+
+void QGCMapEngine::_importedAttributionsRead(const QStringList& attributions)
+{
+    if (attributions != m_importedAttributions) {
+        m_importedAttributions = attributions;
+        emit importedAttributionsChanged();
     }
 }
 

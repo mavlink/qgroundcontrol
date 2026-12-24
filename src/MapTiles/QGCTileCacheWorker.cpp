@@ -92,6 +92,7 @@ void QGCCacheWorker::run()
         if (_database->connectDB()) {
             _database->deleteBingNoTileTiles();
             _database->adoptTilesWithoutSource(_sourceSuffixes);
+            emit importedAttributionsRead(_database->importedAttributions());
         }
     }
 
@@ -394,6 +395,7 @@ void QGCCacheWorker::_deleteTileSet(QGCMapTask* mtask)
         return;
     }
     _releasePending = true;
+    emit importedAttributionsRead(_database->importedAttributions());
     _emitTotals();
     task->setTileSetDeleted();
 }
@@ -481,6 +483,7 @@ void QGCCacheWorker::_importSets(QGCMapTask* mtask)
 
     if (_database->isValid()) {
         _database->adoptTilesWithoutSource(task->sourceSuffixes());
+        emit importedAttributionsRead(_database->importedAttributions());
     }
 
     if (task->replace() && _database->isValid()) {

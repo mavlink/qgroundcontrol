@@ -8,10 +8,15 @@
 #include <QtTest/QTest>
 
 #include "Fact.h"
+#include "FlightMapSettings.h"
 #include "GeoMapCamera.h"
 #include "GeoScene.h"
+#include "MBTilesTestFile.h"
 #include "MapPositionTracker.h"
 #include "MockLink.h"
+#include "QGCCachedTileSet.h"
+#include "QGCMapEngineManager.h"
+#include "QmlObjectListModel.h"
 #include "SettingsManager.h"
 #include "Vehicle.h"
 #include "VideoSettings.h"
@@ -85,6 +90,66 @@ void FlyViewOccluderUITest::_testHiddenTilesOccludeShowButtonOnly()
     QVERIFY(clickButton(QStringLiteral("flyViewTilesShowButton")));
     QTRY_COMPARE(tiles->height(), tileHeight);
     QCOMPARE(occluder(), sceneRect(tiles));
+
+    stopUI();
+}
+
+// The credit of the map is in the corner of the tool strip and the tile strip, which must not cover it
+void FlyViewOccluderUITest::_testMapCreditIsClearOfTheWidgets()
+{
+    FlightMapSettings* const mapSettings = SettingsManager::instance()->flightMapSettings();
+    mapSettings->mapProvider()->setRawValue(QStringLiteral("Bing"));
+    mapSettings->mapType()->setRawValue(QStringLiteral("Hybrid"));
+    SettingsManager::instance()->videoSettings()->videoSource()->setRawValue(QString::fromLatin1(VideoSettings::videoSourceUDPH264));
+
+    QVERIFY_NO_FAILURE(startUI());
+    const auto [mapItem, geoMap, cam] = flyView().geoMap();
+    QVERIFY_NO_FAILURE();
+
+    const QQuickItem* const credit = findVisibleItem(_rootItem, QStringLiteral("mapAttribution"), TestTimeout::mediumMs());
+    QVERIFY2(credit, "the map shows no credit");
+    const auto creditText = [credit] { return credit->property("text").toString(); };
+    QCOMPARE(creditText(), QGCMapEngineManager::mapAttribution(QStringLiteral("Bing Hybrid")));
+
+    const QQuickItem* const toolStrip = findVisibleItem(_rootItem, QStringLiteral("flyViewToolStrip"));
+    QVERIFY2(toolStrip, "tool strip not visible");
+    const QQuickItem* const tiles = findVisibleItem(_rootItem, QStringLiteral("flyViewTiles"), TestTimeout::longMs());
+    QVERIFY2(tiles, "Tiles not visible");
+    QTRY_VERIFY_WITH_TIMEOUT(!sceneRect(credit).intersects(sceneRect(tiles)), TestTimeout::mediumMs());
+    QVERIFY(!sceneRect(credit).intersects(sceneRect(toolStrip)));
+    QVERIFY(sceneRect(mapItem).contains(sceneRect(credit)));
+
+    // 3D draws the relief, whose source is then credited as well
+    const QString imageryCredit = creditText();
+    cam->setMode(GeoMapCamera::Mode::Mode3D);
+    QTRY_COMPARE_WITH_TIMEOUT(creditText(), imageryCredit + QStringLiteral(" | ") + QGCMapEngineManager::terrainAttribution(), TestTimeout::mediumMs());
+    cam->setMode(GeoMapCamera::Mode::Mode2D);
+
+    // No one is known to credit for the source that the user sets
+    mapSettings->mapProvider()->setRawValue(QStringLiteral("CustomURL"));
+    mapSettings->mapType()->setRawValue(QStringLiteral("Custom"));
+    QTRY_VERIFY_WITH_TIMEOUT(!credit->isVisible(), TestTimeout::mediumMs());
+
+    // An imported file can name whom to credit. The credit comes and goes with the file
+    mapSettings->mapProvider()->setRawValue(QStringLiteral("MBTiles"));
+    mapSettings->mapType()->setRawValue(QStringLiteral("Imported"));
+    const QString setName = QStringLiteral("UITest Credit");
+    const QString path = tempFilePath(setName + QStringLiteral(".mbtiles"));
+    QVERIFY(MBTilesTestFile::create(path, QStringLiteral("('attribution', '&copy; A')"), QStringLiteral("(3, 4, 5, x'%1')").arg(MBTilesTestFile::kPngHex)));
+    QGCMapEngineManager* const manager = QGCMapEngineManager::instance();
+    QVERIFY(manager->importSets(path));
+    QTRY_VERIFY_WITH_TIMEOUT(credit->isVisible(), TestTimeout::mediumMs());
+    QCOMPARE(creditText(), QStringLiteral("© A"));
+    QTRY_VERIFY_WITH_TIMEOUT(manager->findName(setName), TestTimeout::mediumMs());
+    for (int i = 0; i < manager->tileSets()->count(); i++) {
+        QGCCachedTileSet* const tileSet = qobject_cast<QGCCachedTileSet*>(manager->tileSets()->get(i));
+        if (tileSet && (tileSet->name() == setName)) {
+            manager->deleteTileSet(tileSet);
+            break;
+        }
+    }
+    QTRY_VERIFY_WITH_TIMEOUT(!credit->isVisible(), TestTimeout::mediumMs());
+    manager->resetAction();
 
     stopUI();
 }
