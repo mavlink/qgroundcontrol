@@ -14,7 +14,7 @@ import QGroundControl.Controls
 import QGroundControl.FlightMap
 import QGroundControl.GeoMap
 
-/// Hosts a FlyViewGeoMap and implements
+/// Hosts a FlyViewMap and implements
 /// the mapControl contract the Fly View overlays consume (pipState,
 /// isSatelliteMap, toCoordinate/fromCoordinate, zoomLevel, ...).
 Item {
@@ -113,7 +113,7 @@ Item {
         return geoMapControl.fromCoordinate(coordinate, clipToViewPort)
     }
 
-    FlyViewGeoMap {
+    FlyViewMap {
         id: geoMapControl
         anchors.fill: parent
         pipMode: root.pipMode
@@ -162,7 +162,7 @@ Item {
         showText: !root.pipMode
     }
 
-    FlyViewGeoMapChrome {
+    FlyViewMapChrome {
         anchors.fill: parent
         geoMap: geoMapControl
         visible: !root.pipMode

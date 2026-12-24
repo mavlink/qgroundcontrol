@@ -3,7 +3,7 @@
 A custom 2D/3D map engine built on Qt Quick 3D. The ground is a mesh shaped by real elevation
 data and draped with standard map tile imagery, viewed through a gesture-driven
 camera that smoothly transitions between a classic top-down 2D map and a tilted 3D
-view. Every map in QGC is a GeoMap: Fly View (`FlyViewGeoMapAdapter.qml` / `FlyViewGeoMap.qml`),
+view. Every map in QGC is a GeoMap: Fly View (`FlyViewMapAdapter.qml` / `FlyViewMap.qml`),
 Plan View (`PlanViewGeoMap.qml`), the offline maps editor (`OfflineMapEditor.qml`) and the Log Viewer
 (`LogViewerMap.qml`) all use it.
 

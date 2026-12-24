@@ -190,7 +190,7 @@ void FlyViewGeoUITest::_testEngineEnabledAtStartup()
     QVERIFY_NO_FAILURE(startUI());
 
     // GeoMap is the Fly View map
-    QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("flyViewGeoMapAdapter"), TestTimeout::longMs()), "GeoMap adapter not visible");
+    QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("flyViewMapAdapter"), TestTimeout::longMs()), "GeoMap adapter not visible");
 
     // The 3D viewport instantiates and the patch repeater populates from the
     // SurfaceModel regardless of render backend
@@ -199,9 +199,9 @@ void FlyViewGeoUITest::_testEngineEnabledAtStartup()
     QTRY_VERIFY_WITH_TIMEOUT(!viewport->findChildren<QObject*>(QStringLiteral("geoMapPatchDelegate")).isEmpty(), TestTimeout::mediumMs());
 
     // Debug chrome stays hidden until the setting is enabled (not reboot-required)
-    QVERIFY2(!findVisibleItem(_rootItem, QStringLiteral("flyViewGeoMapDebugOverlay"), 0), "Debug overlay visible although the debug UI setting is off");
+    QVERIFY2(!findVisibleItem(_rootItem, QStringLiteral("flyViewMapDebugOverlay"), 0), "Debug overlay visible although the debug UI setting is off");
     debugUIFact->setRawValue(true);
-    QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("flyViewGeoMapDebugOverlay")), "Debug overlay not visible");
+    QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("flyViewMapDebugOverlay")), "Debug overlay not visible");
 
     // Tile imagery flows end-to-end: the model is wired to the flight map
     // provider setting and every patch receives an image (the test tile
@@ -296,7 +296,7 @@ void FlyViewGeoUITest::_testCameraViewSavedOutsidePip()
 
     QVERIFY_NO_FAILURE(startUI());
 
-    QQuickItem* const adapter = findVisibleItem(_rootItem, QStringLiteral("flyViewGeoMapAdapter"), TestTimeout::longMs());
+    QQuickItem* const adapter = findVisibleItem(_rootItem, QStringLiteral("flyViewMapAdapter"), TestTimeout::longMs());
     QVERIFY2(adapter, "GeoMap adapter not visible");
     const auto [viewport, geoMap, cam] = flyViewGeoMap();
     QVERIFY_NO_FAILURE();
@@ -361,7 +361,7 @@ void FlyViewGeoUITest::_testCloseInPipKeepsSavedCameraView()
 
     QVERIFY_NO_FAILURE(startUI());
 
-    QQuickItem* const adapter = findVisibleItem(_rootItem, QStringLiteral("flyViewGeoMapAdapter"), TestTimeout::longMs());
+    QQuickItem* const adapter = findVisibleItem(_rootItem, QStringLiteral("flyViewMapAdapter"), TestTimeout::longMs());
     QVERIFY2(adapter, "GeoMap adapter not visible");
     const auto [viewport, sceneRoot, cam] = flyViewGeoMap();
     QVERIFY_NO_FAILURE();
@@ -809,7 +809,7 @@ void FlyViewGeoUITest::_testCircleEditHandles()
     const auto [viewport, geoMap, cam] = flyViewGeoMap();
     QVERIFY_NO_FAILURE();
 
-    auto* const orbitVisuals = geoMap->findChild<QQuickItem*>(QStringLiteral("flyViewGeoOrbitCircle"));
+    auto* const orbitVisuals = geoMap->findChild<QQuickItem*>(QStringLiteral("flyViewOrbitCircle"));
     QVERIFY2(orbitVisuals, "Orbit circle visuals not found");
     auto* const orbitCircle = qobject_cast<QGCMapCircle*>(orbitVisuals->property("mapCircle").value<QObject*>());
     QVERIFY2(orbitCircle, "Orbit QGCMapCircle not found");
@@ -915,9 +915,9 @@ void FlyViewGeoUITest::_testLoiterRadiusEdit()
 
                         const auto [viewport, geoMap, cam] = flyViewGeoMap();
                         QVERIFY_NO_FAILURE();
-                        auto* const gotoItem = geoMap->findChild<QQuickItem*>(QStringLiteral("flyViewGeoGotoLocation"));
+                        auto* const gotoItem = geoMap->findChild<QQuickItem*>(QStringLiteral("flyViewGotoLocation"));
                         QVERIFY2(gotoItem, "Goto location marker not found");
-                        auto* const loiterVisuals = geoMap->findChild<QQuickItem*>(QStringLiteral("flyViewGeoFwdFlightGotoCircle"));
+                        auto* const loiterVisuals = geoMap->findChild<QQuickItem*>(QStringLiteral("flyViewFwdFlightGotoCircle"));
                         QVERIFY2(loiterVisuals, "Loiter circle visuals not found");
                         auto* const loiterRadius = loiterVisuals->property("radius").value<Fact*>();
                         QVERIFY2(loiterRadius, "Loiter radius Fact not found");
@@ -1082,7 +1082,7 @@ void FlyViewGeoUITest::_testPipExitAppliesSharedZoom()
 
     QVERIFY_NO_FAILURE(startUI());
 
-    QQuickItem* const adapter = findVisibleItem(_rootItem, QStringLiteral("flyViewGeoMapAdapter"), TestTimeout::longMs());
+    QQuickItem* const adapter = findVisibleItem(_rootItem, QStringLiteral("flyViewMapAdapter"), TestTimeout::longMs());
     QVERIFY2(adapter, "GeoMap adapter not visible");
     const auto [viewport, geoMap, cam] = flyViewGeoMap();
     QVERIFY_NO_FAILURE();
@@ -1132,7 +1132,7 @@ void FlyViewGeoUITest::_testFitRtkBase()
     SettingsManager::instance()->videoSettings()->videoSource()->setRawValue(QString::fromLatin1(VideoSettings::videoSourceUDPH264));
     runWithMockLink([] { return MockLink::startPX4MockLink(); },
                     [this, settings, mode](QPointer<MockLink>, Vehicle* vehicle) {
-                        auto* adapter = findVisibleItem(_rootItem, QStringLiteral("flyViewGeoMapAdapter"), TestTimeout::longMs());
+                        auto* adapter = findVisibleItem(_rootItem, QStringLiteral("flyViewMapAdapter"), TestTimeout::longMs());
                         QVERIFY(adapter);
                         auto* geoMap = adapter->property("geoMap").value<QQuickItem*>();
                         QVERIFY(geoMap);
@@ -1198,7 +1198,7 @@ void FlyViewGeoUITest::_testCenterRtkBaseWithoutVehicle()
     SettingsManager::instance()->flyViewSettings()->showRtkBaseStation()->setRawValue(true);
     QVERIFY_NO_FAILURE(startUI());
     QVERIFY(!MultiVehicleManager::instance()->activeVehicle());
-    auto* adapter = findVisibleItem(_rootItem, QStringLiteral("flyViewGeoMapAdapter"), TestTimeout::longMs());
+    auto* adapter = findVisibleItem(_rootItem, QStringLiteral("flyViewMapAdapter"), TestTimeout::longMs());
     QVERIFY(adapter);
     auto* camera = adapter->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
     QVERIFY(camera);
@@ -1228,7 +1228,7 @@ void FlyViewGeoUITest::_testFitAirborneRtkVehicle()
     settings->geoMapCameraMode()->setRawValue(static_cast<int>(GeoMapCamera::Mode::Mode3D));
     runWithMockLink([] { return MockLink::startPX4MockLink(); },
                     [this](QPointer<MockLink> link, Vehicle* vehicle) {
-                        auto* adapter = findVisibleItem(_rootItem, QStringLiteral("flyViewGeoMapAdapter"), TestTimeout::longMs());
+                        auto* adapter = findVisibleItem(_rootItem, QStringLiteral("flyViewMapAdapter"), TestTimeout::longMs());
                         QVERIFY(adapter && link);
                         auto* map = adapter->property("geoMap").value<QQuickItem*>();
                         QVERIFY(map);
@@ -1304,7 +1304,7 @@ void FlyViewGeoUITest::_testZoomToMissionFromVehicle()
 
     runWithMockLink([] { return MockLink::startPX4MockLinkWithMission(); },
                     [this, inPip](QPointer<MockLink>, Vehicle* vehicle) {
-                        QQuickItem* const adapter = findVisibleItem(_rootItem, QStringLiteral("flyViewGeoMapAdapter"), TestTimeout::longMs());
+                        QQuickItem* const adapter = findVisibleItem(_rootItem, QStringLiteral("flyViewMapAdapter"), TestTimeout::longMs());
                         QVERIFY2(adapter, "GeoMap adapter not visible");
                         auto* const planController = adapter->property("planMasterController").value<PlanMasterController*>();
                         QVERIFY2(planController, "Fly View PlanMasterController not found");
@@ -1412,7 +1412,7 @@ void FlyViewGeoUITest::_testOverlappingMarkersPicker()
     runWithMockLink(
         [] { return MockLink::startPX4MockLinkWithMission(); },
         [this, mode3D](QPointer<MockLink>, Vehicle* vehicle) {
-            QQuickItem* const adapter = findVisibleItem(_rootItem, QStringLiteral("flyViewGeoMapAdapter"), TestTimeout::longMs());
+            QQuickItem* const adapter = findVisibleItem(_rootItem, QStringLiteral("flyViewMapAdapter"), TestTimeout::longMs());
             QVERIFY2(adapter, "GeoMap adapter not visible");
             auto* const planController = adapter->property("planMasterController").value<PlanMasterController*>();
             QVERIFY2(planController, "Fly View PlanMasterController not found");
@@ -1532,7 +1532,7 @@ void FlyViewGeoUITest::_testMissionLoiterCircleIsNotEditable()
     runWithMockLink([] { return MockLink::startAPMArduPlaneMockLink(MockConfiguration::OptionPreloadMission); },
                     [this](QPointer<MockLink>, Vehicle* vehicle) {
                         QVERIFY(vehicle->fixedWing());
-                        QQuickItem* const adapter = findVisibleItem(_rootItem, QStringLiteral("flyViewGeoMapAdapter"), TestTimeout::longMs());
+                        QQuickItem* const adapter = findVisibleItem(_rootItem, QStringLiteral("flyViewMapAdapter"), TestTimeout::longMs());
                         QVERIFY2(adapter, "GeoMap adapter not visible");
                         auto* const planController = adapter->property("planMasterController").value<PlanMasterController*>();
                         QVERIFY2(planController, "Fly View PlanMasterController not found");
