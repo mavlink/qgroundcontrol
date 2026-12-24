@@ -515,6 +515,8 @@ GeoMapView {
         visible: root._activeVehicle && root._activeVehicle.isROIEnabled
         checked: true
         label: qsTr("ROI here", "Make this a Region Of Interest")
+        // Takes clicks like a marker, so a drag that starts on it still pans the map
+        pickable: true
 
         // The vehicle reports the ROI center as lat/lon only; the commanded
         // height lives in roiRelativeAltitudeMeters (relative to home).
@@ -544,13 +546,10 @@ GeoMapView {
             }
         }
 
-        MouseArea {
-            anchors.fill: parent
-            onClicked: (position) => {
-                const windowPosition = mapToItem(globals.parent, position.x, position.y)
-                const dropPanel = roiEditDropPanelComponent.createObject(mainWindow, { clickRect: Qt.rect(windowPosition.x, windowPosition.y, 0, 0) })
-                dropPanel.open()
-            }
+        onClicked: {
+            const windowPosition = mapToItem(globals.parent, width / 2, height / 2)
+            const dropPanel = roiEditDropPanelComponent.createObject(mainWindow, { clickRect: Qt.rect(windowPosition.x, windowPosition.y, 0, 0) })
+            dropPanel.open()
         }
     }
 

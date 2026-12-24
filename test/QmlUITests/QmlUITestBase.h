@@ -5,6 +5,7 @@
 #include <optional>
 
 #include <QtCore/QHash>
+#include <QtCore/QList>
 #include <QtCore/QPointer>
 #include <QtCore/QUrl>
 #include <QtQml/QQmlAbstractUrlInterceptor>
@@ -115,6 +116,9 @@ protected:
     /// Finds a visible QQuickItem by objectName in the visual tree, polling with
     /// 50ms intervals up to timeoutMs. Returns nullptr if not found within the timeout.
     static QQuickItem* findVisibleItem(QQuickItem* root, const QString& objectName, int timeoutMs = TestTimeout::mediumMs());
+
+    /// The virtual joysticks' thumb pads that show under \a root, in tree order.
+    static QList<QQuickItem*> virtualJoystickPads(QQuickItem* root);
 
     /// Whether every Loader that holds \a item has finished. An asynchronous Loader shows its content while bindings
     /// are still being evaluated and before its onLoaded handler has run.

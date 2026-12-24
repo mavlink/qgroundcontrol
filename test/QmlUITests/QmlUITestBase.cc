@@ -146,6 +146,21 @@ QQuickItem* QmlUITestBase::findVisibleItem(QQuickItem* root, const QString& obje
     }
 }
 
+QList<QQuickItem*> QmlUITestBase::virtualJoystickPads(QQuickItem* root)
+{
+    if (!root || !root->isVisible()) {
+        return {};
+    }
+    if (root->property("touchActive").isValid()) {
+        return {root};
+    }
+    QList<QQuickItem*> pads;
+    for (QQuickItem* const child : root->childItems()) {
+        pads.append(virtualJoystickPads(child));
+    }
+    return pads;
+}
+
 void QmlUITestBase::startUI()
 {
     // Initialise subsystems needed for the full QML UI

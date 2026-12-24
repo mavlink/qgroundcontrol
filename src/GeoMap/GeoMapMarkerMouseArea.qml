@@ -21,7 +21,18 @@ MouseArea {
         return root.marker.mapToItem(root.marker.parent, mouse.x, mouse.y)
     }
 
-    // The map pan DragHandler would otherwise take over past the drag threshold
+    // A marker that does not drag is part of the map: a drag starting on it pans the map
+    function _claimPressForMap() {
+        for (let item = root.parent; item; item = item.parent) {
+            if (item instanceof GeoMap) {
+                item.claimPressForGestures()
+                return
+            }
+        }
+    }
+
+    // The map gestures take over only a press this area hands them (see _claimPressForMap); this keeps a marker drag
+    // from being taken by anything else
     preventStealing: root.draggable
 
     onPressed: (mouse) => {
@@ -35,6 +46,9 @@ MouseArea {
         _grabOffset = Qt.point(root.marker.x + root.marker.anchorPoint.x - pos.x,
                                root.marker.y + root.marker.anchorPoint.y - pos.y)
         _moved = false
+        if (!root.draggable) {
+            _claimPressForMap()
+        }
     }
 
     onPositionChanged: (mouse) => {

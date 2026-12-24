@@ -21,25 +21,6 @@
 
 UT_REGISTER_TEST(FlyViewCameraZoomUITest)
 
-namespace {
-
-/// The virtual joysticks' thumb pads that are shown under @p item, in tree order.
-void collectVirtualJoystickPads(QQuickItem* item, QList<QQuickItem*>& pads)
-{
-    if (!item->isVisible()) {
-        return;
-    }
-    if (item->property("touchActive").isValid()) {
-        pads.append(item);
-        return;
-    }
-    for (QQuickItem* const child : item->childItems()) {
-        collectVirtualJoystickPads(child, pads);
-    }
-}
-
-}  // namespace
-
 void FlyViewCameraZoomUITest::_selectZoomCamera(Vehicle* vehicle, MavlinkCameraControlInterface*& camera)
 {
     QGCCameraManager* const cameraManager = vehicle->cameraManager();
@@ -189,8 +170,7 @@ void FlyViewCameraZoomUITest::_testPinchOnFullSizeVideoStepsZoom()
 
                         // A touch that another item has is none of the pinch's. With a thumb on each virtual joystick, a finger on
                         // the video is the mouse area's press, and each joystick still gets the release of its thumb
-                        QList<QQuickItem*> pads;
-                        collectVirtualJoystickPads(_rootItem, pads);
+                        const QList<QQuickItem*> pads = virtualJoystickPads(_rootItem);
                         QCOMPARE(pads.size(), 2);
                         const auto padCenter = [](const QQuickItem* pad) { return pad->mapToScene(QPointF(pad->width() / 2, pad->height() / 2)).toPoint(); };
                         const QPoint thumbs[] = {padCenter(pads.at(0)), padCenter(pads.at(1))};
@@ -264,8 +244,7 @@ void FlyViewCameraZoomUITest::_testFullScreenReleasesVirtualJoysticks()
                         QVERIFY_NO_FAILURE(_showVideoFullSize());
                         const QQuickItem* const button = findVisibleItem(_rootItem, QStringLiteral("videoViewFullScreenButton"));
                         QVERIFY(button);
-                        QList<QQuickItem*> pads;
-                        collectVirtualJoystickPads(_rootItem, pads);
+                        const QList<QQuickItem*> pads = virtualJoystickPads(_rootItem);
                         QCOMPARE(pads.size(), 2);
                         const auto xAxis = [&pads](int pad) { return pads.at(pad)->property("xAxis").toDouble(); };
                         const auto yAxis = [&pads](int pad) { return pads.at(pad)->property("yAxis").toDouble(); };
@@ -331,12 +310,7 @@ void FlyViewCameraZoomUITest::_testVirtualJoystickThrottleFollowsLayout()
     runWithMockLink([] { return MockLink::startPX4MockLink(); },
                     [this, leftHanded, centers](QPointer<MockLink>, Vehicle*) {
                         QList<QQuickItem*> pads;
-                        QVERIFY_TRUE_WAIT(([&] {
-                                              pads.clear();
-                                              collectVirtualJoystickPads(_rootItem, pads);
-                                              return pads.size() == 2;
-                                          })(),
-                                          TestTimeout::mediumMs());
+                        QVERIFY_TRUE_WAIT((pads = virtualJoystickPads(_rootItem)).size() == 2, TestTimeout::mediumMs());
 
                         for (const bool leftHandedMode : {false, true}) {
                             leftHanded->setRawValue(leftHandedMode);
