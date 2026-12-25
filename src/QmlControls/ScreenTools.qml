@@ -195,11 +195,11 @@ Item {
                     } else {
                         platformFontPointSize = 14;
                     }
-                } else if((Screen.width / realPixelDensity) < 120) {
-                    platformFontPointSize = 11;
-                // Other Android
+                } else if (ScreenToolsController.isAndroid) {
+                    platformFontPointSize = ScreenToolsController.androidFontPointSize(realPixelDensity)
+                // Simulated mobile on a desktop build
                 } else {
-                    platformFontPointSize = 14;
+                    platformFontPointSize = 14
                 }
             } else {
                 platformFontPointSize = _defaultFont.font.pointSize;
