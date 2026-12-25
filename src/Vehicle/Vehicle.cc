@@ -60,6 +60,7 @@
 #include "TerrainProtocolHandler.h"
 #include "TerrainQueryCoordinator.h"
 #include "TrajectoryPoints.h"
+#include "TunePlayer.h"
 #include "VehicleClockFactGroup.h"
 #include "VehicleDistanceSensorFactGroup.h"
 #include "VehicleEFIFactGroup.h"
@@ -727,6 +728,9 @@ void Vehicle::_mavlinkMessageReceived(LinkInterface* link, mavlink_message_t mes
         break;
     case MAVLINK_MSG_ID_FENCE_STATUS:
         _handleFenceStatus(message);
+        break;
+    case MAVLINK_MSG_ID_PLAY_TUNE:
+        _handlePlayTune(message);
         break;
 
     case MAVLINK_MSG_ID_EVENT:
@@ -2946,6 +2950,25 @@ void Vehicle::_handleObstacleDistance(const mavlink_message_t& message)
     mavlink_obstacle_distance_t o;
     mavlink_msg_obstacle_distance_decode(&message, &o);
     _objectAvoidance->update(&o);
+}
+
+void Vehicle::_handlePlayTune(const mavlink_message_t& message)
+{
+    // A tune sent to every system is for vehicles to play
+    if (mavlink_msg_get_target_sysid(&message, mavlink_get_msg_entry(message.msgid)) != MAVLinkProtocol::instance()->getSystemId()) {
+        return;
+    }
+
+    mavlink_play_tune_t playTune;
+    mavlink_msg_play_tune_decode(&message, &playTune);
+    if ((playTune.target_component != MAV_COMP_ID_ALL) && (playTune.target_component != MAVLinkProtocol::getComponentId())) {
+        return;
+    }
+
+    // Neither field is terminated when full
+    QByteArray tune(playTune.tune, static_cast<qsizetype>(qstrnlen(playTune.tune, sizeof(playTune.tune))));
+    (void) tune.append(playTune.tune2, static_cast<qsizetype>(qstrnlen(playTune.tune2, sizeof(playTune.tune2))));
+    TunePlayer::instance()->play({.systemId = message.sysid, .componentId = message.compid}, tune);
 }
 
 void Vehicle::_handleFenceStatus(const mavlink_message_t& message)
