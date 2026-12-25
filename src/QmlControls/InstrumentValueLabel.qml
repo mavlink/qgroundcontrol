@@ -25,7 +25,6 @@ ColumnLayout {
         width:                      _tightHeight * 0.85
         sourceSize.height:          height
         fillMode:                   Image.PreserveAspectFit
-        mipmap:                     true
         smooth:                     true
         color:                      _color
         opacity:                    instrumentValueData.currentOpacity

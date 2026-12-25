@@ -118,8 +118,9 @@ SetupPage {
             anchors.fill:       parent
             anchors.margins:    parent.width * 0.06
             fillMode:           Image.PreserveAspectFit
+            sourceSize.width:   width
+            sourceSize.height:  height
             smooth:             true
-            mipmap:             true
         }
     }
 

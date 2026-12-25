@@ -682,7 +682,6 @@ Item {
         Image {
             id: gcsImage
             source: isNaN(gcsIndicator._gcsHeading) ? "/res/QGCLogoFull.svg" : "/res/QGCLogoArrow.svg"
-            mipmap: true
             antialiasing: true
             fillMode: Image.PreserveAspectFit
             height: ScreenTools.defaultFontPixelHeight * (isNaN(gcsIndicator._gcsHeading) ? 1.75 : 2.5)

@@ -30,7 +30,6 @@ RowLayout {
             width:      ScreenTools.defaultFontPixelWidth * 4
             height:     ScreenTools.defaultFontPixelHeight * 1.33
             fillMode:   Image.PreserveAspectFit
-            mipmap:     true
             color:      qgcPal.textPrimary
             source:     "/InstrumentValueIcons/airplane.svg"
         }

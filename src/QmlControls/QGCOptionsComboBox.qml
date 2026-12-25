@@ -67,7 +67,6 @@ ComboBox {
                     height:             width
                     source:             "/qmlimages/checkbox-check.svg"
                     color:              _itemQGCPal.textPrimary
-                    mipmap:             true
                     fillMode:           Image.PreserveAspectFit
                     sourceSize.height:  height
                     visible:            checked
@@ -144,7 +143,6 @@ ComboBox {
                     height:             width
                     source:             "/qmlimages/checkbox-check.svg"
                     color:              _controlQGCPal.textPrimary
-                    mipmap:             true
                     fillMode:           Image.PreserveAspectFit
                     sourceSize.height:  height
                     visible:            _flashChecked

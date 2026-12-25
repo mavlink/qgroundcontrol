@@ -82,4 +82,21 @@ public:
     DEFINE_SETTINGFACT(temperatureUnits)
     DEFINE_SETTINGFACT(weightUnits)
     DEFINE_SETTINGFACT(coordinateFormat)
+
+    /// Sets every user visible unit setting to the metric or imperial system. Imperial follows the locale, so UK locales keep metric weights.
+    Q_INVOKABLE void setSystemOfUnits(bool metric);
+
+private:
+    struct SystemOfUnits
+    {
+        HorizontalDistanceUnits horizontalDistance;
+        VerticalDistanceUnits verticalDistance;
+        AreaUnits area;
+        SpeedUnits speed;
+        TemperatureUnits temperature;
+        WeightUnits weight;
+    };
+
+    static const SystemOfUnits& _systemOfUnits(bool metric);
+    static const SystemOfUnits& _localeSystemOfUnits();
 };

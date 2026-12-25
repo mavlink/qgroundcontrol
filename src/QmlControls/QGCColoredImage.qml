@@ -41,7 +41,8 @@ Item {
     Image {
         id:                 image
         smooth:             true
-        mipmap:             true
+        // SVGs are rendered at sourceSize, so they need no mipmaps
+        mipmap:             !root._path.toLowerCase().endsWith(".svg")
         antialiasing:       true
         asynchronous:       true
         fillMode:           Image.PreserveAspectFit

@@ -156,7 +156,6 @@ Item {
         id:             pipResizeIcon
         source:         "/qmlimages/pipResize.svg"
         fillMode:       Image.PreserveAspectFit
-        mipmap:         true
         anchors.right:  parent.right
         anchors.top:    parent.top
         visible:        _isExpanded && (ScreenTools.isMobile || pipMouseArea.containsMouse)
@@ -187,7 +186,6 @@ Item {
     Image {
         id:             popupPIP
         source:         "/qmlimages/PiP.svg"
-        mipmap:         true
         fillMode:       Image.PreserveAspectFit
         anchors.left:   parent.left
         anchors.top:    parent.top
@@ -209,7 +207,6 @@ Item {
     Image {
         id:             hidePIP
         source:         "/qmlimages/pipHide.svg"
-        mipmap:         true
         fillMode:       Image.PreserveAspectFit
         anchors.left:   parent.left
         anchors.bottom: parent.bottom
@@ -237,7 +234,6 @@ Item {
             height:             parent.height * 0.75
             sourceSize.height:  height
             source:             "/res/buttonRight.svg"
-            mipmap:             true
             fillMode:           Image.PreserveAspectFit
             anchors.verticalCenter:     parent.verticalCenter
             anchors.horizontalCenter:   parent.horizontalCenter

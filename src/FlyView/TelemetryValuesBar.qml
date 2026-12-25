@@ -35,7 +35,6 @@ Item {
 
             QGCColoredImage {
                 source:             "qrc:/InstrumentValueIcons/lock-open.svg"
-                mipmap:             true
                 width:              ScreenTools.minTouchPixels * 0.75
                 height:             width
                 sourceSize.width:   width

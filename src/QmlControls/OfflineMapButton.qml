@@ -72,7 +72,6 @@ Button {
             height:     sizeLabel.height * 0.8
             sourceSize.height:  height
             source:     "/res/buttonRight.svg"
-            mipmap:     true
             fillMode:   Image.PreserveAspectFit
             color:      qgcPal.textPrimary
             anchors.verticalCenter: parent.verticalCenter

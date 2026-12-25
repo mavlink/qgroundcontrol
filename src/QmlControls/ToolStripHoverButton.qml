@@ -82,7 +82,6 @@ Button {
                 height:                     contentLayoutItem.height * imageScale
                 width:                      contentLayoutItem.width  * imageScale
                 smooth:                     true
-                mipmap:                     true
                 color:                      _currentContentColor
                 fillMode:                   Image.PreserveAspectFit
                 antialiasing:               true
@@ -97,7 +96,6 @@ Button {
                     height:                     contentLayoutItem.height * imageScale
                     width:                      contentLayoutItem.width  * imageScale
                     smooth:                     true
-                    mipmap:                     true
                     color:                      _currentContentColorSecondary
                     fillMode:                   Image.PreserveAspectFit
                     antialiasing:               true

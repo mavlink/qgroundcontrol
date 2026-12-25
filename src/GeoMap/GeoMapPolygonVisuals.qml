@@ -234,7 +234,6 @@ Item {
         QGCColoredImage {
             anchors.fill: parent
             color: "black"
-            mipmap: true
             fillMode: Image.PreserveAspectFit
             source: "/qmlimages/MapCenter.svg"
             sourceSize.height: height
