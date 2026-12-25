@@ -869,10 +869,11 @@
         },
         "jdk": {
           "type": "object",
-          "description": "Temurin JDK that tools/setup/install_android.py installs for Gradle; its major version is android.java_version",
+          "description": "Temurin JDK for Gradle, which tools/setup/install_android.py installs and CI's build-setup downloads (tools/ci/android/jdk_helper.py); its major version is android.java_version",
           "required": [
             "repository",
             "tag",
+            "mirror_url",
             "sha256"
           ],
           "additionalProperties": false,
@@ -883,13 +884,19 @@
             "tag": {
               "$ref": "#/definitions/release_tag"
             },
+            "mirror_url": {
+              "type": "string",
+              "pattern": "^https://",
+              "description": "QGC S3 copy of the release archives, filled by mirror-jdk.yml, that CI falls back to"
+            },
             "sha256": {
               "type": "object",
-              "description": "SHA-256 of the archive for each host of the Android NDK; update together with tag",
+              "description": "SHA-256 of the archive for each host that builds Android; update together with tag",
               "required": [
                 "linux-x86_64",
                 "darwin-x86_64",
-                "darwin-aarch64"
+                "darwin-aarch64",
+                "windows-x86_64"
               ],
               "additionalProperties": false,
               "properties": {
@@ -900,6 +907,9 @@
                   "$ref": "#/definitions/sha256"
                 },
                 "darwin-aarch64": {
+                  "$ref": "#/definitions/sha256"
+                },
+                "windows-x86_64": {
                   "$ref": "#/definitions/sha256"
                 }
               }

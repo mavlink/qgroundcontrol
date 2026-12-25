@@ -50,6 +50,7 @@ STEP_LABELS = {
     "plan": "Plan build setup",
     "free-disk-space": "Free disk space (Linux)",
     "python": "Set up Python",
+    "jdk": "Download JDK",
     "java": "Setup Java Environment",
     "gradle": "Setup Gradle (Android)",
     "cache": "Setup caching",

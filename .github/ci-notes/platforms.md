@@ -132,6 +132,9 @@ loading the whole SDK hung or crashed QGC.
   `android-emulator-test/boot-test.cmake`, since a release APK ignores `am start` arguments. It
   also fails on a crash during exit (`Platform::skipStaticDestructorsAtExit` exists to prevent one).
 - The Linux leg runs Android Lint and the Java unit tests.
+- The JDK is the Temurin archive pinned at `tools.jdk` in `build-config.json`, from its GitHub
+  release or else the copy `mirror-jdk.yml` keeps in S3, not from the Adoptium API. A bump changes
+  the tag and its digests; the mirror fills on the `master` push.
 - `master` pushes also build an App Bundle. It is neither published nor sent to the Play Store.
 
 ## Docker
@@ -429,17 +432,20 @@ delete on `builds/` or `latest/`):
       "Resource": "arn:aws:cloudfront::<account>:distribution/<AWS_DISTRIBUTION_ID>"
     },
     {
-      "Sid": "MirrorGStreamer",
+      "Sid": "MirrorDependencies",
       "Effect": "Allow",
       "Action": ["s3:GetObject", "s3:PutObject", "s3:PutObjectAcl"],
-      "Resource": "arn:aws:s3:::qgroundcontrol/dependencies/gstreamer/*"
+      "Resource": [
+        "arn:aws:s3:::qgroundcontrol/dependencies/gstreamer/*",
+        "arn:aws:s3:::qgroundcontrol/dependencies/jdk/*"
+      ]
     }
   ]
 }
 ```
 
-`MirrorGStreamer` is for `mirror-gstreamer.yml`, which uses the same role. Without
-`s3:GetObject` there it silently re-uploads every file.
+`MirrorDependencies` is for `mirror-gstreamer.yml` and `mirror-jdk.yml`, which use the same role.
+Without `s3:GetObject` there they silently re-upload every file.
 
 **Trust policy.** Publish Builds always presents `refs/heads/master`, even when publishing a tag or
 `Stable*` branch. `Stable_V5.1` still uploads from its own build jobs, so keep its two subjects

@@ -275,10 +275,12 @@
     "jdk": {
       "repository": "adoptium/temurin21-binaries",
       "tag": "jdk-21.0.13.1+2",
+      "mirror_url": "https://qgroundcontrol.s3.us-west-2.amazonaws.com/dependencies/jdk",
       "sha256": {
         "linux-x86_64": "bb8a93f9ae6e7a693b2b721e85dbeff26ae1a77447985a8d7afcdd9c7cf6222e",
         "darwin-x86_64": "1b5eff1741bb83d32e2e19aade71452bb42e40f047c01d3e178d438304c9a26d",
-        "darwin-aarch64": "48067f2b7c958ed104a9d8a5749be7d25220b0a356b4d2d1bcfaab3e16ad0b14"
+        "darwin-aarch64": "48067f2b7c958ed104a9d8a5749be7d25220b0a356b4d2d1bcfaab3e16ad0b14",
+        "windows-x86_64": "bbebea1469996b276683c9299c227b294f85c847039c82633218186a4ad4fbf2"
       }
     }
   }

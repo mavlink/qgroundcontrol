@@ -37,6 +37,7 @@ _JDK_PLATFORM = {
     "linux-x86_64": "x64_linux",
     "darwin-x86_64": "x64_mac",
     "darwin-aarch64": "aarch64_mac",
+    "windows-x86_64": "x64_windows",
 }
 
 
@@ -51,9 +52,10 @@ def host_platform() -> str:
 def jdk_asset(tag: str, platform: str) -> str:
     """Name Temurin's archive of the release *tag*, such as jdk-21.0.13.1+2."""
     version = tag.removeprefix("jdk-")
+    extension = "zip" if platform.startswith("windows-") else "tar.gz"
     return (
         f"OpenJDK{version.split('.')[0]}U-jdk_{_JDK_PLATFORM[platform]}_hotspot_"
-        f"{version.replace('+', '_')}.tar.gz"
+        f"{version.replace('+', '_')}.{extension}"
     )
 
 

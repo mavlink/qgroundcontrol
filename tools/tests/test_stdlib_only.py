@@ -26,6 +26,7 @@ PRE_SETUP_PYTHON_SCRIPTS: tuple[str, ...] = (
     "deploy/multipass/run_multipass.py",
     "deploy/vagrant/run_vagrant.py",
     "tools/analyze.py",  # analysis.yml's cppcheck job
+    "tools/ci/android/jdk_helper.py",
     "tools/ci/cache/gh_cache_cleanup.py",
     "tools/ci/gstreamer/mirror_gstreamer.py",
     "tools/ci/planning/analysis_matrix.py",

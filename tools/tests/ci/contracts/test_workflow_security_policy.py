@@ -28,9 +28,9 @@ COMMIT_SHA = re.compile(r"[0-9a-f]{40}")
 VERSION_TAG = re.compile(r"v\d+(?:\.\d+){0,2}")
 # Events whose jobs run with the base repository's token and secrets, whoever opened the pull request.
 PRIVILEGED_TRIGGERS = {"pull_request_target", "workflow_run"}
-# The workflows that may hold AWS credentials: Publish Builds, and two that build nothing from a
+# The workflows that may hold AWS credentials: Publish Builds, and three that build nothing from a
 # pull request or a pushed branch.
-AWS_WORKFLOWS = {"mirror-gstreamer.yml", "publish.yml", "runner-images.yml"}
+AWS_WORKFLOWS = {"mirror-gstreamer.yml", "mirror-jdk.yml", "publish.yml", "runner-images.yml"}
 AWS_CREDENTIALS = re.compile(
     r"secrets\.AWS_\w+|\./\.github/actions/aws-credentials|aws-actions/configure-aws-credentials"
 )

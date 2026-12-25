@@ -86,6 +86,7 @@ manual = `workflow_dispatch`, all = those five; "(paths)" = path filter. Package
 | `lupdate.yml` | Weekly, manual | Extract source strings | Translation PR |
 | `px4-metadata.yml` | Daily, manual | Update PX4 airframe and parameter metadata | Metadata PR |
 | `mirror-gstreamer.yml` | `master` push of `build-config.json`, manual | Mirror GStreamer releases | QGC S3 bucket |
+| `mirror-jdk.yml` | `master` push of `build-config.json`, manual | Mirror the pinned Temurin JDK | QGC S3 bucket |
 | `runner-images.yml` | Weekly, manual | Build, test, and promote the RunsOn AMI | AMI |
 | `cache-cleanup.yml` | Every six hours, PR closed, manual | Delete superseded GitHub caches and compiler-cache snapshot artifacts | — |
 | `build-profile.yml` | PR and `master` push (paths), manual | Clang compile times by file, header, and template; compared with the base in Build Results | — |

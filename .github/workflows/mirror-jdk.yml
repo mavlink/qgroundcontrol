@@ -1,0 +1,69 @@
+name: Mirror JDK
+
+# Mirror the Temurin JDK archives pinned at android.jdk in build-config.json into the QGC S3
+# bucket (s3://qgroundcontrol/dependencies/jdk/<filename>), the fallback build-setup downloads
+# from when the GitHub release is unavailable. Every master push that changes build-config.json
+# runs it; archives already in the bucket are skipped before downloading.
+
+on:
+  push:
+    branches: [master]
+    paths: ['.github/build-config.json']
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Download and verify only; do not upload'
+        required: false
+        default: false
+        type: boolean
+      force:
+        description: 'Re-upload even if the object already exists'
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: mirror-jdk
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  mirror:
+    name: Mirror JDK
+    # Forks have no AWS credentials; they can still dispatch a dry run.
+    if: github.event_name == 'workflow_dispatch' || github.repository == 'mavlink/qgroundcontrol'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github
+            tools
+          sparse-checkout-cone-mode: false
+
+      # Exports AWS_REGION and AWS_DEFAULT_REGION (us-west-2) for the upload.
+      - name: Configure AWS Credentials
+        if: ${{ !inputs.dry_run }}
+        uses: ./.github/actions/aws-credentials
+        with:
+          aws-role-arn: ${{ secrets.AWS_ROLE_ARN }}
+          aws-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+
+      - name: Mirror archives
+        env:
+          MIRROR_DRY_RUN: ${{ inputs.dry_run }}
+          MIRROR_FORCE: ${{ inputs.force }}
+        run: python3 "${GITHUB_WORKSPACE}/tools/ci/android/jdk_helper.py" mirror

@@ -89,14 +89,23 @@ runs:
       with:
         groups: ${{ inputs.python-groups }},cmake
 
+    # The pinned Temurin archive, from its GitHub release or else QGC's S3 mirror, so no build
+    # depends on the Adoptium API that setup-java's temurin distribution queries.
+    - name: Download JDK
+      id: jdk
+      if: inputs.mode == 'android'
+      shell: bash
+      run: python3 "${GITHUB_WORKSPACE}/tools/ci/android/jdk_helper.py" download
+
     # setup-gradle needs the java executable, which RunsOn's Windows image does not provide.
     - name: Setup Java Environment
       id: java
       if: inputs.mode == 'android'
       uses: actions/setup-java@v6
       with:
-        distribution: temurin
-        java-version: ${{ steps.plan.outputs.java_version }}
+        distribution: jdkfile
+        jdk-file: ${{ steps.jdk.outputs.archive }}
+        java-version: ${{ steps.jdk.outputs.version }}
 
     # Gradle User Home (wrapper and dependencies) is cached only on RunsOn's S3 backend: in GitHub's
     # size-limited cache it evicted the compiler caches (#14474). `basic` is the MIT actions/cache
