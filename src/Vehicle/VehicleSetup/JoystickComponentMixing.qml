@@ -50,6 +50,7 @@ ColumnLayout {
 
     QGCLabel {
         Layout.fillWidth: true
+        Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 60
         wrapMode: Text.WordWrap
         text: qsTr("Mix several calibrated axes into one output. When an output has mix inputs, it uses their " +
                    "weighted sum (limited to -100% to 100%) instead of its stick calibration axis. One-sided axes " +

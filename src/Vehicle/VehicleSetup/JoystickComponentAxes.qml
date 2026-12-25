@@ -24,6 +24,7 @@ ColumnLayout {
 
     QGCLabel {
         Layout.fillWidth: true
+        Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 60
         wrapMode: Text.WordWrap
         text: joystick.axisCalibrationActive ?
                   qsTr("Move every axis through its full travel. Then release all axes (wheel centered, pedals " +

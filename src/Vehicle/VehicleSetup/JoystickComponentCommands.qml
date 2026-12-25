@@ -49,6 +49,7 @@ ColumnLayout {
 
     QGCLabel {
         Layout.fillWidth: true
+        Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 60
         wrapMode: Text.WordWrap
         font.pointSize: ScreenTools.smallFontPointSize
         text: qsTr("Commands run when an assigned button is pressed. REST commands send an HTTP request and work on " +

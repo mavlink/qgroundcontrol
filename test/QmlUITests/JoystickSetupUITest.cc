@@ -2,6 +2,8 @@
 
 #include <QtCore/QPointer>
 #include <QtQuick/QQuickItem>
+#include <QtQuick/QQuickWindow>
+#include <QtQuickTest/quicktest.h>
 #include <QtTest/QTest>
 
 #include "Fact.h"
@@ -22,6 +24,7 @@ const QString kWheelName = QStringLiteral("JoystickSetupUITest Wheel");
 constexpr int kButtonsTab = 0;
 constexpr int kAxesTab = 1;
 constexpr int kMixingTab = 2;
+constexpr int kSettingsTab = 3;
 
 const QString kFlickable = QStringLiteral("setupPage_flickable");
 
@@ -303,5 +306,30 @@ void JoystickSetupUITest::_editCommands()
                         QVERIFY(_trigger(QStringLiteral("joystickCommands_remove_0")));
                         QTRY_VERIFY(manager->commandActions().isEmpty());
                         QVERIFY(!joystick->assignableActionTitles().contains(QStringLiteral("Command: Lights")));
+                    });
+}
+
+void JoystickSetupUITest::_pageFitsWindow()
+{
+    runWithMockLink([] { return MockLink::startPX4MockLink(); },
+                    [&](QPointer<MockLink> /*mockLink*/, Vehicle* /*vehicle*/) {
+                        if (!_openJoystickPage(kButtonsTab)) {
+                            return;
+                        }
+                        _window->resize(1280, 800);
+                        QTRY_COMPARE_WITH_TIMEOUT(_rootItem->width(), 1280., TestTimeout::shortMs());
+
+                        QQuickItem* const flickable = findVisibleItem(_rootItem, kFlickable);
+                        QVERIFY(flickable);
+                        QQuickItem* const tabs = findVisibleItem(_rootItem, QStringLiteral("joystickSetup_tabs"));
+                        QVERIFY(tabs);
+                        // The first tab is visited again because a wide tab must not leave the page wide
+                        for (const int tabIndex : {kButtonsTab, kAxesTab, kMixingTab, kSettingsTab, kButtonsTab}) {
+                            tabs->setProperty("currentIndex", tabIndex);
+                            QVERIFY(QQuickTest::qWaitForPolish(_window));
+                            const qreal contentWidth = flickable->property("contentWidth").toReal();
+                            QVERIFY2(contentWidth <= flickable->width() + 1,
+                                     qPrintable(QStringLiteral("Tab %1: content width %2 exceeds page width %3").arg(tabIndex).arg(contentWidth).arg(flickable->width())));
+                        }
                     });
 }

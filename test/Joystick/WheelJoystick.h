@@ -7,14 +7,14 @@
 
 #include "Joystick.h"
 
-/// A racing wheel with pedals reported as one device with 8 axes and 16 buttons, as a Moza R3 with its pedals is. It
+/// A racing wheel with pedals reported as one device with 8 axes and 132 buttons, as a Moza R3 with its pedals is. It
 /// has no hardware behind it: the joystick polling thread reads the axis positions a test set last, and no button is
 /// pressed.
 class WheelJoystick : public Joystick
 {
 public:
     static constexpr int kAxisCount = 8;
-    static constexpr int kButtonCount = 16;
+    static constexpr int kButtonCount = 132;
     static constexpr int kSteeringAxis = 0;
     static constexpr int kGasAxis = 1;
     static constexpr int kBrakeAxis = 2;
