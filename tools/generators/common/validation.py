@@ -2,10 +2,7 @@
 
 from __future__ import annotations
 
-import re
 import reprlib
-
-_PARAM_NAME_RE = re.compile(r"[A-Za-z0-9_]+")
 
 # Clamp offending-value reprs so a huge JSON fragment can't balloon the error message
 _repr = reprlib.Repr()
@@ -72,18 +69,5 @@ def require_qml_safe_string(value: object, context: str, source: object) -> str:
         raise ValueError(
             f"{source}: {context} must not contain double-quote, backslash, or "
             f"newline characters: {clamped_repr(value)}"
-        )
-    return value
-
-
-def require_param_name(value: object, context: str, source: object) -> str:
-    """Require a vehicle parameter name or name fragment; an empty string means unset."""
-    if not isinstance(value, str):
-        raise ValueError(
-            f"{source}: {context} must be a string, got {type(value).__name__}: {_repr.repr(value)}"
-        )
-    if value and not _PARAM_NAME_RE.fullmatch(value):
-        raise ValueError(
-            f"{source}: {context} must contain only letters, digits, and underscores: {clamped_repr(value)}"
         )
     return value

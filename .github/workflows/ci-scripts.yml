@@ -33,7 +33,6 @@ on:
       - 'src/Android/Serial/AndroidSerialPortInfo.cc'
       - 'src/Settings/**'
       - 'src/AppSettings/pages/**'
-      - 'src/**/*.VehicleConfig.json'
       - 'src/**/CMakeLists.txt'
       - 'src/**/*.cmake'
       - 'src/Vehicle/FactGroups/VehicleGPSFactGroup.h'
@@ -96,7 +95,6 @@ jobs:
             src/Android/Serial/AndroidSerialPortInfo.cc
             src/AppSettings/pages
             src/Settings
-            src/**/*.VehicleConfig.json
             src/**/CMakeLists.txt
             src/**/*.cmake
             src/Vehicle/FactGroups/VehicleGPSFactGroup.h
@@ -153,7 +151,6 @@ jobs:
             cmake/Helpers.cmake
             cmake/Launchers.cmake
             deploy/docker/Dockerfile
-            src/**/*.VehicleConfig.json
             tools
           sparse-checkout-cone-mode: false
           persist-credentials: false
@@ -164,8 +161,7 @@ jobs:
           groups: test
 
       # Collection imports every test module and expands every parametrization, so the checkout
-      # needs .github and the VehicleConfig pages test_config_qml_generator.py enumerates;
-      # test_read_config.py reads the Dockerfile and test_artifact_report.py the GPL denylist in
-      # PluginPolicy.cmake.
+      # needs .github; test_read_config.py reads the Dockerfile and test_artifact_report.py the GPL
+      # denylist in PluginPolicy.cmake.
       - name: Run Windows-marked tests
         run: pytest -q -rs -n 2 --durations=15 -m windows tools/tests

@@ -124,7 +124,6 @@
   - [顶级视图](qgc-dev-guide/views/index.md)
     - [设置视图](qgc-dev-guide/views/settings.md)
     - [配置视图](qgc-dev-guide/views/setup.md)
-      - [Generated Vehicle Config Pages](qgc-dev-guide/views/vehicle_config_generation.md)
     - [计划视图](qgc-dev-guide/views/plan.md)
       - [编辑任务项目的动态界面](qgc-dev-guide/plan/mission_command_tree.md)
     - [飞行视图](qgc-dev-guide/views/fly.md)

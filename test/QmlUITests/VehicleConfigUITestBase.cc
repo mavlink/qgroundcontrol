@@ -143,32 +143,6 @@ void VehicleConfigUITestBase::clickThroughAllComponents(Vehicle* vehicle, const 
         QVERIFY2(loader->property("item").value<QQuickItem*>() != nullptr, qPrintable(QStringLiteral("%1Panel loader has no item after clicking %2").arg(prefix, comp->name())));
 
         QVERIFY_NO_FAILURE(verifyPanelContentVisible(prefix + comp->name()));
-
-        // Click each section button in the expanded tree and verify the page
-        // shows content for that section. A single section gets no sub-items (hasSections).
-        const QStringList sectionIds = comp->sectionIds();
-        if (sectionIds.size() < 2) {
-            continue;
-        }
-        for (const QString& sectionId : sectionIds) {
-            // Matches objectName in VehicleConfigView.qml: "vehicleConfig_section_" + id without spaces
-            const QString sectionButtonName = QStringLiteral("vehicleConfig_section_") + QString(sectionId).remove(QLatin1Char(' '));
-            // The expanded component creates every section button; with its page loaded, the ones
-            // filtered out by sectionVisible() exist but stay hidden
-            QQuickItem* sectionButton = nullptr;
-            const bool sectionButtonCreated = QTest::qWaitFor(
-                [&] {
-                    sectionButton = findItem(_rootItem, sectionButtonName);
-                    return sectionButton != nullptr;
-                },
-                TestTimeout::mediumMs());
-            QVERIFY2(sectionButtonCreated, qPrintable(QStringLiteral("%1Section button %2 not created").arg(prefix, sectionButtonName)));
-            if (!sectionButton->isVisible()) {
-                continue;
-            }
-            QVERIFY_NO_FAILURE(clickSidebarButton(sectionButtonName));
-            QVERIFY_NO_FAILURE(verifyPanelContentVisible(prefix + comp->name() + QStringLiteral(" / ") + sectionId));
-        }
     }
 }
 

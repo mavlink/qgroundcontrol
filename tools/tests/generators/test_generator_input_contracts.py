@@ -6,33 +6,14 @@ import json
 
 import pytest
 from generators._jinja import make_env
-from generators.common.controls import (
-    parse_button,
-    parse_dialog_button,
-    parse_linked_params,
-    parse_radio_options,
-    qml_string,
-    qml_tr,
-)
-from generators.common.validation import require_param_name
+from generators.common.controls import parse_button, qml_string, qml_tr
 
 _TRICKY = 'Say "hi" to C:\\temp\n°'
 
 
-@pytest.mark.parametrize(
-    "parse,value",
-    [
-        (parse_button, {"text": 3}),
-        (parse_dialog_button, {"dialogParams": []}),
-        (parse_dialog_button, {"dialogParams": {"value": None}}),
-        (parse_dialog_button, {"buttonAfter": "false"}),
-        (parse_linked_params, {"PARAM": []}),
-        (parse_radio_options, [{"checked": False}]),
-    ],
-)
-def test_invalid_nested_control_fields(parse, value):
-    with pytest.raises(ValueError):
-        parse(value)
+def test_non_string_button_text_rejected():
+    with pytest.raises(ValueError, match="text"):
+        parse_button({"text": 3})
 
 
 def test_qml_string_escapes_quotes_backslashes_and_newlines():
@@ -54,11 +35,3 @@ def test_make_env_registers_qml_string_filter(tmp_path):
     (tmp_path / "t.qml.j2").write_text("text: {{ value|qml_string }}", encoding="utf-8")
     rendered = make_env(tmp_path).get_template("t.qml.j2").render(value=_TRICKY)
     assert rendered == f"text: {qml_string(_TRICKY)}"
-
-
-@pytest.mark.parametrize(
-    "name", ['BAD"PARAM', "A\\B", "BAT[0]", "two words", "a.b", "noremap.", 7, None]
-)
-def test_param_name_rejected(name):
-    with pytest.raises(ValueError, match="param"):
-        require_param_name(name, "param", "test.json")

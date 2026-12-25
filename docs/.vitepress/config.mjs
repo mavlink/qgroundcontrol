@@ -10,7 +10,6 @@ const translationLinkExceptions = [
   "./../../../../cmake/CustomOptions.cmake",
   "./../../../../src/AppSettings/pages",
   "./../../../../src/QmlControls/AppSettings.qml",
-  "./../../../../tools/generators/config_qml/README",
   "./../../../../tools/generators/settings_qml/README",
   "./../../../../tools/generators/settings_qml/generate_pages.py",
   "./../../../../tools/generators/settings_qml/page_generator.py",
