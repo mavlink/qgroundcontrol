@@ -322,3 +322,15 @@ void JoystickVehicleTest::_stickWizardKeepsTrimTest()
 }
 
 UT_REGISTER_TEST(JoystickVehicleTest)
+
+void JoystickVehicleTest::_pressedButtonsTest()
+{
+    // The vehicle receives buttons 0 to 31. Higher ones, up to the wheel's last, must not show up as other buttons.
+    for (const int buttonIndex : {1, 17, 32, 64, WheelJoystick::kButtonCount - 1}) {
+        _wheel->_buttonEventStates[buttonIndex] = Joystick::ButtonEventDownTransition;
+    }
+    mavlink_manual_control_t manualControl{};
+    QVERIFY(_sendAxes(manualControl));
+    QCOMPARE(manualControl.buttons, static_cast<uint16_t>(1U << 1));
+    QCOMPARE(manualControl.buttons2, static_cast<uint16_t>(1U << 1));
+}

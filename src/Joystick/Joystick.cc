@@ -1383,9 +1383,11 @@ void Joystick::_handleAxis()
 
         // NOTE: The buttonPressedBits going to MANUAL_CONTROL are currently used by ArduSub (and it only handles 16 bits)
         // Set up button bitmap
-        quint64 buttonPressedBits = 0;  ///< Buttons pressed for manualControl signal
-        for (int buttonIndex = 0; buttonIndex < _totalButtonCount; buttonIndex++) {
-            const quint64 buttonBit = static_cast<quint64>(1LL << buttonIndex);
+        // MANUAL_CONTROL has room for 32 buttons, while racing wheels report more than 100
+        constexpr int maxButtonBits = 32;
+        quint32 buttonPressedBits = 0;  ///< Buttons pressed for manualControl signal
+        for (int buttonIndex = 0; buttonIndex < std::min(_totalButtonCount, maxButtonBits); buttonIndex++) {
+            const quint32 buttonBit = 1U << buttonIndex;
             if (_buttonEventStates[buttonIndex] == ButtonEventDownTransition || _buttonEventStates[buttonIndex] == ButtonEventRepeat) {
                 buttonPressedBits |= buttonBit;
             }
